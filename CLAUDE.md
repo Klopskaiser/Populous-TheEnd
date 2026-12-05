@@ -600,6 +600,12 @@ Start-Plateaus mit Rampe). Terrain-Kantenlänge ist pro Karte variabel
 die Default-/Testgröße). Die Kanten wuchsen um **×1,128**, damit die **Fläche der
 Scheibe der alten Quadratfläche entspricht** (99,4 %) — die Scheibenwelt kostet
 also keine Spielfläche. Alle Karten sind rund.
+**Neue Karten (Nutzervorgabe 2026-12-05):** **Große Insel** (288, `ISLAND_LARGE`, bisher nur im Überleben),
+**Flusstal** (288, mäandernder Fluss West–Ost mit 3 Furten; Spieler Südufer West, KI 1+2 am Nordufer, KI 3 Südufer
+Ost — die KIs sind einander näher als dem Spieler) und **Kontinent** (`HUGE_SIZE` = 432, dreifache Kante; Spieler im
+Süden, KIs auf einem Bogen im Norden bei 210/270/330°, zwei Gebirgsgrate vom zentralen See zum Rand mit je zwei
+Pässen trennen das Spielerdrittel — Grat als Spitzdach ohne begehbare Krone, `CONT_*`). Reihenfolge im Menü:
+Insel, Plateau, Seenland, Bergpass, Große Insel, Flusstal, Kontinent. Prüfung: `tests/test_maps.gd`.
 
 ## 7. Skirmish-KI
 
@@ -642,6 +648,13 @@ also keine Spielfläche. Alle Karten sind rund.
   Wellenbefehlen übergangen (sie nehmen ohnehin keine an).
 - **Gewicht:** ein Golem zählt nach seinem Leben (`AIGolems.power_of`: Leben / 80, mindestens 1) — eigene in der Armee
   (Wellengröße, Verteidigungskraft), feindliche in der Bedrohung. Vorher zählte jeder Golem als ein Mann.
+- **Kein schwächerer Gegengolem (Nutzervorgabe 2026-12-05):** steht ein feindlicher Golem im Zauberradius, überspringt
+  `_summon_golem` jede Golemart, deren frischer Golem weniger Leben hat als er (`AIGolems.summon_holds_its_own`:
+  Golem 800, Dämon 500, Genesis 1000) — gegen einen größeren bekäme er nur Schaden.
+- **Blitz zuerst (Nutzervorgabe 2026-12-05):** steht ein feindlicher Golem mit mindestens
+  `AI_LIGHTNING_PRIORITY_GOLEM_HP` (800) Leben im eigenen Gebiet (Bedrohung, `threat["golem"]`), lädt die KI
+  `AI_LIGHTNING_PRIORITY_TICKS` (120) Takte lang nur Blitz, bis er voll ist (`_note_golem_threat`,
+  `_tick_spell_charging`). Kleine Golems oder Golems außerhalb des eigenen Gebiets lösen das nicht aus.
 - **Gegen feindliche Golems:** Blitz (doppelter Schaden), sonst Feuerregen (voller Brand), nie auf eigene Einheiten; im
   Dorf greifen die Feuerkrieger der Verteidigung den Golem gezielt an, die Miliz geht nur auf Feinde zu Fuß und nur so
   viele, wie dort Nahkampfplätze sind (ein Brave ohne Platz nähme sonst den Golem).
@@ -687,6 +700,25 @@ Im Spiel zeigt der Tooltip der Stammesbalken in der Seitenleiste die Persönlich
   Vorstoß.
 - Messwerkzeug: `tests/diag_ai_match.gd` (volle KI-Partie mit Zaubern, Zwischenstände je Stamm inkl. Zauber je
   Stamm, `AIController.casts`).
+- **Lohnt der Zauber? (Nutzervorgabe 2026-12-05)** Jeder Zauber der Heuristik läuft über `_cast_worth`: der
+  Gegnerwert im Wirkbereich (`_spell_value_at` — Einheiten nach Art, Gebäude nach Art/Ausbaustufe, Baustellen halb,
+  Werte `Balance.AI_SPELL_VALUE_*`) muss `AIState.spell_worth_needed` erreichen = Kosten /
+  `AI_SPELL_MANA_PER_VALUE` (60), daheim ×0,75, **wenn alle Zauber voll sind** ×0,25 (Mana verfiele sonst).
+  Brave 1, Soldat 2, Prediger 3,5, Schamanin 10, Hütte 4 (+1 je Stufe), Lager/Tempel/Werkstatt 6. Feuerregen braucht
+  so rund 7 Soldaten statt 5 Braves, Vulkan ein halbes Dorf statt 2 Hütten, Golembeschwörung ~3 Gebäude statt einer
+  Hütte. Ausnahmen: Landbrücke/Absinken zum Wegebahnen. Zähler: `AIController.dbg_spell_skips`.
+
+**Zielstamm (Nutzervorgabe 2026-12-05, `_update_target_tribe`):** vorher griff jede KI das feindliche Gebäude an, das
+ihrem Anker am nächsten lag — bei vier Basen im Kreis fielen die beiden Nachbarn des Spielers erst über den Stamm
+zwischen sich und danach gemeinsam über den Spieler her. Jetzt wählt jede KI einen Zielstamm nach
+`AIState.target_tribe_score`: Abstand, verlängert um `AI_TARGET_GANGUP_PENALTY` (0,6) je ANDERER KI mit demselben
+Ziel, ×0,85 fürs bisherige Ziel, ×0,75 für einen Angreifer der letzten 120 Takte. Neu bewertet alle 30 Takte, im
+Angriff nur, wenn das Ziel ausscheidet. Veröffentlicht als `Tribe.ai_target_tribe` (gespeichert im KI-Zustand);
+Welle (`_attack_target_position`) und Zaubervorstoß gehen dorthin, sonst wie bisher zum Nächsten.
+
+**Erste Werkstätten (Nutzermeldung 2026-12-05 „nie Zeppeline"):** die Werft war die letzte Sprosse der Bauordnung;
+gemessen baute in 20 min Seenland keine KI eine (auch nicht mit fast 1000 Anhängern). Ab `AI_FIRST_SHOPS_POP` (100)
+Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor der Lager-Skalierung.
 
 **Siegbedingungen (Phase 10d):**
 

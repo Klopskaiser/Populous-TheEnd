@@ -99,6 +99,10 @@ var ritual_sacrifices: int = 0
 ## Personality of the AI driving this tribe (AIPersonality.display_name, set by
 ## Main in skirmish; empty for the player) — shown in the sidebar's tribe bars.
 var ai_personality_name: String = ""
+## Tribe this AI's attack waves and spell raids currently go for (-1: none / not an
+## AI; 2026-12-05). Public so the OTHER AIs can avoid ganging up on one victim
+## (AIState.target_tribe_score); the AI controller saves it with its own state.
+var ai_target_tribe: int = -1
 
 # --- Statistics (end screen; saved with the game, 2026-11-23) ------------------------
 ## Enemy units this tribe killed — by its golems (all three kinds) and by anything

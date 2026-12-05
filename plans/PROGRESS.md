@@ -13865,3 +13865,31 @@ Gefundene Wege und Behebung:
   `GENESIS_GOLEM_HOME_RADIUS`; nicht bei wartender Shift-Queue). Luftschiff mit der Schamanin an Deck: Anwahl- und
   Bewegungssound der Schamanin (`SelectionManager.airship_carries_shaman`). Tests in `test_genesis_golem.gd`
   und `test_airship.gd`.
+
+### KI: lohnende Zauber, Zielstamm, Werften; drei neue Skirmish-Karten (2026-12-05, Nutzerwunsch)
+
+- **Zauber nur, wenn sie sich lohnen:** `AIController._cast_worth` / `_spell_worth` / `_spell_value_at` vor jedem Zauber
+  der Heuristik (nicht vor Landbrücke/Absinken zum Wegebahnen). Gegnerwert im Wirkbereich (Einheiten nach Art,
+  Gebäude nach Art und Ausbaustufe, Baustellen halb) gegen `AIState.spell_worth_needed(cost, all_full, at_home)` =
+  Kosten / `Balance.AI_SPELL_MANA_PER_VALUE` (60), daheim x0,75, alle Zauber voll x0,25. Werte `AI_SPELL_VALUE_*`,
+  Radien `WORTH_R_*` bzw. die Wirkradien der Zauber. Golembeschwörung prüft den Wert um das Ziel (10 m).
+  Zähler `dbg_spell_skips` (je KI, in `diag_ai_match`).
+- **Zielstamm:** `_update_target_tribe` wählt nach `AIState.target_tribe_score` (Abstand x (1 + 0,6 je anderer KI mit
+  demselben Ziel), x0,85 bisheriges Ziel, x0,75 Angreifer der letzten 120 Takte), alle 30 Takte, im Angriff nur bei
+  Wegfall; `Tribe.ai_target_tribe` (im KI-Spielstand). `_attack_target_position` → `_nearest_target_of(ziel)`, Fallback
+  wie bisher; Zaubervorstoß ebenso. Ursache des Nutzerberichts „zwei KIs greifen den zwischen ihnen an, dann beide mich":
+  reine Nächster-Anker-Wahl; bei vier Basen im Kreis stehen sich die Nachbarn des Spielers gegenüber.
+- **Werften:** `AIState.next_building_kind` zieht ab `AI_FIRST_SHOPS_POP` (100) Anhängern die erste Werkstatt jeder Art
+  vor `missing_camp_kind`. Messung vorher (Seenland, 4 KIs, 20 min): 0 Werften, 0 Zeppeline, Sieger mit ~1000 Anhängern
+  ohne eine einzige Werkstatt.
+- **Karten:** `MapGenerator` — `HUGE_SIZE` 432; `island_large` in `map_ids`; `flusstal` (`_gen_flusstal`,
+  `_river_anchors`, `_river_z`), `kontinent` (`_gen_kontinent`, `_continent_anchors`, `_ray_dist`, `CONT_*`).
+  Menütexte in `main_menu._map_description`.
+- Tests: `test_ai.gd` (Zauberwert, Feuerregen-Gegenprobe, Überlauf, Zielwahl, Werft; vier alte Erwartungen auf
+  lohnende Ziele umgestellt), `test_maps.gd` (neue Karten, Grat dicht zwischen den Pässen), `test_survival.gd`
+  (Große Insel jetzt auch im Skirmish).
+- **Nachtrag Golems (gleicher Tag, Nutzervorgabe):** kein Gegengolem einer Art, deren frischer Golem weniger Leben hat
+  als der feindliche Golem in der Nähe (`AIGolems.summon_health` / `summon_holds_its_own`, in `_summon_golem`).
+  Blitz-Topprio: ein feindlicher Golem ab `AI_LIGHTNING_PRIORITY_GOLEM_HP` (800) Leben im eigenen Gebiet setzt
+  `_lightning_priority_ticks` (120, gespeichert); solange lädt `_tick_spell_charging` nur Blitz, bis er voll ist.
+  Tests: `test_ai_summons_no_weaker_golem_against_a_bigger_one`, `test_ai_charges_lightning_first_against_a_big_golem_attack`.

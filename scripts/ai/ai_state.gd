@@ -323,6 +323,13 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	# reached this branch and fielded exactly one camp of each kind forever (user
 	# report). The target now comes from the BRAVE STREAM, not the hut count: a
 	# camp trains ONE unit at a time, so throughput is the limit.
+	# The FIRST shop of every vehicle kind once the tribe is established (2026-12-05):
+	# the wharf used to be the very last rung, and a growing tribe always found another
+	# hut or camp to build first — it never fielded a single airship.
+	if population >= Balance.AI_FIRST_SHOPS_POP:
+		for shop in [&"workshop", &"fireram_workshop", &"airship_wharf"]:
+			if int(counts.get(String(shop), 0)) < 1:
+				return shop
 	var camp_kind: StringName = missing_camp_kind(counts)
 	if camp_kind != &"":
 		return camp_kind
@@ -647,3 +654,69 @@ static func spell_charge_plan(spells: Array, income: float, reserve: Dictionary,
 	if result.is_empty():
 		result = spells_to_charge(spells, income, budget)
 	return result
+
+
+# --- Is the spell worth it? (user spec 2026-12-05) -------------------------------
+
+## Enemy value a cast of `cost` mana must hit to be worth it: cost /
+## Balance.AI_SPELL_MANA_PER_VALUE points, times AI_SPELL_HOME_WORTH_FACTOR at home
+## (the village is worth defending) and AI_SPELL_OVERFLOW_WORTH_FACTOR once EVERY
+## spell is full (then income is being lost, there is no mana banking). Before,
+## head counts alone decided — the firestorm (775) fell on five braves, earthquake
+## and sink on a single hut.
+static func spell_worth_needed(cost: float, all_full: bool, at_home: bool) -> float:
+	var need: float = cost / Balance.AI_SPELL_MANA_PER_VALUE
+	if at_home:
+		need *= Balance.AI_SPELL_HOME_WORTH_FACTOR
+	if all_full:
+		need *= Balance.AI_SPELL_OVERFLOW_WORTH_FACTOR
+	return need
+
+
+## Spell value of one enemy unit by its kind; `power` = AIGolems.power_of for golems.
+static func unit_spell_value(kind: StringName, power: int = 1) -> float:
+	match kind:
+		&"brave":
+			return Balance.AI_SPELL_VALUE_BRAVE
+		&"warrior", &"firewarrior":
+			return Balance.AI_SPELL_VALUE_SOLDIER
+		&"preacher":
+			return Balance.AI_SPELL_VALUE_PREACHER
+		&"shaman":
+			return Balance.AI_SPELL_VALUE_SHAMAN
+		&"golem":
+			return Balance.AI_SPELL_VALUE_GOLEM_POWER * float(maxi(power, 1))
+		&"siege", &"fireram", &"airship":
+			return Balance.AI_SPELL_VALUE_VEHICLE
+	return Balance.AI_SPELL_VALUE_BRAVE
+
+
+## Spell value of one enemy building. `kind`: &"hut", &"major" (camps, temple,
+## workshops, wharf), &"tower", &"minor" (forester, wood rack); `stage` = hut upgrade
+## stage; a construction site counts half.
+static func building_spell_value(kind: StringName, stage: int = 0, site: bool = false) -> float:
+	var v: float = Balance.AI_SPELL_VALUE_MINOR_BUILDING
+	match kind:
+		&"hut":
+			v = Balance.AI_SPELL_VALUE_HUT + Balance.AI_SPELL_VALUE_HUT_STAGE * float(maxi(stage, 0))
+		&"major":
+			v = Balance.AI_SPELL_VALUE_MAJOR_BUILDING
+		&"tower":
+			v = Balance.AI_SPELL_VALUE_TOWER
+	return v * 0.5 if site else v
+
+
+# --- Target tribe (user spec 2026-12-05) ------------------------------------------
+
+## Score of attacking a tribe — lower is better. `dist` = flat distance from the own
+## anchor to that tribe's nearest attackable target; `others` = OTHER AIs already
+## going for it; `current` = it is the present target; `revenge` = it attacked our
+## territory recently. Distance alone made both neighbours of the player gang up
+## on the tribe between them and then on the player (user report).
+static func target_tribe_score(dist: float, others: int, current: bool, revenge: bool) -> float:
+	var score: float = dist * (1.0 + Balance.AI_TARGET_GANGUP_PENALTY * float(maxi(others, 0)))
+	if current:
+		score *= Balance.AI_TARGET_KEEP_FACTOR
+	if revenge:
+		score *= Balance.AI_TARGET_REVENGE_FACTOR
+	return score

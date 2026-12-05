@@ -136,3 +136,59 @@ func test_plateau() -> void:
 		"plateau top is raised")
 	check(td.cell_height(Vector2i(td.size / 2, td.size / 2)) < MapGenerator.LAND + 2.0,
 		"the map centre stays flat/low")
+
+
+func test_registry_new_maps() -> void:
+	check(MapGenerator.map_size(MapGenerator.ISLAND_LARGE) == MapGenerator.LARGE_SIZE,
+		"the large island is twice as big")
+	check(MapGenerator.map_size("flusstal") == MapGenerator.LARGE_SIZE, "flusstal is twice as big")
+	check(MapGenerator.map_size("kontinent") == MapGenerator.HUGE_SIZE,
+		"kontinent is three times as big")
+	check(MapGenerator.HUGE_SIZE % Terrain.CHUNK == 0, "the 3x edge is chunk-aligned")
+	for map_id in [MapGenerator.ISLAND_LARGE, "flusstal", "kontinent"]:
+		check(map_id in MapGenerator.map_ids(), "%s is in the skirmish list" % map_id)
+
+
+func test_island_large_anchors() -> void:
+	_check_anchors(MapGenerator.ISLAND_LARGE)
+
+
+func test_flusstal() -> void:
+	_check_anchors("flusstal")
+	var td: TerrainData = MapGenerator.create_terrain("flusstal", SEED)
+	var nav: NavGrid = NavGrid.new(td)
+	var s: int = td.size
+	var x_river: int = s * 3 / 8   # between two fords
+	var z_river: int = int(round(MapGenerator._river_z(s, float(x_river))))
+	check(not nav.is_cell_walkable(Vector2i(x_river, z_river)), "flusstal: the river is water")
+	var z_ford: int = int(round(MapGenerator._river_z(s, float(s / 2))))
+	check(nav.is_cell_walkable(Vector2i(s / 2, z_ford)), "flusstal: the middle ford is dry")
+	# With three tribes both AIs start on the north bank, nearer to each other than to
+	# the player (the anti-gang-up layout).
+	var a: Array[Vector2i] = MapGenerator.spawn_anchors(td, "flusstal", 3)
+	check(Vector2(a[1]).distance_to(Vector2(a[2])) < Vector2(a[0]).distance_to(Vector2(a[1])),
+		"flusstal: the two AIs are each other's nearest neighbours")
+
+
+func test_kontinent() -> void:
+	_check_anchors("kontinent")
+	var td: TerrainData = MapGenerator.create_terrain("kontinent", SEED)
+	var nav: NavGrid = NavGrid.new(td)
+	var s: int = td.size
+	var c: Vector2 = Vector2(float(s), float(s)) * 0.5
+	check(not nav.is_cell_walkable(Vector2i(s / 2, s / 2)), "kontinent: lake in the middle")
+	for a in MapGenerator.CONT_RIDGE_ANGLES:
+		var dir: Vector2 = Vector2(cos(a), sin(a))
+		var mid: Vector2 = c + dir * float(s) * 0.265      # between the two passes
+		check(not nav.is_cell_walkable(Vector2i(mid.round())),
+			"kontinent: ridge at %.0f deg blocks between the passes" % rad_to_deg(a))
+		for pf in MapGenerator.CONT_PASSES_F:
+			var p: Vector2 = c + dir * float(s) * pf
+			check(nav.is_cell_walkable(Vector2i(p.round())),
+				"kontinent: pass at %.2f on the %.0f deg ridge is open" % [pf, rad_to_deg(a)])
+	# Neighbouring AIs are nearer to each other than the player is to any AI.
+	var an: Array[Vector2i] = MapGenerator.spawn_anchors(td, "kontinent", 4)
+	var ai_ai: float = Vector2(an[1]).distance_to(Vector2(an[2]))
+	for i in range(1, 4):
+		check(Vector2(an[0]).distance_to(Vector2(an[i])) > ai_ai,
+			"kontinent: AI %d is farther from the player than its AI neighbour" % i)
