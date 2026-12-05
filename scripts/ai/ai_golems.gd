@@ -69,6 +69,29 @@ static func wants_summon(own: int, enemies_near: int, enemy_golem_near: bool,
 	return building_near or enemy_golem_near or enemies_near >= Balance.AI_GOLEM_SUMMON_MIN_ENEMIES
 
 
+## Health a golem spell's golem starts with.
+static func summon_health(spell_id: StringName) -> int:
+	match spell_id:
+		&"demon_golem":
+			return Balance.DEMON_GOLEM_HP
+		&"genesis_golem":
+			return Balance.GENESIS_GOLEM_HP
+	return Balance.GOLEM_HP
+
+
+## Is a fresh golem of `spell_id` a match for an enemy golem with `enemy_health`? Against a
+## bigger one it only takes heavy damage and does little (user spec 2026-12-05) — then the AI
+## summons none of that kind and relies on lightning.
+static func summon_holds_its_own(spell_id: StringName, enemy_health: int) -> bool:
+	return enemy_health <= summon_health(spell_id)
+
+
+## Does an enemy golem that attacks the AI's territory count as a big threat, so lightning
+## charges first (user spec 2026-12-05)?
+static func lightning_priority(threat_golem_health: int) -> bool:
+	return threat_golem_health >= Balance.AI_LIGHTNING_PRIORITY_GOLEM_HP
+
+
 ## The golem spells in the order the AI tries them (a spell without a charge falls through).
 static func summon_order(at_home: bool) -> Array[StringName]:
 	if at_home:

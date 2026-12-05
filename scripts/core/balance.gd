@@ -2084,6 +2084,31 @@ const AI_HYPNOSIS_MIN_UNITS: int = 3
 const AI_EARTHQUAKE_MIN_BUILDINGS: int = 2
 const AI_SUPERTORNADO_MIN_BUILDINGS: int = 3
 const AI_FIRESTORM_MIN_BUILDINGS: int = 3
+## Lohnt der Zauber? (Nutzervorgabe 2026-12-05, AIState.spell_worth_needed): die KI wirkt nur,
+## wenn im Wirkbereich genug Gegnerwert steht — Kosten / AI_SPELL_MANA_PER_VALUE Punkte.
+## Ein Brave ist 1 Punkt; Feuerball (30) lohnt also immer, Blitz (200) braucht 3,3 Punkte
+## (Prediger, Schamanin, Golem, Gebäude), Feuerregen (775) 12,9 (rund 7 Soldaten), Vulkan
+## (1600) 26,7 (ein halbes Dorf). Vorher genügten Kopfzahlen, und Feuerregen fiel auf 5
+## Braves, Erdbeben und Absinken auf eine einzelne Hütte.
+const AI_SPELL_MANA_PER_VALUE: float = 60.0
+## Daheim (Zielpunkt im Verteidigungsradius der eigenen Basis) zählt der Schutz des Dorfs mit:
+## nur dieser Anteil des Werts ist nötig.
+const AI_SPELL_HOME_WORTH_FACTOR: float = 0.75
+## Alle Zauber voll: jedes Einkommen verfällt (kein Mana-Banking) — dann genügt dieser Anteil.
+const AI_SPELL_OVERFLOW_WORTH_FACTOR: float = 0.25
+## Wert je Einheit im Wirkbereich.
+const AI_SPELL_VALUE_BRAVE: float = 1.0
+const AI_SPELL_VALUE_SOLDIER: float = 2.0      # Krieger, Feuerkrieger
+const AI_SPELL_VALUE_PREACHER: float = 3.5     # bekehrt die eigene Armee
+const AI_SPELL_VALUE_SHAMAN: float = 10.0
+const AI_SPELL_VALUE_GOLEM_POWER: float = 2.5  # je AIGolems.power_of (Leben / 80)
+const AI_SPELL_VALUE_VEHICLE: float = 4.0      # Katapult, Feuerramme, Luftschiff
+## Wert je Gebäude im Wirkbereich (Baustellen halb).
+const AI_SPELL_VALUE_HUT: float = 4.0
+const AI_SPELL_VALUE_HUT_STAGE: float = 1.0    # je Ausbaustufe dazu
+const AI_SPELL_VALUE_MAJOR_BUILDING: float = 6.0   # Lager, Tempel, Werkstätten, Werft
+const AI_SPELL_VALUE_TOWER: float = 5.0
+const AI_SPELL_VALUE_MINOR_BUILDING: float = 2.0   # Förster, Holzlager
 ## Zaubervorstoss (2026-11-22): die Schamanin zieht mit Begleitschutz zu einem
 ## feindlichen Dorf, sobald ein grosser Zauber geladen ist — auch ohne Angriffswelle.
 ## Mindestgroesse des Begleitschutzes, Anteil der Armee, Hoechstdauer in KI-Takten und
@@ -2092,6 +2117,20 @@ const AI_RAID_MIN_ESCORT: int = 6
 const AI_RAID_ESCORT_SHARE: float = 0.5
 const AI_RAID_MAX_TICKS: int = 90
 const AI_RAID_COOLDOWN_TICKS: int = 120
+## Zielstamm der KI (Nutzervorgabe 2026-12-05, AIState.target_tribe_score). Vorher griff jede
+## KI das feindliche Gebäude an, das ihrem Anker am nächsten lag — auf vier Basen im Kreis
+## stehen sich die beiden Nachbarn des Spielers gegenüber, also fielen beide über den Stamm
+## zwischen sich und danach über den Spieler her. Jetzt zählt der Abstand, aber jede ANDERE
+## KI, die denselben Stamm schon angreift, verlängert ihn um diesen Anteil.
+const AI_TARGET_GANGUP_PENALTY: float = 0.6
+## Das bisherige Ziel wirkt um diesen Faktor näher (kein Hin und Her).
+const AI_TARGET_KEEP_FACTOR: float = 0.85
+## Wer uns in den letzten AI_TARGET_REVENGE_TICKS Takten im eigenen Gebiet angegriffen hat,
+## wirkt um diesen Faktor näher.
+const AI_TARGET_REVENGE_FACTOR: float = 0.75
+const AI_TARGET_REVENGE_TICKS: int = 120
+## Alle so viele KI-Takte wird das Ziel neu bewertet (im Angriff nur, wenn es wegfällt).
+const AI_TARGET_REVIEW_TICKS: int = 30
 ## Zauber, die einen Vorstoss rechtfertigen (Belagerungszauber).
 const AI_RAID_SPELLS: Array[StringName] = [&"volcano", &"earthquake", &"supertornado", &"firestorm"]
 ## Hardcap Einheiten pro Stamm (zusätzlich zum Hütten-Bevölkerungslimit).
@@ -2246,6 +2285,12 @@ const AI_MAX_HUTS: int = 60
 ## 10f: eine Baustelle mehr, weil die kleinen Hütten schneller nachwachsen müssen.
 const AI_MAX_HUT_SITES: int = 3
 const AI_BRAVES_PER_WORKSHOP: int = 30
+## Ab so vielen Anhängern zieht die KI die ERSTE Werkstatt jeder Art (Katapult, Feuerramme,
+## Luftschiffwerft) vor die Lager-Skalierung (Nutzermeldung 2026-12-05: nie Zeppeline). Die
+## Werft stand ganz am Ende der Bauordnung, hinter Hütten, Lagern, Förstern, Regalen,
+## Werkstätten und Türmen — eine wachsende KI kam dort nie an (gemessen: 0 Werften in 20 min,
+## auch nicht bei fast 1000 Anhängern).
+const AI_FIRST_SHOPS_POP: int = 100
 const AI_MAX_SHOPS_PER_KIND: int = 4
 ## Zusätzlicher Fahrzeug-Slot je so vielen Braves.
 const AI_BRAVES_PER_VEHICLE_SLOT: int = 40
@@ -2412,6 +2457,11 @@ const AI_GOLEM_SUMMON_MIN_ENEMIES: int = 6
 ## der Bedrohung (und der Verteidigungsrechnung) Leben / AI_GOLEM_POWER_HP Gegner, ein eigener in der
 ## Armee (Wellengroesse) ebenso viele Kaempfer — vorher zaehlte jeder Golem als ein Mann.
 const AI_GOLEM_POWER_HP: float = 80.0
+## Blitz zuerst (Nutzervorgabe 2026-12-05): ist ein feindlicher Golem mit mindestens so viel Leben im
+## eigenen Gebiet (Bedrohung), laedt die KI AI_LIGHTNING_PRIORITY_TICKS Takte lang nur Blitz, bis er
+## voll ist. Ein kleiner Golem ist keine grosse Bedrohung; 800 = ein frisch beschworener Golem.
+const AI_LIGHTNING_PRIORITY_GOLEM_HP: int = 800
+const AI_LIGHTNING_PRIORITY_TICKS: int = 120
 ## Sitzen (ab GOLEM_SIT_MIN_HEIGHT): ein KI-Golem setzt sich, wenn mindestens AI_GOLEM_SIT_MIN_ENEMIES
 ## Feinde in Reichweite seiner Sitzangriffe stehen, und steht wieder auf, wenn AI_GOLEM_STAND_TICKS
 ## KI-Takte (je 1 s) lang keiner mehr darin steht.

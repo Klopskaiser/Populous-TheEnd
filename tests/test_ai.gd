@@ -865,8 +865,16 @@ func test_ai_casts_volcano_on_building_cluster() -> void:
 	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(43, 43), 0, true)
 	_arm_only(ai_tribe, &"volcano")
 	ai._cast_spells()
+	# Worth it (2026-12-05): 1600 mana are not spent on two bare huts.
+	check(_pending_spell_id(ai_tribe) == &"",
+		"two huts alone are not worth a volcano")
+	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(47, 38), 0, true)
+	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(47, 43), 0, true)
+	for i in range(4):
+		w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(46.0 + float(i), 5, 42))
+	ai._cast_spells()
 	check(_pending_spell_id(ai_tribe) == &"volcano",
-		"two clustered enemy buildings -> volcano")
+		"a village (four huts and their warriors) -> volcano")
 	ai.free()
 	_free_world(w)
 
@@ -879,8 +887,12 @@ func test_ai_casts_sink_on_coastal_building() -> void:
 	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(43, 38), 0, true)
 	_arm_only(ai_tribe, &"sink")
 	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) == &"",
+		"a single bare hut is not worth a sink (2026-12-05)")
+	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(43, 42), 0, true)
+	ai._cast_spells()
 	check(_pending_spell_id(ai_tribe) == &"sink",
-		"coastal enemy building -> sink (flooding)")
+		"coastal enemy buildings -> sink (flooding)")
 	ai.free()
 	_free_world(w)
 
@@ -914,8 +926,8 @@ func test_ai_casts_firestorm_on_big_cluster() -> void:
 	# since 2026-09-06 the firestorm burns friends too and the AI holds it when
 	# an own unit — herself included — would stand in it.
 	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(34, 5, 40))
-	for i in range(5):
-		w.unit_manager.spawn_unit(BRAVE_SCENE, 0,
+	for i in range(6):
+		w.unit_manager.spawn_unit(WARRIOR_SCENE, 0,
 			Vector3(44 + 0.6 * float(i % 3), 5, 40 + 0.6 * float(i % 2)))
 	_arm_only(ai_tribe, &"firestorm")
 	ai._cast_spells()
@@ -923,6 +935,106 @@ func test_ai_casts_firestorm_on_big_cluster() -> void:
 		"big enemy cluster -> firestorm before fireball")
 	ai.free()
 	_free_world(w)
+
+
+## Worth it (user spec 2026-12-05): five braves are no target for 775 mana — unless
+## every spell is full and the income is being lost anyway.
+func test_ai_spares_the_firestorm_for_a_small_troop() -> void:
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, ai_tribe, Vector2i(40, 40))
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(34, 5, 40))
+	for i in range(5):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 0,
+			Vector3(44 + 0.6 * float(i % 3), 5, 40 + 0.6 * float(i % 2)))
+	_arm_only(ai_tribe, &"firestorm")
+	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) == &"", "five braves are not worth a firestorm")
+	check(int(ai.dbg_spell_skips.get(&"firestorm", 0)) >= 1, "the skip is counted")
+	for sp in ai_tribe.spells:
+		sp.charges = sp.max_charges
+	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) != &"",
+		"everything full: the AI spends a charge on the small troop after all")
+	ai.free()
+	_free_world(w)
+
+
+func test_spell_worth_rules() -> void:
+	var fb: float = AIState.spell_worth_needed(Balance.SPELL_FIREBALL_CHARGE_COST, false, false)
+	check(fb <= AIState.unit_spell_value(&"brave"), "a fireball is worth a single brave")
+	var fs: float = AIState.spell_worth_needed(Balance.SPELL_FIRESTORM_CHARGE_COST, false, false)
+	check(fs > 5.0 * AIState.unit_spell_value(&"brave"), "a firestorm is not worth five braves")
+	check(fs <= 7.0 * AIState.unit_spell_value(&"warrior"), "a firestorm is worth seven soldiers")
+	check(AIState.spell_worth_needed(800.0, false, true) < AIState.spell_worth_needed(800.0, false, false),
+		"at home a smaller target suffices")
+	check(AIState.spell_worth_needed(800.0, true, false) < AIState.spell_worth_needed(800.0, false, true),
+		"everything full: smaller still")
+	var lt: float = AIState.spell_worth_needed(Balance.SPELL_LIGHTNING_CHARGE_COST, false, false)
+	check(AIState.unit_spell_value(&"shaman") >= lt, "lightning is worth the enemy shaman")
+	check(AIState.unit_spell_value(&"warrior") < lt, "lightning is not worth a lone warrior")
+	check(AIState.unit_spell_value(&"golem", 5) > AIState.unit_spell_value(&"golem", 1),
+		"a big golem is worth more than a small one")
+	check(AIState.building_spell_value(&"hut", 3) > AIState.building_spell_value(&"hut", 0),
+		"an upgraded hut is worth more")
+	check(AIState.building_spell_value(&"major", 0, true) < AIState.building_spell_value(&"major"),
+		"a construction site counts less")
+	var vo: float = AIState.spell_worth_needed(Balance.SPELL_VOLCANO_CHARGE_COST, false, false)
+	check(2.0 * AIState.building_spell_value(&"hut") < vo, "a volcano is not worth two huts")
+
+
+## Target tribe (user spec 2026-12-05): distance decides, but a tribe another AI already
+## attacks counts as farther, the present target and a recent attacker as nearer.
+func test_target_tribe_score() -> void:
+	var player: float = AIState.target_tribe_score(1.41, 1, false, false)
+	var other_ai: float = AIState.target_tribe_score(2.0, 0, false, false)
+	check(other_ai < player,
+		"the opposite AI beats the nearer player that another AI already attacks")
+	check(AIState.target_tribe_score(1.41, 0, false, false) < other_ai,
+		"without a rival the nearer tribe wins")
+	check(AIState.target_tribe_score(1.0, 0, true, false) < AIState.target_tribe_score(1.0, 0, false, false),
+		"the present target is kept")
+	check(AIState.target_tribe_score(1.0, 0, false, true) < AIState.target_tribe_score(1.0, 0, false, false),
+		"a recent attacker draws the wave")
+
+
+## The controller publishes its target and avoids the victim another AI already has.
+func test_ai_avoids_ganging_up() -> void:
+	var td: TerrainData = _flat_terrain(5.0)
+	var nav: NavGrid = NavGrid.new(td)
+	var tribes: Array[Tribe] = [Tribe.new(0), Tribe.new(1), Tribe.new(2)]
+	var tm: TreeManager = TreeManager.new()
+	tm.setup(td, nav)
+	var wpm: WoodPileManager = WoodPileManager.new()
+	wpm.setup(td)
+	var um: UnitManager = UnitManager.new()
+	um.setup(td, nav, tribes, tm, wpm)
+	var bm: BuildingManager = BuildingManager.new()
+	bm.setup(td, nav, um, wpm)
+	var tc: TribeCommands = TribeCommands.new()
+	tc.setup(nav, bm, um, tm)
+	# The AI (tribe 2) at x 70; the player (tribe 0) at x 40, tribe 1 at x 110 —
+	# the player is the nearer one.
+	bm.place(HUT_SCENE, tribes[0], Vector2i(40, 64), 0, true)
+	bm.place(HUT_SCENE, tribes[1], Vector2i(110, 64), 0, true)
+	var ai: AIController = AIController.new()
+	ai.setup(tribes[2], tc, um, bm, tm, nav, Vector2i(70, 64))
+	ai._update_target_tribe({})
+	check(tribes[2].ai_target_tribe == 0, "alone, the AI goes for the nearest tribe")
+	# Tribe 1 is an AI too and already attacks the player: a fresh review switches.
+	tribes[1].ai_target_tribe = 0
+	ai._target_review = 0
+	tribes[2].ai_target_tribe = -1
+	ai._update_target_tribe({})
+	check(tribes[2].ai_target_tribe == 1, "the AI leaves the player to the other AI")
+	var aim: Vector3 = ai._attack_target_position()
+	check(aim.x > 100.0, "the wave goes for the chosen tribe's village")
+	ai.free()
+	tc.free()
+	tm.free()
+	wpm.free()
+	bm.free()
+	um.free()
 
 
 ## Feuerregen kennt keine Freunde (2026-09-06): steht eine eigene Einheit im
@@ -956,7 +1068,11 @@ func test_ai_summons_a_golem_at_an_enemy_building() -> void:
 	check(hut != null, "enemy hut in spell range")
 	_arm_only(ai_tribe, &"golem")
 	ai._cast_spells()
-	check(_pending_spell_id(ai_tribe) == &"golem", "the AI summons a golem at the building")
+	check(_pending_spell_id(ai_tribe) == &"", "a lone hut is not worth a golem (2026-12-05)")
+	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(46, 44), 0, true)
+	w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(46, 36), 0, true)
+	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) == &"golem", "the AI summons a golem at the village")
 	var golem: Unit = w.unit_manager.spawn_unit(
 		preload("res://scenes/units/golem.tscn"), 1, Vector3(38, 5, 40))
 	var cache: AIController.TickCache = ai.build_tick_cache()
@@ -1080,6 +1196,66 @@ func test_ai_summons_its_own_golems_in_fights() -> void:
 	check(_pending_spell_id(c.tribes[1]) == &"", "AI_GOLEM_MAX golems alive: no further one")
 	capped.free()
 	_free_world(c)
+
+
+## Gegengolem nur gegen ebenbuertige (Nutzervorgabe 2026-12-05): gegen einen groesseren feindlichen Golem
+## bekaeme der eigene nur massiv Schaden und machte wenig.
+func test_ai_summons_no_weaker_golem_against_a_bigger_one() -> void:
+	check(AIGolems.summon_holds_its_own(&"genesis_golem", Balance.GOLEM_HP),
+		"a fresh Genesis golem matches a fresh golem")
+	check(not AIGolems.summon_holds_its_own(&"demon_golem", Balance.GOLEM_HP),
+		"a fresh demon golem is no match for a fresh golem")
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, ai_tribe, Vector2i(100, 100))   # in the field
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(40, 5, 40))
+	var g: Golem = w.unit_manager.spawn_unit(GOLEM_SCENE, 0, Vector3(47, 5, 40)) as Golem
+	ai_tribe.set_spells(Spell.create_player_set())
+	for s in ai_tribe.spells:
+		s.charges = 1 if s.id == &"demon_golem" else 0
+	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) == &"", "no demon golem (500) against an 800 golem")
+	g.health = 400
+	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) == &"demon_golem", "against a smaller golem the demon golem goes in")
+	ai.free()
+	_free_world(w)
+
+
+## Blitz zuerst (Nutzervorgabe 2026-12-05): nur wenn ein feindlicher Golem die KI angreift (in ihrem Gebiet
+## steht) UND eine grosse Bedrohung ist, laedt sie ausschliesslich Blitz, bis er voll ist.
+func test_ai_charges_lightning_first_against_a_big_golem_attack() -> void:
+	check(AIGolems.lightning_priority(Balance.AI_LIGHTNING_PRIORITY_GOLEM_HP), "a big golem: priority")
+	check(not AIGolems.lightning_priority(Balance.AI_LIGHTNING_PRIORITY_GOLEM_HP - 1),
+		"a smaller golem is no big threat")
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, ai_tribe, Vector2i(40, 40))
+	ai_tribe.set_spells(Spell.create_player_set())
+	var g: Golem = w.unit_manager.spawn_unit(GOLEM_SCENE, 0, Vector3(47, 5, 40)) as Golem
+	g.health = Balance.AI_LIGHTNING_PRIORITY_GOLEM_HP - 100
+	ai._note_golem_threat(ai._detect_threat())
+	check(ai._lightning_priority_ticks == 0, "a small golem in the village: no priority")
+	g.health = Balance.AI_LIGHTNING_PRIORITY_GOLEM_HP
+	ai._note_golem_threat(ai._detect_threat())
+	check(ai._lightning_priority_ticks > 0, "a big golem attacks: lightning comes first")
+	ai._tick_spell_charging()
+	var active: Array[StringName] = []
+	for s in ai_tribe.spells:
+		if s.active:
+			active.append(s.id)
+	check(active == ([&"lightning"] as Array[StringName]), "only lightning charges")
+	ai_tribe.get_spell(&"lightning").charges = ai_tribe.get_spell(&"lightning").max_charges
+	ai._tick_spell_charging()
+	check(not ai_tribe.get_spell(&"lightning").active, "lightning full: the normal plan again")
+	# Gone from the village: the priority runs out.
+	g.position = Vector3(110, 5, 110)
+	g._sync_soa_pos()
+	for i in range(Balance.AI_LIGHTNING_PRIORITY_TICKS):
+		ai._note_golem_threat(ai._detect_threat())
+	check(ai._lightning_priority_ticks == 0, "the priority ends after the golem left")
+	ai.free()
+	_free_world(w)
 
 
 ## Ein feindlicher Golem im Dorf zaehlt nach seinem Leben; die Feuerkrieger nehmen ihn gezielt aufs Korn,
@@ -1510,6 +1686,29 @@ func test_build_order_scales_workshops_with_braves() -> void:
 	full["braves"] = 120
 	check(AIState.next_building_kind(full) == &"workshop",
 		"a big tribe wants a second catapult workshop")
+
+
+## User report 2026-12-05 "the AI never builds airships": the wharf was the last rung
+## and a growing tribe never got there. From AI_FIRST_SHOPS_POP followers the first
+## shop of every vehicle kind comes before more camps.
+func test_build_order_gets_a_wharf_once_established() -> void:
+	var growing: Dictionary = _counts({
+		"hut": AIState.TARGET_HUTS, "warrior_camp": 1, "firewarrior_camp": 1,
+		"temple": 1, "wood_depot": 1, "workshop": 1, "fireram_workshop": 1,
+		"population": Balance.AI_FIRST_SHOPS_POP, "housing_capacity": 1000,
+		"brave_stream": 200.0,   # the camps lag far behind: missing_camp_kind fires
+	})
+	check(AIState.missing_camp_kind(growing) != &"", "setup: the camps are short")
+	check(AIState.next_building_kind(growing) == &"airship_wharf",
+		"an established tribe builds its first wharf before more camps")
+	growing["airship_wharf"] = 1
+	check(AIState.next_building_kind(growing) != &"airship_wharf",
+		"the second wharf waits for the camps as before")
+	var young: Dictionary = growing.duplicate()
+	young["airship_wharf"] = 0
+	young["population"] = Balance.AI_FIRST_SHOPS_POP - 1
+	check(AIState.next_building_kind(young) != &"airship_wharf",
+		"a young tribe still puts its camps first")
 
 
 func test_build_order_asks_for_a_forward_depot_at_a_remote_grove() -> void:

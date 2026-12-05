@@ -42,6 +42,9 @@ static func _map_description(map_id: String) -> String:
 		"seenland": return "Doppelt groß. See in der Mitte, Start in den Ecken, angehobene Ecken."
 		"bergpass": return "Doppelt groß. Gebirge mit 3 engen Pässen teilt die Karte in zwei Hälften."
 		"plateau": return "Standardgröße. Start auf erhöhtem Plateau mit harten Kanten und einer Rampe."
+		MapGenerator.ISLAND_LARGE: return "Doppelt groß. Runde Insel, Wasser ringsum, viel Platz zwischen den Basen."
+		"flusstal": return "Doppelt groß. Ein Fluss teilt die Karte, drei Furten. Die KIs starten gemeinsam am Nordufer."
+		"kontinent": return "Dreifach groß. Hügelland mit See; zwei Gebirgszüge mit je zwei Pässen trennen deinen Süden vom Norden der KIs."
 	return ""
 
 

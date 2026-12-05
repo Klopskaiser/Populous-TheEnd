@@ -291,6 +291,17 @@ const FLATTEN_OFFSET: float = 5.5
 const FLATTEN_MIN_STEP: float = SpellContext.FOUNDATION_BREAK_DIFF + 0.3
 ## Enemies this close to the base anchor trigger the defence reaction.
 const DEFEND_RADIUS: float = 32.0
+## Radii over which _spell_value_at weighs a cast (2026-12-05) — the spells' own
+## reach where they have one (EarthquakeSpell.RADIUS, FirestormSpell.SPREAD_RADIUS,
+## SinkSpell.RADIUS, VolcanoZone.LAVA_REACH, SUPERTORNADO_GUARD), otherwise these.
+const WORTH_R_LIGHTNING: float = LightningSpell.TARGET_RADIUS
+const WORTH_R_FIREBALL: float = Balance.FIREBALL_SPLASH_RADIUS
+const WORTH_R_SWARM: float = 2.0 * Balance.SWARM_RADIUS
+const WORTH_R_TORNADO: float = Balance.TORNADO_RADIUS + 2.0
+const WORTH_R_HYPNOSIS: float = 0.6 * Balance.HYPNOSIS_AREA_SIZE
+const WORTH_R_FLATTEN: float = 5.0
+## A golem fights for minutes: the foes within this radius of its aim.
+const WORTH_R_GOLEM: float = 10.0
 ## Effective combat weight of the shaman / a militia brave in the
 ## chance-of-success estimate.
 const SHAMAN_POWER: float = 4.0
@@ -344,6 +355,13 @@ var _wave_initialized: bool = false
 ## Personality (2026-11-22, AIPersonality): aggressive by default — the old behaviour.
 var personality: AIPersonality = AIPersonality.aggressive()
 ## Spell raid (2026-11-22): shaman + escort on the way to an enemy village.
+## Target tribe bookkeeping (2026-12-05, _update_target_tribe): ticks to the next
+## review and the last tribe that attacked our territory.
+var _target_review: int = 0
+var _last_attacker: int = -1
+var _last_attacked_tick: int = -100000
+## AI ticks lightning still charges first (2026-12-05, _note_golem_threat).
+var _lightning_priority_ticks: int = 0
 var _raid_squad: Array[Unit] = []
 var _raid_target: Vector3 = Vector3.INF
 var _raid_ticks: int = 0
@@ -405,6 +423,8 @@ func save_state() -> Dictionary:
 		"tick_count": _tick_count,
 		"attack_order_countdown": _attack_order_countdown,
 		"rebuild_ticks": _rebuild_ticks,
+		"lightning_priority_ticks": _lightning_priority_ticks,
+		"target_tribe": tribe.ai_target_tribe if tribe != null else -1,
 	}
 
 
@@ -422,6 +442,9 @@ func load_state(data: Dictionary) -> void:
 	_tick_count = int(data.get("tick_count", _tick_count))
 	_attack_order_countdown = int(data.get("attack_order_countdown", _attack_order_countdown))
 	_rebuild_ticks = int(data.get("rebuild_ticks", _rebuild_ticks))
+	_lightning_priority_ticks = int(data.get("lightning_priority_ticks", 0))
+	if tribe != null:
+		tribe.ai_target_tribe = int(data.get("target_tribe", -1))
 
 
 ## Phase-shifts this AI's 1-Hz tick by `fraction` of the interval so several
@@ -458,6 +481,8 @@ static var dbg_threat_ticks: int = 0
 static var dbg_casts: Dictionary = {}
 ## The same per AI (2026-11-22): spell id -> casts of THIS tribe (diag_ai_match).
 var casts: Dictionary = {}
+## Casts this tribe passed up because the target was not worth the mana (2026-12-05).
+var dbg_spell_skips: Dictionary = {}
 static var dbg_spell_toggles: int = 0
 ## Baustellen, die die Nachkontrolle als abgeschnitten verworfen hat (10g Teil 2).
 static var dbg_site_scraps: int = 0
@@ -503,6 +528,8 @@ func tick_ai() -> void:
 	var threat: Dictionary = _detect_threat()
 	if not threat.is_empty():
 		dbg_threat_ticks += 1
+	_update_target_tribe(threat)
+	_note_golem_threat(threat)
 	# Vehicle caps scale with the tribe (10e): together with the scaling
 	# workshop targets this is the actual fix for "the AI hardly ever fields
 	# catapults or fire rams" — before, it never raised the defaults at all.
@@ -1592,6 +1619,19 @@ func _marching_only(squad: Array[Unit]) -> Array[Unit]:
 ## 10d defeat chain: last follower dies -> the circle sinks itself -> the shaman
 ## dies -> the tribe is out.
 func _attack_target_position() -> Vector3:
+	# The chosen target tribe first (2026-12-05, _update_target_tribe); the old
+	# "nearest enemy anything" stays the fallback.
+	var only: int = tribe.ai_target_tribe
+	if only >= 0:
+		var aimed: Vector3 = _nearest_target_of(only)
+		if aimed != Vector3.INF:
+			return aimed
+	return _nearest_target_of(-1)
+
+
+## Nearest attackable building of tribe `only` (-1: any enemy) to the own anchor,
+## else its nearest attackable unit; INF without any.
+func _nearest_target_of(only: int) -> Vector3:
 	var anchor_world: Vector3 = nav_grid.cell_to_world(base_anchor) \
 		if nav_grid != null else Vector3.ZERO
 	var best: Vector3 = Vector3.INF
@@ -1599,6 +1639,8 @@ func _attack_target_position() -> Vector3:
 	if building_manager != null:
 		for building in building_manager.buildings:
 			if not is_instance_valid(building) or building.tribe_id == tribe.id:
+				continue
+			if only >= 0 and building.tribe_id != only:
 				continue
 			if not building.is_attackable():
 				continue
@@ -1613,6 +1655,8 @@ func _attack_target_position() -> Vector3:
 		if not is_instance_valid(unit) or unit.tribe_id == tribe.id \
 				or unit.state == Unit.State.DEAD:
 			continue
+		if only >= 0 and unit.tribe_id != only:
+			continue
 		# A neutral enemy vehicle (nobody serving it) is no target — marching the
 		# wave at an abandoned catapult would siege scrap (2026-09-06).
 		if unit is CrewedVehicle and not (unit as CrewedVehicle).auto_attackable():
@@ -1622,6 +1666,97 @@ func _attack_target_position() -> Vector3:
 			best_dist = d
 			best = unit.position
 	return best
+
+
+## Picks the tribe the waves and raids go for (user spec 2026-12-05): the lowest
+## AIState.target_tribe_score — distance, lengthened for every OTHER AI already
+## after that tribe, shortened for the present target and for a recent attacker.
+## Re-evaluated every AI_TARGET_REVIEW_TICKS; during a wave only when the target
+## is gone. Published as tribe.ai_target_tribe for the other AIs.
+func _update_target_tribe(threat: Dictionary) -> void:
+	if not threat.is_empty():
+		var attacker = threat.get("enemy")
+		if attacker != null and is_instance_valid(attacker):
+			_last_attacker = (attacker as Unit).tribe_id
+			_last_attacked_tick = _tick_count
+	var current: int = tribe.ai_target_tribe
+	if current >= 0 and _tribe_in_play(current):
+		_target_review -= 1
+		if state == AIState.State.ATTACK or _target_review > 0:
+			return
+	_target_review = Balance.AI_TARGET_REVIEW_TICKS
+	var dists: Dictionary = _tribe_target_distances()
+	var best: int = -1
+	var best_score: float = INF
+	var ids: Array = dists.keys()
+	ids.sort()   # deterministic tie-break
+	for id in ids:
+		var others: int = 0
+		for t in unit_manager.tribes:
+			if t.id != tribe.id and t.id != id and not t.eliminated and t.ai_target_tribe == id:
+				others += 1
+		var revenge: bool = id == _last_attacker \
+			and _tick_count - _last_attacked_tick <= Balance.AI_TARGET_REVENGE_TICKS
+		var score: float = AIState.target_tribe_score(float(dists[id]), others, id == current,
+			revenge)
+		if score < best_score:
+			best_score = score
+			best = int(id)
+	if best != current and debug_log:
+		print("KI %d (%s): Ziel Stamm %d -> %d" % [tribe.id, personality.display_name(),
+			current, best])
+	tribe.ai_target_tribe = best
+
+
+## Lightning first (user spec 2026-12-05): an enemy golem in our territory (the threat's
+## "golem") that counts as a big threat (AIGolems.lightning_priority) holds the priority for
+## AI_LIGHTNING_PRIORITY_TICKS after it was last seen there.
+func _note_golem_threat(threat: Dictionary) -> void:
+	var g = threat.get("golem")
+	if g != null and is_instance_valid(g) and AIGolems.lightning_priority((g as Unit).health):
+		_lightning_priority_ticks = Balance.AI_LIGHTNING_PRIORITY_TICKS
+	elif _lightning_priority_ticks > 0:
+		_lightning_priority_ticks -= 1
+
+
+func _tribe_in_play(id: int) -> bool:
+	if unit_manager == null:
+		return false
+	for t in unit_manager.tribes:
+		if t.id == id:
+			return not t.eliminated
+	return false
+
+
+## Flat distance from the own anchor to every enemy tribe still in play: its nearest
+## attackable building, or (none standing) its nearest living unit.
+func _tribe_target_distances() -> Dictionary:
+	var out: Dictionary = {}
+	if unit_manager == null or nav_grid == null:
+		return out
+	var here: Vector3 = nav_grid.cell_to_world(base_anchor)
+	var in_play: Dictionary = {}
+	for t in unit_manager.tribes:
+		if t.id != tribe.id and not t.eliminated:
+			in_play[t.id] = true
+	if building_manager != null:
+		for b in building_manager.buildings:
+			if not is_instance_valid(b) or b.health <= 0 or not in_play.has(b.tribe_id) \
+					or not b.is_attackable():
+				continue
+			var d: float = _flat_span(here, b.center_world())
+			if d < float(out.get(b.tribe_id, INF)):
+				out[b.tribe_id] = d
+	if out.size() < in_play.size():
+		var built: Dictionary = out.duplicate()   # tribes that still have a building
+		for u in unit_manager.units:
+			if not is_instance_valid(u) or u.state == Unit.State.DEAD \
+					or not in_play.has(u.tribe_id) or built.has(u.tribe_id):
+				continue
+			var d: float = _flat_span(here, u.position)
+			if d < float(out.get(u.tribe_id, INF)):
+				out[u.tribe_id] = d
+	return out
 
 
 ## Heuristic, in priority order (one cast per tick; a spell without a stored
@@ -1644,6 +1779,81 @@ func _cast(spell_id: StringName, at: Vector3) -> bool:
 	return true
 
 
+## Casts `spell_id` at `at` only if it is worth it (user spec 2026-12-05): the enemy
+## value within `radius` (_spell_value_at) must reach AIState.spell_worth_needed.
+## Counts refusals in `dbg_spell_skips`.
+func _cast_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
+	if not _spell_worth(spell_id, at, radius):
+		return false
+	return _cast(spell_id, at)
+
+
+## Is a cast of `spell_id` at `at` worth its mana? False without a charge.
+func _spell_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
+	if at == Vector3.INF or tribe == null:
+		return false
+	var spell: Spell = tribe.get_spell(spell_id)
+	if spell == null or spell.charges <= 0:
+		return false
+	var need: float = AIState.spell_worth_needed(spell.charge_cost, _all_spells_full(),
+		_near_home(at))
+	if _spell_value_at(at, radius) >= need:
+		return true
+	dbg_spell_skips[spell_id] = int(dbg_spell_skips.get(spell_id, 0)) + 1
+	return false
+
+
+## Every spell full: income is lost (no mana banking), so smaller targets are fine.
+func _all_spells_full() -> bool:
+	for s in tribe.spells:
+		if not s.is_full():
+			return false
+	return not tribe.spells.is_empty()
+
+
+## True when `at` lies within the defence radius of the own base anchor.
+func _near_home(at: Vector3) -> bool:
+	if nav_grid == null:
+		return false
+	return _flat_span(at, nav_grid.cell_to_world(base_anchor)) <= _defend_radius()
+
+
+## Enemy value within `radius` of `at`: units by kind (AIState.unit_spell_value),
+## attackable buildings by kind (AIState.building_spell_value, centre within radius
+## plus half the footprint).
+func _spell_value_at(at: Vector3, radius: float) -> float:
+	var value: float = 0.0
+	if unit_manager != null:
+		for u in unit_manager.get_units_in_radius(at, radius):
+			if u.tribe_id == tribe.id or u.state == Unit.State.DEAD or not u.is_targetable():
+				continue
+			value += AIState.unit_spell_value(u.unit_kind(), AIGolems.power_of(u))
+	if building_manager != null:
+		for b in building_manager.buildings:
+			if not is_instance_valid(b) or b.tribe_id == tribe.id or b.health <= 0 \
+					or not b.is_attackable():
+				continue
+			var c: Vector3 = b.center_world()
+			var reach: float = radius + 0.5 * float(maxi(b.footprint.x, b.footprint.y))
+			if Vector2(c.x - at.x, c.z - at.z).length_squared() > reach * reach:
+				continue
+			value += AIState.building_spell_value(_building_value_kind(b),
+				(b as Hut).upgrade_stage if b is Hut else 0, b.under_construction)
+	return value
+
+
+func _building_value_kind(b: Building) -> StringName:
+	if b is Hut:
+		return &"hut"
+	if b is Watchtower:
+		return &"tower"
+	if b is Forester or b is WoodDepot:
+		return &"minor"
+	if b is TrainingBuilding or b is Workshop:
+		return &"major"
+	return &"minor"
+
+
 ## Decides which spells keep charging (phase 10k; personality since 2026-11-22):
 ## the personality's everyday stock first, plus ONE big spell it saves for — the
 ## rule lives in AIState.spell_charge_plan. Before, the AI kept the cheapest open
@@ -1659,6 +1869,12 @@ func _tick_spell_charging() -> void:
 			"full": spell.is_full(), "charges": spell.charges})
 	var wanted: Array[StringName] = AIState.spell_charge_plan(listed,
 		tribe.charging_income(), personality.spell_reserve, personality.spell_goals)
+	# A big enemy golem attacked us (2026-12-05, _note_golem_threat): all income into
+	# lightning until it is full — it hits golems double.
+	if _lightning_priority_ticks > 0:
+		var lightning: Spell = tribe.get_spell(&"lightning")
+		if lightning != null and not lightning.is_full():
+			wanted = [&"lightning"]
 	for spell in tribe.spells:
 		var want: bool = spell.id in wanted
 		if spell.active != want:
@@ -1696,7 +1912,7 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 			enemies.append(unit)
 	for enemy in enemies:
 		if enemy.unit_kind() == &"shaman":
-			if _cast(&"lightning", enemy.position):
+			if _cast_worth(&"lightning", enemy.position, WORTH_R_LIGHTNING):
 				return
 			break
 	# An enemy golem near the shaman (2026-11-21): lightning hits a golem double, the
@@ -1704,10 +1920,10 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 	# summoned against it (below).
 	var enemy_golem: Golem = AIGolems.biggest_golem(enemies)
 	if enemy_golem != null:
-		if _cast(&"lightning", enemy_golem.position):
+		if _cast_worth(&"lightning", enemy_golem.position, WORTH_R_LIGHTNING):
 			return
 		if _firestorm_safe(enemy_golem.position) \
-				and _cast(&"firestorm", enemy_golem.position):
+				and _cast_worth(&"firestorm", enemy_golem.position, FirestormSpell.SPREAD_RADIUS):
 			return
 	# Enemy preachers are the AI's worst matchup — they convert its army away
 	# and converting units cannot even be attacked in melee. Two or more in one
@@ -1719,11 +1935,11 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 			preachers.append(enemy)
 	if not preachers.is_empty():
 		var spot: Vector3 = _hypnosis_spot(preachers, 2)
-		if spot != Vector3.INF and _cast(&"hypnosis", spot):
+		if spot != Vector3.INF and _cast_worth(&"hypnosis", spot, WORTH_R_HYPNOSIS):
 			return
-		if _cast(&"lightning", preachers[0].position):
+		if _cast_worth(&"lightning", preachers[0].position, WORTH_R_LIGHTNING):
 			return
-		if _cast(&"fireball", preachers[0].position):
+		if _cast_worth(&"fireball", preachers[0].position, WORTH_R_FIREBALL):
 			return
 	var target_building: Building = _nearest_enemy_building(shaman.position,
 		SPELL_SCAN_RADIUS)
@@ -1745,14 +1961,15 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 				aim = ground_foes[0].position
 		elif target_building != null:
 			aim = target_building.center_world()
-		if aim != Vector3.INF and _summon_golem(shaman, aim, _shaman_at_home(shaman, threat)):
+		if aim != Vector3.INF and _summon_golem(shaman, aim, _shaman_at_home(shaman, threat),
+				enemy_golem):
 			return
 	# A big fight: the crowd spells (2026-11-22).
 	if ground_foes.size() >= Balance.AI_BIG_FIGHT_ENEMIES and _cast_on_crowd(ground_foes):
 		return
 	# Hypnosis on a squad (2026-11-22): turns the enemy's soldiers against it for 30 s.
 	var hypno: Vector3 = _hypnosis_spot(ground_foes, Balance.AI_HYPNOSIS_MIN_UNITS)
-	if hypno != Vector3.INF and _cast(&"hypnosis", hypno):
+	if hypno != Vector3.INF and _cast_worth(&"hypnosis", hypno, WORTH_R_HYPNOSIS):
 		return
 	if target_building != null and _cast_on_village(target_building):
 		return
@@ -1760,14 +1977,14 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 		var centroid: Vector3 = Vector3.ZERO
 		for enemy in enemies:
 			centroid += enemy.position
-		if _cast(&"swarm", centroid / float(enemies.size())):
+		if _cast_worth(&"swarm", centroid / float(enemies.size()), WORTH_R_SWARM):
 			return
 	# A clump of enemies and none of ours nearby: the tornado flings them (2026-11-22).
 	# It is tribe-blind, hence the own-units/-buildings guard.
 	var clump: Array = _best_spot(ground_foes, CLUSTER_RADIUS)
 	if int(clump[1]) >= Balance.AI_TORNADO_MIN_ENEMIES \
 			and _area_free_of_own(clump[0], Balance.TORNADO_RADIUS + 5.0) \
-			and _cast(&"tornado", clump[0]):
+			and _cast_worth(&"tornado", clump[0], WORTH_R_TORNADO):
 		return
 	var cluster: Vector3 = _densest_cluster(enemies)
 	if cluster != Vector3.INF:
@@ -1776,10 +1993,10 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 		# down where own units stand — in a melee that is the whole wave.
 		if _count_enemies_near(enemies, cluster, FirestormSpell.SPREAD_RADIUS) \
 				>= FIRESTORM_MIN_ENEMIES and _firestorm_safe(cluster):
-			if _cast(&"firestorm", cluster):
+			if _cast_worth(&"firestorm", cluster, FirestormSpell.SPREAD_RADIUS):
 				return
-		_cast(&"fireball", cluster)
-		return
+		if _cast_worth(&"fireball", cluster, WORTH_R_FIREBALL):
+			return
 	# A FULL fireball stock is income going to waste (no mana banking): spend one on
 	# the nearest soldier, else on anyone (2026-11-22).
 	var fireball: Spell = tribe.get_spell(&"fireball")
@@ -1789,7 +2006,7 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 			if foe.unit_kind() in [&"warrior", &"firewarrior", &"preacher"]:
 				pick = foe
 				break
-		_cast(&"fireball", pick.position)
+		_cast_worth(&"fireball", pick.position, WORTH_R_FIREBALL)
 
 
 ## The crowd spells for a big fight (2026-11-22). Supertornado and earthquake were
@@ -1798,18 +2015,18 @@ func _cast_on_crowd(foes: Array[Unit]) -> bool:
 	var wide: Array = _best_spot(foes, Balance.SUPERTORNADO_RADIUS + 1.5)
 	if int(wide[1]) >= Balance.AI_SUPERTORNADO_MIN_ENEMIES \
 			and _area_free_of_own(wide[0], SUPERTORNADO_GUARD) \
-			and _cast(&"supertornado", wide[0]):
+			and _cast_worth(&"supertornado", wide[0], SUPERTORNADO_GUARD):
 		return true
 	# The earthquake spares own units and buildings, but it reshapes the ground and
 	# opens a lava fault — not inside the own village.
 	var quake: Array = _best_spot(foes, EarthquakeSpell.RADIUS * 0.6)
 	if int(quake[1]) >= Balance.AI_EARTHQUAKE_MIN_ENEMIES \
 			and not _own_buildings_near(quake[0], EarthquakeSpell.RADIUS + 3.0) \
-			and _cast(&"earthquake", quake[0]):
+			and _cast_worth(&"earthquake", quake[0], EarthquakeSpell.RADIUS):
 		return true
 	var rain: Array = _best_spot(foes, FirestormSpell.SPREAD_RADIUS * 0.7)
 	if int(rain[1]) >= FIRESTORM_MIN_ENEMIES and _firestorm_safe(rain[0]) \
-			and _cast(&"firestorm", rain[0]):
+			and _cast_worth(&"firestorm", rain[0], FirestormSpell.SPREAD_RADIUS):
 		return true
 	return false
 
@@ -1819,30 +2036,31 @@ func _cast_on_crowd(foes: Array[Unit]) -> bool:
 func _cast_on_village(building: Building) -> bool:
 	var center: Vector3 = building.center_world()
 	if _enemy_buildings_near(center, VolcanoZone.LAVA_REACH) >= VOLCANO_MIN_BUILDINGS \
-			and _cast(&"volcano", center):
+			and _cast_worth(&"volcano", center, VolcanoZone.LAVA_REACH):
 		return true
 	if _enemy_buildings_near(center, EarthquakeSpell.RADIUS) \
-			>= Balance.AI_EARTHQUAKE_MIN_BUILDINGS and _cast(&"earthquake", center):
+			>= Balance.AI_EARTHQUAKE_MIN_BUILDINGS \
+			and _cast_worth(&"earthquake", center, EarthquakeSpell.RADIUS):
 		return true
 	if _enemy_buildings_near(center, Balance.SUPERTORNADO_RADIUS + 4.0) \
 			>= Balance.AI_SUPERTORNADO_MIN_BUILDINGS \
 			and _area_free_of_own(center, SUPERTORNADO_GUARD) \
-			and _cast(&"supertornado", center):
+			and _cast_worth(&"supertornado", center, SUPERTORNADO_GUARD):
 		return true
 	if _enemy_buildings_near(center, FirestormSpell.SPREAD_RADIUS) \
 			>= Balance.AI_FIRESTORM_MIN_BUILDINGS and _firestorm_safe(center) \
-			and _cast(&"firestorm", center):
+			and _cast_worth(&"firestorm", center, FirestormSpell.SPREAD_RADIUS):
 		return true
-	if center.y <= SINK_COAST_HEIGHT and _cast(&"sink", center):
+	if center.y <= SINK_COAST_HEIGHT and _cast_worth(&"sink", center, SinkSpell.RADIUS):
 		return true
 	var flatten_at: Vector3 = _flatten_break_point(building)
-	if flatten_at != Vector3.INF and _cast(&"flatten", flatten_at):
+	if flatten_at != Vector3.INF and _cast_worth(&"flatten", flatten_at, WORTH_R_FLATTEN):
 		return true
-	if _cast(&"tornado", center):
+	if _cast_worth(&"tornado", center, WORTH_R_TORNADO):
 		return true
-	if _cast(&"earthquake", center):
+	if _cast_worth(&"earthquake", center, EarthquakeSpell.RADIUS):
 		return true
-	return _cast(&"lightning", center)
+	return _cast_worth(&"lightning", center, WORTH_R_LIGHTNING)
 
 
 ## Best square for a hypnosis among `foes`: the candidate whose 4 x 4 m square
@@ -2028,17 +2246,24 @@ func _raid_target_building() -> Vector3:
 		return Vector3.INF
 	var from: Vector3 = tribe.shaman.position if _shaman_alive() \
 		else nav_grid.cell_to_world(base_anchor)
-	var best: Vector3 = Vector3.INF
-	var best_d: float = INF
-	for b in building_manager.buildings:
-		if not is_instance_valid(b) or b.tribe_id == tribe.id or b.health <= 0 \
-				or not b.is_attackable():
-			continue
-		var d: float = b.center_world().distance_squared_to(from)
-		if d < best_d:
-			best_d = d
-			best = b.center_world()
-	return best
+	# The target tribe's village first (2026-12-05), any enemy building otherwise.
+	var only: int = tribe.ai_target_tribe
+	for pass_only in ([only, -1] if only >= 0 else [-1]):
+		var best: Vector3 = Vector3.INF
+		var best_d: float = INF
+		for b in building_manager.buildings:
+			if not is_instance_valid(b) or b.tribe_id == tribe.id or b.health <= 0 \
+					or not b.is_attackable():
+				continue
+			if pass_only >= 0 and b.tribe_id != pass_only:
+				continue
+			var d: float = b.center_world().distance_squared_to(from)
+			if d < best_d:
+				best_d = d
+				best = b.center_world()
+		if best != Vector3.INF:
+			return best
+	return Vector3.INF
 
 
 ## The tribe's living golems (from the tick cache when there is one).
@@ -2055,13 +2280,19 @@ func _own_golem_count(cache: TickCache) -> int:
 ## Summons a golem 3 m in front of the shaman toward `aim`, trying the golem spells in
 ## AIGolems.summon_order (a spell without a charge falls through). The spell snaps the
 ## point onto walkable ground itself.
-func _summon_golem(shaman: Unit, aim: Vector3, at_home: bool) -> bool:
+## Against a bigger enemy golem nearby (`enemy_golem`) a kind whose fresh golem is weaker is
+## skipped (2026-12-05: it only takes heavy damage and does little — lightning answers instead).
+func _summon_golem(shaman: Unit, aim: Vector3, at_home: bool, enemy_golem: Golem = null) -> bool:
 	var toward: Vector3 = Vector3(aim.x - shaman.position.x, 0.0, aim.z - shaman.position.z)
 	var at: Vector3 = shaman.position
 	if toward.length_squared() > 0.001:
 		at += toward.normalized() * 3.0
 	for id in AIGolems.summon_order(at_home):
-		if _cast(id, at):
+		if enemy_golem != null and is_instance_valid(enemy_golem) \
+				and not AIGolems.summon_holds_its_own(id, enemy_golem.health):
+			continue
+		# Worth it (2026-12-05): the foes around the aim must be worth the summon.
+		if _spell_worth(id, aim, WORTH_R_GOLEM) and _cast(id, at):
 			return true
 	return false
 

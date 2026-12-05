@@ -478,7 +478,8 @@ func test_scenario_configs() -> void:
 	check(large.mode == MatchConfig.Mode.SURVIVAL and large.variant == MatchConfig.VARIANT_LARGE and not large.endless,
 		"large: a 20-wave survival")
 	check(MapGenerator.map_size(large.map_id) == 2 * MapGenerator.STANDARD_SIZE, "on the island of twice the edge")
-	check(not MapGenerator.map_ids().has(MapGenerator.ISLAND_LARGE), "(not offered in the skirmish list)")
+	# Since 2026-12-05 the large island is a skirmish map too (user spec: more and bigger maps).
+	check(MapGenerator.map_ids().has(MapGenerator.ISLAND_LARGE), "(also offered in the skirmish list)")
 	var golems: MatchConfig = MatchConfig.survival_golems()
 	check(golems.variant == MatchConfig.VARIANT_GOLEMS and golems.endless and golems.map_id == MapGenerator.DEFAULT_MAP,
 		"golem survival: endless, on the normal island")

@@ -108,10 +108,13 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 			if b is Hut:
 				stages[clampi((b as Hut).upgrade_stage, 0, 4)] += 1
 		var veh: int = 0
+		var ships: int = 0
 		for u in tribe.units:
 			if is_instance_valid(u) and u.state != Unit.State.DEAD \
 					and u.unit_kind() in [&"siege", &"fireram", &"airship"]:
 				veh += 1
+				if u.unit_kind() == &"airship":
+					ships += 1
 		var casts: Array[String] = []
 		if "casts" in ai:
 			var ids: Array = ai.casts.keys()
@@ -122,17 +125,25 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 		for s in tribe.spells:
 			if s.charges > 0:
 				charges.append("%s%d" % [String(s.id).substr(0, 4), s.charges])
-		print("  KI %d %-11s %-6s%s pop %4d br %4d armee %3d | Huetten %2d %s | Lager K%d F%d T%d | Turm %d Werk %d Fz %d | Baust %d | Mana %.1f/s" % [
+		print("  KI %d %-11s %-6s%s pop %4d br %4d armee %3d | Huetten %2d %s | Lager K%d F%d T%d | Turm %d Werk %d/%d/%d Fz %d (Zep %d) | Baust %d | Mana %.1f/s" % [
 			tribe.id, _personality_name(ai), AIState.State.keys()[ai.state],
 			" AUS" if tribe.eliminated else "", c.population, c.brave_count, c.army_count,
 			c.usable_huts, str(stages), int(kinds.get("warrior_camp", 0)),
 			int(kinds.get("firewarrior_camp", 0)), int(kinds.get("temple", 0)),
 			int(kinds.get("watchtower", 0)),
-			int(kinds.get("workshop", 0)) + int(kinds.get("fire_ram_workshop", 0))
-				+ int(kinds.get("airship_wharf", 0)),
-			veh, c.sites.size(), tribe.charging_income()])
-		print("        Zauber: %s | geladen: %s | Vorstoesse: %d" % [", ".join(casts) if not casts.is_empty() else "-",
-			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0)])
+			int(kinds.get("workshop", 0)), int(kinds.get("fire_ram_workshop", 0)),
+			int(kinds.get("airship_wharf", 0)),
+			veh, ships, c.sites.size(), tribe.charging_income()])
+		var skips: Array[String] = []
+		if "dbg_spell_skips" in ai:
+			var sids: Array = ai.dbg_spell_skips.keys()
+			sids.sort()
+			for id in sids:
+				skips.append("%s=%d" % [id, int(ai.dbg_spell_skips[id])])
+		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s" % [
+			", ".join(casts) if not casts.is_empty() else "-",
+			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0),
+			tribe.ai_target_tribe, ", ".join(skips) if not skips.is_empty() else "-"])
 		# Golems (2026-11-23): retreats, the Genesis golem's wood, and what each golem is doing now.
 		if ai.golem_ai != null and not c.golems.is_empty():
 			var now: Array[String] = []
