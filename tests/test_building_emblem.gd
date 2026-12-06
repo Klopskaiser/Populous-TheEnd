@@ -7,14 +7,17 @@ extends TestBase
 ## The models come from tools/gebaeude; a test whose model is missing is skipped
 ## (assets/models/buildings is filled per machine).
 
-const MODELS: Array[String] = ["fireram_workshop", "watchtower", "ritual_chamber"]
+const MODELS: Array[String] = ["fireram_workshop", "watchtower", "ritual_chamber", "wood_depot"]
 ## Painted surfaces per model: the emblem shield, plus the ridge paint (stamm_dach) on
-## the workshop and the paint blotches on the tower railing (stamm_bruestung).
-const PAINTED: Dictionary = {"fireram_workshop": 2, "watchtower": 2, "ritual_chamber": 1}
+## the workshop, the paint blotches on the tower railing (stamm_bruestung) and the
+## painted post caps of the wood depot (stamm_pfosten).
+const PAINTED: Dictionary = {"fireram_workshop": 2, "watchtower": 2, "ritual_chamber": 1,
+	"wood_depot": 2}
 const SCENES: Dictionary = {
 	"fireram_workshop": preload("res://scenes/buildings/fire_ram_workshop.tscn"),
 	"watchtower": preload("res://scenes/buildings/watchtower.tscn"),
 	"ritual_chamber": preload("res://scenes/buildings/ritual_chamber.tscn"),
+	"wood_depot": preload("res://scenes/buildings/wood_depot.tscn"),
 }
 
 
@@ -38,6 +41,14 @@ func test_emblem_surfaces_get_tribe_colour() -> void:
 				check(sm.get_shader_parameter("albedo_tex") is Texture2D,
 					"%s: the emblem keeps its own texture" % kind)
 		model.free()
+
+
+## The railing (stamm_bruestung) and the ridge (stamm_dach) are single sheets seen from
+## both sides; the override must not cull their back faces (railing vanished from
+## inside, bug 2026-12-06).
+func test_emblem_shader_is_double_sided() -> void:
+	check(Building.EMBLEM_SHADER.code.contains("cull_disabled"),
+		"tribe_emblem.gdshader renders back faces (render_mode cull_disabled)")
 
 
 func test_other_surfaces_untouched() -> void:

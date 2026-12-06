@@ -2040,8 +2040,9 @@ const WHARF_AIRSHIP_WOOD: int = 7   # war 8 (Nutzervorgabe 2026-11-21)
 # --- Holzstation ---
 const WOOD_DEPOT_WOOD_COST: int = 1
 const WOOD_DEPOT_HP: int = 180
-## Storage cap = 4 stock piles x WoodPile.MAX_AMOUNT.
-const WOOD_DEPOT_CAPACITY: int = 20
+## Storage cap = 5 stock piles x WoodPile.MAX_AMOUNT (Nutzervorgabe 2026-12-06,
+## war 20 = 4 Stapel: der fünfte steht in der Mitte des Regals).
+const WOOD_DEPOT_CAPACITY: int = 25
 
 # --- Wachturm ---
 const WATCHTOWER_WOOD_COST: int = 4

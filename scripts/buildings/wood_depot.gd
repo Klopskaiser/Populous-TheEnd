@@ -15,9 +15,12 @@ const WOOD_COST: int = Balance.WOOD_DEPOT_WOOD_COST
 const FOOTPRINT: Vector2i = Balance.WOOD_DEPOT_FOOTPRINT
 const MAX_HEALTH: int = Balance.WOOD_DEPOT_HP
 const CAPACITY: int = Balance.WOOD_DEPOT_CAPACITY
-## Stock pile slots (2x2 raster on the footprint cell).
-const STOCK_SLOTS: int = 4
+## Stock pile slots: a 2x2 raster on the footprint cell plus one in the middle
+## (filled last; 5 x WoodPile.MAX_AMOUNT = CAPACITY 25, user spec 2026-12-06).
+const STOCK_SLOTS: int = 5
 const SLOT_OFFSET: float = 0.28
+## A slot counts as taken while a stock pile stands closer than this to it.
+const SLOT_TAKEN_RADIUS: float = 0.1
 ## Foreign piles this close to the centre are folded into free stock space
 ## (deposit() merges can drop untracked piles right next to the rack).
 const ADOPT_RADIUS: float = 1.2
@@ -94,7 +97,7 @@ func store_wood(amount: int) -> int:
 		amount -= put
 	while amount > 0 and _stock_piles.size() < STOCK_SLOTS:
 		var pile: WoodPile = wood_pile_manager.create_pile_at(
-			_pile_slot_pos(_stock_piles.size()), false)
+			_pile_slot_pos(_free_slot()), false)
 		_stock_piles.append(pile)
 		var put: int = wood_pile_manager.add_to_pile(pile, amount)
 		stored += put
@@ -115,8 +118,26 @@ func take_stored(want: int) -> int:
 	return taken
 
 
+## First slot without a stock pile on it. Not simply the pile count: once an
+## earlier pile is used up, that count would point at a slot still taken.
+func _free_slot() -> int:
+	for i in range(STOCK_SLOTS):
+		var at: Vector3 = _pile_slot_pos(i)
+		var taken: bool = false
+		for pile in _stock_piles:
+			var d: Vector3 = (pile as WoodPile).position - at
+			if Vector2(d.x, d.z).length() < SLOT_TAKEN_RADIUS:
+				taken = true
+				break
+		if not taken:
+			return i
+	return _stock_piles.size() % STOCK_SLOTS
+
+
 func _pile_slot_pos(index: int) -> Vector3:
 	var c: Vector3 = center_world()
+	if index >= 4:
+		return c   # the middle slot, between the front and the back row
 	var sx: float = -SLOT_OFFSET if index % 2 == 0 else SLOT_OFFSET
 	var sz: float = -SLOT_OFFSET if index / 2 == 0 else SLOT_OFFSET
 	return Vector3(c.x + sx, c.y, c.z + sz)
@@ -154,14 +175,17 @@ func destroy() -> void:
 	super.destroy()
 
 
-# --- Visuals (placeholder) -------------------------------------------------------
+# --- Visuals --------------------------------------------------------------------
 
+## Model: assets/models/buildings/wood_depot.glb from tools/gebaeude (open log rack,
+## no roof, so the stock piles on the slots stay visible; painted post caps and a
+## small shield are the tribe-colour marker, so it gets no flag).
 func asset_kind() -> StringName:
 	return &"wood_depot"
 
 
-## A flat timber base with four corner posts — the visible stock are the real
-## wood-pile sprites sitting on the slots.
+## Placeholder without the model: a flat timber base with four corner posts — the
+## visible stock are the real wood-pile sprites sitting on the slots.
 func _create_visuals() -> void:
 	super._create_visuals()
 	if _has_custom_model:

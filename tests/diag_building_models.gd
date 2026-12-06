@@ -1,7 +1,7 @@
 extends SceneTree
 
-## BUILDING MODELS — renders the fire-ram workshop, the watchtower and the ritual
-## chamber from tools/gebaeude/gebaeude_bauen.py to PNG stills (NOT part of the
+## BUILDING MODELS — renders the fire-ram workshop, the watchtower, the ritual
+## chamber and the wood depot (Holzstation) from tools/gebaeude/gebaeude_bauen.py to PNG stills (NOT part of the
 ## suite). After rebuilding the models run `--headless --import` once, then:
 ##   godot --path . -s res://tests/diag_building_models.gd -- <output dir>
 ## WITHOUT --headless (it needs a real renderer). Without an output dir the stills
@@ -15,6 +15,11 @@ extends SceneTree
 ##   5_seite   the same row from the south-east, low
 ##   6-10      the tribe emblems up close (blue and red)
 ##   14_bruestung, 15_first   the tribe paint up close (tower railing, workshop ridge)
+##   16_holzstation, 17_holzstation_ost   the wood depot full (25 wood = five real
+##             WoodPile sprites on its slots) next to an empty one, from the south and
+##             from the east (the piles are billboards, the rack must not hide them)
+##   18_holzstapel   loose piles with 1..5 wood, each on its own 1 m tile (dark
+##             tile marks), from the game camera: the full pile must fit its tile
 ##   11-13_standard   the game's default zoom (CameraRig boom 45) from the south, the
 ##             east and the north (Q/E yaw): the emblems are the only colour marker,
 ##             one has to show from every side; each also as <name>_ausschnitt, the
@@ -24,6 +29,7 @@ const PITCH_DEG: float = 55.0
 const RAM_SCENE: PackedScene = preload("res://scenes/buildings/fire_ram_workshop.tscn")
 const TOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const RITUAL_SCENE: PackedScene = preload("res://scenes/buildings/ritual_chamber.tscn")
+const DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
 const UNIT_HEIGHT: float = 1.44
 
 var _out_dir: String = "user://building_models"
@@ -73,6 +79,7 @@ func _run() -> void:
 	bm.setup(td, nav, um, wpm)
 	root.add_child(bm)
 	bm.set_physics_process(false)
+	root.add_child(wpm)   # the depot's stock are real piles, they must be in the tree
 	_keep = [nav, tribes, wpm, um]
 
 	var ram: Building = _finished(bm, RAM_SCENE, tribes[0], Vector2i(30, 30), 0)
@@ -81,6 +88,17 @@ func _run() -> void:
 	_finished(bm, RAM_SCENE, tribes[1], Vector2i(29, 20), 1)
 	_finished(bm, TOWER_SCENE, tribes[1], Vector2i(37, 22), 0)
 	_finished(bm, RITUAL_SCENE, tribes[1], Vector2i(43, 22), 0)
+	var depot: WoodDepot = _finished(bm, DEPOT_SCENE, tribes[0], Vector2i(35, 37), 0) as WoodDepot
+	depot.store_wood(WoodDepot.CAPACITY)
+	_finished(bm, DEPOT_SCENE, tribes[0], Vector2i(37, 37), 0)
+	var red_depot: WoodDepot = _finished(bm, DEPOT_SCENE, tribes[1], Vector2i(35, 25), 0) as WoodDepot
+	red_depot.store_wood(12)
+	_post(depot.center_world() + Vector3(-1.2, 0.0, 0.0))
+	for i in range(WoodPile.MAX_AMOUNT):
+		var at: Vector3 = Vector3(40.5 + 2.0 * float(i), 5.0, 40.5)
+		_tile(at)
+		var pile: WoodPile = wpm.create_pile_at(at)
+		wpm.add_to_pile(pile, i + 1)
 	for b in [ram, tower, ritual]:
 		var c: Vector3 = (b as Building).center_world()
 		_post(c + Vector3(float((b as Building).footprint.x) * 0.5 + 0.5, 0.0, 0.0))
@@ -132,6 +150,16 @@ func _run() -> void:
 	_camera.look_at_from_position(rc + Vector3(4.0, 6.0, 5.0), rc + Vector3(0.0, 2.6, 0.0), Vector3.UP)
 	await _wait(0.15)
 	await _shot("15_first")
+	var dc: Vector3 = depot.center_world() + Vector3(1.0, 0.5, 0.0)
+	_aim(dc, 7.0)
+	await _wait(0.15)
+	await _shot("16_holzstation")
+	_aim(dc, 7.0, deg_to_rad(90.0))
+	await _wait(0.15)
+	await _shot("17_holzstation_ost")
+	_aim(Vector3(44.5, 5.3, 40.5), 4.0)
+	await _wait(0.15)
+	await _shot("18_holzstapel")
 	for v in [["11_standard_sued", 0.0], ["12_standard_ost", 90.0], ["13_standard_nord", 180.0]]:
 		_aim(Vector3(38.0, 5.0, 27.0), 45.0, deg_to_rad(v[1]))
 		await _wait(0.15)
@@ -162,6 +190,19 @@ func _post(foot: Vector3) -> void:
 	post.material_override = mat
 	post.position = foot + Vector3(0.0, UNIT_HEIGHT * 0.5, 0.0)
 	root.add_child(post)
+
+
+## A flat dark 1 m x 1 m tile mark under `centre` (to measure a pile against).
+func _tile(centre: Vector3) -> void:
+	var mark: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(0.98, 0.02, 0.98)
+	mark.mesh = box
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.25, 0.3, 0.2)
+	mark.material_override = mat
+	mark.position = centre + Vector3(0.0, 0.01, 0.0)
+	root.add_child(mark)
 
 
 ## yaw 0 looks north from the south; positive yaw swings the camera east.

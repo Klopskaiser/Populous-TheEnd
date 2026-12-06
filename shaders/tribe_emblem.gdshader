@@ -9,6 +9,13 @@ shader_type spatial;
 // <= 0.05, planks <= 0.13 and thatch <= 0.37 (the "stamm_dach" ridge paint sits on
 // thatch, hence the high threshold). The paint's own brightness scales the tribe
 // colour, so wear and grain stay visible instead of a flat colour patch.
+//
+// cull_disabled: some painted surfaces are single sheets meant to be seen from both
+// sides (the watchtower railing "stamm_bruestung", the workshop ridge "stamm_dach").
+// The glTF material is double-sided, but this override replaces it, so without the
+// flag the railing vanished when seen from inside the deck (bug 2026-12-06). The
+// one-sided shields lose nothing: their back faces sit inside walls or the stele.
+render_mode cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 tribe_color : source_color = vec4(1.0);
