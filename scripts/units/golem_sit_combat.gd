@@ -227,19 +227,6 @@ static func sit_attack(kind: StringName) -> Dictionary:
 	return Balance.GOLEM_SIT_ATTACKS[TABLE_KEY[kind]]
 
 
-## The standing attack it sounds like (and plays the strike sound of).
-static func model_of(kind: StringName) -> StringName:
-	if kind == KICK_L or kind == KICK_R or kind == GROW:
-		return Golem.ATTACK_KICK
-	if kind == CLAP or kind == DOUBLE_STOMP:
-		return Golem.ATTACK_DRUM
-	if kind == HOP:
-		return Golem.ATTACK_STOMP
-	if kind == WIPE_L or kind == WIPE_R:
-		return Golem.ATTACK_SWAT
-	return Golem.ATTACK_SLAM
-
-
 ## Damage (user spec 2026-11-19): its damage at 30 m (sit table) plus what this golem gains for its category
 ## from growth steps that began at 30 m or more (Golem.sit_damage_growth) — category trample: a multiple of
 ## the trample damage (from the height) —, times GOLEM_SIT_MULT_DAMAGE and the golem's sit modifier. The
@@ -1087,7 +1074,7 @@ func _land(kind: StringName, at: Vector3) -> void:
 			g._strike_building(b, Golem.building_damage_for(dmg))
 	last_struck[kind] = struck
 	last_struck_buildings[kind] = struck_b
-	g._play_strike_sfx(model_of(kind))
+	g._play_strike_sfx(kind)   # its own sound, else its category (Golem.STRIKE_SFX)
 
 
 ## Where the one she turns to stands — INF when it is dead, gone, no longer an enemy

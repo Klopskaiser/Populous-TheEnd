@@ -21,8 +21,8 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabl
 // The colours are the SAME uniforms as the sea (water.gdshader) so the lip cannot
 // drift out of tune with the surface it flows out of.
 
-uniform vec3 deep : source_color = vec3(0.055, 0.16, 0.40);
-uniform vec3 crest : source_color = vec3(0.13, 0.30, 0.58);
+uniform vec3 deep : source_color = vec3(0.0, 0.01, 0.34);
+uniform vec3 crest : source_color = vec3(0.01, 0.05, 0.48);
 // Metres of UV travel per second.
 uniform float scroll_speed = 1.6;
 // Vertical tiling length in metres — how tall one repeat of the streak pattern is.
@@ -40,6 +40,16 @@ uniform vec3 glow : source_color = vec3(0.55, 0.80, 1.0);
 uniform float glow_strength = 0.55;
 // Brightness of the foam streaks.
 uniform float foam = 0.9;
+// 2026-12-05 (user: "am Rand ist so ein weisser Schein, wo es zum Wasserfall
+// uebergeht, was unrealistisch wirkt"). The lip used to be mixed 60 % toward white
+// over the top 5 % of the fall: a flat, structureless pale band right under the sea's
+// edge. Real water stays smooth and dark as it tips over and only breaks up white
+// once it has picked up speed. So the lip is now the SEA's colour (`lip_gain`: this
+// curtain is unshaded, the sea next to it is lit, so the plain deep/crest pair would
+// read darker than the surface it pours out of), and streaks and foam fade in over
+// `break_up` of the fall.
+uniform float lip_gain = 1.3;
+uniform float break_up = 0.22;
 
 varying vec2 band_uv;
 
@@ -84,14 +94,18 @@ void fragment() {
 	// Where a wide and a medium streak coincide the water is whipped white.
 	float white = smoothstep(0.55, 0.9, streak * (0.6 + 0.8 * wide * mid));
 
-	// Foam at the lip, the sea's colours in the body, lighter with the depth.
-	float lip = 1.0 - smoothstep(0.0, 0.05, fall);
-	vec3 col = mix(deep * 1.6, crest * 1.5, streak);
-	col = mix(col, vec3(1.0), clamp(white * foam + lip * 0.6, 0.0, 1.0));
+	// 0 at the lip (smooth water, the sea's colour), 1 once it has broken up.
+	float broken = smoothstep(0.0, break_up, fall);
+	// The sea's colour at the lip, its crest/deep ripple only faintly in the streaks.
+	vec3 lip_col = mix(deep, crest, 0.5 + 0.2 * (streak - 0.5)) * lip_gain;
+	vec3 col = mix(lip_col, mix(deep * 1.6, crest * 1.5, streak), broken);
+	col = mix(col, vec3(1.0), clamp(white * foam * broken, 0.0, 1.0));
 	col += glow * glow_strength * smoothstep(0.0, 0.9, fall) * (0.4 + 0.6 * streak);
 
 	ALBEDO = col;
-	// Thins out between the streaks further down and dissolves into space.
-	float body = mix(0.92, 0.45 + 0.5 * streak, smoothstep(0.1, 0.7, fall));
+	// Opaque at the lip like the sea it continues, thinning out between the streaks
+	// further down and dissolving into space.
+	float body = mix(mix(1.0, 0.92, broken), 0.45 + 0.5 * streak,
+		smoothstep(0.1, 0.7, fall));
 	ALPHA = body * (1.0 - smoothstep(1.0 - fade_fraction, 1.0, fall));
 }

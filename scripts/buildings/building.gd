@@ -57,6 +57,10 @@ const SLIDE_SPEED: float = 1.6
 const FOUNDATION_SMOOTH_RATE: float = 0.3
 ## Placeholder damage visual: dark "broken out" chunks, 2 shown per stage.
 const MAX_DAMAGE_HOLES: int = 6
+## Model materials with this name prefix carry the tribe emblem and are painted in
+## the tribe colour (tint_emblem_surfaces).
+const EMBLEM_MATERIAL_PREFIX: String = "stamm_"
+const EMBLEM_SHADER: Shader = preload("res://shaders/tribe_emblem.gdshader")
 
 # --- Building assault (phase 7g) ----------------------------------------------
 ## Damage source tags for take_damage: ranged fire (firewarrior) that reaches
@@ -2095,7 +2099,9 @@ func _try_load_custom_model() -> void:
 	_mesh_root.add_child(model)
 	_has_custom_model = true
 	_collect_surfaces(model)
-	if not _tint_flag_meshes(model):
+	# A tribe emblem is the colour marker (user spec 2026-12-06): no flag needed then.
+	var emblems: int = tint_emblem_surfaces(model, Unit.TRIBE_COLORS[tribe_id % Unit.TRIBE_COLORS.size()])
+	if not _tint_flag_meshes(model) and emblems == 0:
 		_add_flag()
 
 
@@ -2147,6 +2153,33 @@ func _tint_flag_meshes(node: Node) -> bool:
 		if _tint_flag_meshes(child):
 			found = true
 	return found
+
+
+## Paints the tribe emblems of a loaded model in the tribe colour (user spec
+## 2026-12-06: tribe-coloured insignia instead of fixed blue ones, "nicht zu grob").
+## Every surface whose material is named EMBLEM_MATERIAL_PREFIX + ... (light paint
+## on dark wood, see tools/gebaeude) gets a surface override with
+## shaders/tribe_emblem.gdshader: only the paint takes the colour, scaled by its own
+## brightness. Surface overrides, not material_override, so the construction/damage
+## texture swap (_apply_surface_texture) still covers the whole model and hands the
+## emblem back when it clears. Returns the number of surfaces painted.
+static func tint_emblem_surfaces(node: Node, color: Color) -> int:
+	var count: int = 0
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi: MeshInstance3D = node
+		for i in range(mi.mesh.get_surface_count()):
+			var src: BaseMaterial3D = mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null or not src.resource_name.begins_with(EMBLEM_MATERIAL_PREFIX):
+				continue
+			var mat: ShaderMaterial = ShaderMaterial.new()
+			mat.shader = EMBLEM_SHADER
+			mat.set_shader_parameter("albedo_tex", src.albedo_texture)
+			mat.set_shader_parameter("tribe_color", color)
+			mi.set_surface_override_material(i, mat)
+			count += 1
+	for child in node.get_children():
+		count += tint_emblem_surfaces(child, color)
+	return count
 
 
 ## Plays a file-based one-shot at the building centre via the AudioManager.

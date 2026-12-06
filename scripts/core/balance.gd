@@ -64,6 +64,12 @@ const GOLEM_HP: int = 800
 ## Breite/Tiefe mit GOLEM_BUILD_HEIGHT und die Hoehe mit GOLEM_HEIGHT.
 const GOLEM_BUILD_HEIGHT: float = 5.25
 const GOLEM_HEIGHT: float = 4.725
+## Schritte des Golems (Nutzervorgabe 2026-12-05): jeder Aufsetzer eines Fusses im Gang
+## (und eines Fusses oder einer Hand im Krebsgang) klingt — erst ab dieser Hoehe, darunter
+## stumm. Von dort steigt die Lautstaerke linear bis GOLEM_STEP_FULL_HEIGHT auf 1 (so laut
+## wie jeder andere Sound) und bleibt dann dort.
+const GOLEM_STEP_SILENT_HEIGHT: float = 30.0
+const GOLEM_STEP_FULL_HEIGHT: float = 80.0
 const GOLEM_SPEED: float = 3.5
 ## Nahkampf-Reichweite (Abstand zum Ziel, ab dem angegriffen wird — gross, damit
 ## die Riesin nicht an ihrem Opfer klebt). Beide Angriffe reichen weiter.
@@ -420,6 +426,15 @@ const GOLEM_CRAB_AIR_IMPACT: float = 0.4
 ## Seit 2026-11-16 (Nutzer) eine ganze Sekunde statt einer halben; der Clip ist
 ## ebenso lang (Golem.GROW_CLIP_LENGTH).
 const GOLEM_GROW_TIME: float = 1.0
+## Wachstumssounds (Nutzervorgabe 2026-12-06): beim Strecken spielt ZUERST golem_grow_deep,
+## tiefer je groesser sie ist, und GOLEM_GROW_SFX_DELAY Sekunden spaeter golem_grow in normaler
+## Tonhoehe — beide duerfen sich ueberlappen. Die Tonhoehe des ersten ist 1 bis zur Startgroesse
+## (GOLEM_HEIGHT) und faellt dann mit dem Logarithmus der Hoehe (jede Verdopplung gleich viel
+## tiefer) bis GOLEM_GROW_PITCH_AT_LOW (0,5 = eine Oktave) bei GOLEM_GROW_PITCH_LOW_HEIGHT (120 m,
+## so gross wird nur der Daemonengolem); darueber nicht tiefer. Gilt fuer alle drei Golems.
+const GOLEM_GROW_SFX_DELAY: float = 0.5
+const GOLEM_GROW_PITCH_AT_LOW: float = 0.5
+const GOLEM_GROW_PITCH_LOW_HEIGHT: float = 120.0
 ## ... bei Startgroesse (GOLEM_HEIGHT); groesser dauert es laenger, leicht exponentiell bis
 ## GOLEM_GROW_TIME_MAX bei GOLEM_GROW_TIME_MAX_HEIGHT (Nutzervorgabe 2026-11-18: am Anfang wenig, 120 m: 4 s):
 ## GOLEM_GROW_TIME x (MAX / GROW_TIME) hoch ((Hoehe - GOLEM_HEIGHT) / (MAX_HEIGHT - GOLEM_HEIGHT)). Fuer alle
@@ -1165,6 +1180,16 @@ const GENESIS_GOLEM_WOOD_REGEN_PER_M: float = 1.0   # 0,15 -> 0,3 (2026-11-18) -
 ## Abstand des mitgefuehrten Holzstapels vor seinem Koerperrand (Annahme): dort
 ## erreichen ihn die Braves, ohne unter den Koerper zu muessen.
 const GENESIS_GOLEM_PILE_GAP: float = 0.8
+## Holz in die Holzstation schleppen (Nutzervorgabe 2026-12-06, `BuildingManager._recruit_golem_haulers`,
+## `Brave.order_golem_haul`): liegt der Stapel eines Genesisgolems hoechstens so weit (Meter) vom Rand
+## einer eigenen Holzstation mit freiem Platz, tragen untaetige Braves sein Holz hinein, bis er leer oder
+## die Station voll ist. Reichweite 24 m = so weit holen Baustellen-Arbeiter einen Stapel
+## (Brave.PILE_PREFER_RADIUS, Annahme). Rang UNTER Baustellen, Ausbauten und Werkstaetten: die nehmen
+## die Schlepper vorweg, und solange eine davon in dieser Reichweite seines Stapels Holz braucht, ruht
+## das Schleppen (`GenesisGolem.wood_wanted_nearby`).
+const GENESIS_GOLEM_DEPOT_HAUL_RANGE: float = 24.0
+## Hoechstens so viele Schlepper je Holzstation (Annahme).
+const GENESIS_GOLEM_DEPOT_HAULERS: int = 4
 
 # --- Feuerkrieger ---
 const FIREWARRIOR_HP: int = 70   # 65 -> 70 (Nutzervorgabe 2026-11-17)

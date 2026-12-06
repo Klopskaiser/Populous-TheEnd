@@ -401,6 +401,58 @@ func _pile_alive() -> bool:
 		and wpm.piles.has(_wood_pile)
 
 
+## The pile in front of him the braves take from; null while he holds no wood.
+func wood_pile() -> WoodPile:
+	return _wood_pile if _pile_alive() and _wood_pile.amount > 0 else null
+
+
+# --- Hauling into a wood depot (2026-12-06) --------------------------------------------
+
+## Whether idle braves may carry his wood into `depot`: his pile lies within
+## GENESIS_GOLEM_DEPOT_HAUL_RANGE of its footprint, the depot is his tribe's, usable
+## and has room, and no real wood demand near him comes first.
+func can_haul_to(depot: WoodDepot) -> bool:
+	if state == State.DEAD or health <= 0 or wood_pile() == null:
+		return false
+	if depot == null or not is_instance_valid(depot) or depot.tribe_id != tribe_id:
+		return false
+	if not depot.is_usable() or depot.storage_left() <= 0:
+		return false
+	var spot: Vector3 = _wood_pile.position
+	if depot.footprint_distance_to(Vector2(spot.x, spot.z)) \
+			> Balance.GENESIS_GOLEM_DEPOT_HAUL_RANGE:
+		return false
+	return not wood_wanted_nearby()
+
+
+## True while an own construction site, a hut upgrade or a manned workshop within
+## GENESIS_GOLEM_DEPOT_HAUL_RANGE of his pile still wants wood. Their workers fetch
+## from his pile themselves (it counts as any pile within Brave.PILE_PREFER_RADIUS),
+## so his wood goes to them first and the depot hauling waits (user spec 2026-12-06:
+## ranked below sites, upgrades and workshop needs). Repairs do not count: every
+## damaged building "wants" repair wood, ordered or not.
+func wood_wanted_nearby() -> bool:
+	if tribe == null or _wood_pile == null or not is_instance_valid(_wood_pile):
+		return false
+	var spot: Vector2 = Vector2(_wood_pile.position.x, _wood_pile.position.z)
+	for building in tribe.buildings:
+		if not is_instance_valid(building) or building.health <= 0:
+			continue
+		if building.footprint_distance_to(spot) > Balance.GENESIS_GOLEM_DEPOT_HAUL_RANGE:
+			continue
+		if building.under_construction:
+			if building.wants_more_wood():
+				return true
+		elif building.upgrading:
+			if building.wants_upgrade_wood():
+				return true
+		elif building is Workshop:
+			var ws: Workshop = building as Workshop
+			if ws.has_occupants() and ws.wants_more_stock_wood():
+				return true
+	return false
+
+
 ## Where his pile lies: just in front of his body, so the braves reach it without
 ## walking under him; on his own spot when that is no ground to stand on.
 func pile_spot() -> Vector3:

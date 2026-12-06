@@ -25,9 +25,13 @@ const COLOR_GRASS: Color = Color(0.29, 0.55, 0.24)
 const COLOR_ROCK: Color = Color(0.45, 0.44, 0.42)
 
 ## Deep, opaque Populous blue plus the lighter crest tint the water shader
-## ripples towards.
-const COLOR_WATER: Color = Color(0.055, 0.16, 0.40)
-const COLOR_WATER_HIGHLIGHT: Color = Color(0.13, 0.30, 0.58)
+## ripples towards. Also the waterfall's colours (TerrainRim). 2026-12-05 (user:
+## "dunkleres Wasser, mehr wie in der Vorlage"): a saturated royal blue with almost
+## no red/green — rendered (diag_terrain_look) the sea measures about sRGB
+## 0.08/0.20/0.72 against 0.04/0.09/0.72 for the original pack's water photo. The
+## old pair (0.055/0.16/0.40, 0.13/0.30/0.58) rendered a milky light blue.
+const COLOR_WATER: Color = Color(0.0, 0.01, 0.34)
+const COLOR_WATER_HIGHLIGHT: Color = Color(0.01, 0.05, 0.48)
 ## The sea plane sits this far ABOVE sea level. It keeps the plane out of the
 ## coplanar z-fight with terrain that a Flatten/Sink spell levelled exactly onto
 ## SEA_LEVEL, and it lines the visible waterline up with the gameplay water
@@ -218,11 +222,13 @@ func _ensure_water() -> void:
 	# covers). The cell-mask cut this replaces was right only while the land was a
 	# staircase.
 	smat.set_shader_parameter("disc_radius", data.rim_radius())
+	# Optional grey detail map: it only modulates the brightness of deep/crest, so the
+	# sea keeps the waterfall's colours. Tile size is fixed in metres in the shader
+	# (detail_tile_m), independent of the map size.
 	var water_tex: Texture2D = AssetLibrary.texture("textures/terrain/water.png")
 	if water_tex != null:
 		smat.set_shader_parameter("albedo_tex", water_tex)
 		smat.set_shader_parameter("use_tex", true)
-		smat.set_shader_parameter("uv_scale", float(data.size) * 0.05)
 	water.material_override = smat
 	add_child(water)
 

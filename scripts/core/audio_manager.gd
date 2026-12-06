@@ -107,8 +107,15 @@ func _ready() -> void:
 ## panic waves or death piles collapse into one sound per interval).
 ## priority: PRIO_AUTO derives it from the name (AudioSlots.default_priority);
 ## pass one explicitly to override.
+## volume: linear 0..1 on top of the file (the golem's steps grow louder with her
+## size, 2026-12-05); 0 or less plays nothing. The pool players are shared, so
+## every play sets it anew.
+## pitch: pitch_scale of this play (1 = as recorded; the golem's first growth sound
+## sinks with her size, 2026-12-06). Set anew on every play like the volume.
 func play_sfx(name: StringName, pos: Vector3, min_interval_ms: int = 0,
-		priority: int = AudioSlots.PRIO_AUTO) -> void:
+		priority: int = AudioSlots.PRIO_AUTO, volume: float = 1.0, pitch: float = 1.0) -> void:
+	if volume <= 0.0:
+		return
 	# Resolve the file first: a missing sound must neither steal a slot nor burn
 	# the throttle window.
 	var streams: Array = _streams_for("audio/sfx/%s" % name)
@@ -132,6 +139,8 @@ func play_sfx(name: StringName, pos: Vector3, min_interval_ms: int = 0,
 	_sfx_last_ms[name] = now
 	var player: AudioStreamPlayer3D = _sfx_pool[idx]
 	player.stream = streams[randi() % streams.size()]
+	player.volume_db = linear_to_db(minf(volume, 1.0))
+	player.pitch_scale = maxf(pitch, 0.01)
 	player.global_position = pos
 	player.play()
 
