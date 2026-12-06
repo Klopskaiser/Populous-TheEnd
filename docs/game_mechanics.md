@@ -130,7 +130,7 @@ Der Eingang liegt stets auf der Südseite; beim Platzieren kann gedreht werden
 | **Förster** | 5×2 | 18 | 375 | Bis 4 Arbeiter pflanzen Setzlinge (60 Arbeiter-Sekunden je Baum → 4 Arbeiter = alle 15 s einer). **Unterhalt: 1,5 Mana/s je aktivem Arbeiter** — reicht das Mana nicht, pausieren Arbeiter. |
 | **Werkstatt** | 8×4 | 15 | 525 | Baut **Katapulte**: 60 Arbeiter-Sekunden (3 Arbeiter → 20 s) + 5 Holz je Stück. |
 | **Wachturm** | 2×2 | 4 | 300 | 2 Plätze für Kampfeinheiten/Schamanin (keine Braves); stationierte Fernkämpfer/Prediger erhalten **+3 m Reichweite**. Klein: max. 5 gleichzeitige Abreißer statt 15. |
-| **Holzstation** | 1×1 | 1 | 180 | Lager für **20 Holz** (4 Stapel à 5). Untätige Braves tragen das Holz eines Genesisgolems in 24 m Reichweite hinein (bis 4 je Station), aber erst nach Baustellen, Ausbauten und Werkstätten in seiner Nähe. |
+| **Holzstation** | 1×1 | 1 | 180 | Lager für **25 Holz** (5 Stapel à 5, der fünfte in der Mitte; bis 2026-12-06 20 Holz). Untätige Braves tragen das Holz eines Genesisgolems in 24 m Reichweite hinein (bis 4 je Station), aber erst nach Baustellen, Ausbauten und Werkstätten in seiner Nähe. |
 | **Reinkarnationsplatz** | 3×3 | — | 750 | Respawn-Ort der Schamanin; Braves beten hier (Mana-Bonus). Kann **nicht von Einheiten gestürmt** werden (nur Beschuss/Zauber). |
 
 **Ausbildung:** Brave per Rechtsklick ins Trainingsgebäude schicken → nach der

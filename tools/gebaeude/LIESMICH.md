@@ -1,4 +1,4 @@
-# Gebäudemodelle bauen (Feuerrammenwerkstatt, Wachturm, Ritualkammer)
+# Gebäude- und Baummodelle bauen (Feuerrammenwerkstatt, Wachturm, Ritualkammer, Holzstation; Tanne, Laubbaum, Bambus)
 
 Die Modelle entstehen komplett aus Code: Formen **und** Texturen rechnet `gebaeude_bauen.py`
 in Blender selbst aus (Rauschen, Voronoi, eigene Stammeszeichen). Es wird keine fremde Grafik
@@ -7,7 +7,7 @@ geladen. Der Ordner liegt unter `tools\` mit einer `.gdignore`, Godot importiert
 | | |
 |---|---|
 | Skript | `gebaeude_bauen.py` (Blender; Maße stehen in den Funktionen `ramme()`, `turm()`, `ritual()`, Materialien in `MATERIAL`) |
-| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb` |
+| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb`, `wood_depot.glb`; `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb` |
 | Texturen | `texturen\*.png`, **64 px**, kachelbar (gerechnet auf 256 px und gemittelt, `TEX_PX`); dieselben Bytes stecken in den GLBs. `stamm_*_maske.png` = gemalte Fläche des Zeichens (nur zur Kontrolle, das Spiel braucht sie nicht) |
 | Protokoll | `bau_protokoll.txt` (Maße, Dreiecke, Materialien, Dateigröße; Fehler als Traceback) |
 | Prüfbilder | `bilder\` (aus `tests\diag_building_models.gd`) |
@@ -21,7 +21,8 @@ wenn im Protokoll `fertig` steht (gut 30 s für alle drei).
 & "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- alle
 ```
 
-Statt `alle` geht `ramme`, `turm` oder `ritual`. Ein zweites Argument ist ein Ordner für
+Statt `alle` geht `ramme`, `turm`, `ritual`, `stapel`, `tanne`, `laub`, `bambus` oder die Gruppen
+`gebaeude` und `baeume`. Ein zweites Argument ist ein Ordner für
 Vorschaubilder aus Blender (Workbench, ohne Leuchten; ein 1,44 m hoher Pfahl als Maßstab).
 
 Danach importieren und im Spiel-Renderer ansehen (ohne `--headless`, ein Fenster öffnet sich kurz):
@@ -43,6 +44,42 @@ drei Kamerarichtungen, jeweils mit einem dreifach vergrößerten `_ausschnitt`. 
 ob die Stammesfarbe aus jeder Drehung zu erkennen ist. `14_bruestung` und `15_first` zeigen den
 Anstrich aus der Nähe.
 
+## Holzstation
+
+Seit 2026-12-06 hat auch die Holzstation (`holzstation()` → `wood_depot.glb`, Footprint 1 × 1)
+ein eigenes Modell statt Platzhalterbalken und Ersatzflagge. Ihr Vorrat sind echte
+Holzstapel-Sprites des Spiels auf vier Plätzen bei ±0,28 m und seit 2026-12-06 einem fünften in der Mitte (`WoodDepot._pile_slot_pos`, 25 Holz). Das
+Modell ist deshalb eine **offene Holzlege ohne Dach**: vier Pfosten mit Riegeln, hinten eine
+Wand aus drei liegenden Stämmen (Hirnholz an den Enden, `hirnholz`), zwei Schwellen, darunter
+ein unregelmäßiger Fleck aus Spänen (`spaene`, Grund nahe am Sand der Karte); Hackklotz und Axt
+vorn rechts sind seit 2026-12-06 auf Nutzerwunsch entfernt. Farbmarker: bemalte Pfostenkappen
+(`stamm_pfosten`) und ein kleines Schild mit drei Stammenden (`stamm_stapel`) an der Querlatte,
+vorn und hinten. 214 Dreiecke. Prüfbilder `16_holzstation` und `17_holzstation_ost` (voll mit
+25 Holz neben einer leeren), `18_holzstapel` (lose Stapel mit 1 bis 5 Holz auf je einer 1-m-Kachel).
+Die Stapel selbst zeichnet das Spiel (`scripts/core/wood_pile.gd`), nicht dieses Skript.
+
+## Bäume
+
+Seit 2026-12-06 baut dasselbe Skript auch die drei Bäume (`tanne()`, `laubbaum()`, `bambus()`
+→ `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb`), mit eigenen Texturen
+`rinde`, `nadeln`, `laub`, `bambus`, `bambusblatt`. Sie ersetzen die alten Bäume aus dem
+Download (`tx`-Kacheln mit bunten Markierungspixeln in den Ecken, am Modell helle Punkte).
+
+- Ursprung am Fuß des Stamms; das Spiel skaliert je Wachstumsstufe
+  (`Balance.TREE_TYPE_PARAMS.stage_scales`), Größe wie die alten: Tanne 2,2 m hoch, Laubbaum
+  2,5 m hoch und gut 2,5 m breit, Bambus 1,95 m hoch und gut 1,3 m breit.
+- Nutzervorgaben 2026-12-06: Low-Poly bleibt (Tanne 80, Bambus 88, Laubbaum 116 Dreiecke),
+  Bambus schmaler, Tanne mit dickerem Stamm, Laubkrone weniger regelmäßig. Nachgebessert:
+  Laubkrone mit 11 statt 9 Ecken je Ring und weniger Würfeln (rund 20 % mehr Dreiecke, „nicht
+  ganz so kantig und unruhig“), `laub` im Ton der alten Bäume: warmes Oliv, geschwungene dunkle
+  Furchen zwischen den Büscheln, feines Korn statt weicher runder Lichtflecken. Die Krone (`krone()`) setzt jeden Ring einen
+  halben Schritt versetzt, würfelt Radius und Höhe jeder Ecke (`rauh`, `z_rauh`) und lässt die
+  Unterkante in Lappen hängen (`lappen`).
+- Prüfen: `tests\diag_tree_models.gd` (Bilder nach `bilder_baeume\`): alle Wachstumsstufen,
+  ein Hain je Art, Nahaufnahmen, Standardzoom.
+- **Startwerte der Texturen** stehen fest in `SAAT_REIHE`. Neue Texturen hinten anhängen,
+  sonst würfeln sich alle anderen neu aus.
+
 ## Vertrag mit dem Spiel
 
 - Meter, Ursprung am Boden in der Mitte des Footprints, Eingang +Z (in Blender: −Y, Z oben).
@@ -53,7 +90,7 @@ Anstrich aus der Nähe.
   der ersten Fassung sind deshalb samt Stangen entfernt.
 - Turm: Deck-Oberkante 4,75 m (`Watchtower.PLATFORM_STAND_Y`), Besatzung bei x = ±0,45 m. Das Deck
   bleibt deshalb offen (Bretterbrüstung 0,45 m, Pfosten 0,68 m, kein Dach).
-- Materialien `stamm_flamme`, `stamm_auge`, `stamm_spirale`: Rundschild mit Eisenrand, die Fläche
+- Materialien `stamm_flamme`, `stamm_auge`, `stamm_spirale`, `stamm_stapel`: Rundschild mit Eisenrand, die Fläche
   hell bemalt, das Zeichen als dunkles Holz ausgespart, dazu ein heller Ring (`tex_zeichen`). Die
   ganze Fläche wird so zur Stammesfarbe; ein heller Ring mit hellem Zeichen auf dunklem Holz war
   bei Standardzoom nur ein paar Pixel groß.
@@ -62,8 +99,12 @@ Anstrich aus der Nähe.
   an der Brüstung; Ritualkammer auf beiden Seiten der Stele und an zwei Menhiren. Ein Schild kostet
   8 Dreiecke.
 - **Anstrich in Stammesfarbe** (Nutzervorgabe 2026-12-06, nach dem Vorbild alter Hüttendächer
-  mit farbiger Spitze): `stamm_dach` = oberstes Dachband der Werkstatt samt Kuppelspitze, auf gut
-  0,3 m am First bemalt, Rand ausgefranst (`tex_anstrich_dach`); `stamm_bruestung` = Turmbrüstung
+  mit farbiger Spitze): `stamm_dach` = oberstes Dachband der Werkstatt samt Kuppelspitze
+  (`tex_anstrich_dach`). Vorbild ist die alte Katapultwerkstatt: eine dunkle, geschnürte
+  Strohkappe am First (`FIRST_KAPPE`, je Seite gut 0,2 m), gesäumt von einer schmalen
+  Bogenlinie (`FIRST_ZACKEN` Bögen je Kachel); nur diese Linie ist bemalt. Den ersten,
+  voll bemalten 0,3-m-Streifen fand der Nutzer „viel zu sehr on the nose“ (2026-12-06).
+  `stamm_bruestung` = Turmbrüstung
   mit ein paar Farbklecksen, nicht voll bemalt (`tex_anstrich_bruestung`). Die Ritualkammer trägt
   das Spiralzeichen auf der Altarstufe; um die Trommel bleibt davon ein farbiger Ring sichtbar.
   Große Zusatzzeichen auf Deckboden, Dachflanken und Altarplatte hat der Nutzer als zu heftig
@@ -93,6 +134,9 @@ Anstrich aus der Nähe.
   sind Vierkante ohne Deckel (`pfosten`). Die erste, feine Fassung (1 700–2 700 Dreiecke, 256 px)
   hat der Nutzer als zu detailliert verworfen.
 - `bretter` und `stroh` sind beidseitig: Torflügel und Dach sind einfache Flächen ohne Dicke.
+  Für `stamm_`-Materialien zählt das nicht: das Spiel ersetzt sie durch
+  `shaders/tribe_emblem.gdshader`, und der muss deshalb selbst `render_mode cull_disabled`
+  haben (ohne das war die Turmbrüstung von innen unsichtbar, Fehler 2026-12-06).
 - Gleich liegende Vorder- und Rückseiten verschweißt `Bau.objekt()` zu einer Fläche; deshalb nie
   zwei gegenläufige Flächen am selben Ort in einem `Bau`, sondern ein beidseitiges Material
   (oder `Bau.objekt(name, schweissen=False)` für ein eigenes Netz).

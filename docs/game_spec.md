@@ -385,22 +385,49 @@
   Schilde größer und mehrfach angebracht (Werkstatt an Giebel, Apsis und Langseiten, Turm am Schaft
   und rundum an der Brüstung, Ritualkammer an Stele und zwei Menhiren). Dazu kommt ein **Anstrich**
   in Stammesfarbe nach dem Vorbild alter Hüttendächer mit farbiger Spitze: der First der Werkstatt
-  (`stamm_dach`), ein paar Farbkleckse an der Turmbrüstung (`stamm_bruestung`) und das Zeichen auf
+  (`stamm_dach`; seit 2026-12-06 abends nach dem Vorbild der alten Katapultwerkstatt nur eine
+  dunkle Strohkappe mit schmaler farbiger Bogenlinie, der voll bemalte Streifen war dem Nutzer „zu
+  sehr on the nose“), ein paar Farbkleckse an der Turmbrüstung (`stamm_bruestung`) und das Zeichen auf
   der Altarstufe der Ritualkammer, das als farbiger Ring um den Altar sichtbar bleibt. Große
   Zusatzzeichen auf Deckboden, Dachflanken und Altarplatte waren dem Nutzer zu heftig. Beim Laden färbt `Building.tint_emblem_surfaces()` diese
   Flächen in der Stammesfarbe (`shaders/tribe_emblem.gdshader`): Maske aus der Helligkeit, nur die
   helle Farbe nimmt den Stammeston an, Holz und Eisen bleiben, Maserung und Abrieb bleiben
-  sichtbar. Gesetzt wird ein Oberflächen-Override, damit Bau- und Schadenstextur
+  sichtbar. Der Shader rendert beide Seiten (`cull_disabled`), weil Brüstung und Dach einfache
+  Flächen sind. Gesetzt wird ein Oberflächen-Override, damit Bau- und Schadenstextur
   (`material_override`) das ganze Modell weiter überdecken. Das Zeichen **ist der Farbmarker**:
   diese Modelle haben kein `Flag`, und ein Gebäude mit mindestens einer `stamm_`-Fläche bekommt
   auch keine prozedurale Flagge (`_try_load_custom_model`, Nutzervorgabe 2026-12-06). Gebäude ohne
   Zeichen behalten `Flag` bzw. die Ersatzflagge.
+- **Holzstation-Modell** (Nutzervorgabe 2026-12-06): `assets/models/buildings/wood_depot.glb`
+  aus `tools/gebaeude` (`-- stapel`) ersetzt Platzhalterbalken und Ersatzflagge. Offene Holzlege
+  ohne Dach (der Vorrat sind die echten Stapel-Sprites auf den fünf Plätzen und muss aus der
+  Spielkamera sichtbar bleiben): Pfosten, Riegel, Rückwand aus liegenden Stämmen, Spänefleck am
+  Boden (Hackklotz mit Axt auf Nutzerwunsch 2026-12-06 entfernt). Farbmarker sind bemalte Pfostenkappen (`stamm_pfosten`) und ein
+  kleines Schild mit drei Stammenden (`stamm_stapel`); damit keine Flagge.
+- **Holzstapel-Sprite** (Nutzervorgabe 2026-12-06, `WoodPile`): der volle Stapel (5 Holz) ist
+  knapp unter 1 m lang (0,95 m) und passt auf eine Kachel; vorher 1,3 m. Ein kleiner Stapel
+  bleibt so groß wie bisher (ein Stamm 0,24 m), der Stapel wächst nur langsamer
+  (`SCALE_MIN` 0,8 → `SCALE_MAX` 1,05, vorher bis 1,45). Die Stämme sind mit 32 statt 16 px
+  gezeichnet (Rinde mit Licht oben und Schatten unten, ein paar Furchen, helle Schnittfläche mit
+  Ring), gleiche Weltgröße des Sprites; die Bilder werden je Menge einmal erzeugt und geteilt.
+  Stapel mit 1–2 Holz liegen mittig im Sprite (vorher am linken Rand). Die Holzstation stellt
+  neue Stapel auf den ersten freien Platz (`WoodDepot._free_slot`), nicht mehr auf Platz Nr.
+  „Anzahl Stapel“, der nach einem verbrauchten Stapel noch belegt sein konnte.
+- **Baummodelle** (Nutzervorgabe 2026-12-06): Tanne, Laubbaum und Bambus
+  (`assets/models/trees/tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb`) baut ebenfalls
+  `tools/gebaeude/gebaeude_bauen.py` (`-- baeume`), mit eigenen 64-px-Texturen, Low-Poly
+  (80–116 Dreiecke). Gegenüber den alten Bäumen: Bambus schmaler (vier dünne Rohre mit
+  Blattfächern, gut 1,3 m statt 1,6 m breit), Tanne mit dickerem Stamm und zwei Nadelstufen,
+  Laubkrone unregelmäßig, aber ruhig (11 Ecken je Ring, leicht gewürfelt, gelappte Unterkante;
+  Textur warmes Oliv mit dunklen Furchen wie die alten Bäume). Die alten Kacheln trugen bunte
+  Markierungspixel in den Ecken, die als helle Punkte an den Modellkanten zu sehen waren.
+  Prüfbilder: `tests/diag_tree_models.gd`.
 - **Weitere Gebäude:** **Förster** (Setzlinge/Holzwirtschaft, Phase 7d),
   **Katapultwerkstatt** (**12 Holz**, 7×4; Katapult **5 Holz**) und **Feuerrammenwerkstatt** (**8 Holz**,
   **3×6** — schmale Front, tiefe Halle, beide Phase 7f; Feuerramme **3 Holz**; jeder ihrer Feuerstöße macht seit 2026-11-21 jeder getroffenen Einheit **einmal 5 Schaden flach** — auch wer aus dem Strahl läuft und zurückkommt, erst der nächste Stoß trifft wieder —, dazu der Brand wie bisher, `FIRERAM_BURST_DAMAGE`), **Luftschiffwerft** (18 Holz;
   Luftschiff **7 Holz**; Werte vom 2026-11-21, vorher Rammenwerkstatt 10, Werft 20, Katapult 6, Ramme 4, Luftschiff 8),
   **Wachturm** (4 Holz, 2 Besatzungsplätze mit Reichweitenbonus, Phase 7h),
-  **Holzstation** (1 Holz, 1×1, Lager für 20 Holz).
+  **Holzstation** (1 Holz, 1×1, Lager für 25 Holz = fünf Stapel, seit 2026-12-06; vorher 20).
   - **Genesisgolem-Holz einlagern** (Nutzervorgabe 2026-12-06): liegt der Holzstapel eines eigenen
     Genesisgolems höchstens **24 m** vom Rand einer eigenen Holzstation mit freiem Platz
     (`GENESIS_GOLEM_DEPOT_HAUL_RANGE`), schickt der `BuildingManager` jede Sekunde **untätige Braves**

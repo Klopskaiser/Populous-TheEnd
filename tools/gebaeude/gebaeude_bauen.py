@@ -2,9 +2,11 @@
 
 Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
     blender --background --factory-startup --python gebaeude_bauen.py -- <was> [<vorschau-ordner>]
-    <was> = ramme | turm | ritual | alle
+    <was> = ramme | turm | ritual | stapel | tanne | laub | bambus | gebaeude | baeume | alle
 
-Ausgang:   ../../assets/models/buildings/fireram_workshop.glb, watchtower.glb, ritual_chamber.glb
+Ausgang:   ../../assets/models/buildings/fireram_workshop.glb, watchtower.glb, ritual_chamber.glb,
+           wood_depot.glb
+           ../../assets/models/trees/tree.glb, tree_leaf.glb, tree_bamboo.glb
 Texturen:  texturen/*.png (zum Ansehen; dieselben Bytes stecken in den GLBs)
 Protokoll: bau_protokoll.txt neben diesem Skript (der Store-Starter gibt nichts aus).
 
@@ -30,7 +32,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-ZIEL = os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models', 'buildings'))
+MODELLE = os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models'))
 TEX = os.path.join(HIER, 'texturen')
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 WAS = ARGS[0] if ARGS else 'alle'
@@ -239,6 +241,100 @@ def tex_violett(rng):
     return mische(farbe(140, 52, 214), farbe(226, 150, 255), glatt(-0.6, 1.4, n))
 
 
+# --- Baeume -------------------------------------------------------------------
+# Eigene Kacheln statt der alten tx-Kacheln (die trugen bunte Markierungspixel in den
+# Ecken, die am Modell als helle Punkte an den Kanten zu sehen waren).
+
+def tex_rinde(rng):
+    """Borke: senkrechte Rippen und Risse, dunkelbraun."""
+    col = np.ones((N, N, 3)) * farbe(86, 62, 42)
+    rippe = rausch(rng, 60, 5)
+    col *= (1 + 0.16 * rippe + 0.06 * rausch(rng, 140, 30))[..., None]
+    riss = glatt(-1.2, -1.9, rausch(rng, 90, 7))
+    col = mische(col, farbe(38, 27, 19), riss * 0.85)
+    return mische(col, farbe(104, 98, 70), glatt(1.6, 2.4, rausch(rng, 20)) * 0.4)
+
+
+def tex_nadeln(rng):
+    """Tannenzweige: sechs Astreihen je Kachel, jede oben hell und unten im Schatten der
+    naechsten, Rand gezackt; dazu feine senkrechte Nadelstriche (v = 1 - Bildzeile)."""
+    v = 1 - YY
+    t = (v * 6 + 0.10 * rausch(rng, 48, 4) + 0.04 * rausch(rng, 130, 10)) % 1.0
+    col = np.ones((N, N, 3)) * farbe(50, 72, 38)
+    col *= (1 + 0.12 * fbm(rng, 4, 3))[..., None]
+    col *= (0.50 + 0.50 * glatt(0.0, 0.75, t))[..., None]
+    col = mische(col, farbe(98, 120, 62), glatt(0.80, 0.97, t) * 0.45)
+    col *= (1 + 0.12 * rausch(rng, 150, 14))[..., None]
+    return col
+
+
+def tex_laub(rng):
+    """Laubkrone im Ton der alten Baeume (Nutzervorgabe 2026-12-06: an der Vorlage
+    orientieren): warmes Oliv, Blattbueschel getrennt durch geschwungene dunkle Furchen,
+    feines Korn, ein paar helle Blattspitzen. Keine weichen runden Lichtflecken mehr,
+    die zweite Fassung wirkte verwaschen und zu kuehl."""
+    col = np.ones((N, N, 3)) * farbe(90, 96, 38)
+    col *= (1 + 0.12 * fbm(rng, 3, 3))[..., None]
+    # Furchen: Nullstellen von Rauschen ergeben geschwungene Linien
+    grob = np.abs(fbm(rng, 5, 3))
+    fein = np.abs(rausch(rng, 11))
+    furche = np.maximum(glatt(0.30, 0.02, grob), 0.6 * glatt(0.22, 0.02, fein))
+    # Bueschel woelben sich zwischen den Furchen: oben heller, zur Furche hin dunkler
+    hoehe = glatt(0.0, 0.9, grob) * (0.6 + 0.4 * glatt(0.0, 0.7, fein))
+    col *= (0.78 + 0.28 * hoehe + 2.2 * licht_von_oben(hoehe))[..., None]
+    col = mische(col, farbe(30, 32, 8), furche * 0.85)
+    col = mische(col, farbe(130, 132, 58), glatt(1.7, 2.4, rausch(rng, 90)) * hoehe * 0.45)
+    col *= (1 + 0.13 * rausch(rng, 120))[..., None]
+    return col
+
+
+def tex_bambus(rng):
+    """Bambusrohr: gelbgruen, Laengsstreifen, drei Knoten je Kachel."""
+    col = np.ones((N, N, 3)) * farbe(132, 138, 64)
+    col *= (1 + 0.08 * rausch(rng, 20, 2) + 0.05 * rausch(rng, 160, 8))[..., None]
+    knoten = np.abs(((YY * 3) % 1.0) - 0.5)
+    col = mische(col, farbe(70, 72, 34), glatt(0.47, 0.49, knoten))
+    return mische(col, farbe(170, 168, 96), glatt(0.43, 0.46, knoten) * glatt(0.5, 0.47, knoten) * 0.6)
+
+
+def tex_bambusblatt(rng):
+    """Bambusblatt: hellgruen, Mittelrippe laengs (v), zum Rand etwas dunkler."""
+    col = np.ones((N, N, 3)) * farbe(98, 128, 50)
+    col *= (1 + 0.10 * rausch(rng, 12, 40) + 0.05 * rausch(rng, 120))[..., None]
+    mitte = np.abs(XX - 0.5)
+    col *= (1 - 0.35 * glatt(0.25, 0.5, mitte))[..., None]
+    return mische(col, farbe(150, 168, 90), glatt(0.025, 0.01, mitte) * 0.7)
+
+
+# --- Holzstation ------------------------------------------------------------------
+
+def tex_hirnholz(rng):
+    """Stirnseite eines Stamms: Jahresringe um die Bildmitte, Borke am Rand, ein Riss.
+    Fuer runde Scheiben (uv_rund), die Bildmitte ist die Stammmitte."""
+    dx, dy = XX - 0.5, YY - 0.5
+    r = np.sqrt(dx * dx + dy * dy) * 2
+    w = np.arctan2(dy, dx)
+    ringe = np.sin(r * 34 + 0.6 * rausch(rng, 8)) * 0.5 + 0.5
+    col = np.ones((N, N, 3)) * farbe(178, 138, 88)
+    col *= (1 - 0.18 * ringe - 0.10 * r)[..., None]
+    col *= (1 + 0.05 * rausch(rng, 120))[..., None]
+    riss = (np.abs(w - 0.7) < 0.05 * (1 - r)) & (r > 0.12) & (r < 0.85)
+    col = mische(col, farbe(70, 48, 30), riss.astype(float) * 0.8)
+    return mische(col, farbe(64, 46, 32), glatt(0.80, 0.88, r))
+
+
+def tex_spaene(rng):
+    """Boden unter der Holzlege: festgetretene Erde, darauf Spaene und Rindenstuecke.
+    Der Grund liegt nahe am Sand der Karte, damit der Fleck nicht als Platte wirkt."""
+    col = np.ones((N, N, 3)) * farbe(124, 106, 78)
+    col *= (1 + 0.10 * fbm(rng, 6, 4))[..., None]
+    col = mische(col, farbe(92, 76, 56), glatt(0.4, 1.4, fbm(rng, 3, 3)) * 0.5)
+    for fx, fy, c, s in ((70, 16, farbe(186, 150, 102), 0.9), (16, 70, farbe(176, 140, 92), 0.9),
+                         (40, 40, farbe(70, 50, 34), 0.7)):
+        col = mische(col, c, glatt(1.9, 2.5, rausch(rng, fx, fy)) * s)
+    return col * (1 + 0.08 * rausch(rng, 140))[..., None]
+
+
 # --- Stammeszeichen ------------------------------------------------------------
 # Eigene Zeichen, gerechnet auf 512 px und auf 256 px gemittelt. Koordinaten im
 # Zeichen: -1..1, y nach oben.
@@ -286,6 +382,15 @@ def zeichen_spirale():
     return (gueltig & (d < 0.07)) | (ZR < 0.10)
 
 
+def zeichen_stapel():
+    """Holzstation: drei gestapelte Stammenden, jedes mit hellem Kern."""
+    aus = np.zeros_like(ZR, dtype=bool)
+    for cx, cy in ((-0.25, -0.17), (0.25, -0.17), (0.0, 0.26)):
+        r = np.sqrt((ZX - cx) ** 2 + (ZY - cy) ** 2)
+        aus |= (r < 0.23) & ~(r < 0.07)
+    return aus
+
+
 # --- Anstrich in Stammesfarbe ----------------------------------------------------
 # Helle Farbe auf Stroh bzw. Brettern; das Spiel faerbt sie wie die Zeichen ein. Die
 # Farbe ist heller als alles Stroh (Stroh hoechstens ~0,37 lineare Leuchtdichte, die
@@ -296,7 +401,7 @@ FARBE_HELL = (236, 228, 206)
 
 def _basis(name):
     """Dieselbe Kachel wie das gleichnamige Material (gleicher Zufallsstartwert)."""
-    return TEXTUREN[name](np.random.default_rng(100 + sorted(TEXTUREN).index(name)))
+    return TEXTUREN[name](np.random.default_rng(saat(name)))
 
 
 def _farbe_auf(rng, basis, maske):
@@ -304,14 +409,29 @@ def _farbe_auf(rng, basis, maske):
     return mische(basis, hell, maske), maske
 
 
+FIRST_KAPPE = 0.17     # dunkle Firstkappe bis hier (v in Kacheln, 1 Kachel = 1,2 m)
+FIRST_ZACKEN = 8       # Bogen der Zierlinie je Kachel (muss ganzzahlig sein: kachelbar)
+
+
 def tex_anstrich_dach(rng):
-    """Firstanstrich wie an alten Huettendaechern: das Band am First (v = 0 liegt am
-    unteren Bildrand) ist auf gut 0,3 m bemalt, Rand ausgefranst, ein wenig abgeblaettert."""
+    """First wie bei der alten Katapultwerkstatt: eine dunkle, gebundene Strohkappe
+    am First (v = 0 liegt am unteren Bildrand), gesaeumt von einer schmalen Bogenlinie
+    in Stammesfarbe. Nur die Linie ist bemalt, nicht die ganze Spitze (Nutzervorgabe
+    2026-12-06: der voll bemalte Streifen von gut 0,3 m war "viel zu sehr on the nose").
+    Sichtbar ist v < 0,42 (oberstes Dachband)."""
     v = 1 - YY
-    grenze = 0.25 + 0.035 * rausch(rng, 24, 3)
-    maske = np.maximum(glatt(grenze, grenze - 0.03, v), (YY < 0.03).astype(float))
-    maske *= glatt(-2.3, -1.8, rausch(rng, 40))
-    return _farbe_auf(rng, _basis('stroh'), maske)
+    stroh = _basis('stroh')
+    rand = 0.012 * rausch(rng, 40, 6)
+    kappe = glatt(FIRST_KAPPE + 0.01, FIRST_KAPPE - 0.01, v + rand)
+    dunkel = stroh * 0.42 * farbe(255, 214, 190)
+    col = mische(stroh, dunkel, kappe)
+    # Schnuere quer zum First halten die Kappe (dunkle Linien, kein Anstrich)
+    schnur = np.abs(((XX * FIRST_ZACKEN) % 1.0) - 0.5)
+    col *= (1 - 0.35 * kappe * glatt(0.06, 0.02, schnur))[..., None]
+    # Zierlinie: Boegen, die sich vom First weg woelben, Spitzen zeigen zur Kappe
+    mitte = FIRST_KAPPE + 0.012 + 0.032 * np.abs(np.sin(math.pi * FIRST_ZACKEN * XX))
+    maske = glatt(0.026, 0.018, np.abs(v - mitte))
+    return _farbe_auf(rng, col, maske)
 
 
 def tex_anstrich_bruestung(rng):
@@ -332,7 +452,15 @@ def tex_anstrich_bruestung(rng):
     return _farbe_auf(rng, _basis('bretter'), maske)
 
 
-ANSTRICHE = {'stamm_dach': tex_anstrich_dach, 'stamm_bruestung': tex_anstrich_bruestung}
+def tex_anstrich_pfosten(rng):
+    """Pfostenkappe der Holzstation: ganz bemalt, an ein paar Stellen abgestossen."""
+    maske = glatt(-2.0, -1.5, rausch(rng, 40))
+    return _farbe_auf(rng, _basis('balken'), maske)
+
+
+# Neue Anstriche alphabetisch hinter den alten benennen (Startwert 300 + i)
+ANSTRICHE = {'stamm_dach': tex_anstrich_dach, 'stamm_bruestung': tex_anstrich_bruestung,
+             'stamm_pfosten': tex_anstrich_pfosten}
 
 
 def halbieren(a):
@@ -382,9 +510,24 @@ TEXTUREN = {
     'glut': tex_glut, 'violett': tex_violett,
     'balken': lambda rng: tex_bretter(rng, n=1, basis=(88, 62, 40), fugen=False),
     'fachwerk': tex_fachwerk,
+    'rinde': tex_rinde, 'nadeln': tex_nadeln, 'laub': tex_laub, 'bambus': tex_bambus,
+    'bambusblatt': tex_bambusblatt,
+    'hirnholz': tex_hirnholz, 'spaene': tex_spaene,
 }
+# Startwert je Textur: feste Reihenfolge, damit neue Texturen die alten nicht neu
+# auswuerfeln (die ersten zwoelf sind die alphabetische Reihenfolge der Gebaeudetexturen).
+SAAT_REIHE = ['balken', 'bretter', 'dunkel', 'eisen', 'fachwerk', 'fels', 'glut', 'lehm',
+              'platten', 'stein', 'stroh', 'violett',
+              'rinde', 'nadeln', 'laub', 'bambus', 'bambusblatt', 'hirnholz', 'spaene']
+
+
+def saat(name):
+    return 100 + SAAT_REIHE.index(name)
+
+
+# Neue Zeichen so benennen, dass sie alphabetisch hinter den alten liegen (Startwert 200 + i)
 ZEICHEN = {'stamm_flamme': zeichen_flamme, 'stamm_auge': zeichen_auge,
-           'stamm_spirale': zeichen_spirale}
+           'stamm_spirale': zeichen_spirale, 'stamm_stapel': zeichen_stapel}
 
 
 def verkleinern(a):
@@ -399,8 +542,8 @@ def texturen_bauen():
     for alt in os.listdir(TEX):
         if alt.endswith('.png'):
             os.remove(os.path.join(TEX, alt))
-    for i, (name, fn) in enumerate(sorted(TEXTUREN.items())):
-        png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(fn(np.random.default_rng(100 + i))))
+    for name, fn in sorted(TEXTUREN.items()):
+        png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(fn(np.random.default_rng(saat(name)))))
     for i, (name, fn) in enumerate(sorted(ZEICHEN.items())):
         col, maske = tex_zeichen(np.random.default_rng(200 + i), fn())
         png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(col))
@@ -435,6 +578,15 @@ MATERIAL = {
     'stamm_spirale': ('stamm_spirale', 1.0, 0, False),
     'stamm_dach': ('stamm_dach', 1.2, 0, True),            # wie stroh
     'stamm_bruestung': ('stamm_bruestung', 1.2, 0, True),  # wie bretter
+    'rinde': ('rinde', 0.8, 0, False),
+    'nadeln': ('nadeln', 1.0, 0, False),
+    'laub': ('laub', 1.3, 0, False),
+    'bambus': ('bambus', 0.6, 0, False),
+    'bambusblatt': ('bambusblatt', 1.0, 0, True),
+    'hirnholz': ('hirnholz', 1.0, 0, False),
+    'spaene': ('spaene', 1.2, 0, False),
+    'stamm_stapel': ('stamm_stapel', 1.0, 0, False),
+    'stamm_pfosten': ('stamm_pfosten', 0.6, 0, False),   # wie balken
 }
 
 
@@ -982,6 +1134,167 @@ def ritual():
 
 
 # =============================================================================
+# Holzstation  (Footprint 1 x 1, Eingang -Y)
+# Der Vorrat sind echte Holzstapel-Sprites des Spiels auf vier Plaetzen bei +-0,28 m
+# (WoodDepot._pile_slot_pos). Das Modell ist deshalb eine offene Holzlege ohne Dach:
+# alles ueber den Plaetzen bliebe aus der Spielkamera vor den Stapeln haengen.
+# =============================================================================
+
+def holzstation():
+    P, H = 0.44, 1.12              # Pfosten bei +-P, Hoehe
+    KAPPE = 0.14                   # bemalte Pfostenkappe (Farbmarker)
+    YW = 0.47                      # Rueckwand aus liegenden Staemmen
+    rng = np.random.default_rng(14)
+    b = Bau()
+
+    # Spaene am Boden: unregelmaessiges Achteck, damit der Fleck nicht als Platte wirkt
+    rand = [(0.60 * (1 + 0.12 * rng.uniform(-1, 1)), 2 * math.pi * (k + 0.5) / 8) for k in range(8)]
+    poly(b, [(r * math.cos(w), r * math.sin(w), 0.012) for r, w in rand], 'spaene', (0, 0, 1))
+
+    # Zwei Schwellen unter den Stapeln
+    for y in (-0.28, 0.28):
+        quader(b, (0, y, 0.03), (0.98, 0.09, 0.06), 'balken')
+
+    # Pfosten, oben in Stammesfarbe gestrichen (mit Deckel, die Kamera sieht von oben)
+    for x in (-P, P):
+        for y in (-P, P):
+            pfosten(b, x, y, 0.0, H - KAPPE, 0.09, 'balken')
+            pfosten(b, x, y, H - KAPPE, H, 0.09, 'stamm_pfosten')
+            poly(b, [(x - 0.045, y - 0.045, H), (x + 0.045, y - 0.045, H),
+                     (x + 0.045, y + 0.045, H), (x - 0.045, y + 0.045, H)], 'stamm_pfosten', (0, 0, 1))
+
+    # Riegel oben: an beiden Seiten und hinten (traegt das Schild)
+    for x in (-P, P):
+        quader(b, (x, 0, H - 0.22), (0.06, 2 * P + 0.02, 0.07), 'balken')
+    quader(b, (0, YW, H - 0.22), (2 * P + 0.02, 0.06, 0.07), 'balken')
+
+    # Rueckwand: drei liegende Staemme, Hirnholz an den Enden
+    for i, (z, r, dx) in enumerate(((0.10, 0.10, 0.0), (0.29, 0.095, 0.04), (0.47, 0.09, -0.03))):
+        x0, x1 = -0.52 + dx, 0.52 + dx
+        rohr(b, [(x0, YW, z), (x1, YW, z)], r, 'rinde', seg=6, enden=False)
+        for x, s in ((x0, -1), (x1, 1)):
+            scheibe(b, (x, YW, z), r, 'hirnholz', (s, 0, 0), seg=6, uv_rund=True)
+
+    # Stammeszeichen an der Querlatte, vorn und hinten
+    zs = H - 0.44
+    scheibe(b, (0, YW - 0.045, zs), 0.17, 'stamm_stapel', (0, -1, 0), seg=10, uv_rund=True)
+    scheibe(b, (0, YW + 0.045, zs), 0.17, 'stamm_stapel', (0, 1, 0), seg=10, uv_rund=True)
+
+    return b.objekt('wood_depot')
+
+
+# =============================================================================
+# Baeume  (Ursprung am Fuss des Stamms; das Spiel skaliert je Wachstumsstufe,
+# Balance.TREE_TYPE_PARAMS.stage_scales). Low-Poly wie die alten Baeume (40-70
+# Dreiecke), Groesse wie diese: Tanne 2,2 m, Laubbaum 2,5 m, Bambus 1,9 m.
+# =============================================================================
+
+def tri(b, a, c, d, mat, aussen):
+    """Dreieck mit Box-UV, Normale zeigt von `aussen` weg (Punkt im Inneren)."""
+    n = normale([a, c, d])
+    mitte = (Vector(a) + Vector(c) + Vector(d)) / 3
+    return poly(b, [a, c, d], mat, n if n.dot(mitte - Vector(aussen)) > 0 else -n)
+
+
+def krone(b, ringe, seg, rng, mat, innen, rauh=0.0, z_rauh=0.0, spitze=None, unten=None,
+          lappen=0.0):
+    """Krone aus Ringen [(r, z), ...] von unten nach oben. Jeder Ring ist um einen halben
+    Schritt gegen den vorigen gedreht und mit Dreiecken verbunden; rauh/z_rauh wuerfeln
+    Radius und Hoehe jeder Ecke, damit Silhouette und Kronenkante nicht glatt werden.
+    spitze = (x, y, z) schliesst oben, unten = (x, y, z) schliesst unten (Facher).
+    lappen: die unterste Ecke haengt abwechselnd tiefer und hoeher (Kronenkante in Lappen)."""
+    P = []
+    for i, (r, z) in enumerate(ringe):
+        ring = []
+        for j in range(seg):
+            w = 2 * math.pi * (j + 0.5 * (i % 2)) / seg
+            rr = r * (1 + rauh * rng.uniform(-1, 1))
+            zz = z + z_rauh * rng.uniform(-1, 1)
+            if i == 0 and lappen:
+                zz += lappen * (1 if j % 2 else -1) * rng.uniform(0.5, 1.0)
+            ring.append((rr * math.cos(w), rr * math.sin(w), zz))
+        P.append(ring)
+    for i in range(len(P) - 1):
+        a, c = P[i], P[i + 1]
+        for j in range(seg):
+            j1 = (j + 1) % seg
+            if i % 2 == 0:      # oberer Ring liegt einen halben Schritt weiter
+                tri(b, a[j], a[j1], c[j], mat, innen)
+                tri(b, a[j1], c[j1], c[j], mat, innen)
+            else:
+                tri(b, a[j], a[j1], c[j1], mat, innen)
+                tri(b, a[j], c[j1], c[j], mat, innen)
+    if spitze is not None:
+        for j in range(seg):
+            tri(b, P[-1][j], P[-1][(j + 1) % seg], spitze, mat, innen)
+    if unten is not None:
+        for j in range(seg):
+            tri(b, P[0][j], P[0][(j + 1) % seg], unten, mat, (unten[0], unten[1], unten[2] + 1.0))
+    return P
+
+
+def tanne():
+    """Tanne: dicker Stamm (Nutzervorgabe 2026-12-06), zwei Nadelstufen."""
+    rng = np.random.default_rng(11)
+    b = Bau()
+    dreh(b, [(0.15, 0.0), (0.12, 0.30), (0.09, 0.80)], 'rinde', seg=6)
+    krone(b, [(0.52, 0.42), (0.27, 1.30)], 8, rng, 'nadeln', (0, 0, 0.9), rauh=0.08,
+          z_rauh=0.04, unten=(0, 0, 0.58))
+    krone(b, [(0.40, 1.12), (0.16, 1.85)], 8, rng, 'nadeln', (0, 0, 1.5), rauh=0.08,
+          z_rauh=0.03, spitze=(0.02, -0.01, 2.2), unten=(0, 0, 1.28))
+    return b.objekt('tree')
+
+
+def laubbaum():
+    """Laubbaum: leicht schiefer Stamm, Krone mit unregelmaessiger Kante (Nutzervorgabe
+    2026-12-06: die alte Kronenkante war zu glatt)."""
+    rng = np.random.default_rng(12)
+    b = Bau()
+    with trafo(b, Matrix.Rotation(math.radians(5), 4, 'Y')):
+        dreh(b, [(0.19, 0.0), (0.13, 0.55), (0.11, 1.36)], 'rinde', seg=7)
+    # 11 statt 9 Ecken je Ring und weniger Wuerfel (Nutzervorgabe 2026-12-06: rund 20 %
+    # mehr Dreiecke, nicht ganz so kantig und unruhig), Kante bleibt leicht gelappt
+    with trafo(b, Matrix.Translation((0.06, 0.0, 0.0))):
+        krone(b, [(0.95, 1.02), (1.22, 1.42), (1.12, 1.90), (0.66, 2.30)], 11, rng, 'laub',
+              (0, 0, 1.7), rauh=0.09, z_rauh=0.06, spitze=(0.05, 0.03, 2.5),
+              unten=(0, 0, 1.30), lappen=0.09)
+    return b.objekt('tree_leaf')
+
+
+def bambus():
+    """Bambushorst: vier duenne Rohre mit Blattfaechern, schmaler als der alte
+    (Nutzervorgabe 2026-12-06, gut 1 m statt 1,6 m breit)."""
+    rng = np.random.default_rng(13)
+    b = Bau()
+    t = kachel('bambusblatt')
+    for k, (h, w_grad) in enumerate(((1.92, 20), (1.62, 120), (1.40, 230), (1.18, 300))):
+        w = math.radians(w_grad)
+        neig = math.radians(rng.uniform(4, 9))
+        m = (Matrix.Translation((0.09 * math.cos(w), 0.09 * math.sin(w), 0))
+             @ Matrix.Rotation(w, 4, 'Z') @ Matrix.Rotation(neig, 4, 'Y'))
+        with trafo(b, m):
+            dreh(b, [(0.040, 0.0), (0.032, h)], 'bambus', seg=4)
+            # Blattfaecher: oben fuenf Blaetter, darunter zwei
+            for z, n_bl, laenge in ((h, 5, 0.42), (h * 0.62, 2, 0.32)):
+                a0 = rng.uniform(0, 2 * math.pi)
+                for i in range(n_bl):
+                    a = a0 + 2 * math.pi * i / n_bl + rng.uniform(-0.3, 0.3)
+                    d = Vector((math.cos(a), math.sin(a), 0))
+                    q = Vector((-d.y, d.x, 0))
+                    fall = rng.uniform(0.10, 0.22)
+                    fuss = Vector((0, 0, z))
+                    breit = 0.075
+                    pts = [fuss, fuss + d * laenge * 0.35 + q * breit + Vector((0, 0, 0.03)),
+                           fuss + d * laenge + Vector((0, 0, -fall)),
+                           fuss + d * laenge * 0.35 - q * breit + Vector((0, 0, 0.03))]
+                    v0 = rng.uniform(0, 1)   # Mittelrippe der Kachel liegt bei u = 0,5
+                    uvs = [(0.5, v0), (0.5 + breit / t, v0 + 0.35 * laenge / t),
+                           (0.5, v0 + laenge / t), (0.5 - breit / t, v0 + 0.35 * laenge / t)]
+                    poly(b, [tuple(p) for p in pts], 'bambusblatt', (0, 0, 1), uvs)
+    return b.objekt('tree_bamboo', schweissen=False)
+
+
+# =============================================================================
 # Ablauf
 # =============================================================================
 
@@ -1002,7 +1315,7 @@ def ausgeben(datei, objs):
         hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, tuple(round(v, 2) for v in lo), tuple(round(v, 2) for v in hi)))
     for o in objs:
         beschriften(o)
-    pfad = os.path.join(ZIEL, datei)
+    pfad = os.path.join(MODELLE, datei)
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', export_yup=True,
                               export_apply=True, export_animations=False,
                               export_image_format='AUTO', export_cameras=False, export_lights=False)
@@ -1044,20 +1357,26 @@ def vorschau(name, objs):
 
 
 AUFTRAEGE = {
-    'ramme': ('fireram_workshop.glb', ramme),
-    'turm': ('watchtower.glb', turm),
-    'ritual': ('ritual_chamber.glb', ritual),
+    'ramme': ('buildings/fireram_workshop.glb', ramme),
+    'turm': ('buildings/watchtower.glb', turm),
+    'ritual': ('buildings/ritual_chamber.glb', ritual),
+    'stapel': ('buildings/wood_depot.glb', holzstation),
+    'tanne': ('trees/tree.glb', tanne),
+    'laub': ('trees/tree_leaf.glb', laubbaum),
+    'bambus': ('trees/tree_bamboo.glb', bambus),
 }
+GRUPPEN = {'alle': list(AUFTRAEGE), 'gebaeude': ['ramme', 'turm', 'ritual', 'stapel'],
+           'baeume': ['tanne', 'laub', 'bambus']}
 
 
 def main():
     texturen_bauen()
-    os.makedirs(ZIEL, exist_ok=True)
     if VORSCHAU:
         os.makedirs(VORSCHAU, exist_ok=True)
-    namen = list(AUFTRAEGE) if WAS == 'alle' else [WAS]
+    namen = GRUPPEN.get(WAS, [WAS])
     for n in namen:
         datei, fn = AUFTRAEGE[n]
+        os.makedirs(os.path.dirname(os.path.join(MODELLE, datei)), exist_ok=True)
         log(n)
         leeren()
         objs = [fn()]
