@@ -13893,3 +13893,88 @@ Gefundene Wege und Behebung:
   Blitz-Topprio: ein feindlicher Golem ab `AI_LIGHTNING_PRIORITY_GOLEM_HP` (800) Leben im eigenen Gebiet setzt
   `_lightning_priority_ticks` (120, gespeichert); solange lädt `_tick_spell_charging` nur Blitz, bis er voll ist.
   Tests: `test_ai_summons_no_weaker_golem_against_a_bigger_one`, `test_ai_charges_lightning_first_against_a_big_golem_attack`.
+
+### Bodentexturen und Meer (2026-12-05, Nutzermeldung)
+
+Meldung: „Die Wassertextur erzeugt unschöne Rechtecke beim Rendern und passt nicht zur
+Wasserfallfarbe.“ Die Texturen kamen aus dem Asset-Paket. `assets/textures/terrain/` war im
+Repo bis dahin leer.
+- **Ursachen:** (1) Die Wasser-UV war `world_xz * size * 0.05 * 0.02`. Die Kachel war damit
+  `1000/size` m lang (6,9 m Standard, 3,5 m groß, 2,3 m riesig). Ein Überbleibsel der
+  0..1-UV des alten StandardMaterial3D-Pfads. (2) Das Wasserfoto war 600×400 (gestreckt) und
+  nicht nahtlos: der Sprung an der Kachelgrenze war doppelt so groß wie im Bild. (3) Es war
+  ultramarin (Mittel RGB 0,04/0,12/0,75) und wurde mit `deep`/`crest` multipliziert. Das
+  ergab etwa `#00015E` neben dem hellblauen, unbeleuchteten Wasserfall. (4) Alle Importe
+  hatten `mipmaps/generate=false`. (5) Gras und Fels waren nicht quadratisch, nicht nahtlos
+  und auf einer Seite 12–15 % heller.
+- **Umsetzung:** `tests/tool_terrain_textures.gd` (Godot-Skript, deterministisch) baut
+  `sand.png` 512², `grass.png` 1024² und `rock.png` 512² aus `tools/terrain_textures/quelle/`.
+  Schritte: zuschneiden, Verlauf herausrechnen, nahtlos machen. `water.png` 512² wird
+  erzeugt: graue Detailkarte aus periodischem Gradientenrauschen. Wertrauschen zeigte sein
+  Gitter als weiche Quadrate und wurde verworfen. `water.gdshader`: Farbe nur aus
+  `deep`/`crest`, Karte als Helligkeit ±`detail_strength` 0,16, zwei Lagen (22 m und
+  0,618 × 22 m, um ~37° gedreht, gegenläufig treibend), Sampler mit
+  `filter_linear_mipmap_anisotropic, repeat_enable`, ohne `source_color`. `terrain.gd`
+  setzt `uv_scale` nicht mehr. Importe: Mipmaps an, Boden VRAM-komprimiert, Wasser
+  verlustfrei.
+- **Messung (Werkzeugausgabe, Naht/innen):** Sand 0,072/0,075, Gras 0,067/0,055,
+  Fels 0,054/0,056. Quadrantenmittel je Bild jetzt innerhalb von 0,002.
+- **Prüfung:** neue Optik-Diagnose `tests/diag_terrain_look.gd`. Vorher/nachher in
+  `tools/terrain_textures/bilder/vergleich_vorher_nachher.png`.
+- **Offen:** Herkunft und Lizenz der drei Bodenfotos.
+
+### Golem: Sounds der Sitzangriffe, Sound-Kategorien, Schritte (2026-12-05, Nutzervorgabe)
+
+- **Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`, `pick_sfx`): jeder Angriff hat seinen
+  eigenen Sound, fehlt die Datei, spielt der seiner Kategorie, zuletzt `golem_strike`. Tritt `golem_kick`
+  (← `golem_swat`); Handschlag `golem_slam` (← `golem_drum`, `golem_sit_hand_slam`, `golem_sit_clap`); Stampfer
+  `golem_stomp` (← `golem_sit_stomp`, `golem_sit_double_stomp`, `golem_sit_hop`); Wischer `golem_sit_wipe`
+  (← `golem_sit_kick`, auch das Strecken beim Wachsen im Sitz). `GolemSitCombat._land` gibt jetzt die eigene
+  Sitz-Art weiter; `GolemSitCombat.model_of` ist entfallen (einziger Nutzer war der Sound).
+- **Schritte** (`scripts/units/golem_steps.gd`, `Golem._tick_steps`): `golem_step` je Fuß im Gang,
+  `golem_crab_step` / `golem_crab_hand` im Krebsgang (Rückfall bis `golem_step`, Drehen stumm). Die Aufsetzer
+  liest das Spiel aus dem Clip (Knochenhöhe über die Spuren, Absinken unter 15 % des Hubs nach Anheben über 50 %;
+  Hand und Gegenfuß binnen 6 % des Durchlaufs = ein Schritt), je Modelldatei und Clip einmal. Gemessen: Gang
+  49 %/99 % (alle drei), Krebsgang Füße 34 %/84 %; Hände beim Golem bei rund 16 %/66 % (vier Schritte je
+  Durchlauf), bei Dämonen- und Genesisgolem mit dem Gegenfuß zugleich (zwei).
+- **Lautstärke** nach Höhe: unter 30 m stumm, linear bis 80 m auf 1 (`Balance.GOLEM_STEP_SILENT_HEIGHT` /
+  `GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`). `AudioManager.play_sfx` hat dafür den Parameter `volume`
+  (linear, setzt `volume_db` bei jedem Abspielen neu, da die Pool-Player geteilt sind).
+- Doku: `assets/README.md` (Sound-Tabelle, dazu die fehlende Zeile `spell_genesis_golem`), `docs/game_spec.md` §6.
+- Tests (`test_golem.gd`): `test_strike_sounds_fall_back_on_their_category`, `test_step_volume_grows_with_her_height`,
+  `test_step_touchdowns_from_a_curve`, `test_steps_are_read_off_the_clips`, `test_walking_golem_plays_her_steps`.
+- Verifikation: Ladecheck ohne Fehler, Suite **9305 passed, 0 failed**. Hörprobe steht aus (keine Sounddateien im Projekt).
+- **Nachtrag, dunkleres Meer (Nutzervorgabe „dunkleres Wasser, mehr wie in der Vorlage“):**
+  Ich habe sechs Farbpaare in der Szene von `diag_terrain_look` gerendert und den
+  Meerausschnitt vor dem Strand gemessen. Bezug war das Wasserfoto des Pakets, gerendert
+  sRGB 0,04/0,09/0,72. Das alte Paar maß 0,34/0,53/0,78 (milchig). Nur dunkleres Blau mit
+  Rot- und Grünanteil blieb trüb, zum Beispiel 0,012/0,035/0,22 mit 0,18/0,30/0,62. Erst ein
+  Paar fast ohne Rot und Grün trifft die Vorlage: `COLOR_WATER` (0,0/0,01/0,34),
+  `COLOR_WATER_HIGHLIGHT` (0,01/0,05/0,48), gemessen 0,08/0,20/0,72. Der Wasserfall folgt
+  über dieselben Uniforms und bleibt mit Schaum und Leuchten gut sichtbar
+  (`diag_lava_waterfall_look`). Minimap mitgezogen, Standardwerte der Shader-Uniforms
+  angeglichen. Testsuite 9305/0.
+- **Nachtrag, weißer Schein an der Kante (Nutzermeldung):** Freigestellte Nahbilder (Fels
+  aus, Wasserfall aus) zeigten zwei Ursachen. Erstens ein flaches Schaumband
+  (`lip * 0.6` nach Weiß über die oberen 5 % des Falls). Zweitens eine graue Linie im Spalt
+  zwischen der Schnittkante des Meeres und dem Vorhang (Oberkante 0,11 m außerhalb, auf
+  SEA+0,08). `waterfall.gdshader` setzt die Kante jetzt in Meerfarbe (`lip_gain` 1,3) und
+  deckend, Streifen und Schaum blenden über `break_up` 0,22 ein. `TerrainRim` legt die
+  oberste Vorhangreihe `WATERFALL_TUCK` 0,25 m nach innen auf `SEA_LEVEL`, unter die
+  Meeresfläche. Der Test „lip at or above the waterline“ bleibt erfüllt (Oberkante = 2,0).
+  Gemessen: Meer und Kante liegen unter 0,01 auseinander.
+
+### Golem: zwei Wachstumssounds, der erste tiefer je groesser (2026-12-06, Nutzervorgabe)
+
+- Beim Strecken (Stand und Sitz, `Golem._start_grow_sfx`) sofort `golem_grow_deep` mit `Golem.grow_pitch(height_m())`:
+  1 bis zur Startgroesse, dann logarithmisch bis `Balance.GOLEM_GROW_PITCH_AT_LOW` (0,5) bei
+  `GOLEM_GROW_PITCH_LOW_HEIGHT` (120 m), darunter nicht tiefer. `GOLEM_GROW_SFX_DELAY` (0,5 s, Spielzeit,
+  `_tick_grow_sfx` im `tick`) spaeter `golem_grow` in normaler Tonhoehe; beide ueberlappen sich, je eigene Dateien
+  mit Varianten, kein Rueckfall. `AudioManager.play_sfx` hat dafuer den Parameter `pitch` (setzt `pitch_scale` bei
+  jedem Abspielen neu).
+- Test `test_growing_plays_a_deep_then_a_normal_sound`. **Stolperstein:** jede erzeugte Einheit zieht eine
+  Zufallszahl (`instantiate`); ein neuer Test mitten in `test_golem.gd` verschob den Zufallsstrom und liess
+  `test_sitting_she_turns_for_a_much_better_attack` („she keeps what that plan strikes") scheitern — der Test
+  haengt am Strom. Die drei Sound-Tests, die Golems erzeugen, stehen deshalb am Dateiende.
+- Doku: `assets/README.md` (`golem_grow_deep`, `golem_grow`), `docs/game_spec.md` §4.
+- Verifikation: Ladecheck ohne Fehler, Suite **9318 passed, 0 failed**. Hoerprobe steht aus (keine Sounddateien).

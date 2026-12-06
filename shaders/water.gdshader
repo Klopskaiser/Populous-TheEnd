@@ -12,8 +12,8 @@ render_mode cull_disabled;
 // The amplitude is deliberately tiny (a few centimetres) so the visible
 // waterline still matches the gameplay threshold SEA_LEVEL + Unit.WATER_EPS.
 
-uniform vec3 deep : source_color = vec3(0.055, 0.16, 0.40);
-uniform vec3 crest : source_color = vec3(0.13, 0.30, 0.58);
+uniform vec3 deep : source_color = vec3(0.0, 0.01, 0.34);
+uniform vec3 crest : source_color = vec3(0.01, 0.05, 0.48);
 // Wave height in metres (peak of the summed waves).
 uniform float wave_height = 0.07;
 // Radians per metre — 0.35 gives a ~18 m swell, far longer than one subdivision
@@ -34,9 +34,25 @@ uniform float wave_speed = 0.9;
 // aus") and hid the waterfall behind the overhang.
 uniform vec2 disc_center = vec2(64.0, 64.0);
 uniform float disc_radius = 64.0;
-uniform sampler2D albedo_tex : source_color, hint_default_white;
+//
+// 2026-12-05 (user: "die Wassertextur erzeugt unschoene Rechtecke und passt nicht zur
+// Wasserfallfarbe"). The optional texture is now a GREY DETAIL MAP (mean 0.5, see
+// tests/tool_terrain_textures.gd), not a colour:
+//   * The colour stays `deep`/`crest` — the very uniforms the waterfall gets — and the
+//     map only moves the brightness by +-detail_strength. A coloured texture multiplied
+//     in had turned the sea near-black ultramarine next to the light-blue fall.
+//   * The tile is a fixed size in METRES (detail_tile_m). The old UV
+//     (world_xz * size * 0.05 * 0.02) shrank the tile on larger maps — 6.9 m on the
+//     standard map, 2.3 m on the huge one — and drew a dense grid.
+//   * Two layers, the second rotated, scaled by an irrational-ish ratio and drifting
+//     the other way: their sum never repeats on a visible lattice.
+//   * No source_color on the sampler: the map is data, read linear.
+uniform sampler2D albedo_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_tex = false;
-uniform float uv_scale = 1.0;
+uniform float detail_tile_m = 22.0;
+uniform float detail_strength = 0.16;
+// Metres per second each layer drifts.
+uniform float detail_drift = 0.35;
 // Finite-difference step for the normal, in metres.
 const float NORMAL_EPS = 0.75;
 
@@ -73,8 +89,15 @@ void fragment() {
 	// No trig in the fragment stage at all — the crest tint rides the varying.
 	vec3 col = mix(deep, crest, clamp(wave * 0.5 + 0.5, 0.0, 1.0));
 	if (use_tex) {
-		// Same look as the old StandardMaterial3D path: tinted texture, still opaque.
-		col = texture(albedo_tex, world_xz * uv_scale * 0.02).rgb * col * 1.6;
+		vec2 drift = vec2(TIME * detail_drift);
+		float a = texture(albedo_tex, (world_xz + drift) / detail_tile_m).r;
+		// Rotated ~37 degrees, 0.618 of the size, drifting against the first layer.
+		vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * world_xz;
+		float b = texture(albedo_tex,
+			(q - drift * vec2(0.7, -1.1)) / (detail_tile_m * 0.618)).r;
+		// a + b - 1: signed detail around 0 (each map has std 0.17, the sum ~0.24),
+		// so the brightness moves by about +-detail_strength in most places.
+		col *= 1.0 + detail_strength * (a + b - 1.0) * 2.0;
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.25;

@@ -41,6 +41,7 @@ func tick(delta: float) -> void:
 	if _recruit_timer <= 0.0:
 		_recruit_timer += RECRUIT_INTERVAL
 		_recruit_workers()
+		_recruit_golem_haulers()
 
 
 ## Instantiates and registers a building at a footprint top-left cell.
@@ -119,8 +120,9 @@ func _recruit_workers() -> void:
 		for unit in unit_manager.get_units_in_radius(building.center_world(), RECRUIT_RADIUS):
 			if building.workers.size() >= Building.MAX_WORKERS:
 				break
+			# Golem haulers count as free (2026-12-06): a site outranks that haul.
 			if not (unit is Brave and unit.tribe_id == building.tribe_id
-					and unit.state == Unit.State.IDLE):
+					and Brave.is_free_worker(unit)):
 				continue
 			if not building.worker_can_reach(unit.position):
 				continue  # other island (water/cliff between them)
@@ -128,6 +130,63 @@ func _recruit_workers() -> void:
 				(unit as Brave).order_demolish(building)
 			else:
 				(unit as Brave).order_build(building)
+
+
+## Golem->depot hauling (user spec 2026-12-06): a wood depot with free room and an
+## own Genesis golem whose pile lies within GENESIS_GOLEM_DEPOT_HAUL_RANGE gets idle
+## braves (within RECRUIT_RADIUS of the depot) that carry his wood in — as many as
+## the wood that still fits needs, at most GENESIS_GOLEM_DEPOT_HAULERS. Runs AFTER
+## _recruit_workers, so construction sites got their idle braves first;
+## GenesisGolem.can_haul_to holds it back while a site, upgrade or workshop near him
+## wants wood.
+func _recruit_golem_haulers() -> void:
+	if unit_manager == null:
+		return
+	# Golems with wood per tribe, gathered once per pass: most tribes have none, and
+	# the AI keeps many racks (hut/shop racks are wood depots too).
+	var golems_of: Dictionary = {}
+	for building in buildings:
+		if not (building is WoodDepot) or not is_instance_valid(building):
+			continue
+		var depot: WoodDepot = building as WoodDepot
+		var tribe: Tribe = building.tribe
+		if tribe == null or not depot.is_usable() or depot.storage_left() <= 0:
+			continue
+		if not golems_of.has(tribe):
+			golems_of[tribe] = _golems_with_wood(tribe)
+		var golem: GenesisGolem = null
+		for g in golems_of[tribe]:
+			# The one with the most wood if several stand in reach.
+			if g.can_haul_to(depot) and (golem == null or g.total_wood() > golem.total_wood()):
+				golem = g
+		if golem == null:
+			continue
+		var haulers: int = 0
+		var loads: int = 0
+		for u in tribe.units:
+			if is_instance_valid(u) and u is Brave and (u as Brave).golem_haul_depot() == depot:
+				haulers += 1
+				loads += (u as Brave).carried_wood
+		var want: int = mini(golem.total_wood(), depot.storage_left() - loads)
+		var need: int = mini(Balance.GENESIS_GOLEM_DEPOT_HAULERS,
+			ceili(float(want) / float(Brave.CARRY_CAPACITY))) - haulers
+		for unit in unit_manager.get_units_in_radius(depot.center_world(), RECRUIT_RADIUS):
+			if need <= 0:
+				break
+			if not (unit is Brave and unit.tribe_id == depot.tribe_id
+					and unit.state == Unit.State.IDLE):
+				continue
+			if (unit as Brave).order_golem_haul(golem, depot):
+				need -= 1
+
+
+## The tribe's living Genesis golems that hold wood.
+func _golems_with_wood(tribe: Tribe) -> Array[GenesisGolem]:
+	var out: Array[GenesisGolem] = []
+	for u in tribe.units:
+		if is_instance_valid(u) and u is GenesisGolem and (u as GenesisGolem).total_wood() > 0:
+			out.append(u as GenesisGolem)
+	return out
 
 
 func _placement_position(building: Building) -> Vector3:

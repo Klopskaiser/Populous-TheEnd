@@ -1,0 +1,1073 @@
+"""Baut Gebaeudemodelle aus Code: Formen und Texturen entstehen hier, nichts wird geladen.
+
+Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
+    blender --background --factory-startup --python gebaeude_bauen.py -- <was> [<vorschau-ordner>]
+    <was> = ramme | turm | ritual | alle
+
+Ausgang:   ../../assets/models/buildings/fireram_workshop.glb, watchtower.glb, ritual_chamber.glb
+Texturen:  texturen/*.png (zum Ansehen; dieselben Bytes stecken in den GLBs)
+Protokoll: bau_protokoll.txt neben diesem Skript (der Store-Starter gibt nichts aus).
+
+Vertrag mit dem Spiel (assets/README.md, Abschnitt Gebaeude):
+  - Meter, Ursprung am Boden in der Mitte des Footprints, Eingang nach +Z (glTF).
+    In Blender heisst das: Eingang nach -Y, Z oben.
+  - Materialien mit dem Praefix "stamm_" tragen das Stammeszeichen: Schildflaeche hell
+    bemalt, Zeichen dunkel ausgespart; das Spiel faerbt die helle Farbe in der Stammesfarbe
+    (Building.tint_emblem_surfaces). Dasselbe gilt fuer den Anstrich stamm_dach
+    (Werkstattfirst) und stamm_bruestung (Farbkleckse am Turm). Zeichen und Anstrich
+    sind der Farbmarker, deshalb haben die Modelle kein Netz "Flag" (Nutzervorgabe 2026-12-06).
+    Die Maske liegt nur zur Kontrolle als texturen/<name>_maske.png daneben.
+"""
+import bpy
+import bmesh
+import sys
+import os
+import math
+import zlib
+import struct
+import traceback
+import numpy as np
+from mathutils import Vector, Matrix
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+ZIEL = os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models', 'buildings'))
+TEX = os.path.join(HIER, 'texturen')
+ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+WAS = ARGS[0] if ARGS else 'alle'
+VORSCHAU = ARGS[1] if len(ARGS) > 1 else None
+
+N = 256            # Rechengroesse der Texturen in Pixeln
+TEX_PX = 64        # ausgegebene Groesse: etwas feiner als die 32-px-Kacheln der alten Gebaeude
+SCHARF_GRAD = 40   # Kanten mit groesserem Knick bleiben hart, alles andere wird weich
+
+_log = open(os.path.join(HIER, 'bau_protokoll.txt'), 'w', encoding='utf-8')
+
+
+def log(*teile):
+    _log.write(' '.join(str(t) for t in teile) + '\n')
+    _log.flush()
+
+
+# =============================================================================
+# Texturen (kachelbar, 256 px, alles aus Rauschen und Voronoi)
+# =============================================================================
+
+FY = (np.fft.fftfreq(N) * N)[:, None]     # Wellen je Kachel, Zeilenrichtung (Bild-y)
+FX = (np.fft.fftfreq(N) * N)[None, :]
+YY, XX = np.mgrid[0:N, 0:N] / N           # Zeile 0 = oberer Bildrand = "oben" im Modell
+
+
+def farbe(r, g, b):
+    return np.array([r, g, b], dtype=float) / 255.0
+
+
+def rausch(rng, fx, fy=None):
+    """Kachelbares Rauschen, Mittel 0, Streuung 1. fx/fy = Grenzfrequenz in Wellen je
+    Kachel; fx gross und fy klein gibt senkrechte Streifen."""
+    fy = fx if fy is None else fy
+    w = rng.standard_normal((N, N))
+    m = np.exp(-0.5 * ((FX / fx) ** 2 + (FY / fy) ** 2))
+    r = np.real(np.fft.ifft2(np.fft.fft2(w) * m))
+    r -= r.mean()
+    return r / (r.std() + 1e-9)
+
+
+def fbm(rng, f0, okt=4, ax=1.0, ay=1.0):
+    s = np.zeros((N, N))
+    a = 1.0
+    for o in range(okt):
+        f = f0 * 2 ** o
+        s += a * rausch(rng, f * ax, f * ay)
+        a *= 0.5
+    return s / s.std()
+
+
+def voronoi(rng, n, sx=1.0, sy=1.0):
+    """Kachelbares Voronoi: Abstand zum naechsten und zweitnaechsten Punkt, Zellnummer."""
+    p = rng.random((n, 2))
+    dx = np.abs(XX[..., None] - p[:, 0])
+    dx = np.minimum(dx, 1 - dx) * sx
+    dy = np.abs(YY[..., None] - p[:, 1])
+    dy = np.minimum(dy, 1 - dy) * sy
+    d = np.sqrt(dx * dx + dy * dy)
+    zwei = np.argpartition(d, 1, axis=2)[..., :2]
+    d2 = np.take_along_axis(d, zwei, axis=2)
+    erst = np.argmin(d2, axis=2)
+    f1 = np.min(d2, axis=2)
+    f2 = np.max(d2, axis=2)
+    zelle = np.take_along_axis(zwei, erst[..., None], axis=2)[..., 0]
+    return f1, f2, zelle
+
+
+def glatt(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def mische(a, b, t):
+    t = np.asarray(t)[..., None]
+    return a * (1 - t) + b * t
+
+
+def licht_von_oben(h):
+    """Kantenlicht aus einer Hoehenkarte: Oberkanten heller, Unterkanten dunkler."""
+    return np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)
+
+
+def tex_stein(rng):
+    """Feldsteinmauer: breite, flache Steine in dunklem Moertel."""
+    n = 34
+    f1, f2, z = voronoi(rng, n, 1.0, 1.7)
+    e = f2 - f1
+    pal = np.array([farbe(128, 118, 98), farbe(110, 104, 90), farbe(136, 121, 95),
+                    farbe(100, 96, 86), farbe(121, 110, 88), farbe(117, 108, 100)])
+    zf = pal[rng.integers(0, len(pal), n)] * (0.85 + 0.3 * rng.random((n, 1)))
+    col = zf[z]
+    col *= (1 + 0.10 * fbm(rng, 10, 4))[..., None]
+    col *= (1 + 0.06 * rausch(rng, 100))[..., None]
+    wulst = np.clip(e / 0.05, 0, 1) ** 0.6
+    col *= (0.55 + 0.45 * wulst)[..., None]
+    col *= (1 + 4.0 * licht_von_oben(wulst))[..., None]
+    moertel = farbe(66, 58, 47) * (1 + 0.15 * rausch(rng, 80))[..., None]
+    return mische(moertel, col, glatt(0.006, 0.016, e))
+
+
+def tex_lehm(rng):
+    """Lehmputz mit Strohhaecksel."""
+    col = np.ones((N, N, 3)) * farbe(164, 132, 90)
+    col *= (1 + 0.11 * fbm(rng, 5, 4, ax=1.4, ay=1.0))[..., None]
+    col *= (1 + 0.05 * rausch(rng, 110))[..., None]
+    halm = rausch(rng, 140, 25)
+    col = mische(col, farbe(186, 158, 104), glatt(1.9, 2.6, halm) * 0.8)
+    fleck = rausch(rng, 60)
+    col = mische(col, farbe(92, 74, 54), glatt(-2.0, -2.6, fleck) * 0.7)
+    return col
+
+
+def tex_bretter(rng, n=5, basis=(92, 64, 42), fugen=True):
+    """Senkrechte Bretter mit Maserung, Fugen und Stoessen."""
+    k = np.floor(XX * n).astype(int)
+    fu = XX * n - k
+    col = farbe(*basis) * (0.78 + 0.38 * rng.random((n, 1)))[k]
+    col *= (1 + 0.13 * rausch(rng, 70, 4) + 0.05 * rausch(rng, 150, 12))[..., None]
+    rand = np.minimum(fu, 1 - fu)
+    if fugen:
+        col *= (0.72 + 0.28 * glatt(0.0, 0.14, rand))[..., None]
+        col = mische(col, farbe(30, 21, 15), glatt(0.045, 0.02, rand))
+        stoss = rng.random(n)[k]
+        d = np.abs(YY - stoss)
+        d = np.minimum(d, 1 - d)
+        col = mische(col, farbe(34, 24, 17), glatt(0.009, 0.004, d))
+    for _ in range(3):        # Aeste
+        cx, cy = rng.random(2)
+        dx = np.minimum(np.abs(XX - cx), 1 - np.abs(XX - cx))
+        dy = np.minimum(np.abs(YY - cy), 1 - np.abs(YY - cy))
+        r = np.sqrt((dx * 3.5) ** 2 + dy ** 2)
+        col = mische(col, farbe(52, 34, 22), glatt(0.035, 0.015, r) * 0.85)
+    return col
+
+
+def tex_stroh(rng):
+    """Strohdach: lange Halme, vier Lagen je Kachel, unter jeder Lage ein Schatten."""
+    col = np.ones((N, N, 3)) * farbe(146, 106, 64)
+    col *= (1 + 0.22 * rausch(rng, 75, 3) + 0.08 * rausch(rng, 170, 9))[..., None]
+    alt = glatt(-0.3, 1.5, fbm(rng, 3, 3))
+    col = mische(col, farbe(104, 94, 80), alt * 0.45)
+    lagen = 4
+    t = (YY * lagen + 0.035 * rausch(rng, 45, 30)) % 1.0
+    col *= (0.56 + 0.44 * glatt(0.0, 0.35, t))[..., None]
+    col *= (1 + 0.10 * glatt(0.75, 1.0, t))[..., None]
+    return col
+
+
+def tex_platten(rng):
+    """Steinplatten, flach verlegt."""
+    n = 11
+    f1, f2, z = voronoi(rng, n)
+    e = f2 - f1
+    zf = farbe(118, 110, 98) * (0.82 + 0.3 * rng.random((n, 1)))
+    col = zf[z] * (1 + 0.08 * fbm(rng, 8, 4))[..., None]
+    col *= (1 + 0.05 * rausch(rng, 120))[..., None]
+    wulst = np.clip(e / 0.03, 0, 1)
+    col *= (0.8 + 0.2 * wulst)[..., None]
+    return mische(farbe(58, 52, 45), col, glatt(0.006, 0.013, e))
+
+
+def tex_fels(rng):
+    """Rauer Findling mit Flechten und Rissen (Menhire, Altar)."""
+    col = np.ones((N, N, 3)) * farbe(112, 106, 94)
+    col *= (1 + 0.15 * fbm(rng, 4, 5))[..., None]
+    col *= (1 + 0.06 * rausch(rng, 120))[..., None]
+    flechte = glatt(1.0, 1.8, rausch(rng, 22))
+    col = mische(col, farbe(118, 122, 82), flechte * 0.7)
+    f1, f2, _ = voronoi(rng, 9)
+    col *= (0.62 + 0.38 * glatt(0.002, 0.008, f2 - f1))[..., None]
+    return col
+
+
+def tex_eisen(rng):
+    col = np.ones((N, N, 3)) * farbe(62, 58, 55)
+    col *= (1 + 0.10 * fbm(rng, 6, 4))[..., None]
+    return mische(col, farbe(112, 62, 36), glatt(0.7, 1.6, rausch(rng, 18)) * 0.8)
+
+
+def tex_dunkel(rng):
+    return np.ones((N, N, 3)) * farbe(24, 17, 12) * (1 + 0.2 * fbm(rng, 6, 3))[..., None]
+
+
+def tex_glut(rng):
+    n = fbm(rng, 5, 4)
+    col = mische(farbe(255, 132, 30), farbe(255, 214, 96), glatt(-0.5, 1.2, n))
+    return mische(col, farbe(130, 40, 10), glatt(-1.2, -2.0, n))
+
+
+def tex_fachwerk(rng):
+    """Lehmwand zwischen Holz: senkrechter Pfosten am Kachelrand, Schwelle unten, Rahm oben.
+    Gedacht fuer v_fit (eine Wandhoehe = eine Kachelhoehe)."""
+    col = tex_lehm(rng)
+    holz = tex_bretter(rng, n=1, basis=(84, 58, 38), fugen=False)
+    d = np.minimum(XX, 1 - XX)
+    rand = np.minimum(d, np.minimum(YY, 1 - YY))
+    balken = np.maximum(np.maximum(glatt(0.075, 0.06, d), glatt(0.11, 0.095, YY)),
+                        glatt(0.89, 0.905, YY))
+    col *= (1 - 0.35 * glatt(0.14, 0.08, rand))[..., None]
+    return mische(col, holz, balken)
+
+
+def tex_violett(rng):
+    n = fbm(rng, 5, 4)
+    return mische(farbe(140, 52, 214), farbe(226, 150, 255), glatt(-0.6, 1.4, n))
+
+
+# --- Stammeszeichen ------------------------------------------------------------
+# Eigene Zeichen, gerechnet auf 512 px und auf 256 px gemittelt. Koordinaten im
+# Zeichen: -1..1, y nach oben.
+
+Y2, X2 = np.mgrid[0:2 * N, 0:2 * N] / (2 * N)
+ZX = (X2 - 0.5) * 2
+ZY = -(Y2 - 0.5) * 2
+ZR = np.sqrt(ZX * ZX + ZY * ZY)
+
+
+def zeichen_flamme():
+    def zunge(cx, y0, h, w, schwung):
+        t = (ZY - y0) / h
+        mitte = cx + schwung * np.sin(t * math.pi * 1.2) * t
+        halb = np.where(t < 0.3, w * np.sqrt(np.clip(1 - ((0.3 - t) / 0.3) ** 2, 0, 1)),
+                        w * np.clip(1 - (t - 0.3) / 0.7, 0, 1) ** 1.4)
+        return (t >= 0) & (t <= 1) & (np.abs(ZX - mitte) < halb)
+    gross = zunge(0.0, -0.62, 1.32, 0.36, 0.10) & ~zunge(0.02, -0.48, 0.74, 0.16, 0.06)
+    seiten = zunge(-0.34, -0.56, 0.76, 0.16, -0.12) | zunge(0.34, -0.56, 0.80, 0.16, 0.12)
+    sockel = (np.abs(ZY + 0.66) < 0.045) & (np.abs(ZX) < 0.5)
+    return gross | seiten | sockel
+
+
+def zeichen_auge():
+    w, h = 0.68, 0.36
+    aussen = (np.abs(ZX) < w) & (np.abs(ZY) < h * (1 - (ZX / w) ** 2))
+    wi = w - 0.16
+    innen = (np.abs(ZX) < wi) & (np.abs(ZY) < (h - 0.13) * (1 - (ZX / wi) ** 2))
+    pupille = ZR < 0.17
+    theta = np.degrees(np.arctan2(ZY, ZX))
+    strahl = np.zeros_like(pupille)
+    for a in (62, 90, 118):
+        strahl |= (np.abs(theta - a) < 7.0) & (ZR > 0.46) & (ZR < 0.66)
+    return (aussen & ~innen) | pupille | strahl
+
+
+def zeichen_spirale():
+    a, windungen, r_end = 0.06, 1.8, 0.66
+    b = (r_end - a) / (windungen * 2 * math.pi)
+    th = np.mod(np.arctan2(ZY, ZX), 2 * math.pi)
+    k = np.round((ZR - a - b * th) / (2 * math.pi * b))
+    tt = th + 2 * math.pi * k
+    d = np.abs(ZR - a - b * tt)
+    gueltig = (tt >= 0) & (tt <= windungen * 2 * math.pi)
+    return (gueltig & (d < 0.07)) | (ZR < 0.10)
+
+
+# --- Anstrich in Stammesfarbe ----------------------------------------------------
+# Helle Farbe auf Stroh bzw. Brettern; das Spiel faerbt sie wie die Zeichen ein. Die
+# Farbe ist heller als alles Stroh (Stroh hoechstens ~0,37 lineare Leuchtdichte, die
+# Farbe ~0,77; der Shader blendet zwischen 0,40 und 0,52 ueber).
+
+FARBE_HELL = (236, 228, 206)
+
+
+def _basis(name):
+    """Dieselbe Kachel wie das gleichnamige Material (gleicher Zufallsstartwert)."""
+    return TEXTUREN[name](np.random.default_rng(100 + sorted(TEXTUREN).index(name)))
+
+
+def _farbe_auf(rng, basis, maske):
+    hell = farbe(*FARBE_HELL) * (1 + 0.05 * rausch(rng, 120))[..., None]
+    return mische(basis, hell, maske), maske
+
+
+def tex_anstrich_dach(rng):
+    """Firstanstrich wie an alten Huettendaechern: das Band am First (v = 0 liegt am
+    unteren Bildrand) ist auf gut 0,3 m bemalt, Rand ausgefranst, ein wenig abgeblaettert."""
+    v = 1 - YY
+    grenze = 0.25 + 0.035 * rausch(rng, 24, 3)
+    maske = np.maximum(glatt(grenze, grenze - 0.03, v), (YY < 0.03).astype(float))
+    maske *= glatt(-2.3, -1.8, rausch(rng, 40))
+    return _farbe_auf(rng, _basis('stroh'), maske)
+
+
+def tex_anstrich_bruestung(rng):
+    """Ein paar Farbkleckse auf den Brettern der Bruestung (sichtbar ist nur v < 0,375,
+    also die untere Bildhaelfte), nicht voll bemalt."""
+    maske = np.zeros((N, N))
+    rand = rausch(rng, 30)
+    for k in range(4):
+        cx, cy = (k + rng.uniform(0.2, 0.8)) / 4, rng.uniform(0.72, 0.88)
+        r0 = rng.uniform(0.07, 0.11)
+        dx = np.minimum(np.abs(XX - cx), 1 - np.abs(XX - cx))
+        d = np.sqrt((dx * 1.3) ** 2 + (YY - cy) ** 2)
+        maske = np.maximum(maske, glatt(r0 * (1 + 0.25 * rand), r0 * (1 + 0.25 * rand) - 0.012, d))
+        for _ in range(4):       # Spritzer daneben
+            sx, sy = cx + rng.normal(0, 0.06), cy + rng.normal(0, 0.05)
+            dx = np.minimum(np.abs(XX - sx % 1), 1 - np.abs(XX - sx % 1))
+            maske = np.maximum(maske, glatt(0.018, 0.010, np.sqrt(dx ** 2 + (YY - sy) ** 2)))
+    return _farbe_auf(rng, _basis('bretter'), maske)
+
+
+ANSTRICHE = {'stamm_dach': tex_anstrich_dach, 'stamm_bruestung': tex_anstrich_bruestung}
+
+
+def halbieren(a):
+    return a.reshape(N, 2, N, 2).mean(axis=(1, 3))
+
+
+def tex_zeichen(rng, glyphe):
+    """Rundschild: Eisenrand, hell bemalte Flaeche mit Ring, das Zeichen bleibt als
+    dunkles Holz ausgespart. Die ganze Flaeche nimmt im Spiel die Stammesfarbe an
+    (Farbmarker statt Flagge, Nutzervorgabe 2026-12-06); ein heller Ring auf dunklem
+    Holz allein war aus der Standardzoomstufe nur ein paar Pixel gross.
+    Gibt Farbe und Maske (gemalte Flaeche) zurueck."""
+    holz = tex_bretter(rng, n=4, basis=(70, 47, 31), fugen=True) * 0.85
+    feld = (ZR < 0.70) & ~glyphe
+    ring = (ZR > 0.76) & (ZR < 0.88)
+    gemalt = halbieren((feld | ring).astype(float))
+    abrieb = glatt(-2.2, -1.7, rausch(rng, 40))
+    maske = gemalt * abrieb
+    weiss = farbe(224, 214, 188) * (1 + 0.06 * rausch(rng, 120))[..., None]
+    col = mische(holz, weiss, maske)
+    r = halbieren(ZR)
+    col = mische(col, farbe(52, 48, 45) * (1 + 0.1 * rausch(rng, 60))[..., None],
+                 glatt(0.925, 0.94, r))
+    return col, maske
+
+
+def png_schreiben(pfad, bild):
+    """Eigener PNG-Schreiber: 8 bit, ohne Farbprofil (Godot verschluckt sich an ICC)."""
+    if bild.ndim == 2:
+        bild = np.repeat(bild[..., None], 3, axis=2)
+    a = (np.clip(bild, 0, 1) * 255 + 0.5).astype(np.uint8)
+    h, w, _ = a.shape
+    roh = b''.join(b'\x00' + a[y].tobytes() for y in range(h))
+
+    def stueck(typ, daten):
+        return (struct.pack('>I', len(daten)) + typ + daten
+                + struct.pack('>I', zlib.crc32(typ + daten) & 0xffffffff))
+    with open(pfad, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n'
+                + stueck(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+                + stueck(b'IDAT', zlib.compress(roh, 9)) + stueck(b'IEND', b''))
+
+
+TEXTUREN = {
+    'stein': tex_stein, 'lehm': tex_lehm, 'bretter': tex_bretter, 'stroh': tex_stroh,
+    'platten': tex_platten, 'fels': tex_fels, 'eisen': tex_eisen, 'dunkel': tex_dunkel,
+    'glut': tex_glut, 'violett': tex_violett,
+    'balken': lambda rng: tex_bretter(rng, n=1, basis=(88, 62, 40), fugen=False),
+    'fachwerk': tex_fachwerk,
+}
+ZEICHEN = {'stamm_flamme': zeichen_flamme, 'stamm_auge': zeichen_auge,
+           'stamm_spirale': zeichen_spirale}
+
+
+def verkleinern(a):
+    k = N // TEX_PX
+    if a.ndim == 2:
+        return a.reshape(TEX_PX, k, TEX_PX, k).mean(axis=(1, 3))
+    return a.reshape(TEX_PX, k, TEX_PX, k, 3).mean(axis=(1, 3))
+
+
+def texturen_bauen():
+    os.makedirs(TEX, exist_ok=True)
+    for alt in os.listdir(TEX):
+        if alt.endswith('.png'):
+            os.remove(os.path.join(TEX, alt))
+    for i, (name, fn) in enumerate(sorted(TEXTUREN.items())):
+        png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(fn(np.random.default_rng(100 + i))))
+    for i, (name, fn) in enumerate(sorted(ZEICHEN.items())):
+        col, maske = tex_zeichen(np.random.default_rng(200 + i), fn())
+        png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(col))
+        png_schreiben(os.path.join(TEX, name + '_maske.png'), verkleinern(maske))
+    for i, (name, fn) in enumerate(sorted(ANSTRICHE.items())):
+        col, maske = fn(np.random.default_rng(300 + i))
+        png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(col))
+        png_schreiben(os.path.join(TEX, name + '_maske.png'), verkleinern(maske))
+    log('Texturen geschrieben nach', TEX)
+
+
+# =============================================================================
+# Materialien
+# =============================================================================
+
+# Name -> (Textur, Meter je Kachelwiederholung, Leuchtstaerke, beidseitig)
+MATERIAL = {
+    'stein': ('stein', 1.4, 0, False),
+    'lehm': ('lehm', 1.6, 0, False),
+    'bretter': ('bretter', 1.2, 0, True),
+    'fachwerk': ('fachwerk', 1.1, 0, False),
+    'balken': ('balken', 0.6, 0, False),
+    'stroh': ('stroh', 1.2, 0, True),
+    'platten': ('platten', 1.6, 0, False),
+    'fels': ('fels', 1.1, 0, False),
+    'eisen': ('eisen', 0.5, 0, False),
+    'dunkel': ('dunkel', 1.0, 0, True),
+    'glut': ('glut', 0.6, 1.2, False),
+    'violett': ('violett', 0.5, 0.9, False),
+    'stamm_flamme': ('stamm_flamme', 1.0, 0, False),
+    'stamm_auge': ('stamm_auge', 1.0, 0, False),
+    'stamm_spirale': ('stamm_spirale', 1.0, 0, False),
+    'stamm_dach': ('stamm_dach', 1.2, 0, True),            # wie stroh
+    'stamm_bruestung': ('stamm_bruestung', 1.2, 0, True),  # wie bretter
+}
+
+
+def kachel(mat):
+    return MATERIAL[mat][1]
+
+
+def eingang(knoten, *namen):
+    for n in namen:
+        if n in knoten.inputs:
+            return knoten.inputs[n]
+    return None
+
+
+def material(name):
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    tex, _, leucht, beidseitig = MATERIAL[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    m.use_backface_culling = not beidseitig
+    bsdf = m.node_tree.nodes.get('Principled BSDF')
+    eingang(bsdf, 'Roughness').default_value = 0.92
+    eingang(bsdf, 'Metallic').default_value = 0.0
+    spec = eingang(bsdf, 'Specular IOR Level', 'Specular')
+    if spec is not None:
+        spec.default_value = 0.2
+    if tex is None:
+        eingang(bsdf, 'Base Color').default_value = (0.8, 0.8, 0.8, 1.0)
+        return m
+    pfad = os.path.join(TEX, tex + '.png')
+    img = bpy.data.images.load(pfad, check_existing=True)
+    knoten = m.node_tree.nodes.new('ShaderNodeTexImage')
+    knoten.image = img
+    m.node_tree.links.new(knoten.outputs['Color'], eingang(bsdf, 'Base Color'))
+    if leucht:
+        m.node_tree.links.new(knoten.outputs['Color'], eingang(bsdf, 'Emission Color', 'Emission'))
+        eingang(bsdf, 'Emission Strength').default_value = leucht
+    return m
+
+
+# =============================================================================
+# Geometrie-Baukasten (Blender-Koordinaten: Z oben, Eingang -Y)
+# =============================================================================
+
+class Bau:
+    """Sammelt Flaechen mit UV und Material in einem bmesh."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.new('UVMap')
+        self.mats = []
+        self.m = Matrix.Identity(4)
+
+    def mat_index(self, name):
+        if name not in self.mats:
+            self.mats.append(name)
+        return self.mats.index(name)
+
+    def flaeche(self, pts, uvs, mat):
+        vs = [self.bm.verts.new(self.m @ Vector(p)) for p in pts]
+        try:
+            f = self.bm.faces.new(vs)
+        except ValueError:
+            return None
+        f.material_index = self.mat_index(mat)
+        f.smooth = True
+        for schleife, uv in zip(f.loops, uvs):
+            schleife[self.uv].uv = uv
+        return f
+
+    def objekt(self, name, schweissen=True):
+        if schweissen:
+            bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-4)
+        me = bpy.data.meshes.new(name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for n in self.mats:
+            me.materials.append(material(n))
+        try:
+            me.set_sharp_from_angle(angle=math.radians(SCHARF_GRAD))
+        except Exception as fehler:
+            log('  set_sharp_from_angle fehlt:', fehler)
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+
+class trafo:
+    """with trafo(b, M): alle Flaechen im Block werden mit M versetzt."""
+
+    def __init__(self, b, m):
+        self.b, self.neu = b, m
+
+    def __enter__(self):
+        self.alt = self.b.m
+        self.b.m = self.alt @ self.neu
+
+    def __exit__(self, *a):
+        self.b.m = self.alt
+
+
+def normale(pts):
+    n = Vector((0, 0, 0))
+    for i in range(len(pts)):
+        a, c = Vector(pts[i]), Vector(pts[(i + 1) % len(pts)])
+        n.x += (a.y - c.y) * (a.z + c.z)
+        n.y += (a.z - c.z) * (a.x + c.x)
+        n.z += (a.x - c.x) * (a.y + c.y)
+    return n
+
+
+def box_uv(pts, t):
+    n = normale(pts)
+    ax = max(range(3), key=lambda i: abs(n[i]))
+    if ax == 2:
+        return [(p[0] / t, p[1] / t) for p in pts]
+    if ax == 0:
+        return [(p[1] / t, p[2] / t) for p in pts]
+    return [(p[0] / t, p[2] / t) for p in pts]
+
+
+def poly(b, pts, mat, richtung=None, uvs=None):
+    """Ebenes Vieleck; mit richtung wird die Umlaufrichtung passend gedreht."""
+    pts = [tuple(p) for p in pts]
+    if richtung is not None and normale(pts).dot(Vector(richtung)) < 0:
+        pts = pts[::-1]
+        if uvs is not None:
+            uvs = uvs[::-1]
+    if uvs is None:
+        uvs = box_uv(pts, kachel(mat))
+    return b.flaeche(pts, uvs, mat)
+
+
+def quader(b, mitte, groesse, mat):
+    cx, cy, cz = mitte
+    hx, hy, hz = (g / 2 for g in groesse)
+    x0, x1, y0, y1, z0, z1 = cx - hx, cx + hx, cy - hy, cy + hy, cz - hz, cz + hz
+    seiten = [
+        ([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, -1, 0)),
+        ([(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)], (0, 1, 0)),
+        ([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], (1, 0, 0)),
+        ([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)], (-1, 0, 0)),
+        ([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1)),
+        ([(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)], (0, 0, -1)),
+    ]
+    for pts, r in seiten:
+        poly(b, pts, mat, r)
+
+
+def dreh(b, profil, mat, seg=16, a0=0.0, a1=2 * math.pi, r_ref=None, deckel=None,
+         verzerr=None):
+    """Drehkoerper aus einem Profil [(r, z), ...] von unten nach oben (Normale aussen).
+    deckel = 'oben' / 'unten' / 'beide' schliesst mit Kreisflaechen.
+    verzerr(j) -> (fx, fy) streckt die Ecke j (fuer unregelmaessige Steine)."""
+    t = kachel(mat)
+    r_ref = r_ref or max(max(r for r, _ in profil), 0.05)
+    s = [0.0]
+    for (ra, za), (rb, zb) in zip(profil, profil[1:]):
+        s.append(s[-1] + math.hypot(rb - ra, zb - za))
+    voll = abs((a1 - a0) - 2 * math.pi) < 1e-6
+
+    def punkt(r, z, j):
+        w = a0 + (a1 - a0) * j / seg
+        fx, fy = verzerr(j % seg if voll else j) if verzerr else (1.0, 1.0)
+        return (r * math.cos(w) * fx, r * math.sin(w) * fy, z)
+
+    for j in range(seg):
+        u0 = (a0 + (a1 - a0) * j / seg) * r_ref / t
+        u1 = (a0 + (a1 - a0) * (j + 1) / seg) * r_ref / t
+        for i in range(len(profil) - 1):
+            (ra, za), (rb, zb) = profil[i], profil[i + 1]
+            va, vb = s[i] / t, s[i + 1] / t
+            if rb < 1e-6:
+                b.flaeche([punkt(ra, za, j), punkt(ra, za, j + 1), (0, 0, zb)],
+                          [(u0, va), (u1, va), ((u0 + u1) / 2, vb)], mat)
+            elif ra < 1e-6:
+                b.flaeche([(0, 0, za), punkt(rb, zb, j + 1), punkt(rb, zb, j)],
+                          [((u0 + u1) / 2, va), (u1, vb), (u0, vb)], mat)
+            else:
+                b.flaeche([punkt(ra, za, j), punkt(ra, za, j + 1),
+                           punkt(rb, zb, j + 1), punkt(rb, zb, j)],
+                          [(u0, va), (u1, va), (u1, vb), (u0, vb)], mat)
+    if deckel in ('oben', 'beide') and profil[-1][0] > 1e-6:
+        r, z = profil[-1]
+        poly(b, [punkt(r, z, j) for j in range(seg + (0 if voll else 1))], mat, (0, 0, 1))
+    if deckel in ('unten', 'beide') and profil[0][0] > 1e-6:
+        r, z = profil[0]
+        poly(b, [punkt(r, z, j) for j in range(seg + (0 if voll else 1))], mat, (0, 0, -1))
+
+
+def scheibe(b, mitte, r, mat, richtung, seg=20, uv_rund=False):
+    """Kreisflaeche um mitte, senkrecht zu richtung. uv_rund: Bild auf die Scheibe
+    gespannt (fuer Stammeszeichen, Bild-oben = Welt-oben)."""
+    n = Vector(richtung).normalized()
+    oben = Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((0, 1, 0))
+    x = oben.cross(n).normalized()
+    y = n.cross(x)
+    pts, uvs = [], []
+    for j in range(seg):
+        w = 2 * math.pi * j / seg
+        pts.append(tuple(Vector(mitte) + (x * math.cos(w) + y * math.sin(w)) * r))
+        uvs.append((0.5 + 0.5 * math.cos(w), 0.5 + 0.5 * math.sin(w)))
+    return poly(b, pts, mat, richtung, uvs if uv_rund else None)
+
+
+def rohr(b, pfad, r, mat, seg=8, zu=False, enden=True):
+    """Rohr (Balken, Seil, Reif) entlang eines Pfads."""
+    P = [Vector(p) for p in pfad]
+    n = len(P)
+    T = []
+    for i in range(n):
+        if zu:
+            t = P[(i + 1) % n] - P[i - 1]
+        else:
+            t = P[min(i + 1, n - 1)] - P[max(i - 1, 0)]
+        T.append(t.normalized())
+    a = Vector((0, 0, 1)) if abs(T[0].z) < 0.9 else Vector((1, 0, 0))
+    Nn = [(a - T[0] * a.dot(T[0])).normalized()]
+    for i in range(1, n):
+        v = Nn[-1] - T[i] * Nn[-1].dot(T[i])
+        Nn.append(v.normalized() if v.length > 1e-6 else Nn[-1])
+    ringe = []
+    for i in range(n):
+        B = T[i].cross(Nn[i])
+        ringe.append([P[i] + (Nn[i] * math.cos(2 * math.pi * k / seg)
+                              + B * math.sin(2 * math.pi * k / seg)) * r for k in range(seg)])
+    t = kachel(mat)
+    s = [0.0]
+    paare = [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if zu else [])
+    for i, j in paare:
+        s.append(s[-1] + (P[j] - P[i]).length)
+    umfang = 2 * math.pi * r
+    for q, (i, j) in enumerate(paare):
+        for k in range(seg):
+            u0, u1 = k / seg * umfang / t, (k + 1) / seg * umfang / t
+            b.flaeche([ringe[i][k], ringe[i][(k + 1) % seg], ringe[j][(k + 1) % seg], ringe[j][k]],
+                      [(u0, s[q] / t), (u1, s[q] / t), (u1, s[q + 1] / t), (u0, s[q + 1] / t)], mat)
+    if enden and not zu:
+        poly(b, ringe[0], mat, -T[0])
+        poly(b, ringe[-1], mat, T[-1])
+
+
+def kreis(r, z, n, a0=0.0, a1=2 * math.pi, mx=0.0, my=0.0, zu=True):
+    k = n if zu else n + 1
+    return [(mx + r * math.cos(a0 + (a1 - a0) * i / n), my + r * math.sin(a0 + (a1 - a0) * i / n), z)
+            for i in range(k)]
+
+
+def wand(b, pfad, z0, z1, mat, v_fit=False):
+    """Senkrechte Wand entlang eines 2D-Pfads (gegen den Uhrzeigersinn = Normale aussen).
+    v_fit: die Wandhoehe nimmt genau eine Texturhoehe ein (Fachwerk mit Schwelle und Rahm)."""
+    t = kachel(mat)
+    v0, v1 = (0.0, 1.0) if v_fit else (z0 / t, z1 / t)
+    s = 0.0
+    for (xa, ya), (xb, yb) in zip(pfad, pfad[1:]):
+        l = math.hypot(xb - xa, yb - ya)
+        b.flaeche([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)],
+                  [(s / t, v0), ((s + l) / t, v0), ((s + l) / t, v1), (s / t, v1)], mat)
+        s += l
+
+
+def pfosten(b, x, y, z0, z1, w, mat):
+    """Vierkantpfosten ohne Deckel (8 Dreiecke)."""
+    h = w / 2
+    ecken = [(x - h, y - h), (x + h, y - h), (x + h, y + h), (x - h, y + h), (x - h, y - h)]
+    wand(b, ecken, z0, z1, mat)
+
+
+def band(b, aussen, innen, z, mat):
+    """Waagerechter Streifen zwischen zwei gleich langen Pfaden (Deckel einer Wand)."""
+    for i in range(len(aussen) - 1):
+        poly(b, [(aussen[i][0], aussen[i][1], z), (aussen[i + 1][0], aussen[i + 1][1], z),
+                 (innen[i + 1][0], innen[i + 1][1], z), (innen[i][0], innen[i][1], z)], mat, (0, 0, 1))
+
+
+def prisma_xz(b, umriss, y0, y1, mat, mat_vorn=None):
+    """Umriss in (x, z) zwischen y0 (vorn) und y1 (hinten) ausgezogen."""
+    poly(b, [(x, y0, z) for x, z in umriss], mat_vorn or mat, (0, -1, 0))
+    poly(b, [(x, y1, z) for x, z in umriss], mat, (0, 1, 0))
+    t = kachel(mat)
+    s = 0.0
+    m = len(umriss)
+    mx = sum(p[0] for p in umriss) / m
+    mz = sum(p[1] for p in umriss) / m
+    for i in range(m):
+        (xa, za), (xb, zb) = umriss[i], umriss[(i + 1) % m]
+        l = math.hypot(xb - xa, zb - za)
+        pts = [(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)]
+        aus = Vector(((xa + xb) / 2 - mx, 0, (za + zb) / 2 - mz))
+        uvs = [(s / t, 0), ((s + l) / t, 0), ((s + l) / t, (y1 - y0) / t), (s / t, (y1 - y0) / t)]
+        poly(b, pts, mat, aus, uvs)
+        s += l
+
+
+def bogen(xl, xr, z_kaempfer, stich, n=10):
+    """Rundbogen von links nach rechts (x, z)."""
+    m, w = (xl + xr) / 2, (xr - xl) / 2
+    return [(m - w * math.cos(math.pi * i / n), z_kaempfer + stich * math.sin(math.pi * i / n))
+            for i in range(n + 1)]
+
+
+def beschriften(ob):
+    me = ob.data
+    log('  %-10s %5d Dreiecke  Materialien: %s' % (
+        ob.name, sum(len(p.vertices) - 2 for p in me.polygons), ', '.join(m.name for m in me.materials)))
+
+
+# =============================================================================
+# Feuerrammenwerkstatt  (Footprint 3 x 6, schmale Front, Eingang -Y)
+# Sparsam wie die alten Gebaeude: wenige hundert Dreiecke, Details stecken in der Textur.
+# =============================================================================
+
+def ramme():
+    HW = 1.2                 # halbe Hallenbreite (Wandlinie)
+    YF = -2.7                # Giebelwand vorn
+    YA = 1.55                # Mitte der runden Apsis hinten
+    SOCKEL, WAND = 0.40, 2.02
+    WR = 1.48                # Dach reicht so weit seitlich
+    Z_TRAUFE, H_DACH = 1.60, 1.75
+    TOR = 0.72
+
+    def dach_z(x):
+        f = max(0.0, 1 - (abs(x) / WR) ** 2)
+        return Z_TRAUFE + H_DACH * f ** 1.3
+
+    def umriss(r, tor=None, n=6):
+        pfad = [(r, YF), (r, YA)] + [(r * math.cos(math.pi * i / n), YA + r * math.sin(math.pi * i / n))
+                                     for i in range(1, n)] + [(-r, YA), (-r, YF)]
+        if tor:
+            pfad = [(tor, YF)] + pfad + [(-tor, YF)]
+        return pfad
+
+    b = Bau()
+    wand(b, umriss(HW, tor=TOR), 0.0, SOCKEL, 'stein')
+    wand(b, umriss(HW), SOCKEL, WAND, 'fachwerk', v_fit=True)
+    for x, y in ((HW, YF), (-HW, YF), (HW, YA), (-HW, YA)):
+        pfosten(b, x, y, 0.0, WAND + 0.04, 0.18, 'balken')
+
+    # Giebel aus Brettern mit Rundbogentor
+    tor_bogen = bogen(-TOR, TOR, 1.40, 0.42, 6)
+    giebel = [(-HW, SOCKEL), (-TOR, SOCKEL)] + tor_bogen + [(TOR, SOCKEL), (HW, SOCKEL)]
+    giebel += [(x, dach_z(x) - 0.02) for x in np.linspace(HW, -HW, 7)]
+    poly(b, [(x, YF, z) for x, z in giebel], 'bretter', (0, -1, 0))
+
+    # Torlaibung, dunkles Inneres, Glutschein der Esse
+    tief = 0.5
+    tor_pfad = [(-TOR, 0.0)] + tor_bogen + [(TOR, 0.0)]
+    for (xa, za), (xb, zb) in zip(tor_pfad, tor_pfad[1:]):
+        poly(b, [(xa, YF, za), (xb, YF, zb), (xb, YF + tief, zb), (xa, YF + tief, za)], 'dunkel')
+    poly(b, [(x, YF + tief, z) for x, z in tor_pfad], 'dunkel', (0, -1, 0))
+    poly(b, [(-TOR, YF, 0.01), (TOR, YF, 0.01), (TOR, YF + tief, 0.01), (-TOR, YF + tief, 0.01)],
+         'dunkel', (0, 0, 1))
+    poly(b, [(-0.45, YF + tief - 0.01, 0.10), (0.05, YF + tief - 0.01, 0.10),
+             (0.05, YF + tief - 0.01, 0.55), (-0.45, YF + tief - 0.01, 0.55)], 'glut', (0, -1, 0))
+
+    # Aufgeklappte Torfluegel (einfache Flaechen, das Brettermaterial ist beidseitig)
+    for sx in (-1, 1):
+        x0, x1 = sx * 0.80, sx * 1.45
+        poly(b, [(x0, YF - 0.06, 0.0), (x1, YF - 0.06, 0.0), (x1, YF - 0.06, 1.5), (x0, YF - 0.06, 1.5)],
+             'bretter', (0, -1, 0))
+
+    # Rammbock als Giebelzier
+    with trafo(b, Matrix.Translation((0, YF + 0.1, 2.2)) @ Matrix.Rotation(math.pi / 2, 4, 'X')):
+        dreh(b, [(0.20, 0.0), (0.20, 0.62)], 'balken', seg=6)
+        dreh(b, [(0.215, 0.60), (0.0, 0.84)], 'eisen', seg=6)
+        dreh(b, [(0.215, 0.26), (0.215, 0.34)], 'eisen', seg=6)
+
+    # Stammeszeichen = Farbmarker (keine Flagge): gross am Giebel, dazu hinten und an beiden
+    # Langseiten, damit es aus jeder Kameradrehung zu sehen ist
+    scheibe(b, (0, YF - 0.03, 2.85), 0.40, 'stamm_flamme', (0, -1, 0), seg=10, uv_rund=True)
+    scheibe(b, (0, YA + HW + 0.03, 1.12), 0.36, 'stamm_flamme', (0, 1, 0), seg=10, uv_rund=True)
+    for sx in (-1, 1):
+        scheibe(b, (sx * (HW + 0.03), 0.3, 1.05), 0.36, 'stamm_flamme', (sx, 0, 0), seg=10, uv_rund=True)
+
+    # Esse mit Glut
+    with trafo(b, Matrix.Translation((-0.62, 0.9, 0))):
+        dreh(b, [(0.30, 2.3), (0.27, 3.7)], 'stein', seg=8)
+        dreh(b, [(0.27, 3.7)], 'glut', seg=8, deckel='oben')
+
+    # Wasserfass und zwei Stammholz-Rollen
+    with trafo(b, Matrix.Translation((1.12, -3.02, 0))):
+        dreh(b, [(0.17, 0.0), (0.20, 0.25), (0.17, 0.5)], 'bretter', seg=6)
+        dreh(b, [(0.17, 0.5)], 'dunkel', seg=6, deckel='oben')
+    for x, z in ((1.38, 0.11), (1.38, 0.32)):
+        with trafo(b, Matrix.Translation((x, -1.7, z)) @ Matrix.Rotation(-math.pi / 2, 4, 'X')):
+            dreh(b, [(0.11, 0.0), (0.11, 1.6)], 'balken', seg=6, deckel='beide')
+
+    # Gewoelbtes Strohdach, hinten als Halbkuppel ueber der Apsis
+    rad = [WR * math.sin(math.pi / 2 * i / 5) for i in range(6)]
+    lang = [0.0]
+    for i in range(1, len(rad)):
+        lang.append(lang[-1] + math.hypot(rad[i] - rad[i - 1], dach_z(rad[i]) - dach_z(rad[i - 1])))
+    t = kachel('stroh')
+    y0 = YF - 0.3
+    for sx in (-1, 1):
+        for i in range(len(rad) - 1):
+            a, c = rad[i] * sx, rad[i + 1] * sx
+            pts = [(a, y0, dach_z(a)), (c, y0, dach_z(c)), (c, YA, dach_z(c)), (a, YA, dach_z(a))]
+            uvs = [((y0 - YA) / t, lang[i] / t), ((y0 - YA) / t, lang[i + 1] / t),
+                   (0, lang[i + 1] / t), (0, lang[i] / t)]
+            if sx < 0:
+                pts, uvs = pts[::-1], uvs[::-1]
+            b.flaeche(pts, uvs, 'stamm_dach' if i == 0 else 'stroh')
+    seg = 6
+    for j in range(seg):
+        w0, w1 = math.pi * j / seg, math.pi * (j + 1) / seg
+        u0 = min(w0, math.pi - w0) * WR / t
+        u1 = min(w1, math.pi - w1) * WR / t
+        for i in range(len(rad) - 1):
+            ra, rb = rad[i], rad[i + 1]
+            p = lambda r, w: (r * math.cos(w), YA + r * math.sin(w), dach_z(r))
+            if ra < 1e-6:
+                b.flaeche([p(0, 0), p(rb, w0), p(rb, w1)],
+                          [((u0 + u1) / 2, 0), (u0, lang[i + 1] / t), (u1, lang[i + 1] / t)], 'stamm_dach')
+            else:
+                b.flaeche([p(ra, w0), p(rb, w0), p(rb, w1), p(ra, w1)],
+                          [(u0, lang[i] / t), (u0, lang[i + 1] / t), (u1, lang[i + 1] / t),
+                           (u1, lang[i] / t)], 'stroh')
+    return b.objekt('fireram_workshop')
+
+
+# =============================================================================
+# Wachturm  (Footprint 2 x 2; Besatzung steht auf 4,75 m bei x = +-0,45)
+# =============================================================================
+
+TURM_PROFIL = [(0.98, 0.0), (0.98, 0.28), (0.84, 0.34), (0.80, 1.5), (0.72, 2.8), (0.66, 3.95)]
+
+
+def turm_r(z):
+    for (ra, za), (rb, zb) in zip(TURM_PROFIL[2:], TURM_PROFIL[3:]):
+        if za <= z <= zb:
+            return ra + (rb - ra) * (z - za) / (zb - za)
+    return TURM_PROFIL[-1][0]
+
+
+def turm():
+    DECK_U, DECK_O, R_DECK = 4.45, 4.75, 1.04
+    b = Bau()
+    dreh(b, TURM_PROFIL, 'stein', seg=12)
+    dreh(b, [(turm_r(1.94), 1.94), (turm_r(2.0) + 0.05, 2.0), (turm_r(2.06), 2.06)], 'stein', seg=12)
+
+    # Holzkragen unter dem Deck, Deck, Bruestung mit sechs Pfosten
+    dreh(b, [(turm_r(3.95), 3.95), (R_DECK, DECK_U)], 'bretter', seg=12)
+    dreh(b, [(R_DECK, DECK_U), (R_DECK, DECK_O)], 'balken', seg=12)
+    dreh(b, [(R_DECK, DECK_O)], 'bretter', seg=12, deckel='oben')
+    dreh(b, [(1.0, DECK_O), (1.0, DECK_O + 0.45)], 'stamm_bruestung', seg=12)   # Farbkleckse
+    for k in range(6):
+        w = 2 * math.pi * k / 6 + math.pi / 6
+        pfosten(b, 1.0 * math.cos(w), 1.0 * math.sin(w), DECK_O, DECK_O + 0.68, 0.09, 'balken')
+
+    # Tuer mit dunkler Laibung
+    yt = -(turm_r(0.9) + 0.012)
+    tuer = [(-0.30, 0.34)] + bogen(-0.30, 0.30, 1.15, 0.30, 5) + [(0.30, 0.34)]
+    rahmen = [(-0.38, 0.34)] + bogen(-0.38, 0.38, 1.15, 0.38, 5) + [(0.38, 0.34)]
+    poly(b, [(x, yt + 0.004, z) for x, z in rahmen], 'dunkel', (0, -1, 0))
+    poly(b, [(x, yt - 0.004, z) for x, z in tuer], 'bretter', (0, -1, 0))
+
+    # Schiessscharten
+    for w_grad, z in ((25, 2.65), (155, 2.65), (90, 3.1)):
+        w = math.radians(w_grad)
+        r = turm_r(z) + 0.008
+        c, s = math.cos(w), math.sin(w)
+        pts = [(r * c - s * hx, r * s + c * hx, z + hz) for hx, hz in
+               ((-0.06, -0.24), (0.06, -0.24), (0.06, 0.24), (-0.06, 0.24))]
+        poly(b, pts, 'dunkel', (c, s, 0))
+
+    # Stammeszeichen = Farbmarker (keine Flagge): am Schaft und rundum an der Bruestung
+    ze = 2.62
+    scheibe(b, (0, -(turm_r(ze) + 0.03), ze), 0.30, 'stamm_auge', (0, -1, 0), seg=10, uv_rund=True)
+    for k in range(4):
+        w = math.pi * k / 2
+        c, s = math.cos(w), math.sin(w)
+        scheibe(b, (1.07 * c, 1.07 * s, DECK_O + 0.20), 0.25, 'stamm_auge', (c, s, 0), seg=10, uv_rund=True)
+    return b.objekt('watchtower')
+
+
+# =============================================================================
+# Ritualkammer  (Footprint 3 x 3)
+# =============================================================================
+
+def ritual():
+    b = Bau()
+    vorn = 1.5 * math.pi          # Eingang (-Y)
+    luecke = math.radians(22)
+
+    dreh(b, [(1.47, 0.0), (1.47, 0.12)], 'stein', seg=14)
+    dreh(b, [(1.47, 0.12)], 'platten', seg=14, deckel='oben')
+
+    # Ringmauer mit Durchlass vorn
+    profil = [(1.46, 0.12), (1.46, 0.45), (1.27, 0.45), (1.27, 0.12)]
+    a0, a1 = vorn + luecke - 2 * math.pi, vorn - luecke
+    dreh(b, profil, 'stein', seg=10, a0=a0, a1=a1)
+    for w, r in ((a0, -1), (a1, 1)):       # Stirnflaechen am Durchlass, Normale zur Luecke
+        c, s = math.cos(w), math.sin(w)
+        poly(b, [(rr * c, rr * s, z) for rr, z in profil], 'stein', (-s * r, c * r, 0))
+
+    # Menhire, nach hinten hoeher, kantig wie Bruchstein
+    rng = np.random.default_rng(7)
+    for w_grad, h in ((325, 1.50), (15, 1.72), (65, 1.95), (115, 1.95), (165, 1.72), (215, 1.50)):
+        w = math.radians(w_grad)
+        kipp = math.radians(rng.uniform(2, 6)) * (1 if rng.random() < 0.5 else -1)
+        streck = [(rng.uniform(0.85, 1.15), rng.uniform(0.85, 1.15)) for _ in range(5)]
+        m = (Matrix.Translation((1.0 * math.cos(w), 1.0 * math.sin(w), 0.08))
+             @ Matrix.Rotation(w, 4, 'Z') @ Matrix.Rotation(kipp, 4, 'X')
+             @ Matrix.Diagonal((0.7, 1.0, 1.0, 1.0)))
+        with trafo(b, m):
+            dreh(b, [(0.21, 0.0), (0.15, h)], 'fels', seg=5, deckel='oben',
+                 verzerr=lambda j, st=streck: st[j])
+            if w_grad in (15, 165):    # Schild aussen, fuer die Kamera von der Seite
+                scheibe(b, (0.17, 0, 0.95), 0.19, 'stamm_spirale', (1, 0, 0), seg=10, uv_rund=True)
+
+    # Stele hinten mit Stammeszeichen
+    stele = [(-0.31, 0.10), (0.31, 0.10), (0.30, 1.50)] + \
+        [(0.28 * math.cos(math.pi * i / 4), 1.50 + 0.30 * math.sin(math.pi * i / 4)) for i in range(1, 4)] + \
+        [(-0.30, 1.50)]
+    with trafo(b, Matrix.Translation((0, 1.12, 0))):
+        prisma_xz(b, stele, -0.11, 0.11, 'fels')
+        scheibe(b, (0, -0.135, 1.28), 0.29, 'stamm_spirale', (0, -1, 0), seg=10, uv_rund=True)
+        scheibe(b, (0, 0.135, 1.28), 0.29, 'stamm_spirale', (0, 1, 0), seg=10, uv_rund=True)
+
+    # Altar: Stufe, Steintrommel mit violetter Glut, schwebende Kugel
+    # Die Stufe traegt das Stammeszeichen: um die Trommel bleibt ein farbiger Ring sichtbar
+    dreh(b, [(0.58, 0.12), (0.58, 0.22)], 'platten', seg=10)
+    scheibe(b, (0, 0, 0.22), 0.58, 'stamm_spirale', (0, 0, 1), seg=10, uv_rund=True)
+    dreh(b, [(0.40, 0.22), (0.36, 0.70), (0.44, 0.76), (0.30, 0.80)], 'fels', seg=8)
+    dreh(b, [(0.30, 0.80)], 'violett', seg=8, deckel='oben')
+    dreh(b, [(0.0, 1.08), (0.11, 1.14), (0.15, 1.25), (0.11, 1.36), (0.0, 1.42)], 'violett', seg=6)
+
+    # Runenkreis im Boden
+    for k in range(8):
+        w0 = 2 * math.pi * k / 8 + math.radians(6)
+        w1 = 2 * math.pi * (k + 1) / 8 - math.radians(6)
+        dreh(b, [(0.84, 0.125), (0.76, 0.125)], 'violett', seg=1, a0=w0, a1=w1)
+
+    # Feuerschalen auf den Mauerenden
+    for w in (a1 - math.radians(5), a0 + math.radians(5) + 2 * math.pi):
+        with trafo(b, Matrix.Translation((1.365 * math.cos(w), 1.365 * math.sin(w), 0.45))):
+            dreh(b, [(0.04, 0.0), (0.14, 0.12)], 'eisen', seg=6)
+            dreh(b, [(0.13, 0.11)], 'violett', seg=6, deckel='oben')
+    return b.objekt('ritual_chamber')
+
+
+# =============================================================================
+# Ablauf
+# =============================================================================
+
+def leeren():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def masse(objs):
+    pts = [o.matrix_world @ Vector(v) for o in objs for v in o.bound_box]
+    lo = Vector([min(p[i] for p in pts) for i in range(3)])
+    hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    return lo, hi
+
+
+def ausgeben(datei, objs):
+    lo, hi = masse(objs)
+    log('  Masse (Blender x, y, z): %.2f x %.2f x %.2f   von %s bis %s' % (
+        hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, tuple(round(v, 2) for v in lo), tuple(round(v, 2) for v in hi)))
+    for o in objs:
+        beschriften(o)
+    pfad = os.path.join(ZIEL, datei)
+    bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', export_yup=True,
+                              export_apply=True, export_animations=False,
+                              export_image_format='AUTO', export_cameras=False, export_lights=False)
+    log('  geschrieben', pfad, os.path.getsize(pfad), 'Bytes')
+
+
+def vorschau(name, objs):
+    sc = bpy.context.scene
+    sc.render.engine = 'BLENDER_WORKBENCH'
+    sc.display.shading.light = 'STUDIO'
+    sc.display.shading.color_type = 'TEXTURE'
+    sc.display.shading.show_shadows = True
+    sc.render.resolution_x = sc.render.resolution_y = 720
+    sc.world = bpy.data.worlds.new('welt')
+    sc.world.color = (0.30, 0.40, 0.30)
+    # Massstab: 1,44 m hoher Pfahl wie eine Einheit
+    p = Bau()
+    quader(p, (1.9, -1.0, 0.72), (0.08, 0.08, 1.44), 'dunkel')
+    pfahl = p.objekt('pfahl')
+    lo, hi = masse(objs)
+    mitte = (lo + hi) / 2
+    r = max((hi - lo).length / 2, 1.0)
+    for tag, az, el in (('vorn', 25, 35), ('hinten', 205, 30), ('spiel', 0, 55)):
+        cam = bpy.data.cameras.new('cam')
+        co = bpy.data.objects.new('cam', cam)
+        sc.collection.objects.link(co)
+        sc.camera = co
+        cam.type = 'ORTHO'
+        cam.ortho_scale = r * 2.25
+        a, e = math.radians(az), math.radians(el)
+        d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+        co.location = mitte + d * r * 5
+        co.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+        cam.clip_end = 500
+        sc.render.filepath = os.path.join(VORSCHAU, '%s_%s.png' % (name, tag))
+        bpy.ops.render.render(write_still=True)
+        bpy.data.objects.remove(co)
+    bpy.data.objects.remove(pfahl)
+
+
+AUFTRAEGE = {
+    'ramme': ('fireram_workshop.glb', ramme),
+    'turm': ('watchtower.glb', turm),
+    'ritual': ('ritual_chamber.glb', ritual),
+}
+
+
+def main():
+    texturen_bauen()
+    os.makedirs(ZIEL, exist_ok=True)
+    if VORSCHAU:
+        os.makedirs(VORSCHAU, exist_ok=True)
+    namen = list(AUFTRAEGE) if WAS == 'alle' else [WAS]
+    for n in namen:
+        datei, fn = AUFTRAEGE[n]
+        log(n)
+        leeren()
+        objs = [fn()]
+        ausgeben(datei, objs)
+        if VORSCHAU:
+            vorschau(n, objs)
+    log('fertig')
+
+
+try:
+    main()
+except Exception:
+    log(traceback.format_exc())

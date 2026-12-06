@@ -2405,6 +2405,97 @@ func test_golem_has_its_own_sound_keys() -> void:
 	check(Golem.strike_sfx_key(&"something") == &"golem_strike", "anything else keeps the common strike sound")
 
 
+# --- Sound-Kategorien und Schritte (Nutzervorgabe 2026-12-05) -------------------------------
+
+## Jeder Angriff, auch jeder Sitzangriff, hat seinen eigenen Sound; fehlt dessen Datei, spielt
+## der seiner Kategorie (Tritt, Handschlag, Stampfer, Wischer), zuletzt golem_strike.
+func test_strike_sounds_fall_back_on_their_category() -> void:
+	var want: Dictionary = {
+		Golem.ATTACK_KICK: [&"golem_kick"],
+		Golem.ATTACK_SWAT: [&"golem_swat", &"golem_kick"],
+		Golem.ATTACK_SLAM: [&"golem_slam"],
+		Golem.ATTACK_DRUM: [&"golem_drum", &"golem_slam"],
+		GolemSitCombat.HAND_SLAM_L: [&"golem_sit_hand_slam", &"golem_slam"],
+		GolemSitCombat.HAND_SLAM_R: [&"golem_sit_hand_slam", &"golem_slam"],
+		GolemSitCombat.CLAP: [&"golem_sit_clap", &"golem_slam"],
+		Golem.ATTACK_STOMP: [&"golem_stomp"],
+		GolemSitCombat.STOMP_L: [&"golem_sit_stomp", &"golem_stomp"],
+		GolemSitCombat.STOMP_R: [&"golem_sit_stomp", &"golem_stomp"],
+		GolemSitCombat.DOUBLE_STOMP: [&"golem_sit_double_stomp", &"golem_stomp"],
+		GolemSitCombat.HOP: [&"golem_sit_hop", &"golem_stomp"],
+		GolemSitCombat.WIPE_L: [&"golem_sit_wipe"],
+		GolemSitCombat.WIPE_R: [&"golem_sit_wipe"],
+		GolemSitCombat.KICK_L: [&"golem_sit_kick", &"golem_sit_wipe"],
+		GolemSitCombat.KICK_R: [&"golem_sit_kick", &"golem_sit_wipe"],
+		GolemSitCombat.GROW: [&"golem_sit_kick", &"golem_sit_wipe"],
+	}
+	for kind in want:
+		var expected: Array = (want[kind] as Array).duplicate()
+		expected.append(&"golem_strike")
+		var got: Array = Golem.strike_sfx_chain(kind)
+		check(got == expected, "%s: %s (got %s)" % [kind, expected, got])
+	for kind in GolemSitCombat.KINDS:
+		check(want.has(kind), "every sit attack has its sound: %s" % kind)
+	var chain: Array[StringName] = Golem.strike_sfx_chain(GolemSitCombat.HAND_SLAM_L)
+	check(Golem.pick_sfx(chain, _knows([&"golem_sit_hand_slam", &"golem_slam"])) == &"golem_sit_hand_slam",
+		"its own file wins")
+	check(Golem.pick_sfx(chain, _knows([&"golem_slam", &"golem_strike"])) == &"golem_slam", "else its category")
+	check(Golem.pick_sfx(chain, _knows([&"golem_strike"])) == &"golem_strike", "else the common strike")
+	check(Golem.pick_sfx(chain, _knows([])) == &"", "no file at all: silent")
+
+
+func _knows(keys: Array) -> Callable:
+	return func(k: StringName) -> bool: return keys.has(k)
+
+
+## Lautstaerke der Schritte nach der Hoehe: unter 30 m stumm, linear bis 80 m auf 1, nicht hoeher.
+func test_step_volume_grows_with_her_height() -> void:
+	check_near(GolemSteps.volume(Balance.GOLEM_HEIGHT), 0.0, "at summoning size: silent")
+	check_near(GolemSteps.volume(29.9), 0.0, "below 30 m: silent")
+	check_near(GolemSteps.volume(30.0), 0.0, "at 30 m it starts from 0")
+	check_near(GolemSteps.volume(55.0), 0.5, "halfway at 55 m")
+	check_near(GolemSteps.volume(80.0), 1.0, "full at 80 m")
+	check_near(GolemSteps.volume(120.0), 1.0, "and no louder above")
+
+
+## Aufsetzer aus einer Hoehenkurve: einer je Senken, Wackler am Boden zaehlen nicht doppelt; Hand und Fuss
+## zugleich (Trab) klingen als einer; die Wiedergabe laeuft vorwaerts, rueckwaerts und ueber das Ende.
+func test_step_touchdowns_from_a_curve() -> void:
+	var ys: PackedFloat32Array = PackedFloat32Array()
+	for i in range(100):
+		ys.append(0.5 + 0.5 * cos(TAU * (float(i) / 100.0 - 0.75)))   # lowest at 0.25
+	ys[41] = 0.05   # a wobble: back near the ground before the limb was lifted again
+	var t: Array = GolemSteps.touchdowns(ys)
+	check(t.size() == 1, "one touchdown per dip (got %s)" % [t])
+	check(t.size() == 1 and float(t[0]) > 0.1 and float(t[0]) < 0.25, "on the way down (%s)" % [t])
+	var merged: Array = GolemSteps.merge([{"phase": 0.32, "hand": true}, {"phase": 0.34, "hand": false},
+		{"phase": 0.82, "hand": true}, {"phase": 0.98, "hand": false}, {"phase": 0.99, "hand": true}])
+	check(merged.size() == 3 and not merged[0].hand and merged[1].hand and not merged[2].hand,
+		"hand and foot together sound once, as the foot (%s)" % [merged])
+	var wrap: Array = GolemSteps.merge([{"phase": 0.01, "hand": true}, {"phase": 0.5, "hand": false},
+		{"phase": 0.99, "hand": false}])
+	check(wrap.size() == 2 and not wrap[0].hand, "also over the loop's end (%s)" % [wrap])
+	check(GolemSteps.crossed(0.4, 0.6, 0.49, true) and not GolemSteps.crossed(0.5, 0.6, 0.49, true),
+		"forward: only what the frame went over")
+	check(GolemSteps.crossed(0.95, 0.05, 0.99, true) and GolemSteps.crossed(0.95, 0.05, 0.01, true),
+		"over the loop's end")
+	check(GolemSteps.crossed(0.6, 0.4, 0.49, false) and not GolemSteps.crossed(0.6, 0.4, 0.49, true),
+		"backward (the crab walk head first)")
+	check(not GolemSteps.crossed(0.3, 0.3, 0.3, true), "standing still: nothing")
+
+
+class FakeAudio extends Node:
+	var known: Array = []
+	var played: Array = []
+
+	func has_sfx(name: StringName) -> bool:
+		return known.has(name)
+
+	func play_sfx(name: StringName, _pos: Vector3, _interval: int = 0, _prio: int = 0, volume: float = 1.0,
+			pitch: float = 1.0) -> void:
+		played.append([name, volume, pitch])
+
+
 # --- Golems untereinander, Ausholzeit des Handschlags, Tritt-Obergrenze (2026-11-16) -------
 
 ## Golems koennen nicht ineinander stehen: zwei halten die Summe ihrer
@@ -6595,3 +6686,111 @@ func test_a_golem_a_quarter_her_height_is_not_trampled() -> void:
 		"smaller: trampled, %d x the golem factor 4 at 80 m" % big.trample_damage())
 	check(big.trample_damage() == 30, "30 trample damage at 80 m (user spec 2026-11-23)")
 	_free_world(w)
+
+
+# --- Golem-Sounds, die Golems erzeugen (2026-12-05/06) --------------------------------------
+# Am Dateiende: jede erzeugte Einheit zieht eine Zufallszahl, und weiter oben verschoebe das den
+# Zufallsstrom aller folgenden Tests (test_sitting_she_turns_for_a_much_better_attack haengt daran).
+
+## Die Aufsetzer kommen aus den Clips der Modelle: im Gang die Fersen bei rund 49 % und 99 %, im Krebsgang
+## die Fuesse bei rund 34 % und 84 % (gemessen 2026-12-05), die Haende dazu oder mit dem Gegenfuss zugleich.
+func test_steps_are_read_off_the_clips() -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for f in ["res://scenes/units/golem.tscn", "res://scenes/units/demon_golem.tscn", "res://scenes/units/genesis_golem.tscn"]:
+		var g: Golem = (load(f) as PackedScene).instantiate() as Golem
+		tree.root.add_child(g)
+		if g._model == null:
+			g._create_model()
+		var fname: String = f.get_file()
+		check(g._skeleton() != null, "%s: the model has a skeleton" % fname)
+		var walk: Array = GolemSteps.contacts(g.model_file(), g._anim, g._skeleton(), Golem.CLIP_WALK, false)
+		check(walk.size() == 2, "%s: two steps per walk loop (%s)" % [fname, walk])
+		if walk.size() == 2:
+			check_near(float(walk[0].phase), 0.49, "%s: one heel at about 49 %%" % fname, 0.04)
+			check_near(float(walk[1].phase), 0.99, "%s: the other at about 99 %%" % fname, 0.04)
+		var crab: Array = GolemSteps.contacts(g.model_file(), g._anim, g._skeleton(), Golem.CLIP_CRAB_WALK, true)
+		var feet: Array = crab.filter(func(c: Dictionary) -> bool: return not c.hand)
+		check(feet.size() == 2, "%s: both feet in the crab walk (%s)" % [fname, crab])
+		if feet.size() == 2:
+			check_near(float(feet[0].phase), 0.34, "%s: one foot at about 34 %%" % fname, 0.04)
+			check_near(float(feet[1].phase), 0.84, "%s: the other at about 84 %%" % fname, 0.04)
+		check(crab.size() == 2 or crab.size() == 4, "%s: the hands on their own or with the other foot (%d)" % [fname, crab.size()])
+		g.free()
+
+
+## Im Spiel: jeder Aufsetzer, ueber den der Gang-Clip laeuft, spielt golem_step — mit der Lautstaerke ihrer
+## Groesse, unter 30 m gar nicht; im Krebsgang golem_crab_step / golem_crab_hand, solange es die gibt.
+func test_walking_golem_plays_her_steps() -> void:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	for h in [20.0, 55.0]:
+		var g: Golem = _golem_of_height(h)
+		tree.root.add_child(g)
+		if g._model == null:
+			g._create_model()
+		var audio: FakeAudio = FakeAudio.new()
+		audio.known = [&"golem_step"]
+		g._audio_checked = true
+		g._audio_node = audio
+		g._play_clip(Golem.CLIP_WALK, 1.0, true)
+		for phase in [0.0, 0.3, 0.6, 0.9, 0.1]:   # over 49 % and over the loop's end (99 %)
+			g._anim.seek(phase * g._anim.current_animation_length, true)
+			g._tick_steps()
+		if h < 30.0:
+			check(audio.played.is_empty(), "%.0f m: silent (%s)" % [g.height_m(), audio.played])
+		else:
+			check(audio.played.size() == 2, "%.0f m: two steps (%s)" % [g.height_m(), audio.played])
+			for p in audio.played:
+				check(p[0] == &"golem_step", "the step sound")
+				check_near(float(p[1]), GolemSteps.volume(g.height_m()), "at the volume of her size", 0.001)
+			audio.played.clear()
+			g._play_clip(Golem.CLIP_CRAB_WALK, 1.0, true)
+			for phase in [0.0, 0.25, 0.5, 0.75, 0.999]:
+				g._anim.seek(phase * g._anim.current_animation_length, true)
+				g._tick_steps()
+			var contacts: int = GolemSteps.contacts(g.model_file(), g._anim, g._skeleton(),
+				Golem.CLIP_CRAB_WALK, true).size()
+			check(audio.played.size() == contacts, "crab walk: every touchdown (%d of %d)" % [audio.played.size(), contacts])
+			check(audio.played.all(func(p: Array) -> bool: return p[0] == &"golem_step"),
+				"without crab files the crab walk falls back on golem_step")
+		audio.free()
+		g.free()
+
+
+## Wachsen (Nutzervorgabe 2026-12-06): zuerst golem_grow_deep, tiefer je groesser sie ist, 0,5 s spaeter
+## golem_grow in normaler Tonhoehe — jeder mit eigenen Dateien, ohne Rueckfall.
+func test_growing_plays_a_deep_then_a_normal_sound() -> void:
+	check_near(Golem.grow_pitch(Balance.GOLEM_HEIGHT), 1.0, "at summoning size: as recorded")
+	check_near(Golem.grow_pitch(2.0), 1.0, "a smaller (young demon) golem is not higher")
+	check_near(Golem.grow_pitch(Balance.GOLEM_GROW_PITCH_LOW_HEIGHT), Balance.GOLEM_GROW_PITCH_AT_LOW, "lowest at 120 m")
+	check_near(Golem.grow_pitch(200.0), Balance.GOLEM_GROW_PITCH_AT_LOW, "and no lower above")
+	check(Golem.grow_pitch(30.0) < 1.0 and Golem.grow_pitch(80.0) < Golem.grow_pitch(30.0),
+		"the bigger, the deeper (30 m %.2f, 80 m %.2f)" % [Golem.grow_pitch(30.0), Golem.grow_pitch(80.0)])
+	var h0: float = Balance.GOLEM_HEIGHT
+	var mid: float = sqrt(h0 * Balance.GOLEM_GROW_PITCH_LOW_HEIGHT)
+	check_near(Golem.grow_pitch(mid), lerpf(1.0, Balance.GOLEM_GROW_PITCH_AT_LOW, 0.5),
+		"every doubling of the height the same step down (halfway on the log scale)", 0.001)
+	var g: Golem = _golem_of_height(55.0)
+	var audio: FakeAudio = FakeAudio.new()
+	audio.known = [&"golem_grow_deep", &"golem_grow"]
+	g._audio_checked = true
+	g._audio_node = audio
+	g._start_grow_sfx()
+	check(audio.played.size() == 1 and audio.played[0][0] == &"golem_grow_deep", "first the deep one (%s)" % [audio.played])
+	if audio.played.size() == 1:
+		check_near(float(audio.played[0][2]), Golem.grow_pitch(g.height_m()), "at the pitch of her size")
+	g._tick_grow_sfx(0.4)
+	check(audio.played.size() == 1, "the normal one not yet after 0,4 s")
+	g._tick_grow_sfx(0.1)
+	check(audio.played.size() == 2 and audio.played[1][0] == &"golem_grow", "after 0,5 s the normal one (%s)" % [audio.played])
+	if audio.played.size() == 2:
+		check_near(float(audio.played[1][2]), 1.0, "at normal pitch")
+	g._tick_grow_sfx(1.0)
+	check(audio.played.size() == 2, "and only once")
+	audio.played.clear()
+	audio.known = [&"golem_grow"]
+	g._start_grow_sfx()
+	g._tick_grow_sfx(0.5)
+	check(audio.played.size() == 1 and audio.played[0][0] == &"golem_grow",
+		"each sound has its own files: without golem_grow_deep only the normal one plays (%s)" % [audio.played])
+	audio.free()
+	g.free()

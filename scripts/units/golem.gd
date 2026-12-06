@@ -301,6 +301,12 @@ var _arm: Node3D = null
 var _flag_mesh: MeshInstance3D = null
 var _anim: AnimationPlayer = null
 var _clip: StringName = &""
+## Step sounds (_tick_steps): the clip and its phase (0..1) last frame, the skeleton.
+var _step_clip: StringName = &""
+var _step_phase: float = 0.0
+var _step_skeleton: Skeleton3D = null
+## Seconds until the delayed golem_grow plays (0 = none pending; _tick_grow_sfx).
+var _grow_sfx_left: float = 0.0
 ## The body's real direction: it follows `facing` at turn_rate() (see
 ## _slew_heading). Unset (ZERO) until the first tick — then `facing` counts.
 var _heading: Vector3 = Vector3.ZERO
@@ -791,6 +797,7 @@ func target_radius() -> float:
 
 func tick(delta: float) -> void:
 	super.tick(delta)
+	_tick_grow_sfx(delta)
 	if state != State.DEAD and not doomed:
 		_pay_upkeep(delta)
 		_tick_kill_heal(delta)
@@ -1273,7 +1280,7 @@ func _tick_stretch(delta: float) -> void:
 			_stretch_queued = false
 			var t: float = grow_time()
 			_sit_stretch_left = t
-			_play_sfx(&"golem_grow")
+			_start_grow_sfx()
 			if _sit_anim != null and _sit_anim.is_active():
 				_sit_anim.fire(GolemSitAnim.LAYER_FULL, GolemSitAnim.CLIP_GROW, t)
 			# The stretched legs strike like the kick, in both legs' lanes (user spec
@@ -1290,7 +1297,7 @@ func _tick_stretch(delta: float) -> void:
 	_stomp_landed = false   # the stretch gets her up by itself
 	stance = STANCE_STAND
 	_stance_target = STANCE_STAND
-	_play_sfx(&"golem_grow")
+	_start_grow_sfx()
 	_play_clip(CLIP_GROW, GROW_CLIP_LENGTH / _stretch_time, true)
 
 
@@ -5038,28 +5045,153 @@ func _land_swat(ship: Airship) -> bool:
 	return true
 
 
-## Sound of an attack landing: every attack has its own key (golem_kick,
-## golem_slam, golem_drum — once per hit —, golem_swat). As long as its file is
-## missing the common golem_strike plays instead.
+## Sound of an attack landing (user spec 2026-12-05): every attack has its own key, and
+## while its file is missing it falls back on its CATEGORY's key, last of all on the
+## common golem_strike:
+##   kick  — golem_kick; the strike at an airship (golem_swat) falls back on it
+##   slam  — golem_slam; the drum (golem_drum) and the seated hand attacks
+##           (golem_sit_hand_slam, golem_sit_clap)
+##   stomp — golem_stomp; the seated stomps and the hop (golem_sit_stomp,
+##           golem_sit_double_stomp, golem_sit_hop)
+##   wipe  — golem_sit_wipe; the seated leg stretch (golem_sit_kick, also the stretch
+##           when she grows on the seat)
+## Seated attacks come in as their GolemSitCombat kind; left and right share a key.
 const STRIKE_SFX: Dictionary = {
-	&"kick": &"golem_kick", &"slam": &"golem_slam", &"drum": &"golem_drum", &"swat": &"golem_swat",
-	&"stomp": &"golem_stomp"}
+	&"kick": [&"golem_kick"],
+	&"swat": [&"golem_swat", &"golem_kick"],
+	&"slam": [&"golem_slam"],
+	&"drum": [&"golem_drum", &"golem_slam"],
+	&"sit_hand_slam": [&"golem_sit_hand_slam", &"golem_slam"],
+	&"sit_clap": [&"golem_sit_clap", &"golem_slam"],
+	&"stomp": [&"golem_stomp"],
+	&"sit_stomp": [&"golem_sit_stomp", &"golem_stomp"],
+	&"sit_double_stomp": [&"golem_sit_double_stomp", &"golem_stomp"],
+	&"sit_hop": [&"golem_sit_hop", &"golem_stomp"],
+	&"sit_wipe": [&"golem_sit_wipe"],
+	&"sit_kick": [&"golem_sit_kick", &"golem_sit_wipe"],
+	&"sit_grow": [&"golem_sit_kick", &"golem_sit_wipe"],
+}
+const STRIKE_SFX_COMMON: StringName = &"golem_strike"
 
+## The keys to try for an attack landing, own key first, golem_strike last.
+static func strike_sfx_chain(kind: StringName) -> Array[StringName]:
+	var chain: Array[StringName] = []
+	chain.assign(STRIKE_SFX.get(GolemSitCombat.TABLE_KEY.get(kind, kind), []))
+	chain.append(STRIKE_SFX_COMMON)
+	return chain
+
+
+## The attack's own key (the first of its chain).
 static func strike_sfx_key(kind: StringName) -> StringName:
-	return STRIKE_SFX.get(kind, &"golem_strike")
+	return strike_sfx_chain(kind)[0]
+
+
+## The first key of `chain` that `has_sound` (key -> bool) knows; empty when none.
+static func pick_sfx(chain: Array[StringName], has_sound: Callable) -> StringName:
+	for key in chain:
+		if has_sound.call(key):
+			return key
+	return &""
+
+
+## The growth sounds (user spec 2026-12-06): golem_grow_deep at once, lower the bigger she is
+## (grow_pitch), golem_grow at normal pitch Balance.GOLEM_GROW_SFX_DELAY seconds later — the two
+## may overlap. Each has its own files (variants _0, _1, ...), no fallback.
+const GROW_DEEP_SFX: Array[StringName] = [&"golem_grow_deep"]
+const GROW_SFX: Array[StringName] = [&"golem_grow"]
+
+
+## Pitch of golem_grow_deep at the height `h` (m): 1 up to the summoning size, then falling with
+## the logarithm of the height to GOLEM_GROW_PITCH_AT_LOW at GOLEM_GROW_PITCH_LOW_HEIGHT.
+static func grow_pitch(h: float) -> float:
+	var t: float = clampf(log(maxf(h, Balance.GOLEM_HEIGHT) / Balance.GOLEM_HEIGHT)
+		/ log(Balance.GOLEM_GROW_PITCH_LOW_HEIGHT / Balance.GOLEM_HEIGHT), 0.0, 1.0)
+	return lerpf(1.0, Balance.GOLEM_GROW_PITCH_AT_LOW, t)
+
+
+func _start_grow_sfx() -> void:
+	_play_golem_sfx(GROW_DEEP_SFX, 0, 1.0, grow_pitch(height_m()))
+	_grow_sfx_left = Balance.GOLEM_GROW_SFX_DELAY
+
+
+## Counts down to the delayed golem_grow (in game time: a paused game holds it back too).
+func _tick_grow_sfx(delta: float) -> void:
+	if _grow_sfx_left <= 0.0:
+		return
+	_grow_sfx_left -= delta
+	if _grow_sfx_left <= 0.0:
+		_play_golem_sfx(GROW_SFX, 0)
 
 
 func _play_strike_sfx(kind: StringName) -> void:
+	_play_golem_sfx(strike_sfx_chain(kind), 200)
+
+
+## Plays the first key of `chain` that has a file, at her position (`volume` linear 0..1,
+## `pitch` the pitch_scale of this play).
+func _play_golem_sfx(chain: Array[StringName], min_interval_ms: int, volume: float = 1.0,
+		pitch: float = 1.0) -> void:
 	if not _audio_checked:
 		_audio_checked = true
 		if is_inside_tree():
 			_audio_node = get_node_or_null("/root/AudioManager")
 	if _audio_node == null:
 		return
-	var key: StringName = strike_sfx_key(kind)
-	if not _audio_node.has_sfx(key):
-		key = &"golem_strike"
-	_audio_node.play_sfx(key, position, 200)
+	var key: StringName = pick_sfx(chain, Callable(_audio_node, &"has_sfx"))
+	if key != &"":
+		_audio_node.play_sfx(key, position, min_interval_ms, AudioSlots.PRIO_AUTO, volume, pitch)
+
+
+## Step sounds (user spec 2026-12-05, see GolemSteps): a foot touching down in walk —
+## golem_step —, a foot or hand in crab_walk — golem_crab_step / golem_crab_hand, which
+## fall back on golem_crab_step and golem_step.
+const STEP_SFX: Array[StringName] = [&"golem_step"]
+const CRAB_STEP_SFX: Array[StringName] = [&"golem_crab_step", &"golem_step"]
+const CRAB_HAND_SFX: Array[StringName] = [&"golem_crab_hand", &"golem_crab_step", &"golem_step"]
+## Per-name throttle of the steps (several golems walking share one name).
+const STEP_SFX_INTERVAL_MS: int = 60
+
+
+## Plays a step for every touchdown the walk or crab_walk clip went over since the last
+## frame — silent below Balance.GOLEM_STEP_SILENT_HEIGHT, louder up to
+## GOLEM_STEP_FULL_HEIGHT (GolemSteps.volume).
+func _tick_steps() -> void:
+	var clip: StringName = _anim.current_animation if _anim != null and _anim.is_playing() else &""
+	if _sit_anim != null and _sit_anim.is_active():
+		clip = &""   # seated the layer tree drives the figure: no walking there
+	if clip != CLIP_WALK and clip != CLIP_CRAB_WALK:
+		_step_clip = &""
+		return
+	var length: float = _anim.current_animation_length
+	if length <= 0.0:
+		return
+	var phase: float = fposmod(_anim.current_animation_position / length, 1.0)
+	if clip != _step_clip:
+		_step_clip = clip   # just started: the next frame counts from here
+		_step_phase = phase
+		return
+	var from: float = _step_phase
+	_step_phase = phase
+	var volume: float = GolemSteps.volume(height_m())
+	if volume <= 0.0:
+		return
+	var crab: bool = clip == CLIP_CRAB_WALK
+	var forward: bool = _anim.speed_scale >= 0.0
+	for c in GolemSteps.contacts(model_file(), _anim, _skeleton(), clip, crab):
+		if GolemSteps.crossed(from, phase, float(c.phase), forward):
+			var chain: Array[StringName] = STEP_SFX
+			if crab:
+				chain = CRAB_HAND_SFX if c.hand else CRAB_STEP_SFX
+			_play_golem_sfx(chain, STEP_SFX_INTERVAL_MS, volume)
+
+
+## The model's skeleton (null for the placeholder figure).
+func _skeleton() -> Skeleton3D:
+	if _step_skeleton == null and _model != null:
+		var found: Array[Node] = _model.find_children("*", "Skeleton3D", true, false)
+		if not found.is_empty():
+			_step_skeleton = found[0] as Skeleton3D
+	return _step_skeleton
 
 
 ## The hand slam landing (see class doc). Returns the buildings it hit (keys).
@@ -5466,6 +5598,8 @@ func _tick_visual(delta: float) -> void:
 				_play_clip(CLIP_WALK, ground_speed / (walk_clip_speed() * _shown_size))
 			else:
 				_play_clip(CLIP_IDLE)
+	if _anim != null:
+		_tick_steps()
 	if _arm != null and _arm_anim < 1.0:
 		_arm_anim = minf(_arm_anim + delta * 2.0, 1.0)
 		# Raise, then slam down and settle: a half sine over the swing.

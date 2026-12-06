@@ -1,0 +1,100 @@
+# Gebäudemodelle bauen (Feuerrammenwerkstatt, Wachturm, Ritualkammer)
+
+Die Modelle entstehen komplett aus Code: Formen **und** Texturen rechnet `gebaeude_bauen.py`
+in Blender selbst aus (Rauschen, Voronoi, eigene Stammeszeichen). Es wird keine fremde Grafik
+geladen. Der Ordner liegt unter `tools\` mit einer `.gdignore`, Godot importiert hier nichts.
+
+| | |
+|---|---|
+| Skript | `gebaeude_bauen.py` (Blender; Maße stehen in den Funktionen `ramme()`, `turm()`, `ritual()`, Materialien in `MATERIAL`) |
+| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb` |
+| Texturen | `texturen\*.png`, **64 px**, kachelbar (gerechnet auf 256 px und gemittelt, `TEX_PX`); dieselben Bytes stecken in den GLBs. `stamm_*_maske.png` = gemalte Fläche des Zeichens (nur zur Kontrolle, das Spiel braucht sie nicht) |
+| Protokoll | `bau_protokoll.txt` (Maße, Dreiecke, Materialien, Dateigröße; Fehler als Traceback) |
+| Prüfbilder | `bilder\` (aus `tests\diag_building_models.gd`) |
+
+## Bauen
+
+Der Store-Starter von Blender kehrt sofort zurück und gibt nichts aus; fertig ist der Lauf,
+wenn im Protokoll `fertig` steht (gut 30 s für alle drei).
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- alle
+```
+
+Statt `alle` geht `ramme`, `turm` oder `ritual`. Ein zweites Argument ist ein Ordner für
+Vorschaubilder aus Blender (Workbench, ohne Leuchten; ein 1,44 m hoher Pfahl als Maßstab).
+
+Danach importieren und im Spiel-Renderer ansehen (ohne `--headless`, ein Fenster öffnet sich kurz):
+
+```powershell
+& $GODOT --path D:\game\Populous-TheEnd --headless --import
+```
+
+```powershell
+& $GODOT --path D:\game\Populous-TheEnd -s res://tests/diag_building_models.gd -- D:\game\Populous-TheEnd\tools\gebaeude\bilder
+```
+
+Die Diagnose stellt die echten Gebäudeszenen fertig gebaut auf: vorn Stamm 0 (blau), dahinter
+Stamm 1 (rot, Werkstatt nach Osten gedreht), gelbe 1,44-m-Pfähle als Einheitengröße, zwei davon
+auf den Besatzungsplätzen des Turms. Die Bilder 6–10 zeigen die Stammeszeichen aus der Nähe
+(Werkstatt, Turm, Ritualkammer in Blau, Turm und Ritualkammer in Rot). `11_standard_sued`,
+`12_standard_ost` und `13_standard_nord` zeigen die Standardzoomstufe des Spiels (Boom 45) aus
+drei Kamerarichtungen, jeweils mit einem dreifach vergrößerten `_ausschnitt`. Daran wird geprüft,
+ob die Stammesfarbe aus jeder Drehung zu erkennen ist. `14_bruestung` und `15_first` zeigen den
+Anstrich aus der Nähe.
+
+## Vertrag mit dem Spiel
+
+- Meter, Ursprung am Boden in der Mitte des Footprints, Eingang +Z (in Blender: −Y, Z oben).
+- Footprints aus `balance.gd`: Werkstatt **3 × 6** (schmale Front), Turm 2 × 2, Ritualkammer 3 × 3.
+  Zierteile dürfen etwas überstehen (Rammbock vorn 0,44 m, Turmdeck 0,04 m), wie bei den alten Modellen.
+- **Kein `Flag`:** das Stammeszeichen ist der Farbmarker (Nutzervorgabe 2026-12-06). Ein Modell
+  mit `stamm_`-Material bekommt vom Spiel auch keine Ersatzflagge. Wimpel, Banner und Altartuch
+  der ersten Fassung sind deshalb samt Stangen entfernt.
+- Turm: Deck-Oberkante 4,75 m (`Watchtower.PLATFORM_STAND_Y`), Besatzung bei x = ±0,45 m. Das Deck
+  bleibt deshalb offen (Bretterbrüstung 0,45 m, Pfosten 0,68 m, kein Dach).
+- Materialien `stamm_flamme`, `stamm_auge`, `stamm_spirale`: Rundschild mit Eisenrand, die Fläche
+  hell bemalt, das Zeichen als dunkles Holz ausgespart, dazu ein heller Ring (`tex_zeichen`). Die
+  ganze Fläche wird so zur Stammesfarbe; ein heller Ring mit hellem Zeichen auf dunklem Holz war
+  bei Standardzoom nur ein paar Pixel groß.
+- **Wo die Schilde sitzen** (die Kamera dreht sich mit Q/E, also aus mehreren Richtungen):
+  Werkstatt groß am Giebel, an der Apsis und an beiden Langseiten; Turm am Schaft und viermal außen
+  an der Brüstung; Ritualkammer auf beiden Seiten der Stele und an zwei Menhiren. Ein Schild kostet
+  8 Dreiecke.
+- **Anstrich in Stammesfarbe** (Nutzervorgabe 2026-12-06, nach dem Vorbild alter Hüttendächer
+  mit farbiger Spitze): `stamm_dach` = oberstes Dachband der Werkstatt samt Kuppelspitze, auf gut
+  0,3 m am First bemalt, Rand ausgefranst (`tex_anstrich_dach`); `stamm_bruestung` = Turmbrüstung
+  mit ein paar Farbklecksen, nicht voll bemalt (`tex_anstrich_bruestung`). Die Ritualkammer trägt
+  das Spiralzeichen auf der Altarstufe; um die Trommel bleibt davon ein farbiger Ring sichtbar.
+  Große Zusatzzeichen auf Deckboden, Dachflanken und Altarplatte hat der Nutzer als zu heftig
+  verworfen.
+- Das Spiel färbt jedes Material mit dem Präfix `stamm_` in der Stammesfarbe
+  (`Building.tint_emblem_surfaces`, `shaders/tribe_emblem.gdshader`). Die Maske kommt aus der
+  Helligkeit, der Shader blendet zwischen 0,40 und 0,52 linearer Leuchtdichte über. Gemessen: Farbe
+  ≥ 0,59, Holz und Eisen der Schilde ≤ 0,05, Bretter ≤ 0,13, Stroh ≤ 0,37. Wer eine Farbfläche neu
+  malt, nimmt dafür `FARBE_HELL` bzw. das Weiß der Schilde und lässt den Grund unter 0,40, sonst
+  färbt er sich mit.
+- `glut` und `violett` leuchten (glTF-Emission). Godot zeigt Emission deutlich heller als Blender:
+  1,2 bzw. 0,9 sind nach Augenmaß im Spiel gewählt, 3,0 hat überstrahlt.
+
+## Stolpersteine
+
+- PNGs schreibt das Skript selbst (`png_schreiben`, ohne Farbprofil); der glTF-Export übernimmt
+  die Bytes unverändert. Damit gibt es die ICC-Falle aus `tools\fahrzeuge` (weiße Modelle) hier nicht.
+- Godot legt beim Import die Texturen neben das Modell (`watchtower_stein.png` usw.); sie werden
+  bei jedem Import neu geschrieben.
+- Wer die gelieferten Altmodelle aus dem Download nach `assets\models\buildings` kopiert,
+  überschreibt `fireram_workshop.glb` wieder mit dem alten Fachwerkhaus.
+- **Stil wie die alten Gebäude** (Nutzervorgabe 2026-12-06): höchstens rund 400 Dreiecke je Gebäude
+  (jetzt Werkstatt 341, Turm 356, Ritualkammer 404; Ringmauer und Sockel der Ritualkammer haben
+  für die zusätzlichen Schilde weniger Segmente) und Texturen nur wenig feiner
+  als deren 32-px-Kacheln. Details gehören in die Textur, nicht ins Netz: die Fachwerkbalken der
+  Werkstatt stecken in `fachwerk` (eine Wandhöhe = eine Kachel, `wand(..., v_fit=True)`), Pfosten
+  sind Vierkante ohne Deckel (`pfosten`). Die erste, feine Fassung (1 700–2 700 Dreiecke, 256 px)
+  hat der Nutzer als zu detailliert verworfen.
+- `bretter` und `stroh` sind beidseitig: Torflügel und Dach sind einfache Flächen ohne Dicke.
+- Gleich liegende Vorder- und Rückseiten verschweißt `Bau.objekt()` zu einer Fläche; deshalb nie
+  zwei gegenläufige Flächen am selben Ort in einem `Bau`, sondern ein beidseitiges Material
+  (oder `Bau.objekt(name, schweissen=False)` für ein eigenes Netz).
+- Verschwindet ein Material aus einem Modell, bleibt Godots ausgepackte Textur
+  (`<modell>_<material>.png`) liegen: von Hand löschen.

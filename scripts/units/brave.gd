@@ -69,6 +69,9 @@ const WOOD_ENEMY_RADIUS: float = 8.0
 ## away with one-piece trips would be unplayable. The single-tree order keeps its
 ## one-piece-per-trip behaviour.
 const DEPOT_PREFER_RADIUS: float = Balance.HARVEST_DEPOT_PREFER_RADIUS
+## A walking Genesis golem drags his pile along: the hauler re-plans its walk only
+## when the pile moved this far from the planned goal (an A* per tick otherwise).
+const GOLEM_REAIM: float = 2.0
 ## Nothing claimable in the area right now (crewmates hold every slot): the order
 ## is HELD for TASK_RETRY and retried this often before the brave gives up.
 const AREA_RETRY_MAX: int = 5
@@ -133,6 +136,11 @@ var _loose_deliver_building: Building = null
 ## `_haul_source` additionally set for the depot->depot pendulum loop.
 var _haul_source: WoodDepot = null
 var _haul_target: WoodDepot = null
+## Golem->depot haul (2026-12-06, order_golem_haul): the Genesis golem whose pile is
+## carried into _haul_target. Untyped: the golem may be freed mid-walk.
+var _golem_source = null
+## Walk goal toward his (moving) pile, re-aimed only once it drifted GOLEM_REAIM away.
+var _golem_goal: Vector3 = Vector3.INF
 ## Pinned SUPPLY target (10g Teil 4): a specific own building this brave carries
 ## wood to. Deliberately a SECOND field next to _haul_target instead of widening
 ## that one: _haul_target is not merely typed as a depot, its semantics ARE depot
@@ -314,6 +322,55 @@ func order_depot_haul(depot: WoodDepot) -> void:
 	task = Task.PICKUP
 	_loose_return_pos = Vector3.INF
 	_set_state(State.GATHER)
+
+
+## Golem->depot haul (user spec 2026-12-06): an idle brave carries the wood of a
+## Genesis golem standing within reach of a wood depot into that depot, trip after
+## trip, until he runs dry, the depot is full, he walks out of reach or a real wood
+## demand near him comes first (GenesisGolem.can_haul_to). Given only by
+## BuildingManager._recruit_golem_haulers; the lowest-ranked work a brave has, so
+## everything that recruits idle braves may take him (is_free_worker).
+func order_golem_haul(golem: GenesisGolem, depot: WoodDepot) -> bool:
+	if not can_take_orders() or not can_gather_wood():
+		return false
+	if golem == null or not is_instance_valid(golem) or not golem.can_haul_to(depot):
+		return false
+	if nav_grid != null and (not nav_grid.same_island(position, golem.wood_pile().position)
+			or not nav_grid.same_island(position, depot.delivery_point())):
+		return false
+	_interrupt_tasks()
+	_golem_source = golem
+	_haul_target = depot
+	task = Task.PICKUP
+	_set_state(State.GATHER)
+	return true
+
+
+## True while this brave carries a Genesis golem's wood into a depot.
+func has_golem_haul() -> bool:
+	return _golem_source != null and is_instance_valid(_golem_source)
+
+
+## The depot this brave hauls golem wood into (null without a golem haul).
+func golem_haul_depot() -> WoodDepot:
+	return _haul_target if has_golem_haul() else null
+
+
+## Idle — or only hauling golem wood, which every real job outranks (2026-12-06).
+## THE predicate for "may be recruited": BuildingManager and the AI's idle pool.
+## A hauler with a load finishes that trip first (a recruit would drop it in the field).
+static func is_free_worker(unit: Unit) -> bool:
+	if unit == null or not is_instance_valid(unit):
+		return false
+	if unit.state == Unit.State.IDLE:
+		return true
+	return unit is Brave and (unit as Brave).has_golem_haul() \
+		and (unit as Brave).carried_wood <= 0
+
+
+func _golem_haul_valid() -> bool:
+	return has_golem_haul() and _haul_target != null and is_instance_valid(_haul_target) \
+		and (_golem_source as GenesisGolem).can_haul_to(_haul_target)
 
 
 ## Manual chop order (right-click on a tree): harvest it unit by unit, drop
@@ -1186,6 +1243,9 @@ func _tick_job_chop(delta: float) -> void:
 
 
 func _tick_pickup(delta: float) -> void:
+	if _golem_source != null:
+		_tick_golem_pickup(delta)
+		return
 	if _haul_source != null:
 		_tick_haul_pickup(delta)
 		return
@@ -1243,6 +1303,28 @@ func _tick_haul_pickup(delta: float) -> void:
 	if not _seek(_haul_source.delivery_point(), DELIVER_RANGE, delta, true):
 		return
 	carried_wood += _haul_source.take_stored(CARRY_CAPACITY - carried_wood)
+	if carried_wood <= 0:
+		_stop_all()
+		return
+	_start_loose_deliver()
+
+
+## Golem->depot haul: walk to his pile (re-aimed only when it drifted), take a
+## load, then deliver it into the fixed depot via the loose-deliver path.
+func _tick_golem_pickup(delta: float) -> void:
+	if not _golem_haul_valid():
+		_stop_all()
+		return
+	var pile: WoodPile = (_golem_source as GenesisGolem).wood_pile()
+	if _golem_goal == Vector3.INF or _flat_dist(_golem_goal, pile.position) > GOLEM_REAIM:
+		_golem_goal = pile.position
+	if not _seek(_golem_goal, PICKUP_RANGE, delta):
+		return
+	if _flat_dist(position, pile.position) > PICKUP_RANGE + GOLEM_REAIM:
+		_golem_goal = Vector3.INF   # he walked on while we arrived: follow him
+		return
+	_golem_goal = Vector3.INF
+	carried_wood += wood_pile_manager.take_from_pile(pile, CARRY_CAPACITY - carried_wood)
 	if carried_wood <= 0:
 		_stop_all()
 		return
@@ -1608,6 +1690,15 @@ func _tick_loose_deliver(delta: float) -> void:
 		if not _choose_supply_task():
 			_stop_all()
 		return
+	if _golem_source != null:
+		# Golem->depot haul (2026-12-06): next trip while he still has wood, the
+		# depot room and no real demand near him outranks it.
+		if _golem_haul_valid():
+			task = Task.PICKUP
+			_reset_seek()
+		else:
+			_stop_all()
+		return
 	if _haul_source != null:
 		# Depot->depot pendulum: keep hauling until the source runs dry or the
 		# target fills up, then rest at the target.
@@ -1869,6 +1960,8 @@ func _interrupt_tasks() -> void:
 	_loose_deliver_building = null
 	_haul_source = null
 	_haul_target = null
+	_golem_source = null
+	_golem_goal = Vector3.INF
 	# Any other order cancels the supply job — the one-order principle, for free.
 	_supply_target = null
 	carry_hold = false

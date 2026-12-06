@@ -61,6 +61,11 @@ const BOTTOM_SHADE: float = 0.30
 const WALL_OUT: float = 0.06
 ## The waterfall hangs this far outside the cliff so the two never fight for depth.
 const WATERFALL_OUT: float = 0.05
+## The curtain's top row starts this far INSIDE the rim, at SEA_LEVEL, i.e. under the
+## opaque sea surface (which sits WATER_SURFACE_LIFT higher). The water then comes out
+## from under the sea's cut edge. Before (2026-12-05) the lip started outside the edge,
+## and the open gap between the two showed as a grey line of rock or void.
+const WATERFALL_TUCK: float = 0.25
 ## Rows of the curtain, as fractions of its height (0 = lip, 1 = bottom). The mesh
 ## hangs straight down; the shader bends the top into a short launch arc
 ## (waterfall.gdshader `arc_out`), which needs vertices where the bend is — dense
@@ -335,9 +340,10 @@ func _build_waterfall(td: TerrainData, sides: Array) -> ArrayMesh:
 	var normals: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
 	var indices: PackedInt32Array = PackedInt32Array()
-	# Starts a hair ABOVE the sea surface so the lip tucks under the waves instead of
-	# leaving a seam at the waterline.
-	var top_y: float = TerrainData.SEA_LEVEL + Terrain.WATER_SURFACE_LIFT + 0.05
+	# The top row is tucked under the sea surface, inside the rim (WATERFALL_TUCK): the
+	# opaque sea hides it, and the curtain emerges from under the sea's cut edge without
+	# a gap. Not deeper than SEA_LEVEL, so the wave troughs (-0.04 m) never open it up.
+	var top_y: float = TerrainData.SEA_LEVEL
 	var floor_y: float = TerrainData.SEA_LEVEL - WATERFALL_HEIGHT
 	var v_max: float = WATERFALL_HEIGHT / WATERFALL_TILE
 	var c: float = td.disc_center()
@@ -364,11 +370,15 @@ func _build_waterfall(td: TerrainData, sides: Array) -> ArrayMesh:
 		if absf(u1 - u0) > PI * td.rim_radius() / WATERFALL_TILE:
 			u1 = u0 + TerrainData.CELL_SIZE / WATERFALL_TILE   # the wrap-around quad
 		var base: int = verts.size()
+		var tuck: Vector3 = outward * (WALL_OUT + WATERFALL_OUT + WATERFALL_TUCK)
 		for row in range(WATERFALL_ROWS.size()):
 			var f: float = WATERFALL_ROWS[row]
 			var y: float = lerpf(top_y, floor_y, f)
-			verts.append(Vector3(pa.x, y, pa.z))
-			verts.append(Vector3(pb.x, y, pb.z))
+			# Row 0 sits under the sea, inside the rim; every other row hangs outside.
+			var ra: Vector3 = pa - tuck if row == 0 else pa
+			var rb: Vector3 = pb - tuck if row == 0 else pb
+			verts.append(Vector3(ra.x, y, ra.z))
+			verts.append(Vector3(rb.x, y, rb.z))
 			normals.append(outward)
 			normals.append(outward)
 			uvs.append(Vector2(u0, v_max * f))

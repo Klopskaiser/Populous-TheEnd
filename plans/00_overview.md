@@ -1,7 +1,7 @@
 # Populous-TheEnd — Umsetzungs-Gesamtplan (Overview)
 
 Dieses Dokument ist der Einstiegspunkt für alle Umsetzungssitzungen. Die Spezifikation des
-Spiels steht in [../CLAUDE.md](../CLAUDE.md) — sie ist maßgeblich für *was* gebaut wird;
+Spiels steht in [../docs/game_spec.md](../docs/game_spec.md) (bis 2026-12-05 in `CLAUDE.md`) — sie ist maßgeblich für *was* gebaut wird;
 dieses Dokument und die Phasenpläne legen fest, *wie* und *in welcher Reihenfolge*.
 
 ## Phasen & Status
@@ -173,7 +173,7 @@ künstlichen Deltas auf. Keine Godot-`Timer`-Nodes für Kernlogik.
 - **Auch die UI-Optik ist prozedural:** Gold/Braun-StyleBoxes + generierte
   Pixel-Art-Icons in `scripts/ui/ui_theme.gd` (Phase 4) — echte Grafiken können
   später dieselben Slots ersetzen.
-- UI-Sprache Deutsch, Code/Identifier Englisch, typisiertes GDScript (siehe CLAUDE.md §8).
+- UI-Sprache Deutsch, Code/Identifier Englisch, typisiertes GDScript (siehe CLAUDE.md §5).
 
 ## Test-Strategie
 
@@ -221,7 +221,7 @@ künstlichen Deltas auf. Keine Godot-`Timer`-Nodes für Kernlogik.
 10. **API-Drift Godot 4.7:** bei Unsicherheit exakte Signaturen gegen die lokale 4.7-Doku
     prüfen statt älteren Tutorials zu vertrauen.
 
-## Zielstruktur (aus CLAUDE.md §8, wächst über die Phasen)
+## Zielstruktur (aus CLAUDE.md, heute §5; wächst über die Phasen)
 
 ```
 D:\game\Populous-TheEnd\

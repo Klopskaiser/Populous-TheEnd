@@ -97,14 +97,14 @@ class TickCache extends RefCounted:
 		var out: Array[Unit] = []
 		while out.size() < count and not pool.is_empty():
 			var unit: Unit = pool.pop_back()
-			if is_instance_valid(unit) and unit.state == Unit.State.IDLE:
+			if Brave.is_free_worker(unit):
 				out.append(unit)
 		return out
 
 	static func _left(pool: Array[Unit]) -> int:
 		var count: int = 0
 		for unit in pool:
-			if is_instance_valid(unit) and unit.state == Unit.State.IDLE:
+			if Brave.is_free_worker(unit):
 				count += 1
 		return count
 
@@ -136,7 +136,7 @@ class TickCache extends RefCounted:
 		var max_sq: float = max_dist * max_dist
 		var ranked: Array = []
 		for unit in _idle_braves:
-			if not is_instance_valid(unit) or unit.state != Unit.State.IDLE:
+			if not Brave.is_free_worker(unit):
 				continue
 			if (unit as Brave).job != null:
 				continue
@@ -611,8 +611,9 @@ func build_tick_cache() -> TickCache:
 			&"brave":
 				cache.brave_count += 1
 				# _militia_braves and _idle_braves had identical predicates —
-				# one pool serves both.
-				if unit.state == Unit.State.IDLE:
+				# one pool serves both. Golem haulers count as idle (2026-12-06):
+				# every AI job outranks carrying golem wood into a rack.
+				if Brave.is_free_worker(unit):
 					cache._idle_braves.append(unit)
 			&"warrior", &"firewarrior", &"preacher":
 				cache.army_count += 1

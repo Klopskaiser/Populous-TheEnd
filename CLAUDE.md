@@ -1,898 +1,126 @@
 # Projekt: Populous-TheEnd (Godot-RTS)
 
-> ⚠️ **Sonderfall – kein proALPHA/ABL.** Dieses Projekt ist eine **Ausnahme** vom üblichen
-> proALPHA-Q0/LIT-Arbeitsablauf. Es handelt sich um ein **Godot-4-Spielprojekt** (GDScript),
-> nicht um ABL-/OOABL-Code. Deshalb gilt hier **NICHT**:
-> - kein Progress/ABL, keine `.cls`/`.p`/`.w`/`.i`-Quellen, keine ABL-Coderichtlinien;
-> - kein PROPATH / keine `propath.txt` bzw. `.propath`, keine „Kundenanpassung-vor-Standard"-Logik;
-> - **keine MCP-Server** – `ProalphaGate` und `lit-dev` sind hier nicht anwendbar und dürfen
->   nicht aufgerufen werden (kein Compile/Check/Format über MCP).
->
-> Die allgemeinen/globalen Regeln aus der Benutzer-`CLAUDE.md` bleiben unverändert; dieser
-> Sonderfall wird ausschließlich hier lokal dokumentiert. Alle Erkenntnisse zu diesem Projekt
-> bleiben auf dieses Projekt beschränkt. Verifikation erfolgt über die Godot-CLI (headless)
-> und den Godot-Editor (siehe §9).
+> ⚠️ **Sonderfall – kein proALPHA/ABL.** Godot-4-Spielprojekt (GDScript). Hier gilt **nicht**:
+> ABL-/OOABL-Quellen und -Coderichtlinien, PROPATH/`propath.txt`/`.propath`,
+> „Kundenanpassung vor Standard", **MCP-Server** (`lit-studio`, `lit-dev`, `ProalphaGate` u. a.
+> nicht aufrufen — kein Compile/Check/Format über MCP). Die übrigen globalen Regeln der
+> Benutzer-`CLAUDE.md` bleiben; Erkenntnisse zu diesem Projekt bleiben auf dieses Projekt
+> beschränkt. Verifikation über die Godot-CLI (§6).
 
----
+## 1. Überblick
 
-## 1. Projektüberblick
+Echtzeit-Strategiespiel mit Stamm und Schamanin, **Godot 4.7**, GDScript. Nur **Skirmish**
+(1 Spieler gegen KI, dazu Überleben-Szenarien), keine Kampagne. Kernschleife: Hütten →
+Bevölkerung → Mana, Braves zu Kampfeinheiten ausbilden, mit Schamanin, Zaubern, Fahrzeugen und
+Golems den Gegner vernichten. Welt: runde Scheibe im All mit zur Laufzeit verformbarem
+Heightmap-Terrain; Gebäude als 3D-Modelle, Einheiten als Billboard-Sprites (Golems und
+Fahrzeuge 3D).
 
-**Populous-TheEnd** ist ein Echtzeit-Strategiespiel im Stil von **„Populous: The Beginning"**
-(Bullfrog, 1998), umgesetzt in **Godot 4.7** mit GDScript.
+## 2. Wo steht was
 
-- **Modus:** Nur **Skirmish** (1 menschlicher Spieler gegen KI). Keine Kampagne.
-- **Kamera:** Frei drehbare RTS-Kamera aus der Vogelperspektive (isometrisch anmutend).
-- **Kernschleife:** Stamm aufbauen (Hütten → Bevölkerung → Mana), Braves zu Kampfeinheiten
-  ausbilden, mit Schamanin + Truppen den gegnerischen Stamm vernichten.
-- **Out of Scope (bewusst ausgeschlossen):** Kampagne, Spione, Boote, Ballons.
-- **Spielstand:** F5 speichert, F8 lädt (Pausemenü, Hauptmenü „Spielstand laden");
-  Endbildschirm mit Statistik je Stamm — Details §11.
+| Datei | Inhalt |
+|---|---|
+| `docs/game_spec.md` | **Spezifikation — maßgeblich für *was* gebaut wird:** §3 Grafik & Rendering, §4 Einheiten & Steuerung (inkl. Golems, Fahrzeuge), §5 Gebäude & Wirtschaft, §6 Magiesystem & Karten, §7 Skirmish-KI, Siegbedingungen, Überleben, §11 Spielstand & Statistik. Groß (~150 KB): gezielt per Überschrift/Grep lesen. |
+| `docs/game_mechanics.md` | Knappe Werteübersicht |
+| `scripts/core/balance.gd` | Alle Balance-Konstanten (`Balance.*`) — die Werte-Quelle |
+| `plans/00_overview.md` | Phasenstatus, Arbeitsanweisung, Teststrategie, bekannte Godot-Risiken |
+| `plans/<nn>_*.md` | Phasenpläne, z. B. `10l_golem_sitting.md` (Sitzen, Krebsgang, Clipvertrag) |
+| `plans/PROGRESS.md` | Ist-Stand je Phase, Erkenntnisse, Messungen. **Sehr groß (~900 KB): nie ganz lesen, gezielt durchsuchen.** |
+| `plans/bugs_backlog.md` | Offene Fehler |
+| `assets/README.md` | Asset-Slots und Dateinamen (Sounds, Modelle, Sprites) |
+| `tools/fahrzeuge/LIESMICH.md`, `tools/gebaeude/LIESMICH.md`, `tools/sprites/LIESMICH.md` | Baukette der Fahrzeugmodelle und der eigenen Gebäudemodelle; Prüfen/Angleichen der Einheiten-Sprites |
 
-## 2. Engine, Werkzeuge & Befehle
+## 3. Engine & Befehle
 
-- **Engine:** Godot **4.7 stable** (Windows, 64-bit).
-- **Executable:** `C:\Users\johannes.wutzke\Downloads\Godot_v4.7-stable_win64.exe\Godot_v4.7-stable_win64.exe`
-  (im Folgenden `$GODOT`; Achtung: der äußere Eintrag `…win64.exe` ist ein **Ordner**,
-  die eigentliche Exe liegt gleichnamig darin). Falls die Exe verschoben wird, nur
-  diesen Abschnitt anpassen.
-- **Sprache:** GDScript (typisiert, siehe §8).
+- **Godot 4.7 stable**, Exe: `C:\Users\johannes.wutzke\Downloads\Godot_v4.7-stable_win64.exe\Godot_v4.7-stable_win64.exe`
+  (der äußere Eintrag `…win64.exe` ist ein **Ordner**, die Exe liegt gleichnamig darin). Wird
+  sie verschoben, nur hier anpassen.
 
 ```powershell
 $GODOT = 'C:\Users\johannes.wutzke\Downloads\Godot_v4.7-stable_win64.exe\Godot_v4.7-stable_win64.exe'
 
-& $GODOT --path D:\game\Populous-TheEnd --editor            # Editor öffnen
-& $GODOT --path D:\game\Populous-TheEnd                     # Spiel starten (Hauptszene)
-& $GODOT --path D:\game\Populous-TheEnd --headless --import # Assets importieren (headless)
-& $GODOT --path D:\game\Populous-TheEnd --headless --check-only --script <pfad>.gd
-                                                            # Syntax-Check eines Skripts
-& $GODOT --path D:\game\Populous-TheEnd --headless --quit   # Projekt headless laden & beenden
-                                                            # (Lade-/Parse-Fehler im Output)
+& $GODOT --path D:\game\Populous-TheEnd --editor                      # Editor
+& $GODOT --path D:\game\Populous-TheEnd                               # Spiel starten
+& $GODOT --path D:\game\Populous-TheEnd --headless --import           # Assets/Klassen-Cache importieren
+& $GODOT --path D:\game\Populous-TheEnd --headless --quit             # Ladecheck (maßgeblich)
+& $GODOT --path D:\game\Populous-TheEnd --headless --check-only --script <pfad>.gd   # Syntax einer Datei
+& $GODOT --path D:\game\Populous-TheEnd --headless -s res://tests/run_tests.gd       # Testsuite, Exit 0 = grün
 ```
 
-- **Verifikation ohne MCP:** Nach Skript-Änderungen `--check-only` bzw. headless-Start
-  nutzen; Fehler erscheinen auf stdout/stderr. Funktionaler Test über Editor/Spielstart.
+- **Direktstart-Argumente** nach `--`: `skirmish=3`, `survival`, `survival_endless`,
+  `survival_large`, `survival_golems`, `personalities=aggressive,economic,defensive`;
+  Spielstand-Rundlauf `-- skirmish=3 save-roundtrip=240 roundtrip-run=120` (Exit 0 = identisch,
+  Details `docs/game_spec.md` §11).
+- **Diagnose-/Messskripte** liegen als `tests/diag_*.gd` und `tests/benchmark_*.gd` neben den
+  Tests. Optik-Diagnosen (`diag_*_look.gd`, `diag_golem_sit.gd`, `diag_construction_look.gd`)
+  **ohne** `--headless` laufen lassen. Golemwerte: `tests/diag_golem_attack_table.gd`,
+  `diag_golem_values.gd`, `diag_demon_golem_values.gd`; volle KI-Partie: `tests/diag_ai_match.gd`.
 
-## 3. Grafik & Rendering
+## 4. Architektur-Stolpersteine
 
-- **Terrain:** 3D-Terrain. **Wichtig für die Architektur:** Das Terrain muss zur Laufzeit
-  verformbar sein (Zauber *Landbridge* hebt Land an; optional später weitere Verformung).
-  Deshalb kein statisches Mesh, sondern ein **Heightmap-basiertes Mesh**, dessen Höhenwerte
-  zur Laufzeit geändert und neu vernetzt werden können (inkl. Aktualisierung von Kollision
-  und Navigation).
-- **Die Welt ist eine Scheibe im Weltall (Phase 10j).** Begehbar ist nur der in das
-  quadratische Höhenraster **einbeschriebene Kreis**; außerhalb ist der **Void** —
-  kein Boden, keine Zelle, kein Mesh. Einziger Hebel ist die Maske in
-  `TerrainData.is_walkable()`/`is_grass()`: weil `NavGrid.update_region()` der
-  **einzige** Solidity-Writer ist, ziehen A-Stern, PathWorker, Fahrzeuggitter,
-  Insel-Labels, Baum-/Einheiten-Spawns und `can_place_at` automatisch mit. Ein
-  Terrain-Zauber kann die Scheibe damit **nicht vergrößern**. **Bauplätze** brauchen
-  zusätzlich, dass Grundriss **und ein Ring von einer Zelle darum** auf der Scheibe
-  liegen (`TribeCommands.fits_on_disc`, `PLACE_RIM_MARGIN`, Bugfix 2026-11-16 — vorher
-  ragte eine Baustelle über den runden Rand, hing halb im Leeren und die Bauarbeiter
-  fielen hinunter). `has_ground(x, z)`
-  antwortet auf „ist hier Boden?" — `get_height()` clampt seine Eingaben weiterhin
-  und liefert draußen die Randhöhe, ist also KEINE Gültigkeitsprüfung.
-  Rand: Die Silhouette ist **rund**, weil `vertex_mesh_xz()` die Mesh-Randvertices
-  radial auf den Kreis zieht (Begehbarkeit bleibt zellbasiert). Darunter kurze
-  Felskante und ein **umgedrehter Kegel mit abgerundeter Spitze** (`TerrainRim`);
-  Wasserfall nur dort, wo der Rand unter der Wasserlinie liegt (heute nur die Insel) —
-  er stürzt **senkrecht** und folgt dem Kegel bewusst nicht. Hintergrund ist ein
-  **Sternenhimmel** (`shaders/starfield.gdshader`); das Ambient-Licht bleibt
-  zwingend `AMBIENT_SOURCE_COLOR`, sonst wird die Karte unlesbar dunkel.
-- **Gebäude:** 3D-Modelle (platzierbar auf dem Terrain, an Geländehöhe ausgerichtet).
-- **Einheiten:** **2D-Sprites mit Billboarding** – `Sprite3D`/`AnimatedSprite3D` mit
-  `billboard = BILLBOARD_ENABLED`, immer zur Kamera gedreht.
-  Benötigte Animationen pro Einheit: **Idle, Walk, Attack, Cast** (Cast nur Schamanin/Prediger).
-  **Idle läuft NICHT in Dauerschleife:** eine herumstehende Einheit hält ihre
-  **Ruhepose** (`stand`, eine Spalte je Blickrichtung) und spielt die Idle-Animation
-  im Schnitt alle 8 s **einmal** daraus heraus — gestreut über die Einheiten
-  (`Balance.UNIT_IDLE_ANIM_INTERVAL`/`_JITTER`, `UnitRenderer.idle_frame`), weil
-  hunderte dauernd wippende Figuren das Spielbild unruhig machten. Der Zeitpunkt ist
-  **gehasht statt gewürfelt** (kein `randf()`, damit der geseedete Test-RNG-Strom
-  unberührt bleibt) und deshalb zustandslos. Fehlt `stand.png`, ruht die Einheit auf
-  **Frame 1 ihres eigenen `idle.png`** — die einzige Animation, deren Fehlen nicht
-  auf den Platzhalter zurückfällt.
-  **Liegende Posen (`dead`, `airborne`) werden aufrecht in die hochkante
-  Sprite-Zelle gezeichnet und vom Renderer um 90° auf dem Bildschirm gerollt**
-  (`PlaceholderSprites.FLAT_ANIMS`, `UnitRenderer.LIE_ROLL`): so wird die
-  **lange** Zellachse zur Körperlänge und die Leiche ist so lang wie die Figur
-  hoch — liegend gezeichnet wäre sie nur 0,96 statt 1,44 m. Der Roll ist **eine
-  feste Richtung** (Kopf nach rechts); welche Körperseite man sieht, trägt die
-  **Zeichnung**. Beide liegenden Posen sind **blickrichtungslos**
-  (`PlaceholderSprites.VIEWLESS_POSES`) — ein Körper am Boden oder in der Luft
-  hat keine Vorderseite, um die die Kamera laufen könnte. Die acht Slots ihrer
-  Atlas-Zeile tragen deshalb **Varianten** statt Ansichten, gespiegelt wird
-  nichts, und ein geliefertes Sheet hat **eine Zeile je Variante**:
-  - **`dead`** hat zwei Varianten — `dead_back.png` (liegt auf dem **Rücken**,
-    also von der Vorderseite gezeichnet, Gesicht sichtbar) und `dead_front.png`
-    (liegt auf dem **Bauch**, also ihr Rücken gezeichnet). Der Dateiname meint
-    die **Lage**, nicht die sichtbare Seite. Welche eine Einheit bekommt, wird
-    einmal je Einheit gewürfelt: **40 %** Bauchlage
-    (`Balance.LIE_FACE_DOWN_CHANCE`). Beide Dateien oder keine.
-  - **`airborne`** fällt immer bauchwärts und hat deshalb nur **eine** Variante
-    (Platzhalter: die `back`-Ansicht, also der Rücken zum Betrachter).
-  `roll` (Purzeln am Boden) und `drown` bleiben aufrecht und behalten ihre acht
-  Ansichten.
+Kurzfassung — Details und Begründungen in `docs/game_spec.md` und `plans/PROGRESS.md`.
 
-- **Wirbelsturm-Optik (2026-11-15):** der Trichter ist reine Shader-Arbeit
-  (`TornadoVisual`, `shaders/tornado_funnel.gdshader`, `tornado_specks.gdshader`) —
-  vier Draw Calls je Tornado, kein Tick im Stand, keine Partikel, kein Bildschirm-
-  oder Tiefenpuffer-Zugriff. **Hochgewirbelte Einheiten müssen erkennbar bleiben
-  (Nutzervorgabe):** der dichte Kern bleibt innerhalb der Reiterbahn
-  (`0,8 * radius_at_height`), und vor einem Reiter liegt höchstens die dünne
-  kameranahe Schleierwand. Beide Regeln stehen als Konstanten in `TornadoVisual`;
-  beim Nachstellen der Optik `tests/diag_tornado_look.gd` laufen lassen (rendert
-  Standbilder mit Sprites auf der Reiterbahn, **ohne** `--headless`).
+- **Scheibenwelt:** `NavGrid.update_region()` ist der **einzige** Solidity-Writer; die
+  Scheibenmaske sitzt in `TerrainData.is_walkable()`/`is_grass()`. `get_height()` clampt und
+  liefert draußen die Randhöhe — „gibt es hier Boden?" fragt `has_ground(x, z)`.
+- **Licht:** Ambient bleibt `AMBIENT_SOURCE_COLOR`, sonst wird die Karte unlesbar dunkel.
+- **Determinismus:** der Testrunner setzt je Datei `seed(TestBase.TEST_SEED)`. Optik- und
+  Renderpfade würfeln nicht mit `randf()` (z. B. Idle-Zeitpunkt gehasht), damit der RNG-Strom
+  der Tests unberührt bleibt.
+- **Bevölkerung:** einziger Schalter ist `Unit.counts_population` (Fahrzeuge und Golems
+  `false`); der Hardcap `Balance.TRIBE_MAX_UNITS` (1000) zählt trotzdem alle Einheiten.
+- **Buffs:** Auren haben keinen Timer (`set_aura_buffs`, Replace-Semantik je Tick); befristete
+  Buffs zählen im eigenen Tick herunter. Einheiten mit Buff-Arbeit verweigern den SoA-Hold.
+- **SoA/Kampf-Kernels:** gehaltene Einheiten überspringen ihren Objekt-Tick; die Kernels
+  schreiben `position` direkt — `_snap_to_ground()` ist kein Backstop.
+- **Zauber:** die Ladung ist mit dem Wind-up verbraucht; verzögerte Effekte zündet
+  `Spell.DelayedEffect`. Kein Zauber unter 9 m Reichweite.
+- **Golems:** Stufenschalter über `tramples()` / `is_giant()` / `has_lifetime()` /
+  `is_full_size()`, Statur über `model_file()` / `model_scale()` / `body_half_width()`;
+  Dämonen- und Genesisgolem erben von `Golem`. Angriffswerte in
+  `Balance.GOLEM_STAND_ATTACKS` / `GOLEM_SIT_ATTACKS`.
 
-- **Katapult-Einschlag (Nutzervorgabe 2026-11-23):** Schockwelle **20 Schaden in 3 m** (`SIEGE_SHOT_SHOCK_*`, vorher
-  15 in 2 m; der Luftschuss 6 m). Die Lavapfütze (0,8 m) zeigt seitdem genau ihren Zündradius: die Abdeckung der
-  `LavaSurge`-Decke rechnet der Shader je Bildpunkt aus den echten Sektorfronten (`radial_cover`, `fronts`,
-  `LavaSurge._update_material`) statt aus den Ecken des 1-m-Rasters, das eine 0,8-m-Pfütze auf 1,2–1,9 m verschmierte;
-  der Rand liegt mit halber Deckkraft auf der Front (`EDGE_HALF_ALPHA_COVER`, vorher 0,28 m außerhalb), bei kleinen
-  Decken schmaler (`EDGE_SMALL_SHARE`). Gilt für jede `LavaSurge` (auch Vulkan), nicht für `LavaFlow`.
-- **Lava-Optik (2026-11-15):** jede Lava (Decke `LavaSurge`, Strom `LavaFlow`) zeichnet mit
-  `shaders/lava.gdshader` (`LavaCommon.make_material`): träge wälzende Schmelze, Krustenplatten,
-  glühende Adern, ausgefranster Rand. Die Altersfarbe aus `LavaCommon.color_for` bleibt die
-  Grundfarbe (hell = frisch und tödlich); der Shader bekommt je Vertex `UV.x` = Hitze und
-  `UV.y` = Deckung. **Die Decke liegt auf dem GITTER DES GELÄNDES** (`LavaSurge._rebuild_mesh`:
-  dieselben Vertices und dieselbe Dreiecksteilung wie `Terrain`, um `SURFACE_LIFT` 8 cm
-  angehoben) — vorher schnitt ein polares Ringnetz Sehnen durch das gewölbte Gelände und der
-  Fels stach durch (zweimal gemeldet). Der ausgefranste Rand ist keine Geometrie mehr.
-- **Wasserfall (2026-11-15):** `shaders/waterfall.gdshader` ist **unshaded** (er hing als
-  beleuchtete Fläche im Void und war fast schwarz) und rechnet den Fallanteil aus
-  `height_tiles` — vorher las die Ausblendung `UV.y` als 0..1, obwohl es in Kacheln läuft, und
-  der 34-m-Fall war schon 8 m unter der Kante unsichtbar. Der Vorhang hängt weiter senkrecht
-  (Netz, Tests); nur an der Kante schießt das Wasser im Shader in einem kurzen Bogen hinaus
-  (`arc_out` 1,4 m), dafür hat das Netz `TerrainRim.WATERFALL_ROWS`. **Fließrichtung:** `UV.y` wächst nach unten, ein fallendes Muster braucht also `y - t` — mit `y + t` kletterten die Streifen den Vorhang hinauf (Bugmeldung 2026-11-15, behoben). Beides ansehen mit
-  `tests/diag_lava_waterfall_look.gd` (ohne `--headless`).
-
-## 4. Einheiten & Steuerung
-
-| Einheit | Rolle |
-|---|---|
-| **Schamanin** | Wichtigste Einheit, einzige Zauberwirkerin. **HP = 4 × Brave**, **Nahkampfschaden = 2 × Brave**. Stirbt sie, **respawnt** sie nach einer Wartezeit am **Reinkarnationsplatz** (Reincarnation Site); der Stamm des Tötenden bekommt einmalig **10 % der minütlichen Manaproduktion ihres Stammes** auf seine aktiven Aufladeraten verteilt. Pro Stamm genau eine. |
-| **Brave (Gefolgsmann)** | Basis-Einheit. Sammelt **passiv Holz** und baut Gebäude aus. Wird von Hütten gespawnt. |
-| **Techniker** | Ausbildung in der **Ausbildungshalle** (8 s, bis 2026-11-21 10 s). Werte wie ein Brave, aber **65 LP** (2026-11-17, Brave 60), Nahkampf **50 % Tritt / 50 % Schlag** (kein Schubser). Zivil **baut und repariert** er wie ein Brave, **fällt aber nie einen Baum** und **bemannt keine Hütten** — er verbaut nur Holz, das schon in Reichweite liegt (Stapel/Holzstation). Sein Wert liegt an Bord: **jedes Fahrzeug mit mindestens einem Techniker fährt 33 % schneller** (einmalig, stapelt nicht — außer auf der Feuerramme: dort seit 2026-11-21 +5 % je weiterem Techniker, 4er-Crew +48 %). **Katapult:** +20 % Feuerrate vom ersten Techniker, **+15 % je weiterem, additiv** (6er-Crew = +95 %; bis 2026-11-21 +33 % / +10 %), und der erste bringt **+1 m Reichweite** (`TECHNICIAN_SIEGE_RANGE_BONUS`, auch im Reichweitenring). **Feuerramme:** vom ersten **kein** Feuerratenbonus — stattdessen sind **die Techniker an Bord** (nur sie) feuer-, panik- und bekehrungsresistent; jeder weitere gibt +12 % (4er-Crew = +36 %; bis 2026-11-21 +10 %). **Luftschiff:** repariert die Hülle wie die Feuerramme ihre Feuer-Leben (1 Trefferpunkt je 30 s, bei `AIRSHIP_HULL_HITS = 2` also genau ein zurückgewinnbarer Treffer, das Hüllenfeuer geht dabei aus), und **jeder Techniker nach dem ersten** gibt **allen Insassen** einen **Stärke**-Stack (×1,8 je Stapel seit 2026-11-21, vorher ×1,5). Boni zählen nur für Techniker, die wirklich am Posten sind (dieselben Bedingungen wie `active_crew_count`) — ein bekehrter, panischer oder zu Fuß kämpfender Techniker zählt nicht. **Ein BRENNENDER Techniker auf der Feuerramme schon** (2026-09-10): die Ramme fährt durch ihren eigenen Flammenkegel und zündet dabei ihre Besatzung an, und mit der Feuerresistenz ist das folgenlos (5 statt 15 HP/s, keine Panik) — sie bedient und feuert weiter, statt die Ramme neutral werden zu lassen. Die Ausnahme hängt am **Buff**, nicht an der Einheitenart: ein brennender Brave auf derselben Ramme und ein brennender Techniker auf dem Katapult (dort gibt es die Aura nicht) fallen wie bisher aus. |
-| **Krieger** | Nahkampf-Einheit. Ausbildung in der **Kaserne** (Krieger-Trainingslager). Nahkampf-Multiplikator **2,5 x Brave** (2026-09-07, vorher 3,0), dafuer haeufiger der harte Tritt: **65 % Schlag / 35 % Tritt**, er **schubst nicht mehr**. |
-| **Feuerkrieger** | Fernkampf-Einheit (Feuerbälle). Ausbildung im **Feuertempel** (Feuerkrieger-Trainingslager). **Zielwahl: Reichweite schlägt Priorität** (2026-09-06, `Firewarrior._retarget_by_reach`/`_scan_for_enemy`): ein Priester **innerhalb** der Feuerreichweite (9 m, seit 2026-09-06; vorher 8) geht immer vor; steht das Ziel außer Reichweite, wird geschossen, wer schon in Reichweite steht, statt zu verfolgen; erst wenn niemand schießbar ist, wird ein Priester bis zum Aggro-Radius (13 m) gejagt. Vorher zog ein Priester irgendwo im Aggro-Radius die Feuerkrieger an den Gegnern vor ihrer Nase vorbei. Der Feuerball macht **Flächenschaden** (**30 %** des Hauptschadens im Umkreis von **1,3 m**, **nur Feinde**, kein Rückstoß auf Umstehende) — ohne ihn teilten Feuerkrieger viel Schaden aus und töteten fast nichts. Der Radius ist an der Einheitengeometrie ausgerichtet: 1,3 m fasst **ein 6er-Pack** (max. 1,10 m breit) bzw. eine Nahkampfgruppe (0,9-m-Ring) und lässt die Nachbargruppe (2,2 m) draußen. Gemessen **flach in XZ**, der Bereich ist also ein senkrechter Zylinder. **Die Wirkung skaliert mit der Dichte:** im 200er-Klumpen nimmt fast jeder Ball ~3 Umstehende mit, bei 20 gegen 20 meist keinen — Feuerkrieger sind damit bewusst eine **Masseneinheit**. **Der Ball gleitet ueber den Boden** (2026-09-07, `Fireball._follow_ground_or_block`): der Boden ist eine **Untergrenze**, keine Wand — der Ball wird auf 0,8 m ueber Grund angehoben und nimmt Kuppen, Rampenkanten und Heightmap-Wellen mit, wie die Flamme der Feuerramme. Vorher flog er auf einer geraden 3D-Linie mit knapp einem Meter Bodenfreiheit und **verpuffte still** an jeder Erhebung dazwischen. Nach **unten** wird er nie gedrueckt: Schuesse vom Wachturm/Luftschiffdeck und die Jagd auf Luftziele behalten ihre Hoehe. Eine echte **Steilwand blockt weiter** — Grenze ist `TerrainData.MAX_SLOPE` (1,5 m je Meter), also genau die Begehbarkeitsgrenze: *der Ball kommt ueber alles, was eine Einheit hochlaufen koennte.* Im **Nahkampf** schubst (40 %) und tritt (60 %) er nur noch — den Faustschlag hat er nicht mehr. |
-| **Prediger** | **Konvertiert** feindliche Einheiten zum eigenen Stamm. Ausbildung im **Tempel**. Im Nahkampf **schubst** er (60 %) statt zu verletzen und **tritt gar nicht** (2026-09-07); 40 % bleiben der Faustschlag. Mehrere Prediger verteilen sich auf verschiedene Ziele; **Einheiten in Bekehrung sind kein gültiges Ziel** für Nah-/Fernkampf (Katapult ausgenommen). Eine **kämpfende feindliche Schamanin** im Umkreis von 6 m **unterbricht die Predigt** — laufende Bekehrungen brechen ab, neue beginnen nicht, und das gilt für alle Prediger in ihrem Radius. Bloßes Herumstehen stört nicht. **Gegnerische Prediger singen hörbar anders** als die eigenen (`preach_enemy` statt `preach`, Perspektive Spieler) — eine fremde Predigt soll man erkennen. **Luftschiffinsassen sind kein Bekehrungsziel** (am Deck unerreichbar) und werden gar nicht erst gewählt — weder vom Prediger am Boden noch von einem im Wachturm oder auf einem Deck, und ein Rechtsklick darauf wird abgewiesen. **Im Angriffsmove bekehrt der Prediger, was er trifft, und marschiert danach weiter** zum Zielpunkt wie jede andere Einheit (`Preacher._resume_route_or_idle`, 2026-09-06 — vorher endete jede Predigt in IDLE und die Route war vergessen); die KI schont Prediger mitten in der Bekehrung bei ihrem Wellen-Refresh (`_marching_only` überspringt `State.CAST`). |
-| **Belagerungswaffe (Katapult)** | Fernkampf-Fahrzeug mit Crew, gebaut in der **Werkstatt** (Phase 7f). **Zielsuche wie bei den Fußtruppen** (2026-09-08): Katapult, Feuerramme und Luftschiff scannen über `UnitManager.get_enemy_candidates` — dort verbrauchen eigene Einheiten und Leichen keine Kandidatenplätze. Vorher fraß die eigene Welle das Budget der gekappten Abfrage auf, und ein Fahrzeug im Angriffsmove fuhr mitten durch erreichbare Feinde hindurch. Feindliche **Fahrzeuge** kommen aus einem zweiten Durchgang (`get_enemy_vehicles_in_radius`), weil sie nicht anvisierbar sind und der Zellenvorfilter sie sonst wegmaskiert. |
-| **Golem** | **Beschworene Riesin** (Zauber 13, 2026-09-06), neben den Fahrzeugen die einzige Einheit mit **3D-Modell**: seit 2026-11-15 eine **schlanke Figur, mit der Statur einer wachturmhohen Figur (`GOLEM_BUILD_HEIGHT` 5,25 m: Körperbox 1,55 m breit × 1,22 m tief), aber 10 % niedriger (`GOLEM_HEIGHT` 4,73 m — sie wirkte zu schlank)** (vorher ein 4 m hoher, 4 × 3 m breiter Klotz), `models/units/golem.glb` optional mit Skelettanimation (`idle`/`walk`/`slam`/`kick`/`kick_l`/`swat`/`swipe`/`drum`/`death`, dazu für die gebückte Haltung `crouch_idle`/`crouch_down`/`crouch_up`/`slam_low`/`drum_low` fürs Wachsen `grow`, für den Sprungangriff `stomp` und seit 2026-11-17 fürs Sitzen `sit_down`/`sit_idle`/`sit_up` — dritte Haltung `Golem.STANCE_SIT`, nur über die gebückte erreichbar, **noch ohne Auslöser** (`Golem.sit_down()` ruft bisher niemand; jeder Befehl und jedes Ziel holen sie wieder hoch); in der gebückten Haltung stehen die Knie seitdem außen neben dem Oberkörper; `idle` ist seit 2026-11-15 das auf 20,5 s gekürzte **Idle 1** der Figur: Gewicht wandert von Bein zu Bein, das entlastete hebt die Ferse, der Kopf legt sich zur Seite, die Hände spreizen sich ab), sonst prozeduraler Platzhalter gleicher Größe. Das Modell ist auf 4 m gebaut; das Spiel skaliert Breite/Tiefe mit `GOLEM_BUILD_HEIGHT` und die Höhe mit `GOLEM_HEIGHT`. **Stammesfarbe trägt eine Raute auf der Brust** (Netz `Flag`; seit 2026-11-17 trägt die Figur einen weißen Gymnastikanzug, vorher Schuluniform mit Krawattenschleife); die Schuhe bleiben weiß, mit grau abgesetzten Kreuzbändern. Beim Beschwören **steigt sie in 0,9 s aus dem Boden** (nur Optik). **800 LP**, 3,5 m/s, lebt **180 s + 6 s je Kill**, dann zerfällt er (400/+3 nach dem ersten Spieltest verdoppelt). Jeder Kill **heilt ihn zusätzlich um 15 LP** (`Balance.GOLEM_HP_PER_KILL`, seit 2026-11-18, vorher 10) und **hebt seine Lebensobergrenze um 5** (`GOLEM_MAX_HP_PER_KILL`, 2026-11-15) — **höchstens bis 1000** (`GOLEM_MAX_HP_CAP`, nach 40 Kills). **Auch ein vom Golem zerstörtes Gebäude zählt als ein Kill.** Die Obergrenze **gilt**: Kill-Heilung und Dauerheilung enden an ihr — sie wächst nur über Kills (sonst heilte er sich passiv unendlich hoch). **Stufen (Nutzervorgabe 2026-11-15):** er beginnt auf **Stufe 0** und steigt nach **5, 6, 7, 7, 8 und 9 Kills** je eine Stufe auf (`Balance.GOLEM_LEVEL_KILLS`, 2026-11-15 — vorher 6 je Stufe; aufsummiert 5, 11, 18, 25, 33, 42), bis **Stufe 6** (`Golem.level`, `level_for_kills`); **Stufe 7** braucht 20 weitere (62, s. u.; bis 2026-11-17 45); Kills durch Angriffe und durch Trampeln zählen. **Je Stufe:** +20 s Lebenszeit (einmalig), **+3 LP/s Dauerheilung** auf die **Grundheilung von 6 LP/s**, die jeder Golem schon auf Stufe 0 hat (`GOLEM_BASE_REGEN`, Nutzervorgabe 2026-11-18, alle drei Golems; Stufe 1: 9/s, Stufe 6: 24/s — auch im Kampf, bis zur Lebensobergrenze; die Erholung gewöhnlicher Einheiten, 5 LP/s nach 8 s ohne Kampf, gilt für Golems seitdem nicht mehr, `Golem._tick_regen`), **+5 Schaden** auf Handschlag und Tritt, und der **Körper wird 20 % größer als auf der Stufe davor** (aufgezinst, Nutzervorgabe: 1,2 hoch Stufe — Stufe 6 ist das 2,99-Fache, 14,1 m; das Modell wächst sichtbar). **Beim Wachsen streckt er sich** (`_tick_stretch`, 2026-11-16): bei jedem Stufenaufstieg und jedem Wachstumsschritt nach Stufe 7 reckt er sich einmal (Clip `grow`, Sound `golem_grow`) — **1 s bei Startgröße, mit der Größe leicht exponentiell länger bis 4 s bei 120 m** (`grow_time()`, `GOLEM_GROW_TIME`, `GOLEM_GROW_TIME_MAX`, Nutzervorgabe 2026-11-18: 30 m 1,36 s, 80 m 2,47 s, 100 m 3,14 s; für alle Golems gleich, im Stehen und im Sitzen), in denen er weder angreift noch läuft. Eine laufende Angriffsanimation wird vorher zu Ende gespielt, und solange das Strecken aussteht, beginnt er keinen neuen Angriff; danach **steht** er (aus der gebückten Haltung richtet er sich dabei auf) und darf sofort weitermachen, auch sich sofort wieder bücken. **Ab 30 m wachsen Wirkflächen und Reichweiten genau mit dem Körper** (Nutzervorgabe 2026-11-18, alle drei Golems, `Golem.body_scaled`, `GOLEM_BODY_*`: die Anteile des normalen Golems bei 31,3 m an der Körperbreite — 80 m: Reichweite 40 statt 34,5 m, Handschlag-Radius 18 statt 12 m, Schneise 10,5 statt 5,2 m breit; der Dämonengolem ist 25 % breiter, seine Flächen auch). Darunter gilt: **Die Wirkflächen wachsen langsamer als der Körper: 10 % je Stufe** (`reach_factor()`, 1,1 hoch Stufe, skaliert den Radius des Handschlags und die Breite der Schneise — Stufe 6: 1,77-fach, also Kreis 4,6 m, Schneise 3,2 m breit). **Die Reichweite wächst dagegen mit den Gliedern** (`limb_factor()` = Größenfaktor hoch 0,83, 2026-11-16 — vorher wuchs auch sie nur 10 % je Stufe und der große Golem musste fast auf sein Ziel treten): der Exponent ist so gewählt, dass bei 100 m **60 %** des rein körperproportionalen Werts herauskommen (`GOLEM_LIMB_SHARE_AT_MAX`; der Anker `GOLEM_LIMB_ANCHOR_HEIGHT` bleibt bei 100 m, obwohl der Golem seit 2026-11-17 bei 80 m endet — so bleiben Stufe 1–6 unverändert). Der **Zuwachs** daraus fällt über alle Stufen noch einmal **10 % stärker** aus (`GOLEM_LIMB_GROWTH_BONUS`, 2026-11-16: Gliederfaktor = 1 + (Größe^0,83 − 1) × 1,1). Am Gliederfaktor hängen die **Reichweite** (Stufe 6: 7,9 m, Stufe 7: 9,25 m, 80 m: 34,5 m), die **Länge der Tritt-Schneise** (gedämpft: `kick_limb_factor()`, beim Anker 100 m 90 % des Gliederfaktors, `GOLEM_KICK_LENGTH_SHARE_AT_MAX`, 2026-11-16 — Stufe 6: 10,5 m vor und 7,3 m zurück, Stufe 7: 12,2 / 8,5 m, 80 m: 44,1 / 30,8 m) und der **Abstand des Handschlag-Aufschlagpunkts** (Stufe 6: 3,2 m vor ihr), das **Tempo mit der Wurzel der Größe** (3,5 → 6,05 m/s auf Stufe 6 — die Schritte werden länger, die Schrittfolge etwas ruhiger). **Jede Angriffsanimation füllt genau ihre Abklingzeit** (`attack_speed()` = Cliplänge / Abklingzeit, Nutzervorgabe 2026-11-19 — vorher Abspieltempo 1/Wurzel der Größe, höchstens bis zur Abklingzeit): kein Herumstehen im Kampf, und der Aufschlag — mit ihm der Schaden — fällt beim selben Anteil der Abklingzeit wie im Clip (`ATTACK_CLIP`, Modelldaten; frischer Golem: Handschlag 0,49 s, Tritt und Luftschlag 0,75 s, Trommeln 0,37 s, Sprung 0,6 s). Gilt ebenso für die Sitzangriffe (`GolemSitAnim.SIT_CLIP_LENGTH` / `SIT_CLIP_IMPACT`) und den Kopfstoß im Krebsstand. **Die Abklingzeit ist damit der einzige Zeitwert fürs Balancing.** **Der Angriffstakt wächst mit** (`strike_cooldown()`, 2026-11-15 — ersetzt „der Takt bleibt 1,8 s“): linear in der Körperhöhe von 1,8 s bei Startgröße bis **3 s bei 80 m** (`GOLEM_STRIKE_COOLDOWN_MAX`, Nutzervorgabe 2026-11-17 — vorher 4 s bei 100 m, bei 80 m also 3,54 s; Stufe 7: 1,99 s); die Animationen strecken sich mit und füllen ab den mittleren Stufen die ganze Abklingzeit, ohne Idle dazwischen. **Drehrate** (`turn_rate()`, `_slew_heading`): der Körper folgt der Blickrichtung nicht mehr augenblicklich, sondern mit **70 % der Feuerrammen-Drehrate bei 80 m** (1,4 rad/s = 80°/s; 2026-11-16 um 10 % langsamer auf 63,6 %, 2026-11-19 wieder 10 % schneller), **darunter und darüber mit der Wurzel der Größe** (Nutzervorgabe 2026-11-19, `Golem.standing_turn_rate`, unter 4,73 m wie dort: frisch 330°/s, Stufe 7 175°/s, 31,3 m 128°/s, 50 m 101°/s; vorher linear von 8 rad/s = 458°/s bei Startgröße, bei 31,3 m noch 322°/s; einen Drehclip im Stand gibt es nicht); angegriffen wird erst, wenn er bis auf 25° zum Ziel gedreht ist (`is_turned_to_facing`) — **außer mit dem Sprung**, der kein Anvisieren braucht (Nutzervorgabe 2026-11-16, `_stomp_while_turning`), **und dem Tritt, wenn die Schneise eines Beins das Ziel in der echten Körperrichtung schon erreicht** — vorn oder in der hinteren Schneise (Nutzervorgabe 2026-11-19, `_kick_while_turning`): der Tritt jetzt (Schaden je Abklingzeit, ohne Drehung) wird gegen den besten Plan nach der Drehung gerechnet; ist er mindestens so gut, tritt sie sofort mit diesem Bein zu und hält die Blickrichtung, bis er landet (`_kick_holds_heading`), sonst dreht sie sich wie bisher; nur im Stand: die Wahl rechnet jedem gerichteten Angriff die noch nötige Drehzeit (`turn_time_needed()`) wie einen Haltungswechsel an (verteilt auf 3 Angriffe), dem Sprung nicht — seinen Folgeangriffen nur den Teil der Drehung, der über den Sprung hinausgeht; ist der Sprung so der beste Plan, springt sie, während sie sich noch dreht, Angriffe landen in der echten Körperrichtung (`heading()`), und solange er sich dreht, läuft er langsamer (mindestens 20 % seines Tempos). **Ab Stufe 1** ignoriert er die **Kollision mit Einheiten** (`UnitManager.FLAG_NO_COLLISION`: er nimmt an der Abstandsregelung nicht mehr teil und schiebt niemanden weg; **Golems untereinander halten dagegen immer Abstand** — `_tick_golem_separation`, 2026-11-16: zwei Golems, egal welcher Stufe und welchen Stamms, können nicht ineinander stehen, sie halten 90 % der Summe ihrer Körperradien Abstand (`GOLEM_BODY_GAP` 0,9, seit 2026-11-18; vorher 100 %; reicht der kleinere höchstens bis zu den Knien des größeren — 28 % seiner Höhe —, zählt von diesem nur der Beinbereich, 60 % seines Körperradius: `Golem.golem_pair_need`, `GOLEM_KNEE_HEIGHT_SHARE`, `GOLEM_LEG_RADIUS_SHARE`, Schätzwerte) und schieben sich sonst auseinander, der kleinere weicht stärker aus; **Bewegungsfreiheit** (Nutzervorgabe 2026-11-17): ist der Zielort eines Marschs von anderen Golems belegt, gilt sie als angekommen, sobald sie bis auf 2 eigene Körperradien an die Berührungsstelle heran ist (`blocked_goal_reached`, `GOLEM_BLOCKED_ARRIVE_BODIES`) — sie schiebt die Golems dort nicht weg; und ein **untätiger, stehender Golem tritt einem laufenden Golem oder Bodenfahrzeug quer zu dessen Laufrichtung aus dem Weg** (`_tick_golem_yield`, ab 3 Körperradien des Läufers Vorlauf, mit 60 % seines Tempos), außer der Läufer will genau an seine Stelle; Fahrzeuge am Zielort zählen dabei wie Golems — dieselben Regeln gelten auch für Fahrzeuge, s. „Bewegungsfreiheit großer Körper“ unter der Einheitentabelle) und **trampelt**: jeder Feind unter seinem Körper (Radius 0,78 m × Größe) nimmt **Trampelschaden nach Größe** (`trample_damage()`, 2026-11-15: Körperhöhe in Metern / (80/30) — seit 2026-11-23 30 bei 80 m, davor / 3,2 = 25, vorher / 5 —, gerundet, mindestens 1 — Stufe 1: 2, Stufe 6: 5, Stufe 7: 6, 31,3 m: 12, bei 80 m: 30; kein Stufenbonus; **ein Golem, der mindestens ein Viertel so groß ist wie der Trampelnde, nimmt davon keinen Schaden** (`tramples_off`, `GOLEM_TRAMPLE_IMMUNE_SHARE`, Nutzervorgabe 2026-11-23); **alle drei Golems trampeln ab ihrer ersten Stufe**, Gebäude und Fahrzeuge trampeln nur die Riesen (`tramples_structures`: Golem ab Stufe 7, Dämon ab 30 m, Genesis ab 30 m, also Stufe 8)), solange er **läuft** (schneller als 0,5 m/s) — im Stehen nie, eigene Einheiten nie, dasselbe Opfer höchstens einmal je Sekunde. **Die Endboni gibt es ab Stufe 6 (`GOLEM_FINAL_BONUS_LEVEL`): die Lebenszeit läuft nicht mehr ab, und er jagt Luftschiffe:** steht ein bemanntes feindliches Luftschiff in seiner Reichweite (flach gemessen, dieselbe wie am Boden — auf Stufe 6 also 5,3 m), holt er mit einem eigenen Schlag nach oben aus (`Golem.ATTACK_SWAT`, Clip `swat`, Aufschlag nach 0,5 s; im selben 1,8-s-Takt, auch im Gehen und Stehen, und vor den Feinden am Boden). Jeder Treffer ist **ein Hüllentreffer wie beim Katapult** (`Airship.register_hull_hit`) — **zwei zerstören das Schiff**. Eigene und neutrale (unbemannte) Schiffe schlägt er nie. **Die Animation richtet sich nach der Höhe des Schiffs am Körper** (`_clip_for`, 2026-11-15 — Luftschiffe fliegen auf 10 m, ein Schlag nach oben passt beim 14-m-Golem nicht mehr): über 80 % der Körperhöhe der Schlag nach oben (`swat`), zwischen 40 und 80 % ein waagerechter Schwinger (`swipe`), darunter ein Tritt; Wirkung, Reichweite und Ausholzeit sind dieselben. **Befohlener Luftschiffangriff** (Nutzermeldung 2026-11-19, `Golem.order_attack_airship`): ein Rechtsklick auf ein feindliches Luftschiff oder einen seiner Deck-Passagiere schickt Golems gegen das Schiff selbst (`TribeCommands.order_attack`; vorher bekamen sie wie Fernkämpfer einen Passagier als Ziel, den der Krebsgang für eine Einheit am Boden hielt). Stehend (sobald sie Luftschiffe schlagen kann) läuft sie ohne Radiusgrenze und ohne sich unterwegs zu wehren darunter und schlägt es (`_ordered_ship`, geht im Luftschlag vor); sitzend mit „Stationär“ aus wird es ihr befohlenes Krebsgang-Ziel (aufstehen, rückwärts heranrobben, Kopfstoß; kein Hinsetzen für andere Feinde, kein Aufgeben). Jeder andere Befehl beendet ihn. **Er verfolgt Luftschiffe** (`_tick_air_chase`): steht er untätig, läuft er einem bemannten feindlichen Schiff im Umkreis von 25 m (`GOLEM_AIR_CHASE_RADIUS`) im Angriffsmove nach und zielt alle 0,7 s neu — aber nur, wenn er eine Stelle in Schlagweite des Schiffs **zu Fuß erreichen** kann (`_chase_point`: begehbar und dieselbe Insel; ein Schiff über offenem Wasser lässt er ziehen). Jeder Befehl von außen beendet die Verfolgung. **Stufe 7, der Gigant** (62 Kills; Nutzervorgabe 2026-11-17 — vorher 87 Kills, +50 % Körper, +25 % Flächen, kein Schaden): eine Stufe wie die anderen — der Körper wächst um **20 %** (3,58-fach, 16,9 m), Reichweite und Wirkflächen um **10 %** (1,95-fach: Kreis 5,1 m, Schneise 3,5 m breit; Reichweite 9,25 m, Schneise 12,2 m vor und 8,5 m zurück, Aufschlagpunkt 3,7 m vor ihr), die Dauerheilung auf 21/s, **+5 Schaden** (+35; Trommeln +8 wie jede Stufe), das Tempo folgt der Größe (6,6 m/s), die Lebensobergrenze ist flat 1000. Das Riesenpaket (Einebnen, Gebäude und Fahrzeuge niedertrampeln, gerade Wege) bleibt. **Wo sie steht, wird der Boden eben — seit 2026-11-18 bei allen Golems erst ab 30 m Körperhöhe** (`Golem.flattens()`, `GOLEM_FLATTEN_MIN_HEIGHT`; Golem ab 31,3 m statt Stufe 7, Dämon ab 32 m, Genesis ab 33 m statt Stufe 4) (`_tick_flatten`, `Golem.flatten_plan`): alle 0,6 s senkt sich alles in seinem **Zielradius** (seit 2026-11-16, Nutzervorgabe — vorher die ganze Körperbox) **allmählich** (höchstens 0,1 m je Sekunde, `GOLEM_FLATTEN_RATE` — schlagartig war es zu stark; **nie unter die Wasserlinie**: kein Punkt sinkt tiefer als 0,15 m über `SEA_LEVEL`, und Meeresboden wird gar nicht angefasst, weder gesenkt noch gehoben; **Ecken direkt am Wasser** — ein Nachbar auf Wasserhöhe — **bleiben ganz stehen**, `_next_to_water`, Bugfix 2026-11-16: sonst wanderte die Uferlinie unter ihn und er ertrank) auf die **tiefste NATÜRLICHE Stelle** dort (`_flatten_natural` merkt sich die Höhen vor seinem Eingriff — sonst zählte seine eigene Mulde als tiefste Stelle, wanderte mit und er schnitt den ganzen Weg auf das Uferniveau herunter, Bugmeldung 2026-11-15); ringsum bleibt eine begehbare Böschung (höchstens 1 m Anstieg je Meter), es wird nur gesenkt, nie gehoben. Das ist ein normaler `TerrainMorph` — Gebäude auf einer neuen Kante bersten, Überflutete ertrinken. **Der Gigant trampelt auch Gebäude nieder** (2026-11-15): jedes feindliche Gebäude unter seinem Körper nimmt **jede Sekunde die Hälfte des Trampelschadens** in Lebenspunkten (`GOLEM_TRAMPLE_BUILDING_INTERVAL` 1 s, `GOLEM_BUILDING_DAMAGE_SHARE`, Nutzervorgabe 2026-11-18 — vorher eine ganze Stufe alle 4 s; 80 m: 12 LP/s; Fahrzeuge weiter alle 2 s ein Schadensschritt, `GOLEM_TRAMPLE_VEHICLE_INTERVAL`), solange er läuft; ein so zerstörtes Gebäude zählt als Kill. **Und er läuft gerade** (`walks_straight()`, `Golem.giant_line_clear`): Gebäude, Bäume und normales Gelände — auch Hänge, die für alle anderen zu steil sind — sind für ihn kein Hindernis mehr; ist die Luftlinie frei, nimmt er sie sofort (ein einziges Wegstück, ohne Wegsuche). Aufgehalten wird er nur noch vom **Meer**, vom **Kartenrand** und von **großen Klippen** (mehr als 20 % seiner Körperhöhe auf einem Meter Weg, `GOLEM_GIANT_STEP_SHARE` — Stufe 7: 3,4 m). Ist die Luftlinie versperrt, wird normal gesucht und der Weg danach **begradigt** (`_straighten`: nur die Knicke bleiben, die Wasser oder Klippe erzwingen — kein Zickzack am Gitter, kein Umweg ums Haus). Ein Ziel IN einem Gebäude wird auf die nächste freie Zelle gelegt; er läuft hindurch, bleibt aber nicht darin stehen. **Fahrzeuge (2026-11-15):** Tritt, Handschlag und Trampeln des Giganten treffen auch **Bodenfahrzeuge, die nicht unter der eigenen Flagge stehen** (bemannt oder verlassen; eigene nie) — mit den Schadensstufen des Fahrzeugs (`CrewedVehicle.take_crush_hit`): das **Katapult ist sofort zerstört**, die **Feuerramme verliert eines ihrer 3 Leben**; getrampelt wird je Fahrzeug höchstens alle 2 s. Ein zerstörtes Fahrzeug zählt als Kill, die Besatzung kommt lebend frei. Luftschiffe bleiben Sache des Luftschlags. **Wachstum nach Stufe 7** (Nutzervorgabe 2026-11-17 — vorher alle 15 Kills +3 % bis 100 m): ein Schritt ohne neue Stufe (`growth_steps`); **seit 2026-11-18 kostet jeder Schritt 8 % mehr Kills als der davor, abgerundet** (`Golem.kills_for_growth_step`, `GOLEM_GROWTH_KILLS_RISE`, ausgehend von den 20 der Stufe 7: 21, 22, 23, 24, 25, 27, 29, 31 … 73; die Golemin sitzt mit 31,3 m nach 264 Kills, 80 m nach 912 Kills — vorher je Schritt 20, 222 bzw. 482): Körper **+8 %** (aufgezinst) — und mit ihm der **Körperradius** (Trampeln, Einebnen; `trample_radius()` = Körperbox × Größe, am Ende 13,1 m) —, die Breite der Schneise mit der Potenz `GOLEM_GROWTH_AREA_EXPONENT` des Körperwachstums (**+1,96 %** je Schritt, dasselbe Verhältnis wie früher 0,75 % je 3 %), Tempo mit `GOLEM_GROWTH_SPEED_EXPONENT` (**+0,65 %**), **Lebensobergrenze +40** (`GOLEM_GROWTH_MAX_HP`, 2026-11-19, vorher 30; Stufe 7 selbst bringt +40 über die 1000, `GOLEM_GIANT_MAX_HP`; bei 80 m +120, `GOLEM_FULL_SIZE_MAX_HP`; am Ende 2000) und **Dauerheilung +3 LP/s** (`GOLEM_GROWTH_REGEN`, 2026-11-19, vorher 1; am Ende 6 + 21 + 63 + 10 = 100 LP/s), **+1,5 Ziele** je Schritt, aufsummiert und abgerundet (seit 2026-11-23; vorher 2, davor 1, davor 1 je 3 Schritte), und der **Radius von Handschlag und Trommeln** (das Trommeln seit 2026-11-16 auf allen Stufen 10 % größer, `ground_radius()`: Stufe 0 2,9 m, Stufe 7 5,6 m, 80 m 13,2 m) **wächst dort 4,2 % je Schritt bis 12 m bei 80 m** (`slam_radius()`, `GOLEM_SLAM_RADIUS_AT_MAX`); der Schaden bleibt. Schluss bei **80 m** Körperhöhe (`GOLEM_MAX_HEIGHT`, nach 21 Schritten = 850 Kills über Stufe 7, 912 insgesamt (seit 2026-11-18; vorher 482); dann Reichweite 34,5 m, Tempo 7,55 m/s) — dort kommen **mehr Schaden je Kategorie** (Handschlag +5, Tritt +10, Trommeln +8, im Stand und im Sitzen; `GOLEM_FULL_SIZE_DAMAGE`, Nutzervorgabe 2026-11-19), **Härtung**, **+120 Lebensobergrenze**, **+10 LP/s** (100/s, `GOLEM_FULL_SIZE_REGEN`, s. Konter) (alles Nutzervorgabe 2026-11-19; das eine Ziel mehr, `GOLEM_FULL_SIZE_TARGETS`, entfiel 2026-11-23). **Tempo aller Golems** (`Golem.speed_for_size`, 2026-11-17): Wurzel der Größe bis zur Größe der Stufe 7, darüber nur die Potenz `GOLEM_GROWTH_SPEED_EXPONENT` — Golem und Genesisgolem gleicher Größe laufen gleich schnell, der Dämonengolem 15 % schneller. **Angriffstabelle** (Nutzervorgabe 2026-11-19): Schaden, Zielanteil, Abklingzeit und Fläche jedes Angriffs stehen für alle drei Golems in `Balance.GOLEM_STAND_ATTACKS` (Stand) und `Balance.GOLEM_SIT_ATTACKS` (Sitz, eigene Angriffe mit eigenen Grundwerten); darauf gelten für **jeden** Sitzangriff ohne Ausnahme die Sitzfaktoren `GOLEM_SIT_MULT_DAMAGE/_COOLDOWN/_AREA/_TARGETS` (1 / 0,8 / 1,0 / 1,3; Ziele seit 2026-11-23 1,3 statt 1,2; Stand 2026-11-19, Fläche vorher 0,9, Ziele neu). Jeder Angriff hat seinen **eigenen Grundschaden** (Stufe 0), unabhängig von allen anderen und ohne Wachstum mit der Größe; jeder Golem gibt seine Boni nach der **Kategorie** des Angriffs dazu (`category`: slam/kick/drum/swat/trample; normaler Golem flach je Stufe `GOLEM_LEVEL_DAMAGE` = 5/5/8/5/0, Dämonen- und Genesisgolem halber Grundwert + Startbonus + Wachstum über `DemonGolem.damage_exact_at`; trample = Vielfaches des Trampelschadens aus der Höhe; Nutzervorgabe 2026-11-19, `Golem.damage_value`), die Abklingzeiten wachsen mit dem Takt (`strike_cooldown`), die Animationen füllen sie, die Flächen nach `grow`. **Sitzangriffe und Kopfstoß haben ihre Grundwerte bei 30 m** (Nutzervorgabe 2026-11-19, gesessen wird erst ab 30 m): für alle drei Golems gleich (aus dem normalen Golem bei 31,3 m zurückgerechnet), Abklingzeit wächst mit dem Takt des Golems (gemessen am Takt des normalen Golems bei 30 m, `Golem.sit_rhythm`), Fläche genau mit der Körperbreite (`sit_body_ratio`), Schaden nur durch Wachstumsstufen, die bei mindestens 30 m beginnen (`sit_damage_growth`: normaler Golem keines, Dämon und Genesis ihr Wachstum je Kategorie); dazu die Sitzfaktoren und Sitz-Modifikatoren je Golem (`GOLEM_SIT_MOD`, `DEMON_GOLEM_SIT_MOD`, `GENESIS_GOLEM_SIT_MOD`; alle 1, außer dem Schaden des Dämonengolems: **0,7 — er macht im Sitzen immer 30 % weniger Schaden**, Nutzervorgabe 2026-11-22). Ziele wie im Stand. Alle Werte aus dem Code druckt `tests/diag_golem_attack_table.gd`. **Zwei Flächenangriffe** (Nutzervorgabe 2026-11-15), ab 3 m Abstand alle **1,8 s** einer von beiden: der **Handschlag** (`slam`) — sie bückt sich und schlägt beide Hände auf den Boden — trifft **rundherum**, einen **Kreis mit 2,6 m Radius** um den Aufschlagpunkt 1,2 m vor ihr (`Golem.in_slam_area`, 21 m² wie der alte Schlag): **25 Schaden**, ein Überlebender wird **je nach Größe** hochgewirbelt bzw. ins Rollen gebracht (vom Golem weg, s. „Rückstoß nach Größe“). Der **Tritt** (`kick`, wie beim Fußball) trifft eine **Schneise 1,8 m breit, 4,25 m nach vorn und — das Bein holt aus — 70 % davon (2,98 m) nach hinten** (`Golem.in_kick_lane`, `GOLEM_KICK_BACK_SHARE`, 13 m²; bis 2026-11-15 nur 5 m nach vorn): **45 Schaden**, und **geworfen wird je nach Größe** — vorn in Trittrichtung, hinten nach hinten weg (9 m/s waagerecht — dreimal der Wurf des Handschlags). **Rückstoß nach Größe** (Nutzervorgabe 2026-11-16, `Golem.knock_chance`, `GOLEM_KNOCK_*`; ersetzt „Tritt wirft jeden, Handschlag 30 % / 30 %“): **unter 8 m Körperhöhe wirft und rollt nichts**; ab genau 8 m steigt jede Chance stufenweise — **Tritt wirft +10 % je 5 m** (8 m 10 %, 13 m 20 % … ab 53 m jeden), **Handschlag wirft +8 % je 10 m** und **rollt +8 % je 10 m** (je höchstens 40 %, ab 48 m), **Trommeln wirft nie und rollt +8 % je 10 m ohne eigene Grenze** (98 m 80 %, ab 128 m jeden — nur der Dämonengolem wird so groß), der Sprung wie bisher gar nicht. Beim Handschlag wird je Opfer einmal gewürfelt (unter der Wurfchance fliegt es, bis Wurf + Roll rollt es); bei 0 % und 100 % wird nicht gewürfelt. Stufe 3 (8,2 m): 10 / 8 / 8 / 8 %, Stufe 7 (16,9 m): 20 / 8 / 8 / 8 %, 80 m: 100 / 40 / 40 / 64 %. Wie weit geworfen und gerollt wird, bleibt fest. **Im Sitzen** (Nutzervorgabe 2026-11-19, `GolemSitCombat._knock`, mit den Chancen des Stands bei derselben Größe): **Bein strecken** und der **Wachstumsschub** (`GROW`) werfen wie der Tritt (vor dem Sitz nach vorn, dahinter nach hinten), **Doppelstampfer** und **Handschlag seitlich** rollen wie das Trommeln (nie werfen), der **Arm-Wischer** wirft oder rollt wie der Handschlag (ein Wurf); jeweils vom Sitz weg. Fuß-Stampfer, Po-Klatscher, Handstampfer hinten, Kopfstoß und Sitzschaden machen nur Schaden. 31,3 m: Bein 50 % Wurf, Doppelstampfer/Handschlag seitlich 24 % Rollen, Wischer 24 % / 24 %; 80 m: 100 %, 64 %, 40 % / 40 %. **Wahl nach Schaden** (`_choose_attack`, `attack_value`, 2026-11-16 — ersetzt die festen Zielzahlen 3 / 5): für Tritt, Handschlag und Trommeln wird gerechnet, was der Angriff **jetzt** treffen würde (dieselbe Fläche und Zielobergrenze wie beim Aufschlag): Summe über die Einheiten von **min(Schaden, deren Leben)** — kein Überschaden — plus `GOLEM_STRUCTURE_VALUE` (30) je Gebäude/Fahrzeug, geteilt durch die Abklingzeit des Angriffs plus ein Drittel des Haltungswechsels, falls er dafür wechseln müsste (`GOLEM_STANCE_PLAN_ATTACKS`). Der höchste Wert je Sekunde gewinnt; Gleichstand: der Angriff der aktuellen Haltung. Schaden je Sekunde und gesundem Ziel (Tritt stehend, Bodenangriffe gebückt; Tritt / Handschlag / Trommeln): Stufe 0: 25,0 / 20,0 / 23,3 — Stufe 1: 27,5 / 23,7 / 27,5 — Stufe 3: 31,9 / 30,6 / 35,1 — Stufe 6: 37,1 / 39,2 / 44,6. Folgen: auf Stufe 0 tritt sie, wenn in der Schneise so viel steht wie im Kreis, und der Bodenangriff lohnt ab **2 gegen 1**; **ab Stufe 2 ist das Trommeln auch je Einzelziel der stärkste Angriff** (Nutzerwerte vom 2026-11-16), sie bückt sich dann auch für ein einzelnes gesundes Ziel. Gegen angeschlagene Ziele gewinnt der schnelle Handschlag (Grenze: Restleben unter Handschlag-Schaden × 1,44 — Stufe 0: 36, Stufe 6: 79). Der Tritt bleibt für Ziele, die nur die Schneise erreicht, und solange der Haltungswechsel nicht lohnt. **Das Trommeln wird Schlag für Schlag bewertet** (`_drum_unit_worth`, Bugfix 2026-11-16): jeder der drei Schläge sucht seine Ziele neu, wer vom ersten stirbt, wird beim nächsten durch weitere Einheiten der Fläche ersetzt — vorher zählte die Wahl es als einen Schlag mit dem Gesamtschaden und unterschätzte es gegen Gruppen schwacher Einheiten. Ein einzelnes Gebäude nimmt von jedem Angriff eine Stufe, dort gewinnt also der schnellste: der gebückte Handschlag (alle 1,25 s statt Tritt alle 1,8 s). **Trommeln** (`Golem.ATTACK_DRUM`, Clip `drum_low`, 2026-11-15): drei Schläge auf den Boden — linke Hand, rechte Hand, linke Hand, aus der gebückten Haltung 0,35 / 0,8 / 1,25 s nach Beginn —, **jeder Schlag 14 Schaden** (zusammen 42; Werte vom 2026-11-16, vorher 40 gesamt) in der Fläche des Handschlags; je Stufe bekommt **jeder Schlag +1** (`GOLEM_DRUM_LEVEL_DAMAGE_PER_HIT`) **zusätzlich** zum normalen Stufenbonus von +5 für den ganzen Angriff (auf die drei Schläge verteilt) — also +8 je Stufe: Stufe 1: 16 / 16 / 18 = 50, Stufe 6: 3 × 30 = 90, Stufe 7: 98. Rollen (nach Größe, hochgewirbelt wird beim Trommeln nie), Gebäudestufe und Fahrzeugtreffer gibt es nur beim letzten Schlag. **Abklingzeit: der normale Angriffstakt** (1,8 s bei Startgröße), nicht der verkürzte der gebückten Haltung. Jeder der drei Schläge ist ein eigener Schadenstick mit eigener Zielobergrenze. **Sprung** (`Golem.ATTACK_STOMP`, Clip `stomp`, 2026-11-16): sie springt auf der Stelle und landet auf beiden Füßen — **Schaden rundherum um sie selbst**, ein Kreis mit dem Trampelradius mal 5/3 (`stomp_radius()`: Stufe 0 1,29 m, Stufe 6 3,87 m, Stufe 7 4,64 m). **Schaden: doppelter Trampeltick** (aus der Größe, ohne Stufenbonus: Stufe 0 2, Stufe 1–2 4, Stufe 3–4 6, Stufe 5–6 8, Stufe 7 10, 80 m 50), **doppelt so viele Ziele** wie die Grundzahl, also wie das Trampeln (2026-11-16, vorher die Hälfte mehr); niemand wird geworfen, jedes Gebäude in der Fläche verliert eine Stufe (`GOLEM_STOMP_BUILDING_STAGES`), der Gigant trifft auch Fahrzeuge. **Nur aus dem Stand.** Der Schaden fällt bei der **Landung nach 0,6 s**; der Clip fängt den Sprung danach in die gebückte Ruhe ab (bis 1,0 s; beides seit 2026-11-16 0,2 s schneller, vorher 0,8 / 1,2 s) — **nach dem Sprung ist sie gebückt.** Steht sie im Kampf und ihr bester Angriff von dort ist ein Bodenangriff, bleibt sie unten und schlägt ohne Haltungswechsel weiter; sonst **richtet sie sich sofort wieder auf** (`_stays_down_after_stomp`, `_tick_stance`) — das dauert so lange wie ein Haltungswechsel, gehört noch zum Angriff und wartet nicht auf die Mindestzeit der Haltung. Abklingzeit **1,0 s** (die Länge des Clips; wächst mit der Größe wie der normale Takt). **Die Wahl rechnet in Plänen** („Einleitung + 3 Angriffe“, Schaden je Sekunde über den ganzen Plan, `_choose_attack`, `stomp_plan_value`): ohne Einleitung der Angriff der aktuellen Haltung, der Haltungswechsel als Einleitung ohne Schaden (das ist die bisherige Formel), und der Sprung als Einleitung, die ihren eigenen Schaden bringt und gebückt endet. Er wird nur erwogen, wenn er selbst etwas trifft, nur im Stand und nicht in den 3 s nach einem Haltungswechsel; bei Gleichstand gewinnen die anderen Angriffe. Mit den jetzigen Werten lohnt er sich vor allem **zwischen Gebäuden** (zwei Hütten im Kreis: 50,5 gegen 43,4 je Sekunde für „erst bücken“); gegen Einheiten allein ist er auf den unteren Stufen zu schwach. `Golem.stomp_enabled = false` schaltet ihn ab (Tests). Sound `golem_stomp`. **Jedes Bein hat seine eigene Schneise** (Nutzervorgabe 2026-11-18, `kick_side`, `kick_leg_offset()`, `_pick_kick_leg`): die Schneise liegt um den Abstand des Beins zur Seite versetzt (rechtes Bein Clip `kick`, linkes `kick_l`); der Abstand wächst mit dem Körper, ab 30 m berühren sich die beiden Schneisen in der Mitte genau, darunter überlappen sie (beim Dämonen- und Genesisgolem berühren sie sich auch zwischen etwa 17 und 30 m: der Beinabstand ist nie größer als die halbe Schneisenbreite, Bugfix 2026-11-22 — vorher klaffte dort eine Lücke, ein Ziel genau vor ihr wurde nie getroffen). Getreten wird mit dem Bein, das mehr trifft; bei Gleichstand das auf der Seite des Ziels, sonst abwechselnd; ein Ziel genau vor ihr liegt in beiden. Ab 30 m folgt die Schneise **dem Clip `kick`** (Nutzervorgabe 2026-11-22, ersetzt „vorn 5 % kürzer“): vorn bis zur Fußspitze beim Treffer, hinten so weit, wie das Bein ausholt (`GOLEM_KICK_ANIM_TOE` 2,291 m / `GOLEM_KICK_ANIM_BACK` 1,563 m im 4-m-Modell, daraus `GOLEM_BODY_KICK_FRONT_SHARE` 0,986 und `GOLEM_BODY_KICK_BACK_SHARE` 0,961; 31,3 m: 19,9 m vor statt 19,2, 13,6 m zurück statt 14,2); darunter unverändert. Gezählt werden Feinde **und feindliche Gebäude** (2026-11-15 — vorher trat sie Gebäude immer einzeln, auch wenn drei in der Fläche standen), für den Giganten auch Fahrzeuge. **Trefferzonen und Körper** (`_in_hit_zone`, Nutzervorgabe 2026-11-15, geändert 2026-11-18): der **Handschlag** trifft **nur den Kreis um die Hände** (der vordere Halbkreis des eigenen Körpers zählt seit 2026-11-18 nicht mehr — die Flächen wachsen ab 30 m mit dem Körper); **hinter ihr, an den Fersen, trifft nur, was der Kreis der Hände von sich aus erreicht**. **Anlauf in Schlagdistanz** (Nutzervorgabe 2026-11-17, `strike_distance()`, `_keeps_closing_in`): muss sie zu ihrem Ziel hinlaufen — Einheit oder Gebäude — oder nimmt sie es aus einem Angriffsmove heraus an, läuft sie nicht nur bis an den Rand ihrer Reichweite, sondern bis das Ziel gut im Kreis des Handschlags liegt (Aufschlagpunkt der Hände plus halber Handschlag-Radius, `GOLEM_CLOSE_IN_SLAM_SHARE`, höchstens die Reichweite; Stufe 0 2,5 statt 3 m, Stufe 6 5,5 statt 7,9 m). **Aus dem Stand** greift sie weiter auf volle Reichweite an, und **steht beim Heranlaufen ein anderer Golem im Weg** (berührt sie, vor ihr), reicht ebenfalls die volle Reichweite (`_golem_in_the_way`). Gebückt läuft sie nicht nach. Der **Tritt** trifft **nur seine Schneise** — sie läuft durch den ganzen Körperkreis (und ist nie kürzer als er, `_kick_extent`), wird dort aber nicht auf den Körper verbreitert. Gilt für Einheiten, Gebäude und Fahrzeuge. **Zielobergrenze** (`max_targets()`, `Balance.GOLEM_MAX_TARGETS`, 2026-11-15 — gegen dichte Nahkampfhaufen eskalierte der Flächenschaden): jeder Schadenstick trifft höchstens **5 / 6 / 6 / 6 / 7 / 8 / 8 / 8** Ziele (Stufe 0–7), nach Stufe 7 **jeder Wachstumsschritt 1,5 mehr**, aufsummiert und abgerundet (Nutzervorgabe 2026-11-23, `GOLEM_GROWTH_TARGETS_PER_STEP`; vorher zwei, davor einer, davor einer je 3 Schritte), bei 80 m kein Zusatz mehr (80 m: 39, vorher 51; 31,3 m: 20, vorher 24). **Das ist die Grundzahl; jeder Angriff trifft seinen Anteil davon, abgerundet** (`max_targets_of`, Spalte `targets` der Angriffstabelle, 2026-11-16 — ersetzt „der Tritt trifft eines weniger“): Handschlag und Trampeln 100 %, **Tritt 60 %** (Stufe 0: 3, Stufe 7: 4), **Trommeln 125 %** je Schlag (6 bzw. 10), **Sprung 200 %** (10 bzw. 16). Das gilt für Handschlag und Tritt je Aufschlag und fürs **Trampeln je Sekunde** (was getrampelt wurde, belegt seinen Platz 1 s, Fahrzeuge 2 s, Gebäude 4 s). **Einheiten gehen vor** Fahrzeugen und Gebäuden, die nächsten zuerst; **das Ziel, das er gerade angreift — Einheit oder Gebäude — wird immer getroffen** und zählt mit. **Haltung (2026-11-16, `Golem.stance`):** sie **steht** oder ist **gebückt**. Stehend tritt sie, schlägt nach Luftschiffen und läuft; **Handschlag und Trommeln schlägt sie nur gebückt** — von dort schneller: 0,35 s Ausholzeit statt 0,8 s, und der Handschlag kommt alle **1,25 s** wieder (2026-11-16; wächst mit der Größe wie der normale Takt). Dafür kann sie gebückt weder laufen noch treten. **Der Wechsel kostet Zeit** (`stance_switch_time()`: 0,4 s × Wurzel der Größe — 2026-11-16 von 0,45 auf 0,4 —, höchstens 2 s; Stufe 6: 0,69 s, Stufe 7: 0,76 s, 80 m: 1,65 s) — in der Zeit greift sie nicht an und bewegt sich nicht; aus dem Stand dauert der erste Handschlag also 0,75 s. **Sie wechselt von selbst** (`_attack_or_switch`, `_tick_stance`): sie nimmt den Angriff mit dem meisten Schaden je Sekunde (s. „Wahl nach Schaden“) und wechselt dafür die Haltung; weil der Wechsel in der Rechnung Zeit kostet, hat die aktuelle Haltung einen kleinen Vorteil. Außerdem steht sie auf, wenn ein Luftschiff in Schlagweite kommt oder wenn sie laufen muss. Freiwillige Wechsel frühestens **3 s** nach dem letzten (`GOLEM_STANCE_MIN_TIME` — sonst pendelte sie; in der Zwischenzeit nimmt sie den besten Angriff ihrer Haltung — außer sie kann aus ihrer Haltung gar nichts treffen, dann wechselt sie sofort); wer laufen **muss** (Bewegungsbefehl, Ziel außer Reichweite), steht sofort auf. **Steht ihr Ziel in Reichweite, bleibt sie unten** — auch im Moment eines Zielwechsels (`_target_in_reach()`, Bugfix 2026-11-16: vorher stand sie bei jedem Zielwechsel kurz auf und trat danach mangels Mindestzeit der Haltung). Die Haltung steht mit im Besatzungsfeld. Beide haben eine **Ausholzeit** (seit 2026-11-19 aus dem Clip: der Aufschlag bei 0,35 / 0,9 bzw. 0,5 / 1,2 der Abklingzeit): der Angriff wird angesetzt, der Schaden fällt erst beim Aufschlag der Animation, in der dann aktuellen Blickrichtung; solange steht sie und wechselt kein Ziel. Jedes feindliche Gebäude in der Wirkfläche nimmt seit 2026-11-18 **Lebenspunkte: die Hälfte dessen, was der Angriff einer Einheit nähme** (`GOLEM_BUILDING_DAMAGE_SHARE`, `building_damage_for`, abgerundet, mindestens 1; das Trommeln mit jedem Schlag) — die Zerstörungsstufe fällt erst, wenn genug Schaden beisammen ist, wie unter allen anderen Angreifern (vorher eine ganze Stufe je Treffer; von außen, nie als Raider). In der Wahl zählt ein Gebäude mit diesem Schaden statt pauschal 30; gegen ein einzelnes Gebäude gewinnt so auf Stufe 0 der Tritt. Auch das Trampeln nimmt seit 2026-11-18 Lebenspunkte (s. u.). Eigene Einheiten trifft er nie, Sitzende (Bekehrung) schon. **Hält sich nicht an die Kampfgruppenregeln** (`_is_ranged()` als Schalter: kein 3er-Ring, Nächster-nach-Distanz-Scan). **Aggro wächst mit dem Körper** (`Golem.aggro_radius()`, 2026-11-15): 8 m × Größenfaktor, also immer rund 1,7 Körperhöhen (Stufe 6: 23,9 m, Stufe 7: 28,7 m), gedeckelt bei 60 m (`GOLEM_AGGRO_MAX`) — vorher lagen die festen 8 m beim großen Golem innerhalb seiner eigenen Reichweite, er griff kaum noch etwas von sich aus an. Die Werte aller Stufen druckt `tests/diag_golem_values.gd`. **Marsch ohne Angriffsbefehl (2026-11-15):** auf einem einfachen Bewegungsbefehl läuft er zum Ziel und wehrt sich unterwegs NICHT (`Golem._maybe_retaliate` — die Grundregel „nach jedem dritten Treffer zurückschlagen“ hielte ihn an jedem Gefecht auf); im Angriffsmove und im Stand kämpft er wie bisher. **Zieldisziplin:** ein **befohlenes** Ziel (Angriffsbefehl auf eine Einheit) bleibt — sie läuft durch die Menge hin und wird nicht im Nahkampf gebunden (Bugfix 2026-11-16, `_target_ordered`); bei einem **befohlenen Gebäudeangriff** kämpft er nur gegen Einheiten in seiner Reichweite des Gebäudes und kehrt danach zum Gebäude zurück (Bugfix 2026-11-16, `has_ordered_building()`; ein selbst gewähltes Gebäude weicht weiter jedem Feind im Aggro-Radius); für selbst gewählte Ziele gilt: steht ein Feind in Reichweite, wird der geschlagen — einem weggeschleuderten Ziel läuft er erst nach, wenn niemand mehr nah ist; ein fliegendes Ziel wartet er ab. Wie jede Einheit steuerbar, KI schickt ihn mit der Welle. **Ausgewählt zeigt das Besatzungsfeld der Seitenleiste seine Werte** (`Golem.status_text()`, `Sidebar._crew_view`; seit 2026-11-18 bei allen drei Golems dieselben Zeilen, `Golem.status_lines`): Name, Stufe und was bis zur nächsten fehlt; Größe in Metern, Leben; Heilung in LP/s, Tempo beim Gehen; dann Lebenszeit (ab Stufe 6 „unbegrenzt“) bzw. Holz (Genesisgolem) und seit 2026-11-23 bei allen dreien die **maximalen Ziele** (Grundzahl, ab 30 m zusätzlich „sitzend“ = Grundzahl × `GOLEM_SIT_MULT_TARGETS` 1,3, abgerundet, `Golem.sit_max_targets`), dann Kills, Haltung. **Zielradius (Nutzervorgabe 2026-11-16, `Unit.target_radius()`, `Golem.target_radius()`):** Angreifer behandeln ihn als großes Objekt — in Reichweite ist, wer seine Reichweite vom **Rand eines Kreises mit dem halben Radius seines Auswahlkreises** entfernt steht (`GOLEM_TARGET_RADIUS_SHARE` 0,5; Startgröße 0,41 m, Stufe 7 1,48 m, 80 m 7,0 m; der Dämon wegen seiner Breite 25 % mehr). Gemessen mit `Unit.reach_dist_to()` im Nahkampf, bei den Feuerkriegern und in der Kampfschleife des UnitManagers (`soa_reach`); die Nahkampfplätze und der Wartering liegen um den Radius weiter draußen. So schlagen sie von weiter weg und drängen sich nicht unter ihm. Gewöhnliche Einheiten haben Radius 0 (unverändert). **Nahkampfgrenze an Golems nach Größe** (Nutzervorgabe 2026-11-18, `Unit.max_melee_attackers()`, `Golem.max_melee_attackers()` / `melee_slot_count()`; sonst 3 je Verteidiger, der Rest wartet): Umfang ihres Nahkampfrings (Zielradius + 0,9 m) abgerundet auf ganze Meter, geteilt durch 0,5 m (`GOLEM_MELEE_CALC_SPACING`, nur zum Rechnen), davon 30 % (`GOLEM_MELEE_SLOT_SHARE`), abgerundet, mindestens 3 — frisch beschworen 4, bei 31,3 m stehend 13, sitzend 19, bei 80 m stehend 29, sitzend 45 (sitzend seit 2026-11-20 mit dem kleineren Zielkreis, vorher 24 / 55); so viele Plätze liegen gleichmäßig rund um den Ring; der Po-Klatscher reicht bei allen drei Golems und jeder Sitzgröße über diesen Ring (31,3 m: Po-Klatscher 6,60 m gegen Ring 5,28 m, seit 2026-11-20). Seit 2026-11-17 messen auch die Schützen auf Wachturm und Luftschiffdeck zum Rand (`UnitManager.rim_dist`, Suchradius um `max_target_radius()` erweitert; Nutzermeldung: sie schossen nicht auf eine sitzende Golemin). Seit 2026-11-23 messen auch **Golems untereinander** zum Rand (Bugmeldung: kleine Golems konnten große nicht angreifen — der Körperabstand ließ sie nie nah genug an die Mitte): Angriffsreichweite (`_tick_attack`, `_target_in_reach`, `_nearest_enemy_in_reach`), Zielsuche (`_scan_for_enemy` + `_nearest_enemy_golem`) und Trefferzonen (`_victims` prüft den Punkt des Zielkreises, der der Zone am nächsten liegt, `_zone_point_of`); Feuerbälle fliegen auf den Rand des Zielkreises (`Fireball._aim_point`), weite Schüsse bekommen die nötige Flugzeit. Die Sitzangriffe brauchten das nicht (Zonen groß genug, gemessen). **Reichweite gegen Golems** (Nutzervorgabe 2026-11-23, `Golem.ranged_reach_bonus`, `GOLEM_RANGED_REACH_STEP/_BONUS`): Katapulte (`SiegeEngine.fire_range_vs`, zur Mitte) und die Feuerkrieger an Deck eines Luftschiffs (zum Rand) reichen gegen einen Golem je volle 10 m seiner Höhe 2 m weiter (31,3 m: +6, 80 m: +16) — nur gegen Golems. Nicht angepasst: Feuerramme, Katapult zum Rand. **Gemeinsamer Bewegungsbefehl (Bugfix 2026-11-16, `TribeCommands.golem_slots`):** mehrere Golems bekommen eigene Zielpunkte — der größte den Klickpunkt, jeder weitere den ersten Punkt auf Ringen darum, der von allen anderen die Summe beider Körperradien plus 0,5 m (`GOLEM_SLOT_MARGIN`) entfernt liegt; vorher galten die festen Packabstände der Fußtruppen und die Golems liefen sich in den Weg. **Immun** gegen Bekehrung, Hypnose, Panik, Wurf und Rollen (`Unit.is_hypnosis_immune()`); **ab 30 m ertrinkt kein Golem mehr und läuft durchs Wasser** (Nutzervorgabe 2026-11-18, `crosses_water()`, `GOLEM_WATER_WALK_HEIGHT`: auf dem Meeresboden — Insel bis 2 m, Seen bis 8 m tief —, gerade Linien mit der Klippenregel des Giganten, `giant_line_clear(…, allow_water)`; ein Bewegungsbefehl aufs offene Wasser schickt ihn hin, `TribeCommands._wades`; die normale Wegsuche kennt weiter nur Land, ein Umweg über Wasser wird nicht gesucht; der Genesisgolem nimmt die gerade Linie nur, wo sie übers Wasser führt); darunter **ertrinkt** er bei Geländeänderungen erst, wenn der Boden unter ihm **0,8 m unter der Wasserlinie** liegt (`Golem.is_flooded_on`, `GOLEM_DROWN_DEPTH`, Bugfix 2026-11-16 — vorher reichten nasse Füße am Ufer, und jede Geländeänderung nebenan ertränkte ihn; eine begehbare Zelle reicht nie tiefer als 0,75 m, ein Sink unter ihm tötet ihn weiter); **Konter (Nutzervorgabe 2026-11-15):** **Feuer** macht wieder den vollen Brandschaden (15/s, weiter ohne Panik); der **Blitz** trifft ihn **doppelt** (480, `Unit.lightning_damage`); ein **Katapult-Volltreffer** (Einschlag im Körperkreis — getroffen wird sein Körper, nicht nur der Mittelpunkt, `SiegeShot._shockwave`) macht umso mehr Schaden, je größer er ist: von 20 bei Startgröße (seit 2026-11-23, vorher 15) linear bis **80** kurz vor 80 m (Stufe 7: 30; `Golem.siege_shock_damage`). **Golem gegen Golem** (Nutzervorgabe 2026-11-23, `Golem.golem_damage_mult`, `GOLEM_VS_GOLEM_DAMAGE_MULT`): von den Angriffen anderer Golems — Stand, Sitz, Trampeln, Sitzschaden — nimmt ein Golem umso mehr Schaden, je größer **der angreifende Golem** ist: 1-fach bei Startgröße, 4-fach bei 80 m, 6-fach bei 120 m, dazwischen linear (gilt für alle drei Golems, auch für eigene unter dem Sitzschaden; gegen andere Einheiten bleibt der Schaden normal; die Angriffswahl rechnet mit dem vervielfachten Schaden, `golem_hit_mult`). **Der ausgewachsene Golem (80 m, `is_full_size()`) ist dagegen gehärtet:** feuerresistent (5/s), nur einfacher Blitzschaden, höchstens **40** je Katapulttreffer. **Mana-Unterhalt aller Golems** (Nutzervorgabe 2026-11-18, `Golem._pay_upkeep`, `mana_upkeep_rate`): solange er lebt, ein Anteil des Brutto-Manaeinkommens seines Stammes (`Tribe.mana_rate`, nur die Bevölkerung — Bonusmana wie das der Ritualkammer zählt nicht) — **Golem und Dämonengolem 8 %, Genesisgolem 5 %** (`GOLEM_MANA_UPKEEP_SHARE`, `GENESIS_GOLEM_MANA_UPKEEP_SHARE`) — plus **2 Mana je Sekunde** (`GOLEM_MANA_UPKEEP_FLAT`); wie die Försterei ein Anspruch auf das laufende Einkommen, bevor die Zauber laden; verdient der Stamm weniger, nimmt er, was da ist, ohne Schuld über seinen Tod hinaus. **Kein Anhänger** (`counts_population = false`): kein Mana, kein Wohnraum, hält keinen Stamm am Leben; zählt gegen den Hardcap. Kann weder Fahrzeuge bemannen noch Türme besetzen **und steigt auf kein Luftschiff** (`Airship.accepts_crew_unit`, Bugfix 2026-11-15 — das Luftschiff nimmt sonst jeden). **Sitzen** (Nutzervorgabe 2026-11-17, erste Stufe, `plans/10l_golem_sitting.md`; gilt für **alle drei Golems**): dritte Haltung ab **30 m** Körperhöhe (`can_sit()`, `GOLEM_SIT_MIN_HEIGHT`; Golem nach 222 Kills, Dämonengolem mit der 32-m-Stufe nach 60, Genesisgolem auf Stufe 8), **nur von Hand**: Taste **V** (`golem_sit_toggle`, `TribeCommands.toggle_golem_sit` — sitzt einer der gewählten Golems, stehen alle auf, sonst setzen sich alle, die können) oder der Knopf „Hinsetzen (V)“ / „Aufstehen (V)“ in der Golem-Ansicht der Seitenleiste; die KI seit 2026-11-21 situativ über dieselben Befehle (`AIGolems`: ab 8 Feinden in Reichweite der Sitzangriffe setzt sie sich, nach 6 s ohne Feind darin steht sie auf). Weg: stehen → bücken → sitzen (`sit_down`, `_tick_stance`), zurück denselben Weg und **stehend** (`stand_up`); Hinsetzen und Aufstehen dauern je **3 s × Wurzel(Höhe / 30 m)** (`sit_switch_time()`, ohne Obergrenze; 80 m: 4,9 s; Dämonengolem 15 % schneller), dazu der Bück-Wechsel. Von der Bitte bis zum Stehen ist sie **gesperrt** (`is_sit_locked()`, `can_take_orders()` falsch): Bewegungs- und Angriffsbefehle werden ignoriert (nur sitzende Golems gewählt: Abgelehnt-Ton), sie läuft nicht, greift nur mit den Sitzangriffen an (`GolemSitCombat`, seit 2026-11-17: Fuß-Stampfer, Bein strecken, Arm-Wischer, Po-Klatscher, Doppelstampfer, Handstampfer hinten, seit 2026-11-18 Handschlag seitlich (`sit_hand_slam_l/_r`, Armangriff in den Fleck neben den Knien, Kreis 0,7 des Fuß-Stampfers, bei 31,3 m 75 Schaden und 1,33 s Abklingzeit (Tabellenwert seit 2026-11-20 um 0,1 s gesenkt); der Wischer seitdem 1,3 s); Zonen an den Clips gemessen und seit 2026-11-18 **genau mit dem Körper wachsend** (gleiche Aufteilung über alle Größen und alle drei Golems, `GOLEM_SIT_*_REF`), an feindlichen Gebäuden je Treffer die Hälfte des Schadens in Lebenspunkten, feindliche Bodenfahrzeuge (keine Luftschiffe) nehmen je Treffer einen Schadensschritt wie unter den Schlägen der Riesin, bei allen sitzenden Golems (2026-11-18); Einzelheiten `plans/10l_golem_sitting.md`), schlägt nicht zurück, jagt keine Luftschiffe, trampelt nicht (außer **während sie sich im Sitzen dreht**: dann unter Füßen und Händen wie die Glieder im Krebsgang, `Golem.sit_turn_tramples`, Nutzervorgabe 2026-11-20) und ebnet nicht ein, andere Golems schieben sie nicht (sie weichen ganz aus), der Genesisgolem fällt kein Holz. **Wächst** sie im Sitzen, bleibt sie sitzen und streckt die Beine (Clip `sit_grow`, Dauer wie im Stand); das Strecken reiht sich ein wie im Stand: erst wenn kein Angriff mehr aussteht und keine Bein-, Arm- oder Körperanimation läuft, solange es aussteht oder läuft, kein neuer Angriff und keine Drehung (2026-11-18; Größe und Leben wachsen sofort). **Sitzfläche** (`GOLEM_SIT_SEAT_*`): ein Rechteck unter dem Po, gemessen am Clip `sit_idle` — die Mitte 1,3 m (4-m-Modell) hinter den Füßen, 0,6 × 0,6 m, skaliert wie das Modell (bei 31 m: 5,2 × 5,2 m, 11,3 m hinter den Füßen); Hände und Füße zählen nicht. **Beim Hinsetzen zählt nur das Gelände, Gebäude sind egal** (Nutzervorgabe 2026-11-23, wie beim Hinsetzen aus dem Krebsgang; eine Suche für beide Wege, `Golem.seat_spot_near`; bis dahin durfte die Sitzfläche kein Gebäude und keine Baustelle berühren, `seat_free` — jetzt nur noch Abfrage): sie muss auf der Scheibe liegen, Wasser ist erlaubt (`seat_on_disc`, seit 2026-11-18); **Füße und Hände müssen auf Boden aufsetzen, den sie erklimmen könnte** (Nutzervorgabe 2026-11-18, `sit_contacts`, `sit_pose_ok`: kein Void, von der Sitzmitte bis zu jedem Aufsetzpunkt keine Klippe über der Laufregel des Giganten, `GOLEM_GIANT_STEP_SHARE`; Wasser zählt nicht); ist ihr Platz unmöglich, rückt sie beim Bücken bis zu einem **halben Körperradius** zur Seite (`find_seat`), sonst setzt sie sich nicht. **Im Sitzen dreht sie sich nur über mögliche Richtungen** (`GolemSitCombat.free_arc`, `turn_way`, `_turn_step`, geprüft alle 10°): ist der kurze Weg blockiert, dreht sie sich den langen herum; ist die Zielrichtung unerreichbar, dreht sie sich nicht dorthin und greift dort nicht an. Gebäude zählen beim Drehen nicht (seit 2026-11-23 auch beim Hinsetzen nicht). **Wird die Sitzlage unmöglich** (gewachsen, Boden verändert), dreht sie sich zur nächsten möglichen Richtung, gibt es keine, steht sie auf (`_escape_pose`). Gegen grundloses Drehen (Bugmeldung 2026-11-18): gedreht wird für einen Plan nur, wenn er mindestens 20 % mehr bringt (`GOLEM_SIT_TURN_PLAN_MARGIN`), und die Ausweichdrehung nur zu Zielen, die eine Zone nach dem Drehen erreichen könnte; während des Drehens greift sie nicht an — die Drehung ist Ergebnis der Schadensrechnung —, es sei denn, die Lage ändert sich: lohnt der Rest der Drehung nicht mehr oder wird bei einer Ausweichdrehung etwas erreichbar (ein Feind unter ihr), hört sie auf und wählt neu (`_situation_changed`). Sie dreht immer den kurzen Weg, sobald er frei ist, auch wenn das Ziel auf die andere Seite läuft (Bugfix 2026-11-18: sie drehte sonst fast eine ganze Runde falsch herum). **Im Sitzen liegt ihr Standpunkt auf der Mitte der Sitzfläche** (`_on_seated` / `_on_rising`; das Modell wird um denselben Abstand nach vorn gezeichnet, der Zielkreis, der Auswahlkreis und der Abstand der Golems sitzen dort) und ihr **Zielradius wächst auf das 1,6-Fache** (der **Auswahlkreis** zeigt sitzend und im Krebsstand seit 2026-11-20 genau diesen Zielkreis, `Golem.selection_ring_extents`; stehend bleibt er doppelt so groß wie der Zielkreis) (`GOLEM_SIT_TARGET_RADIUS_FACTOR`; bis 2026-11-20 das Doppelte, dann 1,8, dann 1,6 auf Nutzervorgabe; 31,3 m 4,4 m, 80 m 11,2 m); der Standpunkt (und mit ihm der Auswahlkreis) wechselt schon **0,5 s vor dem Aufsetzen** dorthin (`GOLEM_SIT_SEAT_LEAD`, `_move_onto_seat`). **Höhe:** sitzend liegt die Figur nie tiefer als der Boden unter Füßen, Po und Händen (`_seat_floor_height`, `settle_on_ground` — sonst verschwanden Arme und Beine im Hang), höher darf sie liegen. **Einebnen beim Sitzen** (Nutzervorgaben 2026-11-17/18, `_start_sit_levelling`, `_tick_sit_levelling`, `sit_level_plan`): während `sit_down` senkt sich **sofort der Auswahlkreis** um die Sitzmitte auf die Höhe ihrer Füße; danach senkt sich **nach und nach** (0,1 m/s, alle 0,6 s) der Rest der Figur (0,35 m vor bis 2,35 m hinter den Füßen, je 0,8 m zur Seite, 4-m-Modell, `GOLEM_SIT_LEVEL_*`) in ihrer **aktuellen Blickrichtung** — dreht sie sich, wandert die Fläche mit. **Nur gesenkt, nie gehoben:** Gelände tiefer als ihre Füße bleibt; ihre Liegehöhe (nie tiefer als der Boden unter Füßen, Po und Händen) folgt dem sinkenden Boden; begehbare Böschung; Gebäude (mit einer Zelle Rand), Ufer und Meeresboden bleiben, nichts sinkt unter die Wasserlinie. **Sitzschaden** (`_sit_damage_tick`): wer beim Aufsetzen unter der Sitzfläche steht — **alle Stämme** —, nimmt **4 × Trampelschaden** (`GOLEM_SIT_DAMAGE_MULT`; 31 m: 40), sofort und dann **alle 5 s**, solange er noch darunter steht; wer herausläuft, fällt heraus, wer später kommt, wird nicht getroffen; feindliche Bodenfahrzeuge darunter nehmen je Tick einen Treffer wie unter dem Trampeln, **feindliche Gebäude** unter der Sitzfläche je Tick den halben Sitzschaden in Lebenspunkten (eigene nichts) — dieselben Ticks beim Hinsetzen aus dem Stand und aus dem Krebsgang (`_on_seated`, `_sit_damage_tick`; seit 2026-11-23 erreichbar, vorher saß sie aus dem Stand nie auf Gebäuden); die Fläche wächst im Sitzen nicht mit; **eigene Opfer zählen nicht als Kill**. Bäume und Einebnen: nichts. **Sitzangriffe** (Vorarbeit 2026-11-17, `GolemSitCombat`, Clips fehlen noch — sie wirken ohne Bild): sie greift im Sitzen von selbst an, was ihre Glieder erreichen, in **zwei Kanälen** (Beine, Arme, gleichzeitig möglich): **Fuß-Stampfer** (gezielt wie der Luftschlag, Kreis des Handschlags am Ziel, Reichweite von den Füßen nur nach vorn im Halbkreis, linker/rechter Fuß nach Seite), **Bein strecken** (Schneise 2 × Reichweite geradeaus, Arme frei), **Arm-Wischer** (immer nur ein Arm, links/rechts nach Seite, Kegel seitlich und leicht hinter dem Körper von der Ruhelage der Hand), und die großen Flächenangriffe ab 3 Feinden: **Po-Hüpfer** (doppelte Sitzfläche, sperrt alles), **Doppelklatscher** (neben beiden Händen, sperrt die Füße), **Doppelstampfer** (um die Füße, sperrt die Arme). Werte vorerst von Handschlag/Tritt/Trommeln/Sprung geborgt (`GOLEM_SIT_*`, Vorschläge). **Die Drehung zählt in der Wahl** (2026-11-18, `_turn_sweep`): sie rechnet auch die Pläne von 16 Richtungen rundum, die Drehzeit als Vorlauf wie im Stand, und dreht sich, wenn ein gedrehter Plan mehr bringt; weil die Runde über etwa 1 s verteilt rechnet, wird die gewählte Richtung vor dem Losdrehen frisch nachgerechnet (`_fresh_turn_plan`, Nutzermeldung 2026-11-18 — sonst drehte sie sich auf veraltete Werte). Erreicht kein Angriff einen Feind, **dreht sie sich** langsam zum nächsten im Aggro-Radius, ohne Feind zum nächsten feindlichen Gebäude darin (Nutzervorgabe 2026-11-19, `Golem.sit_turn_rate_at`: **28,1°/s bei 80 m (danach noch einmal −10 %), darunter und darüber mal (80 m / Höhe) hoch 0,1651** (`GOLEM_SIT_TURN_EXPONENT`, 2026-11-20: bei 30 m erst 20 % langsamer als mit der Wurzel, dann noch einmal −10 %; bei 80 m gleich) — 30 m 33,0°/s, 31,3 m 32,8°/s, 50 m 30,4°/s, 120 m 26,3°/s; vorher linear von 99°/s bei 30 m, dort viel zu schnell; der Drehclip `sit_turn_l/_r` läuft mit der echten Drehrate / 11,9°/s, `GolemSitAnim.TURN_CLIP_RATE`, damit die Füße nicht rutschen — 31,3 m rechnerisch 3,8×, 80 m 2,35× —, **Animationsbremse:** Sitz- und Krebsgang-Drehclip laufen höchstens einmal je Sekunde durch (`GOLEM_SIT_TURN_CLIP_MAX_LOOPS` / `GOLEM_TURN_CLIP_MAX_LOOPS`, seit 2026-11-20; Sitzclip also höchstens 2×, Krebsclip 1×; bei 31,3 m bräuchte der Sitzclip 2,75×, die Füße rutschen dort etwas) — `Golem.sit_turn_rate_at`; um den Po; währenddessen keine Angriffe, auch nicht der Po-Klatscher, und eine Drehung beginnt erst, wenn kein Angriffsclip mehr läuft; stirbt das Ziel oder verlässt es den Aggro-Radius, hört sie auf zu drehen; Clip `sit_turn_l/_r` in Schleife). Animation über eigene Ebenen (`GolemSitAnim`: AnimationTree mit Bein-, Arm- und Körper-OneShot), aktiv nur mit den Clips — Clipvertrag in `plans/10l_golem_sitting.md`. **Kampfruhe** (Nutzermeldung 2026-11-19: zwischen zwei Angriffen zuckte der Kopf in die Idle-Bewegung und wurde wieder herausgerissen): solange Angriffe eines Kanals möglich sind — ein Feind in Reichweite eines seiner Angriffe oder sein letzter Angriff liegt weniger als Abklingzeit + 1,5 s zurück (`GolemSitCombat.rest_wanted`, `COMBAT_REST_HOLD`) —, halten Beine bzw. Arme mit Nacken, Kopf und Oberkörper die Ruhehaltung (erstes Bild von `sit_idle`, darin beginnen und enden alle Sitzangriffsclips: `tests/diag_golem_sit_rest_pose.gd`) statt `sit_idle` zu spielen; ein 0,15 s, aus 0,4 s (`GolemSitAnim.REST_FADE_IN/_OUT`). Nur über `sit_idle`: während sie sich dreht, ist sie aus (`Golem.sit_rest_wanted`; der Drehclip bewegt Arme, Beine und Kopf — Bugmeldung 2026-11-19: die Drehanimation war verschwunden), ausgeblendet so schnell wie der Grundclip überblendet. Ein frei gewordener Kanal wählt sofort neu, nicht erst im 0,25-s-Takt — außer er wartet auf den anderen Kanal für einen großen Angriff (Po-Klatscher, Handstampfer hinten, Doppelstampfer), wenn der spätestens nach 1,5 s frei wird und der große Angriff samt Wartezeit mehr Schaden je Sekunde bringt als beide Kanäle getrennt (`GolemSitCombat._wait_for_big`, Nutzervorgabe 2026-11-19; vorher kamen die großen Angriffe fast nie). Standbilder: `tests/diag_golem_sit.gd` (ohne --headless). **Sterben im Sitzen, Krebsgang, Zeppelin-Zerstoerer** (Nutzervorgaben 2026-11-18, `plans/10l_golem_sitting.md`): sitzend und im Krebsstand stirbt sie mit `sit_death`. Schalter **„Stationär“** in der Golem-Ansicht (`Golem.sit_stationary`, Standard an = wie bisher). Aus: die Sitzende nimmt Bewegungs- und Angriffsbefehle an — auch schon auf dem Weg ins Sitzen, dann wartet der Befehl, bis sie sitzt (`crab_takes_orders`, Bugfix 2026-11-18); mit einem offenen Befehl setzt sie keine neuen Sitzangriffe an und steht auf, sobald die angesetzten gelandet sind (`crab_order_pending`) — und krabbelt im **Krebsgang** (Füße voran, `crab_up` → `crab_idle`/`crab_walk`, beim Drehen `crab_turn_l`/`_r` nach der echten Drehrate → `crab_down`, Haltung bleibt `STANCE_SIT`, `Golem._crab`) mit **50 % des Lauftempos** (2026-11-20; davor 40 %, zuerst 1/3) und denselben Wegregeln wie beim Laufen zum Ziel, bis ein Sitzangriff ihr Ziel erreicht, oder von selbst zu Feinden im Aggro-Radius, wenn sie im Sitzen nichts erreicht (`sit_nothing_in_reach`); dort setzt sie sich (auch auf Gebäude — seit 2026-11-23 wie beim normalen Hinsetzen; Terrainregeln, Einebnen und Sitzschaden wie beim Hinsetzen, feindliche Gebäude unter der Sitzfläche nehmen je Tick den halben Sitzschaden). Unterwegs trampelt sie nur unter den vier Gliedern (gemeinsame Zielobergrenze; seit 2026-11-20 auch, wenn sie sich im Krebsstand auf der Stelle dreht), Kollisions- und Trefferkreis decken den ganzen Körper (`collision_radius`, `crab_body_radius`), kein Sitzschaden, keine Sitzangriffe. **Zeppelin-Zerstörer:** nur im Krebsstand, Zielbereich hinter dem Kopf (`crab_air_center`), ein Hüllentreffer wie der Luftschlag — der einzige Weg, aus dem Sitzen ein Luftschiff zu treffen (Clip `crab_headbutt`: Kopfstoß nach hinten, Aufschlag bei 0,4 s auf die Ausholzeit gelegt). Ein Luftschiff wird erst Ziel, wenn sie im Sitzen nichts erreicht; sie krabbelt heran, bis es so weit weg ist wie die Zone hinter ihrem Kopf, und dreht ihm den Rücken zu (`_crab_ship_goal`). Krabbelt sie von selbst und kommt ein Feind in Reichweite eines Sitzangriffs, setzt sie sich; 4 s still im Krebsstand ohne Feind im Aggro-Radius ebenfalls (`GOLEM_CRAB_IDLE_SIT_TIME`). Drehrate im Krebsgang wie im Sitzen; die Abklingzeiten der Sitzangriffe laufen beim Krabbeln weiter; für eine Einheit knapp außer Reichweite steht sie erst nach 3 s auf (`GOLEM_CRAB_PATIENCE`), und kommt eine feindliche Einheit in ihrem Aggro-Radius näher, steht sie von selbst gar nicht auf, auch nicht für ein Luftschiff (`Golem._foe_closing_in`, `GOLEM_CRAB_CLOSING_MIN`, Nutzermeldung 2026-11-19; befohlene Ziele weiter sofort) — ebenso, solange eine geworfene oder rollende feindliche Einheit in ihrem Aggro-Radius ist (seit 2026-11-20: ihr Rückstoß wirft Feinde aus der Reichweite, die gleich zurückkommen) und setzt sich erst, wenn das Ziel ein Stück in der Zone liegt (30 % der Sitzlänge tiefer, seit 2026-11-19, vorher 20 %; `GOLEM_CRAB_REACH_DEPTH`; seit 2026-11-20 auch bei Gebäuden — vorher setzte sie sich, sobald die Spitze der Beinschneise ein Gebäude berührte, `_crab_reaches_building_deep`). Debugansicht: Taste **G** zeigt die Sitzzonen eigener Golems auf dem Gelände (`Golem.debug_zone_outlines`); stehend und gebückt seit 2026-11-21 die Zonen der Standangriffe (`Golem.stand_zone_outlines`: Tritt-Schneisen beider Beine orange, Kreise von Handschlag und Trommeln türkis, Sprung violett, ab den Endboni die Reichweite des Luftschlags blau — dieselben Maße wie `_in_hit_zone`). Im Krebsgang krabbelt sie auch **rückwärts** (Kopf voran, gleich schnell), wenn das Drehung spart, zum Luftschiff immer mit dem Rücken voran; Zeppelinzone seit Runde 2: 2,2 m hinter der Mitte, Radius 0,8 m (4-m-Modell). Ist nichts erreichbar und keine Einheit und kein Luftschiff da, krabbelt sie zum nächsten Feindgebäude im Aggro-Radius. Vorrang im Sitzen: Einheiten in Reichweite > Luftschiff im Aggro-Radius > Gebäude und Fahrzeuge in Reichweite; liegt der Anflugpunkt zum Schiff über dem Rand, nimmt sie einen anderen rund um das Schiff (`_crab_ship_goal`). **Angriffswahl:** ein Gebäudetreffer zählt halb so viel wie derselbe Treffer gegen eine Einheit (`GOLEM_BUILDING_VALUE_SHARE`, Stand und Sitz). Werte `Balance.GOLEM_CRAB_*`. |
-| **Dämonengolem** | **Zweiter Golem** (Zauber 14, Nutzervorgabe 2026-11-16, `scripts/units/demon_golem.gd`, erbt von `Golem`; die Ladung kostet **600** Mana, `SPELL_DEMON_GOLEM_CHARGE_COST` — anfangs ein Drittel weniger als der Golem mit 900; seit der Golem 800 kostet, 2026-11-18, fest 600): die Figur mit den **Jeansschuhen**, muskulöser und **25 % gedrungener** (bei gleicher Höhe breiter und tiefer, `DEMON_GOLEM_WIDTH_FACTOR`), eigenes Modell `models/units/golem_demon.glb` mit denselben 16 Clips (`grow` und `stomp` seit 2026-11-17 bei **allen drei Golems** in einer niedlichen Fassung: Schuhspitzen nach innen, graziles Strecken, Mädchensprung — Zeiten unverändert). Angriffe, Haltung, Zielwahl, Immunitäten, Konter, Stimme und der Abstand der Golems untereinander kommen unverändert vom Golem; `unit_kind()` bleibt `golem` (Zeile „Golems“ der Seitenleiste). **Anders:** **keine Stufen, keine Lebenszeit.** Er wird seit 2026-11-18 **mit seiner ersten Wachstumsstufe beschworen: 5 m, 520 LP** und allen Boni dieser Stufe (Leben, Heilung, Schaden, Ziele, Größe; `DEMON_GOLEM_START_STEPS`; die Stufen zählen weiter ab 2 m, Grundwert 500 LP, 2026-11-16, vorher 400) und wächst je **Wachstumsstufe um genau 3 m** (Nutzervorgabe 2026-11-17, vorher 1 m; kein Prozentwert); die Stufe kostet **4 Kills, alle 2 Stufen 2 mehr bis 62 m, danach alle 2 Stufen 2 weniger** (Nutzervorgabe 2026-11-18, `DemonGolem.kills_for_step`, `slow_step`; seit dem Start mit Stufe 1 um eine Stufe weitergerückt: die ersten beiden Stufen nach dem Beschwören (8 und 11 m) je 4, dann je 2 Stufen 6, 8 … 22 (Stufe 20–21), danach 20 … 2 (Stufe 40); 32 m nach 80, 62 m nach 260 Kills; vorher alle 2 Stufen einer mehr, 540 bis 120 m). **Mit 120 m zerfällt er** (40. Stufe, 478 Kills; lebend höchstens 119 m; vorher 150 m nach 1614 Kills). **Alles je Stufe ist seit 2026-11-17 verdreifacht** — bei 3 m je Stufe bleibt der Zuwachs **je Meter** wie vorher: je Stufe **+20 Lebensobergrenze, +0,5 LP/s Dauerheilung (2026-11-18, vorher +15 / +0,45), +2 Ziele** (Nutzervorgabe 2026-11-23, vorher +3; Grundzahl ab 3; Anteile je Angriff wie beim Golem; **ab 60 m nur noch +1 alle 2 Stufen**, 2026-11-18: 62 m 43, 80 m 46, 119 m 52 — vorher 63 / 66 / 72; der Genesisgolem rechnet weiter mit 3 je Dämonen-Stufe, `GENESIS_GOLEM_TARGETS_PER_DEMON_STEP`) und Schaden auf den **halben Startschaden des Golems plus Startbonus** (Handschlag +3, Tritt +2, Trommeln +3: 15,5 / 24,5 / 24): **Handschlag +2,25, Tritt +2,4, Trommeln +3,6** für alle drei Schläge zusammen (je Meter +0,75 / +0,8 / +1,2; das Trommeln 2026-11-16 von +1 auf +1,2 — mit +1 überholte der schnellere Handschlag es ab ~22 m je Einzelziel, und er trommelte nicht mehr) — Bruchteile zählen mit, gerundet wird beim Treffer (`damage_exact`). Trampel- und Sprungschaden aus der Höhe wie beim Golem. **Alles, was beim Golem an der Größe hängt, nimmt dieselbe Formel mit seiner Größe** (`size_factor()` = Höhe / `GOLEM_HEIGHT`): Reichweite, Länge der Schneise, Aufschlagpunkt, Tempo, Haltungswechsel, Drehrate, Katapult-Volltreffer — bei 80 m hat er die Reichweite des 80-m-Golems (34,5 m). Die **Flächen** (Radius von Handschlag und Trommeln, Breite der Schneise) wachsen **wie beim Golem nach Stufe 7, von Anfang an** (`area_exponent` = `GOLEM_GROWTH_AREA_EXPONENT`, `slam_exponent` = `DEMON_GOLEM_SLAM_EXPONENT`, fest auf dem Wert von vor der 80-m-Umstellung: je 3 % Körper 0,75 % bzw. 1,4 %); bei 4,7 m sind sie so groß wie die eines frischen Golems (2 m: Kreis 1,74 m, 80 m: 9,8 m). **Alles 15 % schneller als beim Golem gleicher Größe** (Nutzervorgabe 2026-11-17): Abklingzeit, Ausholzeit, Animationen und **Haltungswechsel** mal 0,85 (`DEMON_GOLEM_ATTACK_SPEEDUP`), **Drehrate** im Stand und im Sitzen mal 1,15 (`DEMON_GOLEM_TURN_SPEEDUP`, 2026-11-18), **Lauftempo** mal 1,15 (`DEMON_GOLEM_MOVE_SPEEDUP`; die frühere Untergrenze von 4 m/s ist entfallen — bei 2 m 2,6 m/s, bei 80 m 8,7 m/s); bei 80 m 2,55 statt 3 s Takt, über 80 m hinaus im selben Anstieg weiter (119 m: 3,08 s), unter 4,7 m zurück (2 m: 1,49 s). **Kill** (Nutzervorgabe 2026-11-17): er heilt die **Lebensobergrenze des Opfers**, die Hälfte (abgerundet) sofort, den Rest über 5 s, stapelbar (`kill_heal_for`; der Golem gibt sie über `_credit_kill(victim_hp)` mit, gelesen vor dem Schlag, `Golem.kill_hp_of`) — Brave 30 + 30, Techniker 32 + 33, ein 1378-LP-Golem 689 + 689; **ohne Lebenspunkte** (Gebäude, Fahrzeug, Belohnung der Ritualkammer) die alten 10 sofort und 15 über 5 s. **Jede Wachstumsstufe** heilt zusätzlich **90 LP sofort und 135 LP über 5 s** (`DEMON_GOLEM_GROWTH_HEAL*`, 2026-11-17 verdreifacht) (`_tick_kill_heal`). **Unterhalt:** wie jeder Golem (s. Golem), **8 % des Brutto-Manaeinkommens + 2 Mana je Sekunde** (seit 2026-11-18; vorher fest 5 Mana/s, 2026-11-16) — wie die Försterei ein Anspruch auf das laufende Einkommen vor dem Aufladen der Zauber; verdient der Stamm weniger, nimmt er das ganze Einkommen, ohne Schuld über seinen Tod hinaus. **Schwellen:** ab **20 m** schlägt er nach Luftschiffen, ab **30 m** (also mit der 32-m-Stufe) gilt das Riesenpaket des Golems (`is_giant()`): Boden einebnen, Kollision mit Einheiten ignorieren (getrampelt wird seit 2026-11-23 schon ab der Beschwörung), gerade Wege, Gebäude niedertrampeln, Fahrzeuge treffen. **Nie gehärtet** (`is_full_size()` immer falsch): voller Brand, doppelter Blitz und bis 80 Katapultschaden bleiben bis zum Ende. Untergrenze, solange er klein ist (Annahme, vom Nutzer nicht beanstandet): Aggro mindestens 8 m. Dafür fragt `Golem` seine Stufenschalter seit 2026-11-16 über `tramples()` / `is_giant()` / `has_lifetime()` und seine Statur über `model_file()` / `model_scale()` / `body_half_width()` ab. Werte aller Größen: `tests/diag_demon_golem_values.gd`. |
-| **Genesisgolem** | **Dritter Golem** (Zauber 15, Nutzervorgabe 2026-11-17, `scripts/units/genesis_golem.gd`, erbt von `Golem`; Ladung wie beim Dämonengolem, **600** Mana, 2 Ladungen, 10 m; Taste **Y**; seit 2026-11-21 auch bei der KI, die ihn als Hauswache daheim beschwört). Eigenes Modell `models/units/golem_genesis.glb` (seit 2026-11-17: die Figur mit den rosa Schuhen in Shorts und Top, Stammesfarbe als Raute auf der Brust), skaliert wie der Golem (10 % niedriger als breit). **Wächst nicht durch Kills** (sie werden nur gezählt, kein Heilen), sondern durch die **Braves seines Stammes**: jeder Brave, den eine Hütte erzeugt (`Hut._spawn_brave` → `GenesisGolem.credit_brave_to_tribe`), ist ein Erfahrungspunkt für **genau einen** lebenden Genesisgolem des Stammes — den mit den wenigsten Braves, bei Gleichstand den älteren (Nutzervorgabe 2026-11-22; vorher geteilt) — und **heilt ihn um 15 LP sofort und 15 LP über 5 s** (stapelbar, `GENESIS_GOLEM_BRAVE_HEAL*`; Nutzervorgabe 2026-11-23, vorher 30 + 30; die Heilung über Zeit liegt seitdem in `Golem`, der Dämonengolem nutzt dieselbe). Start **5 m, 1000 LP, keine Lebenszeit**. **8 Stufen** für 10 / 12 / 14 / 17 / 20 / 23 / 27 / 31 Braves (zusammen 154; die neunte fiel 2026-11-17 weg, ihre Boni rückten eine Stufe vor), jede **+3,5 m** (`GENESIS_GOLEM_STAGE_HEIGHT`, 2026-11-17 von 5 über 4 auf 3,5 m), **+40 LP** (Obergrenze und Leben), **+2 LP/s** — Stufe 8 = 33 m, 1320 LP, 16 LP/s. **Aggroreichweite: die halbe der anderen Golems** gleicher Größe (`GenesisGolem.aggro_radius`, `GENESIS_GOLEM_AGGRO_SHARE`, 2026-11-17: 4 m × Größenfaktor, höchstens 30 m). **Werte:** Schaden des frisch beschworenen Dämonengolems (15,5 / 24,5 / 24), Reichweite, Flächen und Ziele des frischen Golems; mit der Größe steigen Schaden, Flächen, Reichweite, Zielzahl und Trampelschaden wie beim Dämonengolem, aber nur **2/3 so stark** (`combat_factor()`, `combat_metres()`, `combat_demon_steps()` = Meter / 3 m der Dämonen-Stufe: je Meter Handschlag +0,5, Tritt +0,53, Trommeln +0,8, Ziele +4/9 (seit 2026-11-23, `GENESIS_GOLEM_TARGETS_PER_DEMON_STEP` 2 statt 3, vorher +2/3; 33 m 17, 80 m 38, 100 m 47); Trampelschaden auf Stufe 8: 7). **Tempo wie der Golem gleicher Größe** (`Golem.speed_for_size`). Was am Körper hängt (Modell, Körperkreis für Trampeln/Sprung, Tempo, Takt, Drehrate, Haltungswechsel), folgt der echten Größe. **Trampeln ab Stufe 1** (seit 2026-11-23, vorher ab Stufe 4). **Ab Stufe 4** (vorher 5): Kollision mit Einheiten ignorieren (Boden einebnen seit 2026-11-18 erst ab 30 m, also ab Stufe 8), Luftschlag; **ab 30 m (Stufe 8) trampelt er Gebäude und Bodenfahrzeuge nieder** wie der Gigant (seit 2026-11-23, `tramples_structures`, `GENESIS_GOLEM_STRUCTURE_TRAMPLE_HEIGHT`); das übrige Riesenpaket (gerade Wege, Fahrzeuge mit Schlägen) nicht. **Ab 100 m gehärtet** wie der ausgewachsene Golem (Brand 5/s, einfacher Blitz, höchstens 40 je Katapulttreffer; `GENESIS_GOLEM_HARDEN_HEIGHT`, Nutzervorgabe 2026-11-22, vorher nie) — ohne dessen Leben-, Heilungs- und Schadensboni. **Holz:** Rechtsklick auf einen Baum oder **B**-Bereich (`TribeCommands.order_chop`/`order_chop_area`, `SelectionManager.selected_harvesters`) — er läuft hin und **fällt den Baum mit einem Schlag** (stehend Tritt, gebückt Handschlag, trifft dabei, was in der Fläche steht; `TreeManager.fell_tree`). **Beim Bereichsbefehl nutzt er Flächenangriffe** (2026-11-17, `_harvest_attack`): er nimmt den Schlag, der von seinem Standort die meisten Bäume des Auftrags je Sekunde fällt — Schneise des Tritts, Kreis des Handschlags oder des Trommelns —, und **alle Bäume des Auftrags in der Fläche fallen mit dem Schlag**; ein Schlag der anderen Haltung muss Bücken und Aufstehen mitbezahlen (er bückt sich also nur, wo der Bodenangriff deutlich mehr fällt als der Tritt), und solange er aus der gebückten Haltung fällt, bleibt er unten. Der Einzelbefehl bleibt beim einfachen Schlag und fällt nur den einen Baum und bekommt sein Holz **plus 50 %, abgerundet** (`harvest_yield`: 4 → 6). **Fällen ist eine Arbeit wie bei den Braves** (Nutzervorgabe 2026-11-26): solange er fällt, greift er keine Feinde von sich aus an, schlägt nicht zurück, jagt und schlägt keine Luftschiffe und läuft zum nächsten Baum im einfachen Marsch (`GenesisGolem._engage_on_sight`/`_maybe_retaliate`/`_tick_air_*`; vorher ging ein Kampf vor); **nach dem Fällen läuft er zur Tür des nächsten eigenen Gebäudes zurück** (`_return_home`, nicht wenn er schon dort ist — `GENESIS_GOLEM_HOME_RADIUS` — oder Shift-Befehle warten); jeder Befehl von außen beendet das Fällen. **Ab Stufe 7** (vorher 8) fällt er auch alles, was er beim Laufen zertrampelt. Das Holz trägt er bei sich; bis zu 5 davon liegen als **unsichtbarer Stapel vor seinem Körperrand** (`pile_spot()`, nicht anklickbar; seit 2026-11-17 nicht mehr gezeichnet — das Holz steht nur als Zahl im Besatzungsfeld) — dort holen es Braves wie von jedem Stapel (Bauholz, B-Befehl, Holzstationen saugen ihn an), er füllt nach. **Wird 30 s kein Holz genommen und kommt keins dazu**, verbraucht er **15 Holz/s** und wächst dabei um **1 %/s** (aufgezinst, `grow_by_wood`; seit 2026-11-18, vorher 2 %/s) bis **100 m** (2026-11-17, vorher 200 m); je Meter daraus **+20 LP** (Obergrenze und Leben; seit 2026-11-22, vorher 4, davor 3 und 2) und **+1 LP/s** (seit 2026-11-22, vorher 0,3, davor 0,15) — auf jeder Stufe. Die Stufen gehen dabei weiter (Leben und Heilung), die Höhe bleibt bei 100 m. Getragenes Holz ist beim Tod verloren, der Stapel bleibt liegen. **Holz aus Gebäuden (2026-11-17):** ein Gebäude, das er zerstört, bringt ihm **50 % seiner Baukosten** als Holz, abgerundet (`_strike_building`, `GenesisGolem.building_wood`, `GENESIS_GOLEM_BUILDING_WOOD_SHARE`; bei einer Baustelle zählt das gelieferte Holz, fertige Ausbaustufen einer Hütte zählen mit). Die Ritualkammer gibt ihm keine Kills. Mana-Unterhalt 5 % des Brutto-Einkommens + 2 Mana/s (s. Golem). Werte `Balance.GENESIS_GOLEM_*`, Tests `tests/test_genesis_golem.gd`. |
-
-> **Fahrzeuge sind Geräte, keine Anhänger (2026-09-06):** Katapult, Feuerramme und
-> Luftschiff zählen **nie** zur Bevölkerung, erzeugen kein Mana, belegen keinen
-> Wohnraum und halten einen Stamm in der Siegprüfung nicht am Leben (Stamm mit nur
-> noch einem Fahrzeug ist besiegt, der Reinkarnationsplatz versinkt). Die
-> **Besatzung** zählt weiter wie jede Einheit. Einziger Schalter ist
-> `Unit.counts_population` (auf Fahrzeugen `false`), ausgewertet in `Tribe.add_unit`/
-> `remove_unit` (Zähler), `GameState.is_tribe_defeated` und
-> `ReincarnationSite._tribe_has_no_followers`. Der Einheiten-Hardcap (unten) zählt
-> Fahrzeuge dagegen bewusst mit.
->
-> **Neutral-Status:** Ein Fahrzeug ohne **handlungsfähige** Besatzung ist **neutral**
-> (`CrewedVehicle.is_neutral()`) — niemand an Bord in `State.CREW`: unbemannt, oder die
-> ganze Crew sitzt in Bekehrung, paniert, brennt (**außer mit Feuerresistenz**, s.
-> `_crew_serves`), rollt oder **kämpft einzeln zu Fuß** daneben. Neutral heißt: **kein Angriffsziel** für irgendwen (Auto-Zielwahl **und**
-> Rechtsklick, alle Fahrzeugtypen — die alte Ausnahme „leerer Zeppelin bleibt
-> beschießbar" ist weg; ein laufender Beschuss lässt das Ziel fallen), **inert** (fährt
-> und feuert nicht, alle Befehle werden gelöscht) und **graue Flagge**. Zauber treffen
-> es weiterhin. Ein neutrales Fahrzeug ist beim Anwaehlen ausserdem **stumm**
-> (2026-09-07, `SelectionManager._selection_has_audible_unit`) — niemand an Bord kann
-> antworten; eine daneben mitselektierte Einheit bringt den Ruf zurueck. Wieder bemannt
-> wird es durch die Rückkehr der alten Crew an ihren Platz, eigenes Nachbesetzen oder
-> Kapern. **Kapern** (`capturable_by`): Sobald
-> **niemand an Bord** ist, darf jeder einsteigen — einlaufende Rekruten des Besitzers
-> zählen nicht (Luftschiff-Regel „alle Plätze frei", gilt auch am Boden). Ist die Crew
-> nur **außer Gefecht** (sitzt/paniert/kämpft), fällt das Bodenfahrzeug erst nach
-> **10 s** Neutralität an den ersten fremden Einsteiger (`Balance.
-> VEHICLE_NEUTRAL_TAKEOVER_TIME`); die alte Crew verliert dann ihre Plätze. Das
-> **automatische** Nachbesetzen durch fremdes Militär ist strenger und wartet auch bei
-> lediglich einlaufenden Besitzer-Rekruten auf den Timer.
->
-> **Herrenlose Fahrzeuge sprengen sich nach 3 Minuten** (`CrewedVehicle.
-> UNCREWED_LIFETIME` = 180 s, Schalter `destroys_when_uncrewed`): sobald die
-> Crewliste **leer** ist — anlaufende Rekruten zählen mit und setzen den Zähler
-> zurück — läuft die Uhr, danach zerplatzt das Fahrzeug. Das gilt seit
-> 2026-09-10 **auch für das Luftschiff**, das sich vorher als einziger Typ davon
-> ausgenommen hatte: ein leerer Zeppelin treibt weiter heim (`_tick_drift`),
-> aber das ist eine Gnadenfrist und kein Freibrief. Der Zeppelin stirbt dabei
-> über seine **eigene** `explode()` (Hüllentrümmer in der Luft) statt als
-> Bodenwrack zu versinken.
->
-> **Fahrzeugbesatzung wehrt sich nur gegen Nahkampf** (2026-09-09,
-> `CrewedVehicle.crew_defends_melee_only`, ausgewertet in
-> `Unit._maybe_retaliate`): Beschuss aus der Ferne zieht **niemanden** vom
-> Fahrzeug. Vorher galt das nur für die Feuerramme — ein Nutzerreport aus der
-> Debugschlacht zeigte, warum es für alle gelten muss: ein weit hinten
-> stehendes Katapult verlor durch **einen** Feuerball auf ein Crewmitglied
-> plötzlich 2–4 Mann, die quer über das Feld zum Schützen rannten. Jenseits der
-> Leine (`SIEGE_CREW_LEASH`, 8 m) wird ein Mitglied nämlich **aus der Crew
-> gelöscht** (`_prune_crew`) — mit ihm gehen Feuerrate, Technikerboni und unter
-> `min_fire_crew` die Schussfähigkeit. **Nahkampf am Fahrzeug wird weiter
-> beantwortet**; dieser Kampf bleibt mit `FLEE_MELEE_RANGE` (1,8 m) innerhalb
-> der Leine. Luftschiff-Deckbesatzung wehrt sich ohnehin nie (`rides_airborne`).
->
-> **Werkstatt-Bemannung:** Die Werkstatt rekrutiert **wiederholt** (jede Sekunde) bis zu
-> zwei untätige eigene Braves im 12-m-Radius für das fertige Fahrzeug, solange es
-> unbemannt am Ausgang steht — nicht mehr nur einmalig im Moment der Fertigstellung.
-
-> **Bewegungsfreiheit großer Körper (Nutzervorgabe 2026-11-17, `CrewedVehicle.big_bodies_near` /
-> `clearance` / `yield_offset`):** Golems, Katapulte und Feuerrammen am Boden, Luftschiffe unter
-> sich. **Belegter Zielort:** liegt der Zielpunkt eines Marschs so nah an einem anderen großen
-> Körper, dass er nicht hinpasst, endet der Marsch, sobald er bis auf Berührungsabstand plus
-> eigenen Abstandsradius heran ist (`CrewedVehicle.blocked_goal_reached`,
-> `VEHICLE_BLOCKED_ARRIVE_SHARE`; Golems: 2 Körperradien) — niemand wird vom Platz geschoben.
-> **Ausweichen:** ein untätiges Fahrzeug **mit Fahrbesatzung** (`min_move_crew` aktiv) fährt einem
-> marschierenden großen Körper quer zu dessen Kurs aus dem Weg (`_tick_yield`, Vorlauf 3 halbe
-> Abstandsradien bzw. Körperradien des Läufers, 60 % des eigenen Tempos, nur auf Fahrzeugzellen;
-> `BODY_YIELD_*`) — außer der Läufer will genau an seine Stelle. Ein unbemanntes Fahrzeug weicht
-> nicht aus, es bleibt ein geparktes Hindernis im Fahrzeuggitter. Berührungsabstand: zwei Golems
-> die Summe ihrer Körperradien, sonst der größere der beiden Abstandsradien (das Gleichgewicht der
-> Abstandsregel im UnitManager).
-
-> **Einheiten-Hardcap:** max. **1000 Einheiten pro Stamm** (`Balance.TRIBE_MAX_UNITS`,
-> zusätzlich zum Bevölkerungslimit der Hütten). *(In Phase 10e von 1500 auf 1000
-> korrigiert — der Code stand immer auf 1000; Nutzerentscheidung 2026-08-04.)*
-> Der Cap zählt **alle** Einheiten, also auch Armee, Schamanin, Fahrzeuge und
-> Hütten-Besatzung — als reine Zivilbevölkerung sind damit realistisch ~700
-> erreichbar, nicht 1000.
-
-**Steuerung:**
-- **Rechtsklick** bewegt selektierte Einheiten (Standard-RTS-Selektion: Klick + Box-Select).
-- **Wegpunkt-Routen:** Für Einheiten können Routen aus mehreren Wegpunkten festgelegt werden
-  (Patrouillen oder einmalige Bewegungsabläufe).
-- **Shift reiht Befehle ein (2026-11-26, `Unit.order_queue`/`queue_order`):** Shift+Rechtsklick auf Baum,
-  Holzstapel, Gebäude oder Fahrzeug und das **B-Rechteck mit Shift** laufen erst, wenn die Einheit fertig ist
-  (Route, Holzarbeit, die vorher eingereihten Befehle) — mehrere Shift-Befehle laufen nacheinander. Ein
-  Shift-Bewegungsbefehl wartet ebenfalls hinter Arbeit oder einer vorhandenen Reihe. Warten weitere Befehle,
-  fällt ein Einzel-Baumbefehl nur diesen Baum und ein Stapel wird abgeliefert statt gehalten. Jeder Befehl ohne
-  Shift verwirft die Reihe. Sie wird nicht gespeichert.
-- **Auswahlrechteck Golems:** angewählt wird über die 3D-Körperbox (an der Kamera abgeschnitten, nur der Teil im
-  Bild), nicht über die Sprite-Formel — sonst landeten Riesen unterhalb des Bildrands in jeder Auswahl.
-- **Rally Points (Pflicht-Feature):** Für **alle Gebäude** – insbesondere Trainingshütten –
-  müssen Sammelpunkte per UI oder Rechtsklick setzbar sein. Neu erzeugte/ausgebildete
-  Einheiten laufen automatisch zum Rally Point.
-- **`Entf` reißt alle selektierten eigenen Gebäude ab** (Details in §5).
-- **Ein expliziter Befehl holt eine Einheit aus einem Gebäude zurück:** Wer gerade
-  ein feindliches Gebäude von innen demoliert (`State.RAID`, aus der Welt entfernt,
-  nicht anklickbar), kommt bei Bewegungs-, Angriffs- oder Zauberbefehl am
-  Gebäuderand wieder heraus und führt den Befehl aus (`Building.release_raider`,
-  `Unit._leave_building_for_order`). Praktisch betrifft das die **Schamanin**, die
-  über ihr Portrait auch im Gebäude anwählbar bleibt — alle anderen fallen beim
-  Betreten aus der Selektion (`UnitManager.unit_left_world`). Die KI schickt ihren
-  Demolierern bewusst keine Marschbefehle nach (`_marching_only`).
-- **Beim Platzieren selektierte Braves bauen automatisch mit** — kein zusätzlicher
-  Rechtsklick nötig. Braves auf einer **anderen Insel** werden nicht mitgeschickt
-  (sie könnten den Bauplatz nie erreichen).
-- **`B` zieht ein Holzfäll-Rechteck** (`Shift+B` beauftragt alle Hütten): die Braves
-  fällen jeden Baum darin und sammeln **auch die Holzstapel** im Rechteck ein — für
-  diese Stapel gilt weiter die **automatische** Ablieferung (anders als beim
-  Einzel-Rechtsklick, der Holz aufnimmt und *hält*). Wohin geliefert wird, hängt
-  davon ab, wo der Stapel liegt:
-  - **an einem eigenen Gebäude** (also bereits „abgeliefertes" Holz): in die
-    **nächste Holzstation**. Gibt es keine, bleibt der Stapel liegen — ihn zum
-    Gebäude zu tragen, an dem er schon liegt, wäre ein Weg im Kreis.
-  - **frei im Gelände:** zum nächsten eigenen Gebäude, mit Vorrang für den größten
-    offenen Bedarf (siehe §5) bzw. eine Holzstation in Reichweite.
-  - Der **eigene Bestand einer Holzstation** ist nie Sammelziel, sonst würden zwei
-    Stationen ihren Bestand endlos hin- und herschaffen.
-  - **Was zählt (2026-11-26):** ein Baum oder Stapel, dessen **weißer Ring** ins Rechteck reicht
-    (`ring_touch`). Ecken über dem Void bleiben, wo sie gezogen wurden; nur die Hülle wird auf die
-    Scheibe beschnitten (`TribeCommands.crop_to_disc`) — vorher machte das radiale Klemmen die Kante
-    am Kartenrand zur Sehne und Randbäume fehlten.
-
-> **Bewegungsbefehle und Wasser (2026-11-15):** eine Fußeinheit bekommt nie ein Ziel im
-> Wasser. `TribeCommands.order_move` prüft den Klickpunkt mit `land_point()`: ein Klick auf
-> **offenes Wasser** schickt keine Fußeinheit los (Rückgabe 0, die UI spielt den
-> Abgelehnt-Ton; Luftschiffe fliegen trotzdem), ein Klick **am Ufer** — an Land oder bis
-> 1,5 m ins Wasser (`SHORE_SNAP`) — geht an Land, und jeder Formationsplatz, der im Wasser
-> läge, wird auf das nächste Land gezogen (`_land_slot`): die Gruppe stellt sich **am Ufer
-> entlang** auf. Wasser = Geländehöhe am Punkt ≤ `SEA_LEVEL` (der Mausstrahl trifft den
-> Meeresgrund).
->
-> **Portrait der Schamanin:** zeigt für eine stehende Schamanin dasselbe Bild wie die Welt —
-> Ruhepose, und die Idle-Animation nur dann, wenn sie in der Welt gerade läuft
-> (`Sidebar._sync_portrait_rest` fragt `UnitRenderer.idle_frame` mit denselben Werten).
-
-## 5. Gebäude & Wirtschaft
-
-- **Holz** ist die **einzige physische Ressource**. Braves sammeln es von **wilden Bäumen**;
-  es wird für Bau und Ausbau von Gebäuden benötigt.
-- **Hütten (Huts):** **7 Holz**, Platz für **10** Bevölkerung — und **ausbaubar in vier
-  Stufen bis zum Wohnpalast** (Phase 10f):
-
-  | | Stufe 0 „Hütte" | Stufe 1 | Stufe 2 | Stufe 3 | Stufe 4 „Wohnpalast" |
-  |---|---|---|---|---|---|
-  | Holz (kumuliert) | **7** | 11 | 15 | 19 | **23** |
-  | Bevölkerungsplätze | **10** | 18 | 26 | 34 | **45** |
-  | Arbeiterplätze | **2** | 3 | 4 | 5 | **6** |
-
-  - **Ausbau:** Ein Timer (90 s nach Fertigstellung bzw. nach dem letzten Ausbau) macht
-    die nächste Stufe **fällig**; ist sie erlaubt und liegt Holz in Reichweite, verlässt
-    die **gesamte Besatzung** die Hütte, holt **4 Holz** und baut aus. Eine ausbauende
-    Hütte produziert deshalb **nichts**, **behält aber ihren Wohnraum**. Der Fortschritt
-    läuft über den vorhandenen Balken, beim Ausbau **blau** (Produktion gold, Abriss rot).
-    Gesperrt wird der Ausbau stammweit über die Schaltfläche **„Ausbau erlauben"** beim
-    Wachstumsregler oder pro Hütte über deren **Pause-Knopf**; ein fälliger Ausbau wartet
-    dann sichtbar. Reparatur hat Vorrang — Schaden bricht einen laufenden Ausbau ab und
-    gibt sein Holz zurück, ebenso ein Ausbau, der **2 min** keinen Fortschritt macht
-    (etwa weil die Bauarbeiter getötet wurden). Das Ausbauholz zählt zur
-    **Abriss-Erstattung**.
-  - **Bemannung (Phase 7i):** Eine Hütte produziert nur **mit Besatzung** (Braves, im
-    Gebäude versteckt, zählen weiter zur Bevölkerung, **kein Mana**). Leere Hütte = keine
-    Produktion; die Rate ist **linear in der Besatzung** (30 s je Brave und Arbeiter, also
-    15 s auf Stufe 0 und 5 s im Wohnpalast). Bemannung manuell (Braves + Rechtsklick auf
-    die Hütte) oder automatisch per **Wachstumsregler** (pro Stamm, UI bei Bevölkerung/
-    Mana): **Kein** (leert alle Hütten), **Minimal** (1 Besatzung je Hütte), **Maximum**
-    (füllt Hütten bis zur Stufen-Kapazität). Automatisch werden nur **nahe idle** Braves
-    eingezogen.
-- **Trainingsgebäude:** **Kaserne** (Krieger, 5 Holz/2 s), **Feuertempel** (Feuerkrieger,
-  **18 Holz**/3 s, großer vieleckiger Bau, 8×8), **Tempel** (Prediger, **15 Holz**/4 s,
-  doppelt so groß, 6×6), **Ausbildungshalle** (Techniker, **10 Holz**/**8 s**, 4×4 —
-  die langsamste Ausbildung im Spiel; der Techniker ist über seine Fahrzeugboni bezahlt,
-  nicht über seine Werte). Ablauf: Brave betritt das Gebäude → kommt nach Ausbildungszeit als
-  entsprechende Kampfeinheit heraus → läuft zum Rally Point. **Die Schlange endet nach der dritten
-  Windung** um das Gebäude (Nutzervorgabe 2026-11-23, `TrainingBuilding.queue_capacity()`; vorher lief
-  die Platzsuche dort aus und alle weiteren Braves ballten sich auf dem letzten Punkt): wer nicht mehr
-  hineinpasst, geht zum nächsten Gebäude derselben Art mit Platz (`TribeCommands.order_train`) oder
-  macht weiter, was er tat; ein Hütten-Sammelpunkt auf einem vollen Lager lässt den neuen Brave an
-  der Hütte. Ein Besitzer kann die Schlange zusätzlich kürzen (`queue_limit`, die KI tut das).
-- **Ritualkammer (Nutzervorgabe 2026-11-16, `RitualChamber`):** seit 2026-11-22 **immer**
-  im Baumenü (der Schalter „Ritualkammer (experimentell)“ in den Optionen ist entfallen; ein alter
-  Eintrag `ritual_chamber` in `user://settings.cfg` wird beim nächsten Speichern entfernt);
-  die KI baut sie nie. **20 Holz, 3×3**, Ablauf wie ein Ausbildungsgebäude, aber **heraus
-  kommt niemand** — der Brave ist nach **1 s** weg. Mana: je Brave so viel wie ein Krieger in
-  der Kaserne (0,6/s × 2 s = 1,2, hier in 1 s; bis 2026-11-21 1,8 bei 3 s; `training_mana_rate()`). **Je zwei Opfer**
-  (je Stamm gezählt, `Tribe.ritual_sacrifices`, über alle Kammern) bekommt ein **zufälliger
-  eigener Golem oder Dämonengolem einen Kill** (`_credit_kill`, mit allem, was ein Kill
-  bringt); ohne lebenden Golem gehen **20 Mana** (seit 2026-11-18, vorher 10) in einen zufälligen der drei Golemzauber
-  (Golem, Dämonengolem, seit 2026-11-18 auch Genesisgolem), der **aktiv** (eingeschaltet) und nicht voll ist; ist keiner aktiv und offen, in einen
-  zufälligen nicht vollen (alle voll: verfällt). Werte `Balance.RITUAL_CHAMBER_*`; das Leben
-  (450 wie die Ausbildungshalle) ist eine Annahme.
-- **Bauabstand (Nutzervorgabe 2026-11-16, `Balance.BUILDING_MIN_GAP` = 1):** ein neuer Bauplatz
-  muss von jedem anderen Gebäude und jeder Baustelle mindestens so viele Zellen (= Meter)
-  Abstand halten (`TribeCommands.keeps_building_gap` in `can_place_at`) — für Spieler,
-  KI und die Platzsuche der Szenarien. 0 = dicht an dicht wie vorher.
-  **Vor dem Eingang 1 m mehr** (Nutzervorgabe 2026-11-23, `BUILDING_ENTRANCE_EXTRA_GAP` = 1): in
-  einem Streifen Türzelle ± 1 (`BUILDING_ENTRANCE_APRON_HALF_WIDTH`) bleiben vor der Tür 2 m frei
-  (`Building.entrance_apron_rect`) — für die Tür des neuen Bauplatzes **und** die Türen der stehenden
-  Gebäude; vorher ließ sich ein Eingang durch enges Bauen versperren.
-- **Baustellen-Optik und Angreifbarkeit (Nutzervorgabe 2026-11-23):** Eine Baustelle **ohne
-  verbautes Holz** (`build_progress` = 0, `Building.is_bare_plot()`) zeigt kein Gebäude, nur einen
-  leicht weiß hervorgehobenen Grundriss mit Pfeil an der Tür (folgt dem Gelände beim Planieren); sie
-  ist **kein Angriffsziel** (`is_attackable()`) und nimmt **keinen Schaden** (Einheiten, Zauber,
-  Katapult, Lava — nur ein Geländebruch räumt sie ab). Geliefertes, aber noch nicht verbautes Holz
-  ändert daran nichts. Ab dem ersten verbauten Holz steht ein **Gerüst** (`Scaffold`, so groß wie
-  Grundriss und Modellhöhe) und die Baustelle ist angreifbar: Baustufe 1–3 (Fortschritt < ¼, < ½,
-  < ¾) = Gerüst mit 1/2/3 Höhenstufen, **Baustufe 4** (ab ¾) = das fertige Gebäude im vollen Gerüst,
-  fertig = Gebäude allein (`construction_visual_stage`, `VIS_FINISHED`). Kein Herauswachsen aus dem
-  Boden mehr; ein Abriss läuft die Stufen rückwärts. Das Gerüst ist austauschbar:
-  `assets/models/buildings/<kind>_scaffold.glb` oder `scaffold.glb` (1×1 m Grundfläche, 1 m hoch,
-  Tür Süd, Kinder `Tier1`–`Tier3`), sonst prozedural. Prüfbilder: `tests/diag_construction_look.gd`
-  (ohne `--headless`).
-- **Weitere Gebäude:** **Förster** (Setzlinge/Holzwirtschaft, Phase 7d),
-  **Katapultwerkstatt** (**12 Holz**, 7×4; Katapult **5 Holz**) und **Feuerrammenwerkstatt** (**8 Holz**,
-  **3×6** — schmale Front, tiefe Halle, beide Phase 7f; Feuerramme **3 Holz**; jeder ihrer Feuerstöße macht seit 2026-11-21 jeder getroffenen Einheit **einmal 5 Schaden flach** — auch wer aus dem Strahl läuft und zurückkommt, erst der nächste Stoß trifft wieder —, dazu der Brand wie bisher, `FIRERAM_BURST_DAMAGE`), **Luftschiffwerft** (18 Holz;
-  Luftschiff **7 Holz**; Werte vom 2026-11-21, vorher Rammenwerkstatt 10, Werft 20, Katapult 6, Ramme 4, Luftschiff 8),
-  **Wachturm** (4 Holz, 2 Besatzungsplätze mit Reichweitenbonus, Phase 7h),
-  **Holzstation** (1 Holz, 1×1, Lager für 20 Holz).
-- **Turmbesatzung ist ein geschützter Vorrat, aber kein unantastbarer** (Phase 7h):
-  sie bleibt in der Welt registriert (sichtbar auf der Plattform) und ist für Nah- und
-  Fernkampf, Bekehrung und Hypnose **kein Ziel** (`Unit.is_targetable()`), nimmt aber
-  weiter **Flächenschaden** (Schwarm, Feuerregen, Lava). Sie **paniert nie** (2026-09-08,
-  `start_panic` weist stationierte Einheiten ab) — sie hat keinen eigenen Welt-Tick, ein
-  Panikzustand liefe also nie ab und blieb ewig stehen. **Brand zählt dagegen normal:**
-  `Unit.tick` ruft für stationierte Einheiten `_tick_burning` auf, der Brand macht
-  Schaden, endet nach seiner Zeit und kann im Turm töten — der Tod löst die
-  Stationierung, sonst verrottete die Leiche nie.
-- **Reinkarnationsplatz:** Respawn-Ort der Schamanin (siehe §4).
-- **Gebäude-Lebenspunkte (2026-09-08):** alle Werte in `Balance` sind gegenüber der
-  Vorversion **um 50 % erhöht** (Hütte 450 bis 720 je Ausbaustufe, Kaserne 600,
-  Tempel 660, Feuertempel 900, Förster 375, beide Werkstätten 525, Luftschiffwerft 750,
-  Holzstation 180, Wachturm 300). **Belagerungswaffen sind davon unberührt:** eine
-  Zerstörungsstufe ist `ceil(30 % × max_health)`, also bleibt es bei genau **einer Stufe
-  pro Katapult-/Rammentreffer** (vier Treffer = zerstört). Ebenso relativ: Blitz (+2),
-  Erdbeben (+2), Tornado, Golem, Lava und die Reparaturkosten in Holz. **Nicht**
-  nachgezogen wurden bewusst die Quellen mit festem HP-Betrag — Feuerkrieger-Beschuss
-  (5), Feuerregen (20 je Ball) und der Nahkampf-Abriss (6 HP/s je Abreißer) brauchen
-  jetzt 50 % länger.
-- **Gebäudezerstörung (4 Zerstörungsstufen):** Stufe 0 = intakt. Stufen 1–3 (ab 30 % /
-  60 % / 90 % Schaden): Gebäude **nicht nutzbar (keinerlei Produktion)**, per Rechtsklick
-  durch Arbeiter **reparierbar** — die Reparatur kostet **Holz proportional zum
-  reparierten Schaden** (`floor(Schadensanteil × Holzkosten)`, z. B. 90 % Schaden an der
-  Hütte → 90 % der Hütten-Holzkosten, abgerundet); visuell brechen mit steigendem Schaden
-  mehr Stücke aus dem Modell. Stufe 4 (100 %): Gebäude **versinkt im Boden** und ist
-  zerstört, der Bauplatz ist wieder normal betretbar/bebaubar.
-  Details: `plans\06_shaman_spells.md`.
-- **Abriss (`Entf`, Phase 10d):** Eigene Gebäude sind abreißbar, der Auftrag ist
-  **endgültig** (kein Abbrechen). Eine Baustelle **ohne Baufortschritt** ist sofort weg
-  und gibt **100 %** des eingesetzten Holzes zurück; alles andere wird eine
-  **Arbeiter-Aufgabe** mit **75 %** Erstattung — der Baufortschritt läuft rückwärts, die
-  Baustufen (Gebäude im Gerüst, dann Gerüststufen) laufen sichtbar zurück und das Holz kommt **portionsweise** als Bodenstapel am
-  Bauplatz an. Ein abzureißendes Gebäude ist **nicht nutzbar** (Besatzung/Trainees werden
-  lebend ausgeworfen) und zeigt seinen Abriss über den **roten** Fortschrittsbalken.
-  Der **Reinkarnationsplatz ist nicht abreißbar**.
-- **Bauverfall (Phase 10d):** Eine Baustelle, die **2 Minuten** keinerlei Fortschritt macht
-  (kein Holz, keine Planierung, kein Aufbau), **verfällt** und gibt ihr geliefertes Holz
-  am Platz zurück. Das räumt unerreichbare und vergessene Bauplätze wieder ab.
-- **Erreichbarkeit (Phase 10d):** Bauarbeiter werden **nur** für Baustellen angeworben, die
-  sie zu Fuß erreichen können (gleiche Navigationsinsel). Ein Arbeiter, dem das Gelände
-  seine Baustelle wegnimmt (Landbrücke, Erdbeben, Absinken), legt sein Holz ab und
-  beendet den Auftrag statt hängen zu bleiben.
-
-## 6. Magiesystem
-
-- **Mana** wird **passiv** generiert; die Rate skaliert mit der **eigenen
-  Bevölkerungszahl**, aber **gedämpft** (Phase 10k): bis 100 Anhänger zählt jeder voll,
-  darüber nur noch etwa **ein Viertel** je weiterem Kopf. 500 Anhänger liefern damit
-  genau das **Doppelte** von 100, 1000 das **3,2-Fache** (vorher das Zehnfache). Die
-  Kurve ist `1 + ln(1 + (n−100)/10000) / ln(1,04)`; die Konstanten sind nicht gefittet,
-  sondern fallen aus den Zielwerten heraus (`400/10000 = 0,04`).
-- **Mana kostet auch Unterhalt:** eine voll besetzte **Försterei** 2,4 Mana/s (0,6 je
-  Arbeiter) und jedes **aktiv ausbildende** Trainingsgebäude 0,6 Mana/s. Beides wird vom
-  Einkommen abgezogen, **bevor** geladen wird. **Fahrzeugbau und die Brave-Produktion
-  der Hütte kosten kein Mana** — die Buchung hängt bewusst an `TrainingBuilding.trainee`,
-  nicht an `Building`. Wer in der Warteschlange steht, kostet nichts. Zusatzmana durch
-  Beten gibt es nicht (mit 10c entfallen).
-- **Ladungssystem:** Mana wird automatisch in **Zauber-Ladungen** umgewandelt (je Zauber
-  `charge_cost` und `max_charges`); Casts verbrauchen gespeicherte Ladungen, es gibt
-  keinen separaten Cooldown. Anzeige als Ladungs-Pips **plus zwei Ladebalken** je Zauber:
-  **blau** der echte Fortschritt, **gold** dahinter ein Ratenbalken, der immer wieder
-  durchläuft und nur im offenen Teil sichtbar ist (Original-Populous-Muster). Seine
-  Umlaufzeit ist logarithmisch aus der Restzeit abgeleitet, weil die Restzeiten drei
-  Größenordnungen überspannen. Ab 30 s steht die Restzeit zusätzlich als Zahl da — sie
-  ist eine **Momentaufnahme** und springt, sobald ein anderer Zauber voll wird.
-- **Alle aktiven Zauber laden gleichzeitig** und teilen sich das Einkommen zu gleichen
-  Teilen. Da die Zauber unterschiedlich viel pro Ladung kosten, ergeben sich daraus
-  von selbst individuelle Aufladezeiten — **billige Zauber sind schneller wieder da**.
-- **Zauber sind per Rechtsklick abschaltbar.** Ein abgeschalteter Zauber wird nicht mehr
-  geladen (sein Anteil geht an die übrigen), seine **gespeicherten Ladungen bleiben
-  nutzbar** und sein angefangener Ladebalken bleibt erhalten. Zu Spielbeginn sind alle
-  Zauber aktiv. Ein **voller** Zauber wird ebenfalls nicht mehr geladen und kostet nichts.
-- **Kein Mana-Banking:** Einkommen, das keinen Abnehmer findet (alles voll oder
-  abgeschaltet), **verfällt**. Der Förster-Unterhalt wird vom Einkommen abgezogen,
-  bevor geladen wird.
-- **Zauberzeit 0,5 s für alle Zauber** (`Balance.SHAMAN_CAST_TIME`): In diesem Wind-up
-  spricht die Schamanin die **Zauberformel** (`spell_voice_<id>`). Der Sound des Zaubers
-  selbst (`spell_<id>`) kommt getrennt davon, erst **wenn der Effekt eintritt**
-  (Einschlag/Ausbruch/Bodenbewegung). Aus Wachturm und Luftschiff zaubert sie ohne Wind-up.
-- **Der Effekt kann später eintreten als das Wind-up** (`Spell.effect_delay`): Feuerball,
-  Blitz, Schwarm, Hypnose, Tornado, Landbrücke und Ebene wirken **sofort**; Feuerregen und
-  Absinken **0,5 s später** (also insgesamt wie vor der Verkürzung); Vulkan, Erdbeben und
-  Supertornado **1,0 s später**. Die Schamanin ist nach ihren 0,5 s in jedem Fall wieder
-  frei — die **Ladung ist mit dem Wind-up verbraucht**, und den verzögerten Effekt zündet
-  ein kleiner Träger auf der Projektilliste (`Spell.DelayedEffect`), der auch ihren Tod
-  überlebt.
-- **Zaubersprüche:** Grundset (1–5) aus Phase 6, erweitertes Set (6–10) aus Phase 7c,
-  Supertornado (11) und **Hypnose (12)** aus Phase 10k. „Ladungen" = `max_charges`; der
-  **Mana-Bedarf pro Ladung** (`charge_cost`) steigt stark mit der Mächtigkeit.
-- **Kein Zauber unter 9 m Reichweite** (Nutzervorgabe 2026-09-07): der Feuerball war
-der einzige mit 8 m und zwang die Schamanin unnoetig nah heran; alle uebrigen lagen
-schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
-
-**Die Kosten wurden in Phase 10k neu gesetzt** und der Gesamtspeicher wuchs von 2460
-  auf 10 310 Mana. Damit ist der **An/Aus-Schalter der Zauberleiste die zentrale
-  strategische Entscheidung**: bei voller Leiste braucht ein Vulkan über 14 Minuten,
-  allein geladen 45–80 s. Auch die **KI schaltet ab** — sie hält aktiv, was in ~120 s
-  ladbar ist, und schaltet teure Zauber zu, sobald alles Aktive voll ist (Einkommen ohne
-  Abnehmer verfällt, es gibt kein Mana-Banking).
-
-| # | Zauber | Mana/Ladung | Ladungen | Reichweite | Effekt |
-|---|---|---|---|---|---|
-| 1 | **Feuerball** | 30 | 4 | 9 m | **Störwaffe, kein Killer** (10k): 20 HP Direkttreffer, 10 HP Splash — dazu wird der Direkttreffer **4 m hochgewirbelt**, Splash-Opfer 2 m. Sturzschaden nach der spielweiten Regel je Meter, Landung rollt aus wie jeder Sturz. Der Ball **verfolgt** das beim Auslösen erfasste Ziel, solange es nicht weiter als 6 m vom Zielpunkt wegläuft. Nahe dem Scheibenrand wird er dadurch zum Gruppentöter. |
-| 2 | **Lightning (Blitz)** | 200 | 4 | 12 m | Trifft Einheiten (**4 × Brave-Leben** Schaden; angrenzende Einheiten kommen kurz ins Rollen) oder Gebäude (**+2 Zerstörungsstufen**). Das Opfer wird zum **Rand** seines Zielkreises gemessen (2026-11-23): ein Klick auf den Körper eines großen Golems trifft ihn. Zielt man mit dem Blitz auf einen feindlichen Golem, rastet der Zauber auf ihn ein und sein Ring **blinkt rot** wie bei Fahrzeugen und Zeppelinen (`SpellTargeting.GOLEM_SPELLS`, `SelectionManager.enemy_golem_at`). |
-| 3 | **Swarm (Insektenschwarm)** | 100 | 4 | 10 m | Spawnt einen **zufällig wandernden Schwarm (10 s)**; Gegner in der Nähe geraten in **Panik (6 s)** und erleiden leichten Schaden. Schamanin ist gegen den Panikeffekt immun. |
-| 4 | **Landbridge (Landbrücke)** | 150 | 4 | 9 m | Kein Schaden. Hebt Terrain in **breiter Linie** an: über Wasser auf Küstenniveau, sonst auf das Niveau des Zielpunkts; bei Höhendifferenz entsteht eine **begehbare Schräge** (→ Laufzeit-Terrainverformung, §3). |
-| 5 | **Tornado** | 220 | 3 | 11 m | Windhose (8 s), wandert zufällig; der Wirkbereich ist ein **Trichter**: am Boden 2,2 m, zur Spitze hin auf das **1,7-Fache** aufgeweitet (`TornadoVortex.TOP_WIDEN`, also 3,7 m Mündung) — fliegende Ziele und Luftschiffe fängt er also deutlich weiter außen als Fußtruppen, und die Hochgewirbelten kreisen oben auf dem breiteren Radius; über Gebäuden **+1 Zerstörungsstufe alle 2 s**. Einheiten im Weg werden zur Spitze **hochgewirbelt**, kurz mitgetragen und mit hoher Geschwindigkeit **weggeschleudert** (Sturzschaden ½ Brave-Leben + Rollschaden; ins Wasser = Sofort-Tod). |
-| 6 | **Erdbeben** | 400 | 2 | 11 m | Hebt/senkt das Terrain entlang einer zufälligen Verwerfung (Laufzeit-Verformung), beschädigt Gebäude. |
-| 7 | **Vulkan** | 1600 | 1 | 12 m | Hebt einen **Vulkan mit echtem Krater** (10k): Radius 7 m, höchster Ring ist der Kraterrand bei 0,55 × Radius, innen eine 1,5 m tiefe Mulde. Die Lava quillt in der Mulde hoch, tritt über den Rand und läuft außen hinunter — **ein** großer Schwall mit längerer Lebensdauer. Danach füllt sich die Mulde zum kleinen runden Gipfelplateau. Teuerster Zauber. |
-| 8 | **Feuerregen** | 775 | 2 | 12 m | **Dauerregen statt Salve** (10k): 20 s lang fallen Bälle in zufälligen Abständen (Ø 0,3 s) auf zufällige Punkte im Umkreis von 7,2 m. Je Ball 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden** (= ein Kriegerschlag). **Kennt keine Freunde** (2026-09-06, `FireballBolt.friendly_fire`): Schaden, Brand, Rückstoß und Gebäudeschaden treffen **auch eigene Einheiten und Gebäude** — nur der **Panik-Ring** für Zuschauer außerhalb der Einschläge bleibt gegnerisch (Brennende panieren ohnehin). Die KI lässt die Salve aus, wenn eine eigene Einheit im Zielgebiet steht. Über ~100 Bälle fallen Gebäude — gewollt (waren ~67, bis die Gebäude-HP am 2026-09-08 um 50 % stiegen; der Ballschaden blieb bewusst fest). |
-| 9 | **Ebene** | 300 | 3 | 10 m | Ebnet das Zielquadrat exakt ein (harte Kanten). |
-| 10 | **Absinken** | 350 | 3 | 10 m | Senkt das Zielgebiet ab (nie unter den Meeresboden). |
-| 11 | **Supertornado** | 1200 | 1 | 12 m | Doppelt so breiter Trichter (4,4 m am Boden, **7,5 m an der Mündung**), 12 m hoch, 16 s, dazu zwei normale Tornados als Satelliten. Die Trichter-Aufweitung ist dieselbe Regel wie beim Tornado und wächst damit automatisch mit. |
-| 12 | **Hypnose** | 210 | 3 | 10 m | Bekehrt gegnerische Anhänger im **4 × 4 m**-Quadrat **vorübergehend (30 s)** zum eigenen Stamm: sie sind normal steuerbar und kämpfen für den Kontrolleur, Bevölkerung und Manaerzeugung wandern mit. Ein Zeichen über dem Kopf (Spirale, 2,25 m) zeigt die Fremdkontrolle — bei **allen** hypnotisierten Einheiten, egal wessen, und es ist das **einzige** Statussymbol, das der Brand nicht verdrängt (es sagt, wessen Einheit das ist). **Nur die Schamanin ist immun** — Prediger nicht; ein **Ragdoll** (in der Luft tödlich getroffen) ist ebenfalls kein Ziel, sonst holte der Stammeswechsel ihn aus seinem Sturz und er stürbe nie. Eine Bekehrung durch einen Prediger gewinnt und ist endgültig. Wer damit die **letzten** Einheiten eines Stammes nimmt, beendet ihn. |
-| 13 | **Golem beschwören** | 800 | 2 | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
-| 14 | **Dämonengolem beschwören** | 600 | 2 | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
-| 15 | **Genesisgolem beschwören** | 600 | 2 | 10 m | Beschwört einen **Genesisgolem** (siehe §4) — Ablauf wie Zauber 13 (`GenesisGolemSpell` erbt von `GolemSpell`). Hotkey **Y** (`cast_spell_15`). Wie der Dämonengolem seit 2026-11-21 bei allen Stämmen. Sounds `spell_voice_genesis_golem` / `spell_genesis_golem` (fehlen: stumm). |
-
-**Neue Mechaniken durch die Zauber:** Panik, Umherschleudern von Einheiten
-(Wurf-Parabel → Rollen bis zum Ausrollen), Gebäudezerstörung in Stufen (§5),
-Laufzeit-Terrainverformung (Erdbeben/Vulkan/Ebene/Absinken).
-
-**Wurfregeln (gelten für JEDEN Wurf, nicht nur Zauber):**
-- **Flughöhen-Deckel** `Balance.LIFT_MAX_HEIGHT` (8 m über dem Boden darunter).
-  Nur der Aufstieg wird gekappt — wer höher startet (vom Zeppelindeck
-  geschleudert), fällt von dort. Was vom Hochschub nicht mehr unter den Deckel
-  passt, wirkt stattdessen **seitlich**.
-- **Über den Rand = Sturz ins All** (Phase 10j; ersetzt die unsichtbare Mauer aus
-  10c). Wer geschleudert, gestoßen oder gerollt die Scheibe verlässt, **stirbt im
-  Moment des Randübertritts** und fällt danach als Leiche mit erhaltener
-  Geschwindigkeit weiter, bis er unter `Balance.VOID_FALL_DEPTH` entsorgt wird. Der
-  Tod am Rand (und nicht in der Tiefe) ist Absicht: Mana-Bonus, Todesschrei und
-  Respawn-Zähler laufen dort, wo man sie sieht. Der Tod ist **lautlos**
-  (`death_sfx_key()` leer) — **außer bei der Schamanin**, die hörbar stirbt, deren
-  Töter den Mana-Bonus bekommt und die am Reinkarnationsplatz respawnt.
-  Laufende Einheiten erreichen den Void nie (unbegehbar), Fahrzeuge lassen sich
-  nicht schleudern, und **Luftschiffe behalten ihren Clamp** — sie werden
-  befehligt, nicht geworfen. Zwei Granularitäten: **verlassen** wird per ZELLE
-  entschieden (`_leaves_the_disc`), **fallen** per PUNKT (`has_ground`).
-- **Fliegende Ziele:** Nahkampf und Bekehrung kommen nicht an sie heran, Lava
-  ignoriert sie, und Feuerkrieger-Feuerbälle machen **+10 % Schaden**
-  (`FIREWARRIOR_AIRBORNE_MULT`, auch je Flächenschaden-Opfer) und
-  **beschleunigen** bei der Verfolgung. Ein tödlicher Treffer in der Luft tötet
-  nicht sofort: die Einheit fällt als Ragdoll zu Boden und stirbt bei der Landung.
-  Sie schreit dabei **oben**, im Moment des Treffers (`unit_air_death`, gilt auch
-  für die vom Luftschiffdeck geschossene Besatzung; die **Schamanin** hat ihren
-  eigenen Schrei `shaman_air_death`, Hook `Unit.air_death_sfx_key()`) — **genau einmal je Einheit**
-  und **nur bei einem echten Lufttreffer**: wer am **Sturzschaden** stirbt, bekommt
-  den normalen Todes-Sound am Ende des Rollens,
-  weitere Treffer auf denselben fallenden Körper bleiben stumm; der eigentliche
-  Todes-Sound kommt Sekunden später beim Aufprall. Die Landung eines Ragdolls ist stumm.
-- **Wer die Landung überlebt, ist zu hören** (`unit_land`, `Unit.land_sfx_key()`):
-  jede Landung, nicht nur die aus Zaubern — Klippensturz, Rückstoß über eine
-  Kante, Tornado-Auswurf, Feuerkrieger-Uppercut. Gemeint ist die **Landung
-  selbst**: dass der Rollschaden danach noch tötet, ändert den Sound nicht.
-- **Verletzte fliegen leichter:** Die Anhebe-Chance des Feuerkrieger-Feuerballs
-  skaliert **invers zu den Lebenspunkten** des Ziels — bei voller Gesundheit die
-  Basis, kurz vor dem Tod das **Doppelte** (`FW_FIREBALL_LIFT_HP_MAX_MULT`, also
-  4 % → 8 %; rollendes Ziel 8 % → 16 %). Die Summe aus Anheben und Umwerfen ist
-  damit zur **Laufzeit nicht mehr konstant** — und gegen **rollende** Ziele
-  gewinnt bewusst das Umwerfen (**50 %**, Rolldauer **+0,5 s** je Treffer,
-  Nachbarn im Umkreis von **1,0 m** stürzen mit 50 % mit).
-- **Ein rollendes Ziel wird nicht gestoßen, sondern gelenkt und beschleunigt**
-  (der 0,35-m-Schubser war neben ~2,75 m Rollstrecke bedeutungslos): jeder Treffer
-  richtet die Rolle vom Schützen weg und legt **+2 m/s** drauf, **gedeckelt bei
-  12 m/s** (Tornado-Auswurftempo; der Deckel ist zwingend, weil die Rollgeschwindigkeit
-  am Scheibenrand direkt zum Wurf wird). Damit wird die Rolle zur **Impulsrolle** und
-  endet erst beim Ausrollen unter 1 m/s — deutlich später als die 0,5 s Mindestdauer,
-  bei durchlaufendem Rollschaden. Stehende Ziele werden weiterhin gestoßen.
-
-**Nachladen ist zielunabhängig:** Der Angriffs-/Nachladezähler einer Einheit (und der eines
-Turm- oder Deckschützen) wird bei einem **Zielwechsel im Kampf nicht** zurückgesetzt — ein
-sterbendes Ziel ist keine nachgeladene Waffe. Nur die **frische** Aufnahme eines Kampfes
-(aus Leerlauf/Marsch oder per Befehl) schlägt sofort zu. Bis 2026-09-02 gab jeder Kill einen
-Gratisschuss, was massierte Feuerkrieger auf das 1,44-Fache ihrer Feuerrate brachte.
-
-**Buff-System (2026-09-09, `Unit.BUFF_*`):** ein generisches Effektsystem für
-Einheiten, gedacht als Grundlage für spätere Zauber; erster Nutzer sind die
-Fahrzeugauren des Technikers. Fünf Effekte:
-- **Feuerresistenz** — der Brand macht höchstens **5 HP/s** statt 15 und löst
-  **keine Panik** aus (ein Insektenschwarm dagegen schon: Feuerresistenz gilt nur
-  für Feuer).
-- **Bekehrungsresistenz** — ein Prediger muss **3 s** auf das Ziel einreden, bevor
-  es sich überhaupt hinsetzt; danach läuft die Bekehrung normal. Der **erste**
-  Prediger belegt den Platz, ein zweiter wird abgewiesen, solange der erste
-  weitermacht (sonst setzten zwei Prediger einander im Scan-Takt zurück und das
-  Ziel wäre unbekehrbar). Bricht die Predigt **0,6 s** ab, verfällt der Vorlauf.
-- **Panikresistenz** — der Panikeffekt greift nicht, der **Schaden zählt trotzdem**.
-- **Regeneration** — heilt **auch im Kampf** (überspringt nur die 8-s-Wartezeit,
-  die Rate bleibt).
-- **Stärke** — Angriffsmultiplikator **×1,8 je Stapel, multiplikativ** (bis 2026-11-21 ×1,5) und **ohne
-  Deckel**. Wirkt auf **Nahkampf UND Fernkampf**: der Feuerball des Feuerkriegers
-  friert den Multiplikator **beim Abwurf** ein (der Schütze kann im Flug sterben).
-  Katapult und Feuerramme sind bewusst außen vor — deren Schaden ist Stufen-/
-  Flächenlogik, keine HP eines Angreifers.
-
-Zwei Entwurfsentscheidungen, die man kennen muss, bevor man daran arbeitet:
-**Auren haben keinen Timer** (`set_aura_buffs`, Replace-Semantik — das Fahrzeug
-sagt jeden Tick neu, was es gibt; verschwindet der Techniker, ist der Buff im
-selben Tick weg, es gibt keinen Aufräumpfad zum Vergessen), und **befristete
-Buffs zählen im eigenen Tick herunter** statt gegen eine gemeinsame Uhr — fast
-alle Tests ticken Einheiten direkt, eine Manager-Uhr stünde dort still. Preis
-davon: eine Einheit mit Buff-Arbeit **verweigert den SoA-Hold**
-(`_has_pending_buff_work`, wie schon `_burn_time`), sonst liefe „heilt im Kampf"
-ausgerechnet im Kampf nie. Angezeigt wird **ein** Sammelsymbol über dem Kopf
-(`StatusFxRenderer.FX_BUFF`) mit der **niedrigsten** Priorität — Brand, Panik und
-die Hypnose-Spirale verdrängen es.
-
-**Zustandsanzeigen werfen keinerlei Schatten** (Sterne bei kritischer
-Verletzung, Panik, Brand, Hypnose): es sind UI-Glyphen über dem Kopf, und in der
-Massenschlacht würden hunderte davon die Shadow-Map fluten. Weltgeometrie
-(Gebäude, Bäume, Fahrzeuge) wirft weiterhin Schatten.
-
-**Skirmish-Karten (Phase 7i, Kantenlängen in 10j gewachsen):** Auswahl im
-Skirmish-Setup — **Insel** (Standard, 144), **Seenland** (288, See mittig, Start in
-den Ecken), **Bergpass** (288, Gebirge mit 3 Pässen), **Plateau** (144, erhöhte
-Start-Plateaus mit Rampe). Terrain-Kantenlänge ist pro Karte variabel
-(`MapGenerator.STANDARD_SIZE` / `LARGE_SIZE`; `TerrainData.SIZE` = 128 ist nur noch
-die Default-/Testgröße). Die Kanten wuchsen um **×1,128**, damit die **Fläche der
-Scheibe der alten Quadratfläche entspricht** (99,4 %) — die Scheibenwelt kostet
-also keine Spielfläche. Alle Karten sind rund.
-**Neue Karten (Nutzervorgabe 2026-12-05):** **Große Insel** (288, `ISLAND_LARGE`, bisher nur im Überleben),
-**Flusstal** (288, mäandernder Fluss West–Ost mit 3 Furten; Spieler Südufer West, KI 1+2 am Nordufer, KI 3 Südufer
-Ost — die KIs sind einander näher als dem Spieler) und **Kontinent** (`HUGE_SIZE` = 432, dreifache Kante; Spieler im
-Süden, KIs auf einem Bogen im Norden bei 210/270/330°, zwei Gebirgsgrate vom zentralen See zum Rand mit je zwei
-Pässen trennen das Spielerdrittel — Grat als Spitzdach ohne begehbare Krone, `CONT_*`). Reihenfolge im Menü:
-Insel, Plateau, Seenland, Bergpass, Große Insel, Flusstal, Kontinent. Prüfung: `tests/test_maps.gd`.
-
-## 7. Skirmish-KI
-
-- Die KI nutzt **exakt dieselben Mechaniken** wie der Spieler (keine Cheats, gleiche
-  Ressourcen-/Mana-/Trainingsregeln).
-- **State-Machine** mit mindestens drei Zuständen:
-  - **Build-State:** Hütten bauen, Holz sammeln lassen, Trainingslager errichten.
-  - **Train-State:** Braves in Trainingsgebäude schicken, Armee aufbauen.
-  - **Attack-State:** Truppen sammeln und mit Schamanin + Trupps die Spielerbasis angreifen.
-- Übergänge z. B. nach Schwellwerten (Bevölkerung, Gebäudezahl, Armeegröße, Mana).
-
-**KI-Ausbildung und Holz zu Baustellen (Nutzervorgabe 2026-11-23):**
-- **Kurze Schlangen, mehr Lager:** höchstens `AI_TRAIN_QUEUE_PER_CAMP` (6) Braves je Ausbildungsgebäude
-  (wartend + drinnen, als `queue_limit` auch für Hütten-Sammelpunkte); der Ausbildungsschub verteilt
-  sich auf alle Lager einer Art (`_camp_with_room`). Stehen alle fertigen Lager einer Art
-  `AI_CAMP_BACKLOG_TICKS` (15) KI-Takte am Limit und ist keines im Bau, plant die KI ein weiteres
-  (`_camp_backlog` → counts `camp_backlog` → `AIState.missing_camp_kind`); Deckel je Art jetzt 6
-  (`AI_MAX_CAMPS_PER_KIND`, vorher 4).
-- **Holz gezielt zur Baustelle:** Bauarbeiter holen nie aus Holzstationen und Stapel nur bis 24 m um die
-  Baustelle. Deshalb ist jetzt **jede** Baustelle, der Holz fehlt, ein Nachschubziel
-  (`_supply_targets`, größte Lücke zuerst), sobald es einen solchen fernen Vorrat gibt
-  (`_has_remote_stock`: Station mit Bestand außerhalb ihres Aufnahmeradius oder Stapel weiter als 24 m);
-  so viele Träger, wie Gänge fehlen (bis 3), bis zu 4 Trupps (`AI_MAX_SUPPLY_CREWS`). Der Nachschub
-  läuft jetzt auch, wenn die Fälltrupps vollzählig sind (vorher nur, solange welche fehlten). Zwei
-  Fehler im Nachschub-Brave behoben: er holte nie aus einer Station (`_tick_haul_pickup` verlangte ein
-  Depot als Ziel) und lieferte nicht an sein Ziel, sondern an das bedürftigste Gebäude neben der Quelle
-  (`_tick_loose_deliver`); Mitträger zählen jetzt mit (`_supply_peers_load`).
-
-**KI und Golems (Nutzervorgabe 2026-11-21, `scripts/ai/ai_golems.gd`, Werte `Balance.AI_GOLEM_*`):**
-- **Alle drei Golemzauber.** Sie beschwört 3 m vor ihrer Schamanin in Richtung des Ziels, wenn ein Feindgebäude im
-  Zauberradius steht (wie seit 2026-09-06), in einem großen Gefecht (mindestens 6 Bodenfeinde im Zauberradius,
-  `AI_GOLEM_SUMMON_MIN_ENEMIES`) oder gegen einen feindlichen Golem — höchstens 3 eigene Golems zugleich
-  (`AI_GOLEM_MAX`). Reihenfolge (`AIGolems.summon_order`, ein Zauber ohne Ladung fällt durch): **daheim** (Schamanin im
-  Verteidigungsradius, Bedrohung oder nicht im Angriff) Genesis → Dämon → Golem, **draußen** Dämon → Golem → Genesis.
-- **Der Genesisgolem ist vor allem Hauswache** (seit 2026-11-23 nicht mehr nur): er verteidigt, zieht aber mit der Angriffswelle und dem Zaubervorstoß, solange daheim keine Bedrohung ist, er mindestens 75 % seines Lebens hat (`AI_GENESIS_ATTACK_HP_SHARE`) und kein Holz ausliefert (`AIGolems.joins_wave`). **Holz:** untätig fällt er in einem Waldstück nahe der Basis (`_tick_genesis`, `order_chop_area`) und bringt sein Holz zur nächsten eigenen Baustelle, der noch Holz fehlt, sobald er `AI_GENESIS_DELIVER_MIN` (10) trägt, so viel, wie sie noch braucht, oder nicht mehr fällt (`GenesisGolem.order_deliver_wood`: er läuft zur Tür und legt dort ab, was ihr fehlt, als Stapel, den die Baustelle aufsaugt; den Rest behält er; nach 90 s ohne Ankunft gibt er auf). Ohne Bedarf isst er sein Holz wie bisher und wächst.
-- **Rückzug** (Nutzervorgabe 2026-11-23, `AIGolems.retreat_decision`): fällt ein KI-Golem unter 30 % seines Lebens, während er weiter als der Verteidigungsradius von der Basis steht, marschiert er heim (einfacher Marsch, er wehrt sich unterwegs nicht; sitzend steht er erst auf) und ist aus allen Marschbefehlen heraus (`is_retreating`, `_marching_only`), bis er 80 % wieder hat (`AI_GOLEM_RETREAT/RETURN_HP_SHARE`).
-- **Sitzen:** ein KI-Golem ab 30 m setzt sich, wenn mindestens 8 Feinde in Reichweite seiner Sitzangriffe stehen
-  (`AI_GOLEM_SIT_MIN_ENEMIES`, `Golem.sit_reach_radius`), und steht nach 6 KI-Takten ohne Feind darin wieder auf
-  (`AI_GOLEM_STAND_TICKS`) — über `TribeCommands.order_golem_sit/_stand` wie die Taste V. Sitzende werden in den
-  Wellenbefehlen übergangen (sie nehmen ohnehin keine an).
-- **Gewicht:** ein Golem zählt nach seinem Leben (`AIGolems.power_of`: Leben / 80, mindestens 1) — eigene in der Armee
-  (Wellengröße, Verteidigungskraft), feindliche in der Bedrohung. Vorher zählte jeder Golem als ein Mann.
-- **Kein schwächerer Gegengolem (Nutzervorgabe 2026-12-05):** steht ein feindlicher Golem im Zauberradius, überspringt
-  `_summon_golem` jede Golemart, deren frischer Golem weniger Leben hat als er (`AIGolems.summon_holds_its_own`:
-  Golem 800, Dämon 500, Genesis 1000) — gegen einen größeren bekäme er nur Schaden.
-- **Blitz zuerst (Nutzervorgabe 2026-12-05):** steht ein feindlicher Golem mit mindestens
-  `AI_LIGHTNING_PRIORITY_GOLEM_HP` (800) Leben im eigenen Gebiet (Bedrohung, `threat["golem"]`), lädt die KI
-  `AI_LIGHTNING_PRIORITY_TICKS` (120) Takte lang nur Blitz, bis er voll ist (`_note_golem_threat`,
-  `_tick_spell_charging`). Kleine Golems oder Golems außerhalb des eigenen Gebiets lösen das nicht aus.
-- **Gegen feindliche Golems:** Blitz (doppelter Schaden), sonst Feuerregen (voller Brand), nie auf eigene Einheiten; im
-  Dorf greifen die Feuerkrieger der Verteidigung den Golem gezielt an, die Miliz geht nur auf Feinde zu Fuß und nur so
-  viele, wie dort Nahkampfplätze sind (ein Brave ohne Platz nähme sonst den Golem).
-- Messung: `tests/diag_ai_match.gd` druckt je KI eine Golemzeile (Größe, Leben, was er tut, Holz, Zähler).
-
-**KI-Persönlichkeiten (Nutzervorgabe 2026-11-22, `scripts/ai/ai_personality.gd`):** dieselben Regeln, derselbe
-Controller, verschiedene Prioritäten. Auswahl im Skirmish-Menü je KI („Zufällig“ = verschiedene, solange welche übrig
-sind; `AIPersonality.resolve_ids`), headless `-- personalities=aggressive,economic,defensive` (Stammreihenfolge).
-Im Spiel zeigt der Tooltip der Stammesbalken in der Seitenleiste die Persönlichkeit (`Tribe.ai_personality_name`).
-- **Aggressiv** = das bisherige Verhalten; seine Werte SIND die alten Konstanten, ein Controller ohne Wahl spielt so.
-- **Ökonom:** baut früh Verteidiger — eine **Hauswache** (6 + 12 % der Bevölkerung, `guard_size`), die auch im
-  BUILD-Zustand ausgebildet wird —, aber **12 Hütten** vor dem Tempel, früherer Wohnungsdruck, 4 Hüttenbaustellen,
-  mehr parallele Baustellen; greift erst ab 70 Anhängern mit 24er-Welle an (oder wenn die Armee die doppelte Welle
-  erreicht, `AIState.next_state` `attack_min_pop`).
-- **Verteidiger:** 10 Hütten, **1 Turm direkt nach dem Feuertempel**, die **Katapultwerkstatt gleich nach den
-  Hütten**, nach dem Tempel die Feuerrammenwerkstatt; Türme wachsen mit dem Dorf (3 + 1 je 4 Hütten, max. 10),
-  kompakteres Dorf (wenige Siedlungsanker), größerer Verteidigungsradius, mehr Feuerkrieger, Hauswache 6 + 15 %;
-  greift ab 80 Anhängern an; **keine Zaubervorstöße**. (Zwei Türme + Werkstatt VOR den Hütten verhungerte die
-  Wirtschaft: gemessen 32 Anhänger bei 300 s gegen 80 beim Ökonomen.)
-- Der Weg in die Logik: `AIController.next_building_kind` reicht die Persönlichkeit als `counts`-Schlüssel an die
-  reine Bauordnung (`target_huts`, `housing_*`, `max_hut_sites`, `early_towers`, `early_workshops`, `army_shares`);
-  fehlen sie, gilt die alte Ladder. Die erste Welle kommt jetzt aus der Persönlichkeit (`first_wave_for(cramped)`) —
-  `AIState.army_attack_size` war vorher toter Code, die enge Arena hatte nie eine kleinere erste Welle.
-
-**KI-Zauber (2026-11-22):** vorher nutzte die KI praktisch nur Feuerball und Schwarm.
-- **Ladeauswahl** `AIState.spell_charge_plan`: Alltagsvorrat (`spell_reserve` der Persönlichkeit, z. B. Feuerball 3,
-  Blitz 2, Schwarm/Hypnose/Tornado/Landbrücke 1) lädt billigste-zuerst im Zeitbudget, und **ein großer Zauber als
-  Sparziel lädt immer mit** (`spell_goal`: der erste aus `spell_goals` ohne Ladung, danach der erste nicht volle —
-  so sammelt sie reihum je einen), sobald das Einkommen ihn in `AI_SPELL_GOAL_TIME_BUDGET` (600 s) füllen könnte.
-  Ist alles voll, gilt die alte Regel über alle Zauber (kein Mana verfällt). Die alte `spells_to_charge` lud nur
-  die billigsten — weil Feuerball/Schwarm ständig verbraucht werden, kamen teure Zauber nie dran.
-- **Heuristik** `_cast_spells`: neu **Hypnose** (auf Predigergruppen ab 2, auf Trupps ab 3 im 4×4-Quadrat, bewertet
-  mit `HypnosisSpell.units_in_square`), **Supertornado/Erdbeben/Feuerregen auf Menschenmengen** ab 8 Bodenfeinden
-  (`_cast_on_crowd`), **Tornado auf Klumpen** ab 4, auf Dörfer Vulkan → Erdbeben (ab 2 Gebäuden) → Supertornado /
-  Feuerregen (ab 3) → Absinken → Ebene → Tornado → Erdbeben → Blitz (`_cast_on_village`). Ein **voller**
-  Feuerballvorrat wird auch auf Einzelziele verschossen. Stammesblinde Zauber (Tornado, Supertornado, Feuerregen)
-  nie, wo eigene Einheiten **oder Gebäude** stehen (`_area_free_of_own`); Erdbeben schont zwar Eigenes, verformt aber
-  den Boden — nicht neben eigenen Gebäuden.
-- **Zaubervorstoß** (`_tick_raid`, Aggressiv/Ökonom): ist ein Belagerungszauber geladen (`AI_RAID_SPELLS`: Vulkan,
-  Erdbeben, Supertornado, Feuerregen), zieht die Schamanin außerhalb der Angriffswelle mit der halben Armee
-  (mind. 6) zum nächsten Feindgebäude; zurück, wenn die Zauber verbraucht sind, nach 90 Takten oder bei Bedrohung
-  daheim (dann übernimmt die Verteidigung); danach 120 Takte Pause. Die Welle (ATTACK) übernimmt einen laufenden
-  Vorstoß.
-- Messwerkzeug: `tests/diag_ai_match.gd` (volle KI-Partie mit Zaubern, Zwischenstände je Stamm inkl. Zauber je
-  Stamm, `AIController.casts`).
-- **Lohnt der Zauber? (Nutzervorgabe 2026-12-05)** Jeder Zauber der Heuristik läuft über `_cast_worth`: der
-  Gegnerwert im Wirkbereich (`_spell_value_at` — Einheiten nach Art, Gebäude nach Art/Ausbaustufe, Baustellen halb,
-  Werte `Balance.AI_SPELL_VALUE_*`) muss `AIState.spell_worth_needed` erreichen = Kosten /
-  `AI_SPELL_MANA_PER_VALUE` (60), daheim ×0,75, **wenn alle Zauber voll sind** ×0,25 (Mana verfiele sonst).
-  Brave 1, Soldat 2, Prediger 3,5, Schamanin 10, Hütte 4 (+1 je Stufe), Lager/Tempel/Werkstatt 6. Feuerregen braucht
-  so rund 7 Soldaten statt 5 Braves, Vulkan ein halbes Dorf statt 2 Hütten, Golembeschwörung ~3 Gebäude statt einer
-  Hütte. Ausnahmen: Landbrücke/Absinken zum Wegebahnen. Zähler: `AIController.dbg_spell_skips`.
-
-**Zielstamm (Nutzervorgabe 2026-12-05, `_update_target_tribe`):** vorher griff jede KI das feindliche Gebäude an, das
-ihrem Anker am nächsten lag — bei vier Basen im Kreis fielen die beiden Nachbarn des Spielers erst über den Stamm
-zwischen sich und danach gemeinsam über den Spieler her. Jetzt wählt jede KI einen Zielstamm nach
-`AIState.target_tribe_score`: Abstand, verlängert um `AI_TARGET_GANGUP_PENALTY` (0,6) je ANDERER KI mit demselben
-Ziel, ×0,85 fürs bisherige Ziel, ×0,75 für einen Angreifer der letzten 120 Takte. Neu bewertet alle 30 Takte, im
-Angriff nur, wenn das Ziel ausscheidet. Veröffentlicht als `Tribe.ai_target_tribe` (gespeichert im KI-Zustand);
-Welle (`_attack_target_position`) und Zaubervorstoß gehen dorthin, sonst wie bisher zum Nächsten.
-
-**Erste Werkstätten (Nutzermeldung 2026-12-05 „nie Zeppeline"):** die Werft war die letzte Sprosse der Bauordnung;
-gemessen baute in 20 min Seenland keine KI eine (auch nicht mit fast 1000 Anhängern). Ab `AI_FIRST_SHOPS_POP` (100)
-Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor der Lager-Skalierung.
-
-**Siegbedingungen (Phase 10d):**
-
-- Der **Reinkarnationsplatz ist unverwundbar** — kein Schaden von Einheiten, Zaubern,
-  Katapulten, Lava oder Terrainverformung, und er ist nicht abreißbar.
-- Er ist außerdem **kein gültiges Angriffsziel** (Phase 10g, `Building.is_attackable()`):
-  weder Einheiten noch Katapulte/Feuerrammen (auch nicht über deren automatische
-  Zielsuche), noch die Feuerkrieger auf dem Luftschiffdeck nehmen ihn an (deren
-  **automatische** Gebäudesuche hat den Filter erst seit 2026-09-02), und die KI
-  wählt ihn weder für Zauber noch als Ziel ihrer Angriffswelle. Das gilt **auch für den
-  Spieler** — ein Rechtsklick darauf bleibt ein Bewegungsbefehl. Ihn zu beschießen war
-  nie ein Weg zum Sieg; der Stamm fällt über seine **Anhänger** (siehe unten).
-- **Sturm auf Gebäude, Festhängen (Bugfix 2026-11-23, `tests/diag_building_stuck_village.gd`):**
-  Nahkämpfer gehen am begehbaren Zugang hinein (`Building.raid_entry_point()` = `delivery_point()`),
-  nicht an der rohen Türzelle — eine Tür im Wasser/am Hang lag nie in `RAID_ENTER_RANGE`. Ein
-  Verteidiger, an den man von der Tür aus nicht herankommt (`_reachable_from_door`: eigene Zelle
-  oder ein Nachbar begehbar und auf der Insel des Zugangs), zählt nicht als Torwache. Ein Nahkämpfer
-  gibt ein kleines Ziel ohne begehbaren Nachbarn auf seiner Insel auf (`Unit._melee_reachable`;
-  find_path schnappte zum Ufer, der „Pfad“ gelang und er stand dort ewig), ebenso ein Gebäude, zu
-  dem kein Pfad führt (Sturm und Feuerkrieger-Beschuss), und die Gebäudesuche überspringt für
-  Nahkämpfer Gebäude auf anderen Inseln.
-- Er **zerstört sich selbst**, sobald der Stamm außer der Schamanin **keinen Anhänger**
-  mehr hat. Danach ist kein Respawn mehr möglich.
-- Ein Stamm ist **besiegt, wenn er keine lebende Einheit mehr hat** — Gebäude retten ihn
-  nicht (eine Hütte produziert nur mit Besatzung, und Besatzung sind selbst Einheiten).
-- Beim Ausscheiden werden **alle** restlichen Gebäude und Fahrzeuge zerstört und Mana wie
-  Zauberladungen geleert. Ein ausgeschiedener Stamm nimmt **keine Befehle** mehr an (UI
-  **und** KI), produziert nichts und zaubert nicht. Das ist **irreversibel**; der Stamm
-  bleibt nur als Datenobjekt für Siegauswertung und Statistik erhalten.
-
-**Spielmodus „Überleben“ (2026-11-15):** Hauptmenü-Eintrag „Survivalszenarien“ → „Überleben (20 Wellen)“
-(`MatchConfig.survival()`, Direktstart `-- survival`) — Testgelände für Zauber und Golem auf der Standardinsel. Der Spieler
-hat eine kleine Basis auf der Kartenmitte (Reinkarnationsplatz, Schamanin, 3 voll bemannte
-Hütten, 12 Braves, **alle Zauber voll geladen — und mit jeder neuen Welle wieder**,
-`Balance.SURVIVAL_REFILL_SPELLS_EACH_WAVE`; das normale Einkommen der kleinen Basis brächte
-sonst kaum einen Zauber nach). Stamm 1 hat **weder Gebäude noch Schamanin noch KI**.
-`SurvivalMode` (`scripts/core/survival_mode.gd`) schickt **20 Wellen** aus Kriegern,
-Feuerkriegern (30 %) und Predigern (10 %): die erste nach 30 s, jede weitere **45 s nach dem
-Erscheinen der vorigen** (nicht nach ihrem Tod), jede größer als die davor
-(`8 + 2k + 14k²/100`: Welle 1 = 8, Welle 10 = 37, Welle 20 = 96; zusammen 877, also unter dem
-Einheiten-Hardcap). Größe, Mischung und Richtungen folgen **ohne RNG** aus der Wellennummer
-(`wave_size`, `wave_composition`, `wave_spawn_slots`). Gespawnt wird an 8 Punkten am Ufer
-(`find_spawn_cells`), je Welle aus 2, ab Welle 8 aus 3 Richtungen, die sich jede Welle
-weiterdrehen; die Welle läuft im Angriffsmove auf die Basis, untätige Wellengegner bekommen
-alle 6 s ein neues Ziel. **Sieg/Niederlage:** der Wellenstamm hat zwischen den Wellen keine
-Einheit und würde nach der normalen Regel sofort ausscheiden — deshalb nimmt ihn
-`GameState.set_defeat_exempt()` von der Siegprüfung aus, **bis die letzte Welle erschienen
-ist**; danach gilt die normale Regel (letzter Wellengegner tot → Sieg). Die Niederlage ist
-unverändert. Anzeige: `SurvivalHud` oben in der Mitte („Welle 3/20“, Countdown). Alle Werte:
-`Balance.SURVIVAL_*`.
-**Endlos-Überleben (Nutzervorgabe 2026-11-16):** zweiter Eintrag der Seite „Survivalszenarien“
-(`MatchConfig.survival_endless()`, `endless = true`, Direktstart `-- survival_endless`). Dieselbe
-Basis und dieselben Wellen, aber nach Welle 20 geht es weiter — die Größenformel läuft weiter
-(Welle 30 = 183, Welle 40 = 298), jede Welle größer als die davor (`SurvivalMode.endless`:
-`all_waves_spawned()` immer falsch). Der Schutz des Wellenstamms fällt nie, es gibt also
-keinen Sieg — das Spiel endet mit der Niederlage. Anzeige „Welle 23“ ohne Gesamtzahl. Der
-Einheiten-Hardcap des Wellenstamms (1000) kürzt späte Wellen, wenn der Spieler nicht genug
-tötet.
-**Überleben auf großer Karte (Nutzervorgabe 2026-11-19):** dritter Eintrag (`MatchConfig.survival_large()`,
-Direktstart `-- survival_large`): dieselbe Basis und 20 Wellen auf der Insel mit doppelter Kantenlänge
-(`MapGenerator.ISLAND_LARGE`, 288, nicht in der Skirmish-Liste), der Zuwachs je Welle verdoppelt
-(`SurvivalMode.growth_mult`, `SURVIVAL_LARGE_GROWTH_MULT`; Welle 1 bleibt 8, Welle 10: 66, Welle 20: 184), die Pause
-verdoppelt (90 s, `SURVIVAL_LARGE_INTERVAL_MULT`). Zusammen sind es mehr Einheiten als der Hardcap (1000) — späte
-Wellen werden gekürzt, wenn der Spieler nicht genug tötet.
-**Golem-Überleben (Nutzervorgabe 2026-11-19):** vierter Eintrag (`MatchConfig.survival_golems()`, `-- survival_golems`,
-`Main._setup_golem_survival`): der Spieler hat nur **zwei normale Golems**, schon auf **31,3 m** gewachsen
-(`GOLEM_SURVIVAL_HEIGHT`, über Kills wie im Spiel, ohne Strecken, und das Modell gleich in voller Größe —
-`Golem.snap_shown_size`; vorher wuchs die Figur über ~20 s auf ihre Größe, auch in der Startmission, dort jetzt
-ebenfalls sofort), 10 Zellen links und rechts der Mitte; keine Basis, keine Schamanin. **Endlose Wellen von allen
-Seiten in kleinen Trupps** (`all_fronts`: jede Welle aus allen 8 Spawnpunkten), erste Welle 50 Einheiten nach 20 s,
-dann **+14 je Welle alle 45 s** (`linear_first`/`linear_step`, `GOLEM_SURVIVAL_*`). **Verloren erst, wenn beide Golems
-tot sind:** die Golems sind `SurvivalMode.guardians` — solange einer lebt, ist der Spielerstamm von der Siegprüfung
-ausgenommen (Golems sind keine Anhänger), mit dem letzten fällt der Schutz. Untätige Wellengegner jagen ohne Anhänger
-und Gebäude die Golems (`_hunt_target`).
-
-## 8. Geplante Projektstruktur & Konventionen
-
-Zielbild für die kommenden Aufgaben:
+## 5. Struktur & Konventionen
 
 ```
-D:\game\Populous-TheEnd\
-├── project.godot
-├── CLAUDE.md                  # diese Datei
-├── plans\                     # Phasenpläne (00_overview.md) + PROGRESS.md (Ist-Stand, s. §10)
-├── scenes\                    # Szenen (.tscn): main, terrain, ui, units, buildings
-├── scripts\
-│   ├── core\                  # GameState, Spieler/Stamm-Verwaltung, Ressourcen, Mana
-│   ├── units\                 # Basisklasse Unit + Schamanin, Brave, Krieger, Feuerkrieger, Prediger
-│   ├── buildings\             # Basisklasse Building + Hütte, Trainingslager, Tempel, Reinkarnationsplatz
-│   ├── spells\                # Zauber-Implementierungen (Blast, Lightning, Swarm, Landbridge, Tornado)
-│   ├── ai\                    # KI-State-Machine (Build/Train/Attack)
-│   └── ui\                    # HUD, Selektion, Zauberleiste, Rally-Point-UI
-└── assets\                    # Sprites (Einheiten), 3D-Modelle (Gebäude), Texturen, Sounds
+project.godot
+scenes\     main.tscn, terrain, ui, units, buildings
+scripts\    core (GameState, Balance, NavGrid, MapGenerator, SaveGame …), units, buildings,
+            spells, ai, ui
+shaders\    Terrain, Wasser, Wasserfall, Lava, Tornado, Sternenhimmel
+assets\     Sprites, Modelle (.glb), Texturen, Audio
+tests\      run_tests.gd, test_base.gd, test_*.gd, diag_*.gd, benchmark_*.gd
+docs\  plans\  tools\
 ```
 
-**Konventionen:**
-- **UI-Sprache: Deutsch.** Code, Identifier, Dateinamen, Klassennamen: **Englisch**.
-- **GDScript-Styleguide:** `snake_case` für Variablen/Funktionen/Dateien, `PascalCase` für
-  Klassen/Nodes, **typisierte Deklarationen** (`var health: int = 100`,
-  `func take_damage(amount: int) -> void`).
-- Godot-Idiome bevorzugen: Signals für Entkopplung, Szenen-Komposition statt tiefer
-  Vererbung, `class_name` für gemeinsame Basisklassen (Unit, Building, Spell).
-- Kleine, gezielte Änderungen; bestehende Muster/Hilfsfunktionen wiederverwenden;
-  keine unnötigen Refactorings.
+- **UI-Sprache Deutsch;** Code, Identifier, Datei- und Klassennamen **Englisch**.
+- GDScript typisiert (`var health: int = 100`, `func take_damage(amount: int) -> void`),
+  `snake_case` für Variablen/Funktionen/Dateien, `PascalCase` für Klassen/Nodes.
+- Godot-Idiome: Signals zur Entkopplung, Szenen-Komposition statt tiefer Vererbung,
+  `class_name` für Basisklassen (Unit, Building, Spell).
+- Balance-Werte als Konstante in `balance.gd`, nicht verstreut im Code.
+- Tests erben von `TestBase` (`tests/test_base.gd`) und prüfen mit `check(cond, msg)` — kein
+  `assert()` (in Release-Builds wirkungslos).
+- Kleine, gezielte Änderungen; bestehende Muster wiederverwenden; keine unnötigen Refactorings.
 
-## 9. Verifikation
+## 6. Verifikation
 
-- **Nach jeder Skript-Änderung:** Syntax-Check per
-  `& $GODOT --path D:\game\Populous-TheEnd --headless --check-only --script <datei>.gd`
-  oder headless-Projektstart (`--headless --quit`) und Output auf Fehler prüfen.
-- **Funktional:** Spiel per `& $GODOT --path D:\game\Populous-TheEnd` starten und die
-  betroffene Mechanik im Spiel prüfen.
-- **Kein MCP-Compile/-Check** vorhanden (siehe Sonderfall-Hinweis oben). Wenn ein Check
-  nicht ausführbar ist, den Grund nennen – **keine erfolgreiche Prüfung behaupten, die
-  nicht lief.**
-- **Bekannte Einschränkung:** `--check-only` kennt keine Autoloads – Skripte, die
-  `GameState`/`Events` referenzieren, melden dort fälschlich „Identifier not found".
-  Maßgeblich ist der Projekt-Ladecheck (`--headless --quit`).
-- **Nach jedem `git pull` auf einem anderen Rechner einmal
-  `--headless --import` ausführen** (oder den Editor öffnen). Der globale
-  Klassen-Cache liegt in `.godot\` (nicht im Repo) und wird beim reinen
-  Spielstart NICHT aktualisiert — neue `class_name`-Skripte aus dem Pull sind
-  sonst unbekannt („Could not find type …"), betroffene Skripte kompilieren
-  nicht und es hagelt Folgefehler (z. B. Minimap-`nil`-Fehler, weil
-  `Main._ready` nie durchläuft).
+- Nach Skript-Änderungen: **Ladecheck** `--headless --quit` und Output auf Fehler prüfen.
+  `--check-only` kennt keine Autoloads und meldet bei `GameState`/`Events` fälschlich
+  „Identifier not found".
+- Logik-Änderungen: **Testsuite** (`run_tests.gd`); betroffene Tests gezielt ergänzen.
+- Optik/Bedienung: Spiel bzw. Optik-Diagnose starten; was nur manuell prüfbar ist, als
+  ausstehende Nutzerprüfung nennen.
+- Nach `git pull` auf einem anderen Rechner einmal `--headless --import`: der Klassen-Cache
+  in `.godot\` ist nicht im Repo, neue `class_name`-Skripte fehlen sonst („Could not find
+  type …", Folgefehler wie Minimap-`nil`, weil `Main._ready` nie durchläuft).
+- Keine erfolgreiche Prüfung behaupten, die nicht lief; Gründe für ausgelassene Checks nennen.
 
-## 10. Fortschritts-Doku (`plans\PROGRESS.md`)
+## 7. Doku pflegen
 
-- **`plans\PROGRESS.md` ist die Ist-Stand-Doku des Projekts:** was pro Phase tatsächlich
-  gebaut wurde (Dateien + Kern-APIs), Extras/Abweichungen von den Phasenplänen,
-  Erkenntnisse/Stolpersteine und Verifikationsstand.
-- **Bei Arbeitsbeginn an einer neuen Aufgabe/Phase zuerst lesen:**
-  `plans\00_overview.md` (Phasenstatus + Arbeitsanweisung) und `plans\PROGRESS.md` –
-  damit ist der bisherige Stand bekannt, ohne den Code durchsuchen zu müssen.
-- **Nach Abschluss einer Phase oder größeren Erweiterung:** PROGRESS.md ergänzen
-  (Schritt 7 der Arbeitsanweisung in `plans\00_overview.md`).
-
-## 11. Spielstand & Partiestatistik (2026-11-23)
-
-- **Speichern/Laden:** **F5** = Schnellspeichern, **F8** = Schnellladen (feste Tasten, nicht
-  umbelegbar), dieselben zwei Knöpfe im Pausemenü; im Hauptmenü „Spielstand laden" listet
-  alle Spielstände (neueste zuerst). Speicherbar sind **Skirmish, alle Überleben-Szenarien
-  und die Startmission** — nicht die Sandkästen (Debugschlacht, Stresstest) und keine
-  entschiedene Partie. Laden baut die Szene neu auf (`GameState.pending_load` →
-  `Main._ready` → `Main._setup_from_save`).
-- **Dateien:** `user://saves/<slot>.sav`, Zstandard-komprimiert, zwei `store_var`-Werte:
-  **Kopf** (Format-ID, `SaveGame.FORMAT_VERSION`, Titel, Datum, Modus, Karte, Spielzeit,
-  Stammzahl — einzeln lesbar für eine Slotliste) und **Rumpf** (`GameSnapshot`,
-  `DATA_VERSION`). Heute gibt es genau einen Slot (`quicksave`); Schema, `list_slots()`,
-  `describe()` und die Ladeseite können schon mehrere benannte Slots. Neuere Versionen werden
-  abgelehnt, Objekte nie dekodiert.
-- **Was gespeichert wird** (`scripts/core/game_snapshot.gd`): Terrainhöhen (alle
-  Verformungen), Bäume, Holzstapel (auch Regalbestand), Gebäude (Typ, Stamm, Zelle,
-  Ausrichtung, LP, Bau-/Abriss-/Reparatur-/Ausbaufortschritt, Sammelpunkt, Pause, Hütten-
-  stufe und -timer, Besatzung von Hütten/Türmen, Arbeiter von Werkstatt/Försterei,
-  Ausbildungsschlange + Auszubildender mit Restzeit, Reinkarnationstimer), Einheiten aller Art
-  (Position, Blickrichtung, LP, Laufweg, Fahrzeugsitz, Bauauftrag, getragenes Holz, Hypnose,
-  Golem-Größe/Stufe/Kills/Einstellungen/Sitzen, Genesis-Stufe/Erfahrung/Holz,
-  Fahrzeugschäden), Stämme (Mana, Schuld, Zauberladungen/-schalter, Wachstum, Fahrzeug-
-  limits, Statistik, ausgeschieden), KI-Zustand + Persönlichkeit, MatchConfig, Spielzeit,
-  Sieg-/Schutzstatus, Überleben-Wellenstand, Kamera.
-- **Was bewusst NICHT** (vereinfacht): alles Fliegende/Brennende — Projektile, Zauber-
-  wirkungen in der Luft (Tornado, Schwarm, Feuerregen, Lavaströme), Brand, Panik, Würfe/
-  Rollen, Leichen, zeitlich begrenzte Buffs, laufende Kämpfe/Zielbindungen (Einheiten suchen
-  sich ihre Kämpfe neu), KI-Logistiktrupps (die KI plant sie neu), Auswahl.
-- **Prüfung:** `tests/test_save_game.gd` (Rundlauf über Datei, Fingerabdruck
-  `GameSnapshot.fingerprint`) und der echte Ablauf über den Szenenwechsel:
-  `& $GODOT --path D:\game\Populous-TheEnd --headless -- skirmish=3 save-roundtrip=240 roundtrip-run=120`
-  (Exit 0 = identisch; geht auch mit `survival`, `survival_golems`, `survival_large` oder
-  `res://scenes/main.tscn` für die Startmission).
-- **Statistik am Endbildschirm** (`TribeStats`, Zähler auf `Tribe`): je Stamm Anhänger am
-  Ende, Höchststand, Gefallene, **Kills durch Golems** (alle drei Arten) und **Kills sonst**,
-  dazu die Spielzeit. Wer getötet hat, merkt sich jede Einheit beim Schaden
-  (`Unit.note_harm`: Stamm + Golem ja/nein); Tod ohne neuen Treffer (Lava, Brand, Sturz,
-  Ertrinken) zählt für den letzten Verursacher; eigene Tote, Fahrzeuge und zerfallende Golems
-  sind kein Kill. Standbild: `& $GODOT --path D:\game\Populous-TheEnd res://scenes/main.tscn -- endscreen-shot=<png>`
-  (ohne `--headless`).
+- **Neue Nutzervorgaben und geänderte Mechaniken/Werte** in `docs/game_spec.md` im passenden
+  Abschnitt nachtragen (Datum, Code-Bezeichner) — **nicht** in diese Datei. Sie bleibt ein
+  kurzer Arbeitsleitfaden.
+- Nach einer Phase oder größeren Erweiterung `plans/PROGRESS.md` ergänzen und die Checkbox in
+  `plans/00_overview.md` setzen (Schritt 7 der Arbeitsanweisung dort).
+- Bei Balance-Änderungen `docs/game_mechanics.md` mitziehen.

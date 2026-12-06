@@ -861,21 +861,61 @@ func _demolish_selected_buildings() -> void:
 	_prune_selected_buildings()
 
 
-## Sets the rally point of ALL selected buildings to the clicked terrain
-## position. A building under the cursor blinks as feedback (e.g. a training
-## camp's rally dropped onto a hut/tower so graduates walk in).
+## Sets the rally point of ALL selected buildings to the clicked spot. A building
+## under the cursor blinks as feedback (e.g. a training camp's rally dropped onto
+## a hut/tower so graduates walk in) — and then the rally point is that building's
+## CENTRE (user spec 2026-12-06), see rally_point_for().
+##
+## Why not the terrain hit: the terrain ray passes straight through the 2.5 m
+## click box, so a click on the top or far half of a building lands on the ground
+## BEHIND it, outside its footprint. The building blinked, but
+## rally_training_building() found no camp there and the hut's braves stopped in
+## front of the barracks / ritual chamber instead of queueing for it.
 func _set_rally(screen_pos: Vector2) -> void:
-	var hit: Dictionary = _raycast(screen_pos, TERRAIN_MASK)
-	if hit.is_empty() or _is_void(hit.position):
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null:
 		return
-	for b in selected_buildings:
-		if is_instance_valid(b):
-			b.rally_point = hit.position
+	var origin: Vector3 = camera.project_ray_origin(screen_pos)
+	var hit: Dictionary = _raycast(screen_pos, TERRAIN_MASK)
+	var terrain_point: Vector3 = Vector3.INF
+	if not hit.is_empty() and not _is_void(hit.position):
+		terrain_point = hit.position
+	var target: Building = null
 	var bhit: Dictionary = _raycast(screen_pos, BUILDING_MASK)
 	if not bhit.is_empty():
-		var target = bhit.collider.get_meta("building") if bhit.collider.has_meta("building") else null
-		if target != null and is_instance_valid(target) and not (target in selected_buildings):
-			target.flash_ring()
+		var node: Node = bhit.get("collider") as Node
+		if node != null and node.has_meta("building"):
+			var b_hit: Building = node.get_meta("building") as Building
+			# A hill in front of the building takes the click: the ground was hit first.
+			if b_hit != null and is_instance_valid(b_hit) and (terrain_point == Vector3.INF \
+					or origin.distance_to(bhit.position) \
+						<= origin.distance_to(terrain_point) + RALLY_OCCLUSION_EPS):
+				target = b_hit
+	for b in selected_buildings:
+		if is_instance_valid(b):
+			var p: Vector3 = rally_point_for(b, terrain_point, target)
+			if p != Vector3.INF:
+				b.rally_point = p
+	if target != null and not (target in selected_buildings):
+		target.flash_ring()
+
+
+## Slack (metres) when comparing the building and terrain ray hits: the click box
+## stands on flattened ground, so a low hit on its front face may tie the terrain.
+const RALLY_OCCLUSION_EPS: float = 0.05
+
+
+## Rally point a right-click gives `building`: the centre of the clicked building
+## `target` — its cell lies inside the footprint, so rally_training_building()
+## resolves a barracks / temple / training hall / fire temple / ritual chamber
+## exactly (user spec 2026-12-06) — else the terrain hit. A building never rallies
+## onto itself (its own footprint is solid; the terrain hit stays). Vector3.INF =
+## nothing usable was clicked (void, sky).
+static func rally_point_for(building: Building, terrain_point: Vector3,
+		target: Building) -> Vector3:
+	if target != null and is_instance_valid(target) and target != building:
+		return target.center_world()
+	return terrain_point
 
 
 ## True while at least one selected unit can man a watchtower (combat / shaman).

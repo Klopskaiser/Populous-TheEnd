@@ -25,8 +25,9 @@ const COLOR_ROCK: Color = Color(0.45, 0.44, 0.42)
 # Matched to Terrain.COLOR_WATER / COLOR_WATER_HIGHLIGHT so world and minimap
 # agree. The depth ramp below stays DELIBERATELY — the 3D sea is flat and opaque
 # now, but the minimap needs it to keep channels and lakes readable.
-const COLOR_WATER: Color = Color(0.10, 0.24, 0.52)
-const COLOR_WATER_DEEP: Color = Color(0.04, 0.11, 0.30)
+# 2026-12-05: follows the darker, saturated royal-blue sea (rendered ~0.08/0.20/0.72).
+const COLOR_WATER: Color = Color(0.06, 0.16, 0.62)
+const COLOR_WATER_DEEP: Color = Color(0.02, 0.06, 0.36)
 
 ## Round island mask (default). Square maps (phase 7i) set this false so the
 ## corners — where players can start — are not clipped away.

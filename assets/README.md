@@ -253,6 +253,11 @@ Weitere (Bau-/Schadensoptik, Flagge, Schatten) hängt das Spiel selbst an.
 - **Stammesfarbe:** ein `MeshInstance3D` namens **`Flag`** (irgendwo im Baum) bekommt die
   Stammesfarbe als Material. Gebäude ohne `Flag` erhalten eine kleine prozedurale Flagge
   vom Spiel; Fahrzeuge ohne `Flag` zeigen einfach keine.
+  Bei Gebäuden färbt das Spiel außerdem jedes Material, dessen Name mit **`stamm_`** beginnt
+  (seit 2026-12-06, `Building.tint_emblem_surfaces`): helle Farbe auf dunklem Grund wird zur
+  Stammesfarbe, dunkle Teile bleiben, wie sie sind (Maske aus der Helligkeit, keine
+  Maskendatei nötig). Gedacht für gemalte Stammeszeichen, s. `tools/gebaeude`. Ein solches
+  Zeichen **ersetzt die Flagge**: Gebäude mit `stamm_`-Material bekommen keine prozedurale.
 - **Schatten:** Fahrzeugmodelle werfen keinen Echtzeit-Schatten (das Spiel legt einen
   Blob-Schatten unter sie); Gebäude und Bäume werfen Schatten.
 
@@ -271,11 +276,12 @@ auf demselben Modell (Abschnitt unten) — es gibt **keine** getrennten Stufenmo
 | `temple.glb` | Tempel (Prediger) | 6 × 6 | |
 | `forester.glb` | Försterei | 2 × 4 | schmal und tief |
 | `workshop.glb` | Katapultwerkstatt | 7 × 4 | breit und flach |
-| `fireram_workshop.glb` | Feuerrammenwerkstatt | 6 × 4 | Schreibweise ohne Unterstrich zwischen fire und ram |
+| `fireram_workshop.glb` | Feuerrammenwerkstatt | 3 × 6 | Schreibweise ohne Unterstrich zwischen fire und ram; schmale Front, Eingang an der 3-m-Seite. Projektmodell aus `tools/gebaeude` (2026-12-06) |
 | `airship_wharf.glb` | Luftschiffwerft | 8 × 8 | |
-| `watchtower.glb` | Wachturm | 2 × 2 | Besatzung wird vom Spiel auf zwei Plattformslots gesetzt |
+| `watchtower.glb` | Wachturm | 2 × 2 | Besatzung wird vom Spiel auf zwei Plattformslots gesetzt: Deck-Oberkante 4,75 m (`Watchtower.PLATFORM_STAND_Y`), x = ±0,45 m — darüber muss Platz für 1,44 m hohe Sprites bleiben. Projektmodell aus `tools/gebaeude` |
 | `wood_depot.glb` | Holzstation | 1 × 1 | |
 | `reincarnation_site.glb` | Reinkarnationsplatz | 3 × 3 | unverwundbar, wird nie beschädigt dargestellt |
+| `ritual_chamber.glb` | Ritualkammer | 3 × 3 | Projektmodell aus `tools/gebaeude`: Steinkreis mit Altar, Stammeszeichen auf Altarstufe, Stele und Menhiren |
 
 Die zugehörigen Stufentexturen heißen ebenfalls nach dem `<kind>` — für die Hütten also
 `hut_stage1.png`, aber `hut2_stage1.png` für die zweite Ausbaustufe.
@@ -411,9 +417,15 @@ dargestellt (nicht ersetzbar). Die Pixel-Icons lassen sich pro Effekt ersetzen:
 
 `sand.png`, `grass.png`, `rock.png` — kachelbare (seamless) Texturen. Sobald alle drei
 vorhanden sind, schaltet das Terrain auf den Textur-Shader um (Blending nach Höhe und
-Hangneigung); sonst bleibt die bisherige Vertex-Färbung. `water.png` ist optional und
-wird auf die Wasserfläche gekachelt. VRAM-Kompression (Godot-Default für 3D) ist hier
-richtig und erwünscht.
+Hangneigung); sonst bleibt die bisherige Vertex-Färbung. Quadratisch, Kantenlänge eine
+Zweierpotenz, Import mit **Mipmaps** und VRAM-Kompression.
+
+`water.png` ist optional und eine **Graustufen-Detailkarte** (Mittelwert 0,5), kein Farbbild:
+Sie hebt und senkt nur die Helligkeit des Meeres, die Farbe kommt aus dem Shader, damit sie
+zum Wasserfall passt. Import mit Mipmaps, verlustfrei.
+
+Seit 2026-12-05 liegen alle vier hier. Erzeugt werden sie mit
+`tests/tool_terrain_textures.gd`, siehe `tools/terrain_textures/LIESMICH.md`.
 
 ## Audio
 
@@ -519,13 +531,24 @@ Vorbis).
 | `unit_land.ogg` | Einheit landet nach Wurf/Sturz auf dem Boden und **überlebt** die Landung (späterer Rollschaden zählt nicht; max. alle 0,15 s) |
 | `unit_air_death.ogg` | Einheit (nicht Schamanin) erleidet **in der Luft** tödlichen Schaden (auch vom Luftschiffdeck geschossene Besatzung) — der Tod selbst folgt beim Aufprall mit `unit_death.ogg` (max. alle 0,2 s) |
 | `shaman_air_death.ogg` | Dasselbe für die **Schamanin**: ihr eigener Schrei beim tödlichen Treffer in der Luft (Prio 1 wie `shaman_death`) |
-| `golem_strike.ogg` | Aufschlag eines Golem-Angriffs — der gemeinsame Sound, solange die vier folgenden fehlen (max. alle 0,2 s) |
-| `golem_kick.ogg` | Aufschlag des Tritts |
-| `golem_slam.ogg` | Aufschlag des Handschlags (beide Hände auf den Boden) |
-| `golem_drum.ogg` | EIN Trommelschlag (wird dreimal je Trommeln gespielt, im Abstand von 0,45 s) |
-| `golem_stomp.ogg` | Landung des Sprungs (beide Füße schlagen auf) |
-| `golem_swat.ogg` | Treffer auf ein Luftschiff (Schlag nach oben, Schwinger oder Tritt) |
-| `golem_grow.ogg` | Der Golem wächst und streckt sich (Stufenaufstieg, Wachstumsschritt nach Stufe 7; 0,5 s) |
+| `golem_strike.ogg` | Aufschlag eines Golem-Angriffs — der gemeinsame letzte Rückfall, wenn weder der eigene Sound noch der seiner Kategorie da ist (max. alle 0,2 s je Name) |
+| `golem_kick.ogg` | Aufschlag des Tritts — **Kategorie Tritt** |
+| `golem_swat.ogg` | Treffer auf ein Luftschiff (Schlag nach oben, Schwinger, Tritt oder Kopfstoß im Krebsgang); fehlt: `golem_kick` |
+| `golem_slam.ogg` | Aufschlag des Handschlags (beide Hände auf den Boden) — **Kategorie Handschlag** |
+| `golem_drum.ogg` | EIN Trommelschlag (wird dreimal je Trommeln gespielt, im Abstand von 0,45 s); fehlt: `golem_slam` |
+| `golem_sit_hand_slam.ogg` | Sitzend: Handschlag seitlich (links oder rechts); fehlt: `golem_slam` |
+| `golem_sit_clap.ogg` | Sitzend: Handstampfer hinten (beide Hände); fehlt: `golem_slam` |
+| `golem_stomp.ogg` | Landung des Sprungs (beide Füße schlagen auf) — **Kategorie Stampfer** |
+| `golem_sit_stomp.ogg` | Sitzend: Fuß-Stampfer (links oder rechts); fehlt: `golem_stomp` |
+| `golem_sit_double_stomp.ogg` | Sitzend: Doppelstampfer (beide Füße); fehlt: `golem_stomp` |
+| `golem_sit_hop.ogg` | Sitzend: Po-Klatscher (sie hüpft auf dem Sitz); fehlt: `golem_stomp` |
+| `golem_sit_wipe.ogg` | Sitzend: Arm-Wischer — **Kategorie Wischer** |
+| `golem_sit_kick.ogg` | Sitzend: Bein strecken (links oder rechts), ebenso das Strecken der Beine, wenn sie im Sitz wächst; fehlt: `golem_sit_wipe` |
+| `golem_step.ogg` | Ein Schritt: jeder Fuß, der im Gang aufsetzt (zur Animation, aus dem Clip gelesen). **Erst ab 30 m Höhe zu hören, Lautstärke steigt linear bis 80 m auf voll** (max. alle 60 ms je Name) |
+| `golem_crab_step.ogg` | Ein Fuß setzt im Krebsgang auf (rückwärts ebenso; Drehen stumm); fehlt: `golem_step`. Lautstärke wie `golem_step` |
+| `golem_crab_hand.ogg` | Eine Hand setzt im Krebsgang auf (setzen Hand und Gegenfuß zugleich auf, klingt nur der Fuß); fehlt: `golem_crab_step`, dann `golem_step` |
+| `golem_grow_deep.ogg` | Der Golem wächst: der **erste** der zwei Wachstumssounds, sofort beim Strecken (im Stehen und im Sitzen). **Tiefer je größer sie ist:** Tonhöhe 1 bis zur Startgröße (4,7 m), dann mit jeder Verdopplung der Höhe gleich viel tiefer bis 0,5 (eine Oktave) bei 120 m. Varianten `_0`, `_1` … empfohlen; kein Rückfall |
+| `golem_grow.ogg` | Der **zweite** Wachstumssound, **0,5 s** nach `golem_grow_deep` in normaler Tonhöhe — beide dürfen sich überlappen. Eigene Dateien (Varianten möglich), kein Rückfall |
 | `golem_death.ogg` | Golem zerfällt (Lebenszeit abgelaufen oder erschlagen; Prio 2) |
 
 **Status-Loops** — `audio/sfx/` (laufen in Dauerschleife, **solange der Zustand
@@ -605,6 +628,7 @@ Die dreizehn gültigen IDs (aus `scripts/spells/*.gd`):
 | `spell_voice_hypnosis.ogg` | `spell_hypnosis.ogg` | Hypnose | im Moment der Übernahme (nur wenn wirklich jemand übernommen wird) |
 | `spell_voice_golem.ogg` | `spell_golem.ogg` | Golem beschwören | wenn der Golem erscheint (nur bei erfolgreicher Beschwörung) |
 | `spell_voice_demon_golem.ogg` | `spell_demon_golem.ogg` | Dämonengolem beschwören | wenn der Dämonengolem erscheint (nur bei erfolgreicher Beschwörung). Alle übrigen Sounds teilt er mit dem Golem (`golem_*`, `select_golem` …) |
+| `spell_voice_genesis_golem.ogg` | `spell_genesis_golem.ogg` | Genesisgolem beschwören | wenn der Genesisgolem erscheint (nur bei erfolgreicher Beschwörung). Alle übrigen Sounds teilt er mit dem Golem |
 
 **Zusatzsounds der Zauber** — `audio/sfx/` (Fallback = stumm):
 
