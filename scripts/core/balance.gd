@@ -62,6 +62,10 @@ const GOLEM_HP: int = 800
 ## 2026-11-15), die HOEHE aber 10 % weniger — sie wirkte zu schlank
 ## (Nutzervorgabe, selber Tag). Das Modell ist auf 4 m gebaut; das Spiel skaliert
 ## Breite/Tiefe mit GOLEM_BUILD_HEIGHT und die Hoehe mit GOLEM_HEIGHT.
+## Seit 2026-12-06 (Nutzervorgabe, verfeinertes Modell) gilt das nur noch fuer Daemonen- und
+## Genesisgolem: der GOLEM selbst wird gleichmaessig mit GOLEM_HEIGHT skaliert (Golem.model_scale),
+## ist also bei gleicher Hoehe 10 % schmaler. Die Groesse seiner Flaechen rechnet weiter mit der
+## Breite der gestauchten Statur (Golem.body_width_scale) — an den Werten aendert sich nichts.
 const GOLEM_BUILD_HEIGHT: float = 5.25
 const GOLEM_HEIGHT: float = 4.725
 ## Schritte des Golems (Nutzervorgabe 2026-12-05): jeder Aufsetzer eines Fusses im Gang
@@ -656,6 +660,16 @@ const GOLEM_FLATTEN_RATE: float = 0.1
 ## durch den Giganten), und Gelaende, das schon darunter liegt (Meeresboden),
 ## wird gar nicht angefasst — weder gesenkt noch gehoben.
 const GOLEM_FLATTEN_ABOVE_WATER: float = 0.15
+## SCHUTZZONE um Gebaeude (Nutzer 2026-12-06): die Gelaendeaenderungen der Golems (Einebnen im
+## Stehen und im Sitzen) lassen um JEDES Gebaeude — eigene wie gegnerische, sonst waeren gegnerische
+## viel zu leicht zu zerstoeren — eine Zone stehen: die Grundflaeche mit GOLEM_LEVEL_GUARD_SCALE-facher
+## Breite und Tiefe, mittig (Huette 4x4 -> 8x8, Tempel 6x6 -> 12x12), mindestens eine Zelle Rand.
+## Vorher im Sitzen nur Grundflaeche + 1 Zelle, im Stehen gar keine.
+const GOLEM_LEVEL_GUARD_SCALE: float = 2.0
+## Grenze der Golem-Einebnung (Nutzer 2026-12-06: "jetzt werden auch riesige Klippen eingeebnet"):
+## sie betrifft nur Gelaende, das hoechstens so viele Meter ueber dem Einebnungspunkt liegt (im
+## Stehen die tiefste natuerliche Stelle unter ihm, im Sitzen die Fusshoehe). Was hoeher liegt, bleibt.
+const GOLEM_LEVEL_MAX_SPAN: float = 4.0
 ## Ein Golem (auch der Daemon) ertrinkt bei Gelaendeaenderungen erst, wenn der
 ## Boden unter ihm so viele Meter unter der Wasserlinie liegt - tiefer, als eine
 ## begehbare Uferzelle je reicht (0,75 m). Am Ufer entlangwaten ist damit sicher,
@@ -854,6 +868,44 @@ const GOLEM_BODY_KICK_FRONT_SHARE: float = GOLEM_KICK_ANIM_TOE * GOLEM_BODY_ANCH
 	/ (GOLEM_KICK_LENGTH * GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
 const GOLEM_BODY_KICK_BACK_SHARE: float = GOLEM_KICK_ANIM_BACK * GOLEM_BODY_ANCHOR_WIDTH \
 	/ (GOLEM_KICK_LENGTH * GOLEM_KICK_BACK_SHARE * GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
+## MASSE DES UEBERARBEITETEN GOLEMS (Nutzervorgabe 2026-12-06: "zonen fuer den golem anpassen auf die jetzige
+## statur"; Modell "Golem fein" aus der Werkstatt, seit 2026-12-06 im Spiel und nicht mehr gestaucht). Die
+## gemeinsamen Masse oben (GOLEM_SIT_*, GOLEM_CRAB_AIR_BACK, GOLEM_KICK_ANIM_*) sind am alten Modell gemessen und
+## gelten weiter fuer Daemonen- und Genesisgolem; der Golem nimmt diese hier (Golem.sit_kick_from usw., die beiden
+## Unterklassen ueberschreiben sie mit den gemeinsamen). Meter des 4-m-Modells, gemessen an den Clips gegen
+## feet_point; Lagen skalieren wie das Modell (model_scale), die GROESSE der Flaechen bleibt unveraendert.
+##   Bein strecken im Sitzen: das Hueftgelenk liegt 1,13 hinter feet_point (altes Modell 1,25), die gestreckte
+##   Schuhspitze bei 1,26 (alt 1,03); die Schneise endet wie bisher 0,14 hinter der Spitze. Bei 31,3 m: von 8,9 m
+##   hinter bis 11,0 m vor den Fuessen (vorher 9,8 / 9,2 m — sie endete 0,7 m vor der Schuhspitze).
+const GOLEM_FINE_SIT_KICK_FROM: float = 1.13
+const GOLEM_FINE_SIT_KICK_TO: float = 1.40
+##   Haende im Sitzen (Mitte der Sohle 2,24 hinter feet_point, alt 2,15) — Bodenhoehe unter den Haenden, Mitten des
+##   Handstampfers; Einebnen hinten bis knapp hinter den Ruecken (Figur reicht bis 2,39, alt 2,30).
+const GOLEM_FINE_SIT_HAND_BACK: float = 2.2
+const GOLEM_FINE_SIT_LEVEL_BACK: float = 2.45
+##   Kopfstoss im Krebsstand: die Spitze des Kopf-Schuhs liegt 1,50 hinter der Sitzmitte (alt 1,43); die Zone beginnt
+##   wieder knapp an ihr (vorher 2,3 m bei 31,3 m davor, im Kopf).
+const GOLEM_FINE_CRAB_AIR_BACK: float = 2.4
+##   Tritt im Stand ab GOLEM_BODY_SCALE_HEIGHT: Spitze des tretenden Schuhs beim Treffer 2,391 vor, Bein beim Ausholen
+##   1,582 hinter dem Ursprung (alt 2,291 / 1,553). Die Schneise reicht so weit, wie das MODELL dort reicht
+##   (model_scale, nicht die Breite der alten Statur): bei 31,3 m 18,7 m vor und 12,4 m hinter ihr (vorher 19,9 / 13,6).
+const GOLEM_FINE_KICK_ANIM_TOE: float = 2.391
+const GOLEM_FINE_KICK_ANIM_BACK: float = 1.582
+##   GRUNDFLAECHE (Nutzervorgabe 2026-12-06: "der trefferkreis sollte nicht zu gross bleiben, wenn ihre statur sich
+##   geaendert hat"; "ja, beide 0,95"): in der Draufsicht ist das neue Modell bei 31,3 m nur ~5 % schmaler als die
+##   gestauchte alte Statur (Flaeche stehend 37,7 -> 33,7 m2, sitzend 87,5 -> 78,2 m2, -11 %; Radius gleicher Flaeche
+##   -5 / -5,5 %; Rumpfbreite -5 / -9 %) - der Modellmassstab ist 10 % schmaler, der Koerper aber voller gebaut.
+##   Mit diesem Faktor schrumpfen ihr Trefferkreis (Golem.target_radius, stehend und sitzend) und die Groesse ihrer
+##   Sitzflaechen (Golem.sit_body_ratio); Daemonen- und Genesisgolem: 1 (Golem.body_footprint_scale).
+##   Vorher folgten die Lagen der Sitzzonen schon dem schmaleren Modell, die Flaechen nicht - sie traf sitzend weit
+##   mehr (diag_golem_sit_waves, 8 Seeds: +13 % Kills ohne Wachstum, +52 % mit). Mit 0,95 fuer beides etwa wie vor dem
+##   Modellwechsel (Ueberlebenszeit 159 statt 174 s ohne, 163 statt 165 s mit Wachstum).
+const GOLEM_FINE_BODY_SCALE: float = 0.95
+## EINZELNE SITZFLAECHEN DER GOLEMIN (Nutzervorgabe 2026-12-06, nach der Draufsicht bei 31,3 m): Faktor auf die
+## Flaeche bzw. Reichweite einzelner Sitzangriffe, nur der normalen Golemin (Golem.sit_area_factor; Daemon und
+## Genesis 1). Handstampfer hinten (sit_clap) 10 % kleiner, Arm-Wischer (sit_wipe) 10 % weniger Reichweite,
+## Handschlag seitlich neben Huefte und Knie (sit_hand_slam) 10 % groesser. Fehlende Zeilen: 1.
+const GOLEM_FINE_SIT_AREA: Dictionary = {&"sit_clap": 0.9, &"sit_wipe": 0.9, &"sit_hand_slam": 1.1}
 ## EIGENE SCHNEISE JE BEIN (Nutzervorgabe 2026-11-18, wie im Sitzen): die Schneise des Tritts liegt
 ## um den Abstand des Beins zur Seite versetzt — rechtes Bein (Clip kick) rechts, linkes (kick_l) links.
 ## Der Abstand waechst mit dem Koerper und ist so gewaehlt, dass die beiden Schneisen sich ab
@@ -937,6 +989,21 @@ const GOLEM_AIR_LOW_SHARE: float = 0.4
 ## (Stufe 6: 23,9 m, Stufe 7: 35,8 m). Gedeckelt bei GOLEM_AGGRO_MAX, sonst
 ## reichte der Radius des 100-m-Giganten (169 m) ueber die ganze Karte.
 const GOLEM_AGGRO_MAX: float = 60.0
+## ZIELPRIORITAET (Nutzer 2026-12-06): ein Gegner, der die Golemin gerade
+## aktiv angreift (Ziel ist sie, er kaempft, nicht in der zweiten Reihe), bekommt
+## GOLEM_ATTACKER_WEIGHT-mal so viel Aufmerksamkeit wie einer, der das nicht tut:
+## sein Schaden zaehlt in der Angriffswahl so viel mehr, seine Entfernung bei der
+## Zielwahl und in der Reihenfolge des Zieldeckels so viel weniger. Gilt fuer
+## alle drei Golems, stehend und sitzend; befohlene Ziele bleiben unberuehrt.
+const GOLEM_ATTACKER_WEIGHT: float = 2.0
+## Die gegnerische Schamanin ist immer das Topziel (Nutzer 2026-12-06): dieselbe
+## Gewichtung mit einem Faktor, gegen den nichts anderes ankommt — jeder Angriff,
+## der sie trifft, schlaegt jeden, der sie verfehlt; steht sie im Aggro-Radius,
+## wird sie zum Ziel, auch mitten in einem selbst gewaehlten Kampf.
+const GOLEM_SHAMAN_WEIGHT: float = 1000000.0
+## So oft (Sekunden) prueft sie im selbst gewaehlten Kampf, ob die Schamanin oder
+## ein Angreifer mehr Aufmerksamkeit verdient als ihr Ziel.
+const GOLEM_PRIORITY_RECHECK: float = 0.5
 ## FAHRZEUGE ab der hoechsten Stufe (Nutzer 2026-11-15): Tritt, Handschlag und
 ## Trampeln treffen auch Bodenfahrzeuge, die nicht unter der eigenen Flagge
 ## stehen (feindliche, bemannt oder verlassen). Es gelten die Schadensstufen
@@ -963,7 +1030,7 @@ const GOLEM_AIR_CHASE_RADIUS: float = 25.0
 ##  * BLITZ macht GOLEM_LIGHTNING_MULT-fachen Schaden (480 statt 240) — beim
 ##    ausgewachsenen nur den normalen.
 ##  * KATAPULT: ein Volltreffer (Einschlag im Koerperkreis) macht umso mehr
-##    Schaden, je groesser der Golem ist: vom normalen Schockschaden (15) bei
+##    Schaden, je groesser der Golem ist: vom normalen Schockschaden (30) bei
 ##    Startgroesse linear bis GOLEM_SIEGE_DAMAGE_MAX kurz vor 100 m. Der
 ##    ausgewachsene nimmt hoechstens GOLEM_SIEGE_DAMAGE_FULL_SIZE.
 const GOLEM_BURN_DPS: float = 5.0
@@ -1254,6 +1321,16 @@ const SPELL_EFFECT_DELAY_LATE: float = 1.0
 const SHAMAN_KILL_MANA_MINUTE_SHARE: float = 0.10
 ## Wartezeit bis zum Respawn am Reinkarnationsplatz.
 const SHAMAN_RESPAWN_TIME: float = 20.0
+## Erscheint die Schamanin am Reinkarnationskreis (Nutzer 2026-12-06), wird der Kreis zuerst aus dem
+## Wasser gehoben — auf mindestens REINCARNATION_MIN_ABOVE_WATER Meter ueber TerrainData.SEA_LEVEL,
+## falls er tiefer abgesunken ist —, dann wird das Gelaende im Umkreis REINCARNATION_LEVEL_RADIUS
+## (Radius um die Kreismitte) auf seine Hoehe gebracht (gehoben oder gesenkt). Ringsum schliesst
+## eine Boeschung von hoechstens REINCARNATION_LEVEL_SLOPE Metern je Meter an das alte Gelaende an;
+## andere Gebaeude (Grundflaeche + 1 Zelle) bleiben unberuehrt. Dauer REINCARNATION_LEVEL_DURATION.
+const REINCARNATION_MIN_ABOVE_WATER: float = 1.0
+const REINCARNATION_LEVEL_RADIUS: float = 7.0
+const REINCARNATION_LEVEL_SLOPE: float = 1.0
+const REINCARNATION_LEVEL_DURATION: float = 1.0
 
 # --- Katapult (Belagerungswaffe) ---
 const SIEGE_SPEED: float = 2.0          # langsamste Einheit
@@ -1292,14 +1369,28 @@ const GOLEM_RANGED_REACH_STEP: float = 10.0
 const GOLEM_RANGED_REACH_BONUS: float = 2.0
 ## Ziele näher dran kann der Bogenschuss nicht treffen.
 const SIEGE_MIN_RANGE: float = 3.0
-const SIEGE_AGGRO_RADIUS: float = 20.0
+const SIEGE_AGGRO_RADIUS: float = 22.0   # 20 -> 22 (Nutzervorgabe 2026-12-06)
 ## Schuss-Cooldown: 2 Crew -> MIN_CREW-Wert, volle Crew (6) -> FULL_CREW-Wert.
 const SIEGE_COOLDOWN_MIN_CREW: float = 6.0
-const SIEGE_COOLDOWN_FULL_CREW: float = 3.0
+const SIEGE_COOLDOWN_FULL_CREW: float = 2.5   # 3,0 -> 2,5 (Nutzervorgabe 2026-12-06)
+## Echte Drehrate des Rahmens (rad/s) wie bei der Feuerramme (Nutzervorgabe 2026-12-06; vorher drehte
+## das Katapult sofort). Geschossen wird erst, wenn der Rahmen auf den Zielpunkt zeigt (Toleranz in rad).
+const SIEGE_TURN_RATE: float = 2.0
+const SIEGE_AIM_TOLERANCE: float = 0.15
+## Vorhalt (Nutzervorgabe 2026-12-06): gegen eine EINHEIT zielt das Katapult dorthin, wo sie bei der
+## Landung des Steins steht — Zielgeschwindigkeit x Flugzeit (Flugzeit = Entfernung / SiegeShot.SPEED).
+## Die Geschwindigkeit wird aus der Positionsaenderung des Ziels geschaetzt — in den ersten
+## SIEGE_LEAD_SMOOTH_TIME Sekunden als Mittelwert aller Messungen, danach gleitend ueber diese Zeit
+## geglaettet (ab der ersten Messung unverzerrt) — und gedeckelt auf SIEGE_LEAD_MAX_SPEED (Spruenge durch Rollen,
+## Wegstossen o. Ae. verfaelschen sonst den Vorhalt). Ein frisch erfasstes Ziel wird erst
+## SIEGE_LEAD_MIN_TRACK Sekunden beobachtet, bevor geschossen wird.
+const SIEGE_LEAD_SMOOTH_TIME: float = 0.15
+const SIEGE_LEAD_MAX_SPEED: float = 8.0
+const SIEGE_LEAD_MIN_TRACK: float = 0.2
 ## Kugel-Einschlag: Flächenschaden (Friendly Fire!) und Radius.
 ## Nutzervorgabe 2026-11-23: 20 Schaden in 3 m (vorher 15 = 1/4 Brave-Leben in 2 m).
-const SIEGE_SHOT_SHOCK_DAMAGE: int = 20
-const SIEGE_SHOT_SHOCK_RADIUS: float = 3.0
+const SIEGE_SHOT_SHOCK_DAMAGE: int = 30   # 20 -> 30 (Nutzervorgabe 2026-12-06: Brave in 2 statt 3 Treffern)
+const SIEGE_SHOT_SHOCK_RADIUS: float = 3.5   # 3,0 -> 3,5 (Nutzervorgabe 2026-12-06; Luftschuss damit 7 m)
 ## Zerstörungsstufen, die ein Treffer einem Gebäude zufügt.
 const SIEGE_SHOT_BUILDING_STAGES: int = 1
 ## Schaden pro Treffer an feindlichen Raidern im EIGENEN Gebäude (sie werden
@@ -1736,6 +1827,30 @@ const SPELL_DEMON_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
 const SPELL_GENESIS_GOLEM_CHARGE_COST: float = SPELL_DEMON_GOLEM_CHARGE_COST
 const SPELL_GENESIS_GOLEM_MAX_CHARGES: int = SPELL_DEMON_GOLEM_MAX_CHARGES
 const SPELL_GENESIS_GOLEM_CAST_RANGE: float = SPELL_DEMON_GOLEM_CAST_RANGE
+## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): 15 % billiger als der
+## Tornado (220 -> 187), 3 Ladungen. Die KI nutzt ihn seit 2026-12-06 (AI_TREE_GROWTH_*).
+const SPELL_TREE_GROWTH_CHARGE_COST: float = SPELL_TORNADO_CHARGE_COST * 0.85
+const SPELL_TREE_GROWTH_MAX_CHARGES: int = 3
+const SPELL_TREE_GROWTH_CAST_RANGE: float = 10.0
+## Wirkkreis 8 m Durchmesser, 60 s; Baeume darin wachsen und vermehren sich
+## FACTOR-mal so schnell. Ueberlappende Kreise multiplizieren sich (x2, x4, x8),
+## jeder behaelt seine eigene Laufzeit (TreeManager.growth_zones).
+const TREE_GROWTH_SPELL_RADIUS: float = 4.0
+const TREE_GROWTH_SPELL_DURATION: float = 60.0
+const TREE_GROWTH_SPELL_FACTOR: float = 2.0
+## KI (Nutzervorgabe 2026-12-06: "KI soll den Spell auch nutzen"): jede Persoenlichkeit
+## haelt eine Ladung vorraetig (AIPersonality.spell_reserve). Gewirkt wird nur ohne Gegner
+## in Zauberreichweite und mit der Schamanin daheim, alle AI_TREE_GROWTH_TICK_INTERVAL
+## KI-Ticks (1 s) geprueft, auf den Punkt im Umkreis AI_TREE_GROWTH_SEARCH_RADIUS um die
+## Basis mit der hoechsten Punktzahl im Kreis (TreeManager.growth_spell_spot): wachsender
+## Baum 1 Punkt, ausgewachsener AI_TREE_GROWTH_GROWN_WEIGHT (er sprosst nur schneller);
+## mindestens AI_TREE_GROWTH_MIN_SCORE, nie in einen schon laufenden Kreis. Gemessen in
+## einer KI-Partie: wegen des Baumabstands (2 Zellen) stehen selten mehr als 3 wachsende
+## Baeume in einem 4-m-Kreis — "mindestens 4 wachsende" kam fast nie vor.
+const AI_TREE_GROWTH_TICK_INTERVAL: int = 5
+const AI_TREE_GROWTH_SEARCH_RADIUS: float = 30.0
+const AI_TREE_GROWTH_MIN_SCORE: float = 3.0
+const AI_TREE_GROWTH_GROWN_WEIGHT: float = 0.5
 
 # =============================================================================
 # ZAUBER — Effektwerte
@@ -2051,6 +2166,11 @@ const WATCHTOWER_HP: int = 300
 const WATCHTOWER_RANGE_BONUS: float = 3.0
 ## Wachtürme sind klein: weniger gleichzeitige Abreißer als der Standard.
 const WATCHTOWER_MAX_RAIDERS: int = 5
+## Zauberbann (Nutzervorgabe 2026-12-07, Phase 10m): ein BEMANNTER Wachturm verbietet
+## gegnerischen Schamaninnen jeden Zauber, dessen Zielpunkt (bei Flaechenzaubern der
+## Mittelpunkt) in diesem Radius um den Turm liegt — so weit, wie ein Feuerkrieger vom
+## Turm aus wirft. Abgeleitet, damit er beim Balancing mitwandert.
+const WATCHTOWER_SPELL_WARD_RADIUS: float = FIREWARRIOR_FIRE_RANGE + WATCHTOWER_RANGE_BONUS
 
 # --- Reinkarnationsplatz ---
 const REINCARNATION_SITE_HP: int = 750
@@ -2159,6 +2279,13 @@ const AI_TARGET_REVENGE_TICKS: int = 120
 const AI_TARGET_REVIEW_TICKS: int = 30
 ## Zauber, die einen Vorstoss rechtfertigen (Belagerungszauber).
 const AI_RAID_SPELLS: Array[StringName] = [&"volcano", &"earthquake", &"supertornado", &"firestorm"]
+## Bann brechen (Phase 10m, Nutzervorgabe 2026-12-07): liegt das Ziel einer Welle oder eines
+## Vorstosses im Zauberbann eines bemannten Wachturms, geht die KI zuerst auf diesen Turm.
+## So viele Nahkaempfer (hoechstens so viele, wie Sturmplaetze frei sind) stuermen ihn, wenn sie
+## naeher als AI_WARD_STORM_RADIUS stehen — der Sturm wirft die Besatzung raus, der Bann faellt.
+## Katapulte und Feuerrammen nehmen den Turm unabhaengig von der Entfernung ins Visier.
+const AI_WARD_STORM_UNITS: int = WATCHTOWER_MAX_RAIDERS
+const AI_WARD_STORM_RADIUS: float = 20.0
 ## Hardcap Einheiten pro Stamm (zusätzlich zum Hütten-Bevölkerungslimit).
 const TRIBE_MAX_UNITS: int = 1000
 
@@ -2170,6 +2297,12 @@ const TRIBE_MAX_UNITS: int = 1000
 const TREE_GROWTH_TIME: float = 75.0
 ## Holz-Ertrag je Wachstumsstufe (Index = Stufe 0..4).
 const TREE_YIELDS: Array[int] = [0, 1, 2, 3, 4]
+## Anteil der Baeume, der alle TreeManager.REPRO_INTERVAL (5 s) als moeglicher
+## Elternbaum gezogen wird (Nutzervorgabe 2026-12-06). Vorher waren es fest 12
+## Stichproben auf der ganzen Karte: auf grossen Karten vermehrte sich damit jeder
+## Baum 3-4x langsamer. 0,12 = die alten 12 bei ~100 Baeumen (Startbestand der
+## 144er-Karte); unter min(12, Bestand) faellt die Zahl nie.
+const TREE_REPRO_SAMPLE_SHARE: float = 0.12
 
 ## Parameter je Baumtyp, indiziert per TreeResource.TreeType (STANDARD/LEAF/
 ## BAMBOO). growth_*/repro_* sind Multiplikatoren auf Wachstum/Vermehrung je
@@ -2201,7 +2334,7 @@ const TREE_GROVES_PER_STANDARD_MAP: int = 3   # Haine je Standardkarte (skaliert
 ## für Bäume UND Haine, damit sich das Verhältnis der Baumarten nicht verschiebt.
 const SMALL_MAP_WOOD_BONUS: float = 1.2
 ## Bis zu dieser Kantenlänge gilt eine Karte als klein (Insel und Plateau: 144;
-## Seenland und Bergpass: 288). Folgt der Standardkarte, NICHT `TerrainData.SIZE`
+## Seenland, Flusstal, Große Insel: 288; Kontinent, Inselreich, Vier Rampen: 432). Folgt der Standardkarte, NICHT `TerrainData.SIZE`
 ## — das ist seit Phase 10j nur noch die Default-/Testgröße (128).
 const SMALL_MAP_MAX_SIZE: int = MapGenerator.STANDARD_SIZE
 const TREE_GROVE_TREES_MIN: int = 8
@@ -2576,6 +2709,11 @@ const RITUAL_CHAMBER_BRAVES_PER_REWARD: int = 2
 ## 10 -> 20 (Nutzervorgabe 2026-11-18); seitdem nur in einen AKTIVEN, nicht vollen Golemzauber (Golem, Daemonen-
 ## und Genesisgolem), und nur wenn keiner aktiv und offen ist, wie vorher in einen zufaelligen nicht vollen.
 const RITUAL_CHAMBER_MANA_REWARD: float = 20.0
+## Seit 2026-12-06 (Nutzervorgabe) geht das Mana in JEDEN Zauber mit hoechstens so vielen
+## Ladungen (Erdbeben, Vulkan, Feuerregen, Supertornado, die drei Golemin-Zauber), zufaellig
+## unter den eingeschalteten und nicht vollen; ist keiner eingeschaltet, in einen nicht vollen.
+## Ein Stammesschalter (Tribe.ritual_feeds_golems) waehlt zwischen Golemin-Kills und Mana.
+const RITUAL_CHAMBER_MANA_MAX_CHARGES: int = 2
 
 # =============================================================================
 # AUSBILDUNGSHALLE

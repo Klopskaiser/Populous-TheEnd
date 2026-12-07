@@ -150,8 +150,8 @@ func test_build_entries_training_buildings_active() -> void:
 
 func test_spell_entries_count() -> void:
 	var entries: Array[Dictionary] = Sidebar.default_spell_entries()
-	check(entries.size() == 15,
-		"fifteen spells registered (phase 6 + 7c + supertornado + hypnosis + three golems)")
+	check(entries.size() == 16,
+		"sixteen spells registered (phase 6 + 7c + supertornado + hypnosis + three golems + tree growth)")
 	# Entry order and max_charges must match the tribes' spell set — the UI
 	# builds its pips from these values.
 	var by_id: Dictionary = {}
@@ -665,3 +665,14 @@ func test_camera_has_one_far_zoom_stage() -> void:
 	check_near(CameraRig.next_boom(117.0, -1, 4.0, 8.0, 90.0, 1.3), 90.0, "one tick in returns to the old limit")
 	check_near(CameraRig.next_boom(9.0, -1, 4.0, 8.0, 90.0, 1.3), 8.0, "the near limit is unchanged")
 	check_near(CameraRig.next_boom(90.0, 1, 4.0, 8.0, 90.0, 1.0), 90.0, "factor 1 switches the stage off")
+
+
+## Nutzervorgabe 2026-12-06: Zauber mit Wirkbereich zeigen ihn bei der Zielwahl in echter Groesse.
+func test_spell_area_rings_match_the_effect_radius() -> void:
+	check_near(float(SpellTargeting.area_rings(&"volcano")[0][0]), Balance.VOLCANO_RADIUS, "volcano")
+	check_near(float(SpellTargeting.area_rings(&"earthquake")[0][0]), Balance.EARTHQUAKE_RADIUS, "earthquake")
+	check_near(float(SpellTargeting.area_rings(&"firestorm")[0][0]), Balance.FIRESTORM_SPREAD_RADIUS, "firestorm")
+	check_near(float(SpellTargeting.area_rings(&"supertornado")[0][0]), Balance.SUPERTORNADO_RADIUS, "supertornado")
+	check_near(float(SpellTargeting.area_rings(&"sink")[0][0]), Balance.SINK_RADIUS, "sink")
+	check_near(float(SpellTargeting.area_rings(&"tree_growth")[0][0]), 4.0, "tree growth: 8 m across")
+	check(SpellTargeting.area_rings(&"fireball").is_empty(), "no ring for the fireball")

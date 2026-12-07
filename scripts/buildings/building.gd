@@ -174,6 +174,9 @@ var _mesh_root: Node3D = null
 var _plot_marker: MeshInstance3D = null
 var _plot_marker_y: float = 0.0
 var _scaffold: Scaffold = null
+## Inner skeleton (user spec 2026-12-07) for kinds that ship one: then it replaces
+## scaffold, build/stage textures and damage chunks (BuildingSkeleton).
+var _skeleton: BuildingSkeleton = null
 ## True when a user-provided .glb (assets/models/buildings/<asset_kind>.glb)
 ## was loaded in _create_visuals — subclasses then skip their placeholder meshes.
 var _has_custom_model: bool = false
@@ -1893,7 +1896,7 @@ func take_damage(amount: int, source: int = DMG_GENERIC) -> void:
 		_play_sfx(&"building_attack_ranged", 1500)
 	if destruction_stage() > stage_before:
 		_play_sfx(&"building_damaged")
-		_spawn_damage_burst()
+		_spawn_damage_burst(stage_before)
 	if was_usable and not is_usable():
 		# Just crossed into stage >= 1 (unusable). Ranged fire that reaches this
 		# on its own hurls the occupants out hurt (weak units die in the tumble);
@@ -1992,6 +1995,16 @@ func _begin_sinking() -> void:
 		visible = false
 		queue_free()
 		return
+	if _skeleton != null and _mesh_root != null and _slide_dir == Vector3.ZERO:
+		# On land a skeleton building does not sink: whatever still stands breaks off
+		# and falls (user spec 2026-12-07). Sliding into the sea keeps the old sink.
+		# A stone circle throws its last stones; its platform sinks as before.
+		if unit_manager != null:
+			var shards: BuildingShards = _skeleton.shards_for_collapse(terrain_data)
+			if shards != null:
+				unit_manager.register_projectile(shards)
+		if _skeleton.collapses_completely():
+			_mesh_root.visible = false
 	if water_splash_active():
 		_play_sfx(&"water_splash")   # the wreck hits the sea
 	set_process(true)
@@ -2068,6 +2081,7 @@ func _rebuild_visuals() -> void:
 	_mesh_root.queue_free()
 	_mesh_root = null
 	_has_custom_model = false
+	_skeleton = null
 	_model_surfaces.clear()
 	_damage_holes.clear()
 	_stage_tex_cache.clear()
@@ -2103,6 +2117,8 @@ func _try_load_custom_model() -> void:
 	var emblems: int = tint_emblem_surfaces(model, Unit.TRIBE_COLORS[tribe_id % Unit.TRIBE_COLORS.size()])
 	if not _tint_flag_meshes(model) and emblems == 0:
 		_add_flag()
+	# After the emblem tint: the skeleton hands the decay grid to those materials too.
+	_skeleton = BuildingSkeleton.create(kind, model)
 
 
 ## Gathers the loaded model's texturable MeshInstance3D surfaces (excluding
@@ -2175,6 +2191,7 @@ static func tint_emblem_surfaces(node: Node, color: Color) -> int:
 			mat.shader = EMBLEM_SHADER
 			mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 			mat.set_shader_parameter("tribe_color", color)
+			mat.set_shader_parameter("decay_single_sided", false)
 			mi.set_surface_override_material(i, mat)
 			count += 1
 	for child in node.get_children():
@@ -2278,6 +2295,17 @@ func _update_construction_visual() -> void:
 		return
 	var stage: int = construction_visual_stage()
 	_mesh_root.scale = Vector3.ONE
+	if _skeleton != null:
+		# Skeleton kinds (2026-12-07): no scaffold, the building itself grows in the
+		# same stages it is destroyed in (BuildingSkeleton.show_build_stage).
+		_mesh_root.visible = stage >= 1
+		if stage == VIS_FINISHED:
+			_skeleton.show_destruction_stage(mini(destruction_stage(), 3))
+		elif stage >= 1:
+			_skeleton.show_build_stage(stage)
+		_update_plot_marker(stage == 0)
+		_update_scaffold(VIS_FINISHED)
+		return
 	_mesh_root.visible = stage >= 4
 	# Asset-driven path: the last build stage may show a build texture.
 	if _has_custom_model and _has_build_textures():
@@ -2460,6 +2488,11 @@ func _has_build_textures() -> bool:
 func _update_damage_visual() -> void:
 	if _mesh_root == null:
 		return
+	if _skeleton != null:
+		# A site shows its build stage, whatever its (capped) site HP says.
+		if construction_visual_stage() == VIS_FINISHED:
+			_skeleton.show_destruction_stage(mini(destruction_stage(), 3))
+		return
 	var stage: int = mini(destruction_stage(), 3)
 	if stage == _visual_stage:
 		return
@@ -2505,8 +2538,15 @@ func _create_damage_holes() -> void:
 ## Spawns a short-lived burst of falling fragments around the model when a new
 ## destruction stage is reached ("bits of texture flake off"). Ticked via the
 ## UnitManager projectile list; independent of assets (fallback fragments).
-func _spawn_damage_burst() -> void:
+func _spawn_damage_burst(stage_before: int = 0) -> void:
 	if unit_manager == null or under_construction:
+		return
+	if _skeleton != null:
+		# The shell tiles lost on the way fly off; at stage 3 the upper beams too.
+		var shards: BuildingShards = _skeleton.shards_for_loss(
+			stage_before, mini(destruction_stage(), 3), terrain_data)
+		if shards != null:
+			unit_manager.register_projectile(shards)
 		return
 	var burst: BuildingDamageBurst = BuildingDamageBurst.new()
 	burst.setup(

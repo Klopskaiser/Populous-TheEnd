@@ -804,7 +804,7 @@ func test_crew_movement_and_fire_gates() -> void:
 	check_near(engine.speed, 2.0, "the catapult moves at half brave speed (0.5x)")
 	check(is_inf(SiegeEngine.fire_cooldown_for_crew(1)), "1 crew cannot fire")
 	check_near(SiegeEngine.fire_cooldown_for_crew(2), 6.0, "2 crew fire slowly")
-	check_near(SiegeEngine.fire_cooldown_for_crew(6), 3.0, "full crew fires fastest")
+	check_near(SiegeEngine.fire_cooldown_for_crew(6), 2.5, "full crew fires fastest (2.5 s)")
 	check(SiegeEngine.fire_cooldown_for_crew(4) < 6.0, "more crew -> faster")
 
 	# Crew death unmans the vehicle.
@@ -1075,7 +1075,7 @@ func test_shockwave_damages_all_units() -> void:
 	while not shot.done:
 		shot.tick(TICK)
 	check(foe.health == foe.max_health - SiegeShot.SHOCK_DAMAGE,
-		"enemies in the 2-m radius take 1/4 brave life")
+		"enemies in the 3-m radius take the shock damage (30)")
 	check(friend.health == friend.max_health - SiegeShot.SHOCK_DAMAGE,
 		"friendly fire: own units in the radius are hit too")
 	check(far.health == far.max_health, "units outside the radius are untouched")
@@ -2317,3 +2317,95 @@ func test_throwing_arm_is_cocked_again_before_the_fastest_reload() -> void:
 		+ Balance.TECHNICIAN_SIEGE_FIRERATE_PER_EXTRA * float(SiegeEngine.MAX_CREW - 1))
 	check(SiegeEngine.ARM_ANIM_TIME < fastest,
 		"the whole swing (%.2f s) fits into the fastest reload (%.2f s)" % [SiegeEngine.ARM_ANIM_TIME, fastest])
+
+
+## User spec 2026-12-06: the catapult's frame turns at a real rate (like the fire ram) and only
+## fires once it points at the aim — a target straight behind costs about 1.5 s of turning.
+func test_catapult_turns_at_limited_rate_before_firing() -> void:
+	var w: Dictionary = _make_world()
+	var engine: SiegeEngine = w.unit_manager.spawn_unit(
+		SIEGE_SCENE, 0, w.nav.cell_to_world(Vector2i(60, 60))) as SiegeEngine
+	_board_crew(w, engine)
+	_board_crew(w, engine)
+	engine.facing = Vector3(1, 0, 0)
+	engine._heading = Vector3(1, 0, 0)
+	var foe: Brave = w.unit_manager.spawn_unit(
+		BRAVE_SCENE, 1, engine.position + Vector3(-10.0, 0.0, 0.0)) as Brave
+	engine.order_attack(foe)
+	engine._fire_cooldown = 0.0
+	var shots: Callable = func(): return w.unit_manager.projectiles.filter(
+		func(p): return p is SiegeShot)
+	var max_step: float = 0.0
+	var ticks: int = 0
+	var fired_at: int = -1
+	var aimed_when_fired: bool = false
+	while ticks < 60:
+		var before: Vector3 = engine._model_heading()
+		_tick_world(w)
+		ticks += 1
+		var after: Vector3 = engine._model_heading()
+		max_step = maxf(max_step, absf(before.signed_angle_to(after, Vector3.UP)))
+		if fired_at < 0 and not shots.call().is_empty():
+			fired_at = ticks
+			aimed_when_fired = engine._aimed_at(foe.position)
+	check(max_step <= SiegeEngine.TURN_RATE * TICK + 0.001,
+		"the frame turns at most %.2f rad per tick (%.3f)" % [SiegeEngine.TURN_RATE * TICK, max_step])
+	var turn_time: float = (PI - SiegeEngine.AIM_TOLERANCE) / SiegeEngine.TURN_RATE
+	check(fired_at > 0, "it fires once it has turned round")
+	check(float(fired_at) * TICK >= turn_time - TICK,
+		"no shot before the turn is done (%.1f s, turning takes %.2f s)" % [float(fired_at) * TICK, turn_time])
+	check(aimed_when_fired, "the frame points at the target when it fires")
+	_free_world(w)
+
+
+## User spec 2026-12-06: the stone is aimed where the target will be when it lands.
+func test_catapult_lead_point_solves_the_flight_time() -> void:
+	var from: Vector3 = Vector3.ZERO
+	var target: Vector3 = Vector3(10.0, 0.0, 0.0)
+	var vel: Vector3 = Vector3(0.0, 0.0, 4.0)
+	var p: Vector3 = SiegeEngine.lead_point(from, target, vel)
+	var t: float = sqrt(100.0 / (SiegeShot.SPEED * SiegeShot.SPEED - 16.0))
+	check_near(p.x, 10.0, "the lead stays on the target's line across")
+	check_near(p.z, 4.0 * t, "and runs ahead by speed x flight time (%.2f m)" % (4.0 * t))
+	check_near(SiegeShot.flight_time(Vector2(p.x, p.z).length()), t,
+		"the stone needs exactly that long to the lead point")
+	var still: Vector3 = SiegeEngine.lead_point(from, target, Vector3.ZERO)
+	check(still.is_equal_approx(target), "a standing target is aimed at directly")
+
+
+## A brave walking across the field 10 m in front is hit: without the lead the stone would land
+## about 4 m behind it (4 m/s x ~1 s flight), outside the 3-m shock radius.
+func test_catapult_hits_a_target_walking_across() -> void:
+	var w: Dictionary = _make_world()
+	var engine: SiegeEngine = w.unit_manager.spawn_unit(
+		SIEGE_SCENE, 0, w.nav.cell_to_world(Vector2i(60, 60))) as SiegeEngine
+	_board_crew(w, engine)
+	_board_crew(w, engine)
+	var foe: Brave = w.unit_manager.spawn_unit(
+		BRAVE_SCENE, 1, engine.position + Vector3(10.0, 0.0, -8.0)) as Brave
+	foe.order_move(engine.position + Vector3(10.0, 0.0, 40.0))
+	engine.order_attack(foe)
+	engine._fire_cooldown = 0.0
+	var shot: SiegeShot = null
+	var ticks: int = 0
+	while shot == null and ticks < 100:
+		_tick_world(w)
+		ticks += 1
+		for p in w.unit_manager.projectiles:
+			if p is SiegeShot:
+				shot = p
+	check(shot != null, "the catapult fires at the walking brave")
+	if shot != null:
+		check(shot.target_pos.z > foe.position.z + 1.5,
+			"it aims ahead of the brave (aim z %.1f, brave z %.1f)" % [shot.target_pos.z, foe.position.z])
+		while not shot.done and ticks < 200:
+			_tick_world(w)
+			ticks += 1
+		check(foe.health < foe.max_health or foe.state == Unit.State.DEAD,
+			"the stone lands on the brave (health %d)" % foe.health)
+	_free_world(w)
+
+
+## User spec 2026-12-06: aggro radius 22 m.
+func test_catapult_aggro_radius() -> void:
+	check_near(SiegeEngine.SIEGE_AGGRO, 22.0, "the catapult scans 22 m around itself")

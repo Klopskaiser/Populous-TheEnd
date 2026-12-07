@@ -11,12 +11,13 @@ class_name SpellTargeting extends Control
 const RAY_LENGTH: float = 1000.0
 const TERRAIN_MASK: int = 1   # the indicator snaps to terrain only
 
-## Hotkey order of the spells (input actions cast_spell_1..15: keys 1-9, 0, ß,
-## ´, X, C and Y); matches Sidebar.default_spell_entries().
+## Hotkey order of the spells (input actions cast_spell_1..16: keys 1-9, 0, ß,
+## ´, X, C, Y and N); matches Sidebar.default_spell_entries().
 const HOTKEY_SPELLS: Array[StringName] = [
 	&"fireball", &"lightning", &"swarm", &"landbridge", &"tornado",
 	&"earthquake", &"volcano", &"firestorm", &"flatten", &"sink",
-	&"supertornado", &"hypnosis", &"golem", &"demon_golem", &"genesis_golem"]
+	&"supertornado", &"hypnosis", &"golem", &"demon_golem", &"genesis_golem",
+	&"tree_growth"]
 
 ## Damaging spells that may lock onto an enemy DEVICE (catapult, fire ram,
 ## airship) under the cursor: the cast then tracks that unit's live position.
@@ -49,6 +50,30 @@ var _cursor_ring_mesh: MeshInstance3D = null
 const CURSOR_RING_RADIUS: float = 1.2
 const C_RANGE_RING: Color = Color(0.55, 0.8, 1.0, 0.8)
 const C_CURSOR_RING: Color = Color(0.98, 0.85, 0.45, 0.9)
+## Effect area at the aim point (user spec 2026-12-06): the real radius of the armed
+## spell, terrain-conforming; a faint second ring for the wider secondary zone.
+const C_AREA_RING: Color = Color(1.0, 0.55, 0.25, 0.85)
+const C_AREA_FAINT: Color = Color(1.0, 0.55, 0.25, 0.4)
+const C_AREA_GROWTH: Color = Color(0.35, 0.9, 0.35, 0.85)
+## Square cursor of the hypnosis area (the flatten square is _cursor_square).
+var _cursor_hypnosis: Node3D = null
+
+## Spell ward (phase 10m, user spec 2026-12-07): while a spell is armed every
+## manned enemy watchtower shows its ward as a red terrain ring with a faint inner
+## hem; over a warded point the aim rings turn red and a label says why. A refused
+## click or a cast called off on the way blinks that tower's ring.
+const C_WARD_RING: Color = Color(0.95, 0.18, 0.12, 0.9)
+const C_WARD_HEM: Color = Color(0.95, 0.18, 0.12, 0.22)
+const C_WARD_FLASH: Color = Color(1.0, 0.45, 0.35, 1.0)
+const C_CURSOR_WARDED: Color = Color(1.0, 0.25, 0.2, 0.95)
+const WARD_HEM_WIDTH: float = 1.4
+const WARD_FLASH_TIME: float = 1.2
+const WARD_LABEL_TEXT: String = "Wachturm bannt Zauber"
+const WARD_LABEL_OFFSET: Vector2 = Vector2(18.0, 14.0)
+var _ward_mesh: MeshInstance3D = null
+var _ward_label: Label = null
+## Blinking ward rings: tower -> seconds left (entries may be freed).
+var _ward_flash: Dictionary = {}
 
 
 func setup(p_tribe_commands: TribeCommands, p_tribe: Tribe,
@@ -63,6 +88,39 @@ func setup(p_tribe_commands: TribeCommands, p_tribe: Tribe,
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ward_label = Label.new()
+	_ward_label.name = "WardLabel"
+	_ward_label.text = WARD_LABEL_TEXT
+	_ward_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ward_label.z_index = 100
+	_ward_label.add_theme_font_size_override("font_size", 15)
+	_ward_label.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	_ward_label.add_theme_color_override("font_outline_color", Color(0.12, 0.02, 0.01))
+	_ward_label.add_theme_constant_override("outline_size", 4)
+	_ward_label.visible = false
+	add_child(_ward_label)
+	var events: Node = get_node_or_null("/root/Events")
+	if events != null:
+		events.spell_warded.connect(_on_spell_warded)
+
+
+## The player's cast was called off by a ward on the way: blink that tower.
+func _on_spell_warded(tribe_id: int, _spell_id: StringName, tower: Node) -> void:
+	if _tribe != null and tribe_id == _tribe.id and tower is Watchtower:
+		flash_ward(tower as Watchtower)
+
+
+## Blinks the ward ring of `tower` for WARD_FLASH_TIME seconds.
+func flash_ward(tower: Watchtower) -> void:
+	if tower != null and is_instance_valid(tower):
+		_ward_flash[tower] = WARD_FLASH_TIME
+
+
+## The manned enemy watchtower that bans casting at `point`, or null.
+func ward_at(point: Vector3) -> Watchtower:
+	if _tribe_commands == null or _tribe == null:
+		return null
+	return _tribe_commands.spell_ward_at(_tribe, point)
 
 
 func is_active() -> bool:
@@ -90,12 +148,15 @@ func start_targeting(spell_id: StringName) -> void:
 		_build_menu.cancel()
 	_armed_spell = spell_id
 	_ensure_cursor()
+	var square: bool = spell_id == &"flatten" or spell_id == &"hypnosis"
 	if _cursor_ring != null:
-		_cursor_ring.visible = spell_id != &"flatten"
+		_cursor_ring.visible = not square
 	if _cursor_ring_mesh != null:
-		_cursor_ring_mesh.visible = spell_id != &"flatten"
+		_cursor_ring_mesh.visible = not square
 	if _cursor_square != null:
 		_cursor_square.visible = spell_id == &"flatten"
+	if _cursor_hypnosis != null:
+		_cursor_hypnosis.visible = spell_id == &"hypnosis"
 	_show_range_ring(spell.cast_range)
 
 
@@ -117,6 +178,9 @@ func cancel() -> void:
 	if _range_mesh != null:
 		_range_mesh.visible = false
 		(_range_mesh.mesh as ImmediateMesh).clear_surfaces()
+	if _ward_label != null:
+		_ward_label.visible = false
+	# The ward rings vanish with the next frame (_update_wards) unless one blinks.
 
 
 func _ensure_cursor() -> void:
@@ -141,6 +205,8 @@ func _ensure_cursor() -> void:
 	_cursor_ring.add_child(tip)
 	_cursor_square = _make_square_cursor(mat)
 	_cursor.add_child(_cursor_square)
+	_cursor_hypnosis = _make_square_cursor(mat, Balance.HYPNOSIS_AREA_SIZE * 0.5)
+	_cursor.add_child(_cursor_hypnosis)
 	_cursor.visible = false
 	_world_root.add_child(_cursor)
 	# Terrain-conforming aim ring (world-origin, rebuilt each frame in _process).
@@ -153,16 +219,18 @@ func _ensure_cursor() -> void:
 	_world_root.add_child(_cursor_ring_mesh)
 
 
-## Square outline (four thin bars) matching the flatten spell's area.
-func _make_square_cursor(mat: StandardMaterial3D) -> Node3D:
+## Square outline (four thin bars) matching a square spell area — the flatten
+## spell's by default, the hypnosis square with its own half extent.
+func _make_square_cursor(mat: StandardMaterial3D,
+		half: float = FlattenSpell.HALF_EXTENT) -> Node3D:
 	var square: Node3D = Node3D.new()
 	square.name = "SquareCursor"
-	var side: float = FlattenSpell.HALF_EXTENT * 2.0
+	var side: float = half * 2.0
 	var offsets: Array[Vector3] = [
-		Vector3(0.0, 0.15, -FlattenSpell.HALF_EXTENT),
-		Vector3(0.0, 0.15, FlattenSpell.HALF_EXTENT),
-		Vector3(-FlattenSpell.HALF_EXTENT, 0.15, 0.0),
-		Vector3(FlattenSpell.HALF_EXTENT, 0.15, 0.0)]
+		Vector3(0.0, 0.15, -half),
+		Vector3(0.0, 0.15, half),
+		Vector3(-half, 0.15, 0.0),
+		Vector3(half, 0.15, 0.0)]
 	for i in range(4):
 		var bar: MeshInstance3D = MeshInstance3D.new()
 		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -192,7 +260,8 @@ func _show_range_ring(radius: float) -> void:
 	_range_mesh.visible = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_wards(delta)
 	if not is_active():
 		return
 	# The shaman died mid-targeting: drop the mode entirely.
@@ -228,14 +297,108 @@ func _process(_delta: float) -> void:
 		_cursor.visible = false
 		if _cursor_ring_mesh != null:
 			(_cursor_ring_mesh.mesh as ImmediateMesh).clear_surfaces()
+		if _ward_label != null:
+			_ward_label.visible = false
 		return
 	_cursor.position = hit.position
 	_cursor.visible = true
+	# Spell ward (phase 10m): over a warded point the aim rings turn red — for the
+	# square spells too, which otherwise show no ring — and the label names the cause.
+	var warded: bool = ward_at(hit.position) != null
+	if _ward_label != null:
+		_ward_label.visible = warded
+		if warded:
+			_ward_label.position = get_local_mouse_position() + WARD_LABEL_OFFSET
+	if _cursor_ring_mesh != null:
+		_cursor_ring_mesh.visible = warded or not _is_square_spell(_armed_spell)
 	# Aim ring: rebuilt terrain-conforming at the cursor point.
 	if _cursor_ring_mesh != null and _cursor_ring_mesh.visible:
 		var cim: ImmediateMesh = _cursor_ring_mesh.mesh as ImmediateMesh
 		cim.clear_surfaces()
-		TerrainRing.add_band(cim, hit.position, CURSOR_RING_RADIUS, td, C_CURSOR_RING)
+		TerrainRing.add_band(cim, hit.position, CURSOR_RING_RADIUS, td,
+			C_CURSOR_WARDED if warded else C_CURSOR_RING)
+		for ring in area_rings(_armed_spell):
+			TerrainRing.add_band(cim, hit.position, float(ring[0]), td,
+				C_CURSOR_WARDED if warded else ring[1] as Color)
+
+
+static func _is_square_spell(spell_id: StringName) -> bool:
+	return spell_id == &"flatten" or spell_id == &"hypnosis"
+
+
+## Ward rings (phase 10m): every manned enemy watchtower while a spell is armed,
+## otherwise only the blinking ones (a cast called off on the way). Rebuilt each
+## frame like the range ring — towers get manned and emptied at any time.
+func _update_wards(delta: float) -> void:
+	for key in _ward_flash.keys():
+		var left: float = float(_ward_flash[key]) - delta
+		if left <= 0.0 or not is_instance_valid(key):
+			_ward_flash.erase(key)
+		else:
+			_ward_flash[key] = left
+	var towers: Array = []
+	if is_active() and _tribe_commands != null:
+		towers.append_array(_tribe_commands.spell_wards_against(_tribe))
+	for key in _ward_flash.keys():
+		if not towers.has(key):
+			towers.append(key)
+	if towers.is_empty():
+		if _ward_mesh != null and _ward_mesh.visible:
+			(_ward_mesh.mesh as ImmediateMesh).clear_surfaces()
+			_ward_mesh.visible = false
+		return
+	if _ward_mesh == null:
+		if _world_root == null:
+			return
+		_ward_mesh = MeshInstance3D.new()
+		_ward_mesh.name = "SpellWardMesh"
+		_ward_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ward_mesh.mesh = ImmediateMesh.new()
+		_ward_mesh.material_override = TerrainRing.make_material()
+		_world_root.add_child(_ward_mesh)
+	_ward_mesh.visible = true
+	var td: TerrainData = GameState.terrain_data
+	var im: ImmediateMesh = _ward_mesh.mesh as ImmediateMesh
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)   # one surface for all towers
+	var r: float = Watchtower.SPELL_WARD_RADIUS
+	for t in towers:
+		if not is_instance_valid(t):
+			continue
+		var c: Vector3 = t.center_world()
+		var ring_color: Color = C_WARD_RING
+		if _ward_flash.has(t):
+			# Two blinks per second, bright on, the plain ring off.
+			var left: float = float(_ward_flash[t])
+			if int(left * 4.0) % 2 == 0:
+				ring_color = C_WARD_FLASH
+		TerrainRing.add_band_triangles(im, c, r - TerrainRing.THICKNESS, td, C_WARD_HEM,
+			WARD_HEM_WIDTH)
+		TerrainRing.add_band_triangles(im, c, r, td, ring_color, 0.3)
+	im.surface_end()
+
+
+## Effect-area rings for the aim cursor (user spec 2026-12-06): [radius, colour] per
+## ring, empty for spells without a round area (flatten and hypnosis show a square).
+static func area_rings(spell_id: StringName) -> Array:
+	match spell_id:
+		&"volcano":
+			return [[Balance.VOLCANO_RADIUS, C_AREA_RING]]
+		&"earthquake":
+			return [[Balance.EARTHQUAKE_RADIUS, C_AREA_RING]]
+		&"firestorm":
+			# Impacts inside the spread; panic out to the wider ring.
+			return [[Balance.FIRESTORM_SPREAD_RADIUS, C_AREA_RING],
+				[Balance.FIRESTORM_PANIC_RADIUS, C_AREA_FAINT]]
+		&"supertornado":
+			# The big funnel; its two small satellites start on the faint ring.
+			return [[Balance.SUPERTORNADO_RADIUS, C_AREA_RING],
+				[Balance.SUPERTORNADO_SATELLITE_DIST, C_AREA_FAINT]]
+		&"sink":
+			return [[Balance.SINK_RADIUS, C_AREA_RING]]
+		&"tree_growth":
+			return [[Balance.TREE_GROWTH_SPELL_RADIUS, C_AREA_GROWTH]]
+	return []
 
 
 func _terrain_hit(screen_pos: Vector2) -> Dictionary:
@@ -290,12 +453,18 @@ func _unhandled_input(event: InputEvent) -> void:
 							_tribe, _armed_spell, dev.position, dev):
 						dev.flash_target_ring()   # red blink marks the spell target
 						cancel()
+					else:
+						flash_ward(ward_at(dev.position))   # refused by a ward (10m)
 					get_viewport().set_input_as_handled()
 					return
 			var hit: Dictionary = _terrain_hit(mb.position)
 			if not hit.is_empty() and _tribe_commands != null:
 				if _tribe_commands.cast_spell(_tribe, _armed_spell, hit.position):
 					cancel()
+				else:
+					# Refused into a ward (phase 10m): the mode stays armed, the
+					# tower's ring blinks so the cause is plain.
+					flash_ward(ward_at(hit.position))
 			get_viewport().set_input_as_handled()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			cancel()

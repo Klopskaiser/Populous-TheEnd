@@ -40,11 +40,12 @@ static func _map_description(map_id: String) -> String:
 	match map_id:
 		"island": return "Runde Insel, Wasser ringsum. Standardgröße."
 		"seenland": return "Doppelt groß. See in der Mitte, Start in den Ecken, angehobene Ecken."
-		"bergpass": return "Doppelt groß. Gebirge mit 3 engen Pässen teilt die Karte in zwei Hälften."
 		"plateau": return "Standardgröße. Start auf erhöhtem Plateau mit harten Kanten und einer Rampe."
 		MapGenerator.ISLAND_LARGE: return "Doppelt groß. Runde Insel, Wasser ringsum, viel Platz zwischen den Basen."
 		"flusstal": return "Doppelt groß. Ein Fluss teilt die Karte, drei Furten. Die KIs starten gemeinsam am Nordufer."
 		"kontinent": return "Dreifach groß. Hügelland mit See; zwei Gebirgszüge mit je zwei Pässen trennen deinen Süden vom Norden der KIs."
+		"inselreich": return "Dreifach groß. Jeder Stamm auf eigener Insel, dazu eine kleine Insel in der Mitte. Hinüber nur per Landbrücke."
+		"rampen": return "Dreifach groß. Jeder Stamm auf hohem Plateau; je eine lange, steile Rampe führt hinab zum ebenen Platz in der Mitte. Rundum Wasser."
 	return ""
 
 
@@ -80,11 +81,12 @@ func _ready() -> void:
 	# menu and starts a skirmish with N AIs right away (the menu needs mouse input).
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	# Profiling shortcut (phase 8): `godot ... -- lagtest` starts the
-	# reproducible early-lag scenario (bergpass, 3 AIs + player) directly —
+	# reproducible early-lag scenario (seenland, 3 AIs + player; bergpass until it was
+	# removed 2026-12-07) directly —
 	# quick re-entry for editor-profiler runs (F10 time-lapse speeds up the
 	# build-up phase in-game).
 	if args.has("lagtest"):
-		_launch.call_deferred(MatchConfig.skirmish(3, "bergpass"))
+		_launch.call_deferred(MatchConfig.skirmish(3, "seenland"))
 		return
 	# `godot ... -- stresstest` starts the stress-test match directly (same
 	# scenario as the menu button — headless verification + profiler re-entry).
@@ -172,9 +174,21 @@ func _build_root_page() -> Control:
 	_add_button(vb, "Survivalszenarien", func() -> void: _show_page(SURVIVAL_PAGE))
 	_add_button(vb, "Spielstand laden", _open_load_page)
 	_add_button(vb, "Stresstest", _start_stress_test)
+	_add_button(vb, "Handbuch", _open_handbook)
 	_add_button(vb, "Optionen", func() -> void: _show_page(2))
 	_add_button(vb, "Beenden", func() -> void: get_tree().quit())
 	return vb.get_parent() as Control
+
+
+## Handbook overlay (user spec 2026-12-06), created on first use above the pages.
+var _handbook: Handbook = null
+
+
+func _open_handbook() -> void:
+	if _handbook == null:
+		_handbook = Handbook.new()
+		add_child(_handbook)
+	_handbook.open()
 
 
 ## Survival scenarios (user spec 2026-11-16): the 20-wave survival and the
@@ -185,11 +199,11 @@ func _build_survival_page() -> Control:
 	_add_button(vb, "Endlos-Überleben", _start_survival_endless)
 	_add_button(vb, "Überleben auf großer Karte (%d Wellen)" % Balance.SURVIVAL_WAVE_COUNT,
 		func() -> void: _launch(MatchConfig.survival_large()))
-	_add_button(vb, "Golem-Überleben", func() -> void: _launch(MatchConfig.survival_golems()))
+	_add_button(vb, "Golemin-Überleben", func() -> void: _launch(MatchConfig.survival_golems()))
 	var note: Label = Label.new()
 	note.text = ("Endlos: nach Welle %d geht es weiter, jede Welle größer als die davor — bis die Basis fällt.\n"
 		+ "Große Karte: doppelte Kantenlänge, doppelter Zuwachs je Welle, doppelte Pause.\n"
-		+ "Golem-Überleben: zwei Golems mit %.1f m, Gegner von allen Seiten, %d mehr je Welle alle %.0f s — "
+		+ "Golemin-Überleben: zwei Goleminnen mit %.1f m, Gegner von allen Seiten, %d mehr je Welle alle %.0f s — "
 		+ "verloren, wenn beide tot sind.") % [Balance.SURVIVAL_WAVE_COUNT, Balance.GOLEM_SURVIVAL_HEIGHT,
 		Balance.GOLEM_SURVIVAL_WAVE_STEP, Balance.GOLEM_SURVIVAL_INTERVAL]
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

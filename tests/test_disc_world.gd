@@ -233,31 +233,6 @@ func test_every_map_anchor_lies_inside_the_disc_and_is_walkable() -> void:
 					% [map_id, count])
 
 
-func test_bergpass_ridge_still_seals_the_disc() -> void:
-	# The disc cuts both ends off the ridge band. It only REMOVES cells, so it cannot
-	# open a detour — but that has to be proven, not assumed.
-	var td: TerrainData = MapGenerator.create_terrain("bergpass", SEED)
-	var nav: NavGrid = NavGrid.new(td)
-	var mid: int = td.size / 2
-	var open_columns: int = 0
-	for x in range(td.size):
-		if not td.in_disc(Vector2i(x, mid)):
-			continue
-		var blocked: bool = false
-		for z in range(mid - int(float(td.size) * 0.1), mid + int(float(td.size) * 0.1) + 1):
-			if not nav.is_cell_walkable(Vector2i(x, z)):
-				blocked = true
-				break
-		if not blocked:
-			open_columns += 1
-	# Only the three passes may be open; each is PASS_HALF wide on both sides.
-	var max_open: int = 3 * (MapGenerator.PASS_HALF * 2 + 3)
-	check(open_columns > 0, "the passes are open (%d columns)" % open_columns)
-	check(open_columns <= max_open,
-		"the ridge still seals everything but the passes (%d open, max %d)"
-			% [open_columns, max_open])
-
-
 func test_trees_never_spawn_outside_the_disc() -> void:
 	var td: TerrainData = MapGenerator.create_terrain("island", SEED)
 	var nav: NavGrid = NavGrid.new(td)

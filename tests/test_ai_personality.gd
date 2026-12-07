@@ -327,3 +327,52 @@ func test_a_full_fireball_stock_is_spent_on_a_lone_soldier() -> void:
 	check(_pending(ai_tribe) == &"fireball", "full stock: income would be lost, so fire")
 	ai.free()
 	_free_world(w)
+
+
+# --- Baumwachstum (2026-12-06) -------------------------------------------------------
+
+func test_every_personality_keeps_a_tree_growth_charge() -> void:
+	for p in [AIPersonality.aggressive(), AIPersonality.economic(),
+			AIPersonality.defensive()]:
+		check(int(p.spell_reserve.get(&"tree_growth", 0)) >= 1,
+			"tree growth in the reserve of %s" % str(p.spell_reserve))
+
+
+func _grove(w: Dictionary, anchor: Vector2i) -> void:
+	for d in [Vector2i(6, 0), Vector2i(7, 1), Vector2i(8, 0), Vector2i(6, 2), Vector2i(7, -1)]:
+		w.tree_manager.spawn_tree(anchor + d, 1)
+
+
+func test_tree_growth_on_the_own_grove_when_quiet() -> void:
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var anchor: Vector2i = Vector2i(100, 100)
+	var ai: AIController = _make_ai(w, ai_tribe, anchor)
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, w.nav.cell_to_world(anchor))
+	_grove(w, anchor)
+	_arm_only(ai_tribe, &"tree_growth")
+	ai._tick_count = 1
+	ai._cast_spells()
+	check(_pending(ai_tribe) == &"", "only every few ticks")
+	ai._tick_count = Balance.AI_TREE_GROWTH_TICK_INTERVAL
+	ai._cast_spells()
+	check(_pending(ai_tribe) == &"tree_growth", "quiet at home -> tree growth on the grove")
+	ai.free()
+	_free_world(w)
+
+
+func test_no_tree_growth_with_an_enemy_near() -> void:
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var anchor: Vector2i = Vector2i(100, 100)
+	var ai: AIController = _make_ai(w, ai_tribe, anchor)
+	var home: Vector3 = w.nav.cell_to_world(anchor)
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, home)
+	w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, home + Vector3(12, 0, 0))
+	_grove(w, anchor)
+	_arm_only(ai_tribe, &"tree_growth")
+	ai._tick_count = 0
+	ai._cast_spells()
+	check(_pending(ai_tribe) != &"tree_growth", "an enemy in range: no gardening")
+	ai.free()
+	_free_world(w)

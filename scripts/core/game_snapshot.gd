@@ -57,6 +57,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 			"heights": ctx.terrain_data.heights.duplicate(),
 		},
 		"trees": _capture_trees(ctx),
+		# Spell "Baumwachstum" (2026-12-06): the open growth zones with their timers.
+		"tree_zones": ctx.tree_manager.growth_zones.duplicate(true) if ctx.tree_manager != null else [],
 		"piles": piles.map(func(p: WoodPile) -> Dictionary:
 			return {"pos": p.position, "amount": p.amount, "clickable": p.clickable}),
 		"buildings": buildings.map(func(b: Building) -> Dictionary:
@@ -289,6 +291,7 @@ static func _capture_tribe(t: Tribe) -> Dictionary:
 		"max_airships": t.max_airships,
 		"eliminated": t.eliminated,
 		"ritual_sacrifices": t.ritual_sacrifices,
+		"ritual_feeds_golems": t.ritual_feeds_golems,
 		"ai_personality_name": t.ai_personality_name,
 		"spells": spells,
 		"stats": {
@@ -322,6 +325,11 @@ static func apply_terrain(td: TerrainData, data: Dictionary) -> bool:
 ## save order (entries may be null where something could not be restored).
 static func apply(data: Dictionary, ctx: SnapshotContext) -> Dictionary:
 	_restore_trees(data.get("trees", []), ctx)
+	if ctx.tree_manager != null:
+		for z in data.get("tree_zones", []):
+			ctx.tree_manager.growth_zones.append({"pos": z.get("pos", Vector2.ZERO),
+				"time_left": float(z.get("time_left", 0.0))})
+		ctx.tree_manager.refresh_zone_visuals()
 	var piles: Array = _restore_piles(data.get("piles", []), ctx)
 	var building_data: Array = data.get("buildings", [])
 	var buildings: Array = []
@@ -670,6 +678,7 @@ static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
 	t.max_airships = int(d.get("max_airships", t.max_airships))
 	t.eliminated = bool(d.get("eliminated", false))
 	t.ritual_sacrifices = int(d.get("ritual_sacrifices", 0))
+	t.ritual_feeds_golems = bool(d.get("ritual_feeds_golems", true))
 	t.ai_personality_name = String(d.get("ai_personality_name", ""))
 	for s in d.get("spells", []):
 		var spell: Spell = t.get_spell(StringName(String(s.get("id", ""))))
@@ -716,7 +725,7 @@ static func fingerprint(data: Dictionary) -> PackedStringArray:
 	for h in heights:
 		sum += h
 	lines.append("terrain %d %d %.2f" % [int(terrain.get("size", 0)), heights.size(), sum])
-	for section in ["trees", "piles", "buildings", "units", "tribes", "ai"]:
+	for section in ["trees", "tree_zones", "piles", "buildings", "units", "tribes", "ai"]:
 		var items: PackedStringArray = PackedStringArray()
 		for item in data.get(section, []):
 			if section == "units":

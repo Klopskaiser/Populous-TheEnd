@@ -788,6 +788,14 @@ func set_spell_active(tribe: Tribe, spell_id: StringName, value: bool) -> bool:
 	return true
 
 
+## Tribe-wide switch of the ritual chambers (2026-12-06): golemin kills or mana.
+func set_ritual_feeds_golems(tribe: Tribe, value: bool) -> bool:
+	if not _tribe_active(tribe):
+		return false
+	tribe.ritual_feeds_golems = value
+	return true
+
+
 ## Tribe-wide hut-upgrade lock (phase 10f, sidebar check button). Off = huts with
 ## a due upgrade wait instead of sending their crew out for wood; running upgrades
 ## are NOT cancelled (their wood is already on site).
@@ -820,7 +828,31 @@ func cast_spell(tribe: Tribe, spell_id: StringName, target: Vector3,
 	if shaman == null or not is_instance_valid(shaman) \
 			or shaman.state == Unit.State.DEAD or not (shaman is Shaman):
 		return false
+	# Spell ward (phase 10m): a manned enemy watchtower bans the target point (for a
+	# locked unit its live position). Refused like every early return here — no
+	# charge, no mana, and the shaman is not interrupted.
+	var aim: Vector3 = target
+	if target_unit != null and is_instance_valid(target_unit):
+		aim = target_unit.position
+	if spell_ward_at(tribe, aim) != null:
+		return false
 	return (shaman as Shaman).order_cast(spell, target, spell_context, target_unit)
+
+
+## Spell ward (phase 10m, user spec 2026-12-07): the manned enemy watchtower that
+## bans casting at `point` for `tribe`, or null. For area spells the centre counts.
+## UI (target cursor) and AI (target choice) ask this.
+func spell_ward_at(tribe: Tribe, point: Vector3) -> Watchtower:
+	if tribe == null or building_manager == null:
+		return null
+	return building_manager.spell_ward_at(tribe.id, point)
+
+
+## Every manned enemy watchtower warding against `tribe` (targeting rings).
+func spell_wards_against(tribe: Tribe) -> Array[Watchtower]:
+	if tribe == null or building_manager == null:
+		return []
+	return building_manager.spell_wards_against(tribe.id)
 
 
 ## Assigns units to a crewed vehicle's crew (right-click on the vehicle, 7f).

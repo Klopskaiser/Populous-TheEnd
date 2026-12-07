@@ -232,6 +232,7 @@ func _ready() -> void:
 	spell_ctx.tree_manager = _tree_manager
 	spell_ctx.wood_pile_manager = _wood_pile_manager
 	_tribe_commands.spell_context = spell_ctx
+	_building_manager.spell_context = spell_ctx   # the reincarnation circle levels its surroundings (2026-12-06)
 	for tribe in tribes:
 		# Every tribe gets the full set — since 2026-11-21 the AI too (user spec: it summons
 		# all three golems itself, AIGolems); before, the demon and Genesis golems were the
@@ -580,7 +581,7 @@ func _setup_golem_survival(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 	add_child(survival)
 	survival.setup(tribes[1], player, _unit_manager, _tribe_commands, nav, anchor, GameState)
 	_add_survival_hud(survival)
-	print("Golem-Überleben: %d Golems, %d Spawnpunkte, erste Welle in %.0f s" % [
+	print("Golemin-Überleben: %d Goleminnen, %d Spawnpunkte, erste Welle in %.0f s" % [
 		golems.size(), survival.spawn_cells.size(), survival.first_wave_delay])
 	return anchor
 

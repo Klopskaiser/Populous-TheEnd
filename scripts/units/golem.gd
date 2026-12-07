@@ -58,12 +58,18 @@ class_name Golem extends Unit
 ## max_targets() Ziele.
 
 const REACH: float = Balance.GOLEM_REACH
-## The model (golem.glb and the placeholder alike) is BUILT 4 m tall. The game
-## scales its WIDTH AND DEPTH with MODEL_SCALE (the build of a 5,25-m figure) and
-## its HEIGHT with MODEL_SCALE_Y (10 percent less — she looked too slender, user
-## 2026-11-15). The squash is applied at the model root, above the skeleton, so
-## it is a plain vertical scale in every pose. The walk stride is horizontal and
-## follows MODEL_SCALE.
+## The model (golem.glb and the placeholder alike) is BUILT 4 m tall.
+## Since 2026-12-06 (user: "im spiel die 10% skalierung wieder rausnehmen ... breite und
+## tiefe wieder normal gesetzt", with the refined model) the GOLEM is scaled EVENLY with
+## MODEL_SCALE_Y: as tall as before (Balance.GOLEM_HEIGHT), no longer wider than the model.
+## Until then all golems were scaled in WIDTH AND DEPTH with MODEL_SCALE (the build of a
+## 5,25-m figure) and in HEIGHT with MODEL_SCALE_Y (10 percent less — she looked too
+## slender, user 2026-11-15); the demon golem and the Genesis golem still are (their
+## models are not refined yet). The squash is applied at the model root, above the
+## skeleton, so it is a plain vertical scale in every pose.
+## What lies WHERE follows the model (model_scale(): walk stride, seat, hands, feet);
+## how LARGE the areas are and how far she reaches stays as balanced and follows
+## body_width_scale() — for the golem still MODEL_SCALE.
 const MODEL_HEIGHT: float = 4.0
 const MODEL_SCALE: float = Balance.GOLEM_BUILD_HEIGHT / MODEL_HEIGHT
 const MODEL_SCALE_Y: float = Balance.GOLEM_HEIGHT / MODEL_HEIGHT
@@ -218,7 +224,7 @@ const CLIP_DEATH: StringName = &"death"
 ## per cycle divided by the cycle length (golem_export.mjs reports 2,658 m per
 ## 1-s cycle at the 4-m model height), scaled with the figure. The clip is played
 ## faster or slower so the feet match the real speed.
-const WALK_CLIP_SPEED: float = 2.658 * MODEL_SCALE
+const WALK_CLIP_SPEED: float = 2.658 * MODEL_SCALE_Y
 ## Cross-fade between clips (s), and the speed (m/s) above which she walks.
 const CLIP_BLEND: float = 0.15
 const WALK_THRESHOLD: float = 0.3
@@ -266,6 +272,9 @@ var _shown_size: float = 1.0
 ## strike_distance() instead of stopping at the edge of her reach (user spec
 ## 2026-11-17). False while she fights from where she stands.
 var _closing_in: bool = false
+## Counts down to her next look whether the shaman or one who fights her deserves more attention than the
+## target she picked herself (_priority_recheck, GOLEM_PRIORITY_RECHECK).
+var _priority_timer: float = 0.0
 
 ## The attack that is wound up right now (&"" = none) and the seconds until it
 ## lands. `_pending_building` is the assault target that is guaranteed its stage.
@@ -449,7 +458,7 @@ func is_golem() -> bool:
 
 
 func display_name() -> String:
-	return "Golem"
+	return "Golemin"
 
 
 ## The radius she picks her fights in grows with her body (user report
@@ -472,7 +481,7 @@ func status_text() -> String:
 			base + kills_for_growth_steps(growth_steps + 1) - kills]
 	var life: String = "unbegrenzt" if level >= Balance.GOLEM_FINAL_BONUS_LEVEL \
 		else "%d s" % int(ceil(maxf(life_left, 0.0)))
-	return status_lines("Golem   Stufe %d/%d%s" % [level, Balance.GOLEM_MAX_LEVEL, next], "Lebenszeit: %s" % life)
+	return status_lines("Golemin   Stufe %d/%d%s" % [level, Balance.GOLEM_MAX_LEVEL, next], "Lebenszeit: %s" % life)
 
 
 ## The panel's lines, the same for all three golems (user spec 2026-11-18): the head (name, step, what
@@ -668,6 +677,35 @@ func golem_hit_mult(u) -> float:
 	return golem_damage_mult() if u is Golem and u != self else 1.0
 
 
+## Target priority (user spec 2026-12-06): how much of her attention the enemy `u` gets. One that fights
+## her right now (fights_me) GOLEM_ATTACKER_WEIGHT times as much as one that does not; the enemy shaman
+## always the most (GOLEM_SHAMAN_WEIGHT). In the attack choice its damage counts that many times, in the
+## choice of target and the order of the target cap its distance counts that much less (attention_dist).
+func foe_weight(u) -> float:
+	if u is Shaman:
+		return Balance.GOLEM_SHAMAN_WEIGHT
+	return Balance.GOLEM_ATTACKER_WEIGHT if fights_me(u) else 1.0
+
+
+## Does `u` fight her right now: its target is she, it fights (striking or shooting — not walking up),
+## and it does not wait in the second row of her melee ring?
+func fights_me(u) -> bool:
+	if not (u is Unit) or not is_instance_valid(u) or u == self:
+		return false
+	var x: Unit = u as Unit
+	return x.state == State.ATTACK and x.attack_target == self and x._in_melee and not x._combat_waiting
+
+
+## The distance to `u` (to the rim of a big body) as her attention sees it: divided by foe_weight.
+func attention_dist(u: Unit) -> float:
+	return reach_dist_to(u) / foe_weight(u)
+
+
+## Damage `amount` dealt to `u` as her attack choice values it (foe_weight times as much).
+func weighted_damage(u, amount: float) -> float:
+	return amount * foe_weight(u)
+
+
 static func golem_damage_mult_for_height(h: float) -> float:
 	var pts: Array = Balance.GOLEM_VS_GOLEM_DAMAGE_MULT
 	if h <= float(pts[0][0]):
@@ -786,7 +824,8 @@ func selection_ring_extents() -> Vector2:
 ## (GOLEM_TARGET_RADIUS_SHARE) — they attack from further away instead of
 ## crowding right under her. The giant levels the ground only in this circle.
 func target_radius() -> float:
-	var r: float = selection_ring_radius() * Balance.GOLEM_TARGET_RADIUS_SHARE
+	# (times body_footprint_scale: her body's footprint, user spec 2026-12-06)
+	var r: float = selection_ring_radius() * Balance.GOLEM_TARGET_RADIUS_SHARE * body_footprint_scale()
 	if is_crabbing():
 		# In the crab stand her whole body is the target (user spec 2026-11-18).
 		return maxf(r * Balance.GOLEM_SIT_TARGET_RADIUS_FACTOR, crab_body_radius())
@@ -1013,9 +1052,9 @@ func body_scaled() -> bool:
 	return height_m() >= Balance.GOLEM_BODY_SCALE_HEIGHT - 0.0001
 
 
-## Her body width (model scale x size) over the normal golem's at its first seated size.
+## Her body width (body_width_scale x size) over the normal golem's at its first seated size.
 func body_anchor_ratio() -> float:
-	return model_scale().x * size_factor() / Balance.GOLEM_BODY_ANCHOR_WIDTH
+	return body_width_scale() * size_factor() / Balance.GOLEM_BODY_ANCHOR_WIDTH
 
 
 ## Scale of the SIZE of both strike areas at the current level (the slam's
@@ -1142,8 +1181,14 @@ static func sit_ref_strike_cooldown() -> float:
 
 
 ## Her body width over the normal golem's at 30 m: the sit areas grow exactly with it.
+## Since 2026-12-06 times body_footprint_scale() (user: "ja, beide 0,95"): the places of the sit zones
+## had followed the narrower, unsquashed model (10 % nearer to her body) while the areas kept the old
+## width — gathered around her target circle they struck far more (diag_golem_sit_waves, 8 seeds: +13 %
+## kills without growth, +52 % with). The model's footprint is ~5 % smaller than the old build's, so are
+## her sit areas now; the demon and the Genesis golem keep theirs (1). Standing stays on
+## body_width_scale() (body_anchor_ratio).
 func sit_body_ratio() -> float:
-	return model_scale().x * size_factor() / sit_ref_body_width()
+	return body_width_scale() * body_footprint_scale() * size_factor() / sit_ref_body_width()
 
 
 ## Her rhythm over the normal golem's at 30 m: the sit cooldowns grow with it (the demon golem's is 15 %
@@ -1531,7 +1576,7 @@ func sit_contacts(seat: Vector3, fwd: Vector3) -> Array[Vector3]:
 	var sz: float = model_scale().z * size_factor()
 	var feet: Vector3 = seat + fwd * seat_back_m()
 	var foot: Vector3 = right * (Balance.GOLEM_SIT_FOOT_SIDE * sx)
-	var hands: Vector3 = feet - fwd * (Balance.GOLEM_SIT_HAND_BACK * sz)
+	var hands: Vector3 = feet - fwd * (sit_hand_back() * sz)
 	var hand: Vector3 = right * (Balance.GOLEM_SIT_HAND_SIDE * sx)
 	return [feet + foot, feet - foot, hands + hand, hands - hand]
 
@@ -1646,7 +1691,7 @@ func _seat_floor_height(feet: Vector3, fwd: Vector3) -> float:
 		return feet.y
 	var s: float = model_scale().z * size_factor()
 	var right: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
-	var hand_back: Vector3 = fwd * (-Balance.GOLEM_SIT_HAND_BACK * s)
+	var hand_back: Vector3 = fwd * (-sit_hand_back() * s)
 	var side: Vector3 = right * (Balance.GOLEM_SIT_HAND_SIDE * model_scale().x * size_factor())
 	var h: float = terrain_data.get_height(feet.x, feet.z)
 	for p in [feet - fwd * seat_back_m(), feet + hand_back + side, feet + hand_back - side]:
@@ -1678,7 +1723,7 @@ func _start_sit_levelling(feet: Vector3 = Vector3.INF, duration: float = -1.0) -
 	var plan: Dictionary = sit_level_plan(terrain_data, seat, heading(), 0.0, 0.0, 0.0,
 		_sit_level_y, Balance.GOLEM_FLATTEN_SLOPE,
 		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER, _sit_blocked_cells(),
-		INF, selection_ring_radius())
+		INF, selection_ring_radius(), Balance.GOLEM_LEVEL_MAX_SPAN)
 	if (plan.indices as PackedInt32Array).is_empty():
 		return
 	var morph: TerrainMorph = TerrainMorph.new()
@@ -1698,9 +1743,12 @@ func _start_sit_levelling(feet: Vector3 = Vector3.INF, duration: float = -1.0) -
 ## `max_step`: no vertex moves further than this (the gradual levelling while she sits).
 ## `circle_r` > 0: the region is the circle of that radius around `feet` instead of the
 ## rectangle (the selection circle when she sits down).
+## `max_span` (user spec 2026-12-06): only ground at most this far above `level` is touched - a
+## cliff higher than that stays.
 static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: float,
 		back: float, half_w: float, level: float, slope: float, floor_height: float,
-		blocked: Array[Rect2i] = [], max_step: float = INF, circle_r: float = -1.0) -> Dictionary:
+		blocked: Array[Rect2i] = [], max_step: float = INF, circle_r: float = -1.0,
+		max_span: float = INF) -> Dictionary:
 	var cs: float = TerrainData.CELL_SIZE
 	var empty: Dictionary = {"indices": PackedInt32Array(), "targets": PackedFloat32Array(),
 		"rect": Rect2i()}
@@ -1723,7 +1771,9 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 	var spread: float = 0.0
 	for vz in range(maxi(int(floor(lo.y / cs)), 0), mini(int(ceil(hi.y / cs)), td.verts - 1) + 1):
 		for vx in range(maxi(int(floor(lo.x / cs)), 0), mini(int(ceil(hi.x / cs)), td.verts - 1) + 1):
-			spread = maxf(spread, absf(td.heights[vz * td.verts + vx] - level))
+			var dh: float = td.heights[vz * td.verts + vx] - level
+			if dh <= max_span:
+				spread = maxf(spread, absf(dh))
 	var bank: float = spread / maxf(slope, 0.05) + cs
 	var indices: PackedInt32Array = PackedInt32Array()
 	var targets: PackedFloat32Array = PackedFloat32Array()
@@ -1735,13 +1785,8 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 			var h: float = td.heights[idx]
 			if h <= floor_height or _next_to_water(td, vx, vz):
 				continue   # sea bed and shore stay
-			var on_building: bool = false
-			for r in blocked:
-				if r.has_point(Vector2i(vx, vz)) or r.has_point(Vector2i(vx - 1, vz - 1)):
-					on_building = true
-					break
-			if on_building:
-				continue
+			if h - level > max_span or _vertex_blocked(blocked, vx, vz):
+				continue   # a cliff high above her feet, or the guard zone of a building (2026-12-06)
 			var d: Vector3 = Vector3(float(vx) * cs - feet.x, 0.0, float(vz) * cs - feet.z)
 			var along: float = d.dot(fwd)
 			var outside: float
@@ -1772,14 +1817,32 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 		"rect": Rect2i(cmin, cmax - cmin + Vector2i.ONE)}
 
 
-## Building footprints (with a cell of margin) the levelling under her leaves alone.
+## The guard zones the levelling of the golem (standing and seated) leaves alone: one around every
+## building, own and enemy (user spec 2026-12-06; see level_guard_rect).
 func _sit_blocked_cells() -> Array[Rect2i]:
 	var blocked: Array[Rect2i] = []
 	if building_manager != null:
 		for b in building_manager.buildings:
 			if is_instance_valid(b):
-				blocked.append(b.footprint_rect().grow(1))
+				blocked.append(level_guard_rect(b.footprint_rect()))
 	return blocked
+
+
+## The guard zone around a building footprint (user spec 2026-12-06): GOLEM_LEVEL_GUARD_SCALE times its
+## width and depth, centred on it - at least one cell of margin all round (the old guard).
+static func level_guard_rect(footprint: Rect2i) -> Rect2i:
+	var extra: float = Balance.GOLEM_LEVEL_GUARD_SCALE - 1.0
+	var mx: int = maxi(int(ceil(float(footprint.size.x) * extra * 0.5 - 0.0001)), 1)
+	var mz: int = maxi(int(ceil(float(footprint.size.y) * extra * 0.5 - 0.0001)), 1)
+	return footprint.grow_individual(mx, mz, mx, mz)
+
+
+## Does a vertex belong to one of the `blocked` cells? A vertex is a corner of the four cells around it.
+static func _vertex_blocked(blocked: Array[Rect2i], vx: int, vz: int) -> bool:
+	for r in blocked:
+		if vx >= r.position.x and vx <= r.end.x and vz >= r.position.y and vz <= r.end.y:
+			return true
+	return false
 
 
 ## While she sits (user spec 2026-11-18): the ground under her whole body — the rectangle of
@@ -1807,10 +1870,10 @@ func _tick_sit_levelling(delta: float) -> void:
 	settle_on_ground(terrain_data.get_height(position.x, position.z))
 	var s: Vector2 = Vector2(model_scale().x, model_scale().z) * size_factor()
 	var plan: Dictionary = sit_level_plan(terrain_data, feet, fwd,
-		Balance.GOLEM_SIT_LEVEL_FRONT * s.y, Balance.GOLEM_SIT_LEVEL_BACK * s.y,
+		Balance.GOLEM_SIT_LEVEL_FRONT * s.y, sit_level_back() * s.y,
 		Balance.GOLEM_SIT_LEVEL_HALF_WIDTH * s.x, _sit_level_y, Balance.GOLEM_FLATTEN_SLOPE,
 		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER, _sit_blocked_cells(),
-		Balance.GOLEM_FLATTEN_RATE * Balance.GOLEM_FLATTEN_INTERVAL)
+		Balance.GOLEM_FLATTEN_RATE * Balance.GOLEM_FLATTEN_INTERVAL, -1.0, Balance.GOLEM_LEVEL_MAX_SPAN)
 	if (plan.indices as PackedInt32Array).is_empty():
 		return
 	var morph: TerrainMorph = TerrainMorph.new()
@@ -2121,7 +2184,7 @@ func crab_contacts() -> Array[Vector3]:
 	var sit_feet: Vector3 = position + fwd * seat_back_m()
 	var feet: Vector3 = sit_feet + fwd * (Balance.GOLEM_CRAB_FOOT_FORWARD * sz)
 	var foot: Vector3 = right * (Balance.GOLEM_SIT_FOOT_SIDE * sx)
-	var hands: Vector3 = sit_feet - fwd * ((Balance.GOLEM_SIT_HAND_BACK + Balance.GOLEM_CRAB_HAND_BACK) * sz)
+	var hands: Vector3 = sit_feet - fwd * ((sit_hand_back() + Balance.GOLEM_CRAB_HAND_BACK) * sz)
 	var hand: Vector3 = right * (Balance.GOLEM_SIT_HAND_SIDE * sx)
 	return [feet + foot, feet - foot, hands + hand, hands - hand]
 
@@ -2327,11 +2390,14 @@ func sit_nothing_in_reach(foes: Array[Unit]) -> void:
 		# it and sat down again as soon as it arrived, 5 s without a strike): she lets it come. For an
 		# airship neither.
 		return
+	var best_score: float = INF
 	for u in foes:
 		if not _crab_target_alive(u) or u.is_airborne() or _crab_ignored(u):
 			continue
 		var d: float = _flat_dist(position, u.position)
-		if d <= best_d:
+		# The shaman and whoever fights her first (user spec 2026-12-06): by distance / foe_weight.
+		if d <= aggro_radius() and d / foe_weight(u) <= best_score:
+			best_score = d / foe_weight(u)
 			best_d = d
 			best = u
 	if best is Unit and sit_combat != null and best_d <= sit_combat._scan_radius() \
@@ -2426,7 +2492,7 @@ func _foe_in_sit_reach() -> bool:
 ## is as far as the area lies behind her; about that far, she only turns her back to it; nearer, she
 ## crawls away from it. Returns [goal (INF = only turn), heading she ends up with (her back to it)].
 func _crab_ship_goal(ship: Airship) -> Array:
-	var back: float = Balance.GOLEM_CRAB_AIR_BACK * model_scale().z * size_factor()
+	var back: float = crab_air_back() * model_scale().z * size_factor()
 	var r: float = crab_air_radius()
 	var to: Vector3 = Vector3(ship.position.x - position.x, 0.0, ship.position.z - position.z)
 	var d: float = to.length()
@@ -2764,7 +2830,7 @@ func _crab_seated() -> void:
 
 ## Middle of the area behind her head.
 func crab_air_center() -> Vector3:
-	return position - heading() * (Balance.GOLEM_CRAB_AIR_BACK * model_scale().z * size_factor())
+	return position - heading() * (crab_air_back() * model_scale().z * size_factor())
 
 
 func crab_air_radius() -> float:
@@ -2779,7 +2845,7 @@ func crab_headbutt_cooldown() -> float:
 
 ## How far from her middle an airship may be to come into the area once she turns her back to it.
 func crab_air_reach() -> float:
-	return Balance.GOLEM_CRAB_AIR_BACK * model_scale().z * size_factor() + crab_air_radius()
+	return crab_air_back() * model_scale().z * size_factor() + crab_air_radius()
 
 
 func in_crab_air_zone(p: Vector3, slack: float = 1.0) -> bool:
@@ -3086,8 +3152,8 @@ func _worth_now(kind: StringName) -> float:
 		worth = _drum_unit_worth()
 	else:
 		var damage: float = float(attack_damage(kind))
-		for u in struck.units:
-			worth += minf(damage * golem_hit_mult(u), float(u.health))
+		for u in struck.units:   # (weighted by her attention, user spec 2026-12-06)
+			worth += weighted_damage(u, minf(damage * golem_hit_mult(u), float(u.health)))
 	# A building: GOLEM_BUILDING_VALUE_SHARE of what the same hit is worth against a unit (user spec
 	# 2026-11-18), no more than it has left; a vehicle: GOLEM_STRUCTURE_VALUE.
 	var per_building: float = building_value(kind)
@@ -3135,8 +3201,10 @@ func _drum_unit_worth() -> float:
 	if _building_target_valid() and _buildings_in_area(ATTACK_DRUM).has(attack_building):
 		room -= 1
 	var left: Array[float] = []
+	var weight: Array[float] = []
 	for u in order:
 		left.append(float(u.health))
+		weight.append(foe_weight(u))   # (her attention, user spec 2026-12-06)
 	var worth: float = 0.0
 	for hit in range(DRUM_HITS.size()):
 		var damage: float = float(drum_hit_damage(hit))
@@ -3147,7 +3215,7 @@ func _drum_unit_worth() -> float:
 			if left[i] <= 0.0:
 				continue
 			var dealt: float = minf(damage, left[i])
-			worth += dealt
+			worth += dealt * weight[i]
 			left[i] -= dealt
 			struck += 1
 	return worth
@@ -3548,9 +3616,13 @@ func flatten_radius() -> float:
 ##
 ## `floor_height` is the waterline guard: no vertex is lowered below it, and
 ## ground that already lies at or below it (the sea bed) is not touched at all.
+##
+## `blocked` (user spec 2026-12-06): vertices on these cells stay - the guard zones around buildings
+## (level_guard_rect); they neither count for the level nor are lowered. `max_span` (same day): only
+## ground at most this far above the level is touched - higher ground (a cliff) stays as it is.
 static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: float,
 		min_spread: float, max_drop: float = INF, natural: Dictionary = {},
-		floor_height: float = -INF) -> Dictionary:
+		floor_height: float = -INF, blocked: Array[Rect2i] = [], max_span: float = INF) -> Dictionary:
 	var cs: float = TerrainData.CELL_SIZE
 	var empty: Dictionary = {"indices": PackedInt32Array(), "targets": PackedFloat32Array(),
 		"rect": Rect2i()}
@@ -3562,19 +3634,26 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 	for vz in range(maxi(int(ceil(cz - rv)), 0), mini(int(floor(cz + rv)), td.verts - 1) + 1):
 		for vx in range(maxi(int(ceil(cx - rv)), 0), mini(int(floor(cx + rv)), td.verts - 1) + 1):
 			var d2: float = (float(vx) - cx) * (float(vx) - cx) + (float(vz) - cz) * (float(vz) - cz)
-			if d2 > rv * rv:
+			if d2 > rv * rv or _vertex_blocked(blocked, vx, vz):
 				continue
 			var idx0: int = vz * td.verts + vx
-			var h: float = td.heights[idx0]
-			# The level comes from the natural ground, the spread from what is
-			# there NOW (so a finished plate is recognised as level).
-			lo = minf(lo, float(natural.get(idx0, h)))
-			hi = maxf(hi, h)
+			# The level comes from the natural ground.
+			lo = minf(lo, float(natural.get(idx0, td.heights[idx0])))
 	if lo == INF:
 		return empty
 	# Never below the waterline: at the shore the plate stops just above the sea.
 	lo = maxf(lo, floor_height)
-	if hi - lo <= min_spread:
+	# The spread from what is there NOW (so a finished plate is recognised as level) - only ground
+	# within max_span of the level counts, a cliff above it stays (2026-12-06).
+	for vz in range(maxi(int(ceil(cz - rv)), 0), mini(int(floor(cz + rv)), td.verts - 1) + 1):
+		for vx in range(maxi(int(ceil(cx - rv)), 0), mini(int(floor(cx + rv)), td.verts - 1) + 1):
+			var d2: float = (float(vx) - cx) * (float(vx) - cx) + (float(vz) - cz) * (float(vz) - cz)
+			if d2 > rv * rv or _vertex_blocked(blocked, vx, vz):
+				continue
+			var h: float = td.heights[vz * td.verts + vx]
+			if h - lo <= max_span:
+				hi = maxf(hi, h)
+	if hi == -INF or hi - lo <= min_spread:
 		return empty
 	# The bank reaches as far as the highest ground under him needs to come down.
 	var bank: float = (hi - lo) / maxf(slope, 0.05) + cs
@@ -3591,6 +3670,8 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 			var idx: int = vz * td.verts + vx
 			if td.heights[idx] <= limit + 0.01 or td.heights[idx] <= floor_height:
 				continue   # already at or below the plate / the bank, or sea bed
+			if td.heights[idx] - lo > max_span or _vertex_blocked(blocked, vx, vz):
+				continue   # a cliff high above the level, or the guard zone of a building (2026-12-06)
 			if floor_height > -INF and _next_to_water(td, vx, vz):
 				continue   # the shore itself stays: lowering it moves the sea inland
 			indices.append(idx)
@@ -3640,7 +3721,8 @@ func _tick_flatten(delta: float) -> void:
 	var plan: Dictionary = flatten_plan(terrain_data, position, flatten_radius(),
 		Balance.GOLEM_FLATTEN_SLOPE, Balance.GOLEM_FLATTEN_MIN_SPREAD,
 		Balance.GOLEM_FLATTEN_RATE * Balance.GOLEM_FLATTEN_INTERVAL, _flatten_natural,
-		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER)
+		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER, _sit_blocked_cells(),
+		Balance.GOLEM_LEVEL_MAX_SPAN)
 	var touched: PackedInt32Array = plan.indices
 	if touched.is_empty():
 		return
@@ -4031,6 +4113,8 @@ func _tick_attack(delta: float) -> void:
 	if has_ordered_building() and not _near_ordered_building(target):
 		_retarget_or_idle()   # it left the building's surroundings: next one there, or the building
 		return
+	if _priority_recheck(delta, target):
+		return
 	# To the rim of its target circle (bugfix 2026-11-23): a big golem is struck at its edge —
 	# measured to its middle, a small golem never got close enough (the bodies keep apart).
 	var dist: float = reach_dist_to(target)
@@ -4042,7 +4126,9 @@ func _tick_attack(delta: float) -> void:
 		var near: Unit = null if _target_ordered else _nearest_enemy_in_reach()
 		if near != null and has_ordered_building() and not _near_ordered_building(near):
 			near = null
-		if near != null and near != target:
+		# Only to one that deserves more attention (2026-12-06, attention_dist): with equal weight the one
+		# in reach always does; the shaman she chases is not given up for a brave at her feet.
+		if near != null and near != target and attention_dist(near) < attention_dist(target):
 			_begin_attack(near)   # retarget keeps the cooldown (state stays ATTACK)
 			return
 		if target.is_airborne():
@@ -4071,6 +4157,7 @@ func _tick_attack(delta: float) -> void:
 	_face_point(target.position)
 	_attack_cooldown -= delta
 	if _attack_cooldown <= 0.0:
+		_aim_at_airship()   # an airship in reach goes first: she turns to it (2026-12-06)
 		if not is_turned_to_facing():
 			# Still turning toward it (see turn_rate) — a kick whose lane (ahead or behind
 			# her) already reaches it, or the stomp, may come at once when it pays.
@@ -4078,6 +4165,26 @@ func _tick_attack(delta: float) -> void:
 				_stomp_while_turning()
 			return
 		_attack_or_switch()
+
+
+## Target priority in a fight she picked herself (user spec 2026-12-06): every GOLEM_PRIORITY_RECHECK
+## seconds she looks whether an enemy fighting her (in her aggro radius) or the shaman — only within
+## her REACH (user spec 2026-12-06: she does not drop every target because the shaman marches into her
+## aggro radius out of reach) — deserves more attention than `target` (attention_dist); then she turns
+## on it. Ordered targets (player, AI) and the ordered building assault stay as they are. True when she
+## switched.
+func _priority_recheck(delta: float, target: Unit) -> bool:
+	if _target_ordered or has_ordered_building():
+		return false
+	_priority_timer -= delta
+	if _priority_timer > 0.0:
+		return false
+	_priority_timer = Balance.GOLEM_PRIORITY_RECHECK
+	var pri: Unit = _priority_foe(aggro_radius(), reach())
+	if pri == null or pri == target or attention_dist(pri) >= attention_dist(target):
+		return false
+	_begin_attack(pri)   # retarget keeps the cooldown (state stays ATTACK)
+	return true
 
 
 ## Does she walk on although the target (`dist` away) is already within her reach?
@@ -4091,6 +4198,7 @@ func _keeps_closing_in(dist: float, point: Vector3) -> bool:
 
 ## Nearest living, standing enemy within reach() that the golem can strike (no
 ## flyers, no sitting converts, no devices); null when nobody is that close.
+## "Nearest" by attention_dist (2026-12-06): the shaman first, whoever fights her at half the distance.
 func _nearest_enemy_in_reach() -> Unit:
 	if path_service == null:
 		return null
@@ -4103,8 +4211,9 @@ func _nearest_enemy_in_reach() -> Unit:
 		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
 			continue
 		var d: float = reach_dist_to(u)   # to the rim of a big body (bugfix 2026-11-23)
-		if d <= reach() and d < best_d:
-			best_d = d
+		# The shaman and whoever fights her count nearer (user spec 2026-12-06, attention_dist).
+		if d <= reach() and d / foe_weight(u) < best_d:
+			best_d = d / foe_weight(u)
 			best = u
 	return best
 
@@ -4142,6 +4251,7 @@ func _bombard_building(building, delta: float) -> void:
 	_face_point(center)
 	_attack_cooldown -= delta
 	if _attack_cooldown <= 0.0:
+		_aim_at_airship()   # an airship in reach goes first: she turns to it (2026-12-06)
 		if not is_turned_to_facing():
 			if not _kick_while_turning(building):   # a lane that already reaches it
 				_stomp_while_turning(building)   # the stomp needs no aim
@@ -4636,9 +4746,46 @@ func _scan_for_enemy(radius: float, max_examined: int = 0) -> Unit:
 	# The base scan measures to the middle; an enemy golem counts from the rim of its target circle
 	# (bugfix 2026-11-23: a small golem at a giant's feet never noticed it).
 	var big: Unit = _nearest_enemy_golem(radius)
-	if big != null and (best == null or reach_dist_to(big) < reach_dist_to(best)):
-		return big
+	if big != null and (best == null or attention_dist(big) < attention_dist(best)):
+		best = big
+	# The shaman and whoever fights her get more attention (user spec 2026-12-06, foe_weight).
+	var pri: Unit = _priority_foe(radius)
+	if pri != null and (best == null or attention_dist(pri) < attention_dist(best)):
+		best = pri
 	return best
+
+
+## Of the enemies with more than the plain attention (foe_weight > 1: the shaman, whoever fights her)
+## within `radius` (to the rim) the one with the least attention_dist — null if none. The shaman only
+## within `shaman_radius`.
+func _priority_foe(radius: float, shaman_radius: float = INF) -> Unit:
+	if path_service == null:
+		return null
+	var best: Unit = null
+	var best_d: float = INF
+	var now: int = Time.get_ticks_msec()
+	for u in path_service.get_units_in_radius(position, radius + _max_target_radius()):
+		if not _strikable_foe(u) or foe_weight(u) <= 1.0:
+			continue
+		if int(_unreach_targets.get(u.get_instance_id(), 0)) > now:
+			continue
+		if reach_dist_to(u) > radius or (u is Shaman and reach_dist_to(u) > shaman_radius):
+			continue
+		var d: float = attention_dist(u)
+		if d < best_d:
+			best_d = d
+			best = u
+	return best
+
+
+## An enemy unit she can strike: living, standing (no sitting converts), targetable, on the ground,
+## no device.
+func _strikable_foe(u) -> bool:
+	if u == null or not is_instance_valid(u) or u == self or not (u is Unit):
+		return false
+	if u.tribe_id == tribe_id or u.state == State.DEAD or u.state == State.SIT or u.doomed:
+		return false
+	return u.is_targetable() and not u.is_airborne() and not (u is CrewedVehicle)
 
 
 ## The nearest enemy golem whose target circle lies within `radius` (to its rim) — null if none.
@@ -4678,10 +4825,25 @@ func _retarget_or_idle() -> void:
 	_set_state(State.ATTACK)
 
 
-## Winds up the upward strike at `ship`.
-func _swat(ship: Airship) -> void:
+## Winds up the upward strike at `ship` — only once her body has turned to it (within
+## GOLEM_ATTACK_ALIGN_DEG, like every directed attack; user spec 2026-12-06: before, she struck at once
+## and hit a ship right behind her). Until then she only turns toward it. True when she wound up.
+func _swat(ship: Airship) -> bool:
 	_face_point(ship.position)
+	if not is_turned_to_facing():
+		return false
 	_wind_up(ATTACK_SWAT, null, ship)
+	return true
+
+
+## An attack is due in melee (unit or building): with an airship in reach she turns to IT, not to her
+## ground target — it goes first (_attack_or_switch), and the swat waits until she faces it (_swat).
+func _aim_at_airship() -> void:
+	if stance == STANCE_SIT:
+		return
+	var ship: Airship = _airship_in_reach()
+	if ship != null:
+		_face_point(ship.position)
 
 
 ## Swats at an airship in reach while NOT in the melee loop (idle, walking,
@@ -4782,8 +4944,8 @@ func _kick_extent() -> Vector2:
 	var long: float = kick_limb_factor()   # the leg's length, not the lane's width
 	var body: float = trample_radius()
 	# From 30 m on: as far as the clip's toe reaches ahead and its leg swings back (2026-11-22).
-	var front: float = Balance.GOLEM_BODY_KICK_FRONT_SHARE if body_scaled() else 1.0
-	var back: float = Balance.GOLEM_BODY_KICK_BACK_SHARE if body_scaled() else 1.0
+	var front: float = kick_front_share() if body_scaled() else 1.0
+	var back: float = kick_back_share() if body_scaled() else 1.0
 	return Vector2(maxf(KICK_LENGTH * long * front, body), maxf(KICK_BACK * long * back, body))
 
 
@@ -4834,17 +4996,25 @@ func _struck_targets(kind: StringName) -> Dictionary:
 
 
 ## Every unit in the area of the attack `kind`, in the order the cap picks them:
-## the current target first, then the nearest to the point of impact.
+## the shaman, the current target, then the nearest to the point of impact — the distance
+## divided by foe_weight (user spec 2026-12-06: whoever fights her counts at half the distance).
 func _ordered_victims(kind: StringName) -> Array[Unit]:
 	var origin: Vector3 = position
 	if kind != ATTACK_KICK and kind != ATTACK_STOMP:
 		origin += _heading_frame()[0] * (SLAM_FORWARD * limb_factor())
 	var units: Array[Unit] = _victims(kind)
+	var key: Dictionary = {}
+	for u in units:
+		var d: float = _flat_dist(u.position, origin) - u.target_radius()
+		key[u] = d / foe_weight(u) if d >= 0.0 else d * foe_weight(u)   # (overlapping: weight pulls it ahead too)
 	units.sort_custom(func(a: Unit, b: Unit) -> bool:
-		return _flat_dist(a.position, origin) - a.target_radius() < _flat_dist(b.position, origin) - b.target_radius())
+		return float(key[a]) < float(key[b]))
 	if state == State.ATTACK and _target_valid(attack_target) and units.has(attack_target):
 		units.erase(attack_target)
-		units.push_front(attack_target)
+		var at: int = 0
+		while at < units.size() and units[at] is Shaman:
+			at += 1   # the shaman stays ahead of every other target
+		units.insert(at, attack_target)
 	return units
 
 
@@ -5347,9 +5517,73 @@ func model_file() -> String:
 	return "models/units/golem.glb"
 
 
-## Scale of the 4-m model at size factor 1.
+## Scale of the 4-m model at size factor 1. The golem: evenly (no squash, since 2026-12-06).
 func model_scale() -> Vector3:
-	return Vector3(MODEL_SCALE, MODEL_SCALE_Y, MODEL_SCALE)
+	return Vector3(MODEL_SCALE_Y, MODEL_SCALE_Y, MODEL_SCALE_Y)
+
+
+## Body width the BALANCE counts with (areas and reach from GOLEM_BODY_SCALE_HEIGHT on, standing):
+## the width scale of the squashed build. It stayed when the golem's model lost its squash
+## (2026-12-06), so no standing area changed its size; the demon golem's is wider. The sit areas
+## and the target circle are scaled with body_footprint_scale() on top (same day).
+func body_width_scale() -> float:
+	return MODEL_SCALE
+
+
+## Her body's footprint over the squashed build's (user spec 2026-12-06, Balance.GOLEM_FINE_BODY_SCALE,
+## measured from above on both models): scales her target circle (target_radius) and the size of her
+## sit areas (sit_body_ratio). The demon golem and the Genesis golem (old model): 1.
+func body_footprint_scale() -> float:
+	return Balance.GOLEM_FINE_BODY_SCALE
+
+
+## Her own factor on the area of the sit attack row `key` (user spec 2026-12-06, Balance.GOLEM_FINE_SIT_AREA):
+## hand stomp behind and wipe smaller, side hand slam larger. The demon golem and the Genesis golem: 1.
+func sit_area_factor(key: StringName) -> float:
+	return float(Balance.GOLEM_FINE_SIT_AREA.get(key, 1.0))
+
+
+## --- Measures of HER model (4-m model), on which zones hang (2026-12-06) ---------------------------
+## The golem has the refined model (Balance.GOLEM_FINE_*); the demon golem and the Genesis golem still
+## have the old one and override these with the shared measures. Places scale like the model.
+
+## The seated leg's lane: from this far behind feet_point (the hip joint) ...
+func sit_kick_from() -> float:
+	return Balance.GOLEM_FINE_SIT_KICK_FROM
+
+
+## ... to this far ahead (just beyond the tip of the stretched shoe).
+func sit_kick_to() -> float:
+	return Balance.GOLEM_FINE_SIT_KICK_TO
+
+
+## How far behind feet_point her hands rest while she sits.
+func sit_hand_back() -> float:
+	return Balance.GOLEM_FINE_SIT_HAND_BACK
+
+
+## How far behind feet_point the ground under her seated figure is levelled.
+func sit_level_back() -> float:
+	return Balance.GOLEM_FINE_SIT_LEVEL_BACK
+
+
+## How far behind the middle of the seat the headbutt's area lies (crab stance).
+func crab_air_back() -> float:
+	return Balance.GOLEM_FINE_CRAB_AIR_BACK
+
+
+## From GOLEM_BODY_SCALE_HEIGHT on the kick's lane reaches as far as the model's toe ahead and its leg
+## behind: shares of the lane's own length (KICK_LENGTH x kick_limb_factor, which counts with
+## body_width_scale), so that the lane ends at the toe of the model as it is shown (model_scale).
+func kick_front_share() -> float:
+	return Balance.GOLEM_FINE_KICK_ANIM_TOE * model_scale().z / body_width_scale() \
+		* Balance.GOLEM_BODY_ANCHOR_WIDTH / (Balance.GOLEM_KICK_LENGTH * Balance.GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
+
+
+func kick_back_share() -> float:
+	return Balance.GOLEM_FINE_KICK_ANIM_BACK * model_scale().z / body_width_scale() \
+		* Balance.GOLEM_BODY_ANCHOR_WIDTH / (Balance.GOLEM_KICK_LENGTH * Balance.GOLEM_KICK_BACK_SHARE
+		* Balance.GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
 
 
 ## Half the body box at size factor 1 (selection, shadow, trample radius).
@@ -5392,6 +5626,7 @@ func _create_model() -> void:
 		_prepare_clips()
 		if _anim != null:
 			_sit_anim = GolemSitAnim.new(_anim)
+		use_vertex_colors(custom)
 		_finish_model(root)
 		return
 	# Legs.
@@ -5509,6 +5744,34 @@ func _finish_model(root: Node3D) -> void:
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	blob.position.y = 0.04 / model_scale().x
 	root.add_child(blob)
+
+
+## Imported materials whose vertex colours were switched on (use_vertex_colors), keyed by the imported material's
+## instance id: one copy per material, shared by every golem.
+static var _vertex_color_mats: Dictionary = {}
+
+
+## Turns the vertex colours on for every surface of `root` that has them (bugfix 2026-12-06): glTF multiplies
+## COLOR_0 into the base colour, but Godot's import left the flag off on the golem's "Schulter" surface (the
+## skin over shoulders and chest, coloured per vertex, no texture) — it was drawn white, unlike in the viewer.
+## The material is replaced by a copy with vertex_color_use_as_albedo (shared through _vertex_color_mats).
+static func use_vertex_colors(root: Node) -> void:
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			if (mi.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) == 0:
+				continue
+			var mat: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
+			if mat == null or mat.vertex_color_use_as_albedo:
+				continue
+			var key: int = mat.get_instance_id()
+			if not _vertex_color_mats.has(key):
+				var copy: BaseMaterial3D = mat.duplicate() as BaseMaterial3D
+				copy.vertex_color_use_as_albedo = true
+				_vertex_color_mats[key] = copy
+			mi.set_surface_override_material(s, _vertex_color_mats[key])
 
 
 func _mat(color: Color) -> StandardMaterial3D:

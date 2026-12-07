@@ -193,3 +193,90 @@ func test_elimination_razes_the_circle_and_a_bare_building_site() -> void:
 	check(hut.health <= 0 and hut._destroyed, "and so is the bare building site")
 	check(w.tribe0.buildings.is_empty(), "the tribe owns nothing any more")
 	_free_world(w)
+
+
+# --- Gelaende um den Kreis (Nutzervorgabe 2026-12-06) ------------------------------------------------
+# Erscheint die Schamanin, wird der Kreis zuerst aus dem Wasser gehoben (mindestens 1 m ueber dem Meer),
+# dann wird das Gelaende im Umkreis von 7 m auf seine Hoehe gebracht.
+
+func test_level_plan_brings_7_m_around_the_circle_to_its_height_with_a_bank() -> void:
+	var td: TerrainData = _flat_terrain(5.0)
+	td.set_vertex_height(34, 31, 8.0)    # 2,5 m from the middle (31,5 / 31,5): 3 m too high
+	td.set_vertex_height(29, 31, 3.0)    # 2,5 m: 2 m too low -> raised
+	td.set_vertex_height(41, 31, 12.0)   # 9,5 m: in the bank (2,5 m out) -> down to about 7,5
+	td.set_vertex_height(70, 70, 12.0)   # far off: untouched
+	var centre: Vector3 = Vector3(31.5, 5.0, 31.5)
+	var plan: Dictionary = ReincarnationSite.level_plan(td, centre, Rect2i(30, 30, 3, 3), 5.0, 7.0, 1.0)
+	var got: Dictionary = {}
+	for i in range((plan.indices as PackedInt32Array).size()):
+		got[plan.indices[i]] = plan.targets[i]
+	check(is_equal_approx(float(got.get(31 * td.verts + 34, -1.0)), 5.0), "too high within 7 m: lowered to the circle")
+	check(is_equal_approx(float(got.get(31 * td.verts + 29, -1.0)), 5.0), "too low within 7 m: raised to the circle")
+	var bank_d: float = Vector2(41.0 - 31.5, 31.0 - 31.5).length()
+	check(absf(float(got.get(31 * td.verts + 41, -1.0)) - (5.0 + (bank_d - 7.0))) < 0.001,
+		"in the bank: at most 1 m per metre above the circle")
+	check(not got.has(70 * td.verts + 70), "far off nothing changes")
+	# Another building stays as it is.
+	var blocked: Array[Rect2i] = [Rect2i(33, 30, 2, 2)]
+	var spared: Dictionary = ReincarnationSite.level_plan(td, centre, Rect2i(30, 30, 3, 3), 5.0, 7.0, 1.0, blocked)
+	check(not (spared.indices as PackedInt32Array).has(31 * td.verts + 34), "a vertex of another building is left alone")
+
+
+func test_the_circle_rises_out_of_the_water_and_levels_its_surroundings_when_she_appears() -> void:
+	var w: Dictionary = _make_world()
+	# The circle and everything within 12 m sank below the waterline (2,0).
+	for vz in range(18, 46):
+		for vx in range(18, 46):
+			if Vector2(float(vx) - 31.5, float(vz) - 31.5).length() <= 12.0:
+				w.td.set_vertex_height(vx, vz, 1.2)
+	var ctx: SpellContext = SpellContext.new()
+	ctx.terrain_data = w.td
+	ctx.nav_grid = w.nav
+	ctx.unit_manager = w.unit_manager
+	ctx.building_manager = w.bm
+	w.bm.spell_context = ctx
+	var site: ReincarnationSite = w.bm.place(SITE_SCENE, w.tribe0, Vector2i(30, 30), 0, true)
+	check(site.building_manager == w.bm, "(the circle knows its manager)")
+	var lift: float = TerrainData.SEA_LEVEL + Balance.REINCARNATION_MIN_ABOVE_WATER
+	check(is_equal_approx(site.level_height(), lift), "a sunken circle: lifted to 1 m above the sea (%.2f)" % site.level_height())
+	var elapsed: float = 0.0
+	while _living_shamans(w) == 0 and elapsed < ReincarnationSite.RESPAWN_TIME + 5.0:
+		w.bm.tick(TICK)
+		w.unit_manager.tick(TICK)
+		elapsed += TICK
+	for i in range(4):
+		w.unit_manager.tick(TICK)
+	check(_living_shamans(w) == 1, "the shaman appears")
+	var off: int = 0
+	for vz in range(20, 44):
+		for vx in range(20, 44):
+			if Vector2(float(vx) - 31.5, float(vz) - 31.5).length() <= 7.0 \
+					and absf(w.td.heights[vz * w.td.verts + vx] - lift) > 0.01:
+				off += 1
+	check(off == 0, "everything within 7 m stands at the height of the lifted circle (%d off)" % off)
+	check(w.tribe0.shaman != null and w.tribe0.shaman.position.y >= lift - 0.05,
+		"she stands on dry ground (y %.2f)" % (w.tribe0.shaman.position.y if w.tribe0.shaman else -1.0))
+	check(absf(site.position.y - lift) < 0.05, "the circle itself sits on the lifted ground")
+	_free_world(w)
+
+
+func test_a_dry_circle_keeps_its_height_and_levels_around_it() -> void:
+	var w: Dictionary = _make_world()
+	w.td.set_vertex_height(35, 31, 7.5)   # a bump 3,5 m off the middle
+	var ctx: SpellContext = SpellContext.new()
+	ctx.terrain_data = w.td
+	ctx.nav_grid = w.nav
+	ctx.unit_manager = w.unit_manager
+	ctx.building_manager = w.bm
+	w.bm.spell_context = ctx
+	var site: ReincarnationSite = w.bm.place(SITE_SCENE, w.tribe0, Vector2i(30, 30), 0, true)
+	check(is_equal_approx(site.level_height(), 5.0), "on dry ground the circle keeps its own height")
+	var elapsed: float = 0.0
+	while _living_shamans(w) == 0 and elapsed < ReincarnationSite.RESPAWN_TIME + 5.0:
+		w.bm.tick(TICK)
+		w.unit_manager.tick(TICK)
+		elapsed += TICK
+	for i in range(4):
+		w.unit_manager.tick(TICK)
+	check(absf(w.td.heights[31 * w.td.verts + 35] - 5.0) < 0.01, "the bump within 7 m is levelled")
+	_free_world(w)

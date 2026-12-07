@@ -89,6 +89,32 @@ func has_crew_room() -> bool:
 	return is_usable() and crew.size() < CREW_CAPACITY
 
 
+# --- Spell ward (phase 10m, user spec 2026-12-07) -------------------------------
+
+## A MANNED tower (any crew: warrior, firewarrior, preacher, shaman) bans every
+## enemy spell whose target point lies within SPELL_WARD_RADIUS — for area spells
+## the centre counts, not the reach of the effect. An unusable tower has already
+## ejected its crew (damage stage >= 1), so the ward drops with it; a construction
+## site never has crew.
+const SPELL_WARD_RADIUS: float = Balance.WATCHTOWER_SPELL_WARD_RADIUS
+
+
+func wards_spells() -> bool:
+	return is_usable() and crew_count() > 0
+
+
+## True when this tower's ward covers `point` (flat x/z distance to the tower
+## centre, boundary inclusive). Ignores the caster's tribe — see
+## BuildingManager.spell_ward_at for the enemy filter.
+func spell_ward_covers(point: Vector3) -> bool:
+	if not wards_spells():
+		return false
+	var c: Vector3 = center_world()
+	var dx: float = point.x - c.x
+	var dz: float = point.z - c.z
+	return dx * dx + dz * dz <= SPELL_WARD_RADIUS * SPELL_WARD_RADIUS
+
+
 ## Only own combat units and the shaman may garrison (no braves / siege).
 func _crew_eligible(unit) -> bool:
 	return is_instance_valid(unit) and unit.state != Unit.State.DEAD \

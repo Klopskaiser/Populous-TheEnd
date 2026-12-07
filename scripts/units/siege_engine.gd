@@ -6,9 +6,12 @@ class_name SiegeEngine extends CrewedVehicle
 ##   Ownership follows the crew (see CrewedVehicle). Crew members walk on side
 ##   slots (3 per side).
 ## - Movement needs >= 1 boarded crew; firing needs >= 2 (rate scales up to
-##   6 crew). Slowest unit (0.75x brave); wide 1x2 m body -> vehicle paths
-##   (NavGrid 2x2 clearance).
-## - Attack: SiegeShot in a high arc, 15 m range, 3 m minimum. Auto-aggro
+##   6 crew). Slowest unit (0.5x brave); wide 1x2 m body -> vehicle paths
+##   (NavGrid 2x2 clearance). The frame turns at a REAL turn rate (like the
+##   fire ram, SIEGE_TURN_RATE) and only fires once it points at the aim.
+## - Attack: SiegeShot in a high arc, 16 m range, 3 m minimum. Against a
+##   moving unit it LEADS the target: aims where the target will be when the
+##   stone lands (estimated velocity x flight time). Auto-aggro
 ##   FIRES at units already in the band, otherwise creeps toward the nearest
 ##   enemy BUILDING (the siege specialist).
 ## - Rendered as its OWN 3D model: wooden frame, wheels, throwing arm; the
@@ -32,6 +35,9 @@ const SIEGE_SPEED: float = Balance.SIEGE_SPEED
 ## Auto-aggro scan radius (UNITS first, then buildings — user feedback);
 ## comfortably above the fire range so approaching enemies are engaged early.
 const SIEGE_AGGRO: float = Balance.SIEGE_AGGRO_RADIUS
+## Real turn rate of the frame (rad/s) and the aim tolerance (rad) for firing.
+const TURN_RATE: float = Balance.SIEGE_TURN_RATE
+const AIM_TOLERANCE: float = Balance.SIEGE_AIM_TOLERANCE
 
 ## `attack_building` (the bombardment target), `building_manager` (the building
 ## scan) and `_target_ordered` (explicit-order flag) are inherited from Unit.
@@ -41,7 +47,8 @@ const SIEGE_AGGRO: float = Balance.SIEGE_AGGRO_RADIUS
 
 ## Throwing-arm animation, in seconds since the shot: the arm snaps up, rebounds
 ## off the stop bar and is wound back down. All three together stay below the
-## fastest reload (1.5 s, six technicians), so it is cocked again for every shot.
+## fastest reload (2.5 s / 1.95 = 1.28 s, six technicians), so it is cocked
+## again for every shot.
 const ARM_SNAP_TIME: float = 0.12
 const ARM_HOLD_TIME: float = 0.25
 const ARM_WIND_TIME: float = 0.7
@@ -58,6 +65,15 @@ const ARM_PLACEHOLDER_SWING: float = -1.5
 const WINCH_TURN: float = TAU
 
 var _fire_cooldown: float = 0.0
+## Frame heading, slewed toward `facing` at TURN_RATE (`facing` itself snaps).
+## ZERO until the first tick, which snaps it to the spawn facing.
+var _heading: Vector3 = Vector3.ZERO
+## Lead tracking of the current unit target: last sampled position, smoothed
+## flat velocity and how long it has been watched (SIEGE_LEAD_MIN_TRACK).
+var _track_unit: Unit = null
+var _track_pos: Vector3 = Vector3.ZERO
+var _track_vel: Vector3 = Vector3.ZERO
+var _track_time: float = 0.0
 var _arm: Node3D = null
 var _arm_rest: float = ARM_PLACEHOLDER_REST
 var _arm_swing: float = ARM_PLACEHOLDER_SWING
@@ -95,6 +111,47 @@ func _may_target_vehicle(enemy: Unit) -> bool:
 
 func aggro_radius() -> float:
 	return SIEGE_AGGRO
+
+
+## Frame heading with real turn inertia (model and crew slots follow it).
+func _model_heading() -> Vector3:
+	return facing if _heading == Vector3.ZERO else _heading
+
+
+func tick(delta: float) -> void:
+	_slew_heading(delta)
+	super.tick(delta)
+
+
+## Rotates the frame toward `facing` at TURN_RATE (the fire ram's slew).
+func _slew_heading(delta: float) -> void:
+	var target: Vector3 = Vector3(facing.x, 0.0, facing.z)
+	if target.length_squared() < 0.000001:
+		return
+	target = target.normalized()
+	if _heading == Vector3.ZERO:
+		_heading = target   # fresh vehicle: start where it faces, no spin-up
+		return
+	var cur: float = atan2(_heading.x, _heading.z)
+	var want: float = atan2(target.x, target.z)
+	var diff: float = wrapf(want - cur, -PI, PI)
+	var step: float = TURN_RATE * delta
+	if absf(diff) <= step:
+		_heading = target
+	else:
+		var a: float = cur + signf(diff) * step
+		_heading = Vector3(sin(a), 0.0, cos(a))
+
+
+## Whether the frame points at `point` closely enough to fire.
+func _aimed_at(point: Vector3) -> bool:
+	var to: Vector3 = Vector3(point.x - position.x, 0.0, point.z - position.z)
+	if to.length_squared() < 0.000001:
+		return true
+	var head: Vector3 = _model_heading()
+	var cur: float = atan2(head.x, head.z)
+	var want: float = atan2(to.x, to.z)
+	return absf(wrapf(want - cur, -PI, PI)) <= AIM_TOLERANCE
 
 
 # --- Orders & ticking ---------------------------------------------------------------
@@ -194,6 +251,7 @@ func _retarget_or_idle() -> void:
 ## when it drifts out of the band; an auto target is dropped instead. A target
 ## that crept inside the minimum range is swapped for another in-band enemy.
 func _bombard_unit(target: Unit, delta: float) -> void:
+	_track_target(target, delta)
 	var dist: float = _flat_dist(position, target.position)
 	var reach: float = fire_range_vs(target)   # farther against a big golem (user spec 2026-11-23)
 	if dist > reach:
@@ -222,14 +280,78 @@ func _bombard_unit(target: Unit, delta: float) -> void:
 		_in_melee = true
 		_face_point(target.position)
 		return   # too close — hold fire until it clears the minimum
-	_bombard_point(target.position, delta, false, reach)
+	_bombard_point(_lead_aim(target, reach), delta, false, reach,
+		_track_time >= Balance.SIEGE_LEAD_MIN_TRACK)
+
+
+## Samples the target's flat velocity from its position change (smoothed, capped).
+## A new target restarts the estimate from rest.
+func _track_target(target: Unit, delta: float) -> void:
+	if target != _track_unit:
+		_track_unit = target
+		_track_pos = target.position
+		_track_vel = Vector3.ZERO
+		_track_time = 0.0
+		return
+	if delta <= 0.0:
+		return
+	var step: Vector3 = target.position - _track_pos
+	_track_pos = target.position
+	var v: Vector3 = Vector3(step.x, 0.0, step.z) / delta
+	v = v.limit_length(Balance.SIEGE_LEAD_MAX_SPEED)
+	# Running mean of all samples until SMOOTH_TIME has passed, an exponential
+	# average after that: the estimate is unbiased from the first sample on (a
+	# plain lerp from zero still read only ~3/4 of the speed when the first shot
+	# left after SIEGE_LEAD_MIN_TRACK — the stone landed 1.6 m behind a walker).
+	_track_time += delta
+	_track_vel = _track_vel.lerp(v,
+		clampf(delta / minf(_track_time, Balance.SIEGE_LEAD_SMOOTH_TIME), 0.0, 1.0))
+
+
+## Aim point against a unit: where it will stand when the stone lands, pulled
+## back into the firing band [MIN_RANGE, reach] (a target fleeing out of range
+## still gets the closest shot the catapult can make).
+func _lead_aim(target: Unit, reach: float) -> Vector3:
+	var aim: Vector3 = lead_point(position, target.position, _track_vel)
+	var flat: Vector2 = Vector2(aim.x - position.x, aim.z - position.z)
+	var d: float = flat.length()
+	if d > 0.001 and (d > reach or d < MIN_RANGE):
+		flat = flat * (clampf(d, MIN_RANGE, reach) / d)
+		aim.x = position.x + flat.x
+		aim.z = position.z + flat.y
+	# Ground target: the stone lands on the terrain at the lead point. An
+	# airship keeps its own height (the hull is intercepted in flight).
+	if terrain_data != null and not (target is Airship):
+		aim.y = terrain_data.get_height(aim.x, aim.z)
+	return aim
+
+
+## Where a stone fired from `from` meets a target at `target_pos` moving with the
+## flat velocity `vel`: solves |d + v t| = SPEED t for the flight time t (the
+## stone flies at a fixed SiegeShot.SPEED — no technician or crew changes it).
+static func lead_point(from: Vector3, target_pos: Vector3, vel: Vector3) -> Vector3:
+	var d: Vector2 = Vector2(target_pos.x - from.x, target_pos.z - from.z)
+	var v: Vector2 = Vector2(vel.x, vel.z)
+	var t: float = SiegeShot.flight_time(d.length())
+	var s: float = SiegeShot.SPEED
+	var a: float = v.dot(v) - s * s
+	if a < -0.0001:
+		var b: float = 2.0 * d.dot(v)
+		var c: float = d.dot(d)
+		var disc: float = b * b - 4.0 * a * c
+		if disc >= 0.0:
+			var sq: float = sqrt(disc)
+			t = maxf((-b - sq) / (2.0 * a), (-b + sq) / (2.0 * a))
+	return target_pos + Vector3(vel.x * t, 0.0, vel.z * t)
 
 
 ## Stands in the [MIN_RANGE, FIRE_RANGE] band and fires at a fixed point.
 ## `approach` closes the gap when the point is beyond the fire range (used for
 ## buildings — stationary and catchable). Never melees.
 ## `max_range` < 0: fire_range() (a unit target passes its own, see fire_range_vs).
-func _bombard_point(target_pos: Vector3, delta: float, approach: bool, max_range: float = -1.0) -> void:
+## `may_fire` false: aim and reload, but hold the shot (lead estimate not ready).
+func _bombard_point(target_pos: Vector3, delta: float, approach: bool, max_range: float = -1.0,
+		may_fire: bool = true) -> void:
 	var dist: float = _flat_dist(position, target_pos)
 	if dist > (max_range if max_range >= 0.0 else fire_range()):
 		if not approach:
@@ -258,11 +380,13 @@ func _bombard_point(target_pos: Vector3, delta: float, approach: bool, max_range
 	_fire_cooldown -= delta
 	if _fire_cooldown > 0.0:
 		return
+	if not may_fire or not _aimed_at(target_pos):
+		return   # still turning (or still reading the target's movement)
 	_fire_cooldown = fire_cooldown_now(crew_now)
 	_launch_shot(target_pos)
 
 
-## Seconds between shots for a boarded crew of `count` (2 -> 6 s, 6 -> 3 s,
+## Seconds between shots for a boarded crew of `count` (2 -> 6 s, 6 -> 2.5 s,
 ## linear in between; below 2 there is no shot at all).
 static func fire_cooldown_for_crew(count: int) -> float:
 	if count < MIN_FIRE_CREW:
@@ -273,8 +397,9 @@ static func fire_cooldown_for_crew(count: int) -> float:
 
 
 ## Reload of THIS catapult: the static crew formula divided by the technician
-## surcharge (+33 % from the first, +10 % per further one, additive — a full
-## crew of six shoots 83 % faster). The bonus sits here and not in the static
+## surcharge (+20 % from the first, +15 % per further one, additive — a full
+## crew of six shoots 95 % faster). Only the RELOAD changes: the stone's flight
+## speed (SiegeShot.SPEED) is fixed. The bonus sits here and not in the static
 ## formula because the tests and the planning code call that one without an
 ## instance.
 func fire_cooldown_now(count: int) -> float:

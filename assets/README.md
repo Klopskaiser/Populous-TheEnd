@@ -388,6 +388,13 @@ Alles optional — fehlt eine Textur, greift automatisch der prozedurale Fallbac
   fertig = Standard-Textur). Ist mindestens `_build1.png` vorhanden, entfällt das Wachsen
   aus dem Boden zugunsten des Textur-Tauschs.
 
+**Innenskelett statt Stufentexturen (seit 2026-12-07):** Liegt `models/buildings/<kind>_skelett.json`
+neben dem Modell (geschrieben von `tools/gebaeude/gebaeude_bauen.py`), zeigt das Spiel Bau und
+Zerstörung über ein inneres Balkenskelett und kachelweise abfallende Hülle; Stufentexturen,
+Gerüst und `building_flake.png` werden für diese Art nicht benutzt. Bisher `fireram_workshop`,
+`watchtower` und `ritual_chamber` (Steinkreis: die Datei nennt statt Balken die Steinknoten des
+Modells, `"huelle_zerfaellt": false`; die Steine müssen im GLB eigene Knoten sein).
+
 ## Abfall-Effekt (`textures/fx/`)
 
 - `building_flake.png` — optionales alpha-fähiges Quad für die Bruchstücke, die bei jedem

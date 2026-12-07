@@ -35,18 +35,10 @@ const LAKE_DEPTH: float = 8.0                  # below LAND
 const CORNER_RAISE: float = 10.0               # extra height at the corners
 const CORNER_REACH_F: float = 0.30             # * size, corner bump reach
 
-# Bergpass
-const RIDGE_HALF_F: float = 0.10               # * size, half-width of the ridge band
-const RIDGE_HEIGHT: float = 26.0               # above LAND
-const PASS_HALF: int = 4                        # half-width of a walkable pass (cells)
-
 # Anker
 ## Abstand der Eckanker vom Kartenrand als Anteil der Kantenlänge (siehe
-## _corner_cells). NICHT mit RIDGE_ANCHOR_OFFSET_F verwechseln.
+## _corner_cells).
 const CORNER_INSET_F: float = 0.22
-## Achsparalleler z-Versatz der Bergpass-Anker vom Grat — KEIN Eckabstand: radial
-## liegt der Anker bei 0,269 · size und damit sehr weit innen.
-const RIDGE_ANCHOR_OFFSET_F: float = 0.18
 
 # Flusstal (2026-12-05)
 const RIVER_HALF: float = 5.0                  # half-width of the river bed (cells)
@@ -68,6 +60,35 @@ const CONT_FLAT_R: float = 26.0                # flattened build area around an 
 const CONT_RIDGE_ANGLES: Array[float] = [PI / 6.0, 5.0 * PI / 6.0]
 const CONT_PASSES_F: Array[float] = [0.17, 0.36]
 
+# Inselreich (2026-12-07, 3x): one island per player plus a small neutral one in the middle
+const ARCH_ISLAND_D_F: float = 0.285           # * size, player island centre from the map centre
+const ARCH_ISLAND_R_F: float = 0.19            # * size, player island radius (82 on 432)
+const ARCH_CENTER_R_F: float = 0.07            # * size, neutral middle island radius (30)
+## Coastline wobble as a share of the radius. Neighbouring islands stand 174 apart
+## with 2 x 82 radius: about 10 cells of open sea plus the two shelves, so the
+## +-3 % keep them apart (walkable gap about 12-22 cells, 2-3 landbridge casts).
+const ARCH_COAST_WOBBLE: float = 0.03
+## Shore profile in cells from the coastline inward (the same on big and small islands):
+## a short underwater shelf from the seabed up to the water line, then a gentle,
+## walkable beach up to the island's own height.
+const ARCH_SHELF: float = 3.0
+const ARCH_BEACH: float = 12.0
+const ARCH_SEABED: float = SEA - 4.0
+const ARCH_FLAT_R: float = 22.0                # flattened build area around an anchor (cells)
+
+# Vier Rampen (2026-12-07, 3x): a high platform per player, a long broad ramp from each
+# down to a small flat square in the middle where all four meet; the rest is sea.
+const RAMP_PLAT_D_F: float = 0.352             # * size, platform centre from the map centre (152)
+const RAMP_PLAT_R_F: float = 0.111             # * size, platform radius (48)
+const RAMP_SQUARE_HALF: float = 14.0           # half side of the flat middle square (cells)
+const RAMP_WAY_HALF: float = 12.0              # half-width of a ramp (cells), < RAMP_SQUARE_HALF
+const RAMP_PLAT_HEIGHT: float = 38.0           # platform top
+const RAMP_CENTER_HEIGHT: float = 5.0          # middle square (just above the beach band)
+## Ramp gradient = (38 - 5) / 90 = 0.37 m per cell (about 20 degrees): clearly steep,
+## but far below TerrainData.MAX_SLOPE (walkable) and Unit.STEEP_ROLL_SLOPE (no rolling).
+const RAMP_CLIFF: float = 3.0                  # cells over which every edge drops into the sea
+const RAMP_SEABED: float = SEA - 4.0
+
 # Plateau
 const PLATEAU_HEIGHT: float = 12.0             # above LAND (hard-edged)
 const PLATEAU_HALF: int = 16                    # half side of the flat top (cells)
@@ -77,24 +98,26 @@ const RAMP_HALF_WIDTH: float = 3.0             # walkable ramp toward map centre
 # --- Registry -----------------------------------------------------------------
 
 static func map_ids() -> PackedStringArray:
-	return PackedStringArray(["island", "plateau", "seenland", "bergpass", ISLAND_LARGE,
-		"flusstal", "kontinent"])
+	return PackedStringArray(["island", "plateau", "seenland", ISLAND_LARGE,
+		"flusstal", "kontinent", "inselreich", "rampen"])
 
 static func display_name(map_id: String) -> String:
 	match map_id:
 		"island": return "Insel"
 		ISLAND_LARGE: return "Große Insel"
 		"seenland": return "Seenland"
-		"bergpass": return "Bergpass"
 		"plateau": return "Plateau"
 		"flusstal": return "Flusstal"
 		"kontinent": return "Kontinent"
+		"inselreich": return "Inselreich"
+		"rampen": return "Vier Rampen"
 	return map_id
 
+## "bergpass" (removed 2026-12-07) keeps its size so a save from it still fits its heights.
 static func map_size(map_id: String) -> int:
 	match map_id:
-		"seenland", "bergpass", "flusstal", ISLAND_LARGE: return LARGE_SIZE
-		"kontinent": return HUGE_SIZE
+		"seenland", "flusstal", ISLAND_LARGE, "bergpass": return LARGE_SIZE
+		"kontinent", "inselreich", "rampen": return HUGE_SIZE
 	return STANDARD_SIZE
 
 ## Jede Karte IST eine Scheibe (Phase 10j) — die Maske ist keine Kosmetik der
@@ -118,10 +141,11 @@ static func create_terrain(map_id: String, p_seed: int) -> TerrainData:
 static func generate(td: TerrainData, map_id: String, p_seed: int) -> void:
 	match map_id:
 		"seenland": _gen_seenland(td, p_seed)
-		"bergpass": _gen_bergpass(td, p_seed)
 		"plateau": _gen_plateau(td, p_seed)
 		"flusstal": _gen_flusstal(td, p_seed)
 		"kontinent": _gen_kontinent(td, p_seed)
+		"inselreich": _gen_inselreich(td, p_seed)
+		"rampen": _gen_rampen(td, p_seed)
 		_: td.generate_island(p_seed)
 
 
@@ -132,9 +156,9 @@ static func generate(td: TerrainData, map_id: String, p_seed: int) -> void:
 static func spawn_anchors(td: TerrainData, map_id: String, count: int) -> Array[Vector2i]:
 	match map_id:
 		"seenland", "plateau": return _corner_anchors(td, count)
-		"bergpass": return _half_anchors(td, count)
 		"flusstal": return _river_anchors(td, count)
 		"kontinent": return _continent_anchors(td, count)
+		"inselreich", "rampen": return _cross_anchors(td, map_id, count)
 		_: return _circle_anchors(td, count)
 
 
@@ -173,25 +197,6 @@ static func _corner_anchors(td: TerrainData, count: int) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for i in range(count):
 		result.append(corners[i % corners.size()])
-	return result
-
-
-## Two players per half (split by the ridge at z = centre); bases sit a moderate
-## distance from the ridge so they are relatively close across the passes.
-static func _half_anchors(td: TerrainData, count: int) -> Array[Vector2i]:
-	var s: int = td.size
-	var off: int = int(round(float(s) * RIDGE_ANCHOR_OFFSET_F))
-	var top_z: int = s / 2 - off
-	var bot_z: int = s / 2 + off
-	var xl: int = int(round(float(s) * 0.3))
-	var xr: int = int(round(float(s) * 0.7))
-	# order alternates halves so 2 players face off across the ridge
-	var slots: Array[Vector2i] = [
-		Vector2i(xl, top_z), Vector2i(xr, bot_z),
-		Vector2i(xr, top_z), Vector2i(xl, bot_z)]
-	var result: Array[Vector2i] = []
-	for i in range(count):
-		result.append(slots[i % slots.size()])
 	return result
 
 
@@ -239,6 +244,27 @@ static func _continent_anchors(td: TerrainData, count: int) -> Array[Vector2i]:
 	return result
 
 
+## The four island / platform centres in slot order: player south, then north (two
+## players face each other across the middle), west, east.
+static func _cross_cells(td: TerrainData, dist_f: float) -> Array[Vector2i]:
+	var c: float = float(td.size) * 0.5
+	var d: float = float(td.size) * dist_f
+	var result: Array[Vector2i] = []
+	for a in [PI * 0.5, PI * 1.5, PI, 0.0]:
+		result.append(Vector2i(int(round(c + cos(a) * d)), int(round(c + sin(a) * d))))
+	return result
+
+
+## Inselreich / Vier Rampen: one base per island or platform.
+static func _cross_anchors(td: TerrainData, map_id: String, count: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = _cross_cells(td,
+		ARCH_ISLAND_D_F if map_id == "inselreich" else RAMP_PLAT_D_F)
+	var result: Array[Vector2i] = []
+	for i in range(count):
+		result.append(cells[i % cells.size()])
+	return result
+
+
 # --- Generators ---------------------------------------------------------------
 
 static func _noise(p_seed: int, freq: float) -> FastNoiseLite:
@@ -273,33 +299,6 @@ static func _gen_seenland(td: TerrainData, p_seed: int) -> void:
 			if best < reach:
 				var ct: float = 1.0 - smoothstep(0.0, reach, best)
 				h += CORNER_RAISE * ct * ct
-			td.heights[vz * td.verts + vx] = h
-
-
-## Bergpass: flat, no water, a high ridge across the middle with 3 narrow passes
-## and steep foothills; two players per half. Twice the standard size.
-static func _gen_bergpass(td: TerrainData, p_seed: int) -> void:
-	var noise: FastNoiseLite = _noise(p_seed, 0.05)
-	var s: int = td.size
-	var mid: float = float(s) * 0.5
-	var half: float = float(s) * RIDGE_HALF_F
-	# Three passes at 1/4, 1/2, 3/4 across x.
-	var passes: Array[int] = [s / 4, s / 2, s * 3 / 4]
-	for vz in range(td.verts):
-		for vx in range(td.verts):
-			var h: float = LAND + noise.get_noise_2d(float(vx), float(vz)) * 1.5
-			var dz: float = absf(float(vz) - mid)
-			if dz < half:
-				# On the ridge band — high, unless inside a pass corridor.
-				var in_pass: bool = false
-				for px in passes:
-					if absi(vx - px) <= PASS_HALF:
-						in_pass = true
-						break
-				if not in_pass:
-					# Steep foothills: near-vertical rise over a couple of cells.
-					var rise: float = smoothstep(half, half - 3.0, dz)  # 0 at edge -> 1 inside
-					h += RIDGE_HEIGHT * rise
 			td.heights[vz * td.verts + vx] = h
 
 
@@ -414,4 +413,84 @@ static func _gen_kontinent(td: TerrainData, p_seed: int) -> void:
 			if ld < lake_r:
 				var lt: float = 1.0 - smoothstep(0.0, lake_r, ld)
 				h = lerpf(h, SEA - LAKE_DEPTH, minf(1.0, lt * 1.6))
+			td.heights[vz * td.verts + vx] = h
+
+
+## Inselreich (2026-12-07, user spec "a 3x map with islands for the players"): four
+## round, gently hilly islands, one per player, around a small neutral island in the
+## middle; open sea between them and all the way to the rim. No island touches
+## another - the way over is the landbridge (the AI bridges on its own, see
+## AIController._tick_unblock_path). Build areas around the anchors are flattened.
+static func _gen_inselreich(td: TerrainData, p_seed: int) -> void:
+	var hills: FastNoiseLite = _noise(p_seed, 0.015)
+	var detail: FastNoiseLite = _noise(p_seed + 17, 0.05)
+	var coast: FastNoiseLite = _noise(p_seed + 31, 0.02)
+	var s: int = td.size
+	var c: Vector2 = Vector2(float(s), float(s)) * 0.5
+	var anchors: Array[Vector2i] = _cross_cells(td, ARCH_ISLAND_D_F)
+	var centres: Array[Vector2] = [c]
+	var radii: Array[float] = [float(s) * ARCH_CENTER_R_F]
+	for a in anchors:
+		centres.append(Vector2(a))
+		radii.append(float(s) * ARCH_ISLAND_R_F)
+	for vz in range(td.verts):
+		for vx in range(td.verts):
+			var p: Vector2 = Vector2(float(vx), float(vz))
+			# Cells inland from the (wobbling) coastline of the nearest island.
+			var wobble: float = 1.0 + coast.get_noise_2d(p.x, p.y) * ARCH_COAST_WOBBLE
+			var f: float = -INF
+			for i in range(centres.size()):
+				f = maxf(f, radii[i] * wobble - p.distance_to(centres[i]))
+			var h: float = ARCH_SEABED
+			if f > 0.0:
+				var land: float = LAND + 1.0 + hills.get_noise_2d(p.x, p.y) * 2.5 \
+					+ detail.get_noise_2d(p.x, p.y) * 0.6
+				for a in anchors:
+					var ad: float = p.distance_to(Vector2(a))
+					if ad < ARCH_FLAT_R + 8.0:
+						var ft: float = 1.0 - smoothstep(ARCH_FLAT_R, ARCH_FLAT_R + 8.0, ad)
+						land = lerpf(land, LAND + 1.0 + detail.get_noise_2d(p.x, p.y) * 0.4, ft)
+				if f < ARCH_SHELF:
+					h = lerpf(ARCH_SEABED, SEA, f / ARCH_SHELF)
+				else:
+					h = lerpf(SEA, land, smoothstep(ARCH_SHELF, ARCH_SHELF + ARCH_BEACH, f))
+			td.heights[vz * td.verts + vx] = h
+
+
+## Vier Rampen (2026-12-07, user spec): a flat, high platform per player; from each a
+## long, broad, fairly steep ramp runs straight down to the small flat square in the
+## middle, where all four meet. Everything else is sea - every edge of platform, ramp
+## and square drops off as a cliff, so the ramps are the only ways between the bases.
+static func _gen_rampen(td: TerrainData, p_seed: int) -> void:
+	var detail: FastNoiseLite = _noise(p_seed + 17, 0.05)
+	var s: int = td.size
+	var c: Vector2 = Vector2(float(s), float(s)) * 0.5
+	var plat_d: float = float(s) * RAMP_PLAT_D_F
+	var plat_r: float = float(s) * RAMP_PLAT_R_F
+	var ramp_len: float = plat_d - plat_r - RAMP_SQUARE_HALF
+	var dirs: Array[Vector2] = [Vector2(0, 1), Vector2(0, -1), Vector2(-1, 0), Vector2(1, 0)]
+	for vz in range(td.verts):
+		for vx in range(td.verts):
+			var p: Vector2 = Vector2(float(vx), float(vz))
+			var rel: Vector2 = p - c
+			# Middle square (Chebyshev distance: axis-aligned, the ramps meet its sides).
+			var m: float = maxf(absf(rel.x), absf(rel.y))
+			var cover: float = 1.0 - smoothstep(RAMP_SQUARE_HALF, RAMP_SQUARE_HALF + RAMP_CLIFF, m)
+			var h: float = lerpf(RAMP_SEABED, RAMP_CENTER_HEIGHT, cover)
+			for dir in dirs:
+				# Ramp along this axis: linear from the square's edge up to the platform.
+				var along: float = rel.dot(dir)
+				if along >= 0.0 and along <= plat_d:
+					var t: float = 1.0 - smoothstep(RAMP_WAY_HALF, RAMP_WAY_HALF + RAMP_CLIFF,
+						absf(rel.cross(dir)))
+					if t > 0.0:
+						var u: float = clampf((along - RAMP_SQUARE_HALF) / ramp_len, 0.0, 1.0)
+						h = maxf(h, lerpf(RAMP_SEABED,
+							lerpf(RAMP_CENTER_HEIGHT, RAMP_PLAT_HEIGHT, u), t))
+				# The platform at its far end.
+				var pd: float = p.distance_to(c + dir * plat_d)
+				if pd < plat_r + RAMP_CLIFF:
+					var pt: float = 1.0 - smoothstep(plat_r, plat_r + RAMP_CLIFF, pd)
+					h = maxf(h, lerpf(RAMP_SEABED,
+						RAMP_PLAT_HEIGHT + detail.get_noise_2d(p.x, p.y) * 0.3, pt))
 			td.heights[vz * td.verts + vx] = h

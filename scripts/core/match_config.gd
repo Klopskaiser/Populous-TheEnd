@@ -22,7 +22,7 @@ const VARIANT_BASE: StringName = &"base"
 const VARIANT_LARGE: StringName = &"large"
 const VARIANT_GOLEMS: StringName = &"golems"
 var variant: StringName = VARIANT_BASE
-## Map selection (phase 7i: island / seenland / bergpass / plateau).
+## Map selection (MapGenerator.map_ids()).
 var map_id: String = MapGenerator.DEFAULT_MAP
 ## SKIRMISH only (2026-11-22): the personality per AI slot — an AIPersonality id
 ## (&"aggressive", &"economic", &"defensive") or PERSONALITY_RANDOM. Missing slots
@@ -143,7 +143,7 @@ func mode_label() -> String:
 			return "Startmission"
 		Mode.SURVIVAL:
 			if variant == VARIANT_GOLEMS:
-				return "Golem-Überleben"
+				return "Golemin-Überleben"
 			if variant == VARIANT_LARGE:
 				return "Überleben (große Karte)"
 			return "Endlos-Überleben" if endless else "Überleben"

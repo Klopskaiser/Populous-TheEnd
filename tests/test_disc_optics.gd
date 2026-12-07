@@ -97,7 +97,7 @@ func test_wall_spans_from_the_real_terrain_height_down_to_the_slab() -> void:
 	# A wall built from the true vertex heights is what closes a cut-off ridge; a wall
 	# built from one averaged sample per arc metre is what left it open.
 	var td: TerrainData = _flat()
-	# A ridge crossing the rim, like bergpass has.
+	# A ridge crossing the rim, like kontinent has.
 	var mid: int = td.size / 2
 	for vz in range(mid - 3, mid + 4):
 		for vx in range(td.verts):
@@ -132,7 +132,7 @@ func test_waterfall_covers_the_island_rim_and_nothing_on_the_land_maps() -> void
 	var wet: int = TerrainRim.waterfall_side_count(island)
 	check(wet == total,
 		"the island pours off all the way round (%d of %d sides)" % [wet, total])
-	for map_id in ["bergpass", "plateau"]:
+	for map_id in ["seenland", "plateau"]:
 		var td: TerrainData = MapGenerator.create_terrain(map_id, SEED)
 		check(TerrainRim.waterfall_side_count(td) == 0,
 			"%s has a dry rim: bare rock, no waterfall" % map_id)
@@ -227,7 +227,7 @@ func test_mesh_boundary_sits_exactly_on_the_rim_circle() -> void:
 ## further out into space than ground-level terrain does (user: "die Kegelform gilt auch
 ## für die Berge, die ragen an den Kanten also etwas mehr in den Weltraum").
 func test_cone_starts_at_the_mountains_own_height_on_a_land_map() -> void:
-	var td: TerrainData = MapGenerator.create_terrain("bergpass", SEED)
+	var td: TerrainData = MapGenerator.create_terrain("kontinent", SEED)
 	var terrain: Terrain = Terrain.new()
 	terrain.build(td)
 	var rim: TerrainRim = terrain.get_node_or_null("Rim") as TerrainRim
@@ -391,7 +391,7 @@ func test_minimap_circle_matches_the_gameplay_disc() -> void:
 	check(mismatch == 0,
 		"the minimap paints exactly the walkable disc (%d cells disagreed)" % mismatch)
 	# And the corners really are transparent on every map now that round_mask is true.
-	check(MapGenerator.round_mask("bergpass"), "even the land maps use the round mask")
+	check(MapGenerator.round_mask("seenland"), "even the land maps use the round mask")
 	check(minimap._cell_color(0, 0).a <= 0.0, "so the square's corner stays unpainted")
 	minimap.free()
 

@@ -22,6 +22,8 @@ class_name SiegeShot extends Node3D
 ##   slope-dependent chance (flat 40% / mild 80% / steep 100%); the roll
 ##   lasts at least MIN_ROLL_DURATION even on flat ground.
 
+## Horizontal flight speed (m/s). Fixed: crew and technicians only change the
+## catapult's RELOAD, never the stone (SiegeEngine.lead_point relies on it).
 const SPEED: float = 12.0
 const ARC_HEIGHT: float = 6.0          # high mortar arc
 const SHOCK_RADIUS: float = Balance.SIEGE_SHOT_SHOCK_RADIUS
@@ -83,6 +85,11 @@ var _ball: MeshInstance3D = null
 var _age: float = 0.0
 var _release_frac: float = -1.0
 var _release_offset: Vector3 = Vector3.ZERO
+
+
+## Seconds a stone needs for `flat_dist` metres (same clamp as setup's _total).
+static func flight_time(flat_dist: float) -> float:
+	return maxf(flat_dist, 0.1) / SPEED
 
 
 func setup(p_tribe_id: int, from: Vector3, to: Vector3, p_shooter,
@@ -226,7 +233,7 @@ func _spawn_lava(wreck_buildings: bool) -> void:
 	unit_manager.register_projectile(surge)
 
 
-## 1/4 brave life to every unit in the radius (friendly fire — positioning is
+## SHOCK_DAMAGE (30 = half a brave life) to every unit in the radius (friendly fire — positioning is
 ## tactical); enemies are knocked over with a slope-dependent roll chance.
 ## The air intercept passes the hull position and a widened radius.
 func _shockwave(center: Vector3, radius: float) -> void:

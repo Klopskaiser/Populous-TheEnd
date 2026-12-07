@@ -13,8 +13,14 @@ var terrain_data: TerrainData = null
 var nav_grid: NavGrid = null
 var unit_manager: UnitManager = null
 var wood_pile_manager: WoodPileManager = null
+## The world access of the spells (set by Main): the reincarnation circle levels its surroundings with it
+## when the shaman appears (2026-12-06). Null in bare test worlds: then nothing is levelled.
+var spell_context: SpellContext = null
 
 var buildings: Array[Building] = []
+## The watchtowers among `buildings` (phase 10m): the spell-ward query runs over
+## these few instead of every building — the AI asks it per target candidate.
+var watchtowers: Array[Watchtower] = []
 var _recruit_timer: float = RECRUIT_INTERVAL
 
 
@@ -57,6 +63,8 @@ func place(scene: PackedScene, tribe: Tribe, cell: Vector2i,
 	building.nav_grid = nav_grid
 	building.unit_manager = unit_manager
 	building.wood_pile_manager = wood_pile_manager
+	if building is ReincarnationSite:
+		(building as ReincarnationSite).building_manager = self
 	building.cell = cell
 	building.orientation = orientation
 	# Non-square footprints (workshop 8x4) turn with the entrance side: the
@@ -85,6 +93,8 @@ func register(building: Building, tribe: Tribe) -> void:
 	if building in buildings:
 		return
 	buildings.append(building)
+	if building is Watchtower:
+		watchtowers.append(building as Watchtower)
 	tribe.add_building(building)
 	building.destroyed.connect(_on_building_destroyed)
 
@@ -99,6 +109,29 @@ func get_buildings_of_tribe(tribe_id: int) -> Array[Building]:
 
 func _on_building_destroyed(building: Building) -> void:
 	buildings.erase(building)
+	if building is Watchtower:
+		watchtowers.erase(building)
+
+
+## Spell ward (phase 10m, user spec 2026-12-07): the first MANNED watchtower of
+## ANOTHER tribe whose ward covers `point`, or null when a shaman of
+## `caster_tribe_id` may cast there. For area spells `point` is the centre.
+func spell_ward_at(caster_tribe_id: int, point: Vector3) -> Watchtower:
+	for t in watchtowers:
+		if is_instance_valid(t) and t.tribe_id != caster_tribe_id and t.health > 0 \
+				and t.spell_ward_covers(point):
+			return t
+	return null
+
+
+## Every manned enemy watchtower that currently wards (for the targeting rings).
+func spell_wards_against(caster_tribe_id: int) -> Array[Watchtower]:
+	var result: Array[Watchtower] = []
+	for t in watchtowers:
+		if is_instance_valid(t) and t.tribe_id != caster_tribe_id and t.health > 0 \
+				and t.wards_spells():
+			result.append(t)
+	return result
 
 
 ## Sends idle braves of the owning tribe to under-construction sites — and, since

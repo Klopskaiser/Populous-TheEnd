@@ -263,9 +263,9 @@ func windup_of(kind: StringName) -> float:
 
 ## Size of the area of the sit attack `kind`: its own at 30 m (sit table), grown exactly with her body
 ## (Golem.sit_body_ratio), times GOLEM_SIT_MULT_AREA (seated the areas are smaller, user spec 2026-11-17) and the
-## golem's sit modifier.
+## golem's sit modifier; then the golem's own factor for this attack (Golem.sit_area_factor, 2026-12-06).
 func area_of(kind: StringName) -> float:
-	return float(sit_attack(kind)["area"]) * g.sit_body_ratio() * _area_mult()
+	return float(sit_attack(kind)["area"]) * g.sit_body_ratio() * _area_mult() * g.sit_area_factor(TABLE_KEY[kind])
 
 
 func _area_mult() -> float:
@@ -292,7 +292,7 @@ func feet_point() -> Vector3:
 ## Where the hand of `side` (+1 left, -1 right) rests: behind and beside the hips.
 func hand_point(side: float) -> Vector3:
 	var s: float = g.size_factor()
-	return feet_point() - forward() * (Balance.GOLEM_SIT_HAND_BACK * g.model_scale().z * s) \
+	return feet_point() - forward() * (g.sit_hand_back() * g.model_scale().z * s) \
 		+ left() * (side * Balance.GOLEM_SIT_HAND_SIDE * g.model_scale().x * s)
 
 
@@ -374,7 +374,7 @@ func in_kick_lane(p: Vector3, side: float) -> bool:
 	var d: Vector3 = _flat(p - _c_feet)
 	var along: float = d.dot(_c_fw)
 	var out: float = d.dot(_c_lf) * side
-	return along >= -Balance.GOLEM_SIT_KICK_FROM * _c_sz and along <= Balance.GOLEM_SIT_KICK_TO * _c_sz \
+	return along >= -g.sit_kick_from() * _c_sz and along <= g.sit_kick_to() * _c_sz \
 		and out >= 0.0 and out <= _c_kick_out
 
 
@@ -482,8 +482,8 @@ func bound_of(kind: StringName) -> Vector3:
 			c = _c_hslam[0 if side > 0.0 else 1]
 			r = _c_hslam_r
 		KICK_L, KICK_R:
-			var back: float = Balance.GOLEM_SIT_KICK_FROM * _c_sz
-			var ahead: float = Balance.GOLEM_SIT_KICK_TO * _c_sz
+			var back: float = g.sit_kick_from() * _c_sz
+			var ahead: float = g.sit_kick_to() * _c_sz
 			c = _c_feet + _c_fw * ((ahead - back) * 0.5) + _c_lf * (side * _c_kick_out * 0.5)
 			r = Vector2((ahead + back) * 0.5, _c_kick_out * 0.5).length()
 		CLAP:
@@ -759,8 +759,8 @@ func zone_outlines() -> Array:
 		out.append([s_kind, _cut(_circle(_c_stomp[0 if side > 0.0 else 1], _c_stomp_r), _c_feet,
 			-Balance.GOLEM_SIT_HEEL_BACK * _c_sz, INF)])
 		var k_kind: StringName = KICK_L if side > 0.0 else KICK_R
-		var back: float = Balance.GOLEM_SIT_KICK_FROM * _c_sz
-		var ahead: float = Balance.GOLEM_SIT_KICK_TO * _c_sz
+		var back: float = g.sit_kick_from() * _c_sz
+		var ahead: float = g.sit_kick_to() * _c_sz
 		var lane: PackedVector2Array = PackedVector2Array()
 		for corner in [Vector2(0.0, -back), Vector2(0.0, ahead), Vector2(_c_kick_out, ahead), Vector2(_c_kick_out, -back)]:
 			lane.append(_xz(_c_feet + _c_lf * (side * corner.x) + _c_fw * corner.y))
@@ -952,13 +952,14 @@ func _value(kind: StringName, hit: Array[Unit], hit_b: Array = [], hit_v: Array 
 	for b in hit_b:
 		if is_instance_valid(b):
 			sum += minf(to_building, float(b.health))
-	for u in hit:
-		sum += minf(float(dmg) * g.golem_hit_mult(u), float(u.health))   # (another golem: multiplied, 2026-11-23)
+	for u in hit:   # (another golem: multiplied, 2026-11-23; weighted by her attention, 2026-12-06)
+		sum += g.weighted_damage(u, minf(float(dmg) * g.golem_hit_mult(u), float(u.health)))
 	return sum / maxf(cooldown_of(kind), 0.05)
 
 
 ## Who the attack `kind` landing at `at` strikes: enemies in its area, the nearest to
-## the impact first, up to its target cap.
+## the impact first, up to its target cap. The distance is divided by Golem.foe_weight (user spec
+## 2026-12-06): the shaman first, whoever fights her at half the distance.
 func victims(kind: StringName, at: Vector3, foes: Array[Unit]) -> Array[Unit]:
 	var hit: Array[Unit] = []
 	var bd: Vector3 = bound_of(kind)
@@ -971,8 +972,11 @@ func victims(kind: StringName, at: Vector3, foes: Array[Unit]) -> Array[Unit]:
 		if dx * dx + dz * dz <= r2 and in_area(kind, u.position, at):
 			hit.append(u)
 	var centre: Vector3 = impact_point(kind)
+	var key: Dictionary = {}
+	for u in hit:
+		key[u] = _flat(u.position - centre).length() / g.foe_weight(u)
 	hit.sort_custom(func(a: Unit, b: Unit) -> bool:
-		return _flat(a.position - centre).length_squared() < _flat(b.position - centre).length_squared())
+		return float(key[a]) < float(key[b]))
 	if hit.size() > max_targets(kind):
 		hit.resize(max_targets(kind))
 	return hit
@@ -1288,8 +1292,9 @@ func _maybe_turn(foes: Array[Unit]) -> void:
 	var range_m: float = minf(g.aggro_radius(), _scan_radius())
 	for u in foes:
 		var d: float = _flat(u.position - g.position).length()
-		if d <= range_m and d < best:
-			best = d
+		# The shaman and whoever fights her first (user spec 2026-12-06): by distance / foe_weight.
+		if d <= range_m and d / g.foe_weight(u) < best:
+			best = d / g.foe_weight(u)
 			goal = u.position
 			goal_obj = u
 	if goal == Vector3.INF and g.building_manager != null:

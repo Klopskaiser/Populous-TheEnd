@@ -32,6 +32,11 @@ signal spell_cast_started(spell_id: StringName, pos: Vector3)
 ## No sound hangs off this one: since phase 10b the effect's own sound is played
 ## by whatever entity produces it, when it actually happens (see SpellAudio).
 signal spell_cast(spell_id: StringName, pos: Vector3)
+## A pending cast was called off because its target point fell under the spell
+## ward of a manned enemy watchtower (phase 10m) — while the shaman was still
+## walking there or in the wind-up. No charge was spent. The targeting UI blinks
+## that tower's ward ring for the player's tribe.
+signal spell_warded(tribe_id: int, spell_id: StringName, tower: Node)
 ## A unit changed tribe (preacher conversion). Listeners that keep per-tribe
 ## unit lists — most importantly the selection — drop it right away instead of
 ## re-scanning every frame.

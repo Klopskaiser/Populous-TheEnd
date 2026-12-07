@@ -106,7 +106,7 @@ func test_spell_is_the_players_alone_and_costs_what_the_demon_golem_costs() -> v
 		check_near(found.height_m(), 5.0, "5 m tall")
 		check(found.health == 1000 and found.max_health == 1000, "1000 health")
 		check(not found.has_lifetime(), "no lifetime")
-		check(found.unit_kind() == &"golem" and found.display_name() == "Genesisgolem",
+		check(found.unit_kind() == &"golem" and found.display_name() == "Genesisgolemin",
 			"a golem by kind, the Genesis golem by name")
 	_free_world(w)
 
@@ -116,8 +116,10 @@ func test_he_has_his_own_model_in_the_golems_build() -> void:
 	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
 	check(g.model_file() == "models/units/golem_genesis.glb", "his own model")
 	check(g.model_scale().is_equal_approx(Vector3(Golem.MODEL_SCALE, Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE)),
-		"scaled like the golem: 10 % lower than wide")
+		"the squashed build (the golem's until 2026-12-06): 10 % lower than wide")
 	check_near(g.walk_clip_speed(), 2.614 * Golem.MODEL_SCALE, "the walk clip's stride is his model's")
+	check_near(g.body_footprint_scale(), 1.0, "his old model: target circle and sit areas unchanged (2026-12-06)")
+	check(g.sit_area_factor(&"sit_wipe") == 1.0 and g.sit_area_factor(&"sit_clap") == 1.0 and g.sit_area_factor(&"sit_hand_slam") == 1.0, "his sit areas as in the table (2026-12-06)")
 	_free_world(w)
 
 

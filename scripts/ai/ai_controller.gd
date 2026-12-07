@@ -483,6 +483,16 @@ static var dbg_casts: Dictionary = {}
 var casts: Dictionary = {}
 ## Casts this tribe passed up because the target was not worth the mana (2026-12-05).
 var dbg_spell_skips: Dictionary = {}
+## Casts this tribe passed up because a manned enemy watchtower wards the target
+## point (phase 10m): spell id -> count (diag_ai_match).
+var dbg_ward_skips: Dictionary = {}
+## Units this tribe sent to storm / bombard a warding watchtower (phase 10m tactic).
+var dbg_ward_storms: int = 0
+## The manned enemy watchtower the current wave target was redirected to because it
+## wards the real target (null otherwise) — set by _attack_target_position.
+var _ward_tower: Watchtower = null
+## The same for the spell raid (set by _raid_target_building).
+var _raid_ward_tower: Watchtower = null
 static var dbg_spell_toggles: int = 0
 ## Baustellen, die die Nachkontrolle als abgeschnitten verworfen hat (10g Teil 2).
 static var dbg_site_scraps: int = 0
@@ -1228,6 +1238,10 @@ func _tick_attack(cache: TickCache) -> void:
 		# The Genesis golem guards the village, and joins only while that is safe (2026-11-23).
 		if golem_ai == null or golem_ai.joins_wave(u):
 			squad.append(u)
+	# Ward breaking (phase 10m): the target sits under a manned enemy watchtower —
+	# siege vehicles and the nearest melee fighters go for the tower itself.
+	if _ward_tower != null:
+		squad = _without(squad, _storm_warding_tower(squad, cache.army, _ward_tower))
 	var shaman: Unit = tribe.shaman
 	if _shaman_alive() and shaman.state != Unit.State.CAST \
 			and not _tick_unblock_path(target):
@@ -1623,11 +1637,77 @@ func _attack_target_position() -> Vector3:
 	# The chosen target tribe first (2026-12-05, _update_target_tribe); the old
 	# "nearest enemy anything" stays the fallback.
 	var only: int = tribe.ai_target_tribe
+	var aimed: Vector3 = Vector3.INF
 	if only >= 0:
-		var aimed: Vector3 = _nearest_target_of(only)
-		if aimed != Vector3.INF:
-			return aimed
-	return _nearest_target_of(-1)
+		aimed = _nearest_target_of(only)
+	if aimed == Vector3.INF:
+		aimed = _nearest_target_of(-1)
+	# Ward breaking (phase 10m): a target under a manned enemy watchtower is out of
+	# the shaman's reach — the wave goes for that tower first.
+	_ward_tower = _warding_tower_at(aimed)
+	return _ward_tower.center_world() if _ward_tower != null else aimed
+
+
+# --- Ward breaking (phase 10m, user spec 2026-12-07) -------------------------------
+
+## The manned enemy watchtower whose spell ward covers `pos`, or null.
+func _warding_tower_at(pos: Vector3) -> Watchtower:
+	if pos == Vector3.INF or commands == null or tribe == null:
+		return null
+	return commands.spell_ward_at(tribe, pos)
+
+
+## Sends units of `squad` against the warding `tower`: crewed catapults and fire
+## rams lock onto it at any distance (the catapult's 16 m outrange the ward), and
+## melee fighters within AI_WARD_STORM_RADIUS storm it up to AI_WARD_STORM_UNITS
+## (counting those of `army` already at it) — the storm throws the crew out and
+## the ward falls. A plain attack-move would only take the tower once no enemy
+## unit stands near (buildings are the lowest auto target). Returns the units
+## ordered here, which the caller leaves out of its attack-move.
+func _storm_warding_tower(squad: Array[Unit], army: Array[Unit],
+		tower: Watchtower) -> Array[Unit]:
+	var ordered: Array[Unit] = []
+	if tower == null or not is_instance_valid(tower) or tower.health <= 0 \
+			or not tower.wards_spells() or commands == null:
+		return ordered
+	var busy: int = 0
+	for u in army:
+		if is_instance_valid(u) and not (u is CrewedVehicle) and u.state != Unit.State.DEAD \
+				and (u.attack_building == tower or u.raiding_building == tower):
+			busy += 1
+	var vehicles: Array[Unit] = []
+	var melee: Array[Unit] = []
+	var c: Vector3 = tower.center_world()
+	for u in squad:
+		if not is_instance_valid(u) or u.state == Unit.State.DEAD or u.attack_building == tower:
+			continue
+		if u is SiegeEngine or u is FireRam:
+			vehicles.append(u)
+		elif not (u is CrewedVehicle) and not (u is Shaman) and not (u is Golem) \
+				and not u._is_ranged() and u.can_take_orders() \
+				and _flat_span(u.position, c) <= Balance.AI_WARD_STORM_RADIUS:
+			melee.append(u)
+	melee.sort_custom(func(a: Unit, b: Unit) -> bool:
+		return a.position.distance_squared_to(c) < b.position.distance_squared_to(c))
+	var room: int = maxi(0, Balance.AI_WARD_STORM_UNITS - busy)
+	var stormers: Array[Unit] = melee.slice(0, room)
+	ordered.append_array(vehicles)
+	ordered.append_array(stormers)
+	if not ordered.is_empty():
+		commands.order_attack_building(ordered, tower)
+		dbg_ward_storms += ordered.size()
+	return ordered
+
+
+## `squad` without the units in `taken`.
+static func _without(squad: Array[Unit], taken: Array[Unit]) -> Array[Unit]:
+	if taken.is_empty():
+		return squad
+	var out: Array[Unit] = []
+	for u in squad:
+		if not taken.has(u):
+			out.append(u)
+	return out
 
 
 ## Nearest attackable building of tribe `only` (-1: any enemy) to the own anchor,
@@ -1773,7 +1853,14 @@ func _tribe_target_distances() -> Dictionary:
 ## after the damped mana curve?"); before it there was none, and 14 scattered
 ## call sites would each have had to remember to count.
 func _cast(spell_id: StringName, at: Vector3) -> bool:
-	if commands == null or not commands.cast_spell(tribe, spell_id, at):
+	if commands == null:
+		return false
+	# Spell ward (phase 10m): cast_spell refuses anyway; asked here so the skip is
+	# counted (the target choice below already avoids warded foes).
+	if _warded(at):
+		dbg_ward_skips[spell_id] = int(dbg_ward_skips.get(spell_id, 0)) + 1
+		return false
+	if not commands.cast_spell(tribe, spell_id, at):
 		return false
 	dbg_casts[spell_id] = int(dbg_casts.get(spell_id, 0)) + 1
 	casts[spell_id] = int(casts.get(spell_id, 0)) + 1
@@ -1793,6 +1880,11 @@ func _cast_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
 func _spell_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
 	if at == Vector3.INF or tribe == null:
 		return false
+	# A computed point (cluster centroid, bridge / flatten point, golem aim) inside
+	# an enemy ward is no option: the heuristic falls through to the next one.
+	if _warded(at):
+		dbg_ward_skips[spell_id] = int(dbg_ward_skips.get(spell_id, 0)) + 1
+		return false
 	var spell: Spell = tribe.get_spell(spell_id)
 	if spell == null or spell.charges <= 0:
 		return false
@@ -1802,6 +1894,12 @@ func _spell_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
 		return true
 	dbg_spell_skips[spell_id] = int(dbg_spell_skips.get(spell_id, 0)) + 1
 	return false
+
+
+## Spell ward (phase 10m, user spec 2026-12-07): true when a manned enemy
+## watchtower bans casting at `at` (for area spells the centre counts).
+func _warded(at: Vector3) -> bool:
+	return commands != null and commands.spell_ward_at(tribe, at) != null
 
 
 ## Every spell full: income is lost (no mana banking), so smaller targets are fine.
@@ -1897,6 +1995,7 @@ func _tick_spell_charging() -> void:
 ##  7. Enemy building: volcano / earthquake / supertornado / firestorm on clusters,
 ##     sink on the coast, flatten on slopes, then tornado / earthquake / lightning.
 ##  8. Swarm on a big group, tornado on a clump, firestorm / fireball on a cluster.
+##  9. No enemy in range and the shaman at home: tree growth on the own woods (2026-12-06).
 func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 	if not _shaman_alive() or unit_manager == null:
 		return
@@ -1908,8 +2007,12 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 		# is_targetable (2026-11-22): a hidden / out-of-world target makes the spell
 		# fail with the charge kept — the AI re-ordered the same cast every tick and
 		# the shaman did nothing else (measured: hundreds of lightning orders).
+		# Spell ward (phase 10m): foes under a manned enemy watchtower are out of
+		# reach for every spell — dropped here so clusters, hypnosis squares and
+		# clumps are built from reachable targets only, and a cast called off on the
+		# way is not re-ordered onto the same spot every tick.
 		if unit.tribe_id != tribe.id and unit.state != Unit.State.DEAD \
-				and unit.is_targetable():
+				and unit.is_targetable() and not _warded(unit.position):
 			enemies.append(unit)
 	for enemy in enemies:
 		if enemy.unit_kind() == &"shaman":
@@ -2008,6 +2111,33 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 				pick = foe
 				break
 		_cast_worth(&"fireball", pick.position, WORTH_R_FIREBALL)
+		return
+	# Quiet at home (user spec 2026-12-06): the woods around the base grow faster.
+	if enemies.is_empty():
+		_cast_tree_growth(shaman)
+
+
+## Spell "Baumwachstum" for the AI (2026-12-06): every AI_TREE_GROWTH_TICK_INTERVAL ticks,
+## with the shaman near home and a charge stored, onto the best-scoring grove near the
+## base (TreeManager.growth_spell_spot). No worth check — it hits no enemy. "Near home"
+## is where she STANDS (within the defend radius), not _shaman_at_home, which also says
+## no whenever the tribe is attacking — a shaman left at home may garden then too.
+func _cast_tree_growth(shaman: Unit) -> bool:
+	if tree_manager == null or nav_grid == null or tribe == null:
+		return false
+	if _tick_count % Balance.AI_TREE_GROWTH_TICK_INTERVAL != 0:
+		return false
+	var spell: Spell = tribe.get_spell(&"tree_growth")
+	if spell == null or spell.charges <= 0:
+		return false
+	var home: Vector3 = nav_grid.cell_to_world(base_anchor)
+	if _flat_span(shaman.position, home) > _defend_radius():
+		return false
+	var spot: Vector3 = tree_manager.growth_spell_spot(home,
+		Balance.AI_TREE_GROWTH_SEARCH_RADIUS, Balance.AI_TREE_GROWTH_MIN_SCORE)
+	if spot == Vector3.INF:
+		return false
+	return _cast(&"tree_growth", spot)
 
 
 ## The crowd spells for a big fight (2026-11-22). Supertornado and earthquake were
@@ -2214,6 +2344,11 @@ func _continue_raid(threat: Dictionary) -> void:
 	_raid_target = target
 	if _raid_ticks % ATTACK_ORDER_TICKS == 0:
 		var marching: Array[Unit] = _marching_only(_raid_squad)
+		# Ward breaking (phase 10m): the raid's spells cannot reach a target under a
+		# manned tower — the escort storms that tower first (the shaman walks along).
+		if _raid_ward_tower != null:
+			marching = _without(marching,
+				_storm_warding_tower(marching, _raid_squad, _raid_ward_tower))
 		if not marching.is_empty():
 			commands.order_move(marching, _raid_target, false, true)
 
@@ -2228,6 +2363,7 @@ func _end_raid(recall: bool) -> void:
 			commands.order_move(squad, home, false, true)
 	_raid_squad.clear()
 	_raid_target = Vector3.INF
+	_raid_ward_tower = null
 	_raid_cooldown = Balance.AI_RAID_COOLDOWN_TICKS
 
 
@@ -2241,8 +2377,15 @@ func _raid_spell_ready() -> bool:
 
 
 ## The raid goes to the nearest attackable enemy BUILDING (never a unit) — INF
-## when there is none.
+## when there is none. A building under a manned enemy watchtower is swapped for
+## that tower (phase 10m): the escort storms it, then the spells reach the village.
 func _raid_target_building() -> Vector3:
+	var target: Vector3 = _raid_target_raw()
+	_raid_ward_tower = _warding_tower_at(target)
+	return _raid_ward_tower.center_world() if _raid_ward_tower != null else target
+
+
+func _raid_target_raw() -> Vector3:
 	if building_manager == null or nav_grid == null:
 		return Vector3.INF
 	var from: Vector3 = tribe.shaman.position if _shaman_alive() \
@@ -2331,6 +2474,8 @@ func _nearest_enemy_building(pos: Vector3, radius: float) -> Building:
 			continue
 		if building.health <= 0 or not building.is_attackable():
 			continue
+		if _warded(building.center_world()):
+			continue   # under a manned enemy watchtower: no spell reaches it (10m)
 		var d: float = building.center_world().distance_to(pos)
 		if d <= best_dist:
 			best_dist = d

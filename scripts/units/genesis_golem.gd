@@ -3,8 +3,9 @@ class_name GenesisGolem extends Golem
 ## Genesisgolem (Zauber 15, Nutzervorgabe 2026-11-17): der dritte Golem. Er IST
 ## ein Golem (`is Golem`): Angriffe, Haltung, Zielwahl, Immunitaeten, Konter und
 ## Stimme kommen von dort. Eigenes Modell seit 2026-11-17: die Figur mit den rosa
-## Schuhen in Shorts und Top (models/units/golem_genesis.glb), in der Statur des
-## Golems (10 % niedriger als breit skaliert, Golem.model_scale). Die Werte stehen
+## Schuhen in Shorts und Top (models/units/golem_genesis.glb), in der gestauchten
+## Statur (10 % niedriger als breit skaliert — die des Golems bis 2026-12-06; sein
+## Modell ist noch nicht ueberarbeitet, model_scale unten). Die Werte stehen
 ## in Balance (GENESIS_GOLEM_*, dort auch die ganze Vorgabe). Anders als die
 ## anderen beiden:
 ##
@@ -90,7 +91,7 @@ func _init() -> void:
 
 
 func display_name() -> String:
-	return "Genesisgolem"
+	return "Genesisgolemin"
 
 
 # --- Stages -------------------------------------------------------------------------
@@ -911,9 +912,53 @@ func _tick_trample_wood(delta: float, before: Vector3) -> void:
 
 # --- Build ------------------------------------------------------------------------------
 
-## His own model; the build (scale, body box) stays the golem's.
+## His own model; the body box stays the golem's, the scale is the squashed build the
+## golem had until 2026-12-06 (10 % lower than wide).
 func model_file() -> String:
 	return "models/units/golem_genesis.glb"
+
+
+func model_scale() -> Vector3:
+	return Vector3(MODEL_SCALE, MODEL_SCALE_Y, MODEL_SCALE)
+
+
+## The old model: target circle and sit areas as before (Golem.body_footprint_scale, 2026-12-06).
+func body_footprint_scale() -> float:
+	return 1.0
+
+
+## Sit areas as in the table (Golem.sit_area_factor is the golem's own, 2026-12-06).
+func sit_area_factor(_key: StringName) -> float:
+	return 1.0
+
+
+## Measures of the OLD model (shared, Balance.GOLEM_SIT_* etc.) — the golem has its own since 2026-12-06.
+func sit_kick_from() -> float:
+	return Balance.GOLEM_SIT_KICK_FROM
+
+
+func sit_kick_to() -> float:
+	return Balance.GOLEM_SIT_KICK_TO
+
+
+func sit_hand_back() -> float:
+	return Balance.GOLEM_SIT_HAND_BACK
+
+
+func sit_level_back() -> float:
+	return Balance.GOLEM_SIT_LEVEL_BACK
+
+
+func crab_air_back() -> float:
+	return Balance.GOLEM_CRAB_AIR_BACK
+
+
+func kick_front_share() -> float:
+	return Balance.GOLEM_BODY_KICK_FRONT_SHARE
+
+
+func kick_back_share() -> float:
+	return Balance.GOLEM_BODY_KICK_BACK_SHARE
 
 
 func walk_clip_speed() -> float:
@@ -931,4 +976,4 @@ func status_text() -> String:
 	if stage < max_stage():
 		next = "   noch %d Braves bis Stufe %d" % [
 			int(ceil(float(braves_for_stage(stage + 1)) - brave_xp - 0.000001)), stage + 1]
-	return status_lines("Genesisgolem   Stufe %d/%d%s" % [stage, max_stage(), next], "Holz: %d" % total_wood())
+	return status_lines("Genesisgolemin   Stufe %d/%d%s" % [stage, max_stage(), next], "Holz: %d" % total_wood())

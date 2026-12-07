@@ -708,3 +708,248 @@ func test_tower_gunner_keeps_its_reload_without_a_target() -> void:
 		"the reload survives having no target (%.2f of 1.4 left)" % left)
 	check(left < 1.4, "and it keeps counting down while idle")
 	_free_world(w)
+
+
+# --- Spell ward (phase 10m, user spec 2026-12-07) -----------------------------
+# A MANNED tower (any crew) bans every enemy spell whose target point lies within
+# Balance.WATCHTOWER_SPELL_WARD_RADIUS (firewarrior reach from the tower, 12 m).
+# Refused orders and casts called off on the way spend no charge and no mana.
+
+## Spell with a delayed effect (the heavy spells): counts its executions.
+class DelayedStubSpell extends Spell:
+	var executed: int = 0
+	func _init() -> void:
+		id = &"delayed_stub"
+		effect_delay = 0.5
+	func execute(_tribe: Tribe, _target: Vector3, _ctx: SpellContext) -> bool:
+		executed += 1
+		return true
+
+
+## _make_world plus TribeCommands and a SpellContext that both know the buildings.
+func _ward_world() -> Dictionary:
+	var w: Dictionary = _make_world()
+	var tc: TribeCommands = TribeCommands.new()
+	tc.setup(w.nav, w.bm, w.unit_manager)
+	var ctx: SpellContext = SpellContext.new()
+	ctx.terrain_data = w.td
+	ctx.nav_grid = w.nav
+	ctx.unit_manager = w.unit_manager
+	ctx.building_manager = w.bm
+	tc.spell_context = ctx
+	w["tc"] = tc
+	w["ctx"] = ctx
+	return w
+
+
+func _free_ward_world(w: Dictionary) -> void:
+	w.tc.free()
+	_free_world(w)
+
+
+## A stub spell (id &"spell") as the tribe's only spell, one charge, partly filled.
+func _arm_stub(tribe: Tribe, cast_range: float = 9.0) -> StubSpell:
+	var spell: StubSpell = StubSpell.new()
+	spell.cast_range = cast_range
+	spell.charges = 1
+	spell.charge_mana = 10.0
+	tribe.set_spells([spell] as Array[Spell])
+	return spell
+
+
+## A point `dist` metres east of the tower centre (flat ground, y 5).
+func _east_of(tower: Watchtower, dist: float) -> Vector3:
+	var c: Vector3 = tower.center_world()
+	return Vector3(c.x + dist, 5.0, c.z)
+
+
+func test_ward_needs_a_manned_usable_tower() -> void:
+	var w: Dictionary = _make_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	var pt: Vector3 = _east_of(tower, 6.0)
+	check(w.bm.spell_ward_at(0, pt) == null, "an unmanned tower wards nothing")
+	var crew_kinds: Array = [WARRIOR_SCENE, FIREWARRIOR_SCENE, PREACHER_SCENE, SHAMAN_SCENE]
+	for scene in crew_kinds:
+		var u: Unit = w.unit_manager.spawn_unit(scene, 1, Vector3(31, 0, 33))
+		check(tower.admit_crew(u), "crew admitted (%s)" % u.unit_kind())
+		check(w.bm.spell_ward_at(0, pt) == tower, "any crew wards (%s)" % u.unit_kind())
+		tower.eject_crew(0)
+		check(w.bm.spell_ward_at(0, pt) == null,
+			"the ward drops as soon as the crew is out (%s)" % u.unit_kind())
+	# A damage stage throws the crew out — the ward goes with it.
+	var guard: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33))
+	tower.admit_crew(guard)
+	check(w.bm.spell_ward_at(0, pt) == tower, "manned again")
+	tower.take_damage(int(ceil(Building.STAGE_DAMAGE * float(tower.max_health))),
+		Building.DMG_GENERIC)
+	check(w.bm.spell_ward_at(0, pt) == null, "a damaged (unusable) tower wards nothing")
+	# A construction site can take no crew at all.
+	var site: Watchtower = w.bm.place(TOWER_SCENE, w.tribe1, Vector2i(50, 50)) as Watchtower
+	var u2: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(51, 0, 53))
+	check(not site.admit_crew(u2), "a construction site takes no crew")
+	check(not site.wards_spells(), "and wards nothing")
+	_free_world(w)
+
+
+func test_ward_radius_boundary_and_tribes() -> void:
+	var w: Dictionary = _make_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	var r: float = Balance.WATCHTOWER_SPELL_WARD_RADIUS
+	check(is_equal_approx(r, Balance.FIREWARRIOR_FIRE_RANGE + Balance.WATCHTOWER_RANGE_BONUS),
+		"ward radius = firewarrior reach from the tower (%.1f m)" % r)
+	check(w.bm.spell_ward_at(0, _east_of(tower, r - 0.05)) == tower, "just inside: warded")
+	check(w.bm.spell_ward_at(0, _east_of(tower, r + 0.05)) == null, "just outside: free")
+	check(w.bm.spell_ward_at(1, _east_of(tower, 3.0)) == null, "an own tower never wards")
+	check(w.bm.spell_ward_at(2, _east_of(tower, 3.0)) == tower,
+		"every other tribe is warded (a third tribe too)")
+	check(w.bm.spell_ward_at(0, tower.center_world()) == tower,
+		"the manned tower itself is no spell target")
+	_free_world(w)
+
+
+func test_cast_order_into_ward_is_refused_without_cost() -> void:
+	var w: Dictionary = _ward_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0,
+		_east_of(tower, 20.0)) as Shaman
+	var spell: StubSpell = _arm_stub(w.tribe0)
+	var state_before: Unit.State = shaman.state
+	check(not w.tc.cast_spell(w.tribe0, &"spell", _east_of(tower, 8.0)),
+		"a cast order into the ward is refused")
+	check(spell.charges == 1 and is_equal_approx(spell.charge_mana, 10.0),
+		"no charge and no mana spent")
+	check(shaman.state == state_before and shaman.pending_spell == null,
+		"the shaman is not interrupted")
+	check(w.tc.cast_spell(w.tribe0, &"spell", _east_of(tower, 14.0)),
+		"just beyond the ward the same order is accepted")
+	_free_ward_world(w)
+
+
+func test_cast_called_off_when_the_tower_is_manned_on_the_way() -> void:
+	var w: Dictionary = _ward_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0,
+		_east_of(tower, 35.0)) as Shaman
+	var spell: StubSpell = _arm_stub(w.tribe0)
+	check(w.tc.cast_spell(w.tribe0, &"spell", _east_of(tower, 8.0)),
+		"order accepted while the tower is empty")
+	for i in range(3):
+		shaman.tick(TICK)
+	check(shaman.state == Unit.State.CAST and not shaman._casting, "she is on her way")
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	shaman.tick(TICK)
+	check(shaman.state == Unit.State.IDLE and shaman.pending_spell == null,
+		"the cast is called off once the tower is manned")
+	check(spell.charges == 1 and is_equal_approx(spell.charge_mana, 10.0),
+		"no charge and no mana lost")
+	# The crew leaves: the very same cast goes through.
+	tower.eject_crew(0)
+	check(w.tc.cast_spell(w.tribe0, &"spell", _east_of(tower, 8.0)),
+		"with the crew gone the cast is allowed again")
+	var ticks: int = _run(w, [shaman], func() -> bool: return spell.charges == 0)
+	check(ticks < MAX_TICKS, "and it is released (%d ticks)" % ticks)
+	_free_ward_world(w)
+
+
+## The wind-up is called off too: before the release no charge is gone.
+func test_cast_called_off_in_the_wind_up() -> void:
+	var w: Dictionary = _ward_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0,
+		_east_of(tower, 13.0)) as Shaman
+	var spell: StubSpell = _arm_stub(w.tribe0)
+	check(w.tc.cast_spell(w.tribe0, &"spell", _east_of(tower, 8.0)), "order accepted")
+	shaman.tick(TICK)
+	check(shaman.cast_locked(), "in range: the wind-up runs")
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	shaman.tick(TICK)
+	check(shaman.state == Unit.State.IDLE and shaman.pending_spell == null,
+		"the wind-up is called off by the ward")
+	check(spell.charges == 1, "the charge is kept")
+	_free_ward_world(w)
+
+
+## A locked target (device / golem) that moves into a ward calls the cast off.
+func test_locked_target_moving_into_ward_calls_the_cast_off() -> void:
+	var w: Dictionary = _ward_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0,
+		_east_of(tower, 40.0)) as Shaman
+	var prey: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, _east_of(tower, 20.0))
+	var spell: StubSpell = _arm_stub(w.tribe0)
+	check(w.tc.cast_spell(w.tribe0, &"spell", prey.position, prey),
+		"locked target outside the ward: accepted")
+	prey.position = _east_of(tower, 5.0)
+	prey._sync_soa_pos()
+	shaman.tick(TICK)
+	check(shaman.state == Unit.State.IDLE and shaman.pending_spell == null,
+		"the target walked into the ward: the cast is called off")
+	check(spell.charges == 1, "the charge is kept")
+	check(not w.tc.cast_spell(w.tribe0, &"spell", prey.position, prey),
+		"a new order on the warded target is refused")
+	_free_ward_world(w)
+
+
+## The instant tower cast (7h) is warded too — from her own tower into an enemy ward.
+func test_tower_shaman_cannot_cast_into_an_enemy_ward() -> void:
+	var w: Dictionary = _ward_world()
+	var own: Watchtower = _tower(w, w.tribe0)
+	var enemy: Watchtower = w.bm.place(TOWER_SCENE, w.tribe1, Vector2i(44, 30), 0,
+		true) as Watchtower
+	var ec: Vector3 = enemy.center_world()
+	enemy.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(ec.x, 0, ec.z + 2.0)))
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0,
+		Vector3(31, 0, 32)) as Shaman
+	check(own.admit_crew(shaman), "shaman mans her own tower")
+	var spell: StubSpell = _arm_stub(w.tribe0)
+	# 10 m from her tower (within her +3 m reach), 4 m from theirs (warded).
+	var target: Vector3 = _east_of(own, 10.0)
+	check(_flat(target, ec) < Balance.WATCHTOWER_SPELL_WARD_RADIUS, "target lies in the enemy ward")
+	check(not w.tc.cast_spell(w.tribe0, &"spell", target), "refused via TribeCommands")
+	check(not shaman.order_cast(spell, target, w.ctx), "refused by order_cast itself")
+	check(spell.charges == 1, "no charge spent")
+	check(not shaman._voice_played, "and no incantation spoken")
+	check(shaman in own.crew, "she stays in her tower")
+	_free_ward_world(w)
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+
+
+## Festlegung E3: the ward is checked up to the release. A heavy spell whose charge
+## went with the wind-up still lands even if the tower is manned in its delay.
+func test_delayed_effect_lands_after_release() -> void:
+	var w: Dictionary = _ward_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0,
+		_east_of(tower, 13.0)) as Shaman
+	var spell: DelayedStubSpell = DelayedStubSpell.new()
+	spell.charges = 1
+	w.tribe0.set_spells([spell] as Array[Spell])
+	check(w.tc.cast_spell(w.tribe0, &"delayed_stub", _east_of(tower, 8.0)), "order accepted")
+	var ticks: int = _run(w, [shaman], func() -> bool: return spell.charges == 0)
+	check(ticks < MAX_TICKS and spell.executed == 0, "released, effect still pending")
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	_run(w, [shaman], func() -> bool: return spell.executed > 0)
+	check(spell.executed == 1, "the delayed effect lands despite the new crew")
+	_free_ward_world(w)
+
+
+## Targeting UI (headless logic): SpellTargeting.ward_at names the warding tower.
+func test_targeting_reports_the_ward() -> void:
+	var w: Dictionary = _ward_world()
+	var tower: Watchtower = _tower(w, w.tribe1)
+	var st: SpellTargeting = SpellTargeting.new()
+	st.setup(w.tc, w.tribe0, null)
+	check(st.ward_at(_east_of(tower, 5.0)) == null, "unmanned: no ward under the cursor")
+	tower.admit_crew(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33)))
+	check(st.ward_at(_east_of(tower, 5.0)) == tower, "manned: the cursor point is warded")
+	check(st.ward_at(_east_of(tower, 15.0)) == null, "outside the ring: free")
+	check(w.tc.spell_wards_against(w.tribe0).size() == 1, "one ring to draw for tribe 0")
+	check(w.tc.spell_wards_against(w.tribe1).is_empty(), "none against its owner")
+	st.free()
+	_free_ward_world(w)

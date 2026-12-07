@@ -275,6 +275,14 @@ func test_golem_has_the_build_of_the_watchtower_but_is_a_tenth_shorter() -> void
 	check_near(Golem.MODEL_SCALE_Y * Golem.MODEL_HEIGHT, Balance.GOLEM_HEIGHT,
 		"its height scales with the real height")
 	var g: Golem = GOLEM_SCENE.instantiate() as Golem
+	# Nutzervorgabe 2026-12-06 (verfeinertes Modell): der Golem selbst wird nicht mehr gestaucht —
+	# gleichmaessig mit der Hoehe skaliert. Die Flaechen behalten ihre Groesse (body_width_scale).
+	check(g.model_scale().is_equal_approx(Vector3.ONE * Golem.MODEL_SCALE_Y),
+		"the golem's own model is scaled evenly since 2026-12-06 (no squash)")
+	check_near(g.body_width_scale(), Golem.MODEL_SCALE, "the balance still counts the body width of the squashed build")
+	check_near(g.body_footprint_scale(), Balance.GOLEM_FINE_BODY_SCALE,
+		"her footprint (target circle, sit areas) is 5 % smaller than the squashed build's (2026-12-06)")
+	check_near(g.walk_clip_speed(), 2.658 * g.model_scale().z, "the walk stride follows the model")
 	check_near(g.pick_size_m().y, Balance.GOLEM_HEIGHT, "and is clickable over its whole height")
 	check(g.pick_size_m().x < 3.0, "its body is slim (the old golem was 4 m wide)")
 	# The body box is 75 percent of the earlier 2,3 x 1,8 m (user 2026-11-15) — and
@@ -285,8 +293,8 @@ func test_golem_has_the_build_of_the_watchtower_but_is_a_tenth_shorter() -> void
 	check_near(g.trample_radius(), Balance.GOLEM_BODY_HALF_WIDTH, "the trample radius is the body box")
 	# Since 2026-11-16 he levels only where others can strike him: his target
 	# radius, half the radius of the selection ring (user spec).
-	check_near(g.target_radius(), g.selection_ring_radius() * 0.5,
-		"the target radius is half the selection ring's radius")
+	check_near(g.target_radius(), g.selection_ring_radius() * 0.5 * Balance.GOLEM_FINE_BODY_SCALE,
+		"the target radius is half the selection ring's radius (times her footprint 0,95 since 2026-12-06)")
 	check_near(g.flatten_radius(), g.target_radius(), "and so is the ground he levels")
 	g.free()
 
@@ -859,6 +867,38 @@ func test_max_level_golem_swats_airships_out_of_the_sky() -> void:
 
 
 ## Der Luftschlag trifft nur feindliche, bemannte Schiffe.
+## Nutzervorgabe 2026-12-06: der Luftschlag im Stehen holt erst aus, wenn sie zum Luftschiff gedreht ist (wie jeder
+## gerichtete Angriff, GOLEM_ATTACK_ALIGN_DEG) - vorher traf sie ein Schiff genau hinter sich sofort.
+func test_swat_waits_until_she_has_turned_to_the_airship() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _crewed_airship(w, 1, Vector3(50, 5, 50))
+	var g: Golem = _golem(w, 0, Vector3(ship.position.x, 5, ship.position.z + 3.0))
+	_level_to(g, Balance.GOLEM_FINAL_BONUS_LEVEL)
+	g._stretch_queued = false
+	g.facing = Vector3(0, 0, 1)   # her back to the ship (it lies at -z)
+	g._heading = Vector3(0, 0, 1)   # the body really points there (snap_heading leaves it to the facing)
+	check(g._airship_in_reach() == ship, "(the ship is in reach, right behind her)")
+	check(not g._swat(ship) and g._pending_attack == &"", "facing away she does not wind up the swat")
+	var ticks: int = 0
+	var wound_up_turned: bool = false
+	while g._pending_attack == &"" and ticks < 60:
+		g.tick(TICK)
+		ticks += 1
+		if g._pending_attack == Golem.ATTACK_SWAT:
+			var to: Vector3 = (ship.position - g.position) * Vector3(1, 0, 1)
+			wound_up_turned = g.heading().dot(to.normalized()) >= cos(deg_to_rad(Balance.GOLEM_ATTACK_ALIGN_DEG)) - 0.001
+	check(g._pending_attack == Golem.ATTACK_SWAT and g._pending_airship == ship,
+		"she turns and then winds up the swat (%d ticks)" % ticks)
+	check(wound_up_turned, "only once she faces the ship within %.0f degrees" % Balance.GOLEM_ATTACK_ALIGN_DEG)
+	var need: float = deg_to_rad(180.0 - Balance.GOLEM_ATTACK_ALIGN_DEG) / g.turn_rate()
+	check(float(ticks) * TICK >= need - TICK - 0.001,
+		"the turn takes its time: %.1f s (%.1f s at %.0f degrees/s)" % [float(ticks) * TICK, need, rad_to_deg(g.turn_rate())])
+	for i in range(int(g.current_windup(Golem.ATTACK_SWAT) / TICK) + 1):
+		g.tick(TICK)
+	check(ship._hull_hits == 1, "and the swat lands")
+	_free_world(w)
+
+
 func test_swat_spares_own_and_neutral_airships() -> void:
 	var w: Dictionary = _make_world()
 	var own: Airship = _crewed_airship(w, 0, Vector3(40, 5, 40))
@@ -1229,11 +1269,13 @@ func test_each_leg_kicks_into_its_own_lane() -> void:
 		big._credit_kill()
 	check_near(big.kick_leg_offset(), Golem.KICK_HALF_WIDTH * big.reach_factor(), "31,3 m: the two lanes just touch in the middle")
 	# From 30 m on the lane follows the clip (2026-11-22): as far as the toe ahead, as far as the leg swings back.
-	check_near(big._kick_extent().x, 19.95, "31,3 m: ahead to the toe of the kicking shoe (%.2f m)" % big._kick_extent().x, 0.01)
-	check_near(big._kick_extent().y, 13.61, "31,3 m: behind as far as the leg swings back (%.2f m)" % big._kick_extent().y, 0.01)
-	var ms: Vector3 = big.model_scale() * big.size_factor()
-	check_near(big._kick_extent().x, Balance.GOLEM_KICK_ANIM_TOE * ms.z, "the toe measured in the 4-m model, scaled like the model", 0.001)
-	check_near(big._kick_extent().y, Balance.GOLEM_KICK_ANIM_BACK * ms.z, "the leg measured in the 4-m model, scaled like the model", 0.001)
+	# Since 2026-12-06 to the toe of HER model as it is shown (19,95 / 13,61 m before, measured on the old model).
+	check_near(big._kick_extent().x, 18.73, "31,3 m: ahead to the toe of the kicking shoe (%.2f m)" % big._kick_extent().x, 0.01)
+	check_near(big._kick_extent().y, 12.39, "31,3 m: behind as far as the leg swings back (%.2f m)" % big._kick_extent().y, 0.01)
+	# Since 2026-12-06 the golem has its own model (no longer squashed): its toe and leg, scaled like the model.
+	var ms: float = big.model_scale().z * big.size_factor()
+	check_near(big._kick_extent().x, Balance.GOLEM_FINE_KICK_ANIM_TOE * ms, "the toe measured in her 4-m model, scaled like the model", 0.001)
+	check_near(big._kick_extent().y, Balance.GOLEM_FINE_KICK_ANIM_BACK * ms, "the leg measured in her 4-m model, scaled like the model", 0.001)
 	big.free()
 
 
@@ -1646,7 +1688,7 @@ func test_lightning_strikes_the_golem_twice_as_hard() -> void:
 
 
 ## Katapult: ein Volltreffer macht umso mehr Schaden, je groesser der Golem ist —
-## von 15 bei Startgroesse bis 80 kurz vor 80 m; der ausgewachsene nimmt
+## vom normalen Schockschaden (30) bei Startgroesse bis 80 kurz vor 80 m; der ausgewachsene nimmt
 ## hoechstens 40. Getroffen wird sein KOERPER, nicht nur sein Mittelpunkt.
 func test_catapult_hits_hurt_more_the_bigger_the_golem_is() -> void:
 	var w: Dictionary = _make_world()
@@ -1655,12 +1697,12 @@ func test_catapult_hits_hurt_more_the_bigger_the_golem_is() -> void:
 	check(Golem.siege_damage_for_height(shock, Balance.GOLEM_HEIGHT) == shock
 		and Golem.siege_damage_for_height(shock, 79.9) == Balance.GOLEM_SIEGE_DAMAGE_MAX
 		and Balance.GOLEM_SIEGE_DAMAGE_MAX == 80,
-		"from the plain 20 at the starting size (2026-11-23, before 15) up to 80 just below 80 m")
+		"from the plain 30 at the starting size (2026-12-06, before 20 / 15) up to 80 just below 80 m")
 	check(g.siege_shock_damage(shock, 0.0) == shock, "a fresh golem takes the plain shock damage")
 	_level_to(g, 7)
 	g.health = g.max_health
 	var expect7: int = Golem.siege_damage_for_height(shock, g.height_m())
-	check(expect7 > shock and expect7 == 30, "level 7 (16,9 m): %d per direct hit (26 with the old 15)" % expect7)
+	check(expect7 > shock and expect7 == 38, "level 7 (16,9 m): %d per direct hit (30 with the old 20)" % expect7)
 	# A real shot: the stone lands 2 m beside his centre — inside his body circle (2,8 m).
 	var shot: SiegeShot = SiegeShot.new()
 	shot.setup(1, Vector3(40, 5, 60), g.position + Vector3(2.0, 0, 0), null, w.um, w.td, w.bm)
@@ -1822,7 +1864,7 @@ func test_status_text_reports_level_size_health_and_lifetime() -> void:
 	var w: Dictionary = _make_world()
 	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
 	var text: String = g.status_text()
-	check(g.display_name() == "Golem", "the panel title is Golem")
+	check(g.display_name() == "Golemin", "the panel title is Golemin")
 	check(text.contains("Stufe 0/%d" % Balance.GOLEM_MAX_LEVEL)
 		and text.contains("noch %d Kills bis Stufe 1" % Balance.GOLEM_LEVEL_KILLS[0]),
 		"level and the kills to the next one")
@@ -1980,7 +2022,7 @@ func test_hit_zones_slam_front_half_of_the_body_kick_lane_only() -> void:
 		and g._in_hit_zone(Golem.ATTACK_KICK, at.call(-(body - 0.2), 0.0), forward, right),
 		"kick: the lane runs through the whole body circle, ahead and behind")
 	var lane: Vector2 = g._kick_extent()
-	check_near(lane.x, Balance.GOLEM_KICK_LENGTH * g.kick_limb_factor() * Balance.GOLEM_BODY_KICK_FRONT_SHARE,
+	check_near(lane.x, Balance.GOLEM_KICK_LENGTH * g.kick_limb_factor() * g.kick_front_share(),
 		"kick: the lane is as long as her leg reaches, from 30 m to the toe of the clip")
 	check(lane.x > body and g._in_hit_zone(Golem.ATTACK_KICK, at.call(lane.x - 0.2, 0.0), forward, right)
 		and not g._in_hit_zone(Golem.ATTACK_KICK, at.call(lane.x + 0.5, 0.0), forward, right),
@@ -3024,8 +3066,8 @@ func test_kick_lane_is_ten_percent_shorter_at_the_top() -> void:
 	check_near(g.kick_limb_factor() / g.limb_factor(), Balance.GOLEM_BODY_KICK_LIMB_AT_ANCHOR / Balance.GOLEM_BODY_LIMB_FACTOR_AT_ANCHOR,
 		"80 m: the share it has at 31,3 m, both grow with the body (%.4f)" % (g.kick_limb_factor() / g.limb_factor()), 0.0001)
 	var lane: Vector2 = g._kick_extent()
-	check_near(lane.x, Balance.GOLEM_KICK_LENGTH * g.kick_limb_factor() * Balance.GOLEM_BODY_KICK_FRONT_SHARE, "%.1f m ahead" % lane.x, 0.001)
-	check_near(lane.y, Balance.GOLEM_KICK_LENGTH * Balance.GOLEM_KICK_BACK_SHARE * g.kick_limb_factor() * Balance.GOLEM_BODY_KICK_BACK_SHARE,
+	check_near(lane.x, Balance.GOLEM_KICK_LENGTH * g.kick_limb_factor() * g.kick_front_share(), "%.1f m ahead" % lane.x, 0.001)
+	check_near(lane.y, Balance.GOLEM_KICK_LENGTH * Balance.GOLEM_KICK_BACK_SHARE * g.kick_limb_factor() * g.kick_back_share(),
 		"%.1f m behind" % lane.y, 0.001)
 	check(lane.x > g.reach(), "still longer than her reach (%.1f m)" % g.reach())
 	_free_world(w)
@@ -4002,7 +4044,7 @@ func test_sitting_down_evens_out_the_ground_under_her() -> void:
 	var s: float = g.model_scale().z * g.size_factor()
 	var fwd: Vector3 = g.heading()
 	var seat: Vector3 = g.position - fwd * g.seat_back_m()
-	var hands: Vector3 = g.position - fwd * (Balance.GOLEM_SIT_HAND_BACK * s)
+	var hands: Vector3 = g.position - fwd * (g.sit_hand_back() * s)
 	var ring: float = g.selection_ring_radius()
 	var side: Vector3 = Vector3(fwd.z, 0.0, -fwd.x) * (ring * 0.5)
 	check(seat.distance_to(hands) > ring, "(her hands lie outside the selection circle)")
@@ -4172,16 +4214,16 @@ func test_sit_leg_lane_runs_from_her_body_to_the_stretched_foot() -> void:
 	var sz: float = g.model_scale().z * g.size_factor()
 	var sx: float = g.model_scale().x * g.size_factor()
 	var mid_r: Vector3 = c.impact_point(GolemSitCombat.KICK_R)
-	check(c.in_kick_lane(mid_r + fwd * (Balance.GOLEM_SIT_KICK_TO * sz * 0.9), -1.0)
-		and not c.in_kick_lane(mid_r + fwd * (Balance.GOLEM_SIT_KICK_TO * sz + 0.5), -1.0), "it ends just beyond the tip of the stretched shoe")
-	check_near(Balance.GOLEM_SIT_KICK_TO * sz, 10.2, "10,2 m ahead of her feet at 31,3 m (9,2 m until the lane grew 5 %, user spec 2026-11-20)", 0.05)
-	check(Balance.GOLEM_SIT_KICK_TO * sz > c._ahead_of_feet(c.stomp_point(-1.0)) + c.stomp_radius(),
+	check(c.in_kick_lane(mid_r + fwd * (g.sit_kick_to() * sz * 0.9), -1.0)
+		and not c.in_kick_lane(mid_r + fwd * (g.sit_kick_to() * sz + 0.5), -1.0), "it ends just beyond the tip of the stretched shoe")
+	check_near(g.sit_kick_to() * sz, 10.97, "11,0 m ahead of her feet at 31,3 m (since 2026-12-06 her own model: the toe lies at 1,26 m of the 4-m model, before 1,03)", 0.05)
+	check(g.sit_kick_to() * sz > c._ahead_of_feet(c.stomp_point(-1.0)) + c.stomp_radius(),
 		"it reaches further ahead than the foot stomp")
-	check(c.in_kick_lane(mid_r - fwd * (Balance.GOLEM_SIT_KICK_FROM * sz * 0.9), -1.0)
-		and not c.in_kick_lane(mid_r - fwd * (Balance.GOLEM_SIT_KICK_FROM * sz + 0.5), -1.0), "it starts at her hip")
+	check(c.in_kick_lane(mid_r - fwd * (g.sit_kick_from() * sz * 0.9), -1.0)
+		and not c.in_kick_lane(mid_r - fwd * (g.sit_kick_from() * sz + 0.5), -1.0), "it starts at her hip")
 	check(not c.in_kick_lane(mid_r - c.left() * (float(GolemSitCombat.sit_attack(GolemSitCombat.KICK_R)["area"]) * 0.5 * sx + 0.3), -1.0),
 		"as narrow as the leg")
-	var knee: Vector3 = mid_r - fwd * (Balance.GOLEM_SIT_KICK_FROM * sz * 0.5)
+	var knee: Vector3 = mid_r - fwd * (g.sit_kick_from() * sz * 0.5)
 	check(c.in_kick_lane(knee, -1.0) and not c.in_kick_lane(knee, 1.0)
 		and not c.in_area(GolemSitCombat.STOMP_R, knee) and not c.in_area(GolemSitCombat.WIPE_R, knee),
 		"under her right knee: only the right leg's lane")
@@ -4211,7 +4253,7 @@ func test_sit_big_attacks_take_the_users_values() -> void:
 	check_near(c.cooldown_of(hop), 1.132050, "its cooldown at 31,3 m: 1,13 s (sit factor 0,8; %.4f s)" % c.cooldown_of(hop), 0.0001)
 	check_near(c.windup_of(hop), 0.566025, "its wind-up at 31,3 m: 0,57 s, half its clip of its cooldown (%.4f s)" % c.windup_of(hop), 0.0001)
 	var hop_r: float = c.hop_radius()
-	check_near(hop_r, 6.602754, "its circle at 31,3 m: 6,60 m (sit area factor 1; -5 %, then -10 %, user spec 2026-11-20)", 0.0001)
+	check_near(hop_r, 6.602754 * Balance.GOLEM_FINE_BODY_SCALE, "its circle at 31,3 m: 6,27 m (sit area factor 1; -5 %, then -10 %, user spec 2026-11-20; footprint 0,95 2026-12-06)", 0.0001)
 	check(c.in_area(hop, g.position + g.heading() * (hop_r * 0.95)) and not c.in_area(hop, g.position + g.heading() * (hop_r + 0.5)),
 		"the circle around the seat")
 	var ds: StringName = GolemSitCombat.DOUBLE_STOMP
@@ -4225,7 +4267,7 @@ func test_sit_big_attacks_take_the_users_values() -> void:
 	check(c.damage(clap) == 90 and c.damage(ds) == 95
 		and c.cooldown_of(clap) < g.cooldown_for(Golem.ATTACK_DRUM) and c.cooldown_of(clap) > g.cooldown_for(Golem.ATTACK_SLAM),
 		"category drum, + 7 x 8: hand stomp behind 34 -> 90, double stomp 39 -> 95 at 31,3 m; the clap's cooldown shorter (%.2f s)" % c.cooldown_of(clap))
-	check_near(c.clap_radius(), 6.016, "6,02 m at her first sit size (6,67 m, then 6,33 m: -5 % twice, user spec 2026-11-20)", 0.01)
+	check_near(c.clap_radius(), 6.016 * Balance.GOLEM_FINE_BODY_SCALE * 0.9, "5,14 m at her first sit size (6,67 m, then 6,33 m: -5 % twice, user spec 2026-11-20; footprint 0,95 and -10 % 2026-12-06)", 0.01)
 	check(c.in_area(clap, c.hand_point(1.0)) and not c.in_area(clap, g.position + g.heading() * 1.0),
 		"only behind her: at the hands yes, ahead of the seat no")
 	_free_world(w)
@@ -4265,7 +4307,8 @@ func test_every_attack_takes_its_row_of_the_attack_table() -> void:
 		for kind in [GolemSitCombat.STOMP_L, GolemSitCombat.WIPE_L, GolemSitCombat.HAND_SLAM_L, GolemSitCombat.HOP,
 				GolemSitCombat.DOUBLE_STOMP, GolemSitCombat.CLAP]:
 			check_near(c.area_of(kind), float(GolemSitCombat.sit_attack(kind)["area"]) * g.sit_body_ratio()
-				* Balance.GOLEM_SIT_MULT_AREA * float(g.sit_mod()["area"]), "%s: area = table (30 m) x her body over the golem's at 30 m x sit factors" % kind, 0.000001)
+				* Balance.GOLEM_SIT_MULT_AREA * float(g.sit_mod()["area"]) * g.sit_area_factor(GolemSitCombat.TABLE_KEY[kind]),
+				"%s: area = table (30 m) x her body over the golem's at 30 m x sit factors x her own factor" % kind, 0.000001)
 		var head: Dictionary = Balance.GOLEM_SIT_ATTACKS[&"crab_headbutt"]
 		check_near(g.crab_headbutt_cooldown(), float(head["cooldown"]) * g.sit_rhythm() * Balance.GOLEM_SIT_MULT_COOLDOWN,
 			"%s: the headbutt has its own row too" % g.unit_kind(), 0.000001)
@@ -4577,6 +4620,18 @@ func test_sitting_she_turns_for_a_much_better_attack() -> void:
 	g._heading = turned
 	var there: Vector3 = c.stomp_point(1.0)
 	g._heading = saved
+	# Since 2026-12-06 (her own model: the hands rest further back) the hand stomp reaches that spot: move it
+	# away from her until no zone touches the group around it (it stays well inside the stomp after the turn).
+	var away: Vector3 = (there - g.position).normalized()
+	for step in range(12):
+		var touched: bool = false
+		for i in range(6):
+			var a: float = TAU * float(i) / 6.0
+			for k in GolemSitCombat.TABLE_KEY:
+				touched = touched or c.in_area(k, there + Vector3(cos(a), 0.0, sin(a)))
+		if not touched:
+			break
+		there += away * 0.5
 	var reached: bool = false
 	for k in GolemSitCombat.TABLE_KEY:
 		reached = reached or c.in_area(k, there)
@@ -4623,6 +4678,16 @@ func test_sitting_she_does_not_turn_for_one_more_foe() -> void:
 	var there: Vector3 = c.stomp_point(1.0)
 	g._heading = saved
 	var here: Vector3 = c.stomp_point(1.0)
+	# Since 2026-12-06 (her own model: the hands rest further back) the hand stomp reaches that spot: a little
+	# further away from her, until no zone does.
+	var away: Vector3 = (there - g.position).normalized()
+	for step in range(12):
+		var touched: bool = false
+		for kind in GolemSitCombat.KINDS:
+			touched = touched or (kind != GolemSitCombat.GROW and c.in_area(kind, there))
+		if not touched:
+			break
+		there += away * 0.5
 	_foe(w, here.x, here.z, 100000)   # in her left foot stomp
 	_foe(w, there.x, there.z, 100000)   # where it would come down after half a turn
 	for kind in GolemSitCombat.KINDS:
@@ -4656,18 +4721,18 @@ func test_standing_areas_grow_with_the_body_from_thirty_metres() -> void:
 	check_near(g.slam_scale(), g._base_slam_scale(), "slam", 0.0001)
 	check_near(g.limb_factor(), g._base_limb_factor(), "reach", 0.0001)
 	check_near(g.kick_limb_factor(), 1.0 + (g._base_limb_factor() - 1.0) * Golem.kick_growth_share(), "lane length", 0.0001)
-	var w31: float = g.model_scale().x * g.size_factor()
+	var w31: float = g.body_width_scale() * g.size_factor()
 	var shares: Array[float] = [g.reach() / w31, g.slam_radius() / w31, g._kick_extent().x / w31]
 	while not g.is_full_size():
 		g._credit_kill()
-	var w80: float = g.model_scale().x * g.size_factor()
+	var w80: float = g.body_width_scale() * g.size_factor()
 	check_near(g.reach() / w80, shares[0], "80 m: the reach keeps its share of the body", 0.0001)
 	check_near(g.slam_radius() / w80, shares[1], "the slam's circle too", 0.0001)
 	check_near(g._kick_extent().x / w80, shares[2], "and the kick's lane", 0.0001)
 	g.free()
 	var s: GenesisGolem = (load("res://scenes/units/genesis_golem.tscn") as PackedScene).instantiate() as GenesisGolem
 	s.wood_growth_m = 100.0
-	var ws: float = s.model_scale().x * s.size_factor()
+	var ws: float = s.body_width_scale() * s.size_factor()
 	check_near(s.reach() / ws, shares[0], "the genesis golem at 100 m: the same share of his body", 0.0001)
 	check_near(s.slam_radius() / ws, shares[1], "(slam)", 0.0001)
 	s.free()
@@ -4680,16 +4745,23 @@ func test_sit_zones_grow_exactly_with_the_body() -> void:
 	while not g.can_sit():
 		g._credit_kill()
 	var c: GolemSitCombat = GolemSitCombat.new(g)
-	check_near(c.stomp_radius(), 4.696824, "first seated size: the foot stomp (%.2f m; sit area factor 1, -5 %% 2026-11-20)" % c.stomp_radius(), 0.001)
-	check_near(c.wipe_reach(), 15.646365, "the wipe", 0.001)
-	check_near(c.clap_radius(), 6.016330, "the hand stomp", 0.001)
+	# Since 2026-12-06 the sit areas follow her body's footprint (sit_body_ratio x GOLEM_FINE_BODY_SCALE 0,95)
+	# (4,696824 / 15,646365 / 6,016330 m with the squashed build).
+	var fp: float = Balance.GOLEM_FINE_BODY_SCALE
+	check_near(c.stomp_radius(), 4.696824 * fp, "first seated size: the foot stomp (%.2f m; sit area factor 1, -5 %% 2026-11-20, footprint 2026-12-06)" % c.stomp_radius(), 0.001)
+	# Her own factors (Balance.GOLEM_FINE_SIT_AREA, user spec 2026-12-06): wipe and hand stomp -10 %, side hand slam +10 %.
+	check(is_equal_approx(g.sit_area_factor(&"sit_wipe"), 0.9) and is_equal_approx(g.sit_area_factor(&"sit_clap"), 0.9)
+		and is_equal_approx(g.sit_area_factor(&"sit_hand_slam"), 1.1) and g.sit_area_factor(&"sit_stomp") == 1.0,
+		"her own sit area factors: wipe 0,9, hand stomp 0,9, side hand slam 1,1, the rest 1")
+	check_near(c.wipe_reach(), 15.646365 * fp * 0.9, "the wipe (%.2f m)" % c.wipe_reach(), 0.001)
+	check_near(c.clap_radius(), 6.016330 * fp * 0.9, "the hand stomp (%.2f m)" % c.clap_radius(), 0.001)
 	var hand_out: float = (c.hand_point(1.0) - g.position).dot(c.left())
 	var clap_out: float = (c.clap_point(1.0) - g.position).dot(c.left())
 	check_near(clap_out, hand_out * Balance.GOLEM_SIT_CLAP_SIDE_SHARE, "its circles lie closer together than the hands (%.1f instead of %.1f m out)" % [clap_out, hand_out], 0.001)
 	check_near((c.clap_point(1.0) - g.position).dot(c.forward()), (c.hand_point(1.0) - g.position).dot(c.forward()), "as far behind her as the hands", 0.001)
 	check(c.in_area(GolemSitCombat.CLAP, c.clap_point(-1.0)) and c.in_area(GolemSitCombat.CLAP, c.clap_point(1.0)), "both circles strike")
-	check_near(c.hand_slam_radius(), 3.460779, "the side hand slam", 0.001)
-	check_near(c.double_stomp_radius(), 6.618005, "the double stomp (-5 %, 2026-11-20)", 0.001)
+	check_near(c.hand_slam_radius(), 3.460779 * fp * 1.1, "the side hand slam (%.2f m)" % c.hand_slam_radius(), 0.001)
+	check_near(c.double_stomp_radius(), 6.618005 * fp, "the double stomp (-5 %, 2026-11-20)", 0.001)
 	var at_first: Array = _sit_zone_shares(g, c)
 	while not g.is_full_size():
 		g._credit_kill()
@@ -4707,15 +4779,18 @@ func test_sit_zones_grow_exactly_with_the_body() -> void:
 	while d.height_m() < 118.0:
 		d.growth_steps += 1
 	var d_top: Array = _sit_zone_shares(d, dc)
+	# The areas (0-4) take the same share of the body; the places (5, 6) hang on each model's own measures since
+	# 2026-12-06 (the golem has the refined model) and keep their share as he grows.
 	for i in range(at_first.size()):
-		check_near(d_first[i], at_first[i], "the demon golem: zone %d, same share of his body" % i, 0.0005)
-		check_near(d_top[i], at_first[i], "and at %.0f m" % d.height_m(), 0.0005)
+		if i < 5:
+			check_near(d_first[i], at_first[i], "the demon golem: zone %d, same share of his body" % i, 0.0005)
+		check_near(d_top[i], d_first[i], "and at %.0f m" % d.height_m(), 0.0005)
 	d.free()
 	var s: GenesisGolem = (load("res://scenes/units/genesis_golem.tscn") as PackedScene).instantiate() as GenesisGolem
 	s.wood_growth_m = 100.0
 	var sc: GolemSitCombat = GolemSitCombat.new(s)
 	var s_top: Array = _sit_zone_shares(s, sc)
-	for i in range(at_first.size()):
+	for i in range(5):
 		check_near(s_top[i], at_first[i], "the genesis golem at 100 m: zone %d, same share" % i, 0.0005)
 	s.free()
 
@@ -4723,10 +4798,12 @@ func test_sit_zones_grow_exactly_with_the_body() -> void:
 ## Every sit zone measured in the model's width at her size.
 func _sit_zone_shares(g: Golem, c: GolemSitCombat) -> Array:
 	c._ck = [Vector3.INF, Vector3.INF, -1.0]
-	var sx: float = c._sx()
+	var sx: float = g.body_width_scale() * g.body_footprint_scale() * g.size_factor()   # the areas: build x footprint (sit_body_ratio, 2026-12-06)
 	var sz: float = c._sz()
-	return [c.stomp_radius() / sx, c.wipe_reach() / sx, c.clap_radius() / sx, c.double_stomp_radius() / sx,
-		c.hop_radius() / sx, g.seat_back_m() / sz, (Balance.GOLEM_SIT_KICK_FROM + Balance.GOLEM_SIT_KICK_TO) * sz / sz]
+	# The wipe and the hand stomp without the golem's own factors (sit_area_factor): the shares of the table compare.
+	return [c.stomp_radius() / sx, c.wipe_reach() / sx / g.sit_area_factor(&"sit_wipe"),
+		c.clap_radius() / sx / g.sit_area_factor(&"sit_clap"), c.double_stomp_radius() / sx,
+		c.hop_radius() / sx, g.seat_back_m() / sz, (g.sit_kick_from() + g.sit_kick_to()) * sz / sz]
 
 
 ## Ab 30 m ertrinken Golems nicht und laufen durchs Wasser (Nutzervorgabe 2026-11-18); darunter nicht.
@@ -4786,8 +4863,18 @@ func test_seated_she_turns_only_through_possible_headings() -> void:
 	check(g.heading().angle_to(at.call(0.0)) < 0.01, "(she faces +z, angle 0)")
 	# A tall pillar where one of her feet would rest at +45 degrees (the other foot meets it a
 	# little further on — both on the short way; a pillar under a hand would block both ways).
-	var pillar: Vector3 = g.sit_contacts(g.position, at.call(45.0))[0]
-	_set_ground(w, pillar, 0.5, 45.0)   # narrow: her hands, closer in, never touch it
+	# Since 2026-12-06 her hands rest a little further back (her own model): a pillar right at the foot reaches
+	# the lines to her hands on the long way round — it moves outward until only her foot meets it.
+	var foot45: Vector3 = g.sit_contacts(g.position, at.call(45.0))[0]
+	var outward: Vector3 = Vector3(foot45.x - g.position.x, 0.0, foot45.z - g.position.z).normalized()
+	var ground0: float = (w.td as TerrainData).get_height(foot45.x, foot45.z)
+	var pillar: Vector3 = foot45
+	for step in range(8):
+		pillar = foot45 + outward * (0.25 * float(step))
+		_set_ground(w, pillar, 0.5, 45.0)   # narrow: her hands, closer in, never touch it
+		if not g.sit_heading_ok(at.call(45.0)) and float(c.turn_way(at.call(90.0), c.free_arc()).sign) == -1.0:
+			break
+		_set_ground(w, pillar, 0.5, ground0)
 	check(not g.sit_heading_ok(at.call(45.0)), "at +45 degrees her foot would rest on the pillar")
 	check(g.sit_heading_ok(at.call(0.0)) and g.sit_heading_ok(at.call(90.0)), "0 and +90 degrees are fine")
 	var way: Dictionary = c.turn_way(at.call(90.0), c.free_arc())
@@ -4916,9 +5003,24 @@ func test_seated_she_does_not_strike_while_she_turns() -> void:
 	g._heading = turned
 	var there: Vector3 = c.stomp_point(1.0)
 	g._heading = saved
-	for i in range(6):
-		var a: float = TAU * float(i) / 6.0
-		_foe(w, there.x + cos(a), there.z + sin(a), 100000)
+	# Since 2026-12-06 (golem no longer squashed, hands and feet a tenth closer, circles as big as before) the
+	# hand stomp reaches that spot: move it away from her until no zone touches the group.
+	var away: Vector3 = (there - g.position).normalized()
+	var spots: Array[Vector3] = []
+	for step in range(12):
+		spots.clear()
+		for i in range(6):
+			var a: float = TAU * float(i) / 6.0
+			spots.append(there + Vector3(cos(a), 0.0, sin(a)))
+		var touched: bool = false
+		for k in GolemSitCombat.TABLE_KEY:
+			for q in spots:
+				touched = touched or c.in_area(k, q)
+		if not touched:
+			break
+		there += away * 0.5
+	for q in spots:
+		_foe(w, q.x, q.z, 100000)
 	_tick_golem_until(g, func() -> bool: return c.turning, 40)
 	check(c.turning, "six foes a quarter turn away: she turns")
 	var struck: bool = false
@@ -5246,7 +5348,7 @@ func test_crab_walk_follows_a_move_order_and_sits_again() -> void:
 	check(g.sit_victims().has(victim) and victim.health < 100000,
 		"the sit damage strikes who is under the new seat")
 	check_near(g.target_radius(), g.selection_ring_radius() * Balance.GOLEM_TARGET_RADIUS_SHARE
-		* Balance.GOLEM_SIT_TARGET_RADIUS_FACTOR, "seated again: the seated target radius", 0.001)
+		* Balance.GOLEM_SIT_TARGET_RADIUS_FACTOR * g.body_footprint_scale(), "seated again: the seated target radius", 0.001)
 	_free_world(w)
 
 
@@ -5413,7 +5515,7 @@ func test_crab_strike_she_gets_an_airship_behind_her_head() -> void:
 	var ship: Airship = _crewed_airship(w, 1, Vector3(64, 5, g.position.z + 35.0))
 	check(_flat(g.position, ship.position) <= g.aggro_radius(), "the ship is in her aggro radius")
 	var plan: Array = g._crab_ship_goal(ship)
-	var back: float = Balance.GOLEM_CRAB_AIR_BACK * g.model_scale().z * g.size_factor()
+	var back: float = g.crab_air_back() * g.model_scale().z * g.size_factor()
 	check(plan[0] != Vector3.INF and absf(_flat(plan[0], ship.position) - back) < 0.01 and plan[0].z < ship.position.z,
 		"her goal lies short of the ship, as far from it as the area lies behind her")
 	_run_until(w, func() -> bool: return g.crab_air_pending() or ship._hull_hits > 0, 1500)
@@ -5776,7 +5878,7 @@ func test_crab_airship_approach_avoids_the_rim() -> void:
 	check(_sit_until_seated(w, g), "she sits near the rim, facing the middle")
 	g.set_sit_stationary(false)
 	var ship: Airship = _crewed_airship(w, 1, Vector3(g.position.x, 5, g.position.z - 8.0))
-	var back: float = Balance.GOLEM_CRAB_AIR_BACK * g.model_scale().z * g.size_factor()
+	var back: float = g.crab_air_back() * g.model_scale().z * g.size_factor()
 	var plain: Vector3 = Vector3(ship.position.x, g.position.y, ship.position.z) \
 		+ Vector3(g.position.x - ship.position.x, 0, g.position.z - ship.position.z).normalized() * back
 	check(not g._crab_spot_on_disc(plain), "the plain spot behind the ship lies over the rim")
@@ -5935,7 +6037,8 @@ func test_sit_zone_debug_outlines_match_the_zones() -> void:
 			if not c.in_area(kind, Vector3(qo.x, 5, qo.y)):
 				outside += 1
 		check(inside >= int(pts.size() * 0.9), "%s: points just inside are in the zone (%d of %d)" % [kind, inside, pts.size()])
-		check(outside >= int(pts.size() * 0.75), "%s: points just outside mostly not (%d of %d)" % [kind, outside, pts.size()])
+		# 0.7: the two circles of the hand stomp overlap a little more since her hands lie a tenth closer (2026-12-06).
+		check(outside >= int(pts.size() * 0.7), "%s: points just outside mostly not (%d of %d)" % [kind, outside, pts.size()])
 	var groups: Dictionary = {}
 	for z in g.debug_zone_outlines():
 		groups[z[0]] = true
@@ -6066,9 +6169,9 @@ func test_melee_cap_on_a_golem_grows_with_her() -> void:
 	check(g.melee_slot_count() == g.max_melee_attackers(), "as many seats as attackers")
 	var big: Golem = _sit_golem(w, 0, Vector3(30, 5, 100))
 	big._seat_center = big.position
-	check(big.max_melee_attackers() == 19, "seated at 31,3 m: ring 33,2 m -> 66, 30 %% = 19 (%d; sit target radius x1,6 since 2026-11-20)" % big.max_melee_attackers())
+	check(big.max_melee_attackers() == 18, "seated at 31,3 m: ring 31,8 m -> 62, 30 %% = 18 (%d; sit target radius x1,6 since 2026-11-20, footprint 0,95 since 2026-12-06: was 19)" % big.max_melee_attackers())
 	big._seat_center = Vector3.INF
-	check(big.max_melee_attackers() == 13, "standing at 31,3 m: ring 22,9 m -> 44, 30 %% = 13 (%d)" % big.max_melee_attackers())
+	check(big.max_melee_attackers() == 13, "standing at 31,3 m: ring 22,0 m -> 44, 30 %% = 13 (%d)" % big.max_melee_attackers())
 	var brave: Unit = _spawn(w, BRAVE_SCENE, 1, Vector3(20, 5, 20))
 	check(brave.max_melee_attackers() == Unit.MAX_MELEE_ATTACKERS, "an ordinary unit keeps its 3")
 	var foes: Array = []
@@ -6136,7 +6239,7 @@ func test_side_hand_slam_strikes_the_blind_spot() -> void:
 	var c: GolemSitCombat = g.sit_combat if g.sit_combat != null else GolemSitCombat.new(g)
 	var sx: float = g.model_scale().x * g.size_factor()
 	var sz: float = g.model_scale().z * g.size_factor()
-	check_near(c.hand_slam_radius(), 3.460779, "radius 3,46 m at 31,3 m (was 2/3 of the foot stomp's plus 5 %; the foot stomp shrank alone, 2026-11-20)", 0.001)
+	check_near(c.hand_slam_radius(), 3.460779 * Balance.GOLEM_FINE_BODY_SCALE * 1.1, "radius 3,62 m at 31,3 m (footprint 0,95 and +10 % 2026-12-06; was 2/3 of the foot stomp's plus 5 %; the foot stomp shrank alone, 2026-11-20)", 0.001)
 	check(g.height_m() > 31.0 and g.height_m() < 31.5, "(first sit size, %.2f m)" % g.height_m())
 	check(c.damage(GolemSitCombat.HAND_SLAM_L) == 75, "75 damage at 31,3 m (%d)" % c.damage(GolemSitCombat.HAND_SLAM_L))
 	check_near(c.cooldown_of(GolemSitCombat.HAND_SLAM_R), 1.331481, "cooldown 1,33 s at 31,3 m (sit factor 0,8; -0,1 s in the table, 2026-11-20)", 0.001)
@@ -6356,7 +6459,7 @@ func test_crab_crawls_well_into_reach_of_a_building() -> void:
 	_run_until(w, func() -> bool: return g._crab == Golem.CRAB_DOWN or not g.is_crabbing(), 1200)
 	check(g._crab_reaches_deep(hut), "she sits down with it well within reach, not at the edge")
 	var near: float = hut.footprint_distance_to(Vector2(g.position.x, g.position.z))
-	var tip: float = g.seat_back_m() + Balance.GOLEM_SIT_KICK_TO * g.sit_combat._sz()
+	var tip: float = g.seat_back_m() + g.sit_kick_to() * g.sit_combat._sz()
 	check(tip - near >= g.seat_back_m() * Balance.GOLEM_CRAB_REACH_DEPTH * 0.9,
 		"the hut lies %.1f m inside the tip of her leg's lane (it was 0,1 m before the fix)" % (tip - near))
 	_free_world(w)
@@ -6418,7 +6521,7 @@ func test_seated_selection_ring_shows_the_target_circle() -> void:
 	var g: Golem = _sit_golem(w, 0, Vector3(64, 5, 70))
 	var standing: Vector2 = g.selection_ring_extents()
 	check_near(standing.x, g.selection_ring_scale(), "standing: the plain ring")
-	check_near(g.target_radius(), g.selection_ring_radius() * Balance.GOLEM_TARGET_RADIUS_SHARE, "(standing: the target circle is half of it)")
+	check_near(g.target_radius(), g.selection_ring_radius() * Balance.GOLEM_TARGET_RADIUS_SHARE * g.body_footprint_scale(), "(standing: the target circle is half of it, times her footprint)")
 	_sit_until_seated(w, g)
 	var seated: Vector2 = g.selection_ring_extents()
 	check_near(seated.x * Golem.SELECTION_RING_MESH_RADIUS, g.target_radius(),
@@ -6794,3 +6897,322 @@ func test_growing_plays_a_deep_then_a_normal_sound() -> void:
 		"each sound has its own files: without golem_grow_deep only the normal one plays (%s)" % [audio.played])
 	audio.free()
 	g.free()
+
+
+# --- Zielprioritaet (Nutzervorgabe 2026-12-06) ----------------------------------------------------
+# Gegner, die die Golemin gerade aktiv angreifen, bekommen GOLEM_ATTACKER_WEIGHT-mal (2) so viel
+# Aufmerksamkeit wie andere: ihr Schaden zaehlt doppelt in der Angriffswahl, ihre Entfernung halb bei
+# der Zielwahl und im Zieldeckel. Die Schamanin ist immer das Topziel (GOLEM_SHAMAN_WEIGHT).
+
+const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
+
+
+## Laesst `u` die Golemin `g` aktiv angreifen (Ziel sie, im Kampf, nicht in der zweiten Reihe).
+func _fights(u: Unit, g: Golem) -> void:
+	u.attack_target = g
+	u.state = Unit.State.ATTACK
+	u._in_melee = true
+	u._combat_waiting = false
+
+
+## Setzt `u` nach `p` und zieht SoA-Spiegel und Raster nach (sonst sieht die Abfrage ihn am alten Platz).
+func _place(w: Dictionary, u: Unit, p: Vector3) -> void:
+	u.position = p
+	u._sync_soa_pos()
+	w.um._rebuild_grid()
+
+
+func test_only_an_enemy_that_actively_fights_her_counts_as_attacker() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	var u: Unit = _foe(w, 50.0, 51.5, 1000)
+	check(not g.fights_me(u) and is_equal_approx(g.foe_weight(u), 1.0), "a bystander: plain attention")
+	_fights(u, g)
+	check(g.fights_me(u) and is_equal_approx(g.foe_weight(u), Balance.GOLEM_ATTACKER_WEIGHT),
+		"striking her: twice the attention")
+	u._in_melee = false
+	check(not g.fights_me(u), "still walking up to her: not yet")
+	u._in_melee = true
+	u._combat_waiting = true
+	check(not g.fights_me(u), "waiting in the second row: no")
+	u._combat_waiting = false
+	var other: Golem = _golem(w, 0, Vector3(60, 5, 60))
+	u.attack_target = other
+	check(not g.fights_me(u), "fighting another golem of her tribe: no")
+	var sh: Unit = _spawn(w, SHAMAN_SCENE, 1, Vector3(40, 5, 40))
+	check(is_equal_approx(g.foe_weight(sh), Balance.GOLEM_SHAMAN_WEIGHT), "the enemy shaman: always the top target")
+	_free_world(w)
+
+
+func test_damage_on_an_attacker_counts_twice_in_the_attack_choice() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	g.facing = Vector3(0, 0, 1)
+	var one: Unit = _foe(w, 50.0, 51.5, 1000)
+	check_near(g.attack_worth(Golem.ATTACK_KICK), 45.0, "a bystander in the lane: the kick does 45")
+	_fights(one, g)
+	check_near(g.attack_worth(Golem.ATTACK_KICK), 90.0, "the same unit fighting her: worth twice as much")
+	one.health = 20
+	check_near(g.attack_worth(Golem.ATTACK_KICK), 40.0, "no overkill: twice the 20 HP it has left")
+	# The drum, hit by hit: the attacker's share doubles, the bystander's stays.
+	one.health = 1000
+	var two: Unit = _foe(w, 51.6, 51.2, 1000)
+	g.stance = Golem.STANCE_CROUCH
+	check_near(g.attack_worth(Golem.ATTACK_DRUM), 42.0 * 2.0 + 42.0, "drum: attacker 2 x 42, bystander 42")
+	# The attack value follows: the kick per second doubles with the unit it strikes fighting her.
+	g.stance = Golem.STANCE_STAND
+	two.attack_target = null
+	var kick_fights: float = g.attack_value(Golem.ATTACK_KICK)
+	one.attack_target = null
+	check_near(g.attack_value(Golem.ATTACK_KICK), kick_fights / 2.0, "kick value: half without the attacker", 0.0001)
+	_free_world(w)
+
+
+func test_the_shaman_beats_any_crowd_in_the_attack_choice() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	g.facing = Vector3(0, 0, 1)
+	var impact: Vector3 = g.position + g.heading() * (Golem.SLAM_FORWARD * g.limb_factor())
+	for i in range(5):
+		var b: Unit = _foe(w, impact.x + cos(float(i)) * 0.6, impact.z + sin(float(i)) * 0.6, 1000)
+		_fights(b, g)
+	var sh: Unit = _spawn(w, SHAMAN_SCENE, 1, Vector3(50, 5, 54.0))
+	sh.health = 1
+	check(g._victims(Golem.ATTACK_KICK).has(sh) and not g._victims(Golem.ATTACK_SLAM).has(sh),
+		"(the shaman in the kick lane, outside the circle)")
+	check(g._choose_attack() == Golem.ATTACK_KICK, "five attackers in the circle, the shaman with 1 HP in the lane: the kick")
+	_free_world(w)
+
+
+func test_the_target_cap_takes_the_shaman_and_attackers_first() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	g.facing = Vector3(0, 0, 1)
+	var impact: Vector3 = g.position + g.heading() * (Golem.SLAM_FORWARD * g.limb_factor())
+	for i in range(7):
+		_foe(w, impact.x + cos(float(i)) * 0.5, impact.z + sin(float(i)) * 0.5, 1000)
+	var att: Unit = _foe(w, impact.x + 0.9, impact.z, 1000)
+	var sh: Unit = _spawn(w, SHAMAN_SCENE, 1, impact + Vector3(-1.1, 0, 0))
+	check(g._victims(Golem.ATTACK_SLAM).has(att) and g._victims(Golem.ATTACK_SLAM).has(sh), "(both inside the circle)")
+	var cap: int = g.max_targets_of(Golem.ATTACK_SLAM)
+	var struck: Array = g._struck_targets(Golem.ATTACK_SLAM).units
+	check(struck.size() == cap and struck[0] == sh, "the shaman goes first although she stands furthest off")
+	check(not struck.has(att), "a bystander at 0,9 m stays behind those at 0,5 m")
+	_fights(att, g)
+	struck = g._struck_targets(Golem.ATTACK_SLAM).units
+	check(struck[0] == sh and struck[1] == att, "fighting her it counts at 0,45 m: right after the shaman")
+	_free_world(w)
+
+
+func test_target_choice_halves_the_distance_of_attackers_and_takes_the_shaman_first() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	var near: Unit = _foe(w, 51.5, 50.0, 1000)    # 1,5 m
+	var att: Unit = _foe(w, 47.5, 50.0, 1000)     # 2,5 m
+	check(g._nearest_enemy_in_reach() == near, "in reach, nobody fights her: the nearest")
+	_fights(att, g)
+	check(g._nearest_enemy_in_reach() == att, "2,5 m fighting her counts as 1,25 m: before 1,5 m")
+	var sh: Unit = _spawn(w, SHAMAN_SCENE, 1, Vector3(50, 5, 52.9))
+	check(g._nearest_enemy_in_reach() == sh, "the shaman in reach: always her")
+	_place(w, sh, Vector3(50, 5, 65))
+	# The scan (idle, retargeting): bystander at 5 m, attacker at 9 m - 4,5 m with half the distance.
+	_place(w, near, Vector3(55, 5, 50))
+	_place(w, att, Vector3(41, 5, 50))
+	check(g._scan_for_enemy(12.0) == att, "scan: attacker at 9 m before a bystander at 5 m")
+	_place(w, att, Vector3(39, 5, 50))
+	check(g._scan_for_enemy(12.0) == near, "attacker at 11 m (5,5): the bystander at 5 m")
+	check(g._scan_for_enemy(20.0) == sh, "the shaman at 15 m in the radius: her")
+	_free_world(w)
+
+
+func test_in_a_fight_she_picked_herself_she_turns_on_the_shaman_in_reach_but_keeps_an_order() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	var b: Unit = _foe(w, 51.5, 50.0, 100000)
+	g._begin_attack(b)
+	_tick_world(w)
+	check(g.attack_target == b, "fighting the brave she picked")
+	# The shaman in her aggro radius but out of reach: she keeps her target (user spec 2026-12-06).
+	var sh: Unit = _spawn(w, SHAMAN_SCENE, 1, Vector3(50, 5, 50.0 + g.aggro_radius() - 1.0))
+	sh.max_health = 100000
+	sh.health = 100000
+	check(g.reach_dist_to(sh) > g.reach(), "(the shaman stands out of reach)")
+	for i in range(30):   # (a blow wound up is finished first: no retargeting in mid-swing)
+		_tick_world(w)
+		_place(w, sh, Vector3(50, 5, 50.0 + g.aggro_radius() - 1.0))   # (she stays where she is)
+	check(g.attack_target == b, "the shaman marches into her aggro radius out of reach: she stays with the brave")
+	# Within reach: now she turns on her.
+	_place(w, sh, Vector3(50, 5, 52.5))
+	for i in range(30):
+		_tick_world(w)
+		_place(w, sh, Vector3(50, 5, 52.5))
+	check(g.attack_target == sh, "the shaman within reach: she turns on her")
+	# An ordered target is kept.
+	g.order_attack(b)
+	for i in range(30):
+		_tick_world(w)
+		_place(w, sh, Vector3(50, 5, 52.5))
+	check(g.attack_target == b, "ordered at the brave: she stays with it")
+	_free_world(w)
+
+
+func test_seated_she_values_attackers_twice_and_strikes_the_shaman_first() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	var c: GolemSitCombat = GolemSitCombat.new(g)
+	var kind: StringName = GolemSitCombat.STOMP_L
+	var u: Unit = _foe(w, 52.0, 52.0, 100000)
+	var hit: Array[Unit] = [u]
+	var plain: float = c._value(kind, hit)
+	check(plain > 0.0, "(a sit attack is worth something against it)")
+	_fights(u, g)
+	check_near(c._value(kind, hit), plain * 2.0, "fighting her: twice the worth", 0.0001)
+	var sh: Unit = _spawn(w, SHAMAN_SCENE, 1, Vector3(53, 5, 53))
+	sh.health = 1
+	var only_sh: Array[Unit] = [sh]
+	check(c._value(kind, only_sh) > c._value(kind, hit), "the shaman with 1 HP beats an attacker with full health")
+	_free_world(w)
+
+
+## Farben je Punkt (Bugfix 2026-12-06): Godots Import liess sie an der Hautschicht "Schulter" des Golems aus (keine
+## Textur, Hautfarbe je Punkt) — sie war im Spiel weiss. Golem.use_vertex_colors schaltet sie fuer jede Flaeche mit
+## Punktfarben ein, eine Materialkopie fuer alle Golems.
+func test_vertex_colours_are_switched_on_for_every_surface_that_has_them() -> void:
+	var model: Node3D = AssetLibrary.instantiate_model("models/units/golem.glb")
+	if model == null:
+		check(true, "(no golem model present: nothing to check)")
+		return
+	Golem.use_vertex_colors(model)
+	var coloured: int = 0
+	var shoulder: bool = false
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		for s in range(mi.mesh.get_surface_count()):
+			if (mi.mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) == 0:
+				continue
+			coloured += 1
+			var mat: BaseMaterial3D = mi.get_active_material(s) as BaseMaterial3D
+			check(mat != null and mat.vertex_color_use_as_albedo, "%s surface %d: its vertex colours are used" % [mi.name, s])
+			if mi.mesh.surface_get_material(s) != null and mi.mesh.surface_get_material(s).resource_name == "Schulter":
+				shoulder = true
+	check(coloured > 0 and shoulder, "the golem has coloured surfaces, among them the skin over the shoulders")
+	var again: Node3D = AssetLibrary.instantiate_model("models/units/golem.glb")
+	Golem.use_vertex_colors(again)
+	var a: MeshInstance3D = model.find_child("Koerper", true, false) as MeshInstance3D
+	var b: MeshInstance3D = again.find_child("Koerper", true, false) as MeshInstance3D
+	if a != null and b != null:
+		check(a.get_surface_override_material(1) == b.get_surface_override_material(1), "one material copy for every golem")
+	model.free()
+	again.free()
+
+
+# --- Grenzen der Golem-Einebnung (Nutzervorgabe 2026-12-06) ----------------------------------------
+# Um jedes Gebaeude (eigen wie gegnerisch) bleibt eine Schutzzone mit doppelter Breite und Tiefe stehen;
+# eingeebnet wird nur Gelaende bis GOLEM_LEVEL_MAX_SPAN (4 m) ueber dem Einebnungspunkt.
+
+func test_the_guard_zone_doubles_width_and_depth_of_a_building() -> void:
+	check(Golem.level_guard_rect(Rect2i(10, 10, 4, 4)) == Rect2i(8, 8, 8, 8), "hut 4x4: 8x8, centred")
+	check(Golem.level_guard_rect(Rect2i(10, 10, 6, 6)) == Rect2i(7, 7, 12, 12), "temple 6x6: 12x12")
+	check(Golem.level_guard_rect(Rect2i(10, 10, 7, 4)) == Rect2i(6, 8, 15, 8), "workshop 7x4: 4 cells margin across (odd: rounded up), 2 along")
+	check(Golem.level_guard_rect(Rect2i(10, 10, 1, 1)) == Rect2i(9, 9, 3, 3), "a 1x1 depot: at least one cell of margin")
+
+
+func test_the_guard_zones_cover_enemy_buildings_too() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	var own: Building = w.bm.place(HUT_SCENE, w.t0, Vector2i(40, 40), 0, true)
+	var enemy: Building = w.bm.place(HUT_SCENE, w.t1, Vector2i(60, 60), 0, true)
+	var zones: Array[Rect2i] = g._sit_blocked_cells()
+	check(zones.has(Golem.level_guard_rect(own.footprint_rect())), "own hut: its guard zone")
+	check(zones.has(Golem.level_guard_rect(enemy.footprint_rect())), "enemy hut: the same guard zone")
+	_free_world(w)
+
+
+func test_standing_levelling_spares_the_guard_zone_and_high_cliffs() -> void:
+	var w: Dictionary = _make_world(8.0)
+	var at: Vector3 = Vector3(50, 5, 50)
+	# Lowest spot 5,0 in the middle, around it ground at 8 m (3 m above: levelled) and a cliff at 9,5+.
+	for vz in range(40, 61):
+		for vx in range(40, 61):
+			var d: float = Vector2(float(vx) - 50.0, float(vz) - 50.0).length()
+			if d <= 1.0:
+				w.td.set_vertex_height(vx, vz, 5.0)
+			elif vx >= 53:
+				w.td.set_vertex_height(vx, vz, 9.5)   # 4,5 m above the level: a cliff, stays
+	var plan: Dictionary = Golem.flatten_plan(w.td, at, 6.0, 1.0, 0.25)
+	var plan_capped: Dictionary = Golem.flatten_plan(w.td, at, 6.0, 1.0, 0.25, INF, {}, -INF, [], Balance.GOLEM_LEVEL_MAX_SPAN)
+	var cliff_before: int = 0
+	var cliff_after: int = 0
+	var low_after: int = 0
+	for idx in (plan.indices as PackedInt32Array):
+		if idx % w.td.verts >= 53:
+			cliff_before += 1
+	for idx in (plan_capped.indices as PackedInt32Array):
+		if idx % w.td.verts >= 53:
+			cliff_after += 1
+		elif w.td.heights[idx] <= 8.01:
+			low_after += 1
+	check(cliff_before > 0, "(without the limit the cliff was cut down: %d vertices)" % cliff_before)
+	check(cliff_after == 0, "with the limit the cliff 4,5 m above the level stays")
+	check(low_after > 0, "ground 3 m above the level is still levelled (%d vertices)" % low_after)
+	# A guard zone: none of its vertices is touched, and they do not set the level either.
+	var zone: Rect2i = Rect2i(44, 44, 4, 4)
+	var guarded: Dictionary = Golem.flatten_plan(w.td, at, 6.0, 1.0, 0.25, INF, {}, -INF, [zone], Balance.GOLEM_LEVEL_MAX_SPAN)
+	var inside: int = 0
+	for idx in (guarded.indices as PackedInt32Array):
+		var vx: int = idx % w.td.verts
+		var vz: int = idx / w.td.verts
+		if vx >= 44 and vx <= 48 and vz >= 44 and vz <= 48:
+			inside += 1
+	check((guarded.indices as PackedInt32Array).size() > 0 and inside == 0, "the guard zone (and its corner vertices) stays as it is")
+	_free_world(w)
+
+
+func test_seated_levelling_spares_cliffs_more_than_4_m_above_her_feet() -> void:
+	var w: Dictionary = _make_world(5.0)
+	for vz in range(40, 61):
+		for vx in range(53, 61):
+			w.td.set_vertex_height(vx, vz, 9.5)   # 4,5 m above her feet
+		for vx in range(47, 50):
+			w.td.set_vertex_height(vx, vz, 8.0)   # 3 m above her feet
+	var feet: Vector3 = Vector3(50, 5, 50)
+	var plan: Dictionary = Golem.sit_level_plan(w.td, feet, Vector3(0, 0, 1), 0.0, 0.0, 0.0, 5.0, 1.0,
+		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER, [], INF, 8.0, Balance.GOLEM_LEVEL_MAX_SPAN)
+	var cliff: int = 0
+	var bump: int = 0
+	for idx in (plan.indices as PackedInt32Array):
+		var vx: int = idx % w.td.verts
+		if vx >= 53:
+			cliff += 1
+		elif vx >= 47 and vx < 50:
+			bump += 1
+	check(cliff == 0, "the cliff 4,5 m above her feet stays")
+	check(bump > 0, "the bump 3 m above her feet comes down (%d vertices)" % bump)
+	_free_world(w)
+
+
+## (Am Dateiende, damit der Zufallsstrom der Tests davor gleich bleibt.)
+## Im Nahkampf mit einem Bodenziel vor ihr und einem Luftschiff hinter ihr (2026-12-06): sie dreht sich zum Schiff,
+## holt aus, sobald sie ihm zugewandt ist, und bleibt nicht zwischen beiden Richtungen haengen.
+func test_in_melee_she_turns_to_an_airship_behind_her_before_the_swat() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _crewed_airship(w, 1, Vector3(50, 5, 50))
+	var g: Golem = _golem(w, 0, Vector3(ship.position.x, 5, ship.position.z + 3.0))
+	_level_to(g, Balance.GOLEM_FINAL_BONUS_LEVEL)
+	g._stretch_queued = false
+	g.health = 100000
+	g.max_health = 100000
+	var foe: Unit = _spawn(w, WARRIOR_SCENE, 1, g.position + Vector3(0, 0, g.target_radius() + 0.5))
+	foe.health = 100000
+	g.facing = Vector3(0, 0, 1)
+	g._heading = Vector3(0, 0, 1)   # facing the warrior, her back to the ship
+	g._begin_attack(foe)
+	var ticks: int = 0
+	while g._pending_attack != Golem.ATTACK_SWAT and ticks < 80:
+		_tick_world(w)
+		ticks += 1
+	check(g._pending_attack == Golem.ATTACK_SWAT, "she swats the airship behind her (%d ticks)" % ticks)
+	var to: Vector3 = (ship.position - g.position) * Vector3(1, 0, 1)
+	check(g.heading().dot(to.normalized()) >= cos(deg_to_rad(Balance.GOLEM_ATTACK_ALIGN_DEG)) - 0.001,
+		"turned to it when she winds up")
+	_free_world(w)

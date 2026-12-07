@@ -67,7 +67,7 @@ const FOLLOWER_ROWS: Array[Dictionary] = [
 	{"kind": &"siege", "name": "Belagerungswaffe", "active": true},
 	{"kind": &"fireram", "name": "Feuerrammen", "active": true},
 	{"kind": &"airship", "name": "Luftschiffe", "active": true},
-	{"kind": &"golem", "name": "Golems", "active": true},
+	{"kind": &"golem", "name": "Goleminnen", "active": true},
 	{"kind": &"shaman", "name": "Schamanin", "active": true},
 ]
 
@@ -129,6 +129,8 @@ var _crew_slot_buttons: Array[Button] = []
 var _crew_pause_button: Button = null
 var _crew_unload_button: Button = null   # airship "Absetzen an…" (unload arm)
 var _golem_sit_button: Button = null   # golem "Hinsetzen" / "Aufstehen" (key V)
+var _handbook: Handbook = null   # opened from the pause menu (2026-12-06)
+var _ritual_mode_button: Button = null   # ritual chamber: golemin kills / mana (tribe-wide, 2026-12-06)
 var _golem_stationary_button: Button = null   # golem "Stationär: an / aus" (crab walk, 2026-11-18)
 ## Edge detection for the crew tab's auto-switch: last polled target, the tab
 ## to return to on deselection, and the currently active tab index.
@@ -301,12 +303,14 @@ static func default_spell_entries() -> Array[Dictionary]:
 			"max_charges": 1, "hotkey": "ß"},
 		{"id": &"hypnosis", "name": "Hypnose", "icon": &"hypnosis",
 			"max_charges": Balance.SPELL_HYPNOSIS_MAX_CHARGES, "hotkey": "´"},
-		{"id": &"golem", "name": "Golem beschwören", "icon": &"golem",
+		{"id": &"golem", "name": "Golemin beschwören", "icon": &"golem",
 			"max_charges": Balance.SPELL_GOLEM_MAX_CHARGES, "hotkey": "X"},
-		{"id": &"demon_golem", "name": "Dämonengolem beschwören", "icon": &"demon_golem",
+		{"id": &"demon_golem", "name": "Dämonengolemin beschwören", "icon": &"demon_golem",
 			"max_charges": Balance.SPELL_DEMON_GOLEM_MAX_CHARGES, "hotkey": "C"},
-		{"id": &"genesis_golem", "name": "Genesisgolem beschwören", "icon": &"genesis_golem",
+		{"id": &"genesis_golem", "name": "Genesisgolemin beschwören", "icon": &"genesis_golem",
 			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y"},
+		{"id": &"tree_growth", "name": "Baumwachstum", "icon": &"tree_growth",
+			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N"},
 	]
 
 
@@ -1110,9 +1114,29 @@ func _build_crew_tab() -> Control:
 	UiTheme.style_button(_golem_stationary_button)
 	_golem_stationary_button.pressed.connect(_on_golem_stationary)
 	vb.add_child(_golem_stationary_button)
+	# Ritual chamber only (user spec 2026-12-06): one switch for all chambers of the tribe.
+	_ritual_mode_button = Button.new()
+	_ritual_mode_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ritual_mode_button.tooltip_text = "Gilt für alle Ritualkammern.\n" \
+		+ "Golemin-Opfer: je %d Opfer bekommt eine Golemin oder Dämonengolemin einen Kill —" \
+		% Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD \
+		+ " ohne lebende Golemin automatisch Mana, bis wieder eine beschworen ist.\n" \
+		+ "Mana: je %d Opfer %d Mana in einen Zauber mit höchstens %d Ladungen." \
+		% [Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
+			Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
+	UiTheme.style_button(_ritual_mode_button)
+	_ritual_mode_button.pressed.connect(_on_ritual_mode)
+	vb.add_child(_ritual_mode_button)
 
 	scroll.add_child(vb)
 	return scroll
+
+
+func _on_ritual_mode() -> void:
+	var player: Tribe = _player_tribe()
+	if player != null and _tribe_commands != null:
+		_tribe_commands.set_ritual_feeds_golems(player, not player.ritual_feeds_golems)
+		_refresh_crew_tab()
 
 
 func _on_golem_sit() -> void:
@@ -1222,6 +1246,15 @@ func _crew_view(target: Object) -> Dictionary:
 				e.boarded_count(), e.max_crew, _vehicle_crew_hint(e),
 				_technician_hint(e),
 				"  — neutral" if e.is_neutral() else ""]}
+	if target is RitualChamber:
+		var rc: RitualChamber = target as RitualChamber
+		var waiting: int = rc.incoming.size() + (1 if is_instance_valid(rc.trainee) else 0)
+		var effect: String = "Golemin-Kills"
+		if not RitualChamber.feeds_golems_now(rc.tribe):
+			effect = "Mana (automatisch, keine Golemin aktiv)" \
+				if rc.tribe != null and rc.tribe.ritual_feeds_golems else "Mana"
+		return {"members": [], "cap": 0, "info": "Wartend: %d   Opfer: %d   Wirkung: %s" % [
+			waiting, rc.tribe.ritual_sacrifices if rc.tribe != null else 0, effect]}
 	if target is TrainingBuilding:
 		var tb: TrainingBuilding = target as TrainingBuilding
 		var queue: int = tb.incoming.size() + (1 if is_instance_valid(tb.trainee) else 0)
@@ -1333,6 +1366,12 @@ func _refresh_crew_tab() -> void:
 				_golem_sit_button.disabled = not g.can_sit() or g.is_sit_locked()
 				_golem_sit_button.tooltip_text = ("Ab %d m Körperhöhe. Sitzend nimmt sie keine Befehle an;" \
 					+ " wer beim Hinsetzen unter ihr steht, nimmt Schaden") % int(Balance.GOLEM_SIT_MIN_HEIGHT)
+	if _ritual_mode_button != null:
+		_ritual_mode_button.visible = target is RitualChamber
+		if target is RitualChamber:
+			var rt: Tribe = (target as RitualChamber).tribe
+			var feeds: bool = rt != null and rt.ritual_feeds_golems
+			_ritual_mode_button.text = "Opfer für: Golemin" if feeds else "Opfer für: Mana"
 	if _golem_stationary_button != null:
 		_golem_stationary_button.visible = target is Golem
 		if target is Golem:
@@ -1425,6 +1464,17 @@ func _build_pause_menu() -> void:
 	UiTheme.style_button(resume)
 	resume.pressed.connect(_toggle_pause)
 	vb.add_child(resume)
+
+	# Handbook (user spec 2026-12-06): an overlay above the pause menu.
+	var handbook_button: Button = Button.new()
+	handbook_button.text = "Handbuch"
+	UiTheme.style_button(handbook_button)
+	handbook_button.pressed.connect(func() -> void:
+		if _handbook == null:
+			_handbook = Handbook.new()
+			add_child(_handbook)
+		_handbook.open())
+	vb.add_child(handbook_button)
 
 	# Save game (2026-11-23): one quick slot for now, also on F5 / F8 in the match.
 	var save_button: Button = Button.new()

@@ -4,11 +4,16 @@ class_name RitualChamber extends TrainingBuilding
 ## like a training building and fed like one (braves queue, one goes in), but
 ## nobody ever comes out — the brave is gone. Every RITUAL_CHAMBER_BRAVES_PER_REWARD
 ## braves the tribe sacrifices (counted per tribe, over all its chambers) either
-## credit ONE kill to a random golem of the tribe (golem or demon golem — with
-## everything a kill brings: growth, healing, lifetime) or, without a living golem,
-## pay RITUAL_CHAMBER_MANA_REWARD mana into one of the three golem spells (golem, demon golem, genesis
-## golem) — one that is switched on (charging) and not full; only when there is none, into any that is
-## not full (user spec 2026-11-18).
+## credit ONE kill to a random golemin of the tribe (golem or demon golem — with
+## everything a kill brings: growth, healing, lifetime) or pay RITUAL_CHAMBER_MANA_REWARD
+## mana into a spell.
+##
+## Since 2026-12-06 (user spec) a tribe-wide switch (Tribe.ritual_feeds_golems) picks
+## the reward: kills only count while it is set AND a golemin or demon golemin lives —
+## otherwise the chambers make mana by themselves and switch back once one is summoned.
+## The mana goes into a random spell with at most RITUAL_CHAMBER_MANA_MAX_CHARGES (2)
+## charges that is switched on and not full (before: only the three golem spells);
+## only when none is switched on, into any of those that is not full.
 ##
 ## Always in the build menu since 2026-11-22 (the experimental option was removed);
 ## the AI never builds it.
@@ -23,6 +28,16 @@ const TRAINING_TIME: float = Balance.RITUAL_CHAMBER_TRAINING_TIME
 const C_STONE: Color = Color(0.26, 0.24, 0.28)
 const C_ALTAR: Color = Color(0.38, 0.34, 0.36)
 const C_GLOW: Color = Color(0.62, 0.22, 0.85)
+
+## The violet glow of the model (altar, floating orb, rune ring, fire bowls) is lit only
+## while the chamber is usable (user spec 2026-12-07): from destruction stage 1 on, while
+## it is built or torn down it goes dark, so one sees at a glance whether it works.
+const GLOW_MATERIAL: String = "violett"
+## Albedo multiplier of the dark violet; the emission is switched off.
+const GLOW_OUT_TINT: Color = Color(0.42, 0.38, 0.45)
+
+## Shared dark variant per source material.
+static var _glow_out_cache: Dictionary = {}
 
 ## Dice for the random golem / spell (seeded per chamber; tests set the seed).
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -66,27 +81,42 @@ func _finish_one() -> void:
 			grant_reward()
 
 
-## One reward: a kill for a random living golem of the tribe, else mana for one of
-## the golem spells that can still take some — a random one of those switched on (charging), and only
-## when none of them is, a random one of the rest (user spec 2026-11-18). Returns what happened
-## (&"kill", &"mana" or &"none" — both spells full / missing).
-func grant_reward() -> StringName:
-	if tribe == null:
-		return &"none"
+## Golemins of `t` a sacrifice can credit a kill to: living golems and demon golems.
+## The Genesis golemin does not grow by kills — a kill would be lost on her.
+static func kill_targets(t: Tribe) -> Array[Golem]:
 	var golems: Array[Golem] = []
-	for u in tribe.units:
-		# The Genesis golem does not grow by kills: a kill would be lost on him.
+	if t == null:
+		return golems
+	for u in t.units:
 		if is_instance_valid(u) and u is Golem and not (u is GenesisGolem) \
 				and u.state != Unit.State.DEAD and not u.doomed:
 			golems.append(u as Golem)
-	if not golems.is_empty():
-		golems[rng.randi_range(0, golems.size() - 1)]._credit_kill()
-		return &"kill"
+	return golems
+
+
+## Whether the tribe's sacrifices credit kills right now: the switch is on golemins
+## and one lives (2026-12-06). False means mana — chosen or as the automatic fallback.
+static func feeds_golems_now(t: Tribe) -> bool:
+	return t != null and t.ritual_feeds_golems and not kill_targets(t).is_empty()
+
+
+## One reward: with the switch on golemins and one alive, a kill for a random one of
+## them; else mana for a random spell with at most RITUAL_CHAMBER_MANA_MAX_CHARGES
+## charges that can still take some — among those switched on, and only when none is,
+## among the rest. Returns what happened (&"kill", &"mana" or &"none" — all full).
+func grant_reward() -> StringName:
+	if tribe == null:
+		return &"none"
+	if tribe.ritual_feeds_golems:
+		var golems: Array[Golem] = kill_targets(tribe)
+		if not golems.is_empty():
+			golems[rng.randi_range(0, golems.size() - 1)]._credit_kill()
+			return &"kill"
 	var spells: Array[Spell] = []
 	var active: Array[Spell] = []
-	for id in [&"golem", &"demon_golem", &"genesis_golem"]:   # (genesis since 2026-11-18, user spec)
-		var spell: Spell = tribe.get_spell(id)
-		if spell != null and not spell.is_full():
+	for spell in tribe.spells:
+		if spell != null and spell.max_charges <= Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES \
+				and not spell.is_full():
 			spells.append(spell)
 			if spell.active:
 				active.append(spell)
@@ -98,6 +128,48 @@ func grant_reward() -> StringName:
 		Balance.RITUAL_CHAMBER_MANA_REWARD)
 	tribe._emit_spell_charges()
 	return &"mana"
+
+
+func _update_construction_visual() -> void:
+	super._update_construction_visual()
+	_update_glow()
+
+
+func _update_damage_visual() -> void:
+	super._update_damage_visual()
+	_update_glow()
+
+
+## True while the violet glow is lit.
+func glow_lit() -> bool:
+	return is_usable()
+
+
+func _update_glow() -> void:
+	if _mesh_root == null or not _has_custom_model:
+		return
+	var lit: bool = glow_lit()
+	for node in _mesh_root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in range(mi.mesh.get_surface_count()):
+			var src: Material = mi.mesh.surface_get_material(i)
+			if src == null or src.resource_name != GLOW_MATERIAL:
+				continue
+			mi.set_surface_override_material(i, null if lit else _glow_out(src))
+
+
+static func _glow_out(src: Material) -> Material:
+	if _glow_out_cache.has(src):
+		return _glow_out_cache[src]
+	var dark: Material = src.duplicate()
+	var base: BaseMaterial3D = dark as BaseMaterial3D
+	if base != null:
+		base.emission_enabled = false
+		base.albedo_color = base.albedo_color * GLOW_OUT_TINT
+	_glow_out_cache[src] = dark
+	return dark
 
 
 ## Authored with the entrance facing south (+z); the base rotates the mesh root.

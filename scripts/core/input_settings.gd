@@ -31,7 +31,7 @@ const ACTIONS: Array[Array] = [
 	[&"attack_move_arm", "Angriffsbewegung", "Befehle"],
 	[&"harvest_area_arm", "Holzfäll-Rechteck", "Befehle"],
 	[&"toggle_patrol", "Patrouille an/aus", "Befehle"],
-	[&"golem_sit_toggle", "Golem hinsetzen/aufstehen", "Befehle"],
+	[&"golem_sit_toggle", "Golemin hinsetzen/aufstehen", "Befehle"],
 	[&"toggle_ranges", "Reichweiten anzeigen", "Befehle"],
 	[&"build_hut", "Hütte bauen", "Bauen"],
 	[&"rotate_building", "Gebäude drehen", "Bauen"],
@@ -52,9 +52,10 @@ const ACTIONS: Array[Array] = [
 	[&"cast_spell_10", "Zauber 0 (Absinken)", "Zauber"],
 	[&"cast_spell_11", "Zauber ß (Supertornado)", "Zauber"],
 	[&"cast_spell_12", "Zauber ´ (Hypnose)", "Zauber"],
-	[&"cast_spell_13", "Zauber X (Golem beschwören)", "Zauber"],
-	[&"cast_spell_14", "Zauber C (Dämonengolem beschwören)", "Zauber"],
-	[&"cast_spell_15", "Zauber Y (Genesisgolem beschwören)", "Zauber"],
+	[&"cast_spell_13", "Zauber X (Golemin beschwören)", "Zauber"],
+	[&"cast_spell_14", "Zauber C (Dämonengolemin beschwören)", "Zauber"],
+	[&"cast_spell_15", "Zauber Y (Genesisgolemin beschwören)", "Zauber"],
+	[&"cast_spell_16", "Zauber N (Baumwachstum)", "Zauber"],
 ]
 
 ## Non-rebindable actions whose keys are still off-limits for rebinding (their

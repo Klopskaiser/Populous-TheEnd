@@ -86,8 +86,8 @@ func test_spell_is_the_players_alone_and_costs_what_the_golem_costs() -> void:
 		and spell.max_charges == golem.max_charges
 		and is_equal_approx(spell.cast_range, golem.cast_range),
 		"600 against the golem's 800 (2026-11-18); same charges and range")
-	check(Spell.create_default_set().size() + 2 == Spell.create_player_set().size(),
-		"the full set (every tribe in the game, the AI too since 2026-11-21) is the default set plus the demon and the Genesis golem")
+	check(Spell.create_default_set().size() + 3 == Spell.create_player_set().size(),
+		"the full set (every tribe in the game, the AI too since 2026-11-21) is the default set plus the demon and the Genesis golem and tree growth (2026-12-06)")
 	spell.charges = 1
 	check(spell.cast(w.t0, Vector3(50, 5, 50), w.ctx), "the cast succeeds")
 	check(spell.charges == 0, "one charge spent")
@@ -98,7 +98,7 @@ func test_spell_is_the_players_alone_and_costs_what_the_golem_costs() -> void:
 	check(found != null and found.tribe_id == 0, "a demon golem of the caster appeared")
 	if found != null:
 		check(found is Golem and found.unit_kind() == &"golem", "he IS a golem (rules, sidebar row)")
-		check(found.display_name() == "Dämonengolem", "with his own name")
+		check(found.display_name() == "Dämonengolemin", "with his own name")
 		check(found.terrain_ctx == w.ctx, "and got the spell context (levelling the ground later)")
 		check(found.health == 520 and found.max_health == 520, "520 LP (500 + his first step's 20)")
 		check_near(found.height_m(), 5.0, "5 m tall (user spec 2026-11-18: summoned with his first step)")
@@ -373,7 +373,11 @@ func test_everything_that_hangs_on_the_size_uses_the_golems_formula() -> void:
 	# DEMON_GOLEM_WIDTH_FACTOR wider, so his reach and lane are that much longer.
 	check_near(d.reach(), full.reach() * Balance.DEMON_GOLEM_WIDTH_FACTOR, "80 m: the 80-m golem's reach, 25 % more for his width", 0.05)
 	check_near(d.current_speed(), full.current_speed() * 1.15, "its speed, 15 % faster", 0.05)
-	check_near(d._kick_extent().x, full._kick_extent().x * Balance.DEMON_GOLEM_WIDTH_FACTOR, "the length of the kick's lane", 0.1)
+	# The lane runs to the toe of each one's own model (since 2026-12-06 the golem has the refined one, the
+	# demon golem still the old model): his toe and his width against hers.
+	check_near(d._kick_extent().x, full._kick_extent().x * Balance.DEMON_GOLEM_WIDTH_FACTOR
+		* (Balance.GOLEM_KICK_ANIM_TOE * Golem.MODEL_SCALE) / (Balance.GOLEM_FINE_KICK_ANIM_TOE * Golem.MODEL_SCALE_Y),
+		"the length of the kick's lane", 0.1)
 	check(d.trample_damage() == full.trample_damage() and d.trample_damage() == 30, "its trample damage (30, user spec 2026-11-23)")
 	check_near(d.stance_switch_time(), full.stance_switch_time() * 0.85, "its stance switch, 15 % shorter", 0.01)
 	check_near(d.turn_rate(), full.turn_rate() * 1.15, "and its turn rate, 15 % faster (user spec 2026-11-18)", 0.01)
@@ -404,8 +408,11 @@ func test_he_is_a_quarter_stockier_than_the_golem() -> void:
 	var g: Golem = GOLEM_SCENE.instantiate() as Golem
 	check_near(d.body_half_width(), g.body_half_width() * 1.25, "body box 25 % wider")
 	check_near(d.body_half_depth(), g.body_half_depth() * 1.25, "and deeper")
-	check_near(d.model_scale().x, g.model_scale().x * 1.25, "model 25 % wider at the same height")
-	check_near(d.model_scale().z, g.model_scale().z * 1.25, "and deeper")
+	check_near(d.model_scale().x, Golem.MODEL_SCALE * 1.25, "model 25 % wider than the squashed build at the same height")
+	check_near(d.model_scale().z, Golem.MODEL_SCALE * 1.25, "and deeper")
+	check_near(d.body_width_scale(), g.body_width_scale() * 1.25, "the balance counts his body 25 % wider than the golem's")
+	check_near(d.body_footprint_scale(), 1.0, "his old model: target circle and sit areas unchanged (only the golem's shrank, 2026-12-06)")
+	check(d.sit_area_factor(&"sit_wipe") == 1.0 and d.sit_area_factor(&"sit_clap") == 1.0 and d.sit_area_factor(&"sit_hand_slam") == 1.0, "his sit areas as in the table (the golem's own factors are hers, 2026-12-06)")
 	check_near(d.model_scale().y, g.model_scale().y, "the height scale is the golem's")
 	check_near(d.trample_radius(), g.body_half_width() * 1.25 * d.size_factor(), "the trample radius follows")
 	check(d.model_file() == "models/units/golem_demon.glb" and g.model_file() == "models/units/golem.glb",

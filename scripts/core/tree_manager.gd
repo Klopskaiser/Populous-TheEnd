@@ -6,10 +6,16 @@ class_name TreeManager extends Node
 ## ground-dependent factors this manager feeds via the cached on_grass flag
 ## (set on spawn/register, refreshed on Events.terrain_deformed).
 ##
-## Reproduction: every REPRO_INTERVAL a few random trees are sampled; the
+## Reproduction: every REPRO_INTERVAL a share of the trees (Balance.
+## TREE_REPRO_SAMPLE_SHARE, at least min(12, count)) is sampled as parents; the
 ## spawn chance per parent scales super-linearly with the number of nearby
 ## trees (dense woods seed faster than isolated trees). Overgrowth is kept in
 ## check by a local density limit, a global tree cap and the minimum spacing.
+##
+## Growth zones (spell "Baumwachstum", 2026-12-06): circles in which trees grow
+## AND reproduce Balance.TREE_GROWTH_SPELL_FACTOR times faster for
+## TREE_GROWTH_SPELL_DURATION seconds; overlapping zones multiply (x2, x4, x8),
+## each keeps its own timer.
 
 const TREE_SCENE: PackedScene = preload("res://scenes/tree_resource.tscn")
 
@@ -40,6 +46,14 @@ var _tree_cells: Dictionary[TreeResource, Vector2i] = {}
 var _pos_buckets: Dictionary[Vector2i, Array] = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _repro_timer: float = REPRO_INTERVAL
+## Active growth zones: {"pos": Vector2 (world x/z), "time_left": float}.
+var growth_zones: Array[Dictionary] = []
+## Green terrain rings marking the zones (rebuilt only when a zone opens/closes or
+## the ground moves; world-origin ImmediateMesh like the targeting rings).
+var _zone_mesh: MeshInstance3D = null
+var _zones_dirty: bool = false
+const C_ZONE_RING: Color = Color(0.35, 0.9, 0.35, 0.75)
+const C_ZONE_INNER: Color = Color(0.35, 0.9, 0.35, 0.35)
 
 
 func setup(p_terrain_data: TerrainData, p_nav_grid: NavGrid) -> void:
@@ -58,6 +72,8 @@ func _ready() -> void:
 ## Recomputes the cached on_grass flag for every tree whose cell lies in the
 ## deformed rect (tests call this directly — no Events bus headless).
 func _on_terrain_deformed(rect: Rect2i) -> void:
+	if not growth_zones.is_empty():
+		_zones_dirty = true   # the rings hug the ground
 	if terrain_data == null:
 		return
 	for dz in range(rect.size.y):
@@ -82,7 +98,13 @@ func tick(delta: float) -> void:
 			if tree.burn_tick(delta):
 				_remove_tree(tree)
 			continue
-		tree.grow_tick(delta)
+		if growth_zones.is_empty():
+			tree.grow_tick(delta)
+		else:
+			tree.grow_tick(delta * growth_factor_at(tree.position))
+	_tick_growth_zones(delta)
+	if _zones_dirty:
+		_rebuild_zone_mesh()
 	_repro_timer -= delta
 	if _repro_timer <= 0.0:
 		_repro_timer += REPRO_INTERVAL
@@ -220,6 +242,51 @@ func count_trees_near(pos: Vector3, radius: float) -> int:
 				if is_instance_valid(tree) and tree.position.distance_to(pos) <= radius:
 					count += 1
 	return count
+
+
+## Best aim point for the spell "Baumwachstum" within `search_radius` of `center`
+## (AI, 2026-12-06): the position of a growing tree (not fully grown, not burning)
+## whose circle (TREE_GROWTH_SPELL_RADIUS) scores most — a growing tree 1 point (it
+## grows and sprouts faster), a full-grown one AI_TREE_GROWTH_GROWN_WEIGHT (it only
+## sprouts faster); spots already inside a growth zone are skipped. Vector3.INF when the
+## best score is below `min_score`. Bucket walk in insertion order — deterministic.
+func growth_spell_spot(center: Vector3, search_radius: float, min_score: float) -> Vector3:
+	# Full-grown trees just outside the search circle still count inside a circle.
+	var reach: float = search_radius + Balance.TREE_GROWTH_SPELL_RADIUS
+	var lo: Vector2i = _pos_bucket(Vector3(center.x - reach, 0.0, center.z - reach))
+	var hi: Vector2i = _pos_bucket(Vector3(center.x + reach, 0.0, center.z + reach))
+	var growing: Array[TreeResource] = []
+	var grown: Array[TreeResource] = []
+	var flat_center: Vector2 = Vector2(center.x, center.z)
+	for bz in range(lo.y, hi.y + 1):
+		for bx in range(lo.x, hi.x + 1):
+			for tree in _pos_buckets.get(Vector2i(bx, bz), []):
+				if not is_instance_valid(tree) or tree.is_burning():
+					continue
+				var d: float = Vector2(tree.position.x, tree.position.z).distance_to(flat_center)
+				if tree.growth < float(tree.max_stage()):
+					if d <= search_radius:
+						growing.append(tree)
+				elif d <= reach:
+					grown.append(tree)
+	var r2: float = Balance.TREE_GROWTH_SPELL_RADIUS * Balance.TREE_GROWTH_SPELL_RADIUS
+	var best: Vector3 = Vector3.INF
+	var best_score: float = min_score - 0.001
+	for cand in growing:
+		if not growth_zones.is_empty() and growth_factor_at(cand.position) > 1.0:
+			continue
+		var p: Vector2 = Vector2(cand.position.x, cand.position.z)
+		var score: float = 0.0
+		for other in growing:
+			if p.distance_squared_to(Vector2(other.position.x, other.position.z)) <= r2:
+				score += 1.0
+		for other in grown:
+			if p.distance_squared_to(Vector2(other.position.x, other.position.z)) <= r2:
+				score += Balance.AI_TREE_GROWTH_GROWN_WEIGHT
+		if score > best_score:
+			best_score = score
+			best = cand.position
+	return best
 
 
 ## Harvestable WOOD (not trees) within `radius` of `pos` — the sum of the
@@ -431,7 +498,10 @@ func grove_candidates(from: Vector3, max_results: int = 4) -> Array[Rect2]:
 func _reproduce() -> void:
 	if trees.is_empty() or trees.size() >= MAX_TREES:
 		return
-	var samples: int = mini(12, trees.size())
+	# Scaled with the tree count (2026-12-06): a fixed 12 samples made the whole
+	# map's sprout rate constant, so on large maps every tree reproduced 3-4x
+	# slower. The old 12 stay the floor for small stocks.
+	var samples: int = repro_samples(trees.size())
 	for i in range(samples):
 		if trees.size() >= MAX_TREES:
 			return
@@ -454,9 +524,77 @@ func _reproduce() -> void:
 		# shape, bamboo gets headroom up to 0.6 instead of starving at the
 		# clamp; off-grass factor 0 (bamboo) yields chance 0 — no special case.
 		chance *= float(params.repro_grass if parent.on_grass else params.repro_off)
+		# Growth zones AFTER the cap too, so the spell really multiplies even in
+		# woods already at the 0.2 clamp; at most certainty.
+		if not growth_zones.is_empty():
+			chance = minf(chance * growth_factor_at(parent.position), 1.0)
 		if _rng.randf() > chance:
 			continue
 		_sprout_near(parent_cell, parent.type)
+
+
+## Parents sampled per reproduction round for `count` trees.
+static func repro_samples(count: int) -> int:
+	return maxi(mini(12, count), int(ceil(float(count) * Balance.TREE_REPRO_SAMPLE_SHARE)))
+
+
+# --- Growth zones (spell "Baumwachstum") -----------------------------------------
+
+## Opens a growth zone around `pos` (world position) for TREE_GROWTH_SPELL_DURATION s.
+func add_growth_zone(pos: Vector3, time_left: float = Balance.TREE_GROWTH_SPELL_DURATION) -> void:
+	growth_zones.append({"pos": Vector2(pos.x, pos.z), "time_left": time_left})
+	_zones_dirty = true
+
+
+## Growth/reproduction multiplier at a world position: FACTOR per zone covering it,
+## multiplied (two zones x4, three x8); 1.0 outside of all zones.
+func growth_factor_at(pos: Vector3) -> float:
+	var factor: float = 1.0
+	var p: Vector2 = Vector2(pos.x, pos.z)
+	var r2: float = Balance.TREE_GROWTH_SPELL_RADIUS * Balance.TREE_GROWTH_SPELL_RADIUS
+	for zone in growth_zones:
+		if p.distance_squared_to(zone["pos"] as Vector2) <= r2:
+			factor *= Balance.TREE_GROWTH_SPELL_FACTOR
+	return factor
+
+
+func _tick_growth_zones(delta: float) -> void:
+	if growth_zones.is_empty():
+		return
+	for i in range(growth_zones.size() - 1, -1, -1):
+		growth_zones[i]["time_left"] = float(growth_zones[i]["time_left"]) - delta
+		if float(growth_zones[i]["time_left"]) <= 0.0:
+			growth_zones.remove_at(i)
+			_zones_dirty = true
+
+
+## Marks restored zones (save game) for drawing on the next tick.
+func refresh_zone_visuals() -> void:
+	_zones_dirty = true
+
+
+func _rebuild_zone_mesh() -> void:
+	_zones_dirty = false
+	if not is_inside_tree():
+		return
+	if _zone_mesh == null:
+		if growth_zones.is_empty():
+			return
+		_zone_mesh = MeshInstance3D.new()
+		_zone_mesh.name = "GrowthZoneRings"
+		_zone_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_zone_mesh.mesh = ImmediateMesh.new()
+		_zone_mesh.material_override = TerrainRing.make_material()
+		add_child(_zone_mesh)
+	var im: ImmediateMesh = _zone_mesh.mesh as ImmediateMesh
+	im.clear_surfaces()
+	for zone in growth_zones:
+		var p: Vector2 = zone["pos"] as Vector2
+		var c: Vector3 = Vector3(p.x, 0.0, p.y)
+		TerrainRing.add_band(im, c, Balance.TREE_GROWTH_SPELL_RADIUS, terrain_data,
+			C_ZONE_RING, 0.3)
+		TerrainRing.add_band(im, c, Balance.TREE_GROWTH_SPELL_RADIUS * 0.55, terrain_data,
+			C_ZONE_INNER, 0.15)
 
 
 ## Counts ALL types (physical cell competition — a per-type index would buy no

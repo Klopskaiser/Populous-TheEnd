@@ -133,72 +133,95 @@ func test_two_sacrifices_credit_one_kill_to_an_own_golem() -> void:
 	_free_world(w)
 
 
-func test_without_a_golem_twenty_mana_go_into_a_golem_spell() -> void:
+## Mana fuer alle Zauber mit hoechstens 2 Ladungen (Nutzervorgabe 2026-12-06).
+func _mana_spells(w: Dictionary) -> Array[Spell]:
+	var out: Array[Spell] = []
+	for spell in w.tribe.spells:
+		if spell.max_charges <= Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES:
+			out.append(spell)
+	return out
+
+
+func _mana_sum(spells: Array[Spell]) -> float:
+	var sum: float = 0.0
+	for spell in spells:
+		sum += spell.charge_mana + float(spell.charges) * spell.charge_cost
+	return sum
+
+
+func test_without_a_golem_twenty_mana_go_into_a_small_spell() -> void:
 	var w: Dictionary = _make_world()
 	var chamber: RitualChamber = _chamber(w)
-	var g: Spell = w.tribe.get_spell(&"golem")
-	var d: Spell = w.tribe.get_spell(&"demon_golem")
-	var gs: Spell = w.tribe.get_spell(&"genesis_golem")
-	var before: float = g.charge_mana + d.charge_mana + gs.charge_mana
+	var small: Array[Spell] = _mana_spells(w)
+	var ids: Array[StringName] = []
+	for spell in small:
+		ids.append(spell.id)
+	for id in [&"earthquake", &"volcano", &"firestorm", &"supertornado", &"golem",
+			&"demon_golem", &"genesis_golem"]:
+		check(ids.has(id), "%s takes ritual mana (at most 2 charges)" % id)
+	check(not ids.has(&"tornado") and not ids.has(&"tree_growth"), "3-charge spells do not")
+	var before: float = _mana_sum(small)
 	_sacrifice(w, chamber, 2)
-	check_near(g.charge_mana + d.charge_mana + gs.charge_mana - before, Balance.RITUAL_CHAMBER_MANA_REWARD,
-		"20 mana into one of the three golem spells", 0.0001)
+	check_near(_mana_sum(small) - before, Balance.RITUAL_CHAMBER_MANA_REWARD,
+		"20 mana into one of them", 0.0001)
 	check_near(Balance.RITUAL_CHAMBER_MANA_REWARD, 20.0, "20 (user spec 2026-11-18, before 10)")
 	check(chamber.grant_reward() == &"mana", "the reward is mana")
-	g.charges = g.max_charges
-	g.charge_mana = 0.0
-	d.charges = d.max_charges
-	d.charge_mana = 0.0
-	var gen: Spell = w.tribe.get_spell(&"genesis_golem")
-	gen.charges = gen.max_charges
-	gen.charge_mana = 0.0
-	check(chamber.grant_reward() == &"none", "all three spells full: nothing to give")
+	for spell in small:
+		spell.charges = spell.max_charges
+		spell.charge_mana = 0.0
+	check(chamber.grant_reward() == &"none", "all of them full: nothing to give")
 	_free_world(w)
 
 
-## Nutzervorgabe 2026-11-18: das Mana geht nur in einen aktiven (ladenden), nicht vollen Golemzauber; ist keiner
-## aktiv und offen, wie vorher in einen zufaelligen nicht vollen.
-func test_ritual_mana_prefers_an_active_golem_spell() -> void:
+## Nutzervorgabe 2026-11-18, seit 2026-12-06 fuer alle Zauber mit hoechstens 2 Ladungen:
+## das Mana geht nur in einen eingeschalteten, nicht vollen; ist keiner eingeschaltet
+## und offen, in einen zufaelligen nicht vollen.
+func test_ritual_mana_prefers_an_active_spell() -> void:
 	var w: Dictionary = _make_world()
 	var chamber: RitualChamber = _chamber(w)
-	var g: Spell = w.tribe.get_spell(&"golem")
-	var d: Spell = w.tribe.get_spell(&"demon_golem")
-	var gen: Spell = w.tribe.get_spell(&"genesis_golem")
-	check(gen != null, "the player's set has the genesis golem spell")
-	g.active = false
-	d.active = true
-	gen.active = false
-	for i in range(3):   # (20 a time: far from a full 600-mana charge)
-		var gm: float = g.charge_mana
-		var dm: float = d.charge_mana
-		var genm: float = gen.charge_mana
+	var small: Array[Spell] = _mana_spells(w)
+	for spell in w.tribe.spells:
+		spell.active = false
+	var quake: Spell = w.tribe.get_spell(&"earthquake")
+	var tornado: Spell = w.tribe.get_spell(&"tornado")
+	quake.active = true
+	tornado.active = true   # 3 charges: switched on, but never fed by the chamber
+	for i in range(3):
+		var qm: float = quake.charge_mana + float(quake.charges) * quake.charge_cost
+		var tm: float = tornado.charge_mana
 		check(chamber.grant_reward() == &"mana", "mana")
-		check(is_equal_approx(g.charge_mana, gm) and is_equal_approx(gen.charge_mana, genm) and d.charge_mana > dm,
-			"only the active demon golem spell takes it (reward %d)" % i)
-	# The genesis golem spell takes it as well (user spec 2026-11-18): the only active one.
-	d.active = false
-	gen.active = true
-	var gen_before: float = gen.charge_mana
-	check(chamber.grant_reward() == &"mana" and gen.charge_mana > gen_before,
-		"the genesis golem spell is filled too, when it is the active one")
-	# The active one full, the others switched off: as before, into one that is not full.
-	gen.charges = gen.max_charges
-	gen.charge_mana = 0.0
-	d.charges = d.max_charges
-	d.charge_mana = 0.0
-	var before: float = g.charge_mana
-	check(chamber.grant_reward() == &"mana" and g.charge_mana > before,
-		"the only active spell full: into the switched-off one that is not")
-	# None active: a random one that is not full.
-	d.charges = 0
-	gen.charges = 0
-	g.active = false
-	d.active = false
-	gen.active = false
-	var sum: float = g.charge_mana + d.charge_mana + gen.charge_mana
-	check(chamber.grant_reward() == &"mana", "none active: still mana")
-	check_near(g.charge_mana + d.charge_mana + gen.charge_mana - sum, Balance.RITUAL_CHAMBER_MANA_REWARD,
-		"into one of them", 0.0001)
+		check(quake.charge_mana + float(quake.charges) * quake.charge_cost > qm
+			and is_equal_approx(tornado.charge_mana, tm),
+			"only the active earthquake takes it (reward %d)" % i)
+	# The active one full, the others switched off: into one that is not full.
+	quake.charges = quake.max_charges
+	quake.charge_mana = 0.0
+	var sum: float = _mana_sum(small)
+	check(chamber.grant_reward() == &"mana", "still mana")
+	check_near(_mana_sum(small) - sum, Balance.RITUAL_CHAMBER_MANA_REWARD,
+		"into a switched-off small spell that is not full", 0.0001)
+	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-06: der Stammesschalter waehlt Golemin-Kills oder Mana; ohne
+## lebende Golemin gibt es automatisch Mana, mit einer neu beschworenen wieder Kills.
+func test_switch_between_golemin_kills_and_mana() -> void:
+	var w: Dictionary = _make_world()
+	var chamber: RitualChamber = _chamber(w)
+	check(w.tribe.ritual_feeds_golems, "starts on golemin sacrifices (as before)")
+	check(not RitualChamber.feeds_golems_now(w.tribe), "but without a golemin: mana")
+	check(chamber.grant_reward() == &"mana", "no golemin: automatically mana")
+	var golem: Golem = w.unit_manager.spawn_unit(GOLEM_SCENE, 0,
+		w.nav.cell_to_world(Vector2i(60, 60))) as Golem
+	check(RitualChamber.feeds_golems_now(w.tribe), "a golemin is summoned: kills again")
+	check(chamber.grant_reward() == &"kill" and golem.kills == 1, "the kill goes to her")
+	check(w.commands.set_ritual_feeds_golems(w.tribe, false), "switch to mana")
+	check(not RitualChamber.feeds_golems_now(w.tribe), "mana chosen")
+	check(chamber.grant_reward() == &"mana" and golem.kills == 1,
+		"mana despite the living golemin")
+	w.commands.set_ritual_feeds_golems(w.tribe, true)
+	golem.doomed = true
+	check(chamber.grant_reward() == &"mana", "doomed golemin: back to mana")
 	_free_world(w)
 
 
@@ -250,3 +273,54 @@ func test_entrance_keeps_one_more_metre_free() -> void:
 	check(w.commands.can_place_at(Vector2i(40, 40 - 3), Vector2i(2, 2), 2),
 		"same plot with the door facing away: 1 m is enough")
 	_free_world(w)
+
+
+## Das violette Leuchten brennt nur, solange die Kammer benutzbar ist (Nutzervorgabe
+## 2026-12-07): ab Zerstoerungsstufe 1 und als Baustelle ist es aus.
+func test_glow_only_while_usable() -> void:
+	if AssetLibrary.instantiate_model("models/buildings/ritual_chamber.glb") == null:
+		return   # model not on this machine
+	var w: Dictionary = _make_world()
+	var c: RitualChamber = _chamber(w)
+	_with_visuals(c)
+	check(c.is_usable() and c.glow_lit(), "fertige Kammer leuchtet")
+	var glow: Array = _glow_overrides(c)
+	check(glow.size() == 1, "eine violette Flaeche im Modell (%d)" % glow.size())
+	check(glow.size() > 0 and glow[0] == null, "fertig: Originalmaterial mit Leuchten")
+	c.take_damage(int(ceil(Building.STAGE_DAMAGE * float(c.max_health))) + 1)
+	check(c.destruction_stage() == 1 and not c.glow_lit(), "Stufe 1: nicht benutzbar")
+	glow = _glow_overrides(c)
+	var dark: BaseMaterial3D = glow[0] as BaseMaterial3D if glow.size() > 0 else null
+	check(dark != null and not dark.emission_enabled, "Stufe 1: das Violett ist erloschen")
+	c.health = c.max_health
+	c._update_damage_visual()
+	glow = _glow_overrides(c)
+	check(glow.size() > 0 and glow[0] == null, "repariert: leuchtet wieder")
+	var site: RitualChamber = w.building_manager.place(
+		CHAMBER_SCENE, w.tribe, Vector2i(50, 30), 0, false) as RitualChamber
+	_with_visuals(site)
+	glow = _glow_overrides(site)
+	check(glow.size() > 0 and glow[0] != null, "Baustelle: erloschen")
+	_free_world(w)
+
+
+## Buildings outside the tree have no model yet: build it like _ready would.
+func _with_visuals(c: RitualChamber) -> void:
+	if c._mesh_root == null:
+		c._create_visuals()
+	c._update_construction_visual()
+	c._update_damage_visual()
+
+
+## Override of each "violett" surface (null = original material, lit).
+func _glow_overrides(c: RitualChamber) -> Array:
+	var out: Array = []
+	for node in c._mesh_root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in range(mi.mesh.get_surface_count()):
+			var src: Material = mi.mesh.surface_get_material(i)
+			if src != null and src.resource_name == RitualChamber.GLOW_MATERIAL:
+				out.append(mi.get_surface_override_material(i))
+	return out

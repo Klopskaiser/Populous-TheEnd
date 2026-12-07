@@ -80,6 +80,12 @@ func order_cast(spell: Spell, target: Vector3, ctx: SpellContext,
 		target = target_unit.position
 	else:
 		target_unit = null
+	# Spell ward (phase 10m): refused before anything changes — also for the
+	# instant casts from a tower or an airship deck below (TribeCommands.cast_spell
+	# checks the same; this guards direct callers).
+	if ctx != null and ctx.building_manager != null \
+			and ctx.building_manager.spell_ward_at(tribe_id, target) != null:
+		return false
 	# Stationed in a watchtower (phase 7h): cast straight from the tower with
 	# +3 m range instead of walking there — she never leaves the tower. Out of
 	# range = the cast fails silently (charge kept), she stays put.
@@ -176,6 +182,18 @@ func _tick_cast(delta: float) -> void:
 			pending_target = pending_target_unit.position
 		else:
 			pending_target_unit = null
+	# Spell ward (phase 10m, user spec 2026-12-07): a watchtower that got finished
+	# and manned while she was on her way — or a locked target that moved into a
+	# ward — calls the cast off. Checked every tick until the release, the wind-up
+	# included (the one break besides death and tornado that cast_locked allows):
+	# no charge is spent before the release.
+	var ward: Watchtower = _spell_ward_on_pending()
+	if ward != null:
+		var spell_id: StringName = pending_spell.id
+		_cancel_cast()
+		_set_state(State.IDLE)
+		_emit_spell_warded(spell_id, ward)
+		return
 	if _flat_dist(position, pending_target) > pending_spell.cast_range:
 		_casting = false
 		_cast_timer = CAST_TIME
@@ -213,6 +231,23 @@ func _tick_cast(delta: float) -> void:
 	elif spell.cast(tribe, target, ctx):
 		_emit_spell_cast(spell, target)
 	_set_state(State.IDLE)
+
+
+## The manned enemy watchtower whose ward covers the pending target, or null
+## (phase 10m). Needs the building registry from the cast context — bare test
+## casts without one are never warded.
+func _spell_ward_on_pending() -> Watchtower:
+	if pending_ctx == null or pending_ctx.building_manager == null:
+		return null
+	return pending_ctx.building_manager.spell_ward_at(tribe_id, pending_target)
+
+
+func _emit_spell_warded(spell_id: StringName, tower: Watchtower) -> void:
+	if not is_inside_tree():
+		return
+	var events: Node = get_node_or_null("/root/Events")
+	if events != null:
+		events.spell_warded.emit(tribe_id, spell_id, tower)
 
 
 ## Announces a successful cast (charge consumed) on the Events bus. Carries no

@@ -29,7 +29,7 @@ var _time_label: Label = null
 
 ## Column headers of the statistics table (TribeStats.rows keys in that order).
 const STAT_COLUMNS: Array[String] = ["Stamm", "Anhänger", "Höchststand", "Gefallen",
-	"Kills Golems", "Kills sonst"]
+	"Kills Goleminnen", "Kills sonst"]
 const STAT_KEYS: Array[String] = ["name", "alive", "peak", "lost", "kills_golem", "kills_other"]
 
 
@@ -80,7 +80,7 @@ func _ready() -> void:
 
 	var note: Label = Label.new()
 	note.text = ("Anhänger: am Ende lebend · Höchststand: die meisten gleichzeitig · "
-		+ "Gefallen: eigene Tote\nKills Golems: von Golems getötet · Kills sonst: Einheiten, "
+		+ "Gefallen: eigene Tote\nKills Goleminnen: von Goleminnen getötet · Kills sonst: Einheiten, "
 		+ "Türme, Fahrzeuge, Zauber, Lava …")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 12)
