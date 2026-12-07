@@ -236,6 +236,35 @@ func _ensure_islands() -> void:
 	dbg_island_us += Time.get_ticks_usec() - t0
 
 
+## The cell of island `island` nearest to `cell` (straight-line distance) — where an
+## attack-move toward ANOTHER island ends. A* with allow_partial finds that shore too,
+## but only after exploring the whole island, per unit (perf 2026-12-07: a wave of 400
+## re-ordered every 4 s kept the path thread busy for seconds). Walks the island's runs,
+## a few per row. (-1, -1) when the island has no cell.
+func nearest_cell_on_island(island: int, cell: Vector2i) -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	if island < 0:
+		return best
+	_ensure_islands()
+	var best_d: int = 9223372036854775807
+	for z in range(terrain.size):
+		var dz: int = z - cell.y
+		var dz2: int = dz * dz
+		if dz2 >= best_d:
+			if dz > 0:
+				break   # every further row is farther still
+			continue
+		for r in range(_row_first[z], _row_first[z + 1]):
+			if _run_label[r] != island:
+				continue
+			var x: int = clampi(cell.x, _run_start[r], _run_end[r] - 1)
+			var d: int = (x - cell.x) * (x - cell.x) + dz2
+			if d < best_d:
+				best_d = d
+				best = Vector2i(x, z)
+	return best
+
+
 static func _uf_find(parent: PackedInt32Array, i: int) -> int:
 	var root: int = i
 	while parent[root] != root:

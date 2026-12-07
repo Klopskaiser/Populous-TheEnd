@@ -284,6 +284,15 @@ func _exit_tree() -> void:
 			nav_grid.path_worker = null
 
 
+## Game time in ms, advanced by tick_units (2026-12-07). The combat cooldowns
+## (Unit._unreach_targets, Unit._combat_path_fail_until_ms) count it instead of the
+## wall clock: on the wall clock a slow frame let them run out after fewer ticks —
+## more failing A* per tick, slower frames, a spiral (Inselreich siege: 3 s of
+## failing searches per game second at the shore).
+static var game_ms: int = 0
+static var _game_time_s: float = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	tick_units(delta)
 	tick(delta)
@@ -296,6 +305,8 @@ func _physics_process(delta: float) -> void:
 ## `units`), which would otherwise skip elements. Dead units still tick —
 ## their tick runs the corpse decay.
 func tick_units(delta: float) -> void:
+	_game_time_s += delta
+	game_ms = int(_game_time_s * 1000.0)
 	_scan_cache_ready = true   # in-game loop -> the shared scan cache is live
 	_run_combat_kernels(delta)   # fills _obj_tick with every non-held unit
 	for unit in _obj_tick:

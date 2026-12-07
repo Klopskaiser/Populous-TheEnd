@@ -370,6 +370,12 @@ func order_move(units: Array[Unit], target: Vector3, queue_up: bool = false,
 		var kb: float = b.position.z * 1000.0 + b.position.x
 		return ka < kb)
 	var group_scale: float = GROUP_SPACING / FORMATION_SPACING
+	# Attack-move toward another island (perf 2026-12-07): the formation goes to the
+	# nearest point of each unit's own island instead (see _shore_anchor).
+	var land_island: int = -1
+	if aggressive and nav_grid != null and land != Vector3.INF:
+		land_island = nav_grid.island_at(nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(land)))
+	var shores: Dictionary = {}
 	for g in range(0, alive.size(), GROUP_SIZE):
 		var group_index: int = g / GROUP_SIZE
 		# Vehicles get a much wider formation so each unit's target lies OUTSIDE
@@ -391,7 +397,10 @@ func order_move(units: Array[Unit], target: Vector3, queue_up: bool = false,
 				slot = target + formation_offset(group_index) * group_scale * fscale \
 					+ MEMBER_OFFSETS[m - g] * moff
 			elif nav_grid != null:
-				slot = _land_slot(slot, land)
+				var anchor: Vector3 = _shore_anchor(alive[m], land, land_island, shores)
+				if anchor != land:
+					slot += anchor - land   # the formation, moved to the shore
+				slot = _land_slot(slot, anchor)
 			alive[m].order_move(slot, queue_up, aggressive)
 			batch.append(alive[m])
 		# The formation 6-pack IS the idle group: register it right away so
@@ -401,6 +410,26 @@ func order_move(units: Array[Unit], target: Vector3, queue_up: bool = false,
 		if not aggressive and unit_manager != null:
 			unit_manager.register_move_group(batch, group_target)
 	return sent
+
+
+## Where a foot unit's attack-move toward `land` really ends: `land` itself when the
+## unit stands on its island (or either island is unknown), else the point of the
+## unit's OWN island nearest to it — the shore the partial A* path would end at
+## anyway, found once per island and order (NavGrid.nearest_cell_on_island) instead
+## of by every unit's A* exploring the whole island (perf 2026-12-07). The unit
+## then walks a normal, reachable path; the next order after a landbridge joins the
+## islands goes all the way.
+func _shore_anchor(unit: Unit, land: Vector3, land_island: int, shores: Dictionary) -> Vector3:
+	if land_island < 0:
+		return land
+	var own: int = nav_grid.island_at(nav_grid.nearest_walkable_cell(
+		nav_grid.world_to_cell(unit.position)))
+	if own < 0 or own == land_island:
+		return land
+	if not shores.has(own):
+		var cell: Vector2i = nav_grid.nearest_cell_on_island(own, nav_grid.world_to_cell(land))
+		shores[own] = land if cell.x < 0 else nav_grid.cell_to_world(cell)
+	return shores[own]
 
 
 ## Goal points for golems sent to `centre` together, in the order of `golems`:

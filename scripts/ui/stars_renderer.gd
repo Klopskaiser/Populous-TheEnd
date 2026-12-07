@@ -76,6 +76,8 @@ func _process(delta: float) -> void:
 	for unit in _unit_manager.units:
 		if count >= MAX_STARS:
 			break
+		if unit.health > int(float(unit.max_health) * Unit.BADLY_HURT_FRAC):
+			continue   # healthy: has_stars() would say no (cheap pre-check, perf 2026-12-07)
 		if unit.has_stars():
 			# A THROWN unit is drawn LYING (the UnitRenderer rolls the airborne
 			# pose), so its head is barely off the ground — the stars follow it

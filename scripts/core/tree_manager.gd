@@ -222,6 +222,19 @@ func has_tree_at(c: Vector2i) -> bool:
 
 const POS_BUCKET_SIZE: float = 8.0
 
+## Every registered tree whose bucket touches the square of `radius` around `pos`
+## (callers still measure the exact distance), in bucket order.
+func _trees_in_buckets(pos: Vector3, radius: float) -> Array[TreeResource]:
+	var out: Array[TreeResource] = []
+	var lo: Vector2i = _pos_bucket(Vector3(pos.x - radius, 0.0, pos.z - radius))
+	var hi: Vector2i = _pos_bucket(Vector3(pos.x + radius, 0.0, pos.z + radius))
+	for bz in range(lo.y, hi.y + 1):
+		for bx in range(lo.x, hi.x + 1):
+			for tree in _pos_buckets.get(Vector2i(bx, bz), []):
+				out.append(tree)
+	return out
+
+
 static func _pos_bucket(pos: Vector3) -> Vector2i:
 	return Vector2i(int(floorf(pos.x / POS_BUCKET_SIZE)),
 		int(floorf(pos.z / POS_BUCKET_SIZE)))
@@ -770,6 +783,12 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 	# An empty pool means "the whole registry" — the default for every caller
 	# that does not restrict the search to an area.
 	var pool: Array[TreeResource] = candidates if not candidates.is_empty() else trees
+	if candidates.is_empty() and radius != INF:
+		pool = _trees_in_buckets(origin, radius)   # perf 2026-12-07: not the whole map
+	# The walker's island once, not per tree (same_island snaps both ends alike).
+	var walker_island: int = -1
+	if nav_grid != null:
+		walker_island = nav_grid.island_at(nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(walker)))
 	for tree in pool:
 		if not is_instance_valid(tree) or tree.felled_flag:
 			continue
@@ -778,21 +797,26 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 		var d: float = Vector2(tree.position.x, tree.position.z).distance_to(flat_origin)
 		if d > radius:
 			continue
-		if filter.is_valid() and not filter.call(tree):
-			continue
-		if nav_grid != null and not nav_grid.same_island(walker, tree.position):
+		if nav_grid != null and (walker_island < 0 or nav_grid.island_at(
+				nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(tree.position))) != walker_island):
 			continue   # unreachable outright (no ramp connects at all)
 		var score: float = d + HEIGHT_DETOUR_PENALTY * absf(tree.position.y - origin.y)
 		scored.append([score, tree])
 	if scored.is_empty():
 		return null
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	# The filter (e.g. "no enemy near", a radius query each) runs lazily in rank order
+	# below, so only the top candidates pay for it (perf 2026-12-07: in a battle the
+	# upgrade crews filtered hundreds of trees per search). Same pick as filtering first.
 	# Unbounded searches (AI expansion anchor) skip the path verification:
 	# cross-map A* on big maps costs milliseconds per candidate, and a rough
 	# malus-ranked anchor is all the caller needs there. Workers always search
 	# with a finite radius and get the exact walk check below.
 	if nav_grid == null or radius == INF:
-		return scored[0][1]
+		for pair in scored:
+			if not filter.is_valid() or filter.call(pair[1]):
+				return pair[1]
+		return null
 	var flat_walker: Vector2 = Vector2(walker.x, walker.z)
 	var max_walk: float = radius * PATH_RADIUS_FACTOR
 	var best: TreeResource = null
@@ -811,6 +835,8 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 	while idx < scored.size() and paths_run < PATH_CANDIDATES:
 		var tree: TreeResource = scored[idx][1]
 		idx += 1
+		if filter.is_valid() and not filter.call(tree):
+			continue
 		var tree_cell: Vector2i = _tree_cells.get(tree, Vector2i(-1, -1))
 		var key: Vector4i = Vector4i(walker_bucket.x, walker_bucket.y,
 			tree_cell.x, tree_cell.y)

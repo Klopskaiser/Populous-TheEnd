@@ -186,7 +186,16 @@ func _process(delta: float) -> void:
 	var toward: Vector3 = camera.global_transform.basis.z if camera != null \
 		else Vector3.ZERO
 	var counts: Array[int] = [0, 0, 0, 0, 0]   # panic, burning, injured, hypnotized, buff
+	var panic: int = Unit.State.PANIC
 	for unit in _unit_manager.units:
+		# Fast path (perf 2026-12-07, ~2000 units per frame): no icon last frame and
+		# none now — the fields status_mask() reads, without its six calls. Vehicles
+		# answer is_burning() themselves and always take the full path.
+		if unit._status_fx_mask == 0 and unit.state != panic and unit._burn_time <= 0.0 \
+				and unit._hypnosis_time <= 0.0 and unit.buff_mask == 0 \
+				and unit.health > int(float(unit.max_health) * Unit.BADLY_HURT_FRAC) \
+				and not (unit is CrewedVehicle):
+			continue
 		var mask: int = status_mask(unit)
 		# Visuals use the FULL additive mask; the loop SOUND is reduced to a
 		# single highest-priority state (Brand > Panik > krit. Schaden) — only

@@ -3373,3 +3373,48 @@ func test_ai_pulls_back_a_dying_golem_and_puts_the_genesis_golem_to_work() -> vo
 	check(gen.deliver_target == site and not gen.is_harvesting(), "with %d wood he carries it to the site" % gen.total_wood())
 	ai.free()
 	_free_world(w)
+
+
+## A wave member in a duel with a living enemy is left alone by the march refresh
+## (2026-12-07): Unit.order_move ends the attack, so every ATTACK_ORDER_TICKS each
+## fight of the wave was broken off and re-planned. Once the foe is down it resumes
+## the attack-move by itself.
+func test_marching_only_skips_fighters() -> void:
+	var w: Dictionary = _make_world()
+	var ai: AIController = _make_ai(w, w.tribes[0], Vector2i(64, 64))
+	var fighter: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(30, 0, 30))
+	var foe: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 30))
+	var marching: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(20, 0, 20))
+	fighter._begin_attack(foe)
+	check(fighter.state == Unit.State.ATTACK and fighter.attack_target == foe, "the fighter is in its duel")
+	var out: Array[Unit] = ai._marching_only([fighter, marching] as Array[Unit])
+	check(out.size() == 1 and out[0] == marching, "the fighter is skipped, the marcher gets the refresh")
+	foe.state = Unit.State.DEAD
+	out = ai._marching_only([fighter, marching] as Array[Unit])
+	check(out.has(fighter), "a fighter whose foe is dead gets the refresh again")
+	ai.free()
+	_free_world(w)
+
+
+## The AI leaves out casts its shaman cannot walk into range of (2026-12-07): across
+## the water, beyond the spell's range from her own shore. Before, she stood at the
+## shore in State.CAST and the AI built no landbridge meanwhile. A target just across
+## a narrow strait stays castable.
+func test_ai_skips_casts_out_of_the_shamans_reach() -> void:
+	var w: Dictionary = _make_world()
+	var td: TerrainData = w.td
+	for vz in range(TerrainData.VERTS):
+		for vx in range(TerrainData.VERTS):
+			td.heights[vz * TerrainData.VERTS + vx] = 5.0 - 0.5 * maxf(0.0, 10.0 - absf(float(vx) - 64.0))
+	w.nav.update_region(Rect2i(0, 0, td.size, td.size))
+	w.nav._islands_computed_ms = -100000
+	var tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, tribe, Vector2i(30, 40))
+	tribe.set_spells(Spell.create_default_set())
+	var shaman: Unit = w.unit_manager.spawn_unit(preload("res://scenes/units/shaman.tscn"), 1, Vector3(40, 5, 40))
+	tribe.shaman = shaman
+	check(not ai._shaman_reaches(&"lightning", Vector3(110, 5, 40)), "far across the water: out of reach")
+	check(ai._shaman_reaches(&"lightning", Vector3(69, 5, 40)), "just across the strait: in reach from the shore")
+	check(ai._shaman_reaches(&"lightning", Vector3(20, 5, 60)), "her own island: always")
+	ai.free()
+	_free_world(w)

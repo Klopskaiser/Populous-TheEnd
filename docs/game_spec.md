@@ -300,7 +300,8 @@
   `Unit._leave_building_for_order`). Praktisch betrifft das die **Schamanin**, die
   über ihr Portrait auch im Gebäude anwählbar bleibt — alle anderen fallen beim
   Betreten aus der Selektion (`UnitManager.unit_left_world`). Die KI schickt ihren
-  Demolierern bewusst keine Marschbefehle nach (`_marching_only`).
+  Demolierern bewusst keine Marschbefehle nach (`_marching_only`). Ebenso wenig Kämpfern mit gültigem
+  Angriffsziel (2026-12-07): der alle 4 KI-Ticks erneuerte Angriffsmove brach sonst jeden Kampf ab.
 - **Beim Platzieren selektierte Braves bauen automatisch mit** — kein zusätzlicher
   Rechtsklick nötig. Braves auf einer **anderen Insel** werden nicht mitgeschickt
   (sie könnten den Bauplatz nie erreichen).
@@ -361,6 +362,20 @@
 > das Raster `BuildingManager.building_indices_near`/`building_indices_touching` (16 m),
 > Wohnplatz-Summe je Stamm einmal pro Gebäudetick (`Tribe.begin_housing_cache`), Inselzählung
 > im Navigationsgitter über Zeilenläufe (`NavGrid._ensure_islands`).
+>
+> **Wege über Wasser und Kampfpausen (2026-12-07, Inselreich-Belagerung):**
+> - Ein **Angriffsmove auf eine andere Insel** endet für jede Fußeinheit an dem Punkt **ihrer
+>   eigenen Insel**, der dem Ziel am nächsten liegt (`TribeCommands._shore_anchor`,
+>   `NavGrid.nearest_cell_on_island`); die Formation wird dorthin verschoben. Vorher lief für
+>   jede Einheit ein Teilweg-A*, der die ganze Heimatinsel absuchte. Ist die Brücke geschlagen,
+>   geht der nächste Befehl bis ans Ziel.
+> - **Wegsuche zu einer anderen Insel** (ohne Teilweg) gilt sofort als „unerreichbar“, ohne A*
+>   (`Unit._plan_path_to`, `Unit._submit_path_request`; Inselvergleich wie `find_path` mit
+>   eingerastetem Start und Ziel; bis zu 1 s alte Inselbeschriftung möglich).
+> - Die **Kampf-Abklingzeiten** (unerreichbare Ziele `UNREACHABLE_TARGET_MS`, gescheiterte
+>   Kampfwege `COMBAT_PATH_FAIL_COOLDOWN_MS`) zählen **Spielzeit** (`UnitManager.game_ms`),
+>   nicht mehr die Wanduhr — sonst liefen sie bei niedriger Bildrate nach weniger Ticks ab, was
+>   mehr Suchen je Tick und noch niedrigere Bildraten erzeugte.
 
 ## 5. Gebäude & Wirtschaft
 
@@ -385,7 +400,10 @@
     dann sichtbar. Reparatur hat Vorrang — Schaden bricht einen laufenden Ausbau ab und
     gibt sein Holz zurück, ebenso ein Ausbau, der **2 min** keinen Fortschritt macht
     (etwa weil die Bauarbeiter getötet wurden). Das Ausbauholz zählt zur
-    **Abriss-Erstattung**.
+    **Abriss-Erstattung**. Hat die Arbeit das gelieferte Holz eingeholt, wählen die
+    Arbeiter ihre nächste Aufgabe erst nach `Brave.TASK_RETRY` (0,6 s) neu
+    (`Brave._tick_upgrade`, 2026-12-07) — vorher suchten sie ohne erreichbaren Baum jeden Tick
+    zweimal `TreeManager.best_tree`.
   - **Bemannung (Phase 7i):** Eine Hütte produziert nur **mit Besatzung** (Braves, im
     Gebäude versteckt, zählen weiter zur Bevölkerung, **kein Mana**). Leere Hütte = keine
     Produktion; die Rate ist **linear in der Besatzung** (30 s je Brave und Arbeiter, also
@@ -658,6 +676,9 @@
   Ein begonnenes Wind-up brechen sonst nur Tod und Tornado ab (`Shaman.cast_locked`); **Ausnahme
   seit 2026-12-07:** der **Zauberbann** eines bemannten gegnerischen Wachturms (§5) bricht es
   ebenfalls ab, ohne Ladungsverlust.
+- **Kommt sie nicht in Reichweite** (Ziel jenseits des Wassers, kein Weg), bricht sie den
+  Zauber ab, sobald sie `Shaman.CAST_STALL_SECONDS` (3 s) lang nicht um `CAST_PROGRESS_STEP`
+  (0,5 m) näher kommt — Ladung bleibt (2026-12-07). Vorher stand sie für immer im Zustand CAST.
 - **Der Effekt kann später eintreten als das Wind-up** (`Spell.effect_delay`): Feuerball,
   Blitz, Schwarm, Hypnose, Tornado, Landbrücke und Ebene wirken **sofort**; Feuerregen und
   Absinken **0,5 s später** (also insgesamt wie vor der Verkürzung); Vulkan, Erdbeben und
@@ -957,6 +978,11 @@ Im Spiel zeigt der Tooltip der Stammesbalken in der Seitenleiste die Persönlich
   Brave 1, Soldat 2, Prediger 3,5, Schamanin 10, Hütte 4 (+1 je Stufe), Lager/Tempel/Werkstatt 6. Feuerregen braucht
   so rund 7 Soldaten statt 5 Braves, Vulkan ein halbes Dorf statt 2 Hütten, Golembeschwörung ~3 Gebäude statt einer
   Hütte. Ausnahmen: Landbrücke/Absinken zum Wegebahnen. Zähler: `AIController.dbg_spell_skips`.
+- **Kommt die Schamanin hin? (2026-12-07)** Vor jedem Zauber prüft `AIController._shaman_reaches`, ob das Ziel
+  auf ihrer Insel liegt oder vom nächsten Uferpunkt ihrer Insel (`NavGrid.nearest_cell_on_island`) in
+  Zauberreichweite ist; sonst unterbleibt der Zauber (Zähler `AIController.dbg_reach_skips`). In einer Inselpartie
+  stand sie vorher mit Feuerbällen auf die Nachbarinsel dauerhaft im Zustand CAST und schlug darum keine
+  Landbrücken mehr (`_tick_unblock_path` wartet auf eine freie Schamanin) — die Armeen stauten sich am Ufer.
 
 **Zielstamm (Nutzervorgabe 2026-12-05, `_update_target_tribe`):** vorher griff jede KI das feindliche Gebäude an, das
 ihrem Anker am nächsten lag — bei vier Basen im Kreis fielen die beiden Nachbarn des Spielers erst über den Stamm

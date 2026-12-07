@@ -20,6 +20,14 @@ class_name PathWorker extends RefCounted
 ## Mirrors NavGrid.MAX_SNAP_RADIUS — snapping runs in the worker on its clone.
 const MAX_SNAP_RADIUS: int = 32
 
+## Diagnostics (benchmark_islands siege mode, 2026-12-07): requests solved, worker
+## time spent on them, and partial paths whose target was NOT reached (an attack-move
+## toward another island — A* explores the whole home island for each). Written by
+## the worker thread only; pure counters, no behaviour.
+static var dbg_solved: int = 0
+static var dbg_solve_us: int = 0
+static var dbg_partial_misses: int = 0
+
 const KIND_DELTA: int = 0
 const KIND_REQUEST: int = 1
 ## Lava hazard weights (NavGrid.replace_hazard_cells): cells + weight scales.
@@ -101,6 +109,14 @@ func submit_request(instance_id: int, request_id: int, from_cell: Vector2i,
 	_sem.post()
 
 
+## Requests and deltas still waiting for the worker (diagnostics).
+func pending() -> int:
+	_mutex.lock()
+	var n: int = _queue.size()
+	_mutex.unlock()
+	return n
+
+
 ## Returns and clears all completed results (called once per tick by the
 ## UnitManager). Each entry: [instance_id, request_id, cells].
 func drain_results() -> Array:
@@ -161,7 +177,12 @@ func _solve_request(instance_id: int, request_id: int, from_cell: Vector2i,
 	var from: Vector2i = _snap(from_cell)
 	var to: Vector2i = _snap(target_cell)
 	if from.x >= 0 and to.x >= 0:
+		var t0: int = Time.get_ticks_usec()
 		var id_path: Array[Vector2i] = _grid.get_id_path(from, to, allow_partial)
+		dbg_solve_us += Time.get_ticks_usec() - t0
+		dbg_solved += 1
+		if allow_partial and not id_path.is_empty() and id_path[id_path.size() - 1] != to:
+			dbg_partial_misses += 1
 		for c in id_path:
 			cells.append(Vector2(c))
 	_results_mutex.lock()

@@ -121,3 +121,65 @@ func test_islands_split_and_merge() -> void:
 	nav.update_region(rect)
 	nav._islands_computed_ms = -100000
 	check(nav.same_island(west, east), "landbridge merges the islands")
+
+
+## nearest_cell_on_island (perf 2026-12-07) finds the same cell as a scan over every
+## cell of that island: where an attack-move toward the other side ends.
+func test_nearest_cell_on_island_matches_scan() -> void:
+	var td: TerrainData = _valley_terrain()
+	var nav: NavGrid = NavGrid.new(td)
+	var west: int = nav.island_at(Vector2i(20, 40))
+	var east: int = nav.island_at(Vector2i(100, 40))
+	check(west >= 0 and east >= 0 and west != east, "two islands")
+	var ok: bool = true
+	for target in [Vector2i(100, 40), Vector2i(64, 10), Vector2i(90, 120), Vector2i(70, 70)]:
+		var got: Vector2i = nav.nearest_cell_on_island(west, target)
+		var best: int = 1 << 30
+		for z in range(td.size):
+			for x in range(td.size):
+				if nav.island_at(Vector2i(x, z)) == west:
+					best = mini(best, (x - target.x) * (x - target.x) + (z - target.y) * (z - target.y))
+		var d: int = (got.x - target.x) * (got.x - target.x) + (got.y - target.y) * (got.y - target.y)
+		ok = ok and nav.island_at(got) == west and d == best
+	check(ok, "the run walk finds a nearest cell of the island")
+	check(nav.nearest_cell_on_island(-1, Vector2i(10, 10)).x < 0, "no island -> no cell")
+
+
+## An attack-move across the water (perf 2026-12-07): every foot unit is sent to the
+## shore of its OWN island nearest the target, a reachable goal — not to the far side,
+## which only a partial A* over the whole island could answer. A plain move keeps its
+## old goal.
+func test_attack_move_across_water_ends_at_own_shore() -> void:
+	var td: TerrainData = _valley_terrain()
+	var nav: NavGrid = NavGrid.new(td)
+	var tribe: Tribe = Tribe.new(0)
+	var um: UnitManager = UnitManager.new()
+	um.setup(td, nav, [tribe] as Array[Tribe])
+	var bm: BuildingManager = BuildingManager.new()
+	bm.setup(td, nav, um)
+	var tm: TreeManager = TreeManager.new()
+	tm.setup(td, nav)
+	var tc: TribeCommands = TribeCommands.new()
+	tc.setup(nav, bm, um, tm)
+	var squad: Array[Unit] = []
+	for i in range(8):
+		squad.append(um.spawn_unit(preload("res://scenes/units/warrior.tscn"), 0,
+			Vector3(20.5 + float(i % 4), 5.0, 40.5 + float(i / 4))))
+	var target: Vector3 = Vector3(100.5, 5.0, 40.5)
+	check(not nav.same_island(squad[0].position, target), "the target lies across the water")
+	tc.order_move(squad, target, false, true)
+	var ok: bool = true
+	var near_shore: bool = true
+	for u in squad:
+		var goal: Vector3 = u.waypoint_queue[0] if not u.waypoint_queue.is_empty() else Vector3.INF
+		ok = ok and goal != Vector3.INF and nav.same_island(goal, u.position)
+		near_shore = near_shore and goal.x > 45.0
+	check(ok, "every attack-move goal lies on the units' own island")
+	check(near_shore, "the goals sit at the shore facing the target")
+	tc.order_move(squad, target, false, false)
+	check(not nav.same_island(squad[0].waypoint_queue[0], squad[0].position),
+		"a plain move keeps the far goal (it was never a partial path)")
+	tc.free()
+	tm.free()
+	bm.free()
+	um.free()

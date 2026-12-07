@@ -1538,6 +1538,12 @@ func _submit_path_request(worker: PathWorker) -> void:
 	if _pending_target == Vector3.INF or state != State.MOVE or nav_grid == null:
 		return
 	_path_request_id += 1
+	if not move_aggressive and not nav_grid.same_island(position, _pending_target):
+		# Another island: answer "unreachable" now instead of letting the worker
+		# explore the whole home island for it (perf 2026-12-07).
+		dbg_island_skips += 1
+		_apply_worker_path(_path_request_id, PackedVector2Array())
+		return
 	var from_cell: Vector2i = nav_grid.world_to_cell(position)
 	var target_cell: Vector2i = nav_grid.world_to_cell(_pending_target)
 	# Attack-move waves accept a PARTIAL path (closest reachable point toward
@@ -1582,6 +1588,8 @@ func _apply_worker_path(request_id: int, cells: PackedVector2Array) -> void:
 static var dbg_plan_calls: int = 0
 static var dbg_plan_fails: int = 0
 static var dbg_plan_us: int = 0
+## Plans answered "unreachable" by the island labels without an A* (2026-12-07).
+static var dbg_island_skips: int = 0
 
 
 ## Computes and stores a path without touching the state (Brave sub-states
@@ -1591,6 +1599,13 @@ static var dbg_plan_us: int = 0
 func _plan_path_to(target: Vector3, allow_partial: bool = false) -> bool:
 	var path: PackedVector3Array
 	var t0: int = Time.get_ticks_usec()
+	if nav_grid != null and not allow_partial and not nav_grid.same_island(position, target):
+		# Another island (perf 2026-12-07): the A* would fail — after exploring
+		# the whole home island. same_island snaps both ends like find_path does.
+		dbg_plan_calls += 1
+		dbg_plan_fails += 1
+		dbg_island_skips += 1
+		return false
 	if nav_grid != null:
 		path = nav_grid.find_path(position, target, allow_partial)
 	else:
@@ -4362,7 +4377,7 @@ func _scan_for_enemy(radius: float, _max_examined: int = 0) -> Unit:
 	var st_thrown: int = State.THROWN
 	var self_idx: int = _idx
 	var best: Unit = null
-	var now: int = Time.get_ticks_msec()
+	var now: int = UnitManager.game_ms
 	var check_unreach: bool = not _unreach_targets.is_empty()
 	if _is_ranged():
 		# Pure nearest-by-distance over the arrays; the object is only fetched
@@ -4604,7 +4619,7 @@ func _melee_reachable(target: Unit) -> bool:
 ## _tick_attack disengages) — bounded, so a mass of blocked chasers does not
 ## re-run the expensive failing A* every scan (Bergpass fix, phase 8.2).
 func _mark_target_unreachable(target: Unit) -> void:
-	var now: int = Time.get_ticks_msec()
+	var now: int = UnitManager.game_ms
 	if _unreach_targets.size() >= UNREACHABLE_CACHE_MAX:
 		# Evict expired entries; if none expired, drop the soonest-expiring
 		# one. NEVER clear wholesale: with more unreachable enemies in aggro
@@ -4717,7 +4732,7 @@ func _approach(dest: Vector3, delta: float) -> bool:
 			# Failed-plan cooldown: a failing A* floods the whole reachable
 			# region (worst case). One recent failure = report "unreachable"
 			# cheaply instead of flooding again for every scanned enemy.
-			var now: int = Time.get_ticks_msec()
+			var now: int = UnitManager.game_ms
 			if now < _combat_path_fail_until_ms:
 				return false
 			_combat_goal = dest

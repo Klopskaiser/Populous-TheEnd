@@ -16,6 +16,10 @@ const SHAMAN_MELEE_STRENGTH: float = Balance.SHAMAN_MELEE_STRENGTH
 ## innerhalb, damit ein Schritt Ungenauigkeit den Cast nicht wieder verhindert.
 const APPROACH_RANGE_FRACTION: float = 0.85
 const CAST_TIME: float = Balance.SHAMAN_CAST_TIME
+## Walk-into-range watchdog: she must get CAST_PROGRESS_STEP metres closer within
+## CAST_STALL_SECONDS, else the cast is called off (2026-12-07, see _cast_stall).
+const CAST_STALL_SECONDS: float = 3.0
+const CAST_PROGRESS_STEP: float = 0.5
 ## Killing an enemy shaman grants the killer's tribe bonus mana worth this
 ## share of its total charge capacity, paid straight into spell charges.
 const KILL_BONUS_SHARE: float = Balance.SHAMAN_KILL_MANA_MINUTE_SHARE
@@ -33,6 +37,12 @@ var _cast_timer: float = 0.0
 var _voice_played: bool = false
 ## True while standing in range playing the cast wind-up (vs. walking there).
 var _casting: bool = false
+## Walk-into-range watchdog (2026-12-07): the closest she got to the target so far and
+## how long she has not got closer. A target across the water (another island, the
+## shore in between) left her walking in place in State.CAST for ever — and the AI
+## builds no landbridge while its shaman casts (AIController._tick_attack).
+var _cast_best_dist: float = INF
+var _cast_stall: float = 0.0
 
 
 func _init() -> void:
@@ -125,6 +135,8 @@ func order_cast(spell: Spell, target: Vector3, ctx: SpellContext,
 	pending_ctx = ctx
 	_cast_timer = CAST_TIME
 	_casting = false
+	_cast_best_dist = INF
+	_cast_stall = 0.0
 	_set_state(State.CAST)
 	return true
 
@@ -194,15 +206,27 @@ func _tick_cast(delta: float) -> void:
 		_set_state(State.IDLE)
 		_emit_spell_warded(spell_id, ward)
 		return
-	if _flat_dist(position, pending_target) > pending_spell.cast_range:
+	var dist: float = _flat_dist(position, pending_target)
+	if dist > pending_spell.cast_range:
 		_casting = false
 		_cast_timer = CAST_TIME
+		# Out of reach on foot: no closer for CAST_STALL_SECONDS (no path, or the
+		# shore in the way) calls the cast off — the charge is kept, like any failed cast.
+		if dist < _cast_best_dist - CAST_PROGRESS_STEP:
+			_cast_best_dist = dist
+			_cast_stall = 0.0
+		else:
+			_cast_stall += delta
 		# NICHT auf das Ziel selbst zulaufen: steht es auf unbegehbarem Grund —
 		# im Grundriss eines Gebaeudes oder auf einem Vulkanberg — scheitert der
 		# A* und sie blieb fuer immer stehen, obwohl der Zauber es erreicht
 		# (Nutzerreport). Sie laeuft bis knapp INNERHALB der Reichweite.
 		_approach(stand_off_point(position, pending_target,
 			pending_spell.cast_range * APPROACH_RANGE_FRACTION), delta)
+		if _cast_stall >= CAST_STALL_SECONDS:
+			_cancel_cast()
+			_clear_path()
+			_set_state(State.IDLE)
 		return
 	if _has_path():
 		_clear_path()
