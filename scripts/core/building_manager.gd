@@ -40,9 +40,14 @@ func tick(delta: float) -> void:
 	# Iterate a snapshot: a building demolished by raiders (phase 7g) destroys
 	# itself mid-tick and erases from `buildings`, which would otherwise skip an
 	# element.
+	var tribes: Array[Tribe] = unit_manager.tribes if unit_manager != null else []
+	for t in tribes:
+		t.begin_housing_cache()
 	for building in buildings.duplicate():
 		if is_instance_valid(building):
 			building.tick(delta)
+	for t in tribes:
+		t.end_housing_cache()
 	_recruit_timer -= delta
 	if _recruit_timer <= 0.0:
 		_recruit_timer += RECRUIT_INTERVAL
@@ -93,10 +98,83 @@ func register(building: Building, tribe: Tribe) -> void:
 	if building in buildings:
 		return
 	buildings.append(building)
+	_buildings_version += 1
 	if building is Watchtower:
 		watchtowers.append(building as Watchtower)
 	tribe.add_building(building)
 	building.destroyed.connect(_on_building_destroyed)
+
+
+# --- Spatial index (perf 2026-12-07) -----------------------------------------------
+
+## Bucket edge (m) of the coarse building grid. Buildings never move, so the index
+## is rebuilt only when the list changes (register / destroy — checked through the
+## list size as well, so a test editing `buildings` directly cannot leave it stale).
+const INDEX_BUCKET: float = 16.0
+var _index_buckets: Array = []   # per bucket: PackedInt32Array of indices into `buildings`
+var _index_w: int = 0
+var _index_count: int = -1
+var _index_version: int = -1
+var _buildings_version: int = 0
+var _index_max_half: float = 0.0   # largest footprint half-diagonal (m) in the index
+
+
+## Indices into `buildings` (ascending — the same order a full scan visits them)
+## of every building whose footprint CENTRE may lie within `radius` of `pos`; the
+## caller still measures the exact distance. Before, each idle combatant walked
+## the whole list four times a second (Unit._scan_for_enemy_building).
+func building_indices_near(pos: Vector3, radius: float) -> PackedInt32Array:
+	_ensure_index()
+	var out: PackedInt32Array = PackedInt32Array()
+	if _index_w <= 0:
+		return out
+	var inv: float = 1.0 / INDEX_BUCKET
+	var top: int = _index_w - 1
+	var x0: int = clampi(int((pos.x - radius) * inv), 0, top)
+	var x1: int = clampi(int((pos.x + radius) * inv), 0, top)
+	var z0: int = clampi(int((pos.z - radius) * inv), 0, top)
+	var z1: int = clampi(int((pos.z + radius) * inv), 0, top)
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			out.append_array(_index_buckets[z * _index_w + x])
+	out.sort()
+	return out
+
+
+func _ensure_index() -> void:
+	if _index_version == _buildings_version and _index_count == buildings.size():
+		return
+	_index_version = _buildings_version
+	_index_count = buildings.size()
+	var size: int = terrain_data.size if terrain_data != null else 512
+	_index_w = maxi(1, ceili(float(size) * TerrainData.CELL_SIZE / INDEX_BUCKET))
+	_index_buckets.resize(_index_w * _index_w)
+	for i in range(_index_buckets.size()):
+		_index_buckets[i] = PackedInt32Array()
+	var cs: float = TerrainData.CELL_SIZE
+	var top: int = _index_w - 1
+	_index_max_half = 0.0
+	for i in range(buildings.size()):
+		var b: Building = buildings[i]
+		if not is_instance_valid(b):
+			continue
+		var cx: float = (float(b.cell.x) + float(b.footprint.x) * 0.5) * cs
+		var cz: float = (float(b.cell.y) + float(b.footprint.y) * 0.5) * cs
+		var k: int = clampi(int(cz / INDEX_BUCKET), 0, top) * _index_w \
+			+ clampi(int(cx / INDEX_BUCKET), 0, top)
+		var bucket: PackedInt32Array = _index_buckets[k]
+		bucket.append(i)
+		_index_buckets[k] = bucket
+		_index_max_half = maxf(_index_max_half,
+			Vector2(b.footprint).length() * 0.5 * cs)
+
+
+## Indices (as building_indices_near) of every building whose FOOTPRINT may come
+## within `reach` of `pos` — the centre query widened by the largest footprint
+## half-diagonal, so a big building whose edge is in reach is never missed.
+func building_indices_touching(pos: Vector3, reach: float) -> PackedInt32Array:
+	_ensure_index()
+	return building_indices_near(pos, reach + _index_max_half)
 
 
 func get_buildings_of_tribe(tribe_id: int) -> Array[Building]:
@@ -109,6 +187,7 @@ func get_buildings_of_tribe(tribe_id: int) -> Array[Building]:
 
 func _on_building_destroyed(building: Building) -> void:
 	buildings.erase(building)
+	_buildings_version += 1
 	if building is Watchtower:
 		watchtowers.erase(building)
 

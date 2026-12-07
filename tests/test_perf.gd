@@ -17,6 +17,7 @@ const COMBAT_BUDGET_US: int = 120000
 
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
+const TEMPLE_SCENE: PackedScene = preload("res://scenes/buildings/temple.tscn")
 
 
 func _make_world(td: TerrainData) -> Dictionary:
@@ -221,4 +222,40 @@ func test_seenland_churn_budget_and_command_response() -> void:
 	for ai in ais:
 		ai.free()
 	tc.free()
+	_free_world(w)
+
+
+## The building grid (BuildingManager.building_indices_touching, perf 2026-12-07) never
+## misses a building whose footprint is in reach, returns indices in list order, and
+## follows new buildings — unit and golem scans rely on all three.
+func test_building_index_matches_full_scan() -> void:
+	var td: TerrainData = TerrainData.new()
+	for i in range(td.heights.size()):
+		td.heights[i] = 5.0
+	var w: Dictionary = _make_world(td)
+	var bm: BuildingManager = w.bm
+	for k in range(12):
+		bm.place(HUT_SCENE, w.tribes[k % 2], Vector2i(30 + 9 * (k % 4), 30 + 9 * (k / 4)), 0, true)
+	bm.place(TEMPLE_SCENE, w.tribes[1], Vector2i(80, 40), 0, true)
+	var cs: float = TerrainData.CELL_SIZE
+	var ok: bool = true
+	var ordered: bool = true
+	for round in range(2):
+		for qx in range(20, 110, 7):
+			for qz in range(20, 70, 7):
+				var pos: Vector3 = Vector3(float(qx) * cs, 0.0, float(qz) * cs)
+				for reach in [0.5, 4.0, 11.0, 23.0]:
+					var got: PackedInt32Array = bm.building_indices_touching(pos, reach)
+					for i in range(1, got.size()):
+						ordered = ordered and got[i - 1] < got[i]
+					for i in range(bm.buildings.size()):
+						var b: Building = bm.buildings[i]
+						if b.footprint_distance_to(Vector2(pos.x, pos.z)) <= reach and not got.has(i):
+							ok = false
+		# The index follows a building added after the first queries.
+		if round == 0:
+			bm.place(TEMPLE_SCENE, w.tribes[0], Vector2i(60, 60), 0, true)
+	check(bm.buildings.size() == 14, "all test buildings placed (got %d)" % bm.buildings.size())
+	check(ok, "every building whose footprint is in reach comes back from the grid")
+	check(ordered, "grid indices come in list order (same order as a full scan)")
 	_free_world(w)

@@ -608,6 +608,8 @@ func _clear_soa_hold() -> void:
 		var celapsed: float = _soa_goal[i].x - _soa_hold[i]
 		_target_search_timer -= celapsed
 		_on_hold_elapsed(celapsed)
+	elif mode == UnitManager.HOLD_IDLE:
+		_settle_idle_hold(_soa_goal[i].x - _soa_hold[i])
 	_soa_hold[i] = -1.0
 	if _soa_scan[i] >= 0.0:
 		_target_search_timer = _soa_scan[i]
@@ -1109,11 +1111,19 @@ func tick(delta: float) -> void:
 		_tick_state(delta)
 		_apply_animation(false)
 		return
-	_tick_knockback(delta)
-	_tick_buffs(delta)   # early-outs when this unit carries nothing
+	# Perf (2026-12-07): the early-out conditions of these helpers are checked
+	# HERE — an idle crowd of 1500 paid five method calls per unit and tick for
+	# nothing (~2.5 us each unit). Behaviour is unchanged: each helper does no
+	# work when its guard is false.
+	if knockback_accum > 0.0 or _knockback_remaining != Vector3.ZERO:
+		_tick_knockback(delta)
+	if _buff_timed != 0 or _sermon_preacher != null:
+		_tick_buffs(delta)
 	_tick_regen(delta)
-	_tick_burning(delta)
-	_tick_hypnosis(delta)   # early-outs when not hypnotized (10k)
+	if _burn_time > 0.0:
+		_tick_burning(delta)
+	if _hypnosis_time > 0.0:
+		_tick_hypnosis(delta)   # (10k)
 	if not order_queue.is_empty() and state == State.IDLE and not _busy_with_task() \
 			and can_take_orders():
 		_run_next_queued_order()
@@ -1373,6 +1383,7 @@ func queue_order(order: Callable) -> void:
 	if not order_queue.is_empty() or state == State.MOVE or route_end_action.is_valid() \
 			or _busy_with_task():
 		order_queue.append(order)
+		_wake_idle_hold()
 		return
 	_run_queued(order)
 
@@ -1458,6 +1469,7 @@ func order_move(target: Vector3, queue_up: bool = false, aggressive: bool = fals
 		# Shift behind queued orders or a running work task: this waypoint waits
 		# its turn instead of breaking the work off (2026-11-26).
 		order_queue.append(order_move.bind(target, false, aggressive))
+		_wake_idle_hold()
 		return
 	if not _leave_building_for_order() or not can_take_orders():
 		return
@@ -1639,6 +1651,7 @@ func get_remaining_path() -> PackedVector3Array:
 func take_damage(amount: int, attacker = null) -> void:
 	if state == State.DEAD:
 		return
+	_wake_idle_hold()   # settle the held regen clock before resetting it
 	var health_before: int = health
 	health -= amount
 	_no_combat_timer = 0.0
@@ -3118,6 +3131,7 @@ func hypnotize(new_tribe: Tribe, duration: float) -> bool:
 	convert_to_tribe(new_tribe)          # clears _hypnosis_* — set them after
 	_hypnosis_origin = origin
 	_hypnosis_time = maxf(duration, 0.0)
+	_wake_idle_hold()   # the countdown runs in the object tick
 	return true
 
 
@@ -3516,8 +3530,63 @@ func _tick_crew(delta: float) -> void:
 ## thousands idle. The 7b idle features (idle_seconds for regrouping, the
 ## brave's small guard scan) run in the UnitManager's sliced regroup pass.
 func _tick_idle(delta: float) -> void:
+	if _is_combatant() and _engage_on_sight(delta):
+		return
+	_enter_soa_idle_hold()
+
+
+# --- Idle hold (perf 2026-12-07) ---------------------------------------------------
+
+## Longest stretch an idle unit spends without an object tick (seconds). Its scan
+## cadence (TARGET_SEARCH_INTERVAL) is shorter for combatants and wins there.
+const IDLE_HOLD_SPAN: float = 0.5
+
+
+## Opt-in per class: only units whose IDLE object tick does nothing but the enemy
+## scan and the per-tick helpers (whose guards the entry checks) may be held.
+## Golems, vehicles, preacher and shaman have their own idle work.
+func _idle_hold_ok() -> bool:
+	return false
+
+
+## Parks an idle unit in the kernel (UnitManager.HOLD_IDLE) — an idle crowd of
+## 1500 cost ~10 ms per tick in object ticks that did nothing (Inselreich late
+## game). Refused while anything still needs the per-tick object code.
+func _enter_soa_idle_hold() -> void:
+	var i: int = _idx
+	if i < 0 or state != State.IDLE or not _idle_hold_ok():
+		return
+	if _burn_time > 0.0 or _knockback_remaining != Vector3.ZERO \
+			or _has_pending_buff_work() or _hypnosis_time > 0.0 \
+			or health < max_health or not order_queue.is_empty() \
+			or route_end_action.is_valid() or _busy_with_task():
+		return
+	var span: float = IDLE_HOLD_SPAN
 	if _is_combatant():
-		_engage_on_sight(delta)
+		span = minf(span, _target_search_timer)
+	if span <= 0.0:
+		return
+	_soa_hold[i] = span
+	_soa_mode[i] = UnitManager.HOLD_IDLE
+	_soa_scan[i] = -1.0
+	_soa_goal[i] = Vector3(span, 0.0, 0.0)
+	_soa_kb[i] = knockback_accum
+
+
+## Held time of an idle hold, handed back to the object timers it skipped.
+func _settle_idle_hold(elapsed: float) -> void:
+	_target_search_timer -= elapsed
+	_no_combat_timer += elapsed
+
+
+## Event that gives an idle-held unit object work while it stays IDLE (damage,
+## a timed buff, hypnosis, a queued order): back to the object tick now. Other
+## holds are left alone — they have their own drop rules.
+func _wake_idle_hold() -> void:
+	var i: int = _idx
+	if i >= 0 and _soa_hold.size() > i and _soa_hold[i] >= 0.0 \
+			and _soa_mode[i] == UnitManager.HOLD_IDLE:
+		_clear_soa_hold()
 
 
 ## Throttled enemy scan + engage; used from IDLE and while marching (MOVE,
@@ -3861,6 +3930,11 @@ func _try_engage_building() -> bool:
 
 ## Nearest living enemy building within `radius` (null without a manager /
 ## in bare tests). Iteration is capped like the unit scan (hot-path rule).
+## Perf (2026-12-07, Inselreich late game): every idle combatant runs this four
+## times a second over ALL buildings of the map. The distance is therefore tested
+## FIRST, on the flat footprint centre (no height lookup) — the raider/island
+## checks below cost about a microsecond per building and used to run for every
+## building on the map, 135 us per scan at 130 buildings.
 func _scan_for_enemy_building(radius: float):
 	if building_manager == null:
 		return null
@@ -3868,8 +3942,17 @@ func _scan_for_enemy_building(radius: float):
 	var best_d: float = radius
 	var checked: int = 0
 	var ranged: bool = _is_ranged()
-	for b in building_manager.buildings:
+	var cs: float = TerrainData.CELL_SIZE
+	var px: float = position.x
+	var pz: float = position.z
+	var all: Array[Building] = building_manager.buildings
+	for bi in building_manager.building_indices_near(position, radius):
+		var b = all[bi]   # untyped: freed-safe until is_instance_valid below
 		if not is_instance_valid(b) or b.tribe_id == tribe_id or b.health <= 0:
+			continue
+		var bdx: float = (float(b.cell.x) + float(b.footprint.x) * 0.5) * cs - px
+		var bdz: float = (float(b.cell.y) + float(b.footprint.y) * 0.5) * cs - pz
+		if bdx * bdx + bdz * bdz > best_d * best_d:
 			continue
 		if not b.is_attackable():
 			continue   # e.g. the reincarnation site — only spells/catapults harm it
@@ -3885,7 +3968,7 @@ func _scan_for_enemy_building(radius: float):
 		checked += 1
 		if checked > SCAN_MAX_CANDIDATES:
 			break
-		var d: float = _flat_dist(b.center_world(), position)
+		var d: float = sqrt(bdx * bdx + bdz * bdz)   # = _flat_dist(b.center_world(), position)
 		if d <= best_d:
 			best_d = d
 			best = b

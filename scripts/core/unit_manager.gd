@@ -175,6 +175,11 @@ const HOLD_CAST: int = 9     # preacher standing and channeling (span in goal.x)
 ## in soa_goal). Deliberately numbered outside the timed band (CORPSE..CAST):
 ## it carries no countdown, just like the other walking modes.
 const HOLD_WAIT_WALK: int = 10
+## IDLE unit with nothing to do (perf 2026-12-07): no object tick until its next
+## enemy scan (combatants) or Unit.IDLE_HOLD_SPAN, whichever comes first. Timed
+## like the CORPSE..CAST band (entry span parked in goal.x); any state change
+## drops it, events that give it work while IDLE wake it (Unit._wake_idle_hold).
+const HOLD_IDLE: int = 11
 ## How close to its ring point a walking waiter must get before the kernel
 ## hands it back (the object then re-picks its centre and takes the standing
 ## HOLD_WAIT). Well inside the object's own settle band (wait radius + 0.6).
@@ -342,6 +347,7 @@ func _run_combat_kernels(delta: float) -> void:
 	var st_sit: int = Unit.State.SIT
 	var st_panic: int = Unit.State.PANIC
 	var st_cast: int = Unit.State.CAST
+	var st_idle: int = Unit.State.IDLE
 	var melee_r2: float = Balance.MELEE_RANGE * Balance.MELEE_RANGE
 	var fire_r2: float = Balance.FIREWARRIOR_FIRE_RANGE * Balance.FIREWARRIOR_FIRE_RANGE
 	var direct_r2: float = Unit.COMBAT_DIRECT_RANGE * Unit.COMBAT_DIRECT_RANGE
@@ -392,6 +398,8 @@ func _run_combat_kernels(delta: float) -> void:
 				drop = st_i != st_panic
 			HOLD_CAST:
 				drop = st_i != st_cast
+			HOLD_IDLE:
+				drop = st_i != st_idle
 			_:
 				drop = st_i != st_attack
 		# The held-value timer: attack cooldown in the stand modes; remaining
@@ -399,7 +407,8 @@ func _run_combat_kernels(delta: float) -> void:
 		# min(scan, chant) for a channeling preacher. The path/wait modes use
 		# it as a plain marker (approach and second row never tick the attack
 		# cooldown — same as the object code).
-		if mode <= HOLD_FIRE or (mode >= HOLD_CORPSE and mode <= HOLD_CAST):
+		if mode <= HOLD_FIRE or (mode >= HOLD_CORPSE and mode <= HOLD_CAST) \
+				or mode == HOLD_IDLE:
 			cd -= delta
 			if cd <= 0.0:
 				drop = true
@@ -653,12 +662,15 @@ func _run_combat_kernels(delta: float) -> void:
 				var celapsed: float = goal_arr[i].x - cd - delta
 				u._target_search_timer -= celapsed
 				u._on_hold_elapsed(celapsed)
+			elif mode == HOLD_IDLE:
+				u._settle_idle_hold(goal_arr[i].x - cd - delta)
 			if scan[i] >= 0.0:
 				u._target_search_timer = scan[i] + delta
 				scan[i] = -1.0
 			u.knockback_accum = kb[i]
 			obj.append(u)
-		elif mode <= HOLD_FIRE or (mode >= HOLD_CORPSE and mode <= HOLD_CAST):
+		elif mode <= HOLD_FIRE or (mode >= HOLD_CORPSE and mode <= HOLD_CAST) \
+				or mode == HOLD_IDLE:
 			hold[i] = cd
 
 

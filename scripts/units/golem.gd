@@ -3080,6 +3080,9 @@ func _attack_or_switch(building = null) -> void:
 		if stance_settled():
 			_begin_stance(STANCE_STAND)
 			return
+	# Nothing she weighs changes until the wind-up: each attack (and kick leg) is
+	# measured once per decision, not again for the stomp plan and the stance check.
+	_worth_memo = {}
 	var kind: StringName = _choose_attack()
 	if stance_for(kind) != stance:
 		# Not right after the last change (she would rock up and down) — unless
@@ -3087,8 +3090,10 @@ func _attack_or_switch(building = null) -> void:
 		var stay: StringName = _attack_in_stance()
 		if (stance_settled() or attack_worth(stay) <= 0.0) \
 				and _begin_stance(stance_for(kind)):
+			_worth_memo = null
 			return
 		kind = stay   # too early to change again: make do
+	_worth_memo = null
 	_wind_up(kind, building)
 
 
@@ -3150,7 +3155,23 @@ func kick_leg_offset() -> float:
 		KICK_HALF_WIDTH * reach_factor())
 
 
+## Worth per attack (and kick leg) during one decision in _attack_or_switch, else null
+## (perf 2026-12-07: a decision measured up to nine crowds of a thousand-strong melee).
+var _worth_memo = null
+
+
 func _worth_now(kind: StringName) -> float:
+	if _worth_memo == null:
+		return _measure_worth(kind)
+	var key: String = String(kind)
+	if kind == ATTACK_KICK:
+		key += "+" if kick_side > 0.0 else "-"
+	if not _worth_memo.has(key):
+		_worth_memo[key] = _measure_worth(kind)
+	return float(_worth_memo[key])
+
+
+func _measure_worth(kind: StringName) -> float:
 	var struck: Dictionary = _struck_targets(kind)
 	var worth: float = 0.0
 	if kind == ATTACK_DRUM:
@@ -4885,13 +4906,52 @@ func _victims(kind: StringName) -> Array[Unit]:
 	var frame: Array[Vector3] = _heading_frame()
 	var forward: Vector3 = frame[0]
 	var right: Vector3 = frame[1]
+	# The zone's measures once per scan, not per candidate (perf 2026-12-07: a giant
+	# in a thousand-strong melee spent ~3 ms per scan on them). Point targets get the
+	# same arithmetic as _in_hit_zone; big bodies (target_radius > 0) still go through it.
+	var here: Vector3 = position
+	var lim2: float = 0.0   # stomp: radius²; slam/drum: area radius²
+	var front: float = 0.0   # kick: lane ahead; slam/drum: the hit point's distance ahead
+	var back: float = 0.0
+	var mid: float = 0.0
+	var half: float = 0.0
+	if kind == ATTACK_STOMP:
+		lim2 = stomp_radius() * stomp_radius()
+	elif kind == ATTACK_KICK:
+		var ext: Vector2 = _kick_extent()
+		front = ext.x
+		back = ext.y
+		mid = kick_side * kick_leg_offset()
+		half = KICK_HALF_WIDTH * reach_factor() + Balance.GOLEM_KICK_LANE_SLACK
+	else:
+		var scale: float = slam_scale() * _ground_factor(kind)
+		var limb: float = limb_factor()
+		front = SLAM_FORWARD * (limb if limb > 0.0 else scale)
+		var r: float = SLAM_RADIUS * scale
+		lim2 = r * r
 	for u in path_service.get_units_in_radius(position, _hit_zone_reach(kind) + _max_target_radius()):
 		if u == self or u.state == State.DEAD or u.tribe_id == tribe_id:
 			continue
+		var inside: bool
+		if u.target_radius() > 0.0:
+			inside = _in_hit_zone(kind, _zone_point_of(kind, u, forward, right), forward, right)
+		else:
+			var rel: Vector3 = u.position - here
+			if kind == ATTACK_STOMP:
+				inside = rel.x * rel.x + rel.z * rel.z <= lim2
+			else:
+				var along: float = rel.x * forward.x + rel.z * forward.z
+				var side: float = rel.x * right.x + rel.z * right.z
+				if kind == ATTACK_KICK:
+					inside = along >= -back and along <= front and absf(side - mid) <= half
+				else:
+					var a: float = along - front
+					inside = a * a + side * side <= lim2
+		if not inside:
+			continue
 		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
 			continue   # protected reserves, flyers, and devices (no HP) are out
-		if _in_hit_zone(kind, _zone_point_of(kind, u, forward, right), forward, right):
-			out.append(u)
+		out.append(u)
 	return out
 
 
@@ -5032,7 +5092,13 @@ func _buildings_in_area(kind: StringName) -> Array:
 	if building_manager == null:
 		return out
 	var forward: Vector3 = _heading_frame()[0]
-	for b in building_manager.buildings:
+	# Only buildings whose footprint can touch the zone (perf 2026-12-07: the attack
+	# choice ran this for every kind over the whole list — ~4 ms/frame for two golems
+	# on a 150-hut map). Indices come ascending, so the order is the full scan's.
+	var all: Array = building_manager.buildings
+	var reach: float = _hit_zone_reach(kind) + KICK_HALF_WIDTH * reach_factor()
+	for bi in building_manager.building_indices_touching(position, reach):
+		var b = all[bi]
 		if not is_instance_valid(b) or b.health <= 0:
 			continue
 		if b.tribe_id == tribe_id or not b.is_attackable():
@@ -5061,9 +5127,13 @@ func _vehicles_in_area(kind: StringName) -> Array:
 	var out: Array = []
 	if not is_giant() or path_service == null:
 		return out
+	if not tramples_structures():
+		return out   # crushes_vehicle refuses every one (checked once, not per unit of the crowd)
 	var frame: Array[Vector3] = _heading_frame()
 	for u in path_service.get_units_in_radius(position, _hit_zone_reach(kind)):
-		if u != self and crushes_vehicle(u) and _in_hit_zone(kind, u.position, frame[0], frame[1]):
+		if u == self or not (u is CrewedVehicle):
+			continue
+		if crushes_vehicle(u) and _in_hit_zone(kind, u.position, frame[0], frame[1]):
 			out.append(u)
 	return out
 

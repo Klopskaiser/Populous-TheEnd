@@ -14322,3 +14322,45 @@ Flaechenzaubern zaehlt nur der Mittelpunkt).
   laufender Einheiten misst der Harnisch nicht (Einheiten stehen).
 - **Offen / nicht abgedeckt:** stehende Einheiten (Idle, Arbeit, Kampf ohne Bewegung) weichen nicht von selbst aus;
   Riesen mit geradem Weg (`walks_straight`) nehmen weiter die Gerade. Nicht im laufenden Spiel angesehen.
+
+## 2026-12-07: Leistung Inselreich (große Spätpartie)
+
+Anlass: Nutzermeldung — Inselreich, 3 Stämme, zwei davon mit ~1000 Anhängern, 2 Golemins: selbst auf
+einem schnellen Rechner ~1 FPS bei ~1200 Draw Calls. Verdacht Lava-Wegfindung oder Summe der Features.
+
+- **Messwerkzeug:** neu `tests/benchmark_islands.gd` (ohne `--headless`; Argumente `frames`, `warmup`,
+  `huts`, `pop`, `golems`, `lava`): baut die Inselreich-Partie mit zwei KI-Stämmen auf 1000 Einheiten und
+  N Hütten aus, setzt zwei ausgewachsene Golemins dazu, treibt Physik und Manager selbst und schreibt die
+  Kosten je Einheitenart/Zustand, Gebäudeart und Manager-Teilschritt sowie Render-Kennzahlen.
+- **Befund:** die GPU ist es nicht (Render-GPU ~11 ms bei 1000–2000 Draw Calls auf der integrierten
+  AMD-GPU), es ist Skriptzeit. Die Lava-Vermeidung kostet messbar nichts (synchrone Wege 0,0 ms/Frame,
+  auch beim Angriffsmarsch von 400 Einheiten durch einen Vulkan, `lava=1`).
+- **Ursachen und Abhilfe:**
+  - `Hut._tick_growth`: je Hütte mehrere Umkreissuchen pro Tick → eine Suche, Kandidaten sortiert.
+  - `Tribe.housing_capacity()` summierte für jede Hütte alle Gebäude → einmal je Gebäudetick
+    (`begin_housing_cache`/`end_housing_cache` in `BuildingManager.tick`).
+  - Ruhende Kämpfer liefen jeden Tick ihren Objekt-Tick, und `_scan_for_enemy_building` ging die ganze
+    Gebäudeliste durch → Idle-Hold im Kernel (`UnitManager.HOLD_IDLE`, `Unit._enter_soa_idle_hold`,
+    nur Brave/Krieger/Feuerkrieger über `_idle_hold_ok`) und Gebäuderaster
+    `BuildingManager.building_indices_near` (16-m-Eimer, Neuaufbau nur bei geänderter Liste).
+  - `NavGrid`-Inselzählung (40–73 ms bei jeder Solidity-Änderung auf 432²) → Zeilenläufe mit
+    Union-Find (~1,5 ms), `island_at` per Binärsuche je Zeile.
+  - Unit.tick ruft Rückstoß/Buffs/Brand/Hypnose nur noch, wenn etwas anliegt.
+  - Golemin: eine Angriffswahl kostete im Getümmel ~30 ms (Ruckler): bis zu neun Treffzonen-Abfragen,
+    je ~1000 Kandidaten mit Methodenketten pro Kandidat, dazu alle Gebäude der Karte. Jetzt
+    Zonenmaße einmal je Abfrage (`Golem._victims`, gleiche Arithmetik, große Körper weiter über
+    `_in_hit_zone`), Fahrzeugsuche bricht ohne `tramples_structures()` sofort ab, Gebäude über
+    `building_indices_touching` (Raster + größte Grundriss-Halbdiagonale), Wert je Angriff und
+    Kickbein einmal je Entscheidung (`_worth_memo`, nur innerhalb `_attack_or_switch` vor dem Wind-up).
+    `_victims` 3,4 → 0,6 ms je Abfrage, Golem-Tick Ø 3,1 → 0,6 ms.
+- **Messung** (`benchmark_islands -- frames=150 warmup=30 huts=150`, dieser Rechner, ~1700 Einheiten,
+  304 Gebäude): vorher **158 ms/Frame (6,3 FPS)**, Skript 145 ms, Simulation 0,42× Echtzeit (Hütten
+  40,8 ms, ruhende Krieger 26,5 ms); nachher **38 ms/Frame (26 FPS)**, Skript 28 ms, Simulation in
+  Echtzeit. Größte Restposten: Hütten 3,7, UM-Kernels 3,4, `unit_renderer` 3,1, `status_fx_renderer`
+  2,9, Separation 2,4 ms/Frame. Der schlimmste Frame liegt noch bei ~110–130 ms (Ausreißer, nicht
+  weiter untersucht).
+- **Tests:** neu `test_perf.test_building_index_matches_full_scan` (Raster findet jedes Gebäude in
+  Reichweite, Reihenfolge wie die Liste, folgt neuen Gebäuden). Ladecheck ohne Fehler, Suite **10191/0**.
+- **Offen:** im laufenden Spiel auf dem Nutzerrechner nicht angesehen; `status_fx_renderer` (Statusmaske
+  je Einheit und Frame) und Separation wären die nächsten Kandidaten. Hinweis: eine Testdatei mit
+  Parse-Fehler lässt `run_tests.gd` hängen statt abzubrechen (Runner ruft `.new()` auf dem kaputten Skript).
