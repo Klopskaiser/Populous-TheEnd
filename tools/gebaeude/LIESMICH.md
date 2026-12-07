@@ -44,6 +44,41 @@ drei Kamerarichtungen, jeweils mit einem dreifach vergrößerten `_ausschnitt`. 
 ob die Stammesfarbe aus jeder Drehung zu erkennen ist. `14_bruestung` und `15_first` zeigen den
 Anstrich aus der Nähe.
 
+## Innenskelett (Bau- und Zerstörungsstufen)
+
+Seit 2026-12-07 (Nutzervorgabe, Pilot **Feuerrammenwerkstatt**) kann eine Bau-Funktion ein
+**Innenskelett** mitliefern: Balken, die knapp innerhalb der Hülle die Form des Gebäudes
+nachbilden. Das Spiel zeigt es, wenn die Hülle kachelweise abfällt (Zerstörung) oder noch nicht
+steht (Bau), und ersetzt damit Außengerüst und Würfel-Löcher (`scripts/buildings/building_skeleton.gd`,
+Stufen in `docs/game_spec.md` §5 „Innenskelett“).
+
+- In der Bau-Funktion ein `Skelett()` füllen (`balken_neu(a, b)`, `kette([...])`, Blender-Koordinaten)
+  und unter dem Modellnamen in `SKELETTE` ablegen (Beispiel am Ende von `ramme()`).
+- `skelett_schreiben()` legt das **obere Drittel** fest (nach Oberkante, bei Gleichstand fester
+  Würfel), prüft, dass **kein Balken schwebt** (voll und in Stufe 3; sonst bricht der Lauf mit
+  Traceback ab), und schreibt `assets\models\buildings\<modell>_skelett.json` (Spielkoordinaten).
+  Das Protokoll nennt Balkenzahl und wie viele in Stufe 3 fallen.
+- Pfosten **je Geschoss teilen** (Schwelle → Riegel → Rähm) und Sparren in Stücke: dann bleibt
+  beim Abbau von oben alles getragen, und vom Dach stehen in Stufe 3 noch ein paar Stümpfe.
+- Balkenstärke `SKELETT_D` = 0,15 m; dünner flimmert bei Standardzoom. Die Balken nehmen das
+  Material `balken` des Modells.
+- Das GLB selbst ändert sich dadurch nicht (die Werkstatt hat weiter 341 Dreiecke).
+- Prüfen: `tests\diag_building_decay.gd` (ohne `--headless`, Bilder nach `bilder_zerfall\`):
+  Baustufen, Zerstörungsstufen von vorn und hinten, Nahaufnahmen, Standardzoom, Splitter im
+  Flug und am Boden.
+
+Werkstatt: 102 Balken, in Stufe 3 fallen 34 (Dach, First, Kuppelrippen, bis auf drei Sparrenstümpfe).
+Wachturm (seit 2026-12-07, Nutzer: Holzgerüst innen passt, „Balken reichen“): 59 Balken, sechs
+Pfostenketten über die Geschossebenen, Ringe, drei Treppen-Diagonalen, Streben zum Deck; in Stufe 3
+fallen 20 (Deck und oberstes Geschoss). Die Holzstation hat keins (Nutzervorgabe).
+
+**Steinkreis (Ritualkammer):** keine Balken. `ritual()` gibt jeden Menhir (`stein_<grad>`) und die
+`stele` als **eigenes Objekt** zurück (GLB mit mehreren Knoten, zusammen weiter 404 Dreiecke) und
+trägt in `STEINKREISE` die Fallreihenfolge `STEIN_FOLGE` ein. `steinkreis_schreiben()` schreibt
+`ritual_chamber_skelett.json` mit `"huelle_zerfaellt": false`, `weg_je_stufe` (Zerstörung 0–3:
+0/2/4/6 Steine weg) und `weg_beim_bau` (Baustufe 1–4: 6/4/2/1). Die Plattform bleibt ganz; die
+Spirale sitzt auf drei Steinen und dem Bodenring (vier `stamm_spirale`-Flächen).
+
 ## Holzstation
 
 Seit 2026-12-06 hat auch die Holzstation (`holzstation()` → `wood_depot.glb`, Footprint 1 × 1)

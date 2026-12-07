@@ -4,7 +4,7 @@ extends SceneTree
 ## Baumangebot nach N Sekunden, vier KIs auf einer echten Karte. KEIN test_-Praefix,
 ## laeuft also nicht in der Suite.
 ##
-##   godot --headless -s res://tests/diag_ai_buildup.gd -- map=bergpass sim=600
+##   godot --headless -s res://tests/diag_ai_buildup.gd -- map=seenland sim=600
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (1 Huette, 20 Braves, Baeume um
 ## den Anker), damit der Befund uebertragbar ist.
@@ -21,7 +21,7 @@ const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
 const SITE_SCENE: PackedScene = preload("res://scenes/buildings/reincarnation_site.tscn")
 
 func _initialize() -> void:
-	var map_id: String = "bergpass"
+	var map_id: String = "seenland"
 	var sim: float = 600.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")

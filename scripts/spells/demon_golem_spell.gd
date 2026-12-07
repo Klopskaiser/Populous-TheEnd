@@ -16,7 +16,7 @@ const DEMON_GOLEM_SCENE: PackedScene = preload("res://scenes/units/demon_golem.t
 func _init() -> void:
 	super._init()
 	id = &"demon_golem"
-	display_name_de = "Dämonengolem beschwören"
+	display_name_de = "Dämonengolemin beschwören"
 	charge_cost = Balance.SPELL_DEMON_GOLEM_CHARGE_COST
 	max_charges = Balance.SPELL_DEMON_GOLEM_MAX_CHARGES
 	cast_range = Balance.SPELL_DEMON_GOLEM_CAST_RANGE

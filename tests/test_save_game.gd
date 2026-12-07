@@ -360,10 +360,10 @@ func test_save_file_header_slots_and_versions() -> void:
 
 
 func test_match_config_ai_survival_and_tracking_states() -> void:
-	var config: MatchConfig = MatchConfig.skirmish(3, "bergpass",
+	var config: MatchConfig = MatchConfig.skirmish(3, "seenland",
 		[&"economic", &"random"] as Array[StringName])
 	var back: MatchConfig = MatchConfig.from_dict(config.to_dict())
-	check(back.mode == MatchConfig.Mode.SKIRMISH and back.ai_count == 3 and back.map_id == "bergpass"
+	check(back.mode == MatchConfig.Mode.SKIRMISH and back.ai_count == 3 and back.map_id == "seenland"
 		and back.ai_personalities == config.ai_personalities, "the match config survives")
 	var golems: MatchConfig = MatchConfig.from_dict(MatchConfig.survival_golems().to_dict())
 	check(golems.variant == MatchConfig.VARIANT_GOLEMS and golems.endless, "the golem survival too")

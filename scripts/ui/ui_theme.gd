@@ -169,6 +169,8 @@ static func icon(key: StringName) -> ImageTexture:
 			_draw_demon_golem(img)
 		&"genesis_golem":
 			_draw_genesis_golem(img)
+		&"tree_growth":
+			_draw_tree_growth(img)
 		&"shaman":
 			_draw_shaman(img)
 		&"pause":
@@ -530,6 +532,21 @@ static func _draw_genesis_golem(img: Image) -> void:
 	_rect(img, 18, 9, 4, 10, dark)
 	_rect(img, 6, 18, 5, 5, dark)          # Beine
 	_rect(img, 13, 18, 5, 5, dark)
+
+
+static func _draw_tree_growth(img: Image) -> void:
+	# Spell "Baumwachstum" (2026-12-06): a round tree with a golden up arrow beside it.
+	const C_LEAF: Color = Color(0.30, 0.66, 0.26)
+	const C_LEAF_LIGHT: Color = Color(0.48, 0.82, 0.40)
+	const C_TRUNK: Color = Color(0.50, 0.36, 0.20)
+	_rect(img, 2, 20, 15, 2, I_DARK)        # Boden
+	_rect(img, 8, 13, 3, 7, C_TRUNK)        # Stamm
+	_disc(img, 9, 9, 6, C_LEAF)             # Krone
+	_disc(img, 8, 7, 2, C_LEAF_LIGHT)
+	_rect(img, 19, 6, 2, 13, I_GOLD)        # Pfeil nach oben
+	_rect(img, 17, 8, 6, 1, I_GOLD)
+	_rect(img, 18, 7, 4, 1, I_GOLD)
+	_rect(img, 19, 5, 2, 1, I_GOLD)
 
 
 static func _draw_shaman(img: Image) -> void:

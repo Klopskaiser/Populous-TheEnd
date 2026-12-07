@@ -937,6 +937,133 @@ func test_ai_casts_firestorm_on_big_cluster() -> void:
 	_free_world(w)
 
 
+## Spell ward (phase 10m, user spec 2026-12-07): the same big cluster under a MANNED
+## enemy watchtower is no spell target — the AI orders nothing onto it (not once, not
+## every tick), and as soon as the crew leaves it casts again.
+func test_ai_respects_the_watchtower_spell_ward() -> void:
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, ai_tribe, Vector2i(40, 40))
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(34, 5, 40))
+	for i in range(6):
+		w.unit_manager.spawn_unit(WARRIOR_SCENE, 0,
+			Vector3(44 + 0.6 * float(i % 3), 5, 40 + 0.6 * float(i % 2)))
+	var tower: Watchtower = w.building_manager.place(WATCHTOWER_SCENE, w.tribes[0],
+		Vector2i(47, 35), 0, true) as Watchtower
+	var guard: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(48, 5, 38))
+	check(tower.admit_crew(guard), "the enemy tower is manned")
+	_arm_only(ai_tribe, &"firestorm")
+	for s in ai_tribe.spells:
+		if s.id == &"fireball":
+			s.charges = s.max_charges   # a full fireball stock would be spent anywhere
+	for i in range(5):
+		ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) == &"", "nothing is cast into the ward")
+	check(not ai._spell_worth(&"firestorm", Vector3(44.6, 5, 40.3), 7.0),
+		"a warded point is never worth a spell")
+	check(int(ai.dbg_ward_skips.get(&"firestorm", 0)) >= 1, "the ward skip is counted")
+	tower.eject_crew(0)
+	ai._cast_spells()
+	check(_pending_spell_id(ai_tribe) != &"", "crew gone: the AI casts on the cluster again")
+	ai.free()
+	_free_world(w)
+
+
+## Ward breaking (phase 10m tactic): enemy hut near the AI, a manned enemy tower
+## warding it a little further off. Returns the world plus its pieces.
+func _ward_break_world() -> Dictionary:
+	var w: Dictionary = _make_world()
+	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(40, 40))
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(60, 40), 0, true)
+	var tower: Watchtower = w.building_manager.place(WATCHTOWER_SCENE, w.tribes[0],
+		Vector2i(66, 40), 0, true) as Watchtower
+	var guard: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(67, 5, 43))
+	w["ai"] = ai
+	w["hut"] = hut
+	w["tower"] = tower
+	w["guard"] = guard
+	return w
+
+
+func test_ai_wave_goes_for_the_warding_tower() -> void:
+	var w: Dictionary = _ward_break_world()
+	var ai: AIController = w.ai
+	var tower: Watchtower = w.tower
+	check(ai._attack_target_position().is_equal_approx(w.hut.center_world()),
+		"unmanned tower: the wave goes for the nearest building (the hut)")
+	check(ai._ward_tower == null, "no ward to break")
+	check(tower.admit_crew(w.guard), "the tower is manned")
+	check(w.commands.spell_ward_at(w.tribes[1], w.hut.center_world()) == tower,
+		"the hut lies in the tower's ward")
+	check(ai._attack_target_position().is_equal_approx(tower.center_world()),
+		"manned: the wave goes for the warding tower first")
+	check(ai._ward_tower == tower, "and remembers it")
+	ai.free()
+	_free_world(w)
+
+
+func test_ai_storms_the_warding_tower() -> void:
+	var w: Dictionary = _ward_break_world()
+	var ai: AIController = w.ai
+	var tower: Watchtower = w.tower
+	tower.admit_crew(w.guard)
+	var near: Array[Unit] = []
+	for i in range(7):
+		near.append(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1,
+			Vector3(52.0 + 0.7 * float(i), 5, 46)))
+	var far: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(40, 5, 46))
+	var catapult: Unit = w.unit_manager.spawn_unit(
+		preload("res://scenes/units/siege_engine.tscn"), 1, Vector3(36, 5, 36))
+	var army: Array[Unit] = near.duplicate()
+	army.append(far)
+	army.append(catapult)
+	var cache = AIController.TickCache.new()
+	cache.army = army
+	ai._attack_order_countdown = 0
+	ai._tick_attack(cache)
+	var stormers: int = 0
+	for u in near:
+		if u.attack_building == tower:
+			stormers += 1
+	check(stormers == Balance.AI_WARD_STORM_UNITS,
+		"the nearest %d melee fighters storm the tower (%d)" % [Balance.AI_WARD_STORM_UNITS, stormers])
+	check(far.attack_building != tower, "a fighter beyond the storm radius only marches")
+	check(catapult.attack_building == tower, "the catapult locks onto the tower from afar")
+	check(ai.dbg_ward_storms == Balance.AI_WARD_STORM_UNITS + 1, "storm orders counted")
+	# The next refresh adds nobody: the storm slots are taken.
+	ai._attack_order_countdown = 0
+	ai._tick_attack(cache)
+	var again: int = 0
+	for u in near:
+		if u.attack_building == tower:
+			again += 1
+	check(again == Balance.AI_WARD_STORM_UNITS, "no extra stormers once the slots are full")
+	# Crew gone: no ward, no storm orders any more.
+	tower.eject_crew(0)
+	check(ai._storm_warding_tower(near, army, tower).is_empty(),
+		"an unmanned tower is no ward to break")
+	ai.free()
+	_free_world(w)
+
+
+## The spell raid swaps a warded target building for the warding tower too.
+func test_ai_raid_target_breaks_the_ward() -> void:
+	var w: Dictionary = _ward_break_world()
+	var ai: AIController = w.ai
+	var tower: Watchtower = w.tower
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(44, 5, 40))
+	check(ai._raid_target_building().is_equal_approx(w.hut.center_world()),
+		"unmanned: the raid goes for the hut")
+	tower.admit_crew(w.guard)
+	check(ai._raid_target_building().is_equal_approx(tower.center_world()),
+		"manned: the raid goes for the warding tower")
+	check(ai._raid_ward_tower == tower, "and remembers it")
+	ai._end_raid(false)
+	check(ai._raid_ward_tower == null, "a finished raid forgets the tower")
+	ai.free()
+	_free_world(w)
+
+
 ## Worth it (user spec 2026-12-05): five braves are no target for 775 mana — unless
 ## every spell is full and the income is being lost anyway.
 func test_ai_spares_the_firestorm_for_a_small_troop() -> void:
@@ -2409,7 +2536,7 @@ func test_is_cramped_matches_the_island_four_tribe_spacing() -> void:
 	check(AIState.is_cramped(36.2), "Insel/4 Staemme (36,2 Zellen) ist eng")
 	check(AIState.is_cramped(51.2), "Insel/2 Staemme (51,2) noch eng")
 	check(not AIState.is_cramped(82.0), "Plateau (82, Eckanker) ist offen")
-	check(not AIState.is_cramped(140.0), "Seenland/Bergpass offen")
+	check(not AIState.is_cramped(140.0), "Seenland offen")
 
 
 func test_defend_radius_shrinks_on_a_cramped_arena() -> void:
@@ -2935,15 +3062,15 @@ func test_small_map_wood_bonus_is_a_real_bonus() -> void:
 	check(is_equal_approx(Balance.SMALL_MAP_WOOD_BONUS, 1.2), "und zwar 20 %")
 	check(Balance.SMALL_MAP_MAX_SIZE == MapGenerator.STANDARD_SIZE,
 		"klein heisst bis zur Standard-Kantenlaenge (Insel/Plateau 144, "
-			+ "Seenland/Bergpass 288)")
+			+ "Seenland 288)")
 	check(MapGenerator.map_size("island") <= Balance.SMALL_MAP_MAX_SIZE,
 		"Insel gilt als klein")
 	check(MapGenerator.map_size("plateau") <= Balance.SMALL_MAP_MAX_SIZE,
 		"Plateau gilt als klein")
 	check(MapGenerator.map_size("seenland") > Balance.SMALL_MAP_MAX_SIZE,
 		"Seenland nicht")
-	check(MapGenerator.map_size("bergpass") > Balance.SMALL_MAP_MAX_SIZE,
-		"Bergpass nicht")
+	check(MapGenerator.map_size("kontinent") > Balance.SMALL_MAP_MAX_SIZE,
+		"Kontinent nicht")
 
 
 # --- Building assault: the refresh must not cancel it (Nutzerreport 2026-08-05) ------

@@ -17,7 +17,7 @@ const GOLEM_SCENE: PackedScene = preload("res://scenes/units/golem.tscn")
 
 func _init() -> void:
 	id = &"golem"
-	display_name_de = "Golem beschwören"
+	display_name_de = "Golemin beschwören"
 	charge_cost = Balance.SPELL_GOLEM_CHARGE_COST
 	max_charges = Balance.SPELL_GOLEM_MAX_CHARGES
 	cast_range = Balance.SPELL_GOLEM_CAST_RANGE

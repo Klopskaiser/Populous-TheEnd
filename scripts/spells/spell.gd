@@ -121,6 +121,7 @@ static func create_player_set() -> Array[Spell]:
 	var set: Array[Spell] = create_default_set()
 	set.append(DemonGolemSpell.new())
 	set.append(GenesisGolemSpell.new())   # Zauber 15 (2026-11-17), also the player's alone
+	set.append(TreeGrowthSpell.new())     # Zauber 16 "Baumwachstum" (2026-12-06), the AI too
 	return set
 
 

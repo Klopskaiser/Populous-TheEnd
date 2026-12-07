@@ -1,6 +1,7 @@
 extends SceneTree
 
-## Headless benchmark of the EARLY-GAME lag scenario (phase 8): bergpass map,
+## Headless benchmark of the EARLY-GAME lag scenario (phase 8): seenland map (bergpass
+## until it was removed 2026-12-07),
 ## 4 tribes all driven by an AIController, symmetric starter bases, pure
 ## build-up (no combat contact for a long while). Simulates SIM_SECONDS of
 ## game time at 30 Hz and reports the per-frame cost of every subsystem in
@@ -12,7 +13,7 @@ extends SceneTree
 ## Optional user args (after --): map=<id> sim=<seconds>, e.g.
 ##   godot --headless -s res://tests/benchmark_earlygame.gd -- map=seenland sim=300
 
-const MAP_ID: String = "bergpass"
+const MAP_ID: String = "seenland"
 const TRIBE_COUNT: int = 4
 const SIM_SECONDS: float = 150.0
 const TICK: float = 1.0 / 30.0

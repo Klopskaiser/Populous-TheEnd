@@ -13978,3 +13978,294 @@ Repo bis dahin leer.
   haengt am Strom. Die drei Sound-Tests, die Golems erzeugen, stehen deshalb am Dateiende.
 - Doku: `assets/README.md` (`golem_grow_deep`, `golem_grow`), `docs/game_spec.md` §4.
 - Verifikation: Ladecheck ohne Fehler, Suite **9318 passed, 0 failed**. Hoerprobe steht aus (keine Sounddateien).
+
+### Golem: ueberarbeitetes Modell, nicht mehr gestaucht (2026-12-06, Nutzervorgabe)
+
+- `assets/models/units/golem.glb` ist das ueberarbeitete Modell aus der Werkstatt (`gymnastikschuh/golem_fein`, 21.460 statt 14.209
+  Dreiecke, Anzug als eigenes Netz, Schuhe als Leder: neu `golem_leder_narbung.png`, `golem_haut.png` geaendert). Clips, Zeiten,
+  Knochen und Knotennamen wie bisher (Vertrag unveraendert); `slam` und `drum` (nur Rueckfall, das Spiel spielt die tiefen
+  Fassungen) laufen jetzt ueber die gebueckte Haltung.
+- `Golem.model_scale()` skaliert gleichmaessig mit `MODEL_SCALE_Y`: Hoehe 4,725 m wie bisher, Breite und Tiefe 10 % schmaler.
+  Neu `Golem.body_width_scale()` (= `MODEL_SCALE`, Daemon x `DEMON_GOLEM_WIDTH_FACTOR`): die Breite der alten Statur fuer alles,
+  was eine Groesse ist (`body_anchor_ratio`, `sit_body_ratio`) — Flaechen und Reichweiten unveraendert. Lagen ueber
+  `model_scale()` (Sitz, Haende, Fuesse, Krebsgang, Schrittweite, `WALK_CLIP_SPEED`) folgen dem Modell: im Sitzen 10 % naeher,
+  Bein-Schneise bei 31,3 m 9,2 statt 10,2 m.
+- `DemonGolem.model_scale()` und neu `GenesisGolem.model_scale()` behalten die gestauchte Statur, bis ihre Modelle ueberarbeitet sind.
+- Tests: `test_golem.gd` (Statur, `body_width_scale`, Schneise; der Dreh-Test stellt die Gruppe so weit weg, dass keine Zone sie
+  erreicht; Umriss des Hand-Stampfers 0,7 statt 0,75, die zwei Kreise ueberlappen mehr), `test_demon_golem.gd`, `test_genesis_golem.gd`.
+- **Offen:** Die gemeinsamen Sitz-/Krebs-Masse in `balance.gd` (4-m-Modell) sind am alten Golem gemessen (neu: Tritt-Spitze 2,39
+  statt 2,29 m, Sitz bis z -2,39 statt -2,30, Hand -0,33 statt -0,30) und nicht nachgezogen. Soll auch die Groesse der Flaechen
+  dem schmaleren Modell folgen: `Golem.body_width_scale()` auf `MODEL_SCALE_Y` (Balance-Aenderung).
+- Doku: `docs/game_spec.md` §4 (Golem).
+- Verifikation: in einer Kopie (Stand aus Git plus nur diese Aenderungen — im Arbeitsverzeichnis entstand gleichzeitig ein neuer
+  Zauber) Ladecheck ohne Fehler, Suite **9414 passed, 0 failed**. Nicht im laufenden Spiel angesehen.
+
+## 2026-12-06: Handbuch, Golemin, Ritualkammer-Schalter, Wirkbereich, Baumwachstum, Baumvermehrung
+
+Nutzervorgaben vom selben Tag, umgesetzt in einem Zug:
+- **Handbuch** `scripts/ui/handbook.gd` (`Handbook`): Overlay mit Reitern Spiel / Gebaeude / Einheiten / Zauber / Steuerung,
+  Eintrag im Hauptmenue (`MainMenu._open_handbook`) und im Pausenmenue (Sidebar, ueber dem Pausenmenue), Esc schliesst
+  zuerst das Handbuch. Zahlen live aus `Balance`, `Sidebar.default_build_entries`/`default_spell_entries`,
+  `Spell.create_player_set`, Tasten aus `InputSettings`. Test `tests/test_handbook.gd`.
+- **Golemin:** sichtbare Texte Golemin / Daemonengolemin / Genesisgolemin, Mehrzahl Goleminnen (Zaubernamen, Panel-Titel,
+  Statuszeilen, Tastenbelegung, Endbildschirm, Survival-Eintrag). Bezeichner unveraendert.
+- **Ritualkammer:** Stammesschalter `Tribe.ritual_feeds_golems` (Knopf im Besatzungsreiter, Spielstand,
+  `TribeCommands.set_ritual_feeds_golems`); Kills nur mit Schalter UND lebender Golemin/Daemonengolemin
+  (`RitualChamber.feeds_golems_now`), sonst automatisch Mana. Mana fuer jeden Zauber mit hoechstens 2 Ladungen
+  (`RITUAL_CHAMBER_MANA_MAX_CHARGES`), zufaellig unter den eingeschalteten nicht vollen, sonst unter den nicht vollen.
+  Tests in `test_ritual_chamber.gd` umgeschrieben/ergaenzt.
+- **Wirkbereich:** `SpellTargeting.area_rings` (Vulkan, Erdbeben, Feuerregen + Panikring, Supertornado + Satellitenring,
+  Absinken, Baumwachstum), Hypnose zeigt ihr 4x4-Quadrat (`_make_square_cursor` mit Kantenmass). Test in `test_ui_logic.gd`.
+- **Zauber 16 Baumwachstum** (`TreeGrowthSpell`, Taste N = `cast_spell_16`, Icon `tree_growth`): 187 Mana, 3 Ladungen,
+  10 m. `TreeManager.growth_zones` (Spielstand `tree_zones`), Faktor 2 je Kreis multiplikativ auf Wachstum und
+  Sprosschance (nach der 0,2-Kappung, hoechstens 1), 60 s je Kreis, gruene Bodenringe. Im vollen Satz aller Staemme,
+  Test `tests/test_tree_growth_spell.gd`.
+- **KI nutzt Baumwachstum** (Nutzervorgabe 2026-12-06, zunaechst hatte die KI ihn ausgeschaltet): Vorrat 1 Ladung
+  (Oekonom 2) in `AIPersonality.spell_reserve`; `AIController._cast_tree_growth` am Ende von `_cast_spells`, nur ohne
+  Gegner in Zauberreichweite, Schamanin innerhalb des Verteidigungsradius, alle 5 KI-Ticks. Ziel
+  `TreeManager.growth_spell_spot`: Kreis um einen wachsenden Baum mit der hoechsten Punktzahl (wachsend 1, ausgewachsen
+  0,5), mindestens 3, nie in einen laufenden Kreis, Umkreis 30 m um die Basis (`AI_TREE_GROWTH_*`).
+  Messungen mit `tests/diag_ai_match.gd` (900 s): erster Entwurf "mindestens 4 wachsende Baeume" wirkte nie — wegen
+  des Baumabstands (2 Zellen) stehen selten mehr als 3 wachsende Baeume in einem 4-m-Kreis. In der 4-KI-Partie auf
+  `insel` wirkt auch die Endfassung nicht: von 193 Proben mit Ladung war die Schamanin 123-mal tot, 66-mal im Angriff,
+  und daheim standen jedes Mal 6-31 Gegner in Reichweite. 1 gegen 1 (`tribes=2`, Oekonom gegen Verteidiger): beide
+  wirken ihn vor 300 s je einmal; danach steht die Schamanin des Verteidigers ab ~450 s 75 m entfernt beim Heer
+  (die Annahme, sie bleibe daheim, war falsch), die Ladung liegt bis zum Ende. Die KI nutzt ihn also nur in ruhigen
+  Phasen daheim. Offene Wachstumskreise sind jetzt Teil des Rundlauf-Vergleichs (`GameSnapshot.fingerprint`,
+  Abschnitt `tree_zones`). Tests in `test_tree_growth_spell.gd` (Zielsuche, Punkte) und `test_ai_personality.gd`
+  (Vorrat, Wirken nur alle 5 Ticks, nicht mit Gegner in Reichweite).
+- **Baumvermehrung:** Stichprobe je 5 s jetzt `TreeManager.repro_samples` = max(min(12, n), ceil(0,12 n))
+  (`TREE_REPRO_SAMPLE_SHARE`); vorher fest 12 auf der ganzen Karte, wodurch sich auf grossen Karten jeder Baum 3-4x
+  langsamer vermehrte. Auf der 144er-Karte bleibt der Start gleich, mit wachsendem Wald steigt die Vermehrung nun mit.
+- **Offen / nicht geprueft:** Optik (Ringe, Handbuch-Layout, Icon) nicht im laufenden Spiel angesehen; kein Sound fuer
+  Baumwachstum (`spell_tree_growth` fehlt, bleibt still); Holzbilanz einer KI-Partie mit der neuen Vermehrung nicht gemessen.
+- Verifikation: Import und Ladecheck ohne Fehler, Suite **9531 passed, 0 failed**, Spielstand-Rundlauf
+  `skirmish=3 save-roundtrip=240 roundtrip-run=120` IDENTISCH (ohne gewirkten Baumwachstum-Zauber).
+- Verifikation KI-Nutzung: Ladecheck ohne Fehler, Suite **9539 passed, 0 failed**. Rundlauf: einmal ABWEICHUNG
+  (4 Zeilen, Details nicht mitgeschrieben), danach 13 Laeufe IDENTISCH, davon 8 mit `tree_zones` im Vergleich; ob
+  in einem davon ein Kreis offen war, ist nicht festgehalten. Ursache der einen Abweichung offen.
+
+### Golem: Trefferzonen an sein Modell angepasst (2026-12-06, Nutzervorgabe)
+
+- Nachgemessen (Werkstatt, neue und alte GLB, 4-m-Modell gegen feet_point): Flaechengroessen bleiben, an der Animation
+  haengende Lagen und Laengen passten nicht mehr. Neu in `balance.gd` die Masse des ueberarbeiteten Modells `GOLEM_FINE_*`,
+  im Golem abgefragt ueber `sit_kick_from()`, `sit_kick_to()`, `sit_hand_back()`, `sit_level_back()`, `crab_air_back()`,
+  `kick_front_share()`, `kick_back_share()`; `DemonGolem` und `GenesisGolem` ueberschreiben sie mit den gemeinsamen
+  (alten) Massen, fuer sie aendert sich nichts.
+- Bein-Schneise im Sitzen 1,13 bis 1,40 (vorher 1,25 bis 1,1724; endete 0,7 m vor der Schuhspitze bei 31,3 m), Haende im
+  Sitzen 2,2 (2,1), Einebnen hinten 2,45 (2,35), Kopfstoss-Zone 2,4 (2,2), Tritt-Schneise ab 30 m bis Spitze/Ausholen
+  des eigenen Modells mit dem Modellmassstab (31,3 m: 18,7 / 12,4 statt 19,9 / 13,6 m).
+- Tests: `test_golem.gd` (Werte, drei Dreh-Tests rueckten ihre Feindgruppe hinter ihr weiter weg, weil der Handstampfer
+  mit den Haenden nach hinten wanderte; der Pfeiler-Test schiebt den Pfeiler nach aussen, bis nur der Fuss ihn trifft;
+  Daemon/Genesis vergleichen nur noch die Flaechenanteile, nicht die Lagen), `test_demon_golem.gd` (Laenge der Schneise).
+- Doku: `docs/game_spec.md` §4.
+
+### Golem: Zielprioritaet, Angreifer doppelt, Schamanin Topziel (2026-12-06, Nutzervorgabe)
+
+- Vorgabe: Gegner, die den Golem angreifen und aktiv kaempfen, bekommen doppelt so viel Aufmerksamkeit wie andere; die
+  Schamanin ist immer das Topziel. Vorher waehlten die Golems Ziele rein nach Entfernung und Angriffe rein nach Schaden.
+- `Golem.fights_me(u)`: Ziel ist sie, `State.ATTACK`, `_in_melee` (schlaegt/schiesst), nicht `_combat_waiting`.
+  `Golem.foe_weight(u)`: Schamanin `Balance.GOLEM_SHAMAN_WEIGHT` (1e6), Angreifer `GOLEM_ATTACKER_WEIGHT` (2), sonst 1;
+  `attention_dist` = Entfernung / Gewicht, `weighted_damage` = Schaden x Gewicht.
+- Angewandt in: `_worth_now`, `_drum_unit_worth`, `GolemSitCombat._value` (Angriffswahl); `_scan_for_enemy` (neu
+  `_priority_foe`), `_nearest_enemy_in_reach`, `GolemSitCombat._maybe_turn`, Krebsgang-Ziel in `sit_nothing_in_reach`
+  (Zielwahl); `_ordered_victims`, `GolemSitCombat.victims` (Zieldeckel: Schamanin, aktuelles Ziel, dann gewichtet).
+  Neu `_priority_recheck` (alle `GOLEM_PRIORITY_RECHECK` 0,5 s im selbst gewaehlten Kampf). Die Zieldisziplin in
+  `_tick_attack` weicht nur noch einem Feind in Reichweite mit kleinerer `attention_dist` (sonst sprang sie von der
+  Schamanin sofort zum Brave in Reichweite zurueck). Befohlene Ziele / befohlener Gebaeudeangriff unveraendert.
+- Tests: `test_golem.gd`, 7 neue Tests (Abschnitt „Zielprioritaet"); Hilfsfunktion `_place` zieht beim Versetzen
+  SoA-Spiegel und Raster nach. Suite 9568/0. Nicht im Spiel gesichtet (Partie-Verhalten offen).
+- Doku: `docs/game_spec.md` §4 (Golem, Zieldisziplin), `docs/game_mechanics.md` (Golem-Zeile).
+- Nachtrag (Nutzervorgabe 2026-12-06): die Schamanin verdraengt ein laufendes, selbst gewaehltes Ziel nur noch in
+  Angriffsreichweite (`_priority_foe(aggro_radius(), reach())`); vorher liess die Golemin alles liegen, sobald sie
+  irgendwo im Aggro-Radius (Gigant bis 60 m) auftauchte. Ohne Ziel (Leerlauf, nach einem Kill) waehlt `_scan_for_enemy`
+  sie im Aggro-Radius weiterhin zuerst. Test umbenannt in
+  `test_in_a_fight_she_picked_herself_she_turns_on_the_shaman_in_reach_but_keeps_an_order`. Suite 9570/0.
+
+### Golem: Hautschicht an den Schultern im Spiel weiss (2026-12-06, Bugfix)
+
+- Meldung: die Golemin hat im Spiel Weissanteile an der Haut, anders als im Betrachter. Modell und Texturen waren vollstaendig
+  uebernommen (GLB und alle sechs `golem_*.png` bitgleich mit der Werkstatt, `GOLEM_FINE_*` drin und nachgemessen).
+- Ursache: Godots glTF-Import setzte `vertex_color_use_as_albedo` nicht an der Flaeche „Schulter“ (Hautschicht ueber Schultern und
+  Oberkoerper, ohne Textur, Hautfarbe als `COLOR_0`), dafuer am Anzug ohne Punktfarben. Albedo Weiss -> weisse Schultern.
+- Fix: `Golem.use_vertex_colors(root)` in `_create_model` (alle drei Golems): jede Flaeche mit `ARRAY_FORMAT_COLOR` bekommt eine
+  Materialkopie mit eingeschalteten Punktfarben (Cache `_vertex_color_mats`, eine Kopie je importiertem Material).
+  `tests/diag_golem_model.gd` wendet es ebenso an. Vorher/Nachher mit dem Renderer von Godot verglichen.
+- Test: `test_vertex_colours_are_switched_on_for_every_surface_that_has_them` (`test_golem.gd`). Suite 9573/0.
+
+### Golem: Zielkreis und Sitzflaechen nach der Grundflaeche des neuen Modells (2026-12-06, Nutzervorgabe)
+
+- Anlass: Nutzer fand die Golemin im Golemin-Ueberleben (sitzend) "wesentlich staerker". A/B mit `diag_golem_sit_waves.gd`
+  (je 8 Seeds, Kopien: letzter Commit / Arbeitskopie / Arbeitskopie mit `GOLEM_ATTACKER_WEIGHT` 1): ohne Wachstum
+  (`mobile_fixed`) 512 -> 577 Kills (174 -> 186 s), mit Wachstum (`mobile_x15`) 872 -> 1328 Kills (Welle 5,9 -> 6,9).
+  Ohne Angreifer-Vorrang 668 / 1126 Kills - die Zielprioritaet war nicht die Ursache, sondern die Sitzzonen: ihre Lagen
+  folgten dem 10 % schmaleren Modell, ihre Flaechen nicht (gleich grosse Zonen dichter um den unveraenderten Zielkreis;
+  Handstampfer hinten 28-35 % -> 43 % des Schadens). Im Golemin-Ueberleben gibt es keine Schamanin.
+- Grundflaeche nachgemessen (Draufsicht, gerasterte Dreiecke, Spielmeter bei 31,3 m; alt gestaucht, neu gleichmaessig):
+  stehend 37,7 -> 33,7 m2, sitzend 87,5 -> 78,2 m2 (-11 %), Radius gleicher Flaeche -5 / -5,5 %, Rumpfbreite (Becken bis
+  Brust) 5,51 -> 5,21 / 5,55 -> 5,03 m. Der Zielkreis (nur an der Groessenstufe) war unveraendert 4,38 m sitzend.
+- Varianten (8 Seeds; ohne / mit Wachstum, Kills): Sitzflaechen x0,9 413 / 667 (zu schwach), dazu Zielkreis x0,9 444 / 790,
+  Sitzflaechen x0,95 473 / 1032, **Sitzflaechen und Zielkreis x0,95 450 / 998** (Zeit 159 / 163 s statt 174 / 165 s) -
+  vom Nutzer gewaehlt ("ja, beide 0,95").
+- Umsetzung: `Balance.GOLEM_FINE_BODY_SCALE` 0,95, `Golem.body_footprint_scale()` (Daemon, Genesis: 1); wirkt in
+  `Golem.target_radius()` (stehend und sitzend, damit auch `flatten_radius`, Nahkampfring, sitzender Auswahlkreis;
+  31,3 m sitzend 4,16 m, 18 statt 19 Nahkaempfer) und `Golem.sit_body_ratio()`. Stehende Flaechen ab 30 m
+  (`body_anchor_ratio`) unveraendert. Gegenmessung am Projektstand identisch mit der Kopie (450 / 998).
+- Tests: `test_golem.gd` (Radien der Sitzzonen x0,95, Zielradius, Nahkampfgrenze 18, `body_footprint_scale`),
+  `test_demon_golem.gd`, `test_genesis_golem.gd` (Faktor 1). Suite 9601/0.
+- Doku: `docs/game_spec.md` §4 (Golem, Grundflaeche), `docs/game_mechanics.md` (Golem-Zeile).
+
+### Golem: Luftschlag erst nach dem Ausrichten; Draufsicht der Trefferzonen (2026-12-06, Nutzervorgabe)
+
+- Frage des Nutzers beim Ansehen der Zonen: "kann sie da einfach nach hinten hauen?" - ja: `_swat` setzte nur `facing` und holte
+  sofort aus, `_land_swat` prueft nur die Entfernung. Bodenangriffe warten auf `is_turned_to_facing()` (`GOLEM_ATTACK_ALIGN_DEG` 25).
+- Jetzt: `_swat(ship) -> bool` holt erst aus, wenn sie ausgerichtet ist; neu `_aim_at_airship()` in beiden Nahkampfschleifen
+  (Einheit, Gebaeude): ist ein Angriff faellig und ein Luftschiff in Reichweite, dreht sie sich zu ihm (sonst haette `_tick_attack`
+  die Blickrichtung jeden Tick aufs Bodenziel zurueckgesetzt). Gehend (`_tick_air_strike`) schlaegt sie nur Schiffe ungefaehr in
+  Laufrichtung; die Verfolgung bleibt stehen, sobald sie nah genug ist, und dreht dann.
+- Tests: `test_swat_waits_until_she_has_turned_to_the_airship`, `test_in_melee_she_turns_to_an_airship_behind_her_before_the_swat`
+  (am Dateiende: an anderer Stelle verschob er den Zufallsstrom, und `test_sitting_she_turns_for_a_much_better_attack` traf dann
+  nur 4 statt 5 der Gruppe - dieser Test haengt am Zufallsstrom). Suite 9627/0.
+- Neu `tests/diag_golem_zone_map.gd` (Zonen, Werte, Modellumriss aus dem Skelett im Spiel als JSON; Arbeit im ersten Frame, weil
+  die Wurzel in `_initialize` noch nicht im Baum ist und die Golemin ihr Modell erst in `_ready` baut; `snap_shown_size`, sonst
+  waechst das Modell noch) und `tools/golem_zonen/zonen_html.py` (Draufsicht, beide Haltungen im selben Massstab).
+  Umriss gegengeprueft mit der Messung direkt an der GLB: 33,8 / 78,2 m2.
+
+### Golem: einzelne Sitzflaechen angepasst, Trittzonen gegen das Modell geprueft (2026-12-06, Nutzervorgabe)
+
+- Nach der Draufsicht bei 31,3 m: Handstampfer hinten 10 % kleiner, Arm-Wischer 10 % weniger Reichweite, Handschlag
+  seitlich (neben Huefte und Knie) 10 % groesser. Umsetzung: `Balance.GOLEM_FINE_SIT_AREA` {sit_clap 0,9, sit_wipe 0,9,
+  sit_hand_slam 1,1}, `Golem.sit_area_factor(key)` (Daemon, Genesis: 1), multipliziert in `GolemSitCombat.area_of`.
+  Bei 31,3 m: Handstampfer 5,72 -> 5,14 m, Wischer 14,86 -> 13,38 m, Handschlag 3,29 -> 3,62 m. Nur die normale Golemin.
+- Staerke (`diag_golem_sit_waves.gd`, dieselben 8 Seeds, Mittel der Kills): ohne Wachstum 450 -> 450, mit Wachstum
+  (`mobile_x15`) 998 -> 999; Streuung je Seed gross (346-514 bzw. 588-1449). Handstampfer hinten 40 -> 38 % / 34 -> 32 %
+  des Schadens.
+- Trittzonen: `tests/diag_golem_zone_map.gd` misst jetzt je Tritt das tretende Bein (Knochen `<seite>UpperLeg|LowerLeg|
+  Foot|Toes`, staerkster Knochen je Punkt, Schuh eingeschlossen) beim Treffer und ueber den ganzen Clip (alle 0,05 s;
+  der AnimationTree des Sitzens wird dafuer abgeschaltet), `kick_fit` in der JSON, einblendbar in `zonen_31m.html`.
+  Stehend (Bahn vorn 18,73 / hinten 12,39 / quer 0-4,1 m): Schuhspitze beim Treffer 18,7 m, ausholendes Bein bis -12,4 m,
+  Fuss beim Treffer 0,9-2,5 m quer (der Oberschenkel am Becken bis -0,8 m, ueber die Mitte). Sitzend (Bahn 1,33-21,15 m
+  laengs, 0-2,65 m quer): Bein beim Treffer 0,9-20,0 m laengs, 0,1-2,9 m quer (Fuss 0,6-2,2 m); die Bahn endet wie gewollt
+  0,14 Modellmeter (1,1 m) hinter der Schuhspitze. Passt; keine Aenderung.
+- Tests: `test_golem.gd` (Radien Handstampfer/Wischer/Handschlag, Flaechenformel mit `sit_area_factor`, Anteile der Zonen
+  ohne die eigenen Faktoren verglichen), `test_demon_golem.gd`, `test_genesis_golem.gd` (Faktor 1). Suite 9630/0.
+- Doku: `docs/game_spec.md` §4, `docs/game_mechanics.md` (Golem-Zeile).
+
+### Golem-Einebnung begrenzt, Gelaende um den Reinkarnationskreis (2026-12-06, Nutzervorgabe)
+
+- Schutzzone um JEDES Gebaeude (eigen und gegnerisch) fuer die Gelaendeaenderungen der Golems: doppelte Breite und Tiefe
+  der Grundflaeche, mittig, mindestens 1 Zelle Rand (`Golem.level_guard_rect`, `Balance.GOLEM_LEVEL_GUARD_SCALE` 2).
+  Gilt im Stehen (`_tick_flatten` -> `flatten_plan(..., blocked)`, vorher ohne Schutz) und im Sitzen (`_sit_blocked_cells`,
+  vorher Grundflaeche + 1 Zelle). Eckpunkte jetzt ueber alle vier anliegenden Zellen (`Golem._vertex_blocked`; vorher zwei).
+  Annahme: „doppelte Gebaeudeflaeche" als doppelte Breite und Tiefe gelesen (die alte Zone +1 Zelle war bei der Huette schon
+  mehr als die doppelte Flaeche); eine Konstante.
+- Grenze 4 m: eingeebnet wird nur Gelaende hoechstens `GOLEM_LEVEL_MAX_SPAN` ueber dem Einebnungspunkt (Stehen: tiefste
+  natuerliche Stelle, nur aus nicht geschuetzten Ecken; Sitzen: Fusshoehe); Spannweite und Boeschung rechnen nur damit.
+- Reinkarnationskreis: `ReincarnationSite.level_height()` = eigene Hoehe, mindestens `SEA_LEVEL + REINCARNATION_MIN_ABOVE_WATER`
+  (1 m); `level_plan` bringt alles im Radius 7 m (und die eigene Grundflaeche) auf diese Hoehe, Boeschung 1 m/m (hoechstens
+  20 m), andere Gebaeude + 1 Zelle bleiben. Startet `REINCARNATION_LEVEL_DURATION` (1 s) vor dem Erscheinen als TerrainMorph.
+  Neu `BuildingManager.spell_context` (Main setzt ihn), `ReincarnationSite.building_manager` (von `place` gesetzt).
+  `_level_started` wird nicht gespeichert: nach dem Laden in der letzten Sekunde startet das Einebnen vom aktuellen Stand neu.
+- Tests: `test_golem.gd` (Schutzzone, gegnerische Gebaeude, 4-m-Grenze stehend/sitzend), `test_shaman_respawn.gd` (Plan,
+  versunkener Kreis wird gehoben und eingeebnet, trockener Kreis behaelt seine Hoehe). Suite 9598/0. Nicht im Spiel gesichtet.
+
+
+### Innenskelett: Bau- und Zerstoerungsstufen, Pilot Feuerrammenwerkstatt (2026-12-07, Nutzervorgabe)
+- Statt Aussengeruest und Wuerfel-Loechern: inneres Balkenskelett (`BuildingSkeleton`, `scripts/buildings/building_skeleton.gd`)
+  aus `assets/models/buildings/<kind>_skelett.json`; nur Kinds mit Datei, sonst alles wie bisher. Pilot `fireram_workshop`
+  (102 Balken, 34 fallen in Stufe 3). Die Datei schreibt `tools/gebaeude/gebaeude_bauen.py` (`Skelett`, `skelett_schreiben`,
+  prueft „nichts schwebt“); das GLB bleibt byte-gleich.
+- Huelle: `shaders/building_decay.gdshaderinc` schneidet 0,6-m-Wuerfel (Modellraum) nach festem Hash + Hoehe weg
+  (Instanzparameter `decay`, `DECAY_BY_STAGE` 0 / 0,25 / 0,45 / 1,01, Hoehengewicht 0,25); `building_shell.gdshader` bildet
+  die glTF-Materialien nach, `tribe_emblem.gdshader` schneidet mit. Ruecken werden bei Loechern gedunkelt (Innenseite).
+  **Intakt bleiben die Originalmaterialien:** der eigene Shader beleuchtete eine Dachflanke ~10 % dunkler als
+  StandardMaterial3D (Ursache nicht gefunden: weder discard, Culling, Filter noch Werte); mit dem Tausch erst ab Stufe 1
+  sind `diag_building_models`-Bilder des fertigen Gebaeudes pixelgleich (0,0 % Abweichung).
+- Stufen: `Building._update_construction_visual` / `_update_damage_visual` leiten bei `_skeleton` auf
+  `show_build_stage` / `show_destruction_stage` um, kein Geruest. Bau 1 reduziertes Skelett, 2 volles ohne Huelle, 3/4 wie
+  Zerstoerung 2/1.
+- Splitter: `BuildingShards` (ueber `UnitManager.register_projectile`): verlorene Kacheln als Textur-Quads (CPU-Zwilling des
+  Shader-Hashes `BuildingSkeleton.tile_score`, Kachel-UVs affin aus dem Dreieck), verlorene Balken in zwei Haelften; fliegen,
+  liegen 1,3 s, versinken. Je Stufenwechsel hoechstens 26 Kacheln und 18 Balken. Zerstoerung an Land: Rest zerfaellt,
+  Modell ausgeblendet (Rutschen ins Wasser versinkt weiter).
+- Tests: `test_building_skeleton.gd` (168). Suite 9798/0. Pruefbilder `tests/diag_building_decay.gd` →
+  `tools/gebaeude/bilder_zerfall`. Im laufenden Spiel nicht gesichtet.
+- **Nachtrag 2026-12-07 (Nutzer: „sieht cool aus“, Wachturm und Ritualkammer auch):**
+  - Wachturm: Holzgeruest in `turm()` (59 Balken, 20 fallen in Stufe 3, nichts schwebt). Sortierregel in
+    `skelett_schreiben` ergaenzt (bei gleicher Oberkante zuerst die hoeher liegenden Stuecke, dann crc32);
+    Werkstatt-JSON inhaltlich unveraendert.
+  - Ritualkammer: Menhire und Stele als eigene Objekte (`stein_<grad>`, `stele`), `ritual_chamber_skelett.json`
+    mit `steine` (Knoten + Rang), `huelle_zerfaellt: false`, `weg_je_stufe` 0/2/4/6, `weg_beim_bau` 6/4/2/1.
+  - `BuildingSkeleton`: Datei gilt mit `balken` oder `steine`; Steinknoten aus dem Modell (Achse aus der Mesh-Box),
+    nicht Teil der Huelle; Huelle ohne Zerfall bleibt bei Originalmaterial; Balken-Meshes optional;
+    `_add_bar_shards` (Balken 2 Teile, Steine 3 Brocken mit Steinmaterial); `collapses_completely()` — bei der
+    Ritualkammer zerfallen nur die Steine, die Plattform versinkt wie bisher (`Building._begin_sinking`).
+  - `diag_building_decay.gd` nimmt die Art als zweites Argument (`fireram`, `watchtower`, `ritual`), Bilder unter
+    `tools/gebaeude/bilder_zerfall/<art>`. `diag_building_models`: fertige Modelle gegen vorher hoechstens 0,009 %
+    abweichende Pixel (Steinknoten getrennt).
+  - Tests: `test_building_skeleton.gd` 203 (Turm-Drittel, Steinkreis-Stufen), `test_building_emblem.gd`
+    Ritualkammer jetzt 4 bemalte Flaechen. Suite 10025/0. Im laufenden Spiel nicht gesichtet.
+  - Ritualkammer-Leuchten (Nutzervorgabe): Material `violett` leuchtet nur bei `is_usable()`, sonst Override ohne
+    Emission, Albedo × `GLOW_OUT_TINT` (geteilt je Quellmaterial); Hook in `RitualChamber._update_construction_visual` /
+    `_update_damage_visual`. Test `test_glow_only_while_usable` (fertig, Stufe 1, repariert, Baustelle). Suite 10048/0.
+
+
+## Phase 10m — Zauberbann des Wachturms (2026-12-07)
+
+Nutzervorgabe 2026-12-07, Plan `plans/10m_watchtower_spell_ward.md` (Festlegungen E1–E5 bestaetigt: bei
+Flaechenzaubern zaehlt nur der Mittelpunkt).
+
+- **Regel:** ein bemannter Wachturm (egal mit wem) verbietet gegnerischen Schamaninnen jeden Zauber mit Zielpunkt
+  im Umkreis von `Balance.WATCHTOWER_SPELL_WARD_RADIUS` = `FIREWARRIOR_FIRE_RANGE + WATCHTOWER_RANGE_BONUS` (12 m),
+  flach von `center_world()`, Grenze inklusive. Alle Zauber, jeder fremde Stamm.
+- **Datenebene:** `Watchtower.wards_spells()` (nutzbar + Besatzung), `spell_ward_covers(point)`;
+  `BuildingManager.watchtowers` (Register in `register()` / `_on_building_destroyed()`, auch beim Laden ueber
+  `place()`), `spell_ward_at(caster_tribe_id, point)`, `spell_wards_against(tribe_id)`; Fassade in `TribeCommands`.
+- **Befehl / Abbruch:** `TribeCommands.cast_spell` und `Shaman.order_cast` verweigern ohne Kosten (auch Turm- und
+  Deckzauber). `Shaman._tick_cast` prueft jeden Tick bis zur Abgabe (auch im Wind-up, Ausnahme zu `cast_locked`),
+  bricht ab und sendet `Events.spell_warded(tribe_id, spell_id, tower)`. Verzoegerte Effekte nach der Abgabe treten
+  noch ein (E3).
+- **UI:** `SpellTargeting` zeichnet rote Bannkreise (eine Flaeche fuer alle Tuerme, `add_band_triangles`), roter
+  Ziel-/Wirkflaechenring und Label „Wachturm bannt Zauber“ ueber gebannten Punkten (auch bei Quadrat-Zaubern),
+  Blinken bei abgelehntem Klick und bei `spell_warded`. Handbuchtext des Wachturms ergaenzt.
+- **KI:** `_cast_spells` sortiert gebannte Gegner aus, `_nearest_enemy_building` gebannte Gebaeude,
+  `_spell_worth` / `_cast` lehnen gebannte Punkte ab; Zaehler `dbg_ward_skips`, Ausgabe „Bann“ in `diag_ai_match`.
+  Offen: gezieltes Ausschalten bannender Tuerme als Taktik.
+- **Tests:** 9 neue in `test_watchtower.gd` (Bann nur bemannt/nutzbar, jede Besatzung, Grenze 12 m ± 0,05, eigener /
+  dritter Stamm, Verweigerung ohne Ladung/Mana, Abbruch unterwegs und im Wind-up, Freigabe nach Aussteigen,
+  verfolgtes Ziel, Turm-Schamanin, verzoegerter Effekt, `SpellTargeting.ward_at`), 1 in `test_ai.gd`
+  (`test_ai_respects_the_watchtower_spell_ward`). Suite **9981/0**, Ladecheck fehlerfrei.
+- **KI-Partien** (`diag_ai_match`, Insel, 1200 s): 4× aggressiv und defensiv/aggressiv gemischt — keine Fehler,
+  die KIs zaubern wie gewohnt; der Bann kam aber kaum vor (aggressive KIs bauen keine Tuerme, die defensive KI hatte
+  kurz einen und schied aus), `Bann: -` ueberall. Die Wirkung auf die KI ist damit nur durch die Tests belegt.
+- **Ausstehend:** manuelle Pruefung im Spiel (Bannkreise, roter Cursor, Abbruch unterwegs, KI gegen bemannte
+  Spielertuerme).
+
+### Karten: Bergpass entfernt, Inselreich und Vier Rampen neu (2026-12-07, Nutzerwunsch)
+
+- **Bergpass** aus `MapGenerator.map_ids()`, `display_name`, `generate`, `spawn_anchors` entfernt (`_gen_bergpass`,
+  `_half_anchors`, `RIDGE_*`, `PASS_HALF` gelöscht). `map_size("bergpass")` bleibt 288, damit alte Spielstände ihre
+  gespeicherten Höhen laden (`GameSnapshot.apply_terrain` verwirft sonst bei Größenabweichung). Lagtest im Menü,
+  `benchmark_earlygame` und `diag_ai_buildup` auf Seenland umgestellt.
+- **Inselreich** (`inselreich`, 432): `_gen_inselreich`, `_cross_cells`/`_cross_anchors`, `ARCH_*`. Vier Spielerinseln
+  (Radius 0,19 · size) um eine kleine neutrale Mittelinsel, Küste mit ±3 % Rauschen, Strand in festen Zellbreiten
+  (3 Schelf + 12 Strand; als Anteil des Radius hatte die kleine Mittelinsel eine Steilküste). Begehbar 79,9k von
+  146,6k Scheibenzellen.
+- **Vier Rampen** (`rampen`, 432): `_gen_rampen`, `RAMP_*`. Plateaus auf den Achsen (Höhe 38, Radius 48), Rampen 24 breit,
+  ~90 lang, 0,37 m/Zelle, Mittelquadrat 28 × 28 auf Höhe 5, Rest Wasser. Begehbar 38,1k Zellen.
+- Tests: `test_maps.gd` (`test_inselreich`: fünf getrennte Nav-Inseln, Meerengen 6–26 Zellen, kein Fußweg zum Nachbarn;
+  `test_rampen`: Anker erreichbar, Rampe durchgehend begehbar und steigend, Wasser neben der Rampe und zwischen den
+  Plateaus, Weg zum Nachbarn über die Mitte), Bergpass-Bezüge in `test_ai`, `test_save_game`, `test_disc_optics`
+  umgestellt, `test_bergpass_ridge_still_seals_the_disc` gelöscht.
+- KI-Partie (`diag_ai_match`, 2 aggressive KIs, 1800 s): Inselreich — KI 1 setzt über und löscht KI 0 zwischen 300 und
+  600 s aus; Vier Rampen — Kampf über die Mitte, Sieger bei ~1500 s. Im laufenden Spiel nicht gesichtet.
+- **Nachtrag KI-Taktik „Bann brechen“ (2026-12-07, Nutzerwunsch):** `_attack_target_position` und
+  `_raid_target_building` tauschen ein gebanntes Ziel gegen den bannenden Turm (`_ward_tower`,
+  `_raid_ward_tower`); `_storm_warding_tower` schickt Katapulte/Feuerrammen (jede Entfernung) und bis zu
+  `AI_WARD_STORM_UNITS` (5) Nahkaempfer im Umkreis von `AI_WARD_STORM_RADIUS` (20 m) per `order_attack_building`
+  auf den Turm — noetig, weil Gebaeude beim Angriffsmarsch das niedrigste Selbstziel sind. Zaehler
+  `dbg_ward_storms` („Sturm“ in `diag_ai_match`). Tests: `test_ai_wave_goes_for_the_warding_tower`,
+  `test_ai_storms_the_warding_tower`, `test_ai_raid_target_breaks_the_ward`. Suite **10041/0**.
+  Partie defensiv gegen aggressiv (Insel, 2 Staemme, 1500 s): die defensive KI war nach 300 s ausgeloescht, ohne
+  einen Turm zu bemannen — die Taktik kam im KI-gegen-KI-Spiel nicht vor und ist nur durch die Tests belegt.
+  Beobachtung (nicht untersucht, kein Bezug zum Bann erkennbar): die defensive KI verliert auf der Insel sehr frueh.

@@ -27,8 +27,9 @@ func test_registry_sizes_and_mask() -> void:
 		"plateau is standard size")
 	check(MapGenerator.map_size("seenland") == MapGenerator.LARGE_SIZE,
 		"seenland is twice as big")
+	check(not MapGenerator.map_ids().has("bergpass"), "bergpass is gone (2026-12-07)")
 	check(MapGenerator.map_size("bergpass") == MapGenerator.LARGE_SIZE,
-		"bergpass is twice as big")
+		"an old bergpass save still gets its 288 grid for the saved heights")
 	# Phase 10j: JEDE Karte ist eine Scheibe, die Maske ist keine Kosmetik mehr.
 	for map_id in MapGenerator.map_ids():
 		check(MapGenerator.round_mask(map_id),
@@ -61,24 +62,6 @@ func test_seenland() -> void:
 	var nav: NavGrid = NavGrid.new(td)
 	var center: Vector2i = Vector2i(td.size / 2, td.size / 2)
 	check(not nav.is_cell_walkable(center), "seenland has a lake in the middle")
-
-
-func test_bergpass() -> void:
-	_check_anchors("bergpass")
-	var td: TerrainData = MapGenerator.create_terrain("bergpass", SEED)
-	var nav: NavGrid = NavGrid.new(td)
-	var mid: int = td.size / 2
-	# A pass at x = size/2 is open.
-	check(nav.is_cell_walkable(Vector2i(td.size / 2, mid)),
-		"bergpass: the central pass is walkable")
-	# Away from any pass (x = size/8), the ridge blocks a north-south crossing:
-	# somewhere along that column there is an impassable cliff cell.
-	var blocked: bool = false
-	for z in range(mid - 30, mid + 31):
-		if not nav.is_cell_walkable(Vector2i(td.size / 8, z)):
-			blocked = true
-			break
-	check(blocked, "bergpass: the ridge between passes blocks a crossing")
 
 
 ## The volcano cone must index the heightmap by the INSTANCE width (td.verts),
@@ -145,7 +128,10 @@ func test_registry_new_maps() -> void:
 	check(MapGenerator.map_size("kontinent") == MapGenerator.HUGE_SIZE,
 		"kontinent is three times as big")
 	check(MapGenerator.HUGE_SIZE % Terrain.CHUNK == 0, "the 3x edge is chunk-aligned")
-	for map_id in [MapGenerator.ISLAND_LARGE, "flusstal", "kontinent"]:
+	for map_id in ["kontinent", "inselreich", "rampen"]:
+		check(MapGenerator.map_size(map_id) == MapGenerator.HUGE_SIZE,
+			"%s is three times as big" % map_id)
+	for map_id in [MapGenerator.ISLAND_LARGE, "flusstal", "kontinent", "inselreich", "rampen"]:
 		check(map_id in MapGenerator.map_ids(), "%s is in the skirmish list" % map_id)
 
 
@@ -192,3 +178,96 @@ func test_kontinent() -> void:
 	for i in range(1, 4):
 		check(Vector2(an[0]).distance_to(Vector2(an[i])) > ai_ai,
 			"kontinent: AI %d is farther from the player than its AI neighbour" % i)
+
+
+## Longest run of non-walkable cells on the straight line between two cells.
+func _longest_water_run(nav: NavGrid, from: Vector2i, to: Vector2i) -> int:
+	var steps: int = int(Vector2(from).distance_to(Vector2(to)) * 2.0)
+	var run: int = 0
+	var best: int = 0
+	var last: Vector2i = Vector2i(-1, -1)
+	for i in range(steps + 1):
+		var cell: Vector2i = Vector2i(Vector2(from).lerp(Vector2(to), float(i) / float(steps)).round())
+		if cell == last:
+			continue
+		last = cell
+		if nav.is_cell_walkable(cell):
+			run = 0
+		else:
+			run += 1
+			best = maxi(best, run)
+	return best
+
+
+func test_inselreich() -> void:
+	var td: TerrainData = MapGenerator.create_terrain("inselreich", SEED)
+	var nav: NavGrid = NavGrid.new(td)
+	var s: int = td.size
+	var mid: Vector2i = Vector2i(s / 2, s / 2)
+	var an: Array[Vector2i] = MapGenerator.spawn_anchors(td, "inselreich", 4)
+	check(an.size() == 4, "inselreich: four anchors")
+	check(nav.is_cell_walkable(mid), "inselreich: the middle island is land")
+	var islands: Dictionary = {nav.island_at(mid): true}
+	for i in range(4):
+		check(nav.is_cell_walkable(an[i]), "inselreich: anchor %d is walkable" % i)
+		islands[nav.island_at(an[i])] = true
+	check(islands.size() == 5, "inselreich: every player and the middle on an island of its own")
+	check(nav.find_path(nav.cell_to_world(an[0]), nav.cell_to_world(an[2])).is_empty(),
+		"inselreich: no way on foot to the neighbour")
+	# The sea between neighbours and to the middle stays landbridge-sized: wide enough
+	# never to close, narrow enough for a few casts (8 m each).
+	var gaps: Array[int] = [
+		_longest_water_run(nav, an[0], an[2]), _longest_water_run(nav, an[0], an[3]),
+		_longest_water_run(nav, an[1], an[2]), _longest_water_run(nav, an[0], mid),
+		_longest_water_run(nav, an[1], mid)]
+	for g in gaps:
+		check(g >= 6 and g <= 26, "inselreich: a strait of %d cells (6..26)" % g)
+	# The player island is roomy land, not a beach strip.
+	var land: int = 0
+	for dz in range(-40, 41, 4):
+		for dx in range(-40, 41, 4):
+			if nav.is_cell_walkable(an[0] + Vector2i(dx, dz)):
+				land += 1
+	check(land >= 21 * 21 * 9 / 10, "inselreich: the player island is solid land (%d)" % land)
+
+
+func test_rampen() -> void:
+	_check_anchors("rampen")
+	var td: TerrainData = MapGenerator.create_terrain("rampen", SEED)
+	var nav: NavGrid = NavGrid.new(td)
+	var s: int = td.size
+	var c: Vector2 = Vector2(float(s), float(s)) * 0.5
+	var mid: Vector2i = Vector2i(s / 2, s / 2)
+	check(nav.is_cell_walkable(mid), "rampen: the middle square is walkable")
+	check_near(td.cell_height(mid), MapGenerator.RAMP_CENTER_HEIGHT, "rampen: square height", 0.01)
+	var an: Array[Vector2i] = MapGenerator.spawn_anchors(td, "rampen", 4)
+	check(td.cell_height(an[0]) > MapGenerator.RAMP_PLAT_HEIGHT - 1.0, "rampen: platform is high")
+	# Down the ramp to the south: every cell walkable, height falling all the way.
+	var last_h: float = INF
+	var rising: bool = true
+	var ramp_end: int = an[0].y - int(float(s) * MapGenerator.RAMP_PLAT_R_F)
+	for z in range(mid.y + int(MapGenerator.RAMP_SQUARE_HALF) + 1, ramp_end):
+		var cell: Vector2i = Vector2i(mid.x, z)
+		check(nav.is_cell_walkable(cell), "rampen: ramp cell z=%d walkable" % z)
+		var h: float = td.cell_height(cell)
+		if h < last_h - 0.001 and last_h != INF:
+			rising = false
+		last_h = h
+	check(rising, "rampen: the ramp climbs steadily to the platform")
+	# The ramp is broad, and beside it is sea.
+	var ramp_mid: int = (mid.y + an[0].y) / 2
+	var half: int = int(MapGenerator.RAMP_WAY_HALF)
+	check(nav.is_cell_walkable(Vector2i(mid.x + half - 1, ramp_mid)), "rampen: the ramp is broad")
+	check(not nav.is_cell_walkable(Vector2i(mid.x + half + 5, ramp_mid)),
+		"rampen: beside the ramp is sea")
+	check(td.cell_height(Vector2i(mid.x + half + 8, ramp_mid)) < TerrainData.SEA_LEVEL,
+		"rampen: the ramp stands in water")
+	# Between two platforms there is only water: the neighbour is reached via the middle.
+	var diag: Vector2 = c + Vector2(1, 1).normalized() * float(s) * MapGenerator.RAMP_PLAT_D_F
+	check(not nav.is_cell_walkable(Vector2i(diag.round())), "rampen: sea between the platforms")
+	var path: PackedVector3Array = nav.find_path(nav.cell_to_world(an[0]), nav.cell_to_world(an[2]))
+	var length: float = 0.0
+	for i in range(1, path.size()):
+		length += Vector2(path[i].x, path[i].z).distance_to(Vector2(path[i - 1].x, path[i - 1].z))
+	check(length > Vector2(an[0]).distance_to(Vector2(an[2])) * 1.25,
+		"rampen: the way to the neighbour leads through the middle (%.0f m)" % length)

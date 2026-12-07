@@ -1,0 +1,13 @@
+{"huelle_zerfaellt": false,
+ "weg_je_stufe": [0, 2, 4, 6],
+ "weg_beim_bau": [6, 4, 2, 1],
+ "steine": [
+  {"knoten": "stein_325", "rang": 0},
+  {"knoten": "stein_215", "rang": 1},
+  {"knoten": "stein_165", "rang": 2},
+  {"knoten": "stein_15", "rang": 3},
+  {"knoten": "stein_115", "rang": 4},
+  {"knoten": "stele", "rang": 5},
+  {"knoten": "stein_65", "rang": 6}
+ ]
+}

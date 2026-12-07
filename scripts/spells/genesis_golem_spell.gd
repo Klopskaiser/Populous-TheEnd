@@ -16,7 +16,7 @@ const GENESIS_GOLEM_SCENE: PackedScene = preload("res://scenes/units/genesis_gol
 func _init() -> void:
 	super._init()
 	id = &"genesis_golem"
-	display_name_de = "Genesisgolem beschwören"
+	display_name_de = "Genesisgolemin beschwören"
 	charge_cost = Balance.SPELL_GENESIS_GOLEM_CHARGE_COST
 	max_charges = Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES
 	cast_range = Balance.SPELL_GENESIS_GOLEM_CAST_RANGE

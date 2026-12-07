@@ -47,7 +47,7 @@ func _init() -> void:
 
 
 func display_name() -> String:
-	return "Dämonengolem"
+	return "Dämonengolemin"
 
 
 # --- Growth ---------------------------------------------------------------------------
@@ -338,7 +338,7 @@ func status_text() -> String:
 	if growth_steps < max_steps():
 		next = "   noch %d Kills bis %d m" % [
 			kills_for_steps(growth_steps + 1) - kills, int(round(height_for_steps(growth_steps + 1)))]
-	return status_lines("Dämonengolem   Wachstumsstufe %d/%d%s" % [growth_steps, max_steps(), next], "")
+	return status_lines("Dämonengolemin   Wachstumsstufe %d/%d%s" % [growth_steps, max_steps(), next], "")
 
 
 # --- Build ----------------------------------------------------------------------------
@@ -347,10 +347,54 @@ func model_file() -> String:
 	return "models/units/golem_demon.glb"
 
 
-## Stockier: at the same height a quarter wider and deeper than the golem.
+## Stockier: at the same height a quarter wider and deeper than the squashed build (the
+## golem's until 2026-12-06; his model still is scaled 10 % lower than wide).
 func model_scale() -> Vector3:
 	return Vector3(MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR, MODEL_SCALE_Y,
 		MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR)
+
+
+func body_width_scale() -> float:
+	return MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR
+
+
+## The old model: target circle and sit areas as before (Golem.body_footprint_scale, 2026-12-06).
+func body_footprint_scale() -> float:
+	return 1.0
+
+
+## Sit areas as in the table (Golem.sit_area_factor is the golem's own, 2026-12-06).
+func sit_area_factor(_key: StringName) -> float:
+	return 1.0
+
+
+## Measures of the OLD model (shared, Balance.GOLEM_SIT_* etc.) — the golem has its own since 2026-12-06.
+func sit_kick_from() -> float:
+	return Balance.GOLEM_SIT_KICK_FROM
+
+
+func sit_kick_to() -> float:
+	return Balance.GOLEM_SIT_KICK_TO
+
+
+func sit_hand_back() -> float:
+	return Balance.GOLEM_SIT_HAND_BACK
+
+
+func sit_level_back() -> float:
+	return Balance.GOLEM_SIT_LEVEL_BACK
+
+
+func crab_air_back() -> float:
+	return Balance.GOLEM_CRAB_AIR_BACK
+
+
+func kick_front_share() -> float:
+	return Balance.GOLEM_BODY_KICK_FRONT_SHARE
+
+
+func kick_back_share() -> float:
+	return Balance.GOLEM_BODY_KICK_BACK_SHARE
 
 
 func body_half_width() -> float:

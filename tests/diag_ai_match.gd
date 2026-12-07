@@ -140,10 +140,20 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 			sids.sort()
 			for id in sids:
 				skips.append("%s=%d" % [id, int(ai.dbg_spell_skips[id])])
-		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s" % [
+		# Spell ward (phase 10m): casts passed up because a manned enemy tower bans the spot.
+		var warded: Array[String] = []
+		if "dbg_ward_skips" in ai:
+			var wids: Array = ai.dbg_ward_skips.keys()
+			wids.sort()
+			for id in wids:
+				warded.append("%s=%d" % [id, int(ai.dbg_ward_skips[id])])
+		if "dbg_ward_storms" in ai and int(ai.dbg_ward_storms) > 0:
+			warded.append("Sturm=%d" % int(ai.dbg_ward_storms))
+		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s | Bann: %s" % [
 			", ".join(casts) if not casts.is_empty() else "-",
 			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0),
-			tribe.ai_target_tribe, ", ".join(skips) if not skips.is_empty() else "-"])
+			tribe.ai_target_tribe, ", ".join(skips) if not skips.is_empty() else "-",
+			", ".join(warded) if not warded.is_empty() else "-"])
 		# Golems (2026-11-23): retreats, the Genesis golem's wood, and what each golem is doing now.
 		if ai.golem_ai != null and not c.golems.is_empty():
 			var now: Array[String] = []

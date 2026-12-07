@@ -462,3 +462,35 @@ func test_airship_hull_repair_needs_a_technician() -> void:
 	check(not fixed.is_burning(),
 		"with a technician aboard the hull is patched and the fire goes out")
 	_free_world(w2)
+
+
+## User check 2026-12-06: technicians speed up the RELOAD only — the stone flies at the fixed
+## SiegeShot.SPEED with or without them.
+func test_technicians_do_not_change_the_stone_speed() -> void:
+	for techs in [0, 4]:
+		var w: Dictionary = _make_world()
+		var cat: SiegeEngine = _spawn(w, SIEGE_SCENE, Vector2i(30, 30)) as SiegeEngine
+		_board(w, cat, BRAVE_SCENE)
+		_board(w, cat, BRAVE_SCENE)
+		for i in range(techs):
+			_board(w, cat, TECHNICIAN_SCENE)
+		check(cat.technician_crew_count() == techs, "%d technicians serve" % techs)
+		var foe: Unit = w.unit_manager.spawn_unit(
+			BRAVE_SCENE, 1, cat.position + Vector3(10.0, 0.0, 0.0))
+		cat.order_attack(foe)
+		cat._fire_cooldown = 0.0
+		var shot: SiegeShot = null
+		var ticks: int = 0
+		while shot == null and ticks < 200:
+			_tick_world(w)
+			ticks += 1
+			for p in w.unit_manager.projectiles:
+				if p is SiegeShot:
+					shot = p
+		check(shot != null, "%d technicians: the catapult fires" % techs)
+		if shot != null:
+			var before: float = shot._travelled
+			shot.tick(0.1)
+			check_near(shot._travelled - before, SiegeShot.SPEED * 0.1,
+				"%d technicians: the stone flies at %.0f m/s" % [techs, SiegeShot.SPEED])
+		_free_world(w)

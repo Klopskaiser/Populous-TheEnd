@@ -77,7 +77,7 @@ var defend_radius_mult: float = 1.0
 ## Charges the AI keeps in stock of its everyday spells; it charges these first.
 var spell_reserve: Dictionary = {
 	&"fireball": 3, &"lightning": 2, &"swarm": 1, &"hypnosis": 1, &"tornado": 1,
-	&"landbridge": 1,
+	&"landbridge": 1, &"tree_growth": 1,   # Baumwachstum since 2026-12-06
 }
 ## The big spells it saves for, in order: the first one WITHOUT a charge is the
 ## current savings goal, so over time it collects one of each.
@@ -116,7 +116,7 @@ static func economic() -> AIPersonality:
 	p.towers_max = 4
 	p.spell_reserve = {
 		&"fireball": 3, &"lightning": 2, &"swarm": 1, &"hypnosis": 2, &"tornado": 1,
-		&"landbridge": 1,
+		&"landbridge": 1, &"tree_growth": 2,   # the economist grows its woods hardest
 	}
 	p.spell_goals = [
 		&"earthquake", &"volcano", &"golem", &"firestorm", &"supertornado", &"genesis_golem",
@@ -153,7 +153,7 @@ static func defensive() -> AIPersonality:
 	p.defend_radius_mult = 1.25
 	p.spell_reserve = {
 		&"fireball": 3, &"lightning": 2, &"swarm": 2, &"hypnosis": 2, &"tornado": 1,
-		&"landbridge": 1,
+		&"landbridge": 1, &"tree_growth": 1,
 	}
 	p.spell_goals = [
 		&"genesis_golem", &"firestorm", &"earthquake", &"supertornado", &"golem", &"volcano",

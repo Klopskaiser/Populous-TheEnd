@@ -26,6 +26,7 @@ import sys
 import os
 import math
 import zlib
+import json
 import struct
 import traceback
 import numpy as np
@@ -892,6 +893,121 @@ def bogen(xl, xr, z_kaempfer, stich, n=10):
             for i in range(n + 1)]
 
 
+# =============================================================================
+# Innenskelett (Bau- und Zerstoerungsstufen, Nutzervorgabe 2026-12-07)
+# Balken, die die Form des Gebaeudes innen nachbilden. Das Spiel zeigt sie, wenn die Huelle
+# kachelweise abfaellt (Zerstoerung) oder noch nicht steht (Bau). In Stufe 3 fehlt das obere
+# Drittel der Balken; es darf dabei kein Balken in der Luft haengen.
+# Das Skelett geht als <modell>_skelett.json neben das GLB (Spielkoordinaten: x, y oben, z
+# = Blender -y); das Spiel baut die Balken selbst, damit es jeden einzeln splittern lassen kann.
+# =============================================================================
+
+SKELETT_D = 0.15        # Balkenstaerke: duenner flimmert bei Standardzoom (1-2 px)
+SKELETTE = {}           # Modellname -> Skelett, gefuellt von den Bau-Funktionen
+
+
+class Skelett:
+    def __init__(self, d=SKELETT_D):
+        self.d = d
+        self.balken = []    # (a, b) in Blender-Koordinaten
+
+    def balken_neu(self, a, c):
+        self.balken.append((Vector(a), Vector(c)))
+
+    def kette(self, pts):
+        for a, c in zip(pts, pts[1:]):
+            self.balken_neu(a, c)
+
+
+def _abstand_strecken(p1, q1, p2, q2):
+    """Kleinster Abstand zweier Strecken (Ericson, Real-Time Collision Detection 5.1.9)."""
+    d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+    a, e, f = d1.dot(d1), d2.dot(d2), d2.dot(r)
+    if a < 1e-9 and e < 1e-9:
+        return r.length
+    if a < 1e-9:
+        s, t = 0.0, min(max(f / e, 0.0), 1.0)
+    else:
+        c = d1.dot(r)
+        if e < 1e-9:
+            t, s = 0.0, min(max(-c / a, 0.0), 1.0)
+        else:
+            b = d1.dot(d2)
+            nenner = a * e - b * b
+            s = min(max((b * f - c * e) / nenner, 0.0), 1.0) if nenner > 1e-9 else 0.0
+            t = (b * s + f) / e
+            if t < 0.0:
+                t, s = 0.0, min(max(-c / a, 0.0), 1.0)
+            elif t > 1.0:
+                t, s = 1.0, min(max((b - c) / a, 0.0), 1.0)
+    return ((p1 + d1 * s) - (p2 + d2 * t)).length
+
+
+def _getragen(balken, d):
+    """Indizes der Balken, die ueber andere Balken mit dem Boden verbunden sind."""
+    fest = {i for i, (a, c) in enumerate(balken) if min(a.z, c.z) < 0.05}
+    offen = list(fest)
+    while offen:
+        i = offen.pop()
+        for j, (a, c) in enumerate(balken):
+            if j not in fest and _abstand_strecken(a, c, *balken[i]) <= d + 0.03:
+                fest.add(j)
+                offen.append(j)
+    return fest
+
+
+def skelett_schreiben(name, sk):
+    """Legt das obere Drittel fest (faellt in Stufe 3), prueft auf schwebende Balken und
+    schreibt <name>_skelett.json neben das Modell."""
+    n = len(sk.balken)
+    oben = lambda i: max(sk.balken[i][0].z, sk.balken[i][1].z)
+    unten = lambda i: min(sk.balken[i][0].z, sk.balken[i][1].z)
+    # Von oben nach unten; bei gleicher Oberkante zuerst das Liegende (ein Ringbalken vor dem
+    # Pfosten, der ihn traegt), sonst entscheidet ein fester Wuerfel, damit in der
+    # angebrochenen Lage nicht alle Stuempfe gleich aussehen.
+    reihe = sorted(range(n), key=lambda i: (-round(oben(i), 2), -round(unten(i), 2),
+                                            zlib.crc32(b'%d' % i)))
+    weg = set(reihe[:(n + 2) // 3])
+    bleibt = [sk.balken[i] for i in range(n) if i not in weg]
+    for titel, menge in (('voll', sk.balken), ('Stufe 3', bleibt)):
+        lose = len(menge) - len(_getragen(menge, sk.d))
+        if lose:
+            raise RuntimeError('Skelett %s (%s): %d Balken schweben' % (name, titel, lose))
+    log('  Skelett %d Balken, in Stufe 3 fallen %d (oberstes bei %.2f m), nichts schwebt' % (
+        n, len(weg), oben(reihe[0])))
+    spiel = lambda v: [round(v.x, 4), round(v.z, 4), round(-v.y, 4)]
+    zeilen = [json.dumps({'a': spiel(a), 'b': spiel(c), 'oben': i in weg})
+              for i, (a, c) in enumerate(sk.balken)]
+    pfad = os.path.join(MODELLE, 'buildings', name + '_skelett.json')
+    with open(pfad, 'w', encoding='utf-8') as f:
+        f.write('{"staerke": %s,\n "balken": [\n  %s\n ]\n}\n' % (sk.d, ',\n  '.join(zeilen)))
+    log('  geschrieben', pfad)
+
+
+# Steinkreis der Ritualkammer: Reihenfolge, in der die Steine zerbrechen (vorn zuerst, der
+# hohe Stein hinten links bleibt am laengsten), und wie viele je Stufe fehlen.
+STEINKREISE = {}
+STEIN_FOLGE = ['stein_325', 'stein_215', 'stein_165', 'stein_15', 'stein_115', 'stele', 'stein_65']
+STEINE_WEG_JE_STUFE = [0, 2, 4, 6]     # Zerstoerungsstufe 0..3
+STEINE_WEG_BEIM_BAU = [6, 4, 2, 1]     # Baustufe 1..4
+
+
+def steinkreis_schreiben(name, folge, objs):
+    namen = {o.name for o in objs}
+    fehlt = [n for n in folge if n not in namen]
+    if fehlt:
+        raise RuntimeError('Steinkreis %s: Objekte fehlen: %s' % (name, fehlt))
+    zeilen = [json.dumps({'knoten': n, 'rang': i}) for i, n in enumerate(folge)]
+    pfad = os.path.join(MODELLE, 'buildings', name + '_skelett.json')
+    with open(pfad, 'w', encoding='utf-8') as f:
+        f.write('{"huelle_zerfaellt": false,\n "weg_je_stufe": %s,\n "weg_beim_bau": %s,\n'
+                ' "steine": [\n  %s\n ]\n}\n' % (json.dumps(STEINE_WEG_JE_STUFE),
+                                               json.dumps(STEINE_WEG_BEIM_BAU), ',\n  '.join(zeilen)))
+    log('  Steinkreis %d Steine, je Stufe fehlen %s, beim Bau %s' % (
+        len(folge), STEINE_WEG_JE_STUFE, STEINE_WEG_BEIM_BAU))
+    log('  geschrieben', pfad)
+
+
 def beschriften(ob):
     me = ob.data
     log('  %-10s %5d Dreiecke  Materialien: %s' % (
@@ -1009,6 +1125,45 @@ def ramme():
                 b.flaeche([p(ra, w0), p(rb, w0), p(rb, w1), p(ra, w1)],
                           [(u0, lang[i] / t), (u0, lang[i + 1] / t), (u1, lang[i + 1] / t),
                            (u1, lang[i] / t)], 'stroh')
+
+    # Innenskelett: Schwelle, Riegel und Rahm laufen knapp innerhalb der Wandlinie um,
+    # Pfosten an vier Bindungen, an jeder Bindung ein Bundbalken und ein Sparrenpaar unter
+    # dem gewoelbten Dach, First, Koenigspfosten vorn und drei Rippen unter der Halbkuppel.
+    sk = Skelett()
+    E = 0.13                         # Balkenachse so weit innerhalb der Huelle
+    xi, yv, ri = HW - E, YF + E, HW - E
+    Z_S, Z_M, Z_R = 0.08, 1.0, 1.92  # Schwelle, Riegel, Rahm (Wand endet bei 2,02)
+    TP = TOR + 0.12                  # Torpfosten
+    dz = lambda x: dach_z(x) - E - SKELETT_D / 2
+    z_first = dz(0.0)
+    bindung = [yv, -1.3, 0.1, YA]
+    apsis = [(ri * math.cos(math.pi * k / 4), YA + ri * math.sin(math.pi * k / 4)) for k in range(5)]
+    for sx in (-1, 1):
+        for y in bindung:
+            sk.kette([(sx * xi, y, 0.0), (sx * xi, y, Z_M), (sx * xi, y, Z_R)])
+        sk.kette([(sx * TP, yv, 0.0), (sx * TP, yv, Z_M), (sx * TP, yv, 1.86)])
+        for z in (Z_S, Z_M):
+            sk.balken_neu((sx * xi, yv, z), (sx * TP, yv, z))
+        for z in (Z_S, Z_M, Z_R):
+            sk.kette([(sx * xi, y, z) for y in bindung])
+        # Sparren der Bindungen: vom Rahm in drei Stuecken zum First
+        for y in bindung:
+            sk.kette([(sx * xi, y, Z_R)] + [(sx * x, y, dz(x)) for x in (0.75, 0.38)] + [(0.0, y, z_first)])
+    for x, y in apsis[1:4]:
+        sk.kette([(x, y, 0.0), (x, y, Z_M), (x, y, Z_R)])
+    for z in (Z_S, Z_M, Z_R):
+        sk.kette([(x, y, z) for x, y in apsis])
+    for y in bindung:
+        sk.balken_neu((-xi, y, Z_R), (xi, y, Z_R))
+    sk.balken_neu((-TP, yv, 1.86), (TP, yv, 1.86))       # Torsturz
+    sk.kette([(0.0, y, z_first) for y in bindung])        # First
+    sk.balken_neu((0.0, yv, Z_R), (0.0, yv, z_first))    # Koenigspfosten im Giebel
+    for k in (1, 2, 3):
+        w = math.pi * k / 4
+        sk.kette([(apsis[k][0], apsis[k][1], Z_R)]
+                 + [(r * math.cos(w), YA + r * math.sin(w), dz(r)) for r in (0.75, 0.38)]
+                 + [(0.0, YA, z_first)])
+    SKELETTE['fireram_workshop'] = sk
     return b.objekt('fireram_workshop')
 
 
@@ -1064,6 +1219,30 @@ def turm():
         w = math.pi * k / 2
         c, s = math.cos(w), math.sin(w)
         scheibe(b, (1.07 * c, 1.07 * s, DECK_O + 0.20), 0.25, 'stamm_auge', (c, s, 0), seg=10, uv_rund=True)
+
+    # Innenskelett: sechs Pfosten folgen der Verjuengung des Schafts (die Tuer liegt zwischen
+    # zweien), Ringbalken auf jeder Hoehe des Profils, je Geschoss eine schraege Strebe wie eine
+    # Treppe, oben Streben unter dem Holzkragen, Deckring und zwei Deckbalken.
+    sk = Skelett()
+    E = 0.17
+    ri = lambda z: turm_r(max(z, 0.34)) - E
+    ebenen = [0.0, 1.5, 2.8, 3.95]
+    winkel = [math.pi * k / 3 for k in range(6)]
+    punkt = lambda w, z, r=None: ((ri(z) if r is None else r) * math.cos(w),
+                                  (ri(z) if r is None else r) * math.sin(w), z)
+    for w in winkel:
+        sk.kette([punkt(w, z) for z in ebenen])
+    for z in [0.08] + ebenen[1:]:
+        sk.kette([punkt(w, z) for w in winkel + winkel[:1]])
+    for k in range(3):
+        sk.balken_neu(punkt(winkel[k], ebenen[k]), punkt(winkel[k + 1], ebenen[k + 1]))
+    z_deck, r_deck = 4.57, R_DECK - 0.14
+    for w in winkel:
+        sk.balken_neu(punkt(w, ebenen[-1]), punkt(w, z_deck, r_deck))
+    sk.kette([punkt(w, z_deck, r_deck) for w in winkel + winkel[:1]])
+    for k in (0, 1):
+        sk.balken_neu(punkt(winkel[k], z_deck, r_deck), punkt(winkel[k + 3], z_deck, r_deck))
+    SKELETTE['watchtower'] = sk
     return b.objekt('watchtower')
 
 
@@ -1087,7 +1266,10 @@ def ritual():
         c, s = math.cos(w), math.sin(w)
         poly(b, [(rr * c, rr * s, z) for rr, z in profil], 'stein', (-s * r, c * r, 0))
 
-    # Menhire, nach hinten hoeher, kantig wie Bruchstein
+    # Menhire, nach hinten hoeher, kantig wie Bruchstein. Jeder Stein und die Stele sind ein
+    # eigenes Objekt: in den Bau- und Zerstoerungsstufen fehlen einzelne (Nutzervorgabe
+    # 2026-12-07, Steinkreis statt Balkenskelett). STEIN_FOLGE: wer zuerst zerbricht.
+    steine = []
     rng = np.random.default_rng(7)
     for w_grad, h in ((325, 1.50), (15, 1.72), (65, 1.95), (115, 1.95), (165, 1.72), (215, 1.50)):
         w = math.radians(w_grad)
@@ -1096,20 +1278,25 @@ def ritual():
         m = (Matrix.Translation((1.0 * math.cos(w), 1.0 * math.sin(w), 0.08))
              @ Matrix.Rotation(w, 4, 'Z') @ Matrix.Rotation(kipp, 4, 'X')
              @ Matrix.Diagonal((0.7, 1.0, 1.0, 1.0)))
-        with trafo(b, m):
-            dreh(b, [(0.21, 0.0), (0.15, h)], 'fels', seg=5, deckel='oben',
+        bs = Bau()
+        with trafo(bs, m):
+            dreh(bs, [(0.21, 0.0), (0.15, h)], 'fels', seg=5, deckel='oben',
                  verzerr=lambda j, st=streck: st[j])
             if w_grad in (15, 165):    # Schild aussen, fuer die Kamera von der Seite
-                scheibe(b, (0.17, 0, 0.95), 0.19, 'stamm_spirale', (1, 0, 0), seg=10, uv_rund=True)
+                scheibe(bs, (0.17, 0, 0.95), 0.19, 'stamm_spirale', (1, 0, 0), seg=10, uv_rund=True)
+        steine.append(bs.objekt('stein_%d' % w_grad))
 
     # Stele hinten mit Stammeszeichen
     stele = [(-0.31, 0.10), (0.31, 0.10), (0.30, 1.50)] + \
         [(0.28 * math.cos(math.pi * i / 4), 1.50 + 0.30 * math.sin(math.pi * i / 4)) for i in range(1, 4)] + \
         [(-0.30, 1.50)]
-    with trafo(b, Matrix.Translation((0, 1.12, 0))):
-        prisma_xz(b, stele, -0.11, 0.11, 'fels')
-        scheibe(b, (0, -0.135, 1.28), 0.29, 'stamm_spirale', (0, -1, 0), seg=10, uv_rund=True)
-        scheibe(b, (0, 0.135, 1.28), 0.29, 'stamm_spirale', (0, 1, 0), seg=10, uv_rund=True)
+    bs = Bau()
+    with trafo(bs, Matrix.Translation((0, 1.12, 0))):
+        prisma_xz(bs, stele, -0.11, 0.11, 'fels')
+        scheibe(bs, (0, -0.135, 1.28), 0.29, 'stamm_spirale', (0, -1, 0), seg=10, uv_rund=True)
+        scheibe(bs, (0, 0.135, 1.28), 0.29, 'stamm_spirale', (0, 1, 0), seg=10, uv_rund=True)
+    steine.append(bs.objekt('stele'))
+    STEINKREISE['ritual_chamber'] = STEIN_FOLGE
 
     # Altar: Stufe, Steintrommel mit violetter Glut, schwebende Kugel
     # Die Stufe traegt das Stammeszeichen: um die Trommel bleibt ein farbiger Ring sichtbar
@@ -1130,7 +1317,7 @@ def ritual():
         with trafo(b, Matrix.Translation((1.365 * math.cos(w), 1.365 * math.sin(w), 0.45))):
             dreh(b, [(0.04, 0.0), (0.14, 0.12)], 'eisen', seg=6)
             dreh(b, [(0.13, 0.11)], 'violett', seg=6, deckel='oben')
-    return b.objekt('ritual_chamber')
+    return [b.objekt('ritual_chamber')] + steine
 
 
 # =============================================================================
@@ -1379,8 +1566,15 @@ def main():
         os.makedirs(os.path.dirname(os.path.join(MODELLE, datei)), exist_ok=True)
         log(n)
         leeren()
-        objs = [fn()]
+        objs = fn()
+        if not isinstance(objs, list):
+            objs = [objs]
         ausgeben(datei, objs)
+        modell = os.path.splitext(os.path.basename(datei))[0]
+        if modell in SKELETTE:
+            skelett_schreiben(modell, SKELETTE[modell])
+        if modell in STEINKREISE:
+            steinkreis_schreiben(modell, STEINKREISE[modell], objs)
         if VORSCHAU:
             vorschau(n, objs)
     log('fertig')

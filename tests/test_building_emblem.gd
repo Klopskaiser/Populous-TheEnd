@@ -10,8 +10,10 @@ extends TestBase
 const MODELS: Array[String] = ["fireram_workshop", "watchtower", "ritual_chamber", "wood_depot"]
 ## Painted surfaces per model: the emblem shield, plus the ridge paint (stamm_dach) on
 ## the workshop, the paint blotches on the tower railing (stamm_bruestung) and the
-## painted post caps of the wood depot (stamm_pfosten).
-const PAINTED: Dictionary = {"fireram_workshop": 2, "watchtower": 2, "ritual_chamber": 1,
+## painted post caps of the wood depot (stamm_pfosten). The ritual chamber's spiral
+## sits on the floor ring and on three stones, each its own node since 2026-12-07
+## (stones fall one by one, BuildingSkeleton): four surfaces.
+const PAINTED: Dictionary = {"fireram_workshop": 2, "watchtower": 2, "ritual_chamber": 4,
 	"wood_depot": 2}
 const SCENES: Dictionary = {
 	"fireram_workshop": preload("res://scenes/buildings/fire_ram_workshop.tscn"),

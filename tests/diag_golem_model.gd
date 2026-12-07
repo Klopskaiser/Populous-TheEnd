@@ -25,7 +25,8 @@ extends SceneTree
 ## (golem 1.11, demon golem 1.39 — DemonGolem.model_scale), e.g.
 ##   ... -- <output dir> "" golem_demon.glb 1.39
 ##
-## The "Flag" mesh gets a tribe-coloured material like Golem._refresh_flag_color
+## Vertex colours are switched on like Golem.use_vertex_colors does in the game (2026-12-06), and
+## the "Flag" mesh gets a tribe-coloured material like Golem._refresh_flag_color
 ## does, so the stills also show how much tribe colour is visible.
 
 const MODEL: String = "res://assets/models/units/golem.glb"
@@ -172,6 +173,7 @@ func _place(scene: PackedScene, poses: Array, step: Vector3) -> void:
 		model.position = step * float(i)
 		model.scale = Vector3(_wide, 1.0, _wide)
 		_stage.add_child(model)
+		Golem.use_vertex_colors(model)   # as the game does (vertex colours on, bugfix 2026-12-06)
 		var flag: MeshInstance3D = model.find_child("Flag", true, false) as MeshInstance3D
 		if flag != null:
 			var mat: StandardMaterial3D = StandardMaterial3D.new()

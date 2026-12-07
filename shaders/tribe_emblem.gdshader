@@ -17,6 +17,10 @@ shader_type spatial;
 // one-sided shields lose nothing: their back faces sit inside walls or the stele.
 render_mode cull_disabled;
 
+// Falls off tile by tile with the rest of the shell on buildings that have an inner
+// skeleton; tint_emblem_surfaces() sets decay_single_sided = false (both sides, see above).
+#include "res://shaders/building_decay.gdshaderinc"
+
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 tribe_color : source_color = vec4(1.0);
 uniform float mask_low = 0.40;
@@ -24,12 +28,19 @@ uniform float mask_high = 0.52;
 // Typical paint luminance: maps to the full tribe colour.
 uniform float paint_white = 0.67;
 
+void vertex() {
+	decay_pos = VERTEX;
+}
+
 void fragment() {
+	if (decay_cut(FRONT_FACING)) {
+		discard;
+	}
 	vec3 c = texture(albedo_tex, UV).rgb;
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	float m = smoothstep(mask_low, mask_high, l);
 	vec3 painted = tribe_color.rgb * clamp(l / paint_white, 0.0, 1.15);
-	ALBEDO = mix(c, painted, m);
+	ALBEDO = mix(c, painted, m) * decay_shade(FRONT_FACING);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.2;
 }
