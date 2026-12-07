@@ -194,6 +194,11 @@ func unit_kind() -> StringName:
 	return &"brave"
 
 
+## Idle crowd may sit in the kernel (Unit._enter_soa_idle_hold, perf 2026-12-07).
+func _idle_hold_ok() -> bool:
+	return true
+
+
 ## May this worker fell trees, pick wood up and haul it around? The technician
 ## says no: he builds and repairs, but wood is not his job (user spec
 ## 2026-09-09). Guards every wood order below plus the automatic sourcing in

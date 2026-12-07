@@ -119,7 +119,16 @@ func is_cell_walkable(cell: Vector2i) -> bool:
 ## most once per ISLAND_REFRESH_MS (briefly stale labels self-heal).
 const ISLAND_REFRESH_MS: int = 1000
 
-var _islands: PackedInt32Array = PackedInt32Array()
+## Island labels as horizontal RUNS of walkable cells (perf 2026-12-07): per row
+## the runs [start, end) in x, their island label, and where each row's runs
+## begin (_row_first[z] .. _row_first[z + 1]). A per-cell flood fill over the
+## 432 maps took 40-70 ms in GDScript and ran every second while a golem
+## trampled; the runs are found with the native find() and joined row to row,
+## so the work scales with the number of runs (a few per row), not with cells.
+var _run_start: PackedInt32Array = PackedInt32Array()
+var _run_end: PackedInt32Array = PackedInt32Array()
+var _run_label: PackedInt32Array = PackedInt32Array()
+var _row_first: PackedInt32Array = PackedInt32Array()
 var _islands_dirty: bool = true
 var _islands_computed_ms: int = 0
 
@@ -142,51 +151,100 @@ func island_at(cell: Vector2i) -> int:
 	if cell.x < 0 or not terrain.in_bounds(cell):
 		return -1
 	_ensure_islands()
-	return _islands[cell.y * terrain.size + cell.x]
+	# Binary search for the run of this row that could hold cell.x.
+	var lo: int = _row_first[cell.y]
+	var hi: int = _row_first[cell.y + 1] - 1
+	while lo <= hi:
+		var mid: int = (lo + hi) >> 1
+		if cell.x < _run_start[mid]:
+			hi = mid - 1
+		elif cell.x >= _run_end[mid]:
+			lo = mid + 1
+		else:
+			return _run_label[mid]
+	return -1
 
 
-## Flood-fill labelling over the walkable grid (4-connected — matching
+## Labels the walkable grid's connected components (4-connected — matching
 ## DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES, where a diagonal never connects cells
-## that are not already 4-connected).
+## that are not already 4-connected). Reads walkable_map, the byte mirror of
+## the A* solidity that update_region keeps in lockstep.
 func _ensure_islands() -> void:
 	if not _islands_dirty:
 		return
 	var now: int = Time.get_ticks_msec()
-	if not _islands.is_empty() and now - _islands_computed_ms < ISLAND_REFRESH_MS:
+	if not _row_first.is_empty() and now - _islands_computed_ms < ISLAND_REFRESH_MS:
 		return
 	_islands_dirty = false
 	_islands_computed_ms = now
 	var t0: int = Time.get_ticks_usec()
 	dbg_island_fills += 1
 	var size: int = terrain.size
-	_islands.resize(size * size)
-	_islands.fill(-1)
+	var starts: PackedInt32Array = PackedInt32Array()
+	var ends: PackedInt32Array = PackedInt32Array()
+	var row_first: PackedInt32Array = PackedInt32Array()
+	row_first.resize(size + 1)
+	var parent: PackedInt32Array = PackedInt32Array()
+	var walk: PackedByteArray = walkable_map
+	var prev_a: int = 0   # previous row's runs: [prev_a, prev_b)
+	var prev_b: int = 0
+	for z in range(size):
+		var row: PackedByteArray = walk.slice(z * size, (z + 1) * size)
+		var first: int = starts.size()
+		row_first[z] = first
+		var x: int = row.find(1)
+		var k: int = prev_a
+		while x >= 0:
+			var e: int = row.find(0, x)
+			if e < 0:
+				e = size
+			var r: int = starts.size()
+			starts.append(x)
+			ends.append(e)
+			parent.append(r)
+			# Join every run of the row above that overlaps [x, e) (shares a column).
+			while k < prev_b and ends[k] <= x:
+				k += 1
+			var j: int = k
+			while j < prev_b and starts[j] < e:
+				var ra: int = _uf_find(parent, r)
+				var rb: int = _uf_find(parent, j)
+				if ra != rb:
+					parent[maxi(ra, rb)] = mini(ra, rb)
+				j += 1
+			if e >= size:
+				break
+			x = row.find(1, e)
+		prev_a = first
+		prev_b = starts.size()
+	row_first[size] = starts.size()
+	# Dense labels 0..n-1 in scan order (the first cell of an island names it).
+	var labels: PackedInt32Array = PackedInt32Array()
+	labels.resize(starts.size())
 	var next_id: int = 0
-	var queue: PackedInt32Array = PackedInt32Array()
-	for start in range(size * size):
-		if _islands[start] != -1 \
-				or _astar.is_point_solid(Vector2i(start % size, start / size)):
-			continue
-		queue.resize(0)
-		queue.push_back(start)
-		_islands[start] = next_id
-		var head: int = 0
-		while head < queue.size():
-			var idx: int = queue[head]
-			head += 1
-			var cz: int = idx / size
-			for n in [idx - 1, idx + 1, idx - size, idx + size]:
-				if n < 0 or n >= size * size or _islands[n] != -1:
-					continue
-				# Row wrap guard for the +-1 neighbours.
-				if absi(n - idx) == 1 and n / size != cz:
-					continue
-				if _astar.is_point_solid(Vector2i(n % size, n / size)):
-					continue
-				_islands[n] = next_id
-				queue.push_back(n)
-		next_id += 1
+	for r in range(starts.size()):
+		var root: int = _uf_find(parent, r)
+		if root == r:
+			labels[r] = next_id
+			next_id += 1
+		else:
+			labels[r] = labels[root]   # root < r: already labelled
+	_run_start = starts
+	_run_end = ends
+	_run_label = labels
+	_row_first = row_first
 	dbg_island_us += Time.get_ticks_usec() - t0
+
+
+static func _uf_find(parent: PackedInt32Array, i: int) -> int:
+	var root: int = i
+	while parent[root] != root:
+		root = parent[root]
+	while parent[i] != root:
+		var nxt: int = parent[i]
+		parent[i] = root
+		i = nxt
+	return root
 
 
 ## True when the cell is reserved by a building footprint (steep-but-empty

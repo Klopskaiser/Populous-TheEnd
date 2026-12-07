@@ -227,13 +227,29 @@ func _tick_growth() -> void:
 		while crew.size() > target:
 			eject_crew(crew.size() - 1)
 		return
-	var deficit: int = target - crew.size() - _incoming_crew_count()
-	while deficit > 0:
-		var brave: Unit = _find_idle_brave_near()
-		if brave == null:
-			return
-		brave.order_man_hut(self)
-		deficit -= 1
+	if crew.size() >= target:
+		return
+	# Perf (2026-12-07): ONE radius query for both questions — the braves already
+	# on their way in and the idle ones to pull in (nearest first). Before, the
+	# incoming count and every single pick each walked the 16-20 m crowd around the
+	# hut (0.3 ms per hut and second in a 1000-strong base).
+	var here: Vector3 = center_world()
+	var incoming: int = 0
+	var picks: Array = []   # [squared distance, brave]
+	for u in unit_manager.get_units_in_radius(here, MAN_RADIUS + 4.0):
+		if u.state == Unit.State.GARRISON and u.garrison_target == self \
+				and not u.garrison_housed:
+			incoming += 1
+		elif _is_idle_crew_candidate(u):
+			var d: float = Vector2(u.position.x - here.x, u.position.z - here.z).length_squared()
+			if d <= MAN_RADIUS * MAN_RADIUS:
+				picks.append([d, u])
+	var deficit: int = target - crew.size() - incoming
+	if deficit <= 0 or picks.is_empty():
+		return
+	picks.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in range(mini(deficit, picks.size())):
+		(picks[i][1] as Unit).order_man_hut(self)
 
 
 ## Braves currently walking toward THIS hut to be admitted (not yet housed).
@@ -246,17 +262,20 @@ func _incoming_crew_count() -> int:
 	return n
 
 
+## Own idle brave with no other task/destination — may be pulled in as crew.
+func _is_idle_crew_candidate(u: Unit) -> bool:
+	return u.tribe_id == tribe_id and u.unit_kind() == &"brave" \
+		and u.state == Unit.State.IDLE and u.garrison_target == null \
+		and u.can_take_orders()
+
+
 ## Nearest own idle brave within MAN_RADIUS that has no other task/destination.
 func _find_idle_brave_near() -> Unit:
 	var best: Unit = null
 	var best_d: float = INF
 	var here: Vector3 = center_world()
 	for u in unit_manager.get_units_in_radius(here, MAN_RADIUS):
-		if u.tribe_id != tribe_id or u.unit_kind() != &"brave":
-			continue
-		if u.state != Unit.State.IDLE or not u.can_take_orders():
-			continue
-		if u.garrison_target != null:
+		if not _is_idle_crew_candidate(u):
 			continue
 		var d: float = Vector2(u.position.x - here.x, u.position.z - here.z).length_squared()
 		if d < best_d:

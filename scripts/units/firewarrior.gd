@@ -37,6 +37,11 @@ func unit_kind() -> StringName:
 	return &"firewarrior"
 
 
+## Idle crowd may sit in the kernel (Unit._enter_soa_idle_hold, perf 2026-12-07).
+func _idle_hold_ok() -> bool:
+	return true
+
+
 func _is_combatant() -> bool:
 	return true
 

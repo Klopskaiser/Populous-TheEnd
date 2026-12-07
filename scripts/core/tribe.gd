@@ -144,7 +144,29 @@ func at_unit_cap() -> bool:
 
 
 ## Sum of the housing capacity of all (finished) buildings.
+## Perf (2026-12-07): every hut asks this in every tick, and the sum walks all
+## buildings — quadratic in the hut count (4 ms per tick at 120 huts). While a
+## BuildingManager tick runs, the sum is taken once (begin_housing_cache /
+## end_housing_cache); a hut finished or wrecked mid-tick shows up one tick later.
+## Outside that window (tests, UI) it is always computed fresh.
 func housing_capacity() -> int:
+	if _housing_cache >= 0:
+		return _housing_cache
+	return _sum_housing_capacity()
+
+
+var _housing_cache: int = -1
+
+
+func begin_housing_cache() -> void:
+	_housing_cache = _sum_housing_capacity()
+
+
+func end_housing_cache() -> void:
+	_housing_cache = -1
+
+
+func _sum_housing_capacity() -> int:
 	var total: int = 0
 	for building in buildings:
 		total += building.housing_capacity()

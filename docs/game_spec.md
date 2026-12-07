@@ -349,6 +349,18 @@
 > **Portrait der Schamanin:** zeigt für eine stehende Schamanin dasselbe Bild wie die Welt —
 > Ruhepose, und die Idle-Animation nur dann, wenn sie in der Welt gerade läuft
 > (`Sidebar._sync_portrait_rest` fragt `UnitRenderer.idle_frame` mit denselben Werten).
+>
+> **Ruhende Kämpfer im Kernel (Leistung, 2026-12-07):** Braves, Krieger und Feuerkrieger
+> (`_idle_hold_ok()`), die ohne Auftrag, Buff-Arbeit, Brand, Rückstoß, Hypnose und bei voller
+> Gesundheit stehen, parken bis zu `Unit.IDLE_HOLD_SPAN` (0,5 s; Kämpfer höchstens bis zur
+> nächsten Feindsuche) im SoA-Hold `UnitManager.HOLD_IDLE` statt jeden Tick ihren Objekt-Tick
+> zu laufen. Der Kernel verwirft den Hold, sobald der Zustand nicht mehr IDLE ist; Schaden,
+> Hypnose und eingereihte Befehle wecken sofort (`_wake_idle_hold`), die abgelaufene Zeit wird
+> auf Suchtimer und Kampfruhe gebucht (`_settle_idle_hold`). Verhalten unverändert, nur seltener
+> gerechnet. Ebenfalls rein technisch: Gebäudesuche von Einheiten und Golem-Treffzonen über
+> das Raster `BuildingManager.building_indices_near`/`building_indices_touching` (16 m),
+> Wohnplatz-Summe je Stamm einmal pro Gebäudetick (`Tribe.begin_housing_cache`), Inselzählung
+> im Navigationsgitter über Zeilenläufe (`NavGrid._ensure_islands`).
 
 ## 5. Gebäude & Wirtschaft
 
