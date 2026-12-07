@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hs5453j15iii"
-path="res://.godot/imported/golem_demon_rock.png-69b8788a379401eecbeabcda5a0a391c.ctex"
+uid="uid://dtu3awpiu88vl"
+path="res://.godot/imported/golem_demon_kleid_farbe.png-439f118bbdc156d1cbaf4a9006094b58.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "83a30bb9b9792c02384a24f8689cb45e"
+"md5": "841b3c364d0cd4a265020f25ab5e78eb"
 }
 
 [deps]
 
-source_file="res://assets/models/units/golem_demon_rock.png"
-dest_files=["res://.godot/imported/golem_demon_rock.png-69b8788a379401eecbeabcda5a0a391c.ctex"]
+source_file="res://assets/models/units/golem_demon_kleid_farbe.png"
+dest_files=["res://.godot/imported/golem_demon_kleid_farbe.png-439f118bbdc156d1cbaf4a9006094b58.ctex"]
 
 [params]
 

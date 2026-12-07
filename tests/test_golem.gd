@@ -279,7 +279,9 @@ func test_golem_has_the_build_of_the_watchtower_but_is_a_tenth_shorter() -> void
 	# gleichmaessig mit der Hoehe skaliert. Die Flaechen behalten ihre Groesse (body_width_scale).
 	check(g.model_scale().is_equal_approx(Vector3.ONE * Golem.MODEL_SCALE_Y),
 		"the golem's own model is scaled evenly since 2026-12-06 (no squash)")
-	check_near(g.body_width_scale(), Golem.MODEL_SCALE, "the balance still counts the body width of the squashed build")
+	check_near(g.body_width_scale(), g.model_scale().x, "the balance counts the model's body width (body_scale 1 since 2026-12-07; before the squashed build's)")
+	check_near(Balance.GOLEM_BODY_ANCHOR_WIDTH, 8.704786 * Balance.GOLEM_HEIGHT / Balance.GOLEM_BUILD_HEIGHT,
+		"her anchor width shrank with it (her values unchanged)", 0.000001)
 	check_near(g.body_footprint_scale(), Balance.GOLEM_FINE_BODY_SCALE,
 		"her footprint (target circle, sit areas) is 5 % smaller than the squashed build's (2026-12-06)")
 	check_near(g.walk_clip_speed(), 2.658 * g.model_scale().z, "the walk stride follows the model")
@@ -1785,7 +1787,7 @@ func test_giant_walks_straight_through_buildings() -> void:
 	_free_world(w)
 
 
-## Was den Giganten noch aufhaelt: das Meer und GROSSE Klippen (mehr als 20 %
+## Was den Giganten noch aufhaelt: das Meer und GROSSE Klippen (mehr als 15 %
 ## seiner Koerperhoehe auf einem Meter Weg). Ein Absatz, an dem Fusseinheiten
 ## scheitern, ist fuer ihn keiner.
 func test_giant_line_stops_only_at_the_sea_and_big_cliffs() -> void:
@@ -1795,23 +1797,25 @@ func test_giant_line_stops_only_at_the_sea_and_big_cliffs() -> void:
 	_level_to(g, 7)
 	var limit: float = g.giant_step_limit()
 	check_near(limit, g.height_m() * Balance.GOLEM_GIANT_STEP_SHARE,
-		"the step limit is a fifth of the body height (%.2f m at level 7)" % limit)
+		"the step limit is 15 %% of the body height (%.2f m at level 7)" % limit)
+	check_near(Balance.GOLEM_GIANT_STEP_SHARE, 0.15, "15 % (user spec 2026-12-07)")
 	var a: Vector3 = Vector3(20, 5, 20)
 	var b: Vector3 = Vector3(40, 5, 20)
 	check(Golem.giant_line_clear(td, a, b, limit), "level ground is free")
-	# A 3-m ledge: too steep for foot units, nothing for the giant.
+	# A 2-m ledge: too steep for foot units, nothing for the giant (2,5 m at level 7).
 	for z in range(14, 27):
 		for x in range(30, 34):
-			td.set_vertex_height(x, z, 8.0)
+			td.set_vertex_height(x, z, 7.0)
 	w.nav.update_region(Rect2i(27, 12, 10, 17))
-	check(not w.nav.is_cell_walkable(Vector2i(29, 20)), "foot units cannot take the 3-m ledge")
+	check(not w.nav.is_cell_walkable(Vector2i(29, 20)), "foot units cannot take the 2-m ledge")
 	check(Golem.giant_line_clear(td, a, b, limit), "the giant can")
 	# A 9-m cliff stops him too ...
 	for z in range(14, 27):
 		for x in range(30, 34):
 			td.set_vertex_height(x, z, 14.0)
 	check(not Golem.giant_line_clear(td, a, b, limit), "a 9-m cliff stops the level-7 giant")
-	check(Golem.giant_line_clear(td, a, b, 20.0), "but not one who has grown to 100 m")
+	check(Golem.giant_line_clear(td, a, b, 100.0 * Balance.GOLEM_GIANT_STEP_SHARE),
+		"but not one who has grown to 100 m")
 	# ... and the sea always does.
 	for z in range(14, 27):
 		for x in range(30, 34):
@@ -4106,6 +4110,34 @@ func _seated(w: Dictionary) -> Golem:
 	return g
 
 
+## A seated demon golem (old model: hands closer to the seat than the feet), like _seated.
+## A demon golem with the old model's hands, closer in than his feet (Balance.GOLEM_SIT_HAND_BACK; every
+## model since 2026-12-07 rests them further out) — only for the turning test.
+class OldHandsDemon extends DemonGolem:
+	func sit_hand_back() -> float:
+		return Balance.GOLEM_SIT_HAND_BACK
+
+
+func _seated_demon(w: Dictionary, old_hands: bool = false) -> Golem:
+	var scene: PackedScene = load("res://scenes/units/demon_golem.tscn")
+	if old_hands:
+		var proto: Node3D = OldHandsDemon.new()
+		scene = PackedScene.new()
+		scene.pack(proto)
+		proto.free()
+	var g: Golem = _spawn(w, scene, 0, Vector3(64, 5, 70)) as Golem
+	while not g.can_sit():
+		g._credit_kill()
+	g._stretch_queued = false
+	g.health = g.max_health
+	g.facing = Vector3(0, 0, 1)
+	g.snap_heading()
+	g.tick(TICK)
+	_sit_until_seated(w, g)
+	g.sit_combat = GolemSitCombat.new(g)
+	return g
+
+
 ## Ticks only the golem until `cond` holds (or the limit).
 func _tick_golem_until(g: Golem, cond: Callable, limit: int = 200) -> int:
 	var n: int = 0
@@ -4216,7 +4248,7 @@ func test_sit_leg_lane_runs_from_her_body_to_the_stretched_foot() -> void:
 	var mid_r: Vector3 = c.impact_point(GolemSitCombat.KICK_R)
 	check(c.in_kick_lane(mid_r + fwd * (g.sit_kick_to() * sz * 0.9), -1.0)
 		and not c.in_kick_lane(mid_r + fwd * (g.sit_kick_to() * sz + 0.5), -1.0), "it ends just beyond the tip of the stretched shoe")
-	check_near(g.sit_kick_to() * sz, 10.97, "11,0 m ahead of her feet at 31,3 m (since 2026-12-06 her own model: the toe lies at 1,26 m of the 4-m model, before 1,03)", 0.05)
+	check_near(g.sit_kick_to() * sz, 8.70, "8,7 m ahead of her feet at 31,3 m (since 2026-12-07 her new sit posture: the toe lies at 0,97 m of the 4-m model; 2026-12-06 1,26, before 1,03)", 0.05)
 	check(g.sit_kick_to() * sz > c._ahead_of_feet(c.stomp_point(-1.0)) + c.stomp_radius(),
 		"it reaches further ahead than the foot stomp")
 	check(c.in_kick_lane(mid_r - fwd * (g.sit_kick_from() * sz * 0.9), -1.0)
@@ -4314,7 +4346,7 @@ func test_every_attack_takes_its_row_of_the_attack_table() -> void:
 			"%s: the headbutt has its own row too" % g.unit_kind(), 0.000001)
 		check_near(g.crab_air_radius(), float(head["area"]) * g.sit_body_ratio() * Balance.GOLEM_SIT_MULT_AREA, "(its zone's radius)", 0.000001)
 		g.free()
-	check_near(Golem.sit_ref_body_width(), Golem.MODEL_SCALE * 30.0 / Balance.GOLEM_HEIGHT, "areas refer to the golem's body at 30 m")
+	check_near(Golem.sit_ref_body_width(), Golem.MODEL_SCALE_Y * 30.0 / Balance.GOLEM_HEIGHT, "areas refer to the golem's body at 30 m (the model's width since 2026-12-07)")
 	# Every attack's damage is its own (user spec 2026-11-19): standing, base value (level 0) + the golem's
 	# bonus for its category, flat; seated, its value at 30 m — the normal golem gains nothing on top (his
 	# damage stops growing after level 7). Trample: a multiple of the trample damage.
@@ -4853,18 +4885,23 @@ func test_she_does_not_sit_down_where_a_hand_would_rest_on_a_cliff() -> void:
 
 ## Drehen im Sitzen nur ueber moegliche Richtungen (Nutzervorgabe 2026-11-18): ist der kurze Weg
 ## blockiert, dreht sie sich den langen Weg herum; ist die Zielrichtung selbst unmoeglich, gar nicht.
+## Since 2026-12-07 every golem has the refined model (the demon golem too): seated, the hands rest a little
+## further from the seat (1,39 at 4 m) than the feet (1,32), so on the long way round the lines to the hands
+## sweep every spot a foot meets on the short way — a pillar under a foot blocks both ways, and one under a
+## hand blocks only narrow stretches (narrower than the 10-degree samples of the turn). The turning logic is
+## the same for all; it is tested with the old model's hands, closer in (OldHandsDemon, Balance.GOLEM_SIT_HAND_BACK).
 func test_seated_she_turns_only_through_possible_headings() -> void:
 	var w: Dictionary = _make_world()
-	var g: Golem = _seated(w)
+	var g: Golem = _seated_demon(w, true)
 	var c: GolemSitCombat = g.sit_combat
 	var at: Callable = func(deg: float) -> Vector3:
 		var a: float = deg_to_rad(deg)
 		return Vector3(sin(a), 0.0, cos(a))
 	check(g.heading().angle_to(at.call(0.0)) < 0.01, "(she faces +z, angle 0)")
+	check_near(g.sit_hand_back(), Balance.GOLEM_SIT_HAND_BACK, "(the old model's hands, closer in)")
 	# A tall pillar where one of her feet would rest at +45 degrees (the other foot meets it a
 	# little further on — both on the short way; a pillar under a hand would block both ways).
-	# Since 2026-12-06 her hands rest a little further back (her own model): a pillar right at the foot reaches
-	# the lines to her hands on the long way round — it moves outward until only her foot meets it.
+	# It moves outward until only her foot meets it.
 	var foot45: Vector3 = g.sit_contacts(g.position, at.call(45.0))[0]
 	var outward: Vector3 = Vector3(foot45.x - g.position.x, 0.0, foot45.z - g.position.z).normalized()
 	var ground0: float = (w.td as TerrainData).get_height(foot45.x, foot45.z)
@@ -5729,8 +5766,8 @@ func test_crab_walk_strides_per_model() -> void:
 	var d: DemonGolem = DemonGolem.new()
 	var gen: GenesisGolem = GenesisGolem.new()
 	check_near(g.crab_clip_speed(), 1.029 * g.model_scale().z, "golem 1,029 m per loop at 4 m")
-	check_near(d.crab_clip_speed(), 0.997 * d.model_scale().z, "demon golem 0,997 m")
-	check_near(gen.crab_clip_speed(), 1.012 * gen.model_scale().z, "genesis golem 1,012 m")
+	check_near(d.crab_clip_speed(), 1.020 * d.model_scale().z, "demon golem 1,020 m (his refined model, 2026-12-07; before 0,997)")
+	check_near(gen.crab_clip_speed(), 1.038 * gen.model_scale().z, "genesis golem 1,038 m (his refined model, 2026-12-07; before 1,012)")
 	check_near(Balance.GOLEM_CRAB_SPEED_SHARE, 0.5, "50 % of the walking speed (user spec 2026-11-20; 40 % before)")
 	g.free()
 	d.free()
@@ -5872,7 +5909,9 @@ func test_crab_airship_approach_avoids_the_rim() -> void:
 	var g: Golem = _sit_golem(w, 0, Vector3(64, 5, 70))
 	g.facing = Vector3(0, 0, -1)
 	g.snap_heading()
-	g.position = Vector3(64, 5, 112)
+	# 2026-12-07: 2 m further in (was 112) — with the refined models' sit posture her hands rest further back and
+	# at 112 they would lie off the disc (she could not sit there at all).
+	g.position = Vector3(64, 5, 110)
 	g._sync_soa_pos()
 	g.tick(TICK)
 	check(_sit_until_seated(w, g), "she sits near the rim, facing the middle")

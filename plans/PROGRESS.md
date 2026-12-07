@@ -14241,6 +14241,22 @@ Flaechenzaubern zaehlt nur der Mittelpunkt).
 - **Ausstehend:** manuelle Pruefung im Spiel (Bannkreise, roter Cursor, Abbruch unterwegs, KI gegen bemannte
   Spielertuerme).
 
+### Fahrzeugwrack: Feuerramme fliegt auseinander, Katapult zersplittert (2026-12-07, Nutzervorgabe)
+- `VehicleWreck` (`scripts/units/vehicle_wreck.gd`): zerlegt das echte Fahrzeugmodell nach Dreiecksschwerpunkt in
+  Wuerfelzellen (Mesh-Raum, Cache je Mesh und Zellgroesse; ein Mesh kaum groesser als eine Zelle bleibt ganz) und wirft
+  jedes Stueck ueber `BuildingShards`. `BLAST` (Feuerramme, Zelle 0,3 m, 2,2-5,8 m/s seitlich, 3,5-8 m/s hoch, schneller
+  Drall), `SPLINTER` (Katapult, 0,55 m, 0,7-2 m/s seitlich, 0,8-2,2 m/s hoch). Materialien doppelseitig (offene Schalen),
+  gehasht statt `randf`, hoechstens 80 Stuecke.
+- `BuildingShards.LIE_KEEP`: Fahrzeugstuecke landen gekippt (aufrecht hingelegt setzten sie das Katapult am Boden wieder
+  zusammen); `_lay_down` behaelt die Skalierung.
+- `CrewedVehicle._break_apart` / `wreck_style()`: jede Landzerstoerung (auch Ausbrennen und Tornadospitze) zerlegt das
+  Modell; ohne Meshdaten (headless) wie bisher `BuildingDebris` bzw. Versinken. Wasser versinkt weiter. `FireRam` → BLAST.
+- Tests `test_vehicle_wreck.gd` (26, Ersatzmodell aus Primitiven, weil importierte Meshes headless keine Daten haben).
+  Suite 10074/0. Pruefbilder `tests/diag_vehicle_wreck.gd` → `tools/fahrzeuge/bilder_wrack` (ignoriert). Im laufenden
+  Spiel nicht gesichtet.
+- Nachtrag: Luftschiff explodiert wie die Feuerramme (`Airship.explode` → `_break_apart(true)`, BLAST); das neue Modell
+  hat nur ~110 Dreiecke, daher `wreck_cell()` 0,7 m (sonst nur Einzeldreiecke). Diag-Reihe `luft_*`. Suite 10077/0.
+
 ### Karten: Bergpass entfernt, Inselreich und Vier Rampen neu (2026-12-07, Nutzerwunsch)
 
 - **Bergpass** aus `MapGenerator.map_ids()`, `display_name`, `generate`, `spawn_anchors` entfernt (`_gen_bergpass`,
@@ -14269,3 +14285,20 @@ Flaechenzaubern zaehlt nur der Mittelpunkt).
   Partie defensiv gegen aggressiv (Insel, 2 Staemme, 1500 s): die defensive KI war nach 300 s ausgeloescht, ohne
   einen Turm zu bemannen — die Taktik kam im KI-gegen-KI-Spiel nicht vor und ist nur durch die Tests belegt.
   Beobachtung (nicht untersucht, kein Bezug zum Bann erkennbar): die defensive KI verliert auf der Insel sehr frueh.
+
+### Golem und Genesisgolem neu aus der Werkstatt (2026-12-07, Nutzervorgabe)
+
+- **Auftrag:** „ok, passt jetzt füge beide files ins spiel ein“ — `golem.glb` (neue Sitzhaltung: Becken kippt mit, Füße weiter
+  vor) und `golem_genesis.glb` (überarbeitetes Modell „Golem fein“, eigene Texturen für Top und Shorts), danach `--headless --import`.
+- **Zonen nachgemessen** (`gymnastikschuh/golem_fein/zonen_messen.mjs`): im Sitz liegt der Körper 0,27–0,29 weiter hinter den
+  Füßen. `GOLEM_FINE_SIT_KICK_FROM/TO` 1,13/1,40 → 1,42/1,11, `_SIT_HAND_BACK` 2,2 → 2,5, `_SIT_LEVEL_BACK` 2,45 → 2,72,
+  `_CRAB_AIR_BACK` 2,4 → 2,67. Stehende Maße (Tritt) unverändert.
+- **Genesisgolem:** gleichmäßig skaliert (erbt `Golem.model_scale`), erbt die Maße `GOLEM_FINE_*` (misst 1–2 cm anders),
+  `WALK_CLIP_STRIDE` 2,681, `CRAB_CLIP_STRIDE_GENESIS` 1,038. `body_footprint_scale` / `sit_area_factor` bleiben 1 (Balance, offen).
+- **Bugfix Krebsgang-Trampeln:** gesucht wurde nur im Körperkreis (`collision_radius`); die Hände liegen jetzt knapp außerhalb
+  (1,57 gegen 1,55 der Sitzmitte) — jetzt wie beim Drehen im Sitzen so weit, wie die Glieder reichen.
+- **Tests:** `test_golem` (Bein-Schneise 8,7 m, Genesis-Krebsschritt, Kartenrand-Sitz 2 m weiter innen; das Drehen über mögliche
+  Richtungen prüft jetzt der Dämonengolem — bei den neuen Modellen liegen die Hände weiter außen als die Füße, ein Pfeiler unter
+  dem Fuß sperrt so beide Wege), `test_genesis_golem` (Statur, Schrittweg). Ladecheck ohne Fehler, Suite 10108 bestanden,
+  0 fehlgeschlagen. Standbilder aus `diag_golem_model.gd`: `gymnastikschuh/out/golem_spiel/bilder/einspiel_2026-12-07_*`.
+  Nicht im laufenden Spiel angesehen.

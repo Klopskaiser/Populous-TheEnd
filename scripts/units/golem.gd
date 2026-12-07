@@ -64,12 +64,13 @@ const REACH: float = Balance.GOLEM_REACH
 ## MODEL_SCALE_Y: as tall as before (Balance.GOLEM_HEIGHT), no longer wider than the model.
 ## Until then all golems were scaled in WIDTH AND DEPTH with MODEL_SCALE (the build of a
 ## 5,25-m figure) and in HEIGHT with MODEL_SCALE_Y (10 percent less — she looked too
-## slender, user 2026-11-15); the demon golem and the Genesis golem still are (their
-## models are not refined yet). The squash is applied at the model root, above the
+## slender, user 2026-11-15); the demon golem still is (its model is not refined yet;
+## the Genesis golem's is since 2026-12-07 and is scaled evenly too). The squash is applied at the model root, above the
 ## skeleton, so it is a plain vertical scale in every pose.
-## What lies WHERE follows the model (model_scale(): walk stride, seat, hands, feet);
-## how LARGE the areas are and how far she reaches stays as balanced and follows
-## body_width_scale() — for the golem still MODEL_SCALE.
+## What lies WHERE follows the model (model_scale(): walk stride, seat, hands, feet), and
+## since 2026-12-07 so does the body width the balance counts with (body_width_scale():
+## the model's, factor 1 for all three golems; until then MODEL_SCALE, the squashed build).
+## MODEL_SCALE is only the build of a 5,25-m figure now (Balance.GOLEM_BUILD_HEIGHT).
 const MODEL_HEIGHT: float = 4.0
 const MODEL_SCALE: float = Balance.GOLEM_BUILD_HEIGHT / MODEL_HEIGHT
 const MODEL_SCALE_Y: float = Balance.GOLEM_HEIGHT / MODEL_HEIGHT
@@ -1171,7 +1172,7 @@ func strike_distance() -> float:
 
 ## The normal golem's body width at GOLEM_SIT_MIN_HEIGHT (30 m): what the areas of the sit table refer to.
 static func sit_ref_body_width() -> float:
-	return MODEL_SCALE * Balance.GOLEM_SIT_MIN_HEIGHT / Balance.GOLEM_HEIGHT
+	return MODEL_SCALE_Y * Balance.GOLEM_SIT_MIN_HEIGHT / Balance.GOLEM_HEIGHT   # the model's width (2026-12-07; before MODEL_SCALE)
 
 
 ## The normal golem's rhythm at 30 m (strike_cooldown there): what the cooldowns of the sit table refer to.
@@ -3801,8 +3802,11 @@ func _tick_trample(delta: float) -> void:
 	# 2026-11-18), one circle each; the target cap counts for all four together.
 	var circles: PackedVector3Array = _trample_circles()
 	var radius: float = collision_radius() if crab else trample_radius()
-	if sit_turn:
-		radius = 0.0
+	# Scan as far as her limbs reach — in the crab walk too (2026-12-07: with the refined models' sit
+	# posture her hands lie just outside the crab body circle, GOLEM_CRAB_BODY_RADIUS, which only sets her
+	# collision and hit circle).
+	if sit_turn or crab:
+		radius = 0.0 if sit_turn else radius
 		for c in circles:
 			radius = maxf(radius, Vector2(c.x - position.x, c.z - position.z).length() + c.y)
 	var limbs: bool = crab or sit_turn
@@ -5523,29 +5527,32 @@ func model_scale() -> Vector3:
 
 
 ## Body width the BALANCE counts with (areas and reach from GOLEM_BODY_SCALE_HEIGHT on, standing):
-## the width scale of the squashed build. It stayed when the golem's model lost its squash
-## (2026-12-06), so no standing area changed its size; the demon golem's is wider. The sit areas
-## and the target circle are scaled with body_footprint_scale() on top (same day).
+## since 2026-12-07 the model's own (user spec: "body_scale bei allen auf 1 setzen"), for all three
+## golems — until then the squashed build's (MODEL_SCALE, 11 % wider), the demon golem's 25 % more.
+## Her values did not change: GOLEM_BODY_ANCHOR_WIDTH and sit_ref_body_width shrank by the same 0,9.
+## The sit areas and the target circle are scaled with body_footprint_scale() on top (2026-12-06).
 func body_width_scale() -> float:
-	return MODEL_SCALE
+	return model_scale().x
 
 
 ## Her body's footprint over the squashed build's (user spec 2026-12-06, Balance.GOLEM_FINE_BODY_SCALE,
 ## measured from above on both models): scales her target circle (target_radius) and the size of her
-## sit areas (sit_body_ratio). The demon golem and the Genesis golem (old model): 1.
+## sit areas (sit_body_ratio). The demon golem and the Genesis golem: 1.
 func body_footprint_scale() -> float:
 	return Balance.GOLEM_FINE_BODY_SCALE
 
 
 ## Her own factor on the area of the sit attack row `key` (user spec 2026-12-06, Balance.GOLEM_FINE_SIT_AREA):
-## hand stomp behind and wipe smaller, side hand slam larger. The demon golem and the Genesis golem: 1.
+## hand stomp behind and wipe smaller, side hand slam larger. The demon golem and the Genesis golem
+## inherit them (2026-12-07).
 func sit_area_factor(key: StringName) -> float:
 	return float(Balance.GOLEM_FINE_SIT_AREA.get(key, 1.0))
 
 
 ## --- Measures of HER model (4-m model), on which zones hang (2026-12-06) ---------------------------
-## The golem has the refined model (Balance.GOLEM_FINE_*); the demon golem and the Genesis golem still
-## have the old one and override these with the shared measures. Places scale like the model.
+## The golem has the refined model (Balance.GOLEM_FINE_*), the Genesis golem and the demon golem too since
+## 2026-12-07 (they inherit these; both override the kick lengths with their own, DEMON_/GENESIS_GOLEM_*).
+## Places scale like the model.
 
 ## The seated leg's lane: from this far behind feet_point (the hip joint) ...
 func sit_kick_from() -> float:
@@ -5576,14 +5583,23 @@ func crab_air_back() -> float:
 ## behind: shares of the lane's own length (KICK_LENGTH x kick_limb_factor, which counts with
 ## body_width_scale), so that the lane ends at the toe of the model as it is shown (model_scale).
 func kick_front_share() -> float:
-	return Balance.GOLEM_FINE_KICK_ANIM_TOE * model_scale().z / body_width_scale() \
+	return kick_anim_toe() * model_scale().z / body_width_scale() \
 		* Balance.GOLEM_BODY_ANCHOR_WIDTH / (Balance.GOLEM_KICK_LENGTH * Balance.GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
 
 
 func kick_back_share() -> float:
-	return Balance.GOLEM_FINE_KICK_ANIM_BACK * model_scale().z / body_width_scale() \
+	return kick_anim_back() * model_scale().z / body_width_scale() \
 		* Balance.GOLEM_BODY_ANCHOR_WIDTH / (Balance.GOLEM_KICK_LENGTH * Balance.GOLEM_KICK_BACK_SHARE
 		* Balance.GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
+
+
+## The standing kick in HER 4-m model: toe ahead at the hit, leg behind at the wind-up.
+func kick_anim_toe() -> float:
+	return Balance.GOLEM_FINE_KICK_ANIM_TOE
+
+
+func kick_anim_back() -> float:
+	return Balance.GOLEM_FINE_KICK_ANIM_BACK
 
 
 ## Half the body box at size factor 1 (selection, shadow, trample radius).

@@ -892,6 +892,17 @@ func order_crew(units: Array[Unit], engine: Unit) -> void:
 			free -= 1
 
 
+## "Mit Technikern besetzen" (crew tab button, user spec 2026-12-07): the tribe's
+## free technicians near its OWN vehicle swap places with the non-technician crew
+## and fill free slots (CrewedVehicle.crew_with_technicians; refused in combat).
+## Returns the number of technicians sent.
+func order_crew_technicians(tribe: Tribe, vehicle: CrewedVehicle) -> int:
+	if tribe == null or vehicle == null or not is_instance_valid(vehicle) \
+			or vehicle.state == Unit.State.DEAD or vehicle.tribe_id != tribe.id:
+		return 0
+	return vehicle.crew_with_technicians()
+
+
 ## Assault order on an enemy building (7f siege bombardment + 7g melee storm /
 ## fireball siege): every unit type acts on it — melee units storm the entrance,
 ## firewarriors bombard, siege engines lob shots, braves storm on this explicit

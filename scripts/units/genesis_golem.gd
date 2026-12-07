@@ -3,9 +3,11 @@ class_name GenesisGolem extends Golem
 ## Genesisgolem (Zauber 15, Nutzervorgabe 2026-11-17): der dritte Golem. Er IST
 ## ein Golem (`is Golem`): Angriffe, Haltung, Zielwahl, Immunitaeten, Konter und
 ## Stimme kommen von dort. Eigenes Modell seit 2026-11-17: die Figur mit den rosa
-## Schuhen in Shorts und Top (models/units/golem_genesis.glb), in der gestauchten
-## Statur (10 % niedriger als breit skaliert — die des Golems bis 2026-12-06; sein
-## Modell ist noch nicht ueberarbeitet, model_scale unten). Die Werte stehen
+## Schuhen in Shorts und Top (models/units/golem_genesis.glb). Seit 2026-12-07 das
+## ueberarbeitete Modell aus der Werkstatt ("Golem fein", wie der Golem seit
+## 2026-12-06): gleichmaessig skaliert wie der Golem, Zonen nach dessen Massen
+## (Balance.GOLEM_FINE_*); Grundflaeche und Sitzflaechen wie vorher (Faktor 1).
+## Bis dahin die gestauchte Statur (10 % niedriger als breit skaliert). Die Werte stehen
 ## in Balance (GENESIS_GOLEM_*, dort auch die ganze Vorgabe). Anders als die
 ## anderen beiden:
 ##
@@ -40,12 +42,12 @@ class_name GenesisGolem extends Golem
 const HARVEST_REPATH: float = 1.0
 ## How often the trampling checks for trees under him (from stage 8).
 const TRAMPLE_WOOD_INTERVAL: float = 0.25
-## Ground one loop of the walk clip covers in the 4-m model (golem_export.mjs
-## prints it; the figure with the pink shoes stands a little taller than the
-## golem's, so the same stride is 2,614 instead of 2,658 m).
-const WALK_CLIP_STRIDE: float = 2.614
-## The same for one loop of crab_walk (crab walk, 2026-11-18): 1,012 m.
-const CRAB_CLIP_STRIDE_GENESIS: float = 1.012
+## Ground one loop of the walk clip covers in the 4-m model (golem_fein_export.mjs
+## prints it): 2,681 m since the refined model (2026-12-07; the old one 2,614, the
+## golem 2,658 — the figure is a little shorter, so the 4-m model's legs are longer).
+const WALK_CLIP_STRIDE: float = 2.681
+## The same for one loop of crab_walk (crab walk, 2026-11-18): 1,038 m (old model 1,012).
+const CRAB_CLIP_STRIDE_GENESIS: float = 1.038
 
 ## Stage 0..8 and the experience (braves assigned to him) behind it.
 var stage: int = 0
@@ -274,6 +276,11 @@ func has_lifetime() -> bool:
 
 func is_giant() -> bool:
 	return false
+
+
+## Straight lines like the giant from GENESIS_GOLEM_STRAIGHT_HEIGHT (30 m, stage 8; user spec 2026-12-07).
+func walks_straight() -> bool:
+	return height_m() >= Balance.GENESIS_GOLEM_STRAIGHT_HEIGHT - 0.0001
 
 
 ## He tramples from stage 1 (user spec 2026-11-23: every golem from its first step; before: stage 4).
@@ -912,57 +919,45 @@ func _tick_trample_wood(delta: float, before: Vector3) -> void:
 
 # --- Build ------------------------------------------------------------------------------
 
-## His own model; the body box stays the golem's, the scale is the squashed build the
-## golem had until 2026-12-06 (10 % lower than wide).
+## His own model; the body box stays the golem's. Since 2026-12-07 the refined model: scaled
+## evenly like the golem's (Golem.model_scale, inherited; until then the squashed build, 10 %
+## lower than wide), and its zones hang on the golem's measures (Golem.sit_hand_back and the
+## rest, Balance.GOLEM_FINE_*: the two models measure within 1-2 cm, the same motions); the
+## kick lanes are his own (below).
 func model_file() -> String:
 	return "models/units/golem_genesis.glb"
 
 
-func model_scale() -> Vector3:
-	return Vector3(MODEL_SCALE, MODEL_SCALE_Y, MODEL_SCALE)
-
-
-## The old model: target circle and sit areas as before (Golem.body_footprint_scale, 2026-12-06).
+## Target circle as before (Golem.body_footprint_scale is the golem's own, 2026-12-06). Measured
+## 2026-12-07 from above at 31,3 m: 36,4 m2 standing, 87,0 seated - only 2 % / 0,3 % less radius than
+## the squashed build the circle was made for (the golem: 33,8 / 84,9), so 0,95 does not fit him.
+## The golem's own sit area factors (wipe, hand stomp behind, side hand slam; Golem.sit_area_factor)
+## he inherits since 2026-12-07.
 func body_footprint_scale() -> float:
 	return 1.0
 
 
-## Sit areas as in the table (Golem.sit_area_factor is the golem's own, 2026-12-06).
-func sit_area_factor(_key: StringName) -> float:
-	return 1.0
-
-
-## Measures of the OLD model (shared, Balance.GOLEM_SIT_* etc.) — the golem has its own since 2026-12-06.
+## His kick lanes end at HIS model (user spec 2026-12-07, Balance.GENESIS_GOLEM_SIT_KICK_* and
+## _KICK_ANIM_*): seated hip 1,44 and toe 0,993 (the golem 1,42 / 0,97), standing toe 2,415 and
+## leg 1,607 (2,391 / 1,582; 4-m model).
 func sit_kick_from() -> float:
-	return Balance.GOLEM_SIT_KICK_FROM
+	return Balance.GENESIS_GOLEM_SIT_KICK_FROM
 
 
 func sit_kick_to() -> float:
-	return Balance.GOLEM_SIT_KICK_TO
+	return Balance.GENESIS_GOLEM_SIT_KICK_TO
 
 
-func sit_hand_back() -> float:
-	return Balance.GOLEM_SIT_HAND_BACK
+func kick_anim_toe() -> float:
+	return Balance.GENESIS_GOLEM_KICK_ANIM_TOE
 
 
-func sit_level_back() -> float:
-	return Balance.GOLEM_SIT_LEVEL_BACK
-
-
-func crab_air_back() -> float:
-	return Balance.GOLEM_CRAB_AIR_BACK
-
-
-func kick_front_share() -> float:
-	return Balance.GOLEM_BODY_KICK_FRONT_SHARE
-
-
-func kick_back_share() -> float:
-	return Balance.GOLEM_BODY_KICK_BACK_SHARE
+func kick_anim_back() -> float:
+	return Balance.GENESIS_GOLEM_KICK_ANIM_BACK
 
 
 func walk_clip_speed() -> float:
-	return WALK_CLIP_STRIDE * MODEL_SCALE
+	return WALK_CLIP_STRIDE * MODEL_SCALE_Y
 
 
 func crab_stride() -> float:

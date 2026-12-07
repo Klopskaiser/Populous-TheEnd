@@ -1,8 +1,12 @@
 class_name DemonGolem extends Golem
 
 ## Dämonengolem (Zauber 14, Nutzervorgabe 2026-11-16): ein zweiter Golem — die
-## Figur mit den Jeansschuhen, muskuloeser und gedrungen (eigenes Modell
-## models/units/golem_demon.glb). Er IST ein Golem (`is Golem`): Angriffe, Haltung,
+## Figur mit den Jeansschuhen (eigenes Modell models/units/golem_demon.glb). Seit
+## 2026-12-07 das ueberarbeitete Modell aus der Werkstatt ("Golem fein", Schnuerkleid,
+## normale Proportionen wie Golem und Genesisgolem): gleichmaessig skaliert wie der
+## Golem, Zonen nach dessen Massen (Balance.GOLEM_FINE_*), Breite 1 wie bei allen Golems
+## (Koerperkasten, Reichweiten, Flaechen, Auswahlring; bis dahin 25 % breiter,
+## DEMON_GOLEM_WIDTH_FACTOR). Bis dahin muskuloeser und gedrungen. Er IST ein Golem (`is Golem`): Angriffe, Haltung,
 ## Zielwahl, Immunitaeten, Konter, Stimme und der Abstand der Golems untereinander
 ## kommen unveraendert von dort. Was anders ist, steht in Balance
 ## (DEMON_GOLEM_*, dort auch die ganze Vorgabe) und wird hier ueberschrieben:
@@ -28,12 +32,12 @@ class_name DemonGolem extends Golem
 ## unit_kind() bleibt "golem": er zaehlt in der Seitenleiste bei den Golems und
 ## ueberall dort, wo nach der Einheitenart gefragt wird, als Golem.
 
-## Ground one loop of the walk clip covers in the 4-m model (golem_export.mjs
-## prints it; the figure with the jeans shoes is a little taller than the golem's,
-## so the same stride is 2,575 instead of 2,658 m).
-const WALK_CLIP_STRIDE: float = 2.575
-## The same for one loop of crab_walk (crab walk, 2026-11-18): 0,997 m.
-const CRAB_CLIP_STRIDE_DEMON: float = 0.997
+## Ground one loop of the walk clip covers in the 4-m model (golem_fein_export.mjs
+## prints it): 2,635 m since the refined model (2026-12-07; the old one 2,575, the
+## golem 2,658 — the jeans shoes' thicker soles make the figure a little taller).
+const WALK_CLIP_STRIDE: float = 2.635
+## The same for one loop of crab_walk (crab walk, 2026-11-18): 1,020 m (old model 0,997).
+const CRAB_CLIP_STRIDE_DEMON: float = 1.020
 
 
 func _init() -> void:
@@ -108,8 +112,7 @@ static func height_for_steps(steps: int) -> float:
 
 ## Body radius of the largest demon golem there can be (the catapult's query).
 static func max_body_radius() -> float:
-	return Balance.GOLEM_BODY_HALF_WIDTH * Balance.DEMON_GOLEM_WIDTH_FACTOR \
-		* Balance.DEMON_GOLEM_MAX_HEIGHT / Balance.GOLEM_HEIGHT
+	return Balance.GOLEM_BODY_HALF_WIDTH * Balance.DEMON_GOLEM_MAX_HEIGHT / Balance.GOLEM_HEIGHT
 
 
 ## The golem's formulas all run on the size factor — his is his height measured
@@ -347,71 +350,42 @@ func model_file() -> String:
 	return "models/units/golem_demon.glb"
 
 
-## Stockier: at the same height a quarter wider and deeper than the squashed build (the
-## golem's until 2026-12-06; his model still is scaled 10 % lower than wide).
-func model_scale() -> Vector3:
-	return Vector3(MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR, MODEL_SCALE_Y,
-		MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR)
-
-
-func body_width_scale() -> float:
-	return MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR
-
-
-## The old model: target circle and sit areas as before (Golem.body_footprint_scale, 2026-12-06).
+## Since 2026-12-07 the refined model, scaled evenly like the golem's (Golem.model_scale,
+## inherited; until then a quarter wider and deeper than the squashed build), and the body the
+## balance counts with is the model's too (Golem.body_width_scale, body box, ring — the 25 % of
+## DEMON_GOLEM_WIDTH_FACTOR are gone, user spec "body_scale bei allen auf 1").
+## His zones hang on the golem's measures (Golem.sit_hand_back and the rest,
+## Balance.GOLEM_FINE_*): measured within 1-4 cm. The kick lanes are his own (below).
+## Target circle as before (Golem.body_footprint_scale is the golem's own, 2026-12-06; measured
+## 2026-12-07: 0,95 does not fit him, he keeps 1). The golem's own sit area factors (wipe,
+## hand stomp behind, side hand slam; Golem.sit_area_factor) he inherits since 2026-12-07.
 func body_footprint_scale() -> float:
 	return 1.0
 
 
-## Sit areas as in the table (Golem.sit_area_factor is the golem's own, 2026-12-06).
-func sit_area_factor(_key: StringName) -> float:
-	return 1.0
-
-
-## Measures of the OLD model (shared, Balance.GOLEM_SIT_* etc.) — the golem has its own since 2026-12-06.
+## His kick lanes end at HIS model (user spec 2026-12-07, Balance.DEMON_GOLEM_SIT_KICK_* and
+## _KICK_ANIM_*): seated the jeans shoe's toe reaches 1,027 instead of 0,97, standing his leg
+## winds up 1,614 instead of 1,582 behind (4-m model).
 func sit_kick_from() -> float:
-	return Balance.GOLEM_SIT_KICK_FROM
+	return Balance.DEMON_GOLEM_SIT_KICK_FROM
 
 
 func sit_kick_to() -> float:
-	return Balance.GOLEM_SIT_KICK_TO
+	return Balance.DEMON_GOLEM_SIT_KICK_TO
 
 
-func sit_hand_back() -> float:
-	return Balance.GOLEM_SIT_HAND_BACK
+func kick_anim_toe() -> float:
+	return Balance.DEMON_GOLEM_KICK_ANIM_TOE
 
 
-func sit_level_back() -> float:
-	return Balance.GOLEM_SIT_LEVEL_BACK
-
-
-func crab_air_back() -> float:
-	return Balance.GOLEM_CRAB_AIR_BACK
-
-
-func kick_front_share() -> float:
-	return Balance.GOLEM_BODY_KICK_FRONT_SHARE
-
-
-func kick_back_share() -> float:
-	return Balance.GOLEM_BODY_KICK_BACK_SHARE
-
-
-func body_half_width() -> float:
-	return BODY_HALF_WIDTH * Balance.DEMON_GOLEM_WIDTH_FACTOR
-
-
-func body_half_depth() -> float:
-	return BODY_HALF_DEPTH * Balance.DEMON_GOLEM_WIDTH_FACTOR
+func kick_anim_back() -> float:
+	return Balance.DEMON_GOLEM_KICK_ANIM_BACK
 
 
 func walk_clip_speed() -> float:
-	return WALK_CLIP_STRIDE * MODEL_SCALE * Balance.DEMON_GOLEM_WIDTH_FACTOR
+	return WALK_CLIP_STRIDE * MODEL_SCALE_Y
 
 
 func rise_depth() -> float:
 	return height_m() + 0.2
 
-
-func selection_ring_scale() -> float:
-	return super.selection_ring_scale() * Balance.DEMON_GOLEM_WIDTH_FACTOR
