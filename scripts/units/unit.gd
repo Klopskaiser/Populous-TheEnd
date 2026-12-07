@@ -638,6 +638,11 @@ var lies_face_down: bool = randf() < LIE_FACE_DOWN_CHANCE
 
 var _path: PackedVector3Array = PackedVector3Array()
 var _path_index: int = 0
+## Lava avoidance (user spec 2026-12-07): NavGrid.hazard_version the route was
+## last checked against, and how many waypoints must still be reached before
+## another lava re-plan may run (cost cap when there is no way around).
+var _hazard_seen: int = -1
+var _hazard_replan_wait: int = 0
 ## Queued move target awaiting path computation (INF = none).
 var _pending_target: Vector3 = Vector3.INF
 var _path_queued: bool = false
@@ -1189,6 +1194,10 @@ func formation_scale() -> float:
 func _advance_path(delta: float) -> bool:
 	if _path_index >= _path.size():
 		return true
+	if nav_grid != null and nav_grid.hazard_version != _hazard_seen:
+		_avoid_hazard_ahead()
+		if _path_index >= _path.size():
+			return true
 	var target: Vector3 = _path[_path_index]
 	var flat_pos: Vector2 = Vector2(position.x, position.z)
 	var flat_target: Vector2 = Vector2(target.x, target.z)
@@ -1210,7 +1219,52 @@ func _advance_path(delta: float) -> bool:
 	_snap_to_ground()
 	if next.distance_to(flat_target) <= arrive_eps():
 		_path_index += 1
+		if _hazard_replan_wait > 0:
+			_hazard_replan_wait -= 1
 	return _path_index >= _path.size()
+
+
+## Lava avoidance (user spec 2026-12-07): lava appeared or spread since the
+## route was last checked. If it lies on the next Balance.LAVA_AVOID_LOOKAHEAD
+## metres, the route is planned again — A* prices the lava cells
+## (NavGrid.replace_hazard_cells), so the new route goes around where it can
+## and only crosses when there is no other way. Runs at waypoint switches only
+## (the SoA walk hold hands the unit back there), so walkers see new lava about
+## one cell later; flyers ignore it.
+func _avoid_hazard_ahead() -> void:
+	if _hazard_replan_wait > 0:
+		return   # _hazard_seen stays stale: looked at again at a later waypoint
+	_hazard_seen = nav_grid.hazard_version
+	if flies or not _hazard_on_route_ahead(Balance.LAVA_AVOID_LOOKAHEAD):
+		return
+	_hazard_replan_wait = Balance.LAVA_REPLAN_WAYPOINTS
+	_plan_path_to(_path[_path.size() - 1], move_aggressive)
+
+
+## Does the remaining route touch a lava cell within `max_dist` metres? Sampled
+## every half metre along the waypoints; the cell the unit stands in does not
+## count (standing in lava, the shortest way out is the right one anyway).
+func _hazard_on_route_ahead(max_dist: float) -> bool:
+	const STEP: float = 0.5
+	var own: Vector2i = nav_grid.world_to_cell(position)
+	var from: Vector2 = Vector2(position.x, position.z)
+	var left: float = max_dist
+	for i in range(_path_index, _path.size()):
+		var to: Vector2 = Vector2(_path[i].x, _path[i].z)
+		var seg: float = from.distance_to(to)
+		var span: float = minf(seg, left)
+		var n: int = maxi(1, ceili(span / STEP))
+		for k in range(1, n + 1):
+			var t: float = minf(float(k) * STEP, span) / maxf(seg, 0.0001)
+			var p: Vector2 = from.lerp(to, t)
+			var c: Vector2i = nav_grid.world_to_cell(Vector3(p.x, 0.0, p.y))
+			if c != own and nav_grid.is_hazard_cell(c):
+				return true
+		left -= seg
+		if left <= 0.0:
+			break
+		from = to
+	return false
 
 
 ## Terrain slope (rise per metre) a short step ahead along move_dir; negative

@@ -85,3 +85,51 @@ static func ignite_all(um: UnitManager, at: Vector3, radius: float,
 		um.tree_manager.ignite_in_radius(at, radius)
 	if um.wood_pile_manager != null:
 		um.wood_pile_manager.ignite_in_radius(at, radius)
+
+
+# --- Path avoidance (user spec 2026-12-07) -------------------------------------
+
+## The NavGrid lava bodies mark their hazard cells on (null in bare tests).
+static func nav_of(um: UnitManager) -> NavGrid:
+	if um == null:
+		return null
+	return um.nav_grid
+
+
+## Grid cells (clamped to the map) whose centres may lie within `reach` of the
+## world XZ point — the bounding box the hazard rasterisers scan.
+static func cell_box(nav: NavGrid, cx: float, cz: float, reach: float) -> Rect2i:
+	var cs: float = TerrainData.CELL_SIZE
+	var n: int = nav.terrain.size
+	var x0: int = clampi(floori((cx - reach) / cs), 0, n - 1)
+	var z0: int = clampi(floori((cz - reach) / cs), 0, n - 1)
+	var x1: int = clampi(floori((cx + reach) / cs), 0, n - 1)
+	var z1: int = clampi(floori((cz + reach) / cs), 0, n - 1)
+	return Rect2i(x0, z0, x1 - x0 + 1, z1 - z0 + 1)
+
+
+## Cells (index z * size + x) whose centre lies within `radius` of (cx, cz).
+static func disc_cells(nav: NavGrid, cx: float, cz: float,
+		radius: float) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	if nav == null or radius <= 0.0:
+		return out
+	var cs: float = TerrainData.CELL_SIZE
+	var box: Rect2i = cell_box(nav, cx, cz, radius)
+	for z in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var dx: float = (float(x) + 0.5) * cs - cx
+			var dz: float = (float(z) + 0.5) * cs - cz
+			if dx * dx + dz * dz <= radius * radius:
+				out.append(z * nav.terrain.size + x)
+	return out
+
+
+## Swaps a lava body's hazard registration on `nav` and returns the new one
+## (the caller keeps it for the next swap / the final release).
+static func sync_hazard(nav: NavGrid, registered: PackedInt32Array,
+		cells: PackedInt32Array) -> PackedInt32Array:
+	if nav == null or (registered.is_empty() and cells.is_empty()):
+		return cells
+	nav.replace_hazard_cells(registered, cells)
+	return cells

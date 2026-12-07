@@ -113,6 +113,10 @@ func aggro_radius() -> float:
 	return SIEGE_AGGRO
 
 
+func build_wood() -> int:
+	return Balance.WORKSHOP_CATAPULT_WOOD
+
+
 ## Frame heading with real turn inertia (model and crew slots follow it).
 func _model_heading() -> Vector3:
 	return facing if _heading == Vector3.ZERO else _heading
@@ -162,7 +166,28 @@ func _aimed_at(point: Vector3) -> bool:
 ## auto-swaps off it when it creeps too close.
 func order_attack(enemy: Unit) -> void:
 	attack_building = null
-	super.order_attack(enemy)
+	super.order_attack(_hull_for(enemy))
+
+
+## Every lock-on (auto scan, retarget, explicit order) goes through here: a passenger is
+## swapped for its airship hull (_hull_for).
+func _begin_attack(enemy: Unit) -> void:
+	super._begin_attack(_hull_for(enemy))
+
+
+## An enemy riding an airship deck is bombarded through its HULL (bug fix 2026-12-07, user
+## report). Before, the catapult locked onto the passenger itself — by flat distance often the
+## nearest enemy, typically one who had just boarded — and lobbed at the GROUND below the ship
+## (_lead_aim puts a unit target on the terrain; only an Airship target makes an air shot).
+## The stone never came near the hull 10 m up, but the ground burst hit the deck crew through
+## its flat radius: the passengers died one by one and the ship flew on untouched.
+func _hull_for(u: Unit) -> Unit:
+	if u == null or not is_instance_valid(u) or not u.rides_airborne():
+		return u
+	var ship = u.siege_engine
+	if ship is Airship and ship.tribe_id != tribe_id and ship.state != State.DEAD:
+		return ship
+	return u
 
 
 ## Auto target acquisition (idle + aggressive move — NO explicit order). The
@@ -205,6 +230,14 @@ func _tick_attack(delta: float) -> void:
 		_end_attack()
 		_set_state(State.IDLE)
 		return
+	# The target boarded an airship after it was picked: switch to the hull and keep an
+	# explicit order explicit (_hull_for).
+	var hull: Unit = _hull_for(attack_target)
+	if hull != attack_target:
+		var ordered: bool = _target_ordered
+		_begin_attack(hull)
+		if attack_target == hull:
+			_target_ordered = ordered
 	if _unit_target_attackable(attack_target) and attack_target.tribe_id != tribe_id:
 		_bombard_unit(attack_target, delta)
 		return
@@ -456,7 +489,9 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 	cands.append_array(
 		path_service.get_enemy_vehicles_in_radius(position,
 			max_range + Golem.max_ranged_reach_bonus(path_service, tribe_id), tribe_id))
-	for u in cands:
+	for cand in cands:
+		# A passenger counts as its airship hull (_hull_for): range and choice by the hull.
+		var u: Unit = _hull_for(cand)
 		if u == self or u.state == State.DEAD or u.tribe_id == tribe_id:
 			continue
 		# NOTE (phase 7i): unlike foot units, the catapult MAY bombard units that

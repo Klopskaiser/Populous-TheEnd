@@ -361,8 +361,8 @@ static func genesis_golem_text() -> String:
 		+ "nach Luftschiffen, ab %s m trampelt sie Gebäude nieder und läuft gerade Wege. Sie fällt Bäume mit " \
 		+ "einem Schlag (%d %% mehr Holz) und trägt das Holz bei sich; Braves holen es ab und bringen es in " \
 		+ "Holzstationen. Bleibt es %s s liegen, isst sie es und wächst weiter bis %s m — dort ist sie " \
-		+ "gehärtet. Sie bemerkt Gegner erst auf halbe Entfernung; ein zerstörtes Gebäude bringt ihr die Hälfte " \
-		+ "seines Holzes.") % [
+		+ "gehärtet. Sie bemerkt Gegner erst auf halbe Entfernung; ein zerstörtes Gebäude oder Fahrzeug bringt " \
+		+ "ihr die Hälfte seines Holzes (abgerundet).") % [
 			GenesisGolem.braves_for_stage(top), top, _num(GenesisGolem.stage_height(top)),
 			Balance.GENESIS_GOLEM_GIANT_STAGE, _num(Balance.GENESIS_GOLEM_STRUCTURE_TRAMPLE_HEIGHT),
 			roundi(Balance.GENESIS_GOLEM_HARVEST_BONUS * 100.0), _num(Balance.GENESIS_GOLEM_WOOD_IDLE_TIME),

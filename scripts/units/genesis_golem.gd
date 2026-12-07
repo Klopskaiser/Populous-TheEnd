@@ -889,6 +889,17 @@ func _strike_building(b, amount: int) -> void:
 		add_wood(gain)
 
 
+## A vehicle he wrecks leaves him wood as well: half of what it took to build, rounded down
+## (user spec 2026-12-07; catapult 5 -> 2, fire ram 3 -> 1, airship 7 -> 3).
+func _on_vehicle_wrecked(built: int) -> void:
+	add_wood(vehicle_wood(built))
+
+
+## Wood a wrecked vehicle that cost `built` is worth to him.
+static func vehicle_wood(built: int) -> int:
+	return int(floor(float(maxi(built, 0)) * Balance.GENESIS_GOLEM_VEHICLE_WOOD_SHARE + 0.000001))
+
+
 ## Wood a destroyed building is worth to him (a building site: what was delivered).
 static func building_wood(b) -> int:
 	if b == null or not is_instance_valid(b):

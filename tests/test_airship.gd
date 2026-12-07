@@ -376,6 +376,87 @@ func test_catapult_intercept_two_hits_no_lava() -> void:
 	_free_world(w)
 
 
+func _crewed_catapult(w: Dictionary, tribe_id: int, pos: Vector3) -> SiegeEngine:
+	var engine: SiegeEngine = w.unit_manager.spawn_unit(SIEGE_SCENE, tribe_id, pos) as SiegeEngine
+	for i in range(2):
+		var b: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, tribe_id,
+			engine.position + Vector3(-1.0, 0.0, float(i))) as Brave
+		b.order_crew(engine)
+	var ticks: int = 0
+	while engine.boarded_count() < 2 and ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+	return engine
+
+
+## Bug fix 2026-12-07 (user report): the catapult locked onto a deck passenger instead of the
+## hull, lobbed at the ground below the ship and killed the crew while the ship stayed whole.
+func test_catapult_shoots_the_hull_not_the_deck_crew() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _spawn_ship(w, 1, w.nav.cell_to_world(Vector2i(68, 60)))
+	var passenger: Unit = _board(w, ship, BRAVE_SCENE, 1)
+	check(passenger.rides_airborne(), "the passenger rides on deck")
+	var engine: SiegeEngine = _crewed_catapult(w, 0, w.nav.cell_to_world(Vector2i(60, 60)))
+	# Auto scan: the passenger is found as the hull.
+	check(engine._nearest_enemy_unit(engine.fire_range()) == ship,
+		"the scan picks the hull, not the passenger")
+	# An explicit order on the passenger also goes to the hull and stays an order.
+	engine.order_attack(passenger)
+	check(engine.attack_target == ship, "an attack order on a passenger targets the hull")
+	check(engine._target_ordered, "the redirected order stays an explicit order")
+	var ticks: int = 0
+	while ship.state != Unit.State.DEAD and ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+		for p in w.unit_manager.projectiles:
+			check(not (p is LavaSurge), "no ground shot below the ship (no lava)")
+	check(ship.state == Unit.State.DEAD, "the hull is shot down")
+	_free_world(w)
+
+
+func test_catapult_follows_its_target_onto_the_airship() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _spawn_ship(w, 1, w.nav.cell_to_world(Vector2i(68, 60)))
+	_board(w, ship, BRAVE_SCENE, 1)   # manned: an empty ship is nobody's target
+	var engine: SiegeEngine = _crewed_catapult(w, 0, w.nav.cell_to_world(Vector2i(60, 60)))
+	var walker: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1,
+		Vector3(ship.position.x + 2.0, 0.0, ship.position.z))
+	engine.order_attack(walker)
+	check(engine.attack_target == walker, "a brave on the ground is a normal target")
+	walker.order_crew(ship)
+	var ticks: int = 0
+	while not walker.siege_boarded and ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+	check(walker.rides_airborne(), "the target boarded the airship")
+	_tick_world(w)
+	check(engine.attack_target == ship, "after boarding the catapult switches to the hull")
+	check(engine._target_ordered, "the switch keeps the explicit order")
+	_free_world(w)
+
+
+func test_ground_burst_below_the_ship_spares_the_deck_crew() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _spawn_ship(w, 1, w.nav.cell_to_world(Vector2i(68, 60)))
+	var passenger: Unit = _board(w, ship, BRAVE_SCENE, 1)
+	var below: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1,
+		Vector3(ship.position.x + 0.5, 0.0, ship.position.z))
+	var from: Vector3 = w.nav.cell_to_world(Vector2i(58, 60))
+	var shot: SiegeShot = SiegeShot.new()
+	shot.setup(0, from, Vector3(ship.position.x, w.td.get_height(ship.position.x,
+		ship.position.z), ship.position.z), null, w.unit_manager, w.td, w.building_manager)
+	var ticks: int = 0
+	while not shot.done and ticks < MAX_TICKS:
+		shot.tick(TICK)
+		ticks += 1
+	check(shot.done, "the stone landed")
+	check(ship._hull_hits == 0, "a ground shot passes far below the hull")
+	check(passenger.health == passenger.max_health, "the ground burst does not reach the deck")
+	check(below.health < below.max_health, "the brave on the ground takes the burst")
+	shot.free()
+	_free_world(w)
+
+
 # --- Airborne target rules -------------------------------------------------------------------
 
 func test_airborne_rules_for_deck_crew() -> void:

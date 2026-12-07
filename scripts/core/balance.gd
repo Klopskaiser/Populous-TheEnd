@@ -1275,6 +1275,10 @@ const GENESIS_GOLEM_HARVEST_BONUS: float = 0.5
 ## seiner Baukosten als Holz (abgerundet).
 const GENESIS_GOLEM_AGGRO_SHARE: float = 0.5
 const GENESIS_GOLEM_BUILDING_WOOD_SHARE: float = 0.5
+## Nutzervorgabe 2026-12-07: ein Fahrzeug, das er zerstoert (Trampeln, Sitzen, Luftschlag, Kopfstoss),
+## bringt ihm diesen Anteil seiner Holzkosten (abgerundet): Katapult 5 -> 2, Feuerramme 3 -> 1,
+## Luftschiff 7 -> 3 (GenesisGolem.vehicle_wood, CrewedVehicle.build_wood).
+const GENESIS_GOLEM_VEHICLE_WOOD_SHARE: float = 0.5
 const GENESIS_GOLEM_WOOD_IDLE_TIME: float = 30.0
 const GENESIS_GOLEM_WOOD_BURN_RATE: float = 15.0
 const GENESIS_GOLEM_WOOD_GROWTH_RATE: float = 0.01   # 2 % -> 1 % je Sekunde (Nutzervorgabe 2026-11-18)
@@ -1787,6 +1791,19 @@ const LAVA_MOLTEN_TIME: float = 3.0
 ## Kostendeckel: Kontaktprüfung und Mesh-Neubau (Sekunden).
 const LAVA_CONTACT_INTERVAL: float = 0.25
 const LAVA_VISUAL_INTERVAL: float = 0.2
+
+# --- LAVA: Wegfindung meidet flüssige Lava (Nutzervorgabe 2026-12-07) ---
+## Felder unter flüssiger Lava bleiben begehbar, kosten im A* aber das Vielfache:
+## ein Umweg bis (Faktor - 1) m je Meter Lava wird vorgezogen; ohne anderen Weg
+## laufen Einheiten notfalls doch hindurch.
+const LAVA_PATH_WEIGHT: float = 20.0
+## Sicherheitsrand um die brennende Fläche (m), gemessen bis zur Feldmitte.
+const LAVA_PATH_MARGIN: float = 0.7
+## So weit (m) schaut eine laufende Einheit voraus, ob neue Lava auf ihrem Weg liegt.
+const LAVA_AVOID_LOOKAHEAD: float = 8.0
+## Nach einem Umplanen frühestens wieder nach so vielen erreichten Wegpunkten
+## (Kostendeckel, wenn es keinen Weg außen herum gibt).
+const LAVA_REPLAN_WAYPOINTS: int = 3
 
 # =============================================================================
 # ZAUBER — Ladungen (charge_cost = Mana pro Ladung) und Reichweite

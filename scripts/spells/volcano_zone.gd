@@ -53,6 +53,10 @@ var _base_height: float = -9999.0
 var _crater_filled: bool = false
 var _ignite_timer: float = 0.0
 var _smoke: Array[MeshInstance3D] = []
+## Path avoidance (2026-12-07): the burning crater is a hazard cell disc while
+## the zone's own burn runs (the surges register their sheets themselves).
+var _hazard_nav: NavGrid = null
+var _hazard_cells: PackedInt32Array = PackedInt32Array()
 var _smoke_mats: Array[StandardMaterial3D] = []
 
 
@@ -63,6 +67,7 @@ func setup(p_tribe_id: int, at: Vector3, p_unit_manager: UnitManager,
 	unit_manager = p_unit_manager
 	terrain_data = p_terrain_data
 	building_manager = p_building_manager
+	_hazard_nav = LavaCommon.nav_of(p_unit_manager)
 	# Grundhoehe VOR dem Morph festhalten: danach hat der Kegel das Gelaende schon
 	# angehoben und die Randhoehe waere nicht mehr rekonstruierbar (10k).
 	if terrain_data != null:
@@ -75,11 +80,17 @@ func tick(delta: float) -> void:
 	_time += delta
 	if _time >= LIFETIME:
 		done = true
+		_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells,
+			PackedInt32Array())
 		return
 	# Ride the growing cone (crater visuals rise with the tip).
 	if terrain_data != null:
 		position.y = terrain_data.get_height(position.x, position.z)
 	if _time >= SURGE_START:
+		if _hazard_cells.is_empty() and _hazard_nav != null:
+			_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells,
+				LavaCommon.disc_cells(_hazard_nav, position.x, position.z,
+					CRATER_REACH + Balance.LAVA_PATH_MARGIN))
 		_surge_timer -= delta
 		if _surge_timer <= 0.0 and _surges_spawned < SURGE_COUNT:
 			_surge_timer = SURGE_INTERVAL
@@ -170,6 +181,12 @@ func _animate_smoke() -> void:
 		var s: float = 0.5 + t * 1.6
 		puff.scale = Vector3(s, s, s)
 		_smoke_mats[i].albedo_color.a = 0.5 * (1.0 - t)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells,
+			PackedInt32Array())
 
 
 func _ready() -> void:

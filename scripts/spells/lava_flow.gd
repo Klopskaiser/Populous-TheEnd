@@ -88,6 +88,9 @@ var _visual_timer: float = 0.0
 ## slope lifts the mesh clear of the rock.
 var _segments: Array[Dictionary] = []
 var _ribbon: MeshInstance3D = null
+## Path avoidance (2026-12-07): NavGrid and the molten cells registered on it.
+var _hazard_nav: NavGrid = null
+var _hazard_cells: PackedInt32Array = PackedInt32Array()
 
 
 func setup(at: Vector3, dir: Vector3, p_unit_manager: UnitManager,
@@ -100,6 +103,7 @@ func setup(at: Vector3, dir: Vector3, p_unit_manager: UnitManager,
 	unit_manager = p_unit_manager
 	terrain_data = p_terrain_data
 	building_manager = p_building_manager
+	_hazard_nav = LavaCommon.nav_of(p_unit_manager)
 	flow_range = p_range
 	lifetime = p_lifetime
 	molten_time = p_molten
@@ -115,6 +119,7 @@ func tick(delta: float) -> void:
 	_life += delta
 	if _life >= lifetime:
 		done = true
+		_release_hazard()
 		return
 	if _life < start_delay:
 		# Waiting for the ground to open up: the head only rides the terrain.
@@ -133,6 +138,7 @@ func tick(delta: float) -> void:
 		var step: float = _since_check
 		_since_check = 0.0
 		_ignite_touching_units(step)
+		_update_hazard()
 	_visual_timer -= delta
 	if _visual_timer <= 0.0:
 		_visual_timer = VISUAL_INTERVAL
@@ -210,6 +216,49 @@ func _ignite_touching_units(step: float) -> void:
 	if unit_manager.wood_pile_manager != null:
 		unit_manager.wood_pile_manager.ignite_in_radius(hull_center, hull_radius)
 	_touch_buildings(molten, hull_center, hull_radius, step)
+
+
+## Path avoidance: the cells of every molten segment's contact box (the
+## area _covering_molten burns) grown by Balance.LAVA_PATH_MARGIN.
+func _update_hazard() -> void:
+	if _hazard_nav == null:
+		return
+	var m: float = Balance.LAVA_PATH_MARGIN
+	var along_max: float = CONTACT_RADIUS + m
+	var across_max: float = _contact_half_width() + m
+	var reach: float = Vector2(along_max, across_max).length()
+	var cs: float = TerrainData.CELL_SIZE
+	var size: int = _hazard_nav.terrain.size
+	var seen: Dictionary[int, bool] = {}
+	for seg in _segments:
+		if seg.cooled:
+			continue
+		var p: Vector3 = seg.pos
+		var d: Vector3 = seg.dir
+		var box: Rect2i = LavaCommon.cell_box(_hazard_nav, p.x, p.z, reach)
+		for z in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var idx: int = z * size + x
+				if seen.has(idx):
+					continue
+				var dx: float = (float(x) + 0.5) * cs - p.x
+				var dz: float = (float(z) + 0.5) * cs - p.z
+				if absf(dx * d.x + dz * d.z) > along_max:
+					continue
+				if absf(dx * -d.z + dz * d.x) > across_max:
+					continue
+				seen[idx] = true
+	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells,
+		PackedInt32Array(seen.keys()))
+
+
+func _release_hazard() -> void:
+	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells, PackedInt32Array())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_release_hazard()   # freed before it ran out (match teardown, tests)
 
 
 ## Reach ACROSS the flow. A rivulet keeps the old circular 0.9 m; a carpet
