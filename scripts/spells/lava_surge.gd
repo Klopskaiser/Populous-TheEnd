@@ -73,6 +73,10 @@ var _sector_front_time: PackedFloat32Array = PackedFloat32Array()
 ## follows the terrain grid, 2026-11-15).
 var _sector_slope: PackedFloat32Array = PackedFloat32Array()
 var _front_radius: float = INNER_RADIUS   # largest sector radius (hull circle)
+## Path avoidance (2026-12-07): the NavGrid this sheet marks its molten cells
+## on and the cells currently registered there (released when it cools/ends).
+var _hazard_nav: NavGrid = null
+var _hazard_cells: PackedInt32Array = PackedInt32Array()
 
 
 func _init() -> void:
@@ -92,6 +96,7 @@ func setup(at: Vector3, p_unit_manager: UnitManager,
 	terrain_data = p_terrain_data
 	max_radius = p_max_radius
 	building_manager = p_building_manager
+	_hazard_nav = LavaCommon.nav_of(p_unit_manager)
 
 
 ## True while ANY sector is still glowing (damage window). A sector glows for
@@ -111,6 +116,7 @@ func tick(delta: float) -> void:
 	_life += delta
 	if _life >= lifetime:
 		done = true
+		_release_hazard()
 		return
 	_since_check += delta
 	_check_timer -= delta
@@ -119,6 +125,7 @@ func tick(delta: float) -> void:
 		var step: float = _since_check
 		_since_check = 0.0
 		_advance_sectors(step)
+		_update_hazard()
 		if is_molten():
 			_ignite_covered_units()
 			_touch_buildings(step)
@@ -179,6 +186,37 @@ func _ignite_covered_units() -> void:
 		unit_manager.tree_manager.ignite_in_radius(position, _front_radius)
 	if unit_manager.wood_pile_manager != null:
 		unit_manager.wood_pile_manager.ignite_in_radius(position, _front_radius)
+
+
+## Path avoidance: while molten, every cell the sheet covers (plus
+## Balance.LAVA_PATH_MARGIN) is a hazard for the pathfinder — exactly the area
+## _ignite_covered_units burns, sector by sector.
+func _update_hazard() -> void:
+	if _hazard_nav == null:
+		return
+	var cells: PackedInt32Array = PackedInt32Array()
+	if is_molten():
+		var m: float = Balance.LAVA_PATH_MARGIN
+		var cs: float = TerrainData.CELL_SIZE
+		var box: Rect2i = LavaCommon.cell_box(_hazard_nav, position.x, position.z,
+			_front_radius + m)
+		for z in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var dx: float = (float(x) + 0.5) * cs - position.x
+				var dz: float = (float(z) + 0.5) * cs - position.z
+				var r: float = _sector_radius_at(dx, dz) + m
+				if dx * dx + dz * dz <= r * r:
+					cells.append(z * _hazard_nav.terrain.size + x)
+	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells, cells)
+
+
+func _release_hazard() -> void:
+	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells, PackedInt32Array())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_release_hazard()   # freed before it ran out (match teardown, tests)
 
 
 ## Soft edge of THIS sheet (see EDGE_WIDTH / EDGE_SMALL_SHARE) and how far it reaches past the front.

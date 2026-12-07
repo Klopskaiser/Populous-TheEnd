@@ -428,6 +428,53 @@ func test_a_building_he_brings_down_gives_half_its_cost_in_wood() -> void:
 	_free_world(w)
 
 
+## User spec 2026-12-07: a vehicle he wrecks gives him half its wood cost, rounded down.
+func test_a_vehicle_he_wrecks_gives_half_its_wood_cost() -> void:
+	var w: Dictionary = _make_world()
+	var cat: CrewedVehicle = w.um.spawn_unit(load("res://scenes/units/siege_engine.tscn"), 1,
+		Vector3(54, 5, 50)) as CrewedVehicle
+	var ram: CrewedVehicle = w.um.spawn_unit(load("res://scenes/units/fire_ram.tscn"), 1,
+		Vector3(50, 5, 54)) as CrewedVehicle
+	var ship: Airship = w.um.spawn_unit(load("res://scenes/units/airship.tscn"), 1,
+		Vector3(46, 5, 50)) as Airship
+	var own_cat: CrewedVehicle = w.um.spawn_unit(load("res://scenes/units/siege_engine.tscn"), 0,
+		Vector3(50, 5, 46)) as CrewedVehicle
+	check(cat.build_wood() == Balance.WORKSHOP_CATAPULT_WOOD and ram.build_wood() == Balance.FIRERAM_WOOD
+		and ship.build_wood() == Balance.WHARF_AIRSHIP_WOOD, "every vehicle knows its wood cost")
+	check(GenesisGolem.vehicle_wood(5) == 2 and GenesisGolem.vehicle_wood(3) == 1
+		and GenesisGolem.vehicle_wood(7) == 3, "half, rounded down: 5 -> 2, 3 -> 1, 7 -> 3")
+	# A crew for the ship: an empty one is nobody's target.
+	var b: Unit = w.um.spawn_unit(BRAVE_SCENE, 1, Vector3(47, 5, 50))
+	b.order_crew(ship)
+	var ticks: int = 0
+	while not b.siege_boarded and ticks < 300:
+		_tick_world(w)
+		ticks += 1
+	check(ship.auto_attackable(), "(the airship is manned)")
+	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
+	_to_stage(g, 8)
+	g._crush_vehicle(cat)
+	var want: int = GenesisGolem.vehicle_wood(Balance.WORKSHOP_CATAPULT_WOOD)
+	check(g.total_wood() == want, "the wrecked catapult brings %d (has %d)" % [want, g.total_wood()])
+	g._crush_vehicle(ram)
+	check(ram.state != Unit.State.DEAD and g.total_wood() == want,
+		"a hit the fire ram survives brings nothing")
+	while is_instance_valid(ram) and ram.state != Unit.State.DEAD:
+		g._crush_vehicle(ram)
+	want += GenesisGolem.vehicle_wood(Balance.FIRERAM_WOOD)
+	check(g.total_wood() == want, "the burnt-down fire ram brings %d more" % GenesisGolem.vehicle_wood(Balance.FIRERAM_WOOD))
+	ship.position = Vector3(g.position.x + 1.0, ship.position.y, g.position.z)
+	for i in range(Balance.AIRSHIP_HULL_HITS):
+		check(g._land_swat(ship), "the air strike %d lands" % (i + 1))
+	check(not is_instance_valid(ship) or ship.state == Unit.State.DEAD, "the airship is down")
+	want += GenesisGolem.vehicle_wood(Balance.WHARF_AIRSHIP_WOOD)
+	check(g.total_wood() == want, "the airship brings %d more (has %d of %d)"
+		% [GenesisGolem.vehicle_wood(Balance.WHARF_AIRSHIP_WOOD), g.total_wood(), want])
+	g._crush_vehicle(own_cat)
+	check(g.total_wood() == want, "an own vehicle brings nothing")
+	_free_world(w)
+
+
 func test_a_move_order_ends_the_harvest() -> void:
 	var w: Dictionary = _make_world()
 	var g: GenesisGolem = _genesis(w, 0, Vector3(40.5, 5, 40.5))

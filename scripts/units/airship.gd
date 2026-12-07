@@ -125,6 +125,10 @@ func unit_kind() -> StringName:
 	return &"airship"
 
 
+func build_wood() -> int:
+	return Balance.WHARF_AIRSHIP_WOOD
+
+
 ## Own crash sound (a single cue — hull fire vs. tornado are indistinguishable
 ## at the airship's parameterless explode()).
 func death_sfx_key() -> StringName:

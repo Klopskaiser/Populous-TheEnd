@@ -36,11 +36,23 @@ var _vehicle_astar: AStarGrid2D = AStarGrid2D.new()
 ## vehicles path around a parked hulk instead of shoving through it (user
 ## report); pedestrians and the pedestrian-only PathWorker are unaffected.
 var _vehicle_obstacles: Dictionary[Vector2i, int] = {}
+## Lava avoidance (user spec 2026-12-07): cells under molten lava stay WALKABLE
+## but cost Balance.LAVA_PATH_WEIGHT times as much to enter, on the unit grid,
+## the vehicle grid and the PathWorker clone alike — so A* takes any reasonable
+## detour and only crosses the lava when there is no other way to the goal.
+## Refcount per cell (index = z * size + x): overlapping lava bodies stack.
+## Written only by the lava bodies via replace_hazard_cells (LavaCommon).
+var _hazard: PackedInt32Array = PackedInt32Array()
+## Bumped whenever a cell turns hazardous or safe again. Walking units compare
+## it against the version they last checked their route at (Unit._advance_path)
+## and only then look ahead for lava — no per-step cost while nothing changes.
+var hazard_version: int = 0
 
 
 func _init(p_terrain: TerrainData) -> void:
 	terrain = p_terrain
 	walkable_map.resize(terrain.size * terrain.size)
+	_hazard.resize(terrain.size * terrain.size)
 	_astar.region = Rect2i(0, 0, terrain.size, terrain.size)
 	_astar.cell_size = Vector2(TerrainData.CELL_SIZE, TerrainData.CELL_SIZE)
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -358,6 +370,51 @@ func set_vehicle_obstacle(cells: Array[Vector2i], solid: bool) -> void:
 			_vehicle_obstacles.erase(cell)
 			# Restore the cell's natural vehicle passability (terrain/erosion).
 			_vehicle_astar.set_point_solid(cell, not _vehicle_passable(cell))
+
+
+# --- Lava hazard (path cost, not solidity) ----------------------------------------
+
+## True while molten lava covers the cell (see _hazard).
+func is_hazard_cell(cell: Vector2i) -> bool:
+	return terrain.in_bounds(cell) and _hazard[cell.y * terrain.size + cell.x] > 0
+
+
+## Swaps one lava body's registered cells (cell indices z * size + x): `added`
+## are counted up FIRST, then `removed` down, so a cell in both never flips.
+## Only cells whose hazard state really changes touch the A* weights and are
+## mirrored to the PathWorker (FIFO-ordered with its requests, like solidity).
+func replace_hazard_cells(removed: PackedInt32Array, added: PackedInt32Array) -> void:
+	var flipped: PackedInt32Array = PackedInt32Array()
+	var n: int = _hazard.size()
+	for idx in added:
+		if idx < 0 or idx >= n:
+			continue
+		_hazard[idx] += 1
+		if _hazard[idx] == 1:
+			flipped.append(idx)
+	for idx in removed:
+		if idx < 0 or idx >= n or _hazard[idx] <= 0:
+			continue
+		_hazard[idx] -= 1
+		if _hazard[idx] == 0:
+			flipped.append(idx)
+	if flipped.is_empty():
+		return
+	hazard_version += 1
+	var weights: PackedFloat32Array = PackedFloat32Array()
+	weights.resize(flipped.size())
+	for i in range(flipped.size()):
+		var idx: int = flipped[i]
+		# A cell counted up and back down within this call appears twice; its
+		# final state decides.
+		var w: float = Balance.LAVA_PATH_WEIGHT if _hazard[idx] > 0 else 1.0
+		@warning_ignore("integer_division")
+		var cell: Vector2i = Vector2i(idx % terrain.size, idx / terrain.size)
+		_astar.set_point_weight_scale(cell, w)
+		_vehicle_astar.set_point_weight_scale(cell, w)
+		weights[i] = w
+	if path_worker != null:
+		path_worker.push_weights(flipped, weights)
 
 
 ## Blocks/unblocks cells for a building footprint (persists across

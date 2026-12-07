@@ -154,7 +154,7 @@ func _check_air_intercept() -> bool:
 			audio.play_sfx(&"siege_impact", center)
 	for h in hulls:
 		(h as Airship).register_hull_hit(position)
-	_shockwave(center, SHOCK_RADIUS * sqrt(AIR_SPLASH_FACTOR))
+	_shockwave(center, SHOCK_RADIUS * sqrt(AIR_SPLASH_FACTOR), true)
 	return true
 
 
@@ -193,7 +193,7 @@ func _impact() -> void:
 		_spawn_lava(false)   # the shot already did the building damage
 	else:
 		_spawn_lava(true)
-	_shockwave(target_pos, SHOCK_RADIUS)
+	_shockwave(target_pos, SHOCK_RADIUS, false)
 
 
 ## Building whose (slightly grown) footprint contains the impact cell — the
@@ -236,7 +236,10 @@ func _spawn_lava(wreck_buildings: bool) -> void:
 ## SHOCK_DAMAGE (30 = half a brave life) to every unit in the radius (friendly fire — positioning is
 ## tactical); enemies are knocked over with a slope-dependent roll chance.
 ## The air intercept passes the hull position and a widened radius.
-func _shockwave(center: Vector3, radius: float) -> void:
+## `reaches_deck`: only the air burst at the hull hits airship deck crew. A GROUND burst
+## stays on the ground (bug fix 2026-12-07): its flat radius used to reach the passengers
+## 10 m above, so a stone landing under a ship killed its crew while the hull stayed whole.
+func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 	# A giant golem is hit by his BODY, not by his centre point: the query is
 	# widened by the largest body there can be and every unit is then tested
 	# against its own body radius (0 for everyone else).
@@ -244,6 +247,8 @@ func _shockwave(center: Vector3, radius: float) -> void:
 		DemonGolem.max_body_radius()), GenesisGolem.max_body_radius())
 	for u in unit_manager.get_units_in_radius(center, radius + widest):
 		if u.state == Unit.State.DEAD or u == shooter:
+			continue
+		if not reaches_deck and u.rides_airborne():
 			continue
 		var dist: float = Vector2(u.position.x - center.x, u.position.z - center.z).length()
 		if dist > radius + u.body_hit_radius():

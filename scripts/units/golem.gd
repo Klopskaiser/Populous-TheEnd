@@ -2923,9 +2923,13 @@ func _land_crab_headbutt(ship: Airship) -> bool:
 	if not in_crab_air_zone(ship.position, SWAT_SLACK):
 		return false
 	_play_strike_sfx(ATTACK_SWAT)
+	var built: int = ship.build_wood()
 	ship.register_hull_hit(position)
 	_crab_chase_time = 0.0
-	tally(CLIP_CRAB_HEADBUTT, 1, 1, 1 if not is_instance_valid(ship) or ship.state == State.DEAD else 0, 0)
+	var wrecked: bool = not is_instance_valid(ship) or ship.state == State.DEAD
+	tally(CLIP_CRAB_HEADBUTT, 1, 1, 1 if wrecked else 0, 0)
+	if wrecked:
+		_on_vehicle_wrecked(built)
 	return true
 
 
@@ -5067,9 +5071,19 @@ func _vehicles_in_area(kind: StringName) -> Array:
 ## One blow or one step on a vehicle: its own damage steps apply (catapult gone
 ## at once, fire ram three lives). A wrecked vehicle counts as ONE kill.
 func _crush_vehicle(v) -> void:
-	(v as CrewedVehicle).take_crush_hit(position)
+	var cv: CrewedVehicle = v as CrewedVehicle
+	var built: int = cv.build_wood() if cv.tribe_id != tribe_id else 0
+	cv.take_crush_hit(position)
 	if not is_instance_valid(v) or v.state == State.DEAD:
 		_credit_kill()
+		_on_vehicle_wrecked(built)
+
+
+## An enemy vehicle she hit has just been wrecked by that hit (crush, swat, crab headbutt);
+## `built` = its build_wood (0 for an own vehicle). Base: nothing — the genesis golem
+## collects wood from it (user spec 2026-12-07).
+func _on_vehicle_wrecked(_built: int) -> void:
+	pass
 
 
 ## Slam when a crowd stands around her, kick otherwise (single targets and
@@ -5215,7 +5229,10 @@ func _land_swat(ship: Airship) -> bool:
 	if _flat_dist(position, ship.position) > reach() * SWAT_SLACK:
 		return false
 	_play_strike_sfx(ATTACK_SWAT)
+	var built: int = ship.build_wood()
 	ship.register_hull_hit(position)
+	if not is_instance_valid(ship) or ship.state == State.DEAD:
+		_on_vehicle_wrecked(built)
 	return true
 
 

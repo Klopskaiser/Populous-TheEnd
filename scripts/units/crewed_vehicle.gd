@@ -246,6 +246,13 @@ func take_damage(_amount: int, _attacker = null) -> void:
 	pass
 
 
+## Wood it took to build this vehicle (the producing building's product_wood). The genesis
+## golem gets half of it for a vehicle she wrecks (GenesisGolem.vehicle_wood, user spec
+## 2026-12-07). Base: none — every vehicle type overrides it.
+func build_wood() -> int:
+	return 0
+
+
 ## A giant's blow or foot (the golem from its highest level on): sheer force, so
 ## the vehicle's own damage steps apply. The plain vehicle (catapult) has none —
 ## it bursts apart at once, the crew is released alive. The fire ram and the

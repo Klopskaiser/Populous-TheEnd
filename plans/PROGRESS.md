@@ -14302,3 +14302,23 @@ Flaechenzaubern zaehlt nur der Mittelpunkt).
   dem Fuß sperrt so beide Wege), `test_genesis_golem` (Statur, Schrittweg). Ladecheck ohne Fehler, Suite 10108 bestanden,
   0 fehlgeschlagen. Standbilder aus `diag_golem_model.gd`: `gymnastikschuh/out/golem_spiel/bilder/einspiel_2026-12-07_*`.
   Nicht im laufenden Spiel angesehen.
+
+### Wegfindung meidet Lava (2026-12-07, Nutzervorgabe)
+
+- **Auftrag:** Einheiten sollen nicht sehenden Auges in Lavapfützen (Vulkan, Katapult) laufen, wenn es andere Wege zum
+  Ziel gibt.
+- **Umsetzung:** Gefahrenfelder als **Wegkosten, nicht als Sperre** — `NavGrid.replace_hazard_cells` (Referenzzähler je
+  Feld, `hazard_version`) setzt `set_point_weight_scale` = `Balance.LAVA_PATH_WEIGHT` (20) auf Einheiten- und
+  Fahrzeuggitter und spiegelt es als `KIND_WEIGHT` in den `PathWorker` (FIFO mit den Anfragen). Angemeldet wird nur
+  **flüssige** Lava, genau die Fläche, die zündet, plus `LAVA_PATH_MARGIN` 0,7 m: `LavaSurge._update_hazard` (Sektoren),
+  `LavaFlow._update_hazard` (Kontaktboxen der flüssigen Segmente), `VolcanoZone` (Kraterkreis); Freigabe bei `done` und
+  in `NOTIFICATION_PREDELETE`. Laufende Einheiten: `Unit._avoid_hazard_ahead` in `_advance_path` (nur wenn sich
+  `hazard_version` geändert hat, also an Wegpunktwechseln nach dem SoA-Hold) prüft 8 m Route voraus und plant neu;
+  danach frühestens nach 3 Wegpunkten wieder (`LAVA_REPLAN_WAYPOINTS`). Flieger (`Unit.flies`) ausgenommen.
+- **Tests:** neu `tests/test_lava_avoidance.gd` (Umweg, Durchqueren ohne Alternative, Referenzzähler, Surge/Flow melden
+  an und ab, Neuplanung im Lauf, Worker-Gewichte). Ladecheck ohne Fehler, Suite **10188/0**.
+- **Kosten** (`benchmark_lava` A/B mit/ohne Anmeldung, 1500 Einheiten): normale Ströme Ø 0,049 → 0,061 ms/Tick;
+  breiter Erdbebenteppich (`half_width` 5) Ø 0,138 → 0,192 ms, schlimmster Tick 2,5 → 3,6 ms. Die Kosten der Neuplanung
+  laufender Einheiten misst der Harnisch nicht (Einheiten stehen).
+- **Offen / nicht abgedeckt:** stehende Einheiten (Idle, Arbeit, Kampf ohne Bewegung) weichen nicht von selbst aus;
+  Riesen mit geradem Weg (`walks_straight`) nehmen weiter die Gerade. Nicht im laufenden Spiel angesehen.

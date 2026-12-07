@@ -145,6 +145,10 @@ func unit_kind() -> StringName:
 	return &"fireram"
 
 
+func build_wood() -> int:
+	return Balance.FIRERAM_WOOD
+
+
 ## Smaller hull than the shared vehicle pick rect (2.6 x 2.2).
 func pick_size_m() -> Vector2:
 	return Vector2(2.2, 1.8)

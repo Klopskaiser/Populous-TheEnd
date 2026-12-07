@@ -22,6 +22,8 @@ const MAX_SNAP_RADIUS: int = 32
 
 const KIND_DELTA: int = 0
 const KIND_REQUEST: int = 1
+## Lava hazard weights (NavGrid.replace_hazard_cells): cells + weight scales.
+const KIND_WEIGHT: int = 2
 
 var _thread: Thread = Thread.new()
 var _mutex: Mutex = Mutex.new()
@@ -36,6 +38,7 @@ var _size: int = 0
 ##   [KIND_DELTA, cells: PackedInt32Array, solids: PackedByteArray]
 ##   [KIND_REQUEST, instance_id: int, request_id: int,
 ##    from_cell: Vector2i, target_cell: Vector2i, allow_partial: bool]
+##   [KIND_WEIGHT, cells: PackedInt32Array, weights: PackedFloat32Array]
 var _queue: Array = []
 ## Outbound results: [instance_id: int, request_id: int, cells: PackedVector2Array].
 var _results: Array = []
@@ -68,6 +71,17 @@ func push_delta(cells: PackedInt32Array, solids: PackedByteArray) -> void:
 		return
 	_mutex.lock()
 	_queue.append([KIND_DELTA, cells, solids])
+	_mutex.unlock()
+	_sem.post()
+
+
+## Enqueues a path-cost delta (lava hazard cells and their weight scales).
+## FIFO-ordered with requests like push_delta.
+func push_weights(cells: PackedInt32Array, weights: PackedFloat32Array) -> void:
+	if not _running:
+		return
+	_mutex.lock()
+	_queue.append([KIND_WEIGHT, cells, weights])
 	_mutex.unlock()
 	_sem.post()
 
@@ -121,6 +135,8 @@ func _run() -> void:
 		for msg in batch:
 			if msg[0] == KIND_DELTA:
 				_apply_delta(msg[1], msg[2])
+			elif msg[0] == KIND_WEIGHT:
+				_apply_weights(msg[1], msg[2])
 			else:
 				_solve_request(msg[1], msg[2], msg[3], msg[4], msg[5])
 
@@ -130,6 +146,13 @@ func _apply_delta(cells: PackedInt32Array, solids: PackedByteArray) -> void:
 		var idx: int = cells[i]
 		@warning_ignore("integer_division")
 		_grid.set_point_solid(Vector2i(idx % _size, idx / _size), solids[i] != 0)
+
+
+func _apply_weights(cells: PackedInt32Array, weights: PackedFloat32Array) -> void:
+	for i in range(cells.size()):
+		var idx: int = cells[i]
+		@warning_ignore("integer_division")
+		_grid.set_point_weight_scale(Vector2i(idx % _size, idx / _size), weights[i])
 
 
 func _solve_request(instance_id: int, request_id: int, from_cell: Vector2i,
