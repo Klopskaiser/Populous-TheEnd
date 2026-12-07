@@ -369,23 +369,24 @@ func test_everything_that_hangs_on_the_size_uses_the_golems_formula() -> void:
 	var full: Golem = GOLEM_SCENE.instantiate() as Golem
 	while not full.is_full_size():
 		full._credit_kill()
-	# From 30 m on all golems take the same share of their body width (2026-11-18): he is
-	# DEMON_GOLEM_WIDTH_FACTOR wider, so his reach and lane are that much longer.
-	check_near(d.reach(), full.reach() * Balance.DEMON_GOLEM_WIDTH_FACTOR, "80 m: the 80-m golem's reach, 25 % more for his width", 0.05)
+	# From 30 m on all golems take the same share of their body width (2026-11-18); since 2026-12-07 his
+	# width is the golem's (body_scale 1 for all; until then 25 % more), so is his reach.
+	check_near(d.reach(), full.reach(), "80 m: the 80-m golem's reach (same width since 2026-12-07)", 0.05)
 	check_near(d.current_speed(), full.current_speed() * 1.15, "its speed, 15 % faster", 0.05)
-	# The lane runs to the toe of each one's own model (since 2026-12-06 the golem has the refined one, the
-	# demon golem still the old model): his toe and his width against hers.
-	check_near(d._kick_extent().x, full._kick_extent().x * Balance.DEMON_GOLEM_WIDTH_FACTOR
-		* (Balance.GOLEM_KICK_ANIM_TOE * Golem.MODEL_SCALE) / (Balance.GOLEM_FINE_KICK_ANIM_TOE * Golem.MODEL_SCALE_Y),
-		"the length of the kick's lane", 0.1)
+	# The lane runs to the toe of each one's own model: since 2026-12-07 both have the refined one, scaled
+	# evenly; his toe reaches 2,400 instead of 2,391 and his leg 1,614 instead of 1,582 (4-m model).
+	check_near(d._kick_extent().x, full._kick_extent().x * Balance.DEMON_GOLEM_KICK_ANIM_TOE / Balance.GOLEM_FINE_KICK_ANIM_TOE,
+		"the length of the kick's lane: his model's toe", 0.01)
+	check_near(d._kick_extent().y, full._kick_extent().y * Balance.DEMON_GOLEM_KICK_ANIM_BACK / Balance.GOLEM_FINE_KICK_ANIM_BACK,
+		"and behind: his model's leg", 0.01)
 	check(d.trample_damage() == full.trample_damage() and d.trample_damage() == 30, "its trample damage (30, user spec 2026-11-23)")
 	check_near(d.stance_switch_time(), full.stance_switch_time() * 0.85, "its stance switch, 15 % shorter", 0.01)
 	check_near(d.turn_rate(), full.turn_rate() * 1.15, "and its turn rate, 15 % faster (user spec 2026-11-18)", 0.01)
 	# Below 30 m his areas grow as the golem's do beyond level 7; from 30 m with the body.
 	check_near(d._base_reach_factor(), pow(d.size_factor(), DemonGolem.area_exponent()), "own area factor = size ^ 0,25")
 	check_near(d._base_slam_scale(), pow(d.size_factor(), DemonGolem.slam_exponent()), "own slam scale = size ^ 0,47")
-	check_near(d.slam_radius(), full.slam_radius() * Balance.DEMON_GOLEM_WIDTH_FACTOR,
-		"80 m: the 80-m golem's slam, 25 %% more (%.1f m)" % d.slam_radius(), 0.01)
+	check_near(d.slam_radius(), full.slam_radius(),
+		"80 m: the 80-m golem's slam (%.1f m; same width since 2026-12-07)" % d.slam_radius(), 0.01)
 	check_near(d.ground_radius(Golem.ATTACK_DRUM), d.slam_radius() * (float(Golem.stand_attack(Golem.ATTACK_DRUM)["area"]) / Golem.SLAM_RADIUS),
 		"the drum's circle 10 % larger, as the golem's")
 	full.free()
@@ -402,19 +403,27 @@ func test_areas_of_a_demon_at_the_golems_starting_size_match_a_fresh_golem() -> 
 		"the slam's circle 1,4 % per 3 %: exponent 0,47 (kept from before the 80-m golem)")
 
 
-func test_he_is_a_quarter_stockier_than_the_golem() -> void:
+## Until 2026-12-07 he was a quarter stockier (DEMON_GOLEM_WIDTH_FACTOR); since then he has the golem's build.
+func test_he_has_the_golems_build() -> void:
 	var w: Dictionary = _make_world()
 	var d: DemonGolem = _demon(w, 0, Vector3(50, 5, 50))
 	var g: Golem = GOLEM_SCENE.instantiate() as Golem
-	check_near(d.body_half_width(), g.body_half_width() * 1.25, "body box 25 % wider")
-	check_near(d.body_half_depth(), g.body_half_depth() * 1.25, "and deeper")
-	check_near(d.model_scale().x, Golem.MODEL_SCALE * 1.25, "model 25 % wider than the squashed build at the same height")
-	check_near(d.model_scale().z, Golem.MODEL_SCALE * 1.25, "and deeper")
-	check_near(d.body_width_scale(), g.body_width_scale() * 1.25, "the balance counts his body 25 % wider than the golem's")
-	check_near(d.body_footprint_scale(), 1.0, "his old model: target circle and sit areas unchanged (only the golem's shrank, 2026-12-06)")
-	check(d.sit_area_factor(&"sit_wipe") == 1.0 and d.sit_area_factor(&"sit_clap") == 1.0 and d.sit_area_factor(&"sit_hand_slam") == 1.0, "his sit areas as in the table (the golem's own factors are hers, 2026-12-06)")
+	check_near(d.body_half_width(), g.body_half_width(), "body box as the golem's (2026-12-07; before 25 % wider)")
+	check_near(d.body_half_depth(), g.body_half_depth(), "and as deep")
+	check(d.model_scale().is_equal_approx(Vector3(Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE_Y)),
+		"his refined model (2026-12-07) scaled evenly like the golem's (until then 25 % wider than the squashed build)")
+	check_near(d.walk_clip_speed(), 2.635 * Golem.MODEL_SCALE_Y, "the walk clip's stride is his model's (2,635 m since 2026-12-07)")
+	check_near(d.sit_hand_back(), Balance.GOLEM_FINE_SIT_HAND_BACK, "his zones hang on the refined models' measures (2026-12-07)")
+	check_near(d.sit_kick_from(), 1.405, "the seated kick from his own hip (user spec 2026-12-07)")
+	check_near(d.sit_kick_to(), 1.027 + 0.14, "to just beyond his jeans shoe's toe")
+	check_near(d.crab_air_back(), Balance.GOLEM_FINE_CRAB_AIR_BACK, "the crab headbutt's too")
+	check_near(d.body_width_scale(), d.model_scale().x, "the balance counts his body as wide as his model (body_scale 1, 2026-12-07)")
+	check_near(d.selection_ring_scale(), g.selection_ring_scale() * d.size_factor() / g.size_factor(), "his selection ring as the golem's at his size")
+	check_near(d.body_footprint_scale(), 1.0, "target circle and sit areas unchanged (only the golem's shrank, 2026-12-06; open for his new model)")
+	check(d.sit_area_factor(&"sit_wipe") == 0.9 and d.sit_area_factor(&"sit_clap") == 0.9 and d.sit_area_factor(&"sit_hand_slam") == 1.1,
+		"the golem's own sit area factors are his too (user spec 2026-12-07)")
 	check_near(d.model_scale().y, g.model_scale().y, "the height scale is the golem's")
-	check_near(d.trample_radius(), g.body_half_width() * 1.25 * d.size_factor(), "the trample radius follows")
+	check_near(d.trample_radius(), g.body_half_width() * d.size_factor(), "the trample radius follows")
 	check(d.model_file() == "models/units/golem_demon.glb" and g.model_file() == "models/units/golem.glb",
 		"each has its own model")
 	check_near(d._shown_size, d.size_factor(), "he appears at his own size (no shrinking from 4,7 m)")

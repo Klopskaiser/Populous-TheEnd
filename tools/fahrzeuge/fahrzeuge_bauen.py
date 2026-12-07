@@ -2,10 +2,10 @@
 
 Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
     blender --background --factory-startup --python fahrzeuge_bauen.py -- <was> [<vorschau-ordner>]
-    <was> = katapult | ramme | alle
+    <was> = katapult | ramme | luftschiff | alle
 
-Eingang:  quelle/siege_engine.glb, quelle/fire_ram.glb (unveraendert, wie geliefert)
-Ausgang:  ../../assets/models/units/siege_engine.glb und fire_ram.glb
+Eingang:  quelle/siege_engine.glb, quelle/fire_ram.glb, quelle/airship.glb (unveraendert, wie geliefert)
+Ausgang:  ../../assets/models/units/siege_engine.glb, fire_ram.glb, airship.glb
 Protokoll: bau_protokoll.txt neben diesem Skript (der Store-Starter gibt nichts aus).
 
 Was das Spiel erwartet (assets/README.md, Abschnitt Fahrzeuge):
@@ -14,7 +14,8 @@ Was das Spiel erwartet (assets/README.md, Abschnitt Fahrzeuge):
   - Arm      : Wurfarm mit Ursprung im Drehbolzen, Ruhelage gespannt; +X hebt die Schale.
   - Stone    : Kind von Arm, wird waehrend des Flugs ausgeblendet.
   - Winch    : Winde, dreht beim Zurueckspannen um X.
-  - Flag     : Wimpel in Stammesfarbe.
+  - Flag     : Wimpel in Stammesfarbe; beim Luftschiff der ganze Ballon (Graustufen-
+               textur, das Spiel multipliziert sie mit der Stammesfarbe).
 """
 import bpy
 import bmesh
@@ -41,6 +42,10 @@ RAMME_RAD_RADIUS = 0.262    # alles ausserhalb der Ebene bis zu diesem Achsabsta
 RAMME_RAEDER = ((-0.32, -0.325), (0.685, -0.325))   # Achsen (Laenge, Hoehe) im Rohmodell
 SEIL_SCHNITT = 0.8          # Katapult: Hoehe, auf der das Spannseil geteilt wird (Rohmass)
 TEXTUR_MAX = 1024
+LUFTSCHIFF_MASSSTAB = 1.0   # 1.0 = wie geliefert: Ballon 2,4 x 2,85 m, Deck 1,37 x 2,7 m
+LUFTSCHIFF_DECK_Y = 0.6     # Deckboden so hoch ueber dem Ursprung (Airship.DECK_Y)
+LUFTSCHIFF_BALLON_TEXTUREN = ('tx210', 'tx202')   # blaue Huelle: Oberseite, Seiten
+LUFTSCHIFF_GAMMA = 0.8      # <1 hellt die Graustufen der Huelle auf (kraeftigere Stammesfarbe)
 
 _log = open(os.path.join(HIER, 'bau_protokoll.txt'), 'w', encoding='utf-8')
 
@@ -269,12 +274,13 @@ def texturen_verkleinern():
             img.scale(TEXTUR_MAX, TEXTUR_MAX)
 
 
-def ausgeben(datei):
+def ausgeben(datei, bildformat='JPEG'):
     # Blender bettet in sRGB-JPEGs ein ICC-Profil ein, und Godot 4.7 kann solche
     # JPEGs nicht laden (Modell erscheint weiss). Als "Non-Color" markiert werden
     # dieselben Bytes ohne Profil geschrieben; ob eine Textur sRGB ist, legt in
     # glTF ohnehin das Material fest, nicht die Bilddatei. Reihenfolge beachten:
     # der Farbraumwechsel laedt das Bild neu und verwuerfe eine Verkleinerung.
+    # bildformat 'AUTO' behaelt PNG (Luftschiff: 32-px-Palettentexturen).
     for img in bpy.data.images:
         if img.colorspace_settings.name != 'Non-Color':
             img.colorspace_settings.name = 'Non-Color'
@@ -282,7 +288,7 @@ def ausgeben(datei):
     pfad = os.path.join(ZIEL, datei)
     try:
         bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', export_yup=True,
-                                  export_animations=False, export_image_format='JPEG',
+                                  export_animations=False, export_image_format=bildformat,
                                   export_jpeg_quality=85)
     except TypeError as fehler:
         log('  Export ohne JPEG-Angaben:', fehler)
@@ -602,12 +608,104 @@ def ramme_bauen():
            {'vl': (35, 25), 'seite': (90, 0), 'hr': (215, 25), 'unten': (60, -35)})
 
 
+# --- Luftschiff ---------------------------------------------------------------
+
+def graustufen(img, name):
+    """Neues Bild mit der Helligkeit (Maximum der Kanaele) von img, so normiert, dass
+    das hellste Zwanzigstel weiss wird. Das Spiel multipliziert es mit der Stammesfarbe
+    (CrewedVehicle._refresh_flag_color), das Muster der Huelle bleibt so erhalten."""
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    a = a.reshape(h, w, 4)
+    v = a[:, :, :3].max(axis=2)
+    oben = float(np.percentile(v, 95))
+    g = np.clip(v / max(oben, 1e-3), 0.0, 1.0) ** LUFTSCHIFF_GAMMA
+    neu = bpy.data.images.new(name, w, h, alpha=True)
+    # Farbraum vor dem Schreiben setzen: der Wechsel laedt das Bild neu (s. ausgeben).
+    neu.colorspace_settings.name = 'Non-Color'
+    aus = np.ones((h, w, 4), dtype=np.float32)
+    aus[:, :, 0] = aus[:, :, 1] = aus[:, :, 2] = g
+    neu.pixels.foreach_set(aus.ravel())
+    neu.file_format = 'PNG'
+    neu.pack()
+    log('  %s aus %s: Helligkeit %.2f..%.2f, 95%% = %.2f -> grau %.2f..%.2f (Mittel %.2f)' % (
+        name, img.name, v.min(), v.max(), oben, g.min(), g.max(), g.mean()))
+    return neu
+
+
+def luftschiff_bauen():
+    log('Luftschiff')
+    leeren()
+    quellen = laden('airship.glb')
+    assert len(quellen) == 1
+    roh = quellen[0]
+    welt_anwenden([roh])
+    me = roh.data
+
+    # Die Huelle sind die Materialien mit den blauen Texturen (Oberseite, Seiten);
+    # Gondel, Deck und Streben behalten ihre Texturen.
+    ballon_idx = set()
+    for i, mat in enumerate(me.materials):
+        bild = next((n.image for n in mat.node_tree.nodes
+                     if n.type == 'TEX_IMAGE' and n.image is not None), None)
+        ist_ballon = bild is not None and bild.name in LUFTSCHIFF_BALLON_TEXTUREN
+        log('  Material %d %-14s Textur %-6s %s' % (i, mat.name, bild.name if bild else '-',
+                                                   'Ballon' if ist_ballon else ''))
+        if not ist_ballon:
+            continue
+        ballon_idx.add(i)
+        mat.name = 'balloon_' + bild.name
+        grau = graustufen(bild, 'balloon_' + bild.name)
+        for n in mat.node_tree.nodes:
+            if n.type == 'TEX_IMAGE':
+                n.image = grau
+    assert len(ballon_idx) == len(LUFTSCHIFF_BALLON_TEXTUREN), 'Ballontexturen nicht gefunden'
+
+    flaechen_ballon = {p.index for p in me.polygons if p.material_index in ballon_idx}
+    flaechen_rumpf = {p.index for p in me.polygons if p.material_index not in ballon_idx}
+    ballon = teil(roh, flaechen_ballon, 'Flag')
+    rumpf = teil(roh, flaechen_rumpf, 'Hull')
+    bpy.data.objects.remove(roh)
+    for o in (ballon, rumpf):
+        # leere Materialplaetze entfernen, sonst exportiert Blender sie mit
+        for i in reversed(range(len(o.data.materials))):
+            if not any(p.material_index == i for p in o.data.polygons):
+                o.data.materials.pop(index=i)
+        log('  %-5s %d Flaechen, Materialien %s' % (o.name, len(o.data.polygons),
+                                                   [m.name for m in o.data.materials]))
+
+    # Deckboden (die tiefsten Flaechen der Gondel) auf Airship.DECK_Y, Mitte auf den
+    # Ursprung; das Rohmodell ist laengs (Blender y = Spiel z) symmetrisch.
+    mn, mx = grenzen([ballon, rumpf])
+    boden = mn.z
+    g_mat = Matrix.Translation((0.0, 0.0, LUFTSCHIFF_DECK_Y)) @ Matrix.Scale(LUFTSCHIFF_MASSSTAB, 4) \
+        @ Matrix.Translation(-Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, boden)))
+    for o in (ballon, rumpf):
+        o.data.transform(g_mat)
+    mn, mx = grenzen([ballon, rumpf])
+    bmn, bmx = grenzen([ballon])
+    log('  gesamt %.2f breit, %.2f lang, %.2f..%.2f hoch; Ballon %.2f x %.2f, Unterkante %.2f' % (
+        mx.x - mn.x, mx.y - mn.y, mn.z, mx.z, bmx.x - bmn.x, bmx.y - bmn.y, bmn.z))
+
+    bpy.context.view_layer.update()
+    knoten_protokoll()
+    ausgeben('airship.glb', 'AUTO')
+
+    # Workbench zeigt im Texturmodus nur die Textur; die Vorschau rendert deshalb nur
+    # die Graustufen. Die Stammesfarben zeigt diag_vehicle_models.gd im Spiel-Renderer.
+    bilder('luftschiff', [('grau', lambda: None)],
+           {'vl': (35, 25), 'seite': (90, 0), 'oben': (0, 89)})
+
+
 try:
     os.makedirs(ZIEL, exist_ok=True)
     if WAS in ('katapult', 'alle'):
         katapult_bauen()
     if WAS in ('ramme', 'alle'):
         ramme_bauen()
+    if WAS in ('luftschiff', 'alle'):
+        luftschiff_bauen()
     log('fertig')
 except Exception:
     log(traceback.format_exc())

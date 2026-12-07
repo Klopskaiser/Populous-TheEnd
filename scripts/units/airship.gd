@@ -365,6 +365,20 @@ func drop_member(member, around: Vector3 = Vector3.INF) -> void:
 	member.throw_airborne(Vector3.ZERO, 0)
 
 
+## "Crew with technicians": a passenger cannot walk off the deck — it is set down
+## under the ship (drop_member) instead of walking to the technician's spot.
+func _release_for_swap(member, _spot: Vector3) -> void:
+	drop_member(member)
+
+
+## Deck combat also counts an ordered unit target (the deck gunners hold it).
+func is_in_combat() -> bool:
+	if super.is_in_combat():
+		return true
+	return _ordered_unit != null and is_instance_valid(_ordered_unit) \
+		and _ordered_unit.state != State.DEAD
+
+
 ## Dead passengers must not leave a corpse floating at 12 m: snap it down.
 func remove_crew(unit) -> void:
 	super.remove_crew(unit)
@@ -581,14 +595,21 @@ func explode() -> void:
 	attack_building = null
 	_ordered_unit = null
 	_hull_on_fire = false
-	if _model != null:
-		_model.visible = false
-	if path_service != null:
-		var debris: BuildingDebris = BuildingDebris.new()
-		debris.setup(position, 1.5, terrain_data)
-		path_service.register_projectile(debris)
+	# Blown apart like the fire ram (user spec 2026-12-07): balloon and gondola fly
+	# off in pieces and rain down; without mesh data the generic debris.
+	_break_apart(true)
 	health = 0
 	_die()
+
+
+func wreck_style() -> int:
+	return VehicleWreck.BLAST
+
+
+## The ship model is very coarse (~110 triangles): bigger chunks keep balloon and
+## gondola panels together instead of a hail of lone triangles.
+func wreck_cell() -> float:
+	return 0.7
 
 
 # --- Ticking ------------------------------------------------------------------------------
@@ -1106,7 +1127,7 @@ func _create_model() -> void:
 		root.add_child(custom)
 		_flag_mesh = custom.find_child("Flag", true, false) as MeshInstance3D
 		_finish_model(root)
-		_setup_ground_shadow(root)
+		_setup_ground_shadow(root, _model_footprint(custom))
 		return
 
 	# Balloon: a stretched ellipsoid, ~6 m long x 2 m wide, riding HIGH above
@@ -1172,12 +1193,40 @@ func _add_rope(root: Node3D, a: Vector3, b: Vector3) -> void:
 var _ground_shadow: MeshInstance3D = null
 
 
-func _setup_ground_shadow(root: Node3D) -> void:
+func _setup_ground_shadow(root: Node3D, footprint: Vector2 = Vector2(2.4, 6.0)) -> void:
 	var blob: MeshInstance3D = root.get_node_or_null("BlobShadow") as MeshInstance3D
 	if blob == null:
 		return
-	blob.mesh = UnitRenderer.make_blob_mesh(Vector2(2.4, 6.0))
+	blob.mesh = UnitRenderer.make_blob_mesh(footprint)
 	_ground_shadow = blob
+
+
+## Width (x) and length (z) of a delivered model, for its ground shadow — the
+## project model (tools/fahrzeuge, 2026-12-07) is 2.4 x 2.85 m, far smaller than
+## the 6 m placeholder balloon the default shadow was sized for.
+func _model_footprint(model: Node3D) -> Vector2:
+	var box: AABB = AABB()
+	var first: bool = true
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var b: AABB = _local_transform(mi, model) * mi.mesh.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		return Vector2(2.4, 6.0)
+	return Vector2(box.size.x, box.size.z)
+
+
+func _local_transform(node: Node3D, ancestor: Node3D) -> Transform3D:
+	var xf: Transform3D = Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != ancestor:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	return xf
 
 
 ## Gentle hover bob + ground shadow follow; the base handles heading. The hull

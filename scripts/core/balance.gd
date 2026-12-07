@@ -754,10 +754,10 @@ const GOLEM_TRAMPLE_VEHICLE_INTERVAL: float = 2.0
 ## alle anderen zu steil sind) halten ihn nicht mehr auf, kein Zickzack ums
 ## Hindernis. Was bleibt: das Meer, der Kartenrand und GROSSE Klippen — eine Stufe
 ## von mehr als GOLEM_GIANT_STEP_SHARE seiner Koerperhoehe auf einem Meter Weg
-## (Stufe 7 mit 21 m: 4,3 m; zum Vergleich: fuer Fusseinheiten ist bei 1,5 m
+## (Stufe 7 mit 16,9 m: 2,5 m, 80 m: 12 m; zum Vergleich: fuer Fusseinheiten ist bei 1,5 m
 ## Schluss). Ist die Luftlinie versperrt, wird der normale Weg gesucht und
-## danach begradigt.
-const GOLEM_GIANT_STEP_SHARE: float = 0.2
+## danach begradigt. 0,2 -> 0,15 (Nutzervorgabe 2026-12-07).
+const GOLEM_GIANT_STEP_SHARE: float = 0.15
 ## GOLEMS UNTEREINANDER (Nutzer 2026-11-16): sie koennen nicht ineinander stehen.
 ## Zwei Golems — egal welcher Stufe und welchen Stamms — halten mindestens die
 ## Summe ihrer Koerperradien mal GOLEM_BODY_GAP Abstand; ueberlappen sie, schieben
@@ -848,7 +848,13 @@ const GOLEM_SLAM_RADIUS_AT_MAX: float = 12.0
 ## Daemon und Genesis springen an der Schwelle etwas nach oben. Normaler Golem bei 80 m: Reichweite
 ## 40 statt 34,5 m, Handschlag-Radius 18 statt 12 m, Schneise 10,5 statt 5,2 m breit.
 const GOLEM_BODY_SCALE_HEIGHT: float = 30.0
-const GOLEM_BODY_ANCHOR_WIDTH: float = 8.704786
+##   Seit 2026-12-07 (Nutzervorgabe: "body_scale bei allen auf 1 setzen. werte fuer golem anpassen, sodass es etwa
+##   gleich bleibt wie jetzt") ist die Breite die des MODELLS (Golem.body_width_scale = model_scale, gleichmaessig
+##   MODEL_SCALE_Y), nicht mehr die der gestauchten Statur (MODEL_SCALE, 11 % breiter), und der Daemonengolem hat keinen
+##   eigenen Breitenfaktor mehr. Damit die Golemin genau gleich bleibt, ist die Bezugsbreite im selben Verhaeltnis
+##   kleiner: 8,704786 x 4,725 / 5,25 = 7,834307 (ihre Breite bei 31,3 m). Genesis- und Daemonengolem werden danach
+##   eigens gebalanct.
+const GOLEM_BODY_ANCHOR_WIDTH: float = 7.8343074
 const GOLEM_BODY_REACH_FACTOR_AT_ANCHOR: float = 2.276884
 const GOLEM_BODY_SLAM_SCALE_AT_ANCHOR: float = 2.706449
 const GOLEM_BODY_LIMB_FACTOR_AT_ANCHOR: float = 5.215458
@@ -862,12 +868,8 @@ const GOLEM_BODY_KICK_LIMB_AT_ANCHOR: float = 4.761154
 ## Aendert sich der Clip, die beiden Masse nachmessen. Das Modell waechst ab 30 m wie body_anchor_ratio
 ## (Modellbreite = Modelltiefe), daraus die Anteile an der bisherigen Laenge: vorn 0,986 (31,3 m: 19,9 statt
 ## 19,2 m), hinten 0,961 (31,3 m: 13,6 statt 14,2 m).
-const GOLEM_KICK_ANIM_TOE: float = 2.2914
-const GOLEM_KICK_ANIM_BACK: float = 1.5630
-const GOLEM_BODY_KICK_FRONT_SHARE: float = GOLEM_KICK_ANIM_TOE * GOLEM_BODY_ANCHOR_WIDTH \
-	/ (GOLEM_KICK_LENGTH * GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
-const GOLEM_BODY_KICK_BACK_SHARE: float = GOLEM_KICK_ANIM_BACK * GOLEM_BODY_ANCHOR_WIDTH \
-	/ (GOLEM_KICK_LENGTH * GOLEM_KICK_BACK_SHARE * GOLEM_BODY_KICK_LIMB_AT_ANCHOR)
+## Die Masse des alten Modells (Spitze 2,2914, Bein 1,5630) und die Anteile daraus (GOLEM_BODY_KICK_FRONT/BACK_SHARE)
+## sind seit 2026-12-07 entfernt: alle drei Golems haben das neue Modell und nehmen GOLEM_FINE_KICK_ANIM_* unten.
 ## MASSE DES UEBERARBEITETEN GOLEMS (Nutzervorgabe 2026-12-06: "zonen fuer den golem anpassen auf die jetzige
 ## statur"; Modell "Golem fein" aus der Werkstatt, seit 2026-12-06 im Spiel und nicht mehr gestaucht). Die
 ## gemeinsamen Masse oben (GOLEM_SIT_*, GOLEM_CRAB_AIR_BACK, GOLEM_KICK_ANIM_*) sind am alten Modell gemessen und
@@ -877,15 +879,41 @@ const GOLEM_BODY_KICK_BACK_SHARE: float = GOLEM_KICK_ANIM_BACK * GOLEM_BODY_ANCH
 ##   Bein strecken im Sitzen: das Hueftgelenk liegt 1,13 hinter feet_point (altes Modell 1,25), die gestreckte
 ##   Schuhspitze bei 1,26 (alt 1,03); die Schneise endet wie bisher 0,14 hinter der Spitze. Bei 31,3 m: von 8,9 m
 ##   hinter bis 11,0 m vor den Fuessen (vorher 9,8 / 9,2 m — sie endete 0,7 m vor der Schuhspitze).
-const GOLEM_FINE_SIT_KICK_FROM: float = 1.13
-const GOLEM_FINE_SIT_KICK_TO: float = 1.40
-##   Haende im Sitzen (Mitte der Sohle 2,24 hinter feet_point, alt 2,15) — Bodenhoehe unter den Haenden, Mitten des
-##   Handstampfers; Einebnen hinten bis knapp hinter den Ruecken (Figur reicht bis 2,39, alt 2,30).
-const GOLEM_FINE_SIT_HAND_BACK: float = 2.2
-const GOLEM_FINE_SIT_LEVEL_BACK: float = 2.45
-##   Kopfstoss im Krebsstand: die Spitze des Kopf-Schuhs liegt 1,50 hinter der Sitzmitte (alt 1,43); die Zone beginnt
-##   wieder knapp an ihr (vorher 2,3 m bei 31,3 m davor, im Kopf).
-const GOLEM_FINE_CRAB_AIR_BACK: float = 2.4
+##   NEUE SITZHALTUNG (2026-12-07, Werkstatt: "die beinhaltung finde ich grundsaetzlich beim genesisgolem etwas
+##   besser"; das Becken kippt im Sitz mit, die Fuesse stehen weiter vor): der Koerper liegt 0,27-0,29 weiter hinter
+##   den Fuessen, Haende, Ruecken und Kopf gegen das Becken wie vorher. Neu gemessen (vorher in Klammern): Hueftgelenk
+##   1,42 (1,13) hinter feet_point, gestreckte Schuhspitze 0,97 (1,26) davor; die Schneise ist gleich lang und endet
+##   wie bisher 0,14 hinter der Spitze. Bei 31,3 m: von 11,1 m hinter bis 8,7 m vor den Fuessen (vorher 8,9 / 11,0).
+##   Dieselben Masse gelten seit 2026-12-07 fuer den Genesisgolem (neues Modell aus der Werkstatt, misst 1-2 cm
+##   anders: Huefte 1,44, Spitze 0,99, Haende 2,52, Figur 2,67, Kopf 3,06, Tritt 2,415 / 1,607) und fuer den
+##   Daemonengolem (ebenso, Schnuerkleid: Huefte 1,405, Spitze 1,03 - der Jeansschuh ist laenger -, Haende 2,47,
+##   Figur 2,62, Kopf 3,03, Tritt 2,400 / 1,614). Die gemeinsamen Masse oben nimmt seitdem keiner mehr.
+const GOLEM_FINE_SIT_KICK_FROM: float = 1.42
+const GOLEM_FINE_SIT_KICK_TO: float = 1.11
+##   DAEMONENGOLEM, TRITTLAENGEN (Nutzervorgabe 2026-12-07: "trittlaengen im sitzen (und ggf. stehen) beim
+##   daemonengolem anpassen"): seine Tritt-Schneisen enden an SEINEM Modell (Mass oben, zonen_messen.mjs). Im Sitzen
+##   vom Hueftgelenk 1,405 hinter feet_point bis 0,14 hinter der gestreckten Spitze des Jeansschuhs (1,027 + 0,14):
+##   bei 31,3 m 11,0 m hinter bis 9,1 m vor den Fuessen (mit den Massen der Golemin 11,1 / 8,7). Im Stand Spitze
+##   2,400 vor, Bein 1,614 hinter dem Ursprung (Golemin 2,391 / 1,582): +0,4 % vorn, +2 % hinten.
+const DEMON_GOLEM_SIT_KICK_FROM: float = 1.405
+const DEMON_GOLEM_SIT_KICK_TO: float = 1.167
+const DEMON_GOLEM_KICK_ANIM_TOE: float = 2.400
+const DEMON_GOLEM_KICK_ANIM_BACK: float = 1.614
+##   GENESISGOLEM, ebenso (Nutzervorgabe 2026-12-07: "jetzt den genesisgolem balancen", wie beim Daemon): im Sitzen von
+##   der Huefte 1,44 hinter feet_point bis 0,14 hinter der Schuhspitze (0,993 + 0,14; bei 31,3 m 11,3 m hinter bis 8,9 m
+##   vor den Fuessen statt 11,1 / 8,7), im Stand Spitze 2,415 vor, Bein 1,607 hinter dem Ursprung (+1 % / +1,6 %).
+const GENESIS_GOLEM_SIT_KICK_FROM: float = 1.44
+const GENESIS_GOLEM_SIT_KICK_TO: float = 1.133
+const GENESIS_GOLEM_KICK_ANIM_TOE: float = 2.415
+const GENESIS_GOLEM_KICK_ANIM_BACK: float = 1.607
+##   Haende im Sitzen (Mitte der Sohle 2,50 hinter feet_point; 2026-12-06 2,24, altes Modell 2,15) — Bodenhoehe unter
+##   den Haenden, Mitten des Handstampfers; Einebnen hinten bis knapp hinter den Ruecken (Figur reicht bis 2,66;
+##   2026-12-06 2,39, alt 2,30).
+const GOLEM_FINE_SIT_HAND_BACK: float = 2.5
+const GOLEM_FINE_SIT_LEVEL_BACK: float = 2.72
+##   Kopfstoss im Krebsstand: die Spitze des Kopf-Schuhs liegt 1,77 hinter der Sitzmitte (2026-12-06 1,50, alt 1,43);
+##   die Zone beginnt wieder knapp an ihr (2,4 + 0,27).
+const GOLEM_FINE_CRAB_AIR_BACK: float = 2.67
 ##   Tritt im Stand ab GOLEM_BODY_SCALE_HEIGHT: Spitze des tretenden Schuhs beim Treffer 2,391 vor, Bein beim Ausholen
 ##   1,582 hinter dem Ursprung (alt 2,291 / 1,553). Die Schneise reicht so weit, wie das MODELL dort reicht
 ##   (model_scale, nicht die Breite der alten Statur): bei 31,3 m 18,7 m vor und 12,4 m hinter ihr (vorher 19,9 / 13,6).
@@ -896,14 +924,17 @@ const GOLEM_FINE_KICK_ANIM_BACK: float = 1.582
 ##   gestauchte alte Statur (Flaeche stehend 37,7 -> 33,7 m2, sitzend 87,5 -> 78,2 m2, -11 %; Radius gleicher Flaeche
 ##   -5 / -5,5 %; Rumpfbreite -5 / -9 %) - der Modellmassstab ist 10 % schmaler, der Koerper aber voller gebaut.
 ##   Mit diesem Faktor schrumpfen ihr Trefferkreis (Golem.target_radius, stehend und sitzend) und die Groesse ihrer
-##   Sitzflaechen (Golem.sit_body_ratio); Daemonen- und Genesisgolem: 1 (Golem.body_footprint_scale).
+##   Sitzflaechen (Golem.sit_body_ratio); Daemonen- und Genesisgolem: 1 (Golem.body_footprint_scale; der Genesisgolem
+##   auch mit dem neuen Modell seit 2026-12-07 - ob er ebenfalls 0,95 bekommt, ist eine Balance-Frage, offen).
 ##   Vorher folgten die Lagen der Sitzzonen schon dem schmaleren Modell, die Flaechen nicht - sie traf sitzend weit
 ##   mehr (diag_golem_sit_waves, 8 Seeds: +13 % Kills ohne Wachstum, +52 % mit). Mit 0,95 fuer beides etwa wie vor dem
 ##   Modellwechsel (Ueberlebenszeit 159 statt 174 s ohne, 163 statt 165 s mit Wachstum).
 const GOLEM_FINE_BODY_SCALE: float = 0.95
 ## EINZELNE SITZFLAECHEN DER GOLEMIN (Nutzervorgabe 2026-12-06, nach der Draufsicht bei 31,3 m): Faktor auf die
-## Flaeche bzw. Reichweite einzelner Sitzangriffe, nur der normalen Golemin (Golem.sit_area_factor; Daemon und
-## Genesis 1). Handstampfer hinten (sit_clap) 10 % kleiner, Arm-Wischer (sit_wipe) 10 % weniger Reichweite,
+## Flaeche bzw. Reichweite einzelner Sitzangriffe, der normalen Golemin und seit 2026-12-07 auch des Daemonengolems
+## (Nutzervorgabe: "Die faktoren mit dem wischer, handstampfer hinten und handseitenstampfer sollen auch auf den
+## daemonengolem angewendet werden"; Golem.sit_area_factor, geerbt) und des Genesisgolems (ebenso, "jetzt den
+## genesisgolem balancen"). Handstampfer hinten (sit_clap) 10 % kleiner, Arm-Wischer (sit_wipe) 10 % weniger Reichweite,
 ## Handschlag seitlich neben Huefte und Knie (sit_hand_slam) 10 % groesser. Fehlende Zeilen: 1.
 const GOLEM_FINE_SIT_AREA: Dictionary = {&"sit_clap": 0.9, &"sit_wipe": 0.9, &"sit_hand_slam": 1.1}
 ## EIGENE SCHNEISE JE BEIN (Nutzervorgabe 2026-11-18, wie im Sitzen): die Schneise des Tritts liegt
@@ -1059,7 +1090,8 @@ const GOLEM_SEPARATION: float = 1.0
 ##    DEMON_GOLEM_GROWTH_KILLS_STEP (2) Stufen DEMON_GOLEM_GROWTH_KILLS_ADD (2) mehr — bis zur Stufe,
 ##    die ueber DEMON_GOLEM_SLOW_HEIGHT (60 m) fuehrt (20. Stufe, 62 m): Stufe 1-2 je 4, 3-4 je 6 ...
 ##    19-20 je 22. Danach je Stufenpaar 2 weniger: 21-22 je 20 ... 39-40 je 2 (mindestens 1).
-##    62 m nach 260 Kills, 119 m nach 478, Tod nach 480 (bis 2026-11-18: einer mehr alle 2 Stufen,
+##    Seit der Start-Stufe (DEMON_GOLEM_START_STEPS): 62 m nach 238 Kills, 119 m nach 476, Tod nach 478
+##    (davor 260 / 478 / 480; bis 2026-11-18: einer mehr alle 2 Stufen,
 ##    540 Kills).
 ##  * Ziele: ab DEMON_GOLEM_SLOW_HEIGHT nur noch +1 alle DEMON_GOLEM_SLOW_TARGETS_STEP (2) Stufen
 ##    statt +DEMON_GOLEM_GROWTH_TARGETS je Stufe (Nutzervorgabe 2026-11-18): 62 m 43, 119 m 52 (seit 2026-11-23,
@@ -1067,8 +1099,10 @@ const GOLEM_SEPARATION: float = 1.0
 ##  * Alles je Stufe wurde 2026-11-17 VERDREIFACHT (Leben, Dauerheilung, Schaden,
 ##    Ziele, Heilung beim Wachsen) — bei 3 m je Stufe ist der Zuwachs JE METER
 ##    derselbe wie vorher.
-##  * GEDRUNGEN: bei gleicher Hoehe DEMON_GOLEM_WIDTH_FACTOR (25 %) breiter und
-##    tiefer als der Golem — Modell und Koerperbox (Trampeln, Sprung, Einebnen).
+##  * Bis 2026-12-07 GEDRUNGEN: bei gleicher Hoehe 25 % breiter und tiefer als der Golem
+##    (DEMON_GOLEM_WIDTH_FACTOR: Modell, Koerperbox, Reichweiten, Flaechen, Auswahlring).
+##    Seit dem neuen Modell (normale Proportionen) und der Breite 1 fuer alle Golems
+##    (Nutzervorgabe 2026-12-07) entfallen; sein Balancing folgt eigens.
 ##  * Alles, was beim Golem an der GROESSE haengt, nimmt dieselbe Formel mit seiner
 ##    Groesse (Hoehe / GOLEM_HEIGHT): Reichweite, Laenge der Tritt-Schneise,
 ##    Aufschlagpunkt, Tempo, Takt, Haltungswechsel, Drehrate, Trampel- und
@@ -1123,7 +1157,6 @@ const DEMON_GOLEM_START_HEIGHT: float = 2.0
 const DEMON_GOLEM_START_STEPS: int = 1
 const DEMON_GOLEM_GROWTH_HEIGHT: float = 3.0
 const DEMON_GOLEM_MAX_HEIGHT: float = 120.0
-const DEMON_GOLEM_WIDTH_FACTOR: float = 1.25
 const DEMON_GOLEM_GROWTH_KILLS: int = 4
 const DEMON_GOLEM_GROWTH_KILLS_STEP: int = 2
 const DEMON_GOLEM_GROWTH_KILLS_ADD: int = 2
@@ -1232,6 +1265,10 @@ const GENESIS_GOLEM_TRAMPLE_WOOD_STAGE: int = 7
 ## Ab dieser Koerperhoehe trampelt er auch Gebaeude und Bodenfahrzeuge nieder (Nutzervorgabe 2026-11-23: ab Stufe 8,
 ## wenn er 30 m gross ist).
 const GENESIS_GOLEM_STRUCTURE_TRAMPLE_HEIGHT: float = 30.0
+## Ab dieser Koerperhoehe laeuft er wie der Gigant gerade Linien (Golem.walks_straight, Klippenregel
+## GOLEM_GIANT_STEP_SHARE; Nutzervorgabe 2026-12-07: ab 30 m, also ab Stufe 8). Der Rest des Riesenpakets
+## (is_giant) bleibt ihm verwehrt.
+const GENESIS_GOLEM_STRAIGHT_HEIGHT: float = 30.0
 const GENESIS_GOLEM_HARVEST_BONUS: float = 0.5
 ## Nutzervorgabe 2026-11-17: seine Aggroreichweite ist die halbe der anderen Golems
 ## (gleicher Groesse), und ein Gebaeude, das er zerstoert, bringt ihm diesen Anteil
@@ -1359,6 +1396,10 @@ const VEHICLE_CREW_BOARD_TIMEOUT: float = 45.0
 ## ein wirklich verlassenes (keine Crew zugeordnet) sofort. Luftschiffe sind
 ## sofort kaperbar, sobald niemand mehr an Deck ist.
 const VEHICLE_NEUTRAL_TAKEOVER_TIME: float = 10.0
+## „Mit Technikern besetzen" (Nutzervorgabe 2026-12-07): Knopf an eigenen Fahrzeugen.
+## Freie Techniker des Stammes in diesem Umkreis um das Fahrzeug tauschen mit den
+## Nicht-Technikern der Besatzung den Platz und füllen freie Plätze auf. Nicht im Kampf.
+const VEHICLE_TECH_SWAP_RADIUS: float = 15.0
 ## Brenndauer des Fahrzeugs nach Feuerzauber-Treffer, dann versinkt das Wrack.
 const SIEGE_VEHICLE_BURN_TIME: float = 3.0
 const SIEGE_FIRE_RANGE: float = 16.0
@@ -2668,7 +2709,7 @@ const BUFF_AURA_REFRESH: float = 0.5
 # =============================================================================
 
 ## Werte wie ein Brave — eigene Konstanten, damit sie getrennt justierbar sind.
-const TECHNICIAN_HP: int = 65   # 60 -> 65 (Nutzervorgabe 2026-11-17; vorher = BRAVE_HP)
+const TECHNICIAN_HP: int = 70   # 60 -> 65 (2026-11-17) -> 70 (Nutzervorgabe 2026-12-07; vorher = BRAVE_HP)
 const TECHNICIAN_SPEED: float = BRAVE_SPEED
 ## Nahkampf: halb Tritt, halb Faustschlag, kein Schubser.
 const TECHNICIAN_SHOVE_CHANCE: float = 0.0

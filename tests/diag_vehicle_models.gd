@@ -1,6 +1,7 @@
 extends SceneTree
 
-## VEHICLE MODELS — renders the catapult and the fire ram with their moving parts
+## VEHICLE MODELS — renders the catapult and the fire ram with their moving parts,
+## and the airship in the tribe colours
 ## (NOT part of the suite).
 ##
 ## Needs a real renderer, so run it WITHOUT --headless (a window opens for a few
@@ -21,11 +22,15 @@ extends SceneTree
 ##   3_wurf           the throwing arm 0 / 0.06 / 0.12 / 0.2 / 0.6 / 0.9 s after the shot
 ##   4_raeder_katapult, 5_raeder_ramme   0 / 0.15 / 0.3 / 0.45 m driven
 ##   6_flug           the stone as the projectile: one shot at seven ages along its arc
+##   7_luftschiff     the airship in the four tribe colours and neutral grey (balloon =
+##                    "Flag", texture times colour), the 1.44 m post for scale
+##   8_luftschiff_nah the same from the side
 ## messwerte.txt: the wheels found (radius, side) and their angle after 1 m
 ## forward and after a quarter turn on the spot — next to the expected values.
 
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const FIRE_RAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
+const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
 const TRIBE_COLOR: Color = Color(0.85, 0.15, 0.12)
 const ARM_TIMES: Array[float] = [0.0, 0.06, 0.12, 0.2, 0.6, 0.9]
 const DRIVEN: Array[float] = [0.0, 0.15, 0.3, 0.45]
@@ -109,6 +114,29 @@ func _run() -> void:
 	await _wait(0.1)
 	await _shot("6_flug")
 
+	# 7 + 8: the airship balloon in every tribe colour, then neutral grey.
+	_reset_stage()
+	var colors: Array[Color] = []
+	colors.append_array(Unit.TRIBE_COLORS)
+	colors.append(CrewedVehicle.C_NEUTRAL_FLAG)
+	for i in range(colors.size()):
+		var ship: CrewedVehicle = _add(AIRSHIP_SCENE,
+			Vector3((float(i) - 2.0) * 3.4, 0.0, 0.0), Vector3(0.0, 0.0, 1.0))
+		ship._paint_flag(colors[i])
+	_add_post(Vector3(-8.6, 0.0, 1.6))
+	_aim(Vector3(0.0, 1.6, 0.0), 19.0, 55.0)
+	await _wait(0.1)
+	await _shot("7_luftschiff")
+	_aim(Vector3(0.0, 2.0, 0.0), 15.0, 8.0)
+	await _wait(0.1)
+	await _shot("8_luftschiff_nah")
+	if _stage.get_child_count() > 0:
+		var ship: CrewedVehicle = _stage.get_child(0) as CrewedVehicle
+		_report.append("Luftschiff: Flag %s, Flaechen %d, Bodenschatten %s" % [
+			str(ship._flag_mesh != null),
+			ship._flag_mesh.mesh.get_surface_count() if ship._flag_mesh != null else 0,
+			str((ship.get_node("Model/BlobShadow") as MeshInstance3D).mesh.get_aabb().size)])
+
 	# Numbers: what the wheels did.
 	for pair in [[SIEGE_SCENE, "Katapult"], [FIRE_RAM_SCENE, "Feuerramme"]]:
 		_reset_stage()
@@ -140,8 +168,7 @@ func _add(scene: PackedScene, at: Vector3, heading: Vector3) -> CrewedVehicle:
 	_stage.add_child(vehicle)
 	_face(vehicle, heading.normalized())
 	vehicle._tick_visual(0.0)
-	if vehicle._flag_mesh != null:
-		vehicle._flag_mesh.material_override = vehicle._mat(TRIBE_COLOR)
+	vehicle._paint_flag(TRIBE_COLOR)
 	return vehicle
 
 

@@ -166,8 +166,10 @@ def main():
             parts += [f'Reichweite der Sitzangriffe {fmt(p["reach"], 1)} m']
         return " · ".join(parts)
 
+    modell = d.get("model", "")      # seit 2026-12-07 auch Daemon und Genesis (diag_golem_zone_map.gd, drittes Argument)
+    wer, wer_gen = ("Dämonengolem", "des Dämonengolems") if "demon" in modell else ("Genesisgolem", "des Genesisgolems") if "genesis" in modell else ("Golemin", "der Golemin")
     page = f"""<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>Trefferzonen Golemin {h} m</title>
+<html lang="de"><head><meta charset="utf-8"><title>Trefferzonen {wer} {h} m</title>
 <style>
 :root {{ --fg:#1d1d1f; --mut:#6b6b70; --bg:#fafaf8; --line:#e2e2de; }}
 body {{ font: 14px/1.45 system-ui, sans-serif; color:var(--fg); background:var(--bg); margin:24px; }}
@@ -194,7 +196,7 @@ th {{ color:var(--mut); font-weight:500; }} td.n {{ text-align:right; font-varia
 tr.hi td {{ background:#fff6dd; }} .sw {{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; opacity:.8; }}
 .key {{ font-size:12px; color:var(--mut); margin-top:6px; }}
 </style></head><body>
-<h1>Trefferzonen der Golemin bei {h} m (Stufe {d["level"]})</h1>
+<h1>Trefferzonen {wer_gen} bei {h} m (Stufe {d["level"]})</h1>
 <div class="sub">Draufsicht, Blick nach oben, rechts = rechte Seite der Figur, Raster 5 m, beide Felder im selben Maßstab.
 Umrisse wie die Debugansicht im Spiel (Taste G); grau das Modell in derselben Pose (idle / sit_idle, Bild 0).
 Grundzielzahl {d["max_targets"]}; Maßstab des Modells {fmt(d["model_scale"], 4)}, Breite der Balance {fmt(d["body_width_scale"], 4)}, Grundfläche ×{fmt(d["body_footprint_scale"])}.</div>

@@ -320,12 +320,10 @@ func burst_into_wood() -> void:
 	attack_building = null
 	_vehicle_burn = 0.0
 	_death_sfx = &"siege_death_burst"   # torn apart by the tornado
-	if _model != null:
-		_model.visible = false
 	# Visibly burst apart at the tornado tip (was silently hiding the model —
-	# user report: lifted vehicles never "burst", no effect). Same debris burst
-	# as the terrain-rip death; the tornado additionally scatters its wood chunks.
-	_spawn_burst_debris()
+	# user report: lifted vehicles never "burst", no effect). The model breaks
+	# like on the ground; the tornado additionally scatters its wood chunks.
+	_break_apart(true)
 	health = 0
 	_die()
 
@@ -364,8 +362,10 @@ func destroys_when_uncrewed() -> bool:
 	return true
 
 
-## Burn-out and water: the wreck sinks. Terrain rip: it bursts apart
-## (debris). Either way the crew survives, is released and controllable.
+## Ground destruction (burn-out, terrain rip, abandoned, crushed): the model breaks
+## into pieces (VehicleWreck, user spec 2026-12-07; before, a burnt-out wreck sank).
+## Water keeps its own sink (drown). Either way the crew survives, is released and
+## controllable.
 func _destroy_vehicle(burst: bool) -> void:
 	if state == State.DEAD:
 		return
@@ -377,18 +377,45 @@ func _destroy_vehicle(burst: bool) -> void:
 	attack_building = null
 	_vehicle_burn = 0.0
 	_death_sfx = &"siege_death_burst" if burst else &"siege_death_burn"
-	if burst:
-		if _model != null:
-			_model.visible = false
-		_spawn_burst_debris()
-	else:
+	if not _break_apart(burst):
 		_sinking = true
 	health = 0
 	_die()
 
 
-## Debris burst effect at the current position (a vehicle bursting apart). Shared
-## by the terrain-rip death and the tornado-tip burst.
+## How the model breaks when the vehicle is destroyed: VehicleWreck.SPLINTER (the
+## catapult just falls apart) or VehicleWreck.BLAST (the fire ram is blown apart).
+func wreck_style() -> int:
+	return VehicleWreck.SPLINTER
+
+
+## Chunk size of the wreck in metres; <= 0 = the style's default (VehicleWreck.CELL).
+func wreck_cell() -> float:
+	return -1.0
+
+
+## Hides the model and throws its pieces (VehicleWreck). Without pieces (no mesh
+## data, e.g. headless) a burst still shows the generic debris and returns true; a
+## burn-out returns false and the caller lets the wreck sink as before.
+func _break_apart(burst: bool) -> bool:
+	if path_service != null and _model != null:
+		var seed: int = int(position.x * 10.0) * 7919 + int(position.z * 10.0)
+		var shards: BuildingShards = VehicleWreck.shatter(_model, wreck_style(),
+			terrain_data, seed, wreck_cell())
+		if shards != null:
+			_model.visible = false
+			path_service.register_projectile(shards)
+			return true
+	if not burst:
+		return false
+	if _model != null:
+		_model.visible = false
+	_spawn_burst_debris()
+	return true
+
+
+## Generic debris burst at the current position: the fallback when the model gives
+## no pieces (see _break_apart).
 func _spawn_burst_debris() -> void:
 	if path_service == null:
 		return
@@ -641,6 +668,115 @@ func technician_speed_bonus() -> float:
 	if n <= 0:
 		return 0.0
 	return Balance.TECHNICIAN_VEHICLE_SPEED_BONUS + technician_speed_per_extra() * float(n - 1)
+
+
+## Crew kinds in the order they give up their place to a technician (fewest
+## technicians nearby: the braves go first, the deck fighters last). The shaman
+## never does — she is no crew to be swapped out of the airship.
+const TECH_SWAP_ORDER: Array[StringName] = [&"brave", &"warrior", &"preacher", &"firewarrior"]
+
+
+## Is the vehicle fighting? Then "crew with technicians" is refused (user spec
+## 2026-12-07). Fighting = an attack order or target of its own (bombardment,
+## flame, deck fire at an ordered target), or a crew member brawling on foot,
+## in melee, or busy firing/preaching from the deck (crew_action_anim).
+func is_in_combat() -> bool:
+	if state == State.DEAD:
+		return false
+	if state == State.ATTACK or attack_building != null \
+			or (attack_target != null and is_instance_valid(attack_target)):
+		return true
+	for m in crew:
+		if not is_instance_valid(m) or m.state == State.DEAD:
+			continue
+		if m.state == State.ATTACK or m._in_melee or m.station_channeling:
+			return true
+		if m.crew_action_anim != &"" and m.crew_action_anim != &"idle":
+			return true
+	return false
+
+
+## Free technicians of the owner within VEHICLE_TECH_SWAP_RADIUS, nearest first:
+## idle or walking (an explicit move order is overridden, like any crew order),
+## not crewing anything, not fighting.
+func technician_swap_candidates() -> Array[Unit]:
+	var found: Array[Unit] = []
+	if path_service == null:
+		return found
+	for u in path_service.get_units_in_radius(position, Balance.VEHICLE_TECH_SWAP_RADIUS):
+		if not is_instance_valid(u) or u.state == State.DEAD or u.tribe_id != tribe_id:
+			continue
+		if u.unit_kind() != &"technician" or u.siege_engine != null or u._in_melee:
+			continue
+		if u.state != State.IDLE and u.state != State.MOVE:
+			continue
+		if not u.can_take_orders() or not accepts_crew_unit(u):
+			continue
+		found.append(u)
+	found.sort_custom(func(a: Unit, b: Unit) -> bool:
+		return _flat_dist(a.position, position) < _flat_dist(b.position, position))
+	return found
+
+
+## Crew members a technician may replace, in TECH_SWAP_ORDER (crew order within a kind).
+func _tech_swap_outgoing() -> Array:
+	var out: Array = []
+	for kind in TECH_SWAP_ORDER:
+		for m in crew:
+			if is_instance_valid(m) and m.state != State.DEAD and m.unit_kind() == kind:
+				out.append(m)
+	return out
+
+
+## How many technicians "crew with technicians" would send right now: one per
+## replaceable member plus one per free slot, capped by the free technicians
+## nearby. 0 = nothing to do (the button greys out).
+func technician_swap_count() -> int:
+	if state == State.DEAD or _vehicle_burn > 0.0 or _sinking:
+		return 0
+	_prune_crew()
+	var wanted: int = _tech_swap_outgoing().size() + maxi(0, max_crew - crew.size())
+	if wanted <= 0:
+		return 0
+	return mini(wanted, technician_swap_candidates().size())
+
+
+## "Mit Technikern besetzen" (user spec 2026-12-07): the nearby free technicians
+## swap places with the crew's non-technicians and fill the free slots up to
+## max_crew. A replaced member walks to where its technician stood (airship: it is
+## set down under the ship, see _release_for_swap). Refused while fighting.
+## Returns the number of technicians sent.
+func crew_with_technicians() -> int:
+	if is_in_combat() or technician_swap_count() <= 0:
+		return 0
+	var techs: Array[Unit] = technician_swap_candidates()
+	var outgoing: Array = _tech_swap_outgoing()
+	var sent: int = 0
+	var t_idx: int = 0
+	for m in outgoing:
+		if t_idx >= techs.size():
+			break
+		var tech: Unit = techs[t_idx]
+		t_idx += 1
+		var spot: Vector3 = tech.position
+		_release_for_swap(m, spot)
+		tech.order_crew(self)
+		if tech.siege_engine == self:
+			sent += 1
+	while t_idx < techs.size() and crew.size() < max_crew:
+		var tech: Unit = techs[t_idx]
+		t_idx += 1
+		tech.order_crew(self)
+		if tech.siege_engine == self:
+			sent += 1
+	return sent
+
+
+## A member gives up its place to a technician and walks to where the technician
+## stood. The airship overrides this: a passenger cannot walk off the deck.
+func _release_for_swap(member, spot: Vector3) -> void:
+	member.leave_crew()
+	member.order_move(spot)
 
 
 ## Speed each technician after the first adds — none, except on the fire ram (2026-11-21).
@@ -1257,13 +1393,33 @@ func _spin_wheels() -> void:
 
 
 ## Owner colour, or the grey neutral flag while nobody serves the vehicle.
+## A textured flag keeps its texture, multiplied by the colour per surface (user
+## spec 2026-12-07: the airship balloon in the tribe colour instead of fixed blue;
+## tools/fahrzeuge greys its texture), an untextured one is painted flat.
 func _refresh_flag_color() -> void:
 	if _flag_mesh == null:
 		return
 	_flag_neutral = is_neutral()
-	var color: Color = C_NEUTRAL_FLAG if _flag_neutral \
-		else TRIBE_COLORS[tribe_id % TRIBE_COLORS.size()]
-	_flag_mesh.material_override = _mat(color)
+	_paint_flag(C_NEUTRAL_FLAG if _flag_neutral \
+		else TRIBE_COLORS[tribe_id % TRIBE_COLORS.size()])
+
+
+func _paint_flag(color: Color) -> void:
+	if _flag_mesh == null:
+		return
+	var textured: bool = false
+	if _flag_mesh.mesh != null:
+		for i in range(_flag_mesh.mesh.get_surface_count()):
+			var src: BaseMaterial3D = _flag_mesh.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null or src.albedo_texture == null:
+				continue
+			var mat: StandardMaterial3D = _mat(color)
+			mat.albedo_texture = src.albedo_texture
+			mat.cull_mode = src.cull_mode
+			_flag_mesh.set_surface_override_material(i, mat)
+			textured = true
+	if not textured:
+		_flag_mesh.material_override = _mat(color)
 
 
 func _mat(color: Color) -> StandardMaterial3D:

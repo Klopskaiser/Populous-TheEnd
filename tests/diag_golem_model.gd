@@ -22,8 +22,8 @@ extends SceneTree
 ##
 ## Another model (the demon golem) and its build: third argument = the file under
 ## assets/models/units/, fourth = how much WIDER than tall the game shows it
-## (golem 1.11, demon golem 1.39 — DemonGolem.model_scale), e.g.
-##   ... -- <output dir> "" golem_demon.glb 1.39
+## (1 for every golem since 2026-12-07 — Golem.model_scale; before: golem 1.11, demon golem 1.39), e.g.
+##   ... -- <output dir> "" golem_demon.glb 1
 ##
 ## Vertex colours are switched on like Golem.use_vertex_colors does in the game (2026-12-06), and
 ## the "Flag" mesh gets a tribe-coloured material like Golem._refresh_flag_color

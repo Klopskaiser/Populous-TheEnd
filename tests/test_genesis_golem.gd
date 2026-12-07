@@ -115,11 +115,17 @@ func test_he_has_his_own_model_in_the_golems_build() -> void:
 	var w: Dictionary = _make_world()
 	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
 	check(g.model_file() == "models/units/golem_genesis.glb", "his own model")
-	check(g.model_scale().is_equal_approx(Vector3(Golem.MODEL_SCALE, Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE)),
-		"the squashed build (the golem's until 2026-12-06): 10 % lower than wide")
-	check_near(g.walk_clip_speed(), 2.614 * Golem.MODEL_SCALE, "the walk clip's stride is his model's")
-	check_near(g.body_footprint_scale(), 1.0, "his old model: target circle and sit areas unchanged (2026-12-06)")
-	check(g.sit_area_factor(&"sit_wipe") == 1.0 and g.sit_area_factor(&"sit_clap") == 1.0 and g.sit_area_factor(&"sit_hand_slam") == 1.0, "his sit areas as in the table (2026-12-06)")
+	check(g.model_scale().is_equal_approx(Vector3(Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE_Y)),
+		"his refined model (2026-12-07) scaled evenly like the golem's (until then squashed: 10 % lower than wide)")
+	check_near(g.walk_clip_speed(), 2.681 * Golem.MODEL_SCALE_Y, "the walk clip's stride is his model's (2,681 m since 2026-12-07)")
+	check_near(g.sit_hand_back(), Balance.GOLEM_FINE_SIT_HAND_BACK, "his zones hang on the refined models' measures (2026-12-07)")
+	check_near(g.sit_kick_from(), 1.44, "the seated kick from his own hip (user spec 2026-12-07)")
+	check_near(g.sit_kick_to(), 0.993 + 0.14, "to just beyond his toe")
+	check_near(g.kick_anim_toe(), 2.415, "standing: his toe")
+	check_near(g.kick_anim_back(), 1.607, "and his leg")
+	check_near(g.body_footprint_scale(), 1.0, "target circle unchanged (measured 2026-12-07: 0,95 does not fit him)")
+	check(g.sit_area_factor(&"sit_wipe") == 0.9 and g.sit_area_factor(&"sit_clap") == 0.9 and g.sit_area_factor(&"sit_hand_slam") == 1.1,
+		"the golem's own sit area factors are his too (2026-12-07)")
 	_free_world(w)
 
 
@@ -273,9 +279,13 @@ func test_from_stage_four_collision_levelling_and_air_strike() -> void:
 	check(g.tramples() and g.ignores_unit_collision() and g.can_strike_air(),
 		"stage 4: walks through units, tramples, strikes airships")
 	check(not g.flattens(), "but he levels the ground only from 30 m on (2026-11-18)")
+	_to_stage(g, 7)
+	check(g.height_m() < Balance.GENESIS_GOLEM_STRAIGHT_HEIGHT and not g.walks_straight(),
+		"stage 7 (%.1f m): no straight lines yet" % g.height_m())
 	_to_stage(g, 8)
 	check(g.flattens(), "stage 8, 33 m: he levels")
-	check(not g.is_giant() and not g.walks_straight(), "but not the rest of the giant's package")
+	check(g.walks_straight(), "from 30 m he walks straight lines (user spec 2026-12-07)")
+	check(not g.is_giant(), "but not the rest of the giant's package")
 	check(not g.is_full_size(), "not hardened at 33 m")
 	_free_world(w)
 

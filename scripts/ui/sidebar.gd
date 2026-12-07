@@ -128,6 +128,7 @@ var _crew_info: Label = null
 var _crew_slot_buttons: Array[Button] = []
 var _crew_pause_button: Button = null
 var _crew_unload_button: Button = null   # airship "Absetzen an…" (unload arm)
+var _crew_tech_button: Button = null   # vehicles: "Mit Technikern besetzen"
 var _golem_sit_button: Button = null   # golem "Hinsetzen" / "Aufstehen" (key V)
 var _handbook: Handbook = null   # opened from the pause menu (2026-12-06)
 var _ritual_mode_button: Button = null   # ritual chamber: golemin kills / mana (tribe-wide, 2026-12-06)
@@ -1102,6 +1103,15 @@ func _build_crew_tab() -> Control:
 	_crew_unload_button.pressed.connect(_on_crew_unload)
 	vb.add_child(_crew_unload_button)
 
+	# Own vehicles (user spec 2026-12-07): nearby free technicians swap places with
+	# the non-technician crew and fill free slots — not while the vehicle fights.
+	_crew_tech_button = Button.new()
+	_crew_tech_button.text = "Mit Technikern besetzen"
+	_crew_tech_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_crew_tech_button)
+	_crew_tech_button.pressed.connect(_on_crew_technicians)
+	vb.add_child(_crew_tech_button)
+
 	# Golem only (user spec 2026-11-17): sit down / get up — the same as key V.
 	_golem_sit_button = Button.new()
 	_golem_sit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1147,6 +1157,13 @@ func _on_golem_sit() -> void:
 func _on_golem_stationary() -> void:
 	if _selection != null:
 		_selection.toggle_golem_stationary()
+
+
+func _on_crew_technicians() -> void:
+	var target: Object = _selected_crew_target()
+	if target is CrewedVehicle and _tribe_commands != null:
+		_tribe_commands.order_crew_technicians(_player_tribe(), target as CrewedVehicle)
+		_refresh_crew_tab()
 
 
 func _on_crew_unload() -> void:
@@ -1353,6 +1370,19 @@ func _refresh_crew_tab() -> void:
 	if _crew_unload_button != null:
 		_crew_unload_button.visible = target is Airship \
 			and (target as Airship).boarded_count() > 0
+	if _crew_tech_button != null:
+		_crew_tech_button.visible = target is CrewedVehicle
+		if target is CrewedVehicle:
+			var v: CrewedVehicle = target as CrewedVehicle
+			var n: int = v.technician_swap_count()
+			var fighting: bool = v.is_in_combat()
+			_crew_tech_button.disabled = fighting or n <= 0
+			if fighting:
+				_crew_tech_button.tooltip_text = "Nicht während eines Kampfes"
+			elif n <= 0:
+				_crew_tech_button.tooltip_text = ("Keine freien Techniker im Umkreis von %d m" 					+ " — oder die Besatzung besteht schon ganz aus Technikern") 					% int(Balance.VEHICLE_TECH_SWAP_RADIUS)
+			else:
+				_crew_tech_button.tooltip_text = ("%d Techniker aus %d m Umkreis tauschen mit" 					+ " der übrigen Besatzung den Platz und füllen freie Plätze auf") 					% [n, int(Balance.VEHICLE_TECH_SWAP_RADIUS)]
 	if _golem_sit_button != null:
 		_golem_sit_button.visible = target is Golem
 		if target is Golem:

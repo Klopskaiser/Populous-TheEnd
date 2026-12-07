@@ -311,7 +311,8 @@ func burn_fx_scale() -> float:
 
 
 ## Ground destruction: the ram never sinks — it always bursts apart (model
-## hidden, debris, burst cue) and detonates over the death-blast rectangle.
+## blown to pieces, VehicleWreck.BLAST; burst cue) and detonates over the
+## death-blast rectangle.
 ## Drowning and the tornado tip bypass _destroy_vehicle, so they stay
 ## blast-free (the ram dies quietly in water / as tornado wood).
 func _destroy_vehicle(_burst: bool) -> void:
@@ -322,6 +323,11 @@ func _destroy_vehicle(_burst: bool) -> void:
 		if _heading.length_squared() > 0.000001 else Vector3(0, 0, 1)
 	super._destroy_vehicle(true)
 	_death_blast(origin, forward)
+
+
+## The ram is blown apart (user spec 2026-12-07), the catapult only splinters.
+func wreck_style() -> int:
+	return VehicleWreck.BLAST
 
 
 ## The detonation: everything inside the rect along ∈ [-BLAST_BACK, BLAST_FRONT]

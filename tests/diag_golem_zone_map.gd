@@ -16,7 +16,8 @@ extends SceneTree
 ## Die Seite rechts/links ist die der Figur (die Debugansicht zeigt sie von oben, Blick nach oben).
 ##
 ## Aufruf (headless genuegt):
-##   godot --headless -s res://tests/diag_golem_zone_map.gd -- <ausgabe.json> [hoehe_m]
+##   godot --headless -s res://tests/diag_golem_zone_map.gd -- <ausgabe.json> [hoehe_m] [golem|demon|genesis]
+## (drittes Argument seit 2026-12-07: ein anderer Golem; Daemon waechst ueber Kills, Genesis ueber Holz)
 ## Darstellung: python tools/golem_zonen/zonen_html.py <ausgabe.json> <ausgabe.html>
 
 const GOLEM_SCENE: PackedScene = preload("res://scenes/units/golem.tscn")
@@ -51,11 +52,21 @@ func _run() -> void:
 	var out_path: String = args[0] if args.size() > 0 else "user://golem_zone_map.json"
 	var height: float = float(args[1]) if args.size() > 1 and args[1].is_valid_float() else Balance.GOLEM_SURVIVAL_HEIGHT
 	var w: Dictionary = _world()
-	var g: Golem = w.um.spawn_unit(GOLEM_SCENE, 0, Vector3(64, 5, 64)) as Golem
+	var kind: String = args[2] if args.size() > 2 else "golem"
+	var scene: PackedScene = GOLEM_SCENE
+	if kind == "demon":
+		scene = load("res://scenes/units/demon_golem.tscn")
+	elif kind == "genesis":
+		scene = load("res://scenes/units/genesis_golem.tscn")
+	var g: Golem = w.um.spawn_unit(scene, 0, Vector3(64, 5, 64)) as Golem
 	g.facing = Vector3(0, 0, 1)
 	g.snap_heading()
-	while g.height_m() < height - 0.05 and g.kills < 5000:
-		g._credit_kill()
+	if g is GenesisGolem:
+		while g.height_m() < height - 0.05:
+			(g as GenesisGolem).grow_by_wood(5.0)
+	else:
+		while g.height_m() < height - 0.05 and g.kills < 5000:
+			g._credit_kill()
 	g._stretch_queued = false
 	g.health = g.max_health
 	g.tick(TICK)
