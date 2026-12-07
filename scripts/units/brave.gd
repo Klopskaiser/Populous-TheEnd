@@ -1151,14 +1151,15 @@ func _best_safe_pile() -> WoodPile:
 			continue   # the site absorbs these on its own
 		if pf.distance_to(site) > PILE_PREFER_RADIUS:
 			continue   # too far to be worth fetching over chopping
-		if _enemies_near(pile.position, WOOD_ENEMY_RADIUS):
-			continue   # guarded by enemies -> chop a tree instead
+		var d: float = pf.distance_squared_to(worker)
+		if d >= best_d:
+			continue   # cannot beat the best so far — skip the costly checks (perf 2026-12-07)
 		if nav_grid != null and not nav_grid.same_island(position, pile.position):
 			continue   # beeline-near but unreachable (below a cliff)
-		var d: float = pf.distance_squared_to(worker)
-		if d < best_d:
-			best_d = d
-			best = pile
+		if _enemies_near(pile.position, WOOD_ENEMY_RADIUS):
+			continue   # guarded by enemies -> chop a tree instead
+		best_d = d
+		best = pile
 	return best
 
 
@@ -1420,7 +1421,11 @@ func _tick_upgrade(delta: float) -> void:
 	_set_working(true)
 	_face_toward(job.center_world())
 	if not job.work_upgrade(BUILD_RATE * Balance.HUT_UPGRADE_RATE_FACTOR * delta):
-		_end_subtask()
+		# Work caught up with the delivered wood. upgrade_wood counts ALL wood so far
+		# (not a buffer), so _choose_upgrade_task would send her straight back here
+		# when no tree is in reach — a per-tick loop of two best_tree searches per
+		# brave (Inselreich siege 2026-12-07). Re-choose after the usual retry pause.
+		_end_subtask(TASK_RETRY if job.upgrading else 0.0)
 
 
 ## Does the job still need the wood THIS brave is fetching? Like _job_wants_wood, but

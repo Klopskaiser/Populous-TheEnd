@@ -16,12 +16,22 @@ extends SceneTree
 ##   godot --path . -s res://tests/benchmark_islands.gd
 ##   ... -- pop=1000 huts=60 frames=300 golems=1 lava=0 warmup=60
 ## `lava=1` casts a volcano into the second AI's army every 10 s (lava avoidance).
+##
+## SIEGE mode (`sim=600`, 2026-12-07): instead of the frame profile it fast-forwards
+## `sim` seconds of game time (`ffwd` steps per rendered frame, default 8) and prints
+## every `every` seconds (default 30) what the two AIs do — state, army per island,
+## units by state, shaman and landbridge charges, path plans — and the costs of that
+## window per game second. Add `ai-log` for the AIs' own prints (bridge casts).
+##   godot --path . --headless -s res://tests/benchmark_islands.gd -- sim=600 golems=0 ai-log
 
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
 const FIREWARRIOR_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
 const PREACHER_SCENE: PackedScene = preload("res://scenes/units/preacher.tscn")
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
+const CAMP_SCENES: Array[PackedScene] = [
+	preload("res://scenes/buildings/warrior_camp.tscn"),
+	preload("res://scenes/buildings/firewarrior_camp.tscn")]
 
 var _pop: int = 1000
 var _huts: int = 60
@@ -29,6 +39,12 @@ var _frames: int = 300
 var _warmup: int = 60
 var _golems: bool = true
 var _lava: bool = false
+var _sim: float = 0.0
+var _ffwd: int = 8
+var _every: float = 30.0
+var _sim_t: float = 0.0
+var _next_report: float = 0.0
+var _window_t: float = 0.0
 
 var _frame: int = 0
 var _golem_list: Array = []
@@ -64,6 +80,9 @@ func _initialize() -> void:
 		elif a.begins_with("warmup="): _warmup = int(a.trim_prefix("warmup="))
 		elif a.begins_with("golems="): _golems = a.trim_prefix("golems=") != "0"
 		elif a.begins_with("lava="): _lava = a.trim_prefix("lava=") != "0"
+		elif a.begins_with("sim="): _sim = float(a.trim_prefix("sim="))
+		elif a.begins_with("ffwd="): _ffwd = maxi(1, int(a.trim_prefix("ffwd=")))
+		elif a.begins_with("every="): _every = float(a.trim_prefix("every="))
 	seed(20261207)
 	_gs().match_config = MatchConfig.skirmish(2, "inselreich",
 		[&"aggressive", &"economic"] as Array[StringName])
@@ -82,6 +101,9 @@ func _process(delta: float) -> bool:
 			_populate()
 			_phase = 1
 			_frame = 0
+		return false
+	if _phase == 1 and _sim > 0.0:
+		_siege_frame()
 		return false
 	if _phase == 1:
 		_drive_process(delta, false)
@@ -124,6 +146,8 @@ func _process(delta: float) -> bool:
 
 
 func _physics_process(delta: float) -> bool:
+	if _sim > 0.0:
+		return false   # siege mode drives its own fixed steps (_siege_frame)
 	if _phase == 1 or _phase == 2:
 		if _phase == 2:
 			_phys_steps += 1
@@ -160,6 +184,16 @@ func _populate() -> void:
 					if bm.place(HUT_SCENE, tribe, cell, 0, true) != null:
 						placed += 1
 			radius += 1
+		# One camp of each kind, so the AI can go BUILD -> TRAIN -> ATTACK (siege mode).
+		for camp in CAMP_SCENES:
+			var done: bool = false
+			radius = 8
+			while not done and radius < 70:
+				for cell in AIController.ring_cells(anchor, radius):
+					if tc.can_place_at(cell, Vector2i(8, 8)) and bm.place(camp, tribe, cell, 0, true) != null:
+						done = true
+						break
+				radius += 3
 		var scenes: Array[PackedScene] = []
 		var want: int = _pop - tribe.units.size()
 		for i in range(want):
@@ -433,3 +467,103 @@ func _profile_units() -> void:
 					if is_instance_valid(u) and u.state == Unit.State.IDLE:
 						c.call(u)
 			print("  %-14s %7.2f us" % [pk, float(Time.get_ticks_usec() - t0) / float(5 * list.size())])
+
+
+# --- Siege mode (sim=...) ----------------------------------------------------------
+
+const SIM_STEP: float = 1.0 / 30.0
+
+
+func _siege_frame() -> void:
+	for k in range(_ffwd):
+		_drive_physics(SIM_STEP, true)
+		_drive_process(SIM_STEP, true)
+		_sim_t += SIM_STEP
+		_window_t += SIM_STEP
+		if _sim_t >= _next_report:
+			_next_report += _every
+			_siege_report()
+		if _sim_t >= _sim:
+			_phase = 3
+			quit(0)
+			return
+
+
+func _siege_report() -> void:
+	var nav: NavGrid = _gs().nav_grid
+	var um: UnitManager = _main._unit_manager
+	var anchors: Array[Vector2i] = MapGenerator.spawn_anchors(
+		_gs().terrain_data, _gs().map_id, _gs().tribes.size())
+	print("== t=%.0f s ==" % _sim_t)
+	for ai in _main.get_children():
+		if not (ai is AIController):
+			continue
+		var tribe: Tribe = ai.tribe
+		var home: int = nav.island_at(nav.nearest_walkable_cell(anchors[tribe.id]))
+		var on_home: int = 0
+		var abroad: int = 0
+		var wet: int = 0
+		var by_state: Dictionary = {}
+		var shore: int = 0
+		for u in um.get_units_of_tribe(tribe.id):
+			if u.state == Unit.State.DEAD:
+				continue
+			var cell: Vector2i = nav.world_to_cell(u.position)
+			var isl: int = nav.island_at(cell)
+			if isl < 0: wet += 1
+			elif isl == home: on_home += 1
+			else: abroad += 1
+			if u is Brave or u is Shaman:
+				continue
+			var key: String = Unit.State.keys()[u.state]
+			by_state[key] = int(by_state.get(key, 0)) + 1
+			# Army standing within 4 cells of open water on the home island.
+			if isl == home:
+				for d in [Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4)]:
+					if nav.cell_to_world(cell + d).y <= TerrainData.SEA_LEVEL:
+						shore += 1
+						break
+		var sh: Unit = tribe.shaman
+		var sh_txt: String = "tot"
+		if sh != null and is_instance_valid(sh) and sh.state != Unit.State.DEAD:
+			sh_txt = "%s Insel %d" % [Unit.State.keys()[sh.state],
+				nav.island_at(nav.world_to_cell(sh.position))]
+		var lb: Spell = tribe.get_spell(&"landbridge")
+		print("  KI %d (%s): Zustand %s, Heimatinsel %d: %d, fremd %d, ohne Insel %d | Armee %s, am Ufer %d | Schamanin %s, Landbrücken %d (gewirkt %d)" % [
+			tribe.id, ai.personality.display_name(), AIState.State.keys()[ai.state], home, on_home,
+			abroad, wet, by_state, shore, sh_txt, lb.charges if lb != null else -1,
+			int(ai.casts.get(&"landbridge", 0))])
+		print("    Zauber gewirkt: %s, ausgelassen (Schamanin kommt nicht hin): %s" % [ai.casts, ai.dbg_reach_skips])
+	print("  Inseln: %d Füllungen | Pfade: %d Planungen, %d gescheitert (%d per Insel ohne A*), %.1f ms je Spielsekunde" % [
+		NavGrid.dbg_island_fills, Unit.dbg_plan_calls, Unit.dbg_plan_fails, Unit.dbg_island_skips,
+		float(Unit.dbg_plan_us) / 1000.0 / maxf(_window_t, 0.001)])
+	var pw: PathWorker = um.path_worker
+	print("  Wegthread: %d gelöst (%d Teilwege ohne Ziel), %.0f ms Thread je Spielsekunde, Rückstau %d" % [
+		PathWorker.dbg_solved, PathWorker.dbg_partial_misses,
+		float(PathWorker.dbg_solve_us) / 1000.0 / maxf(_window_t, 0.001),
+		pw.pending() if pw != null else -1])
+	print("  Baumsuche: %d Aufrufe, %d Wegprüfungen, %.1f ms je Spielsekunde" % [
+		TreeManager.dbg_best_tree_calls, TreeManager.dbg_best_tree_paths,
+		float(TreeManager.dbg_best_tree_us) / 1000.0 / maxf(_window_t, 0.001)])
+	TreeManager.dbg_best_tree_calls = 0
+	TreeManager.dbg_best_tree_paths = 0
+	TreeManager.dbg_best_tree_us = 0
+	PathWorker.dbg_solved = 0
+	PathWorker.dbg_solve_us = 0
+	PathWorker.dbg_partial_misses = 0
+	var keys: Array = _cost.keys()
+	keys.sort_custom(func(a, b) -> bool: return int(_cost[a]) > int(_cost[b]))
+	var total: int = 0
+	for k in keys:
+		total += int(_cost[k])
+	print("  Kosten Ø %.1f ms je Physikschritt:" % [float(total) / 1000.0 / maxf(_window_t * 30.0, 1.0)])
+	for i in range(mini(12, keys.size())):
+		print("    %-34s %6.2f ms/Schritt" % [keys[i], float(_cost[keys[i]]) / 1000.0 / maxf(_window_t * 30.0, 1.0)])
+	_cost.clear()
+	_calls.clear()
+	Unit.dbg_plan_calls = 0
+	Unit.dbg_plan_fails = 0
+	Unit.dbg_plan_us = 0
+	Unit.dbg_island_skips = 0
+	NavGrid.dbg_island_fills = 0
+	_window_t = 0.0

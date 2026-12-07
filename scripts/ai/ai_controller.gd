@@ -486,6 +486,8 @@ var dbg_spell_skips: Dictionary = {}
 ## Casts this tribe passed up because a manned enemy watchtower wards the target
 ## point (phase 10m): spell id -> count (diag_ai_match).
 var dbg_ward_skips: Dictionary = {}
+## Casts left out because the shaman cannot walk into range (2026-12-07, _shaman_reaches).
+var dbg_reach_skips: Dictionary = {}
 ## Units this tribe sent to storm / bombard a warding watchtower (phase 10m tactic).
 var dbg_ward_storms: int = 0
 ## The manned enemy watchtower the current wave target was redirected to because it
@@ -1613,6 +1615,12 @@ func _marching_only(squad: Array[Unit]) -> Array[Unit]:
 		# (Preacher._resume_route_or_idle, 2026-09-06).
 		if u.state == Unit.State.CAST:
 			continue
+		# In a fight with a living unit (2026-12-07): Unit.order_move ends the attack,
+		# so the refresh broke EVERY duel of the wave every ATTACK_ORDER_TICKS — the
+		# fighters walked off, re-planned and re-engaged on the next scan. They resume
+		# the attack-move on their own once the target is down (_retarget_or_idle).
+		if u.state == Unit.State.ATTACK and u._target_valid(u.attack_target):
+			continue
 		# A seated golem takes no orders anyway (it stands up on its own, AIGolems).
 		if u is Golem and (u as Golem).is_sit_locked():
 			continue
@@ -1860,11 +1868,42 @@ func _cast(spell_id: StringName, at: Vector3) -> bool:
 	if _warded(at):
 		dbg_ward_skips[spell_id] = int(dbg_ward_skips.get(spell_id, 0)) + 1
 		return false
+	if not _shaman_reaches(spell_id, at):
+		dbg_reach_skips[spell_id] = int(dbg_reach_skips.get(spell_id, 0)) + 1
+		return false
 	if not commands.cast_spell(tribe, spell_id, at):
 		return false
 	dbg_casts[spell_id] = int(dbg_casts.get(spell_id, 0)) + 1
 	casts[spell_id] = int(casts.get(spell_id, 0)) + 1
 	return true
+
+
+## Can the shaman get within the cast range of `at` on foot (2026-12-07)? Not when
+## `at` lies across the water and even the nearest point of her own island is out of
+## range: she walked toward the shore and stood there in State.CAST — and while she
+## casts the AI builds no landbridge (Inselreich: armies piled up at half bridges).
+## Casts from a tower or an airship deck need no walk and always pass.
+func _shaman_reaches(spell_id: StringName, at: Vector3) -> bool:
+	if nav_grid == null or not _shaman_alive():
+		return true
+	var shaman: Unit = tribe.shaman
+	if shaman.garrison_housed or shaman.rides_airborne():
+		return true
+	var spell: Spell = tribe.get_spell(spell_id)
+	if spell == null:
+		return true
+	var own: int = nav_grid.island_at(nav_grid.nearest_walkable_cell(
+		nav_grid.world_to_cell(shaman.position)))
+	if own < 0:
+		return true
+	var at_cell: Vector2i = nav_grid.world_to_cell(at)
+	if nav_grid.island_at(nav_grid.nearest_walkable_cell(at_cell)) == own:
+		return true
+	var shore: Vector2i = nav_grid.nearest_cell_on_island(own, at_cell)
+	if shore.x < 0:
+		return true
+	var p: Vector3 = nav_grid.cell_to_world(shore)
+	return Vector2(p.x - at.x, p.z - at.z).length() <= spell.cast_range
 
 
 ## Casts `spell_id` at `at` only if it is worth it (user spec 2026-12-05): the enemy

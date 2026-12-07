@@ -622,6 +622,35 @@ func test_braves_finish_an_upgrade_on_their_own() -> void:
 	_free_world(w)
 
 
+## Inselreich-Belagerung 2026-12-07: die Arbeit hat das gelieferte Holz eingeholt, es fehlt
+## noch Holz, und kein Baum ist erreichbar. Weil upgrade_wood alles bisher Gelieferte zählt,
+## schickte _choose_upgrade_task die Braves sofort zurück an die Arbeit, die gleich wieder
+## scheiterte — jeden Tick zwei best_tree-Suchen je Brave. Jetzt wartet sie TASK_RETRY.
+## (Die Hütte wird hier nicht getickt: ohne Holz in Reichweite bräche sie den Ausbau ab.)
+func test_wood_starved_upgrade_does_not_search_trees_every_tick() -> void:
+	var w: Dictionary = _make_world()
+	w.tribe.growth_mode = Tribe.GrowthMode.NONE
+	var hut: Hut = _place_hut(w, Vector2i(60, 60))
+	_man_hut(w, hut)
+	var crew: int = hut.crew_count()
+	hut.begin_upgrade()
+	hut.upgrade_wood = 1
+	hut._upgrade_work = hut._upgrade_progress_cap()
+	TreeManager.dbg_best_tree_calls = 0
+	var steps: int = 20   # 1 s
+	for i in range(steps):
+		for u in w.um.units.duplicate():
+			if is_instance_valid(u):
+				u.tick(TICK)
+		w.um.tick(TICK)
+	check(hut.upgrading, "the upgrade is still running")
+	var per_brave: float = float(TreeManager.dbg_best_tree_calls) / float(maxi(1, crew))
+	check(per_brave <= 8.0,
+		"a wood-starved upgrade worker searches trees a few times per second, not every tick (%.1f per brave in %d ticks)"
+			% [per_brave, steps])
+	_free_world(w)
+
+
 ## Startmission (Nutzerwunsch 2026-11-16): Huetten beginnen als Wohnpalast. Der
 ## Sofortausbau laeuft Stufe fuer Stufe durch den normalen Abschluss — Leben,
 ## Holzwert, Wohnraum und Besatzung stimmen wie nach echten Ausbauten.

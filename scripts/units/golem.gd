@@ -4792,7 +4792,7 @@ func _priority_foe(radius: float, shaman_radius: float = INF) -> Unit:
 		return null
 	var best: Unit = null
 	var best_d: float = INF
-	var now: int = Time.get_ticks_msec()
+	var now: int = UnitManager.game_ms
 	for u in path_service.get_units_in_radius(position, radius + _max_target_radius()):
 		if not _strikable_foe(u) or foe_weight(u) <= 1.0:
 			continue
@@ -4823,7 +4823,7 @@ func _nearest_enemy_golem(radius: float) -> Golem:
 		return null
 	var best: Golem = null
 	var best_d: float = radius
-	var now: int = Time.get_ticks_msec()
+	var now: int = UnitManager.game_ms
 	for v in (path_service as UnitManager).vehicles:
 		if not (v is Golem) or not is_instance_valid(v) or v == self or v.tribe_id == tribe_id:
 			continue

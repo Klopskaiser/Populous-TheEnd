@@ -14364,3 +14364,74 @@ einem schnellen Rechner ~1 FPS bei ~1200 Draw Calls. Verdacht Lava-Wegfindung od
 - **Offen:** im laufenden Spiel auf dem Nutzerrechner nicht angesehen; `status_fx_renderer` (Statusmaske
   je Einheit und Frame) und Separation wären die nächsten Kandidaten. Hinweis: eine Testdatei mit
   Parse-Fehler lässt `run_tests.gd` hängen statt abzubrechen (Runner ruft `.new()` auf dem kaputten Skript).
+
+## 2026-12-07: Inselreich, Runde 2 — Stau an halbfertigen Landbrücken, KI-Befehle, Kampfquirks
+
+Nutzermeldung: in der Spätpartie stauen sich die Truppen an halbfertigen Landbrücken, teils in
+Reichweite voneinander, und kommen nie hinüber. Dazu kommen viele Angriffsscans und KI-Aktionen.
+
+- **Messwerkzeug:** `tests/benchmark_islands.gd` hat einen Belagerungsmodus
+  (`-- sim=240 every=30 golems=0 huts=150 ai-log`). Er treibt die KIs in festen Schritten
+  (`ffwd`, Standard 8 Schritte je Frame) und gibt alle `every` Spielsekunden einen Bericht aus:
+  Einheiten je Insel, Armee nach Zustand, Einheiten am Ufer, Zustand der Schamanin,
+  Landbrückenladungen, gewirkte und ausgelassene Zauber, Wegplanungen (sync, gescheitert,
+  per Insel ohne A*), PathWorker (gelöst, Rückstau), Baumsuche, die 12 teuersten Posten je
+  Physikschritt. Jede KI bekommt ein Krieger- und ein Feuerkriegerlager.
+- **Ursachen (Messung vorher):** pro 30 s rund 15 000 synchrone Wegplanungen, 85–95 % davon
+  gescheitert, also Feuerkrieger, die Ziele jenseits des Wassers anliefen. Das kostete etwa
+  3 s CPU je Spielsekunde, ein Physikschritt im Kampf 220–250 ms. Die Abklingzeiten liefen auf
+  der Wanduhr, bei niedriger Bildrate also nach weniger Ticks ab, was eine Spirale erzeugte.
+  Der alle 4 KI-Ticks erneuerte Angriffsmove brach jeden Kampf ab. Jeder Angriffsmove über
+  Wasser startete für jede Einheit einen Teilweg-A* über die ganze Insel. Die Schamanin blieb
+  mit Feuerbällen auf die Nachbarinsel für immer in CAST, und `_tick_unblock_path` wartet auf
+  eine freie Schamanin: Deshalb wurden die Landbrücken nie fertig.
+- **Änderungen:**
+  - `UnitManager.game_ms` als Spieluhr. Sie gilt für `Unit._scan`, `_mark_target_unreachable`,
+    `_approach` und die Golem-Kampfwege.
+  - Insel-Vorprüfung ohne A* in `Unit._plan_path_to` und `_submit_path_request`; Zähler
+    `Unit.dbg_island_skips`.
+  - `TribeCommands._shore_anchor` und `NavGrid.nearest_cell_on_island`: Ein Angriffsmove auf
+    eine andere Insel endet am eigenen Ufer.
+  - `AIController._marching_only` übergeht Kämpfer mit gültigem Ziel.
+    `AIController._shaman_reaches` lässt Zauber aus, die die Schamanin von ihrer Insel aus
+    nicht erreichen kann (Zähler `dbg_reach_skips`).
+  - `Shaman._tick_cast`: Kommt sie 3 s lang nicht näher, bricht sie den Zauber ab
+    (`CAST_STALL_SECONDS`, `CAST_PROGRESS_STEP`); die Ladung bleibt.
+  - Baumsuche `TreeManager._best_tree_inner`: Bei begrenztem Radius kommt der Pool aus den
+    Buckets (`_trees_in_buckets`). Die Insel des Läufers wird einmal bestimmt, der Filter
+    (Feinde am Baum) erst bei Bedarf geprüft. Dazu `Brave._best_safe_pile` (Distanz zuerst).
+  - `Brave._tick_upgrade`: Hat die Arbeit das gelieferte Holz eingeholt, wählt der Arbeiter
+    erst nach `TASK_RETRY` neu. Vorher liefen ohne erreichbaren Baum jeden Tick zwei
+    `best_tree` je Brave, im Lauf rund 1 500 Suchen pro Spielsekunde. In den Berichten stand
+    der Posten als `brave/s3/t9`, also BUILD/UPGRADE.
+  - Renderer: `status_fx_renderer` und `stars_renderer` überspringen gesunde Einheiten ohne
+    Status gleich am Anfang.
+- **Messung nachher** (siege5, `sim=240`, ohne den Upgrade-Fix): Ein Physikschritt kostet
+  32–68 ms statt 220–250 ms. Sync-Wegplanung braucht 1–20 ms je Spielsekunde, der PathWorker
+  hat keinen Rückstau. Beide KIs schlagen ihre Landbrücken, die Inseln verschmelzen (ab
+  t≈90 s alle Einheiten auf Insel 0), und KI 2 kämpft ab t=120 s mit über 200 Einheiten
+  drüben. Die Schamanin von KI 2 hat 12 Feuerbälle über das Wasser ausgelassen. Der
+  verbliebene Spitzenposten war `brave/s3/t9` (4–6 ms/Schritt, Baumsuche bis 110 ms je
+  Spielsekunde), daraus folgte der Upgrade-Fix.
+- **Bestätigungslauf** (siege6, `sim=150`, mit Upgrade-Fix): Ein Physikschritt kostet
+  22–68 ms, die Spitze kommt beim ersten Aufeinandertreffen um t=60 s. Zum Ende sind es 32 ms.
+  Die Baumsuche fällt im Fenster t=120–150 s von 37 254 auf 8 912 Aufrufe je 30 s, die Zeit
+  von 72 auf 18 ms je Spielsekunde. `brave/s3/t9` sinkt von 4,5 auf 1,3 ms/Schritt. Die
+  Landbrücken werden auch hier fertig, ab t=90 s stehen beide Stämme auf Insel 0. Läufe mit
+  Zufall in der KI streuen; die Zahlen sind Richtwerte.
+- **Tests:**
+  - `test_ai`: `test_marching_only_skips_fighters` und
+    `test_ai_skips_casts_out_of_the_shamans_reach`.
+  - `test_nav_grid`: `test_nearest_cell_on_island_matches_scan` und
+    `test_attack_move_across_water_ends_at_own_shore`.
+  - `test_spells.test_shaman_gives_up_a_cast_across_the_water`.
+  - `test_perf.test_building_index_matches_full_scan`.
+  - `test_hut_upgrades.test_wood_starved_upgrade_does_not_search_trees_every_tick`: schlägt
+    ohne den Fix mit 20 Suchen je Brave in 20 Ticks fehl.
+  - Ladecheck ohne Fehler, Suite **10210/0** (136 s).
+- **Offen:**
+  - Auf dem Nutzerrechner im echten Spiel nicht angesehen.
+  - Der Verdict-Cache der Baumsuche (`TreeManager`) und die Inselbeschriftung
+    (`ISLAND_REFRESH_MS`) laufen weiter auf der Wanduhr.
+  - Die Suite brauchte 136 s statt 96 s in Runde 1; auch unberührte Dateien waren langsamer,
+    vermutlich Schwankung des Rechners (nicht belegt).

@@ -2285,3 +2285,28 @@ func test_shaman_walks_into_range_of_an_unreachable_point() -> void:
 			moved = true
 			break
 	check(moved, "she walks until the target is IN RANGE, unwalkable or not")
+
+
+## Walk-into-range watchdog (2026-12-07): a target across the water that even the
+## shore does not bring into range left her walking in place in State.CAST for ever
+## (Inselreich: the AI then built no more landbridges). She gives up after
+## Shaman.CAST_STALL_SECONDS without getting closer; the charge is kept.
+func test_shaman_gives_up_a_cast_across_the_water() -> void:
+	var w: Dictionary = _make_world()
+	var td: TerrainData = w.td
+	for vz in range(TerrainData.VERTS):
+		for vx in range(TerrainData.VERTS):
+			td.heights[vz * TerrainData.VERTS + vx] = 5.0 - 0.5 * maxf(0.0, 10.0 - absf(float(vx) - 64.0))
+	w.nav.update_region(Rect2i(0, 0, td.size, td.size))
+	w.nav._islands_computed_ms = -100000
+	var shaman: Unit = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 5, 40))
+	var spell: DummySpell = DummySpell.new(&"dummy", 10.0, 4)
+	w.tribe0.set_spells([spell] as Array[Spell])
+	spell.charges = 1
+	var target: Vector3 = Vector3(110, 5, 40)
+	check(not w.nav.same_island(shaman.position, target), "the target lies across the water")
+	check(w.tc.cast_spell(w.tribe0, &"dummy", target), "cast order accepted")
+	var ticks: int = _run(w, [shaman], func() -> bool: return shaman.state != Unit.State.CAST)
+	check(ticks < MAX_TICKS, "she calls the cast off (after %d ticks)" % ticks)
+	check(spell.executed == 0 and spell.charges == 1, "nothing cast, the charge is kept")
+	_free_world(w)
