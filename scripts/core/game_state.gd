@@ -12,6 +12,8 @@ signal tribe_defeated(tribe_id: int)
 ## The match is decided: the player lost (winner_id != PLAYER_TRIBE) or is the
 ## last tribe standing (winner_id == PLAYER_TRIBE). Fired once.
 signal match_ended(winner_id: int)
+## winner_id of a drawn match (golem overdrive: the world broke apart). -1 stays "everyone gone".
+const DRAW: int = -2
 
 var terrain_data: TerrainData = null
 var terrain: Node3D = null   # the Terrain node (set by Main on startup)
@@ -169,6 +171,15 @@ func _evaluate_match_end() -> void:
 	if survivors.size() == 1:
 		match_over = true
 		match_ended.emit(survivors[0])
+
+
+## Golem overdrive (2026-12-10): the world broke apart — nobody wins. match_ended fires with DRAW
+## (once, like any other end; also in sandboxes without win tracking, the world is gone either way).
+func declare_draw() -> void:
+	if match_over:
+		return
+	match_over = true
+	match_ended.emit(DRAW)
 
 
 ## Any surviving tribe id (for the defeat case; -1 when everyone is gone).

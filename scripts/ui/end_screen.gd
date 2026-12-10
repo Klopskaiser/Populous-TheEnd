@@ -134,6 +134,11 @@ func present_result(winner_id: int) -> void:
 		UiTheme.GOLD_BRIGHT if won else Color(0.85, 0.25, 0.2))
 	_subtitle.text = victory_subtitle if won \
 		else "Dein Stamm wurde ausgelöscht."
+	if winner_id == GameState.DRAW:
+		# Golem overdrive (2026-12-10): a golem reached 1 km and the world broke apart.
+		_title.text = "Unentschieden"
+		_title.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
+		_subtitle.text = "Die Golemin ist bei 1 km zerborsten — die Welt ist zerbrochen."
 	var gs: Node = get_node_or_null("/root/GameState")
 	if gs != null:
 		show_stats(gs.tribes, gs.PLAYER_TRIBE, gs.match_time)

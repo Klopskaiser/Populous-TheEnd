@@ -1,7 +1,7 @@
 class_name TrainingHall extends TrainingBuilding
 
 ## Training hall (Ausbildungshalle): trains braves into technicians. Cheap
-## (10 wood, 4x4) but by far the slowest training building (10 s) — the
+## (10 wood, 4x4) but the slowest training building (7 s since 2026-12-10) — the
 ## technician's value sits in the vehicle bonuses he unlocks, not in numbers on
 ## the unit, so the throughput is the price.
 ##

@@ -94,6 +94,23 @@ var _auto_building = null
 ## True while flying an AUTO approach (not a player route): arriving stands
 ## to fight instead of popping the kept waypoint queue.
 var _auto_approach: bool = false
+
+
+## Holds the ship for a deck spell (2026-12-10): an AUTO approach — the deck crew
+## closing in on an enemy by itself — is no player route, so a cast order from the
+## deck stops it on the spot instead of being refused for "ship moving". Near enemy
+## bases the auto approach re-planned short hops all the time, and every cast from
+## the deck failed silently (user report on Vier Rampen). True when the ship
+## stands now.
+func halt_for_deck_cast() -> bool:
+	if state != State.MOVE:
+		return true
+	if not _auto_approach:
+		return false   # a player route keeps flying; the cast is refused
+	_auto_approach = false
+	_clear_path()
+	_set_state(State.IDLE)
+	return true
 ## True after the first hull hit: the hull burns, drawn as the shared 2D flame
 ## billboard (StatusFxRenderer) high above the balloon; cleared on explode.
 var _hull_on_fire: bool = false

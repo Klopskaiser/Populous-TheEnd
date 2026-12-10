@@ -46,11 +46,60 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera_zoom_in"):
-		_boom = next_boom(_boom, -1, zoom_step, min_boom, max_boom, far_boom_factor)
-		_apply_boom()
+		_zoom(-1)
 	elif event.is_action_pressed("camera_zoom_out"):
-		_boom = next_boom(_boom, 1, zoom_step, min_boom, max_boom, far_boom_factor)
-		_apply_boom()
+		_zoom(1)
+
+
+## Golem overdrive (user trial 2026-12-10): beyond the far stage the wheel zooms on by
+## OVERDRIVE_ZOOM_FACTOR per tick up to overdrive_max_boom (0 = off), so a 1-km golem fits
+## on screen; the far plane is pushed out with it.
+const OVERDRIVE_ZOOM_FACTOR: float = 1.4
+var overdrive_max_boom: float = 0.0
+
+
+func enable_overdrive_zoom(p_max_boom: float) -> void:
+	overdrive_max_boom = p_max_boom
+	if _camera != null:
+		_camera.far = maxf(_camera.far, p_max_boom * 3.0)
+
+
+## Golem overdrive, the end (WorldBreak): glides the view to `pos` and `boom` over `time`
+## seconds (eased), e.g. out to the whole 1-km golem, then back in to the rift. A new call
+## replaces the running glide.
+var _glide: Tween = null
+
+
+func glide_to(pos: Vector3, boom: float, time: float) -> void:
+	if _glide != null:
+		_glide.kill()
+	if boom > overdrive_max_boom and boom > max_boom * far_boom_factor:
+		enable_overdrive_zoom(boom)
+	var from_pos: Vector2 = Vector2(global_position.x, global_position.z)
+	var to_pos: Vector2 = Vector2(pos.x, pos.z)
+	var from_boom: float = _boom
+	_glide = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_glide.tween_method(func(t: float) -> void:
+		var p: Vector2 = from_pos.lerp(to_pos, t)
+		global_position.x = p.x
+		global_position.z = p.y
+		_boom = lerpf(from_boom, boom, t)
+		_apply_boom(), 0.0, 1.0, maxf(time, 0.01))
+
+
+func _zoom(dir: int) -> void:
+	var far_boom: float = maxf(max_boom, max_boom * far_boom_factor)
+	if overdrive_max_boom > far_boom:
+		if dir > 0 and _boom >= far_boom - 0.001:
+			_boom = minf(_boom * OVERDRIVE_ZOOM_FACTOR, overdrive_max_boom)
+			_apply_boom()
+			return
+		if dir < 0 and _boom > far_boom + 0.001:
+			_boom = maxf(_boom / OVERDRIVE_ZOOM_FACTOR, far_boom)
+			_apply_boom()
+			return
+	_boom = next_boom(_boom, dir, zoom_step, min_boom, max_boom, far_boom_factor)
+	_apply_boom()
 
 
 ## Boom after one wheel tick (`dir` +1 = out, -1 = in). Between `lo` and `hi` it

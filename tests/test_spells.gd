@@ -2310,3 +2310,38 @@ func test_shaman_gives_up_a_cast_across_the_water() -> void:
 	check(ticks < MAX_TICKS, "she calls the cast off (after %d ticks)" % ticks)
 	check(spell.executed == 0 and spell.charges == 1, "nothing cast, the charge is kept")
 	_free_world(w)
+
+
+## Bugfix 2026-12-10 (user report: the golem spell failed at some spots around the
+## shaman circle): the stand-off point inside a hut's footprint was snapped to the
+## nearest walkable cell, which lay just outside the range — she stood there and
+## the cast was called off. She now walks to a reachable cell IN range.
+func test_cast_walk_goal_in_a_footprint_stays_in_range() -> void:
+	var w: Dictionary = _make_world()
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(30.5, 0, 30.5)) as Shaman
+	var spell: DummySpell = DummySpell.new(&"dummy", 10.0, 4)
+	spell.cast_range = 10.0
+	w.tribe0.set_spells([spell] as Array[Spell])
+	spell.charges = 1
+	var target: Vector3 = Vector3(30.5, 0, 50.5)
+	shaman.pending_spell = spell
+	shaman.pending_target = target
+	# Steep spikes over the straight-line stand-off point (like a footprint: no
+	# ground to stand on there).
+	var so: Vector3 = Unit.stand_off_point(shaman.position, target,
+		spell.cast_range * Shaman.APPROACH_RANGE_FRACTION)
+	var c: Vector2i = w.nav.world_to_cell(so)
+	for dz in range(-2, 4):
+		for dx in range(-2, 4):
+			# Checkerboard spikes: every cell in the block is far too steep.
+			w.td.set_vertex_height(c.x + dx, c.y + dz,
+				30.0 if (dx + dz) % 2 == 0 else 5.0)
+	w.nav.update_region(Rect2i(c - Vector2i(4, 4), Vector2i(9, 9)))
+	check(not w.nav.is_cell_walkable(c), "the stand-off cell is blocked (test precondition)")
+	var goal: Vector3 = shaman._reachable_spot_in_range(so,
+		spell.cast_range * Shaman.APPROACH_RANGE_FRACTION)
+	check(Vector2(goal.x - target.x, goal.z - target.z).length()
+			<= spell.cast_range * Shaman.APPROACH_RANGE_FRACTION + 0.01,
+		"the walk goal lies within the range")
+	check(w.nav.is_cell_walkable(w.nav.world_to_cell(goal)), "on walkable ground")
+	_free_world(w)

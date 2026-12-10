@@ -336,6 +336,18 @@ func _build_options_page() -> Control:
 	fps_check.toggled.connect(GameSettings.set_show_fps)
 	vb.add_child(fps_check)
 
+	# Golem overdrive (user trial 2026-12-10): the full-grown golem keeps growing to 1 km.
+	var overdrive_check: CheckButton = CheckButton.new()
+	overdrive_check.text = "Golem-Overdrive (bis 1 km)"
+	overdrive_check.tooltip_text = ("Die normale Golemin wächst ab %d Kills alle %d Kills um %d %% weiter, bis %d m. "
+		+ "Dort explodiert sie, die Welt zerbricht und die Partie endet unentschieden.") % [
+		Balance.GOLEM_OVERDRIVE_START_KILLS, Balance.GOLEM_OVERDRIVE_KILLS,
+		int(round(Balance.GOLEM_OVERDRIVE_GROWTH * 100.0)), int(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT)]
+	UiTheme.style_button(overdrive_check)
+	overdrive_check.button_pressed = GameSettings.golem_overdrive()
+	overdrive_check.toggled.connect(GameSettings.set_golem_overdrive)
+	vb.add_child(overdrive_check)
+
 	# Window resolution (bug backlog #1), persisted via GameSettings.
 	var resolution_label: Label = Label.new()
 	resolution_label.text = "Auflösung"
@@ -527,5 +539,6 @@ func _start_survival_endless() -> void:
 
 
 func _launch(config: MatchConfig) -> void:
+	config.golem_overdrive = GameSettings.golem_overdrive()
 	GameState.match_config = config
 	get_tree().change_scene_to_file(GAME_SCENE_PATH)

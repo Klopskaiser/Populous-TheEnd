@@ -58,6 +58,10 @@ const EXIT_CLEAR_RADIUS: float = 3.0
 const AUTO_CREW: int = 2
 const AUTO_CREW_RADIUS: float = 12.0
 const AUTO_CREW_RETRY: float = 1.0
+## A dispatched vehicle found standing idle on the pad again is re-sent after this
+## many seconds; the free dispatch spot is searched in this many rings.
+const REDISPATCH_INTERVAL: float = 1.0
+const DISPATCH_SEARCH_RINGS: int = 4
 
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 
@@ -79,6 +83,8 @@ var pending_engine = null
 var _engine_dispatched: bool = false
 ## Countdown to the next auto-crew re-scan for the pending engine.
 var _auto_crew_timer: float = 0.0
+## Countdown before a dispatched-but-idle pending engine is sent off again.
+var _redispatch_timer: float = 0.0
 
 
 func _init() -> void:
@@ -302,7 +308,7 @@ func can_start_production() -> bool:
 
 func _tick_active(delta: float) -> void:
 	_prune_occupants()
-	_maybe_dispatch_engine()
+	_maybe_dispatch_engine(delta)
 	_tick_auto_crew(delta)
 	# Wood-stall re-check (mirrors the construction sites).
 	if wood_stalled:
@@ -407,17 +413,73 @@ func _recruit_auto_crew() -> void:
 ## Once a crew has boarded the fresh catapult, drive it off the entrance pad
 ## to the delivery/rally point (user request) so the next one can be built.
 ## Nobody aboard yet → it stays put (and keeps blocking).
-func _maybe_dispatch_engine() -> void:
+##
+## Bugfix 2026-12-10 (user report: cap raised, nothing produced until a vehicle
+## died): the fixed dispatch point was often taken by the PREVIOUS vehicle still
+## parked there, and a move onto an occupied goal ends at once
+## (CrewedVehicle.blocked_goal_reached) — the fresh vehicle never left the pad and
+## exit_blocked() held production for good. The target is now a FREE spot near
+## the dispatch point, and a dispatched vehicle that stands idle on the pad again
+## is re-sent after REDISPATCH_INTERVAL.
+func _maybe_dispatch_engine(delta: float) -> void:
 	var e = pending_engine
 	if e == null or not is_instance_valid(e) or e.state == Unit.State.DEAD:
 		pending_engine = null
 		_engine_dispatched = false
 		return
 	if _engine_dispatched:
-		return
+		if e.state != Unit.State.IDLE:
+			_redispatch_timer = REDISPATCH_INTERVAL
+			return
+		_redispatch_timer -= delta
+		if _redispatch_timer > 0.0:
+			return
+		_engine_dispatched = false   # idle on the pad again: send it once more
 	if e.boarded_count() >= e.min_move_crew:
-		e.order_move(_dispatch_point())
+		e.order_move(_free_dispatch_point(e))
 		_engine_dispatched = true
+		_redispatch_timer = REDISPATCH_INTERVAL
+
+
+## _dispatch_point(), or — when another vehicle already stands there — the nearest
+## free spot around it in rings of one vehicle separation: free of every other big
+## body by their clearance, drivable for `engine` and off the entrance pad.
+func _free_dispatch_point(engine: Unit) -> Vector3:
+	var base: Vector3 = _dispatch_point()
+	if _dispatch_spot_free(engine, base):
+		return base
+	var step: float = maxf(engine.vehicle_separation, 1.0)
+	for ring in range(1, DISPATCH_SEARCH_RINGS + 1):
+		var count: int = 8 * ring
+		for k in range(count):
+			var a: float = TAU * float(k) / float(count)
+			var p: Vector3 = base + Vector3(cos(a), 0.0, sin(a)) * step * float(ring)
+			if terrain_data != null:
+				p.y = terrain_data.get_height(p.x, p.z)
+			if _dispatch_spot_free(engine, p):
+				return p
+	return base
+
+
+## True when `engine` could stop at `p` without another big body claiming it, on
+## ground it can drive onto and clear of the entrance pad.
+func _dispatch_spot_free(engine: Unit, p: Vector3) -> bool:
+	var ent: Vector3 = entrance_world()
+	if Vector2(p.x - ent.x, p.z - ent.z).length() <= EXIT_CLEAR_RADIUS + 0.5:
+		return false
+	if engine.has_method("_can_drive_onto") and not engine._can_drive_onto(p):
+		return false
+	if unit_manager == null:
+		return true
+	for other in unit_manager.vehicles:
+		if other == engine or not is_instance_valid(other) \
+				or other.state == Unit.State.DEAD or other.flies != engine.flies \
+				or other.vehicle_separation <= 0.0:
+			continue
+		if Vector2(p.x - other.position.x, p.z - other.position.z).length() \
+				< CrewedVehicle.clearance(engine, other) + 0.25:
+			return false
+	return true
 
 
 ## Where a freshly crewed catapult is sent: the rally point when the player set

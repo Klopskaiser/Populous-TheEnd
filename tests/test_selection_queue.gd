@@ -284,3 +284,57 @@ func test_unclamped_area_keeps_its_quad() -> void:
 	var shape: Array = TribeCommands.harvest_job_shape(rect, quad)
 	check(shape[0] == rect, "an in-range rectangle comes back unchanged")
 	check((shape[1] as PackedVector2Array).size() == 4, "and keeps its quad")
+
+
+# --- Bugfixes 2026-12-10 (Vier Rampen) ---------------------------------------------
+
+## A golem's Shift waypoints: a Shift-click that happens to hit a tree used to queue
+## "fell this tree" for her too. From then on every further Shift move went into
+## her (invisible) order queue instead of onto the drawn route.
+func test_shift_click_on_a_tree_is_a_waypoint_for_a_golem() -> void:
+	var w: Dictionary = _make_world()
+	var sel: SelectionManager = SelectionManager.new()
+	sel.player_tribe_id = 0
+	sel.setup(w.um, w.commands)
+	var golem: Unit = w.um.spawn_unit(GOLEM_SCENE, 0, w.nav.cell_to_world(Vector2i(20, 20)))
+	sel.select_units([golem] as Array[Unit])
+	w.commands.order_move([golem] as Array[Unit], w.nav.cell_to_world(Vector2i(40, 20)))
+	var tree: TreeResource = w.tm.spawn_tree(Vector2i(60, 30), 1)
+	var body: Node = Node.new()
+	body.set_meta("tree_resource", tree)
+	var hit: Dictionary = {"collider": body, "position": tree.position}
+	check(not sel._dispatch_context_command(hit, true),
+		"nobody selected can fell it: the click falls through to a plain Shift move")
+	check(golem.order_queue.is_empty(), "nothing went into her order queue")
+	# Mixed selection: the brave queues the chop, the golem gets a waypoint.
+	var brave: Brave = _brave_at(w, Vector2i(22, 22))
+	w.commands.order_move([brave] as Array[Unit], w.nav.cell_to_world(Vector2i(30, 22)))
+	sel.select_units([golem, brave] as Array[Unit])
+	var before: int = golem.waypoint_queue.size()
+	check(sel._dispatch_context_command(hit, true), "the brave takes the queued chop")
+	check(brave.order_queue.size() == 1, "queued behind the brave's route")
+	check(golem.order_queue.is_empty() and golem.waypoint_queue.size() == before + 1,
+		"the golem got a visible waypoint instead")
+	body.free()
+	sel.free()
+	_free_world(w)
+
+
+## Fell rectangle seen from a plateau: the slope right below the edge is hidden,
+## open flat ground is not (TribeCommands.ground_hidden_between).
+func test_ground_hidden_behind_a_plateau_edge() -> void:
+	var td: TerrainData = _flat_terrain(5.0)
+	# Plateau 30 m high for x < 50, dropping to 5 m over two cells.
+	for vz in range(td.size + 1):
+		for vx in range(td.size + 1):
+			var x: float = float(vx) * TerrainData.CELL_SIZE
+			td.set_vertex_height(vx, vz, 35.0 if x < 50.0 else (5.0 if x > 52.0 else 20.0))
+	var eye: Vector3 = Vector3(20.0, 60.0, 64.0)
+	var on_plateau: Vector3 = Vector3(45.0, 35.0, 64.0)
+	var far_below: Vector3 = Vector3(110.0, 5.0, 64.0)
+	check(TribeCommands.ground_hidden_between(td, eye, on_plateau, far_below),
+		"the slope right below the plateau edge is out of sight")
+	var flat: TerrainData = _flat_terrain(5.0)
+	check(not TribeCommands.ground_hidden_between(flat, Vector3(20.0, 30.0, 64.0),
+		Vector3(40.0, 5.0, 64.0), Vector3(90.0, 5.0, 64.0)),
+		"open flat ground hides nothing")

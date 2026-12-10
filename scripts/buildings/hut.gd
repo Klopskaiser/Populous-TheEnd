@@ -343,6 +343,7 @@ func _tick_active(delta: float) -> void:
 	if _growth_timer <= 0.0:
 		_growth_timer = GROWTH_INTERVAL
 		_tick_growth()
+		_tick_rally_waiters()
 	if crew.is_empty() or paused:
 		spawn_timer = Balance.HUT_SPAWN_SECONDS_PER_WORKER
 		return
@@ -369,10 +370,60 @@ func _spawn_brave() -> void:
 		var camp: TrainingBuilding = rally_training_building()
 		if camp != null:
 			(brave as Brave).order_train(camp)
+			if (brave as Brave).train_target != camp:
+				# Full line: walk to the rally like any other new brave and queue
+				# up once there is room (see _tick_rally_waiters).
+				var dest: Vector3 = rally_point \
+					+ TribeCommands.group_slot_offset(_spawn_counter % 36)
+				brave.order_move(dest)
+				_rally_waiters.append([brave, camp, dest])
 		elif rally_point != Vector3.ZERO:
 			# Slot cycles through a few groups so the pack stays near the rally.
 			brave.order_move(rally_point + TribeCommands.group_slot_offset(_spawn_counter % 36))
 	_spawn_counter += 1
+
+
+## Braves this hut brought forth while the line of its rally camp was full:
+## [brave, camp, rally destination]. Bugfix 2026-12-10 (user report: with 20 huts
+## rallied onto a ritual chamber whose line was full, only some huts seemed to
+## produce): such a brave used to stay idle at the hut door for good — it neither
+## walked to the rally nor joined the line later. Now it walks to the rally and is
+## re-offered to the camp every GROWTH_INTERVAL until the line takes it. A brave
+## that got another order meanwhile (no longer idle at / walking to its rally
+## spot) is dropped from the list. Not saved: after loading, a waiting brave is
+## just an idle one at the camp.
+var _rally_waiters: Array = []
+## A waiting brave counts as still waiting while idle within this radius of its
+## rally destination.
+const RALLY_WAIT_RADIUS: float = 10.0
+
+
+func _tick_rally_waiters() -> void:
+	if _rally_waiters.is_empty():
+		return
+	var kept: Array = []
+	for entry in _rally_waiters:
+		var b = entry[0]
+		var camp = entry[1]
+		var dest: Vector3 = entry[2]
+		if not is_instance_valid(b) or b.state == Unit.State.DEAD \
+				or not is_instance_valid(camp) or not camp.is_usable():
+			continue
+		if b.state == Unit.State.IDLE:
+			if Vector2(b.position.x - dest.x, b.position.z - dest.z).length() \
+					> RALLY_WAIT_RADIUS:
+				continue   # moved elsewhere by the player / the AI
+		elif b.state == Unit.State.MOVE:
+			if b.waypoint_queue.size() != 1 or b.waypoint_queue[0] != dest:
+				continue   # walking somewhere else now
+		else:
+			continue   # busy with another task
+		if camp.has_queue_room():
+			(b as Brave).order_train(camp)
+			if b.train_target == camp:
+				continue
+		kept.append(entry)
+	_rally_waiters = kept
 
 
 # --- Upgrade (phase 10f) -------------------------------------------------------

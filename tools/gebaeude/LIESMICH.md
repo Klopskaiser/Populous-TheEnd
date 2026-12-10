@@ -1,4 +1,4 @@
-# Gebäude- und Baummodelle bauen (Feuerrammenwerkstatt, Wachturm, Ritualkammer, Holzstation; Tanne, Laubbaum, Bambus)
+# Gebäude- und Baummodelle bauen (alle Gebäude des Spiels; Tanne, Laubbaum, Bambus)
 
 Die Modelle entstehen komplett aus Code: Formen **und** Texturen rechnet `gebaeude_bauen.py`
 in Blender selbst aus (Rauschen, Voronoi, eigene Stammeszeichen). Es wird keine fremde Grafik
@@ -7,7 +7,7 @@ geladen. Der Ordner liegt unter `tools\` mit einer `.gdignore`, Godot importiert
 | | |
 |---|---|
 | Skript | `gebaeude_bauen.py` (Blender; Maße stehen in den Funktionen `ramme()`, `turm()`, `ritual()`, Materialien in `MATERIAL`) |
-| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb`, `wood_depot.glb`; `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb` |
+| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb`, `wood_depot.glb`, dazu die Dorfgebäude aus `modelle\*.py` (Abschnitt „Dorfgebäude“); `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb` |
 | Texturen | `texturen\*.png`, **64 px**, kachelbar (gerechnet auf 256 px und gemittelt, `TEX_PX`); dieselben Bytes stecken in den GLBs. `stamm_*_maske.png` = gemalte Fläche des Zeichens (nur zur Kontrolle, das Spiel braucht sie nicht) |
 | Protokoll | `bau_protokoll.txt` (Maße, Dreiecke, Materialien, Dateigröße; Fehler als Traceback) |
 | Prüfbilder | `bilder\` (aus `tests\diag_building_models.gd`) |
@@ -114,6 +114,100 @@ Download (`tx`-Kacheln mit bunten Markierungspixeln in den Ecken, am Modell hell
   ein Hain je Art, Nahaufnahmen, Standardzoom.
 - **Startwerte der Texturen** stehen fest in `SAAT_REIHE`. Neue Texturen hinten anhängen,
   sonst würfeln sich alle anderen neu aus.
+
+## Module: ein Gebäude je Datei (seit 2026-12-09)
+
+Weitere Gebäude liegen als `modelle\<modul>.py` neben dem Kern. Ein Modul holt sich den
+Baukasten mit `from gebaeude_bauen import *` (Namen mit Unterstrich über
+`import gebaeude_bauen as G`, z. B. `G._basis`, `G._farbe_auf`) und meldet an, was es mitbringt:
+
+```python
+from gebaeude_bauen import *
+import gebaeude_bauen as G
+
+def zeichen_baum():                       # bool-Feld über ZX, ZY (-1..1, y nach oben)
+    return (np.abs(ZX) < 0.08) & (ZY < 0.1) & (ZY > -0.6) | ((ZX ** 2 + (ZY - 0.25) ** 2) < 0.16)
+
+zeichen_neu('stamm_baum', zeichen_baum)   # Rundschild, Material heißt wie das Zeichen
+textur_neu('foersterei_beet', lambda rng: tex_lehm(rng) * 0.6, kachel_m=1.0)
+
+def foersterei():
+    b = Bau()
+    wand(b, [(-0.8, -1.8), (0.8, -1.8), (0.8, 1.8), (-0.8, 1.8), (-0.8, -1.8)], 0.0, 1.4, 'fachwerk', v_fit=True)
+    dach_first(b, [(0.0, 2.3), (1.0, 1.3)], -1.95, 1.95, mat='moos')      # First trägt stamm_dach
+    scheibe(b, (0, -1.83, 1.0), 0.3, 'stamm_baum', (0, -1, 0), seg=10, uv_rund=True)
+    return b.objekt('forester')
+
+auftrag_neu('foersterei', 'buildings/forester.glb', foersterei, footprint=(2, 4))
+```
+
+- Anmelden: `textur_neu`, `material_neu`, `zeichen_neu`, `anstrich_neu`, `auftrag_neu`. Namen
+  sind einmalig; eigene Texturen heißen `<modul>_…`, eigene Anstriche `stamm_<modul>_…`.
+  Startwerte kommen aus dem Namen, die Reihenfolge der Module ist egal.
+- Gemeinsame Texturen für alle: `stein lehm fachwerk bretter balken stroh schindel moos platten
+  fels eisen dunkel glut flechtwerk tuch rinde hirnholz spaene` und die Anstriche `stamm_dach`
+  (Strohkappe mit Bogenlinie), `stamm_pfosten` (bemaltes Holz), `stamm_bruestung` (Bretter mit
+  Farbklecksen).
+- Dächer: `dach_rund` (Kegel, Zelt, Kuppel) und `dach_first` (Satteldach) legen das oberste
+  Stück als `stamm_dach` an; so tragen alle Dächer denselben dezenten Anstrich wie der
+  Werkstattfirst.
+- Der Lauf ohne Werkbank (`-- alle`, `-- gebaeude` oder ein Kurzname) lädt alle Module und
+  schreibt ins Projekt. Ein kaputtes Modul bricht ihn mit Traceback ab.
+
+### Werkbank
+
+```powershell
+bash tools/gebaeude/werkbank_bauen.sh foersterei
+```
+
+baut nur dieses Modul nach `werkbank\foersterei\` (Texturen, GLB, Protokoll, Bilder), wartet
+auf Blender und gibt das Protokoll aus. Mehrere Aufrufe dürfen nebeneinander laufen, es
+arbeiten höchstens drei Blender gleichzeitig. `werkbank_bauen.sh kern` baut den Kern ohne
+Module. Die Bilder zeigen die Stammesfarbe wie das Spiel (`vorn`, `hinten`, `spiel` blau,
+`seite_rot` rot), den Footprint als Linie am Boden und in `zoom_sued` / `zoom_nord` die
+Pixelgröße des Standardzooms, vierfach vergrößert. `werkbank\` ist nicht im Repo.
+
+## Dorfgebäude (Module, seit 2026-12-09)
+
+Alle Gebäude, die bis dahin Platzhalter hatten, sind Module. Die Download-Modelle des Nutzers
+waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nicht im Repo).
+
+| Modul | Modell(e) | Footprint | Dreiecke | Zeichen | Eigene Texturen |
+|---|---|---|---|---|---|
+| `huette` | `hut.glb`, `hut1` … `hut4` | 4 × 4 | 196 / 226 / 248 / 195 / 259 | `stamm_huette` (Dachwinkel über Punkt) | `huette_tuer`, `huette_fenster` |
+| `kaserne` | `warrior_camp.glb` | 5 × 5 | 382 | `stamm_axt` | `kaserne_palisade` |
+| `feuertempel` | `firewarrior_camp.glb` | 8 × 8 | 391 | `stamm_feuerschale` | – (`feuertempel_fachwerk` = Material auf `fachwerk`) |
+| `tempel` | `temple.glb` | 6 × 6 | 383 | `stamm_sonne` | – |
+| `foersterei` | `forester.glb` | 2 × 4 | 274 | `stamm_baum` | `foersterei_block`, `foersterei_beet` |
+| `werkstatt` | `workshop.glb` | 7 × 4 | 396 | `stamm_rad` | `werkstatt_rad` |
+| `werft` | `airship_wharf.glb` | 8 × 8 | 499 | `stamm_ballon` | – |
+| `reinkarnation` | `reincarnation_site.glb` | 3 × 3 | 268 | `stamm_mond` | `reinkarnation_licht` (leuchtet 0,30), `reinkarnation_zahn`, Anstrich `stamm_reinkarnation_rand` |
+| `halle` | `training_hall.glb` | 4 × 4 | 367 | `stamm_hammer` | – |
+
+- Hütte: der Grundriss wächst nicht (Wände höchstens ±1,85 m, Braves stehen an der Grenze), nur
+  die Höhe; Silhouetten: Kegel, Kegel mit Haube und Vordach, steiles Langhaus mit Giebelhörnern,
+  Fachwerkhaus mit Zwerchgiebel, Wohnpalast mit Kreuzdach, Dachreiter und Ecktürmchen (höchstens
+  4,85 m, damit sie Tempel und Feuertempel nicht überragt).
+- Reinkarnationsstätte: vier gebogene Steinzähne um eine leuchtende Schale, bewusst ohne Mauer und
+  Stele, damit sie nicht wie die Ritualkammer aussieht. Füße reichen 0,25 m unter den Ursprung, weil
+  der Boden vor dem Einebnen schräg sein kann.
+- Werft: das fertige Luftschiff erscheint auf der Eingangszelle vor dem Footprint; vorn in der Mitte
+  bleibt alles frei. Das halbfertige Schiff auf dem Deck steht immer da (nicht an die Produktion gekoppelt).
+- Ablauf war: ein Agent je Gebäude auf eigener Werkbank, unabhängige Prüfung, Nacharbeit,
+  Stilabgleich aller Gebäude nebeneinander (Palette, Höhenstaffelung, Zahl der Schilde, Dachsprache:
+  auf Schindeln `first_m` 0,32, sonst bleibt ein Strohband stehen).
+- Prüfen im Spiel: `tests\diag_village_models.gd` (ohne `--headless`), Bilder z. B. nach
+  `bilder_dorf\`: ganzes Dorf blau/rot, alle Hüttenstufen, Nahaufnahmen vorn/hinten, Standardzoom
+  aus Süd, Ost, Nord mit vergrößerten Ausschnitten.
+- Nutzervorgaben 2026-12-10: **Schornsteine tragen keine Glut** (Schlund `dunkel`; Glut im Schlot
+  sah aus wie Lava, gilt auch für die Esse der Feuerrammenwerkstatt; Feuerlöcher, Feuerschalen
+  und Laternen leuchten weiter). **Keine Bäume auf dem Dach der Försterei** (die Bäumchen des
+  Platzhalters waren ein Debug-Merkmal). **Ausbildungshalle:** vorn links ein Steinpodest mit dem
+  heiligen Hammer (`hammerpodest()`, Wickel am Stiel in Stammesfarbe) statt des Schleifsteins; sie
+  soll nach Lehr- und Weihestätte aussehen, nicht nach Rüstungsschmiede. **Reinkarnationsstätte
+  ohne Bodenfleck:** kein Moos oder Gras am Modell, Zähne und Schale stehen direkt im Gelände,
+  damit sie auf Sand, Gras und Fels gleich gut passt.
+- Offen: Innenskelett für Bau/Zerstörung (die Dorfgebäude nutzen Gerüst und Bruchstücke wie bisher).
 
 ## Vertrag mit dem Spiel
 

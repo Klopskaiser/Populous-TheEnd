@@ -1,0 +1,200 @@
+"""Tempel (temple.glb): bildet Prediger aus. Footprint 6 x 6, Eingang -Y.
+
+Friedlicher Lehmrundbau auf einer flachen Steinplatte mit gebrochenen Ecken: weit
+ausladendes, glockig geschwungenes Strohdach auf einem Kranz von Holzpfosten, darauf eine
+achteckige Fachwerk-Laterne mit Lichtfenstern, kleinem zweitem Dach und bemaltem Knauf.
+Vorn woelbt sich das Dach als runder Vorbau mit Traufschwung ueber einen Lehmgiebel mit
+Rundbogen; davor eine Stufe. An den vier gebrochenen Ecken der Platte stehen schlanke
+Gebetspfosten mit Holzhuetchen (kein Feuer: der Tempel ist friedlich, Licht gibt es
+nur in den vier Laternenfenstern; keine Farbe an den Ecken, das ist das Bild des Feuertempels).
+
+Aus dem Gebaeudeskript (scripts/buildings/temple.gd, training_building.gd, building.gd):
+  - keine festen Punkte im Modell: Auszubildende stehen aussen an der Footprint-Kante,
+    fertige Prediger erscheinen an der Kante (edge_spawn_position), der Klickkoerper
+    ist der Footprint (6 x 2,5 x 6).
+  - Die Infoleiste sitzt bei 4,4 m: Dachspitze der Laterne 4,36 m, nur der Knauf ragt
+    darueber (bis 5,0 m).
+  - Der Platzhalter zeigt, was gewollt ist: Lehmkuppel, weites rundes Schilfdach,
+    farbiger Kegel als Abschluss, kleiner Vorbau mit Bogen.
+
+Kamera 55 Grad von oben: die Wand liegt fast ganz unter der Traufe. Die Sonnenschilde
+sitzen deshalb rundum an der Laterne (vier Seiten, das obere Dach steht nur wenig ueber)
+und gross am Giebel des Vorbaus. Der Rundbau steht 0,12 m hinter der Footprint-Mitte,
+damit vorn Platz fuer Vorbau und Stufe ist.
+"""
+from gebaeude_bauen import *
+
+
+def zeichen_sonne():
+    """Aufgehende Sonne: Halbscheibe auf einer Grundlinie, darueber fuenf kurze, breite
+    Keilstrahlen. Bewusst nicht rundum gleich, damit sie nicht wie das Speichenrad der
+    Werkstatt (stamm_rad) aussieht."""
+    dy = ZY + 0.24                                   # Hoehe ueber der Grundlinie
+    r = np.sqrt(ZX * ZX + dy * dy)
+    halb = (r < 0.34) & (dy > 0)
+    linie = (np.abs(ZX) < 0.58) & (dy <= 0) & (dy > -0.10)
+    strahl = np.zeros_like(halb)
+    for grad in (18, 54, 90, 126, 162):
+        a = math.radians(grad)
+        laengs = ZX * math.cos(a) + dy * math.sin(a)
+        quer = np.abs(ZX * math.sin(a) - dy * math.cos(a))
+        t = (laengs - 0.43) / 0.21                   # 0 am Fuss, 1 an der Spitze
+        strahl |= (t > 0) & (t < 1) & (quer < 0.10 * (1 - t))
+    return halb | linie | strahl
+
+
+zeichen_neu('stamm_sonne', zeichen_sonne)
+
+CY = 0.12                       # Mitte des Rundbaus (hinter der Footprint-Mitte)
+A12 = math.pi / 12              # Zwoelfeck: eine Kante zeigt nach vorn
+PODEST = 0.24
+PX, PY0, PY1, FASE = 2.90, -2.76, 2.94, 0.85      # Steinplatte mit gebrochenen Ecken
+# unteres Dach von der Laterne zur Traufe: oben steil, unten flach (Glocke)
+DACH_U = [(0.96, 2.98), (1.70, 2.30), (2.80, 1.78)]
+R_LAT = 1.05                    # Laterne (Achteck, Eckradius)
+Z_LAT0, Z_LATS, Z_LAT1 = 2.70, 2.88, 3.74          # Unterkante (im Dach), sichtbar ab, oben
+# steht nur 0,09 m ueber und endet nicht unter der Laternenoberkante: die Schilde bleiben frei
+DACH_O = [(0.10, 4.36), (1.15, 3.70)]
+YV = -2.72                      # Giebelwand des Vorbaus (0,135 m vor der Traufe des Hauptdachs)
+HV = 0.90                       # halbe Breite des Vorbaus
+ZV0 = 1.62                      # Wandhoehe des Vorbaus, Mitte der Dachtonne
+RV = 1.00                       # Radius des Vorbaudachs
+# Vorbaudach (x, z) vom First zur Traufe: Tonne, am Fuss ein Schwung nach aussen wie am Hauptdach
+PROFIL_V = [(RV * math.sin(math.radians(a)), ZV0 + RV * math.cos(math.radians(a)))
+            for a in (0, 25, 50, 75)] + [(RV + 0.16, ZV0 - 0.02)]
+YVF, YVB = YV - 0.08, CY - 1.90   # Vorbaudach von vorn (Ueberstand) bis unter das Hauptdach
+VORBAU_FLACH = 0.55             # hinten ist die Tonne auf diesen Anteil abgeflacht
+
+
+def dach_u_z(r):
+    for (ra, za), (rb, zb) in zip(DACH_U, DACH_U[1:]):
+        if ra <= r <= rb:
+            return za + (zb - za) * (r - ra) / (rb - ra)
+    return DACH_U[-1][1]
+
+
+def stufe(b, x0, x1, y0, y1, z0, z1):
+    """Stufe vor dem Podest: Stirn und Wangen aus Stein, Tritt aus Platten."""
+    wand(b, [(x0, y1), (x0, y0), (x1, y0), (x1, y1)], z0, z1, 'stein')
+    poly(b, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], 'platten', (0, 0, 1))
+
+
+def vorbau_z(x, y):
+    """Hoehe des Vorbaudachs ueber (x, y): Profil quer, nach hinten flacher."""
+    x = abs(x)
+    z = PROFIL_V[-1][1]
+    for (xa, za), (xb, zb) in zip(PROFIL_V, PROFIL_V[1:]):
+        if xa <= x <= xb:
+            z = za + (zb - za) * (x - xa) / (xb - xa)
+            break
+    z_fuss = PROFIL_V[-1][1]
+    f = (y - YVF) / (YVB - YVF)
+    return z + (z_fuss - z) * (1 - VORBAU_FLACH) * f
+
+
+def gebetspfosten(b, x, y):
+    """Holzpfosten mit Huetchen aus Holz (unbemalt), ein kleines Abbild des Tempeldachs (Flaechen
+    stehen schraeg wie die gebrochenen Ecken der Platte). Das Huetchen ist unten offen,
+    die Kamera sieht nie darunter. 12 Dreiecke."""
+    with trafo(b, Matrix.Translation((x, y, PODEST))):
+        dreh(b, [(0.12, 0.0), (0.10, 1.14)], 'balken', seg=4)
+        dreh(b, [(0.21, 1.10), (0.0, 1.36)], 'balken', seg=4)
+
+
+def tempel():
+    b = Bau()
+    mitte = Matrix.Translation((0, CY, 0))
+    rund = dict(seg=12, a0=A12, a1=A12 + 2 * math.pi)
+
+    # Steinplatte: Quadrat mit gebrochenen Ecken, fuellt den Footprint
+    platte = [(-PX + FASE, PY0), (PX - FASE, PY0), (PX, PY0 + FASE), (PX, PY1 - FASE),
+              (PX - FASE, PY1), (-PX + FASE, PY1), (-PX, PY1 - FASE), (-PX, PY0 + FASE)]
+    wand(b, platte + platte[:1], 0.0, PODEST, 'stein')
+    poly(b, [(x, y, PODEST) for x, y in platte], 'platten', (0, 0, 1))
+
+    with trafo(b, mitte):
+        # Rundbau aus Lehm, leicht nach innen geneigt (acht ganze Kacheln rundum, keine Naht)
+        dreh(b, [(2.00, PODEST), (1.88, 2.15)], 'lehm', r_ref=8 * kachel('lehm') / (2 * math.pi), **rund)
+        # Laterne: acht Fachwerkfelder (sichtbares Feld = eine Kachel), Flaechen in den Achsen
+        ap = R_LAT * math.cos(math.pi / 8)
+        v0 = (Z_LAT0 - Z_LATS) / (Z_LAT1 - Z_LATS)
+        zm = (Z_LATS + Z_LAT1) / 2
+        for k in range(8):
+            w0 = math.pi / 8 + 2 * math.pi * k / 8
+            w1 = w0 + 2 * math.pi / 8
+            wm = (w0 + w1) / 2
+            c, s = math.cos(wm), math.sin(wm)
+            pts = [(R_LAT * math.cos(w0), R_LAT * math.sin(w0), Z_LAT0),
+                   (R_LAT * math.cos(w1), R_LAT * math.sin(w1), Z_LAT0),
+                   (R_LAT * math.cos(w1), R_LAT * math.sin(w1), Z_LAT1),
+                   (R_LAT * math.cos(w0), R_LAT * math.sin(w0), Z_LAT1)]
+            poly(b, pts, 'fachwerk', (c, s, 0), uvs=[(0, v0), (1, v0), (1, 1), (0, 1)])
+            if k % 2 == 1:       # in den Achsen: Sonnenschild (vorn, hinten, beide Seiten)
+                scheibe(b, ((ap + 0.03) * c, (ap + 0.03) * s, Z_LATS + 0.32), 0.32, 'stamm_sonne',
+                        (c, s, 0), seg=10, uv_rund=True)
+            else:                # in den Schraegen: schmales Fenster mit Lichtschein
+                r, hx, hz = ap + 0.02, 0.11, 0.23
+                poly(b, [(r * c + s * hx, r * s - c * hx, zm - hz), (r * c - s * hx, r * s + c * hx, zm - hz),
+                         (r * c - s * hx, r * s + c * hx, zm + hz), (r * c + s * hx, r * s - c * hx, zm + hz)],
+                     'glut', (c, s, 0))
+        # Knauf in Stammesfarbe
+        dreh(b, [(0.10, 4.30), (0.21, 4.64), (0.0, 5.02)], 'stamm_pfosten', seg=6)
+
+    # Pfostenkranz unter der Traufe (vorn steht der Vorbau)
+    r_pf = 2.45
+    for grad in (0, 45, 90, 135, 180, 225, 315):
+        w = math.radians(grad)
+        d = ((w + A12) % (2 * A12)) - A12              # Winkel zur naechsten Kantenmitte
+        # 0,08 unter dem Dach ueber der Pfostenmitte: auch die aeussere Kante bleibt darunter
+        z_oben = dach_u_z(r_pf * math.cos(d) / math.cos(A12)) - 0.08
+        pfosten(b, r_pf * math.cos(w), CY + r_pf * math.sin(w), PODEST, z_oben, 0.16, 'balken')
+
+    # Daecher: unten weit ausladend, oben klein; beide mit der dunklen Kappe samt Bogenlinie
+    dach_rund(b, DACH_U, seg=12, mat='stroh', spitze='stamm_dach', spitze_m=0.5,
+              mitte=(0, CY), a0=A12)
+    dach_rund(b, DACH_O, seg=8, mat='stroh', spitze='stamm_dach', spitze_m=0.5,
+              mitte=(0, CY), a0=math.pi / 8)
+
+    # Vorbau: Lehmwangen (bis in die Rundwand), Lehmgiebel mit Rundbogen, Steinrahmen,
+    # dunkle Oeffnung. Der Giebel folgt dem Dachprofil 2 cm darunter: kein Spalt an den Schultern
+    wand(b, [(HV, YV), (HV, CY - 1.45)], PODEST, ZV0, 'lehm')
+    wand(b, [(-HV, CY - 1.45), (-HV, YV)], PODEST, ZV0, 'lehm')
+    xs = [x for x, _ in PROFIL_V if x < HV - 0.05]
+    xs = [-HV] + [-x for x in reversed(xs[1:])] + xs + [HV]
+    giebel = [(-HV, PODEST)] + [(x, vorbau_z(x, YV) - 0.02) for x in xs] + [(HV, PODEST)]
+    poly(b, [(x, YV, z) for x, z in giebel], 'lehm', (0, -1, 0))
+    rahmen = [(-0.63, PODEST)] + bogen(-0.63, 0.63, 1.26, 0.63, 5) + [(0.63, PODEST)]
+    tuer = [(-0.50, PODEST)] + bogen(-0.50, 0.50, 1.26, 0.50, 5) + [(0.50, PODEST)]
+    poly(b, [(x, YV - 0.015, z) for x, z in rahmen], 'stein', (0, -1, 0))
+    poly(b, [(x, YV - 0.03, z) for x, z in tuer], 'dunkel', (0, -1, 0))
+    scheibe(b, (0, YV - 0.04, 2.17), 0.29, 'stamm_sonne', (0, -1, 0), seg=10, uv_rund=True)
+
+    # Vorbaudach: das Stroh woelbt sich als Tonne ueber den Giebel und laeuft nach hinten
+    # flacher werdend ins grosse Dach (hinten taucht es knapp darunter)
+    lang = [0.0]
+    for (xa, za), (xb, zb) in zip(PROFIL_V, PROFIL_V[1:]):
+        lang.append(lang[-1] + math.hypot(xb - xa, zb - za))
+    t = kachel('stroh')
+    for sx in (-1, 1):
+        for i in range(len(PROFIL_V) - 1):
+            (xa, za), (xb, zb) = PROFIL_V[i], PROFIL_V[i + 1]
+            pts = [(sx * xa, YVF, za), (sx * xb, YVF, zb),
+                   (sx * xb, YVB, vorbau_z(xb, YVB)), (sx * xa, YVB, vorbau_z(xa, YVB))]
+            uvs = [(YVF / t, lang[i] / t), (YVF / t, lang[i + 1] / t),
+                   (YVB / t, lang[i + 1] / t), (YVB / t, lang[i] / t)]
+            if sx < 0:
+                pts, uvs = pts[::-1], uvs[::-1]
+            b.flaeche(pts, uvs, 'stroh')
+
+    # Eine Stufe bis an die Footprint-Grenze
+    stufe(b, -0.85, 0.85, -3.0, PY0, 0.0, PODEST / 2)
+
+    # Gebetspfosten auf den vier gebrochenen Ecken der Platte (ausserhalb der Traufe)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            gebetspfosten(b, sx * 2.30, CY + sy * 2.24)
+
+    return b.objekt('temple')
+
+
+auftrag_neu('tempel', 'buildings/temple.glb', tempel, footprint=(6, 6))

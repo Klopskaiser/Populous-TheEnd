@@ -362,10 +362,20 @@ func _fire_harvest(screen_rect: Rect2, drag_dist: float, queue_up: bool = false)
 		Vector2(screen_rect.position.x, screen_rect.end.y)]
 	var corners: PackedVector2Array = PackedVector2Array()
 	var hull: Rect2 = Rect2()
+	# The two near (bottom) corners as hit; the far (top) ones end where the ground
+	# seen from the camera ends (bugfix 2026-12-10, see _visible_far_corner).
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	var near_l: Vector3 = _screen_to_ground(screen[3])
+	var near_r: Vector3 = _screen_to_ground(screen[2])
+	if near_l == Vector3.INF or near_r == Vector3.INF or camera == null:
+		return   # a near corner ray points at/above the horizon: no order at all
+	var eye: Vector3 = camera.global_position
+	var ground_pts: Array[Vector3] = [
+		_visible_far_corner(screen[3], screen[0], near_l, eye),
+		_visible_far_corner(screen[2], screen[1], near_r, eye),
+		near_r, near_l]
 	for i in range(4):
-		var ground: Vector3 = _screen_to_ground(screen[i])
-		if ground == Vector3.INF:
-			return   # a corner ray points at/above the horizon: no order at all
+		var ground: Vector3 = ground_pts[i]
 		var p: Vector2 = Vector2(ground.x, ground.z)
 		corners.append(p)
 		hull = Rect2(p, Vector2.ZERO) if i == 0 else hull.expand(p)
@@ -401,6 +411,39 @@ func _fire_harvest(screen_rect: Rect2, drag_dist: float, queue_up: bool = false)
 		var wpm: WoodPileManager = _pile_manager()
 		if wpm != null:
 			tree_mark.flash_piles(wpm.area_piles(shape[0], shape[1], true))
+
+
+## Screen samples per rectangle side for the occlusion cut (_visible_far_corner).
+const HARVEST_EDGE_SAMPLES: int = 24
+
+
+## Far corner of the fell rectangle along one screen side, `near_px` (bottom) to
+## `far_px` (top): walks up the side and stops at the last ground point before the
+## first stretch of ground that lies hidden behind terrain, seen from `eye`.
+##
+## Bugfix 2026-12-10 (user report, Vier Rampen): a rectangle drawn on a plateau
+## that reached past its edge put the top corners far down the ramp — the corner
+## rays pass over the edge and only meet the ground down there. The quad then also
+## covered the slope right below the edge, which nobody could see, and grew past
+## HARVEST_AREA_MAX_SIDE, so the size clamp re-centred it onto that slope and
+## dropped the drawn quad: the braves felled unseen slope trees and skipped the
+## plateau trees inside the rectangle. A ray that points at/above the horizon also
+## ends the side there instead of cancelling the whole order.
+func _visible_far_corner(near_px: Vector2, far_px: Vector2, near_ground: Vector3,
+		eye: Vector3) -> Vector3:
+	var td: TerrainData = GameState.terrain_data
+	var prev: Vector3 = near_ground
+	for i in range(1, HARVEST_EDGE_SAMPLES + 1):
+		var cur: Vector3 = _screen_to_ground(
+			near_px.lerp(far_px, float(i) / float(HARVEST_EDGE_SAMPLES)))
+		if cur == Vector3.INF:
+			return prev
+		# Over the void (plane fallback) nothing can hide anything: keep going.
+		if td != null and td.has_ground(cur.x, cur.z) and td.has_ground(prev.x, prev.z) \
+				and TribeCommands.ground_hidden_between(td, eye, prev, cur):
+			return prev
+		prev = cur
+	return prev
 
 
 ## Ground point under a screen position. Terrain raycast first; a ray that leaves
@@ -1438,7 +1481,8 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 				var p = pile_ref.get_ref()
 				if p != null and p.amount > 0:
 					_tribe_commands.order_pickup([u] as Array[Unit], p)
-			_queue_route_action(pickup)
+			if not _queue_route_action(pickup, _is_brave, hit.position):
+				return false   # nobody can pick it up: a plain Shift waypoint
 			if _selection_has_brave():
 				_flash_piles([pile])   # queued: acknowledge the target right away
 		elif _tribe_commands.order_pickup(selected, pile) > 0:
@@ -1454,7 +1498,8 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 				var t = tree_ref.get_ref()
 				if t != null and not t.felled_flag:
 					_tribe_commands.order_chop([u] as Array[Unit], t)
-			_queue_route_action(chop)
+			if not _queue_route_action(chop, _can_fell, hit.position):
+				return false   # nobody can fell it: a plain Shift waypoint
 			if _selection_has_brave():
 				_flash_trees([tree])   # queued: acknowledge the target right away
 		elif _tribe_commands.order_chop(selected, tree) > 0:
@@ -1487,7 +1532,10 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 				var b = building_ref.get_ref()
 				if b != null and b.health > 0 and _building_is_actionable(b):
 					_apply_building_command([u] as Array[Unit], b)
-			_queue_route_action(act)
+			var doer: Callable = _can_garrison if building is Watchtower \
+				and building.is_usable() and not building.under_construction else _is_brave
+			if not _queue_route_action(act, doer, hit.position):
+				return false   # nobody can work it: a plain Shift waypoint
 		else:
 			_apply_building_command(selected, building)
 		return true
@@ -1559,7 +1607,44 @@ func _apply_building_command(units: Array[Unit], building: Building) -> void:
 ## unit is free. Until 2026-11-26 this was a single route-end follow-up per unit:
 ## a second Shift-click overwrote the first (only the LAST tree got felled), and
 ## a chopping brave dropped its work for the queued order.
-func _queue_route_action(per_unit: Callable) -> void:
+##
+## Bugfix 2026-12-10 (user report: a golem took 8 Shift waypoints, then no further
+## one was shown — she still walked them): only units that can DO the job (`doer`)
+## get it queued. Everyone else gets a plain Shift waypoint at `waypoint` instead.
+## Before, a Shift-click that happened to hit a tree queued "fell this tree" for the
+## golem too; from then on her order queue was non-empty, so every later Shift move
+## also went into the (invisible) queue instead of onto the drawn waypoint route.
+## Returns false when nobody in the selection can do it — the caller then treats
+## the click as a plain move.
+func _queue_route_action(per_unit: Callable, doer: Callable,
+		waypoint: Vector3) -> bool:
+	var doers: Array[Unit] = []
+	var movers: Array[Unit] = []
 	for u in selected.duplicate():
 		var unit: Unit = u
+		if not is_instance_valid(unit) or unit.state == Unit.State.DEAD:
+			continue
+		if doer.call(unit):
+			doers.append(unit)
+		else:
+			movers.append(unit)
+	if doers.is_empty():
+		return false
+	for unit in doers:
 		unit.queue_order(per_unit.bind(unit))
+	if not movers.is_empty() and _tribe_commands != null:
+		_tribe_commands.order_move(movers, waypoint, true)
+	return true
+
+
+func _is_brave(u: Unit) -> bool:
+	return u is Brave
+
+
+## Who works a tree: braves chop it, the Genesis golem fells it (TribeCommands.order_chop).
+func _can_fell(u: Unit) -> bool:
+	return u is Brave or u is GenesisGolem
+
+
+func _can_garrison(u: Unit) -> bool:
+	return u.can_garrison()

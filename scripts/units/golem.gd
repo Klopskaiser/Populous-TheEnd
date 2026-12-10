@@ -266,6 +266,9 @@ var _tick_pos: Vector3 = Vector3.INF
 var _tick_heading: Vector3 = Vector3.ZERO
 ## Trample cooldowns: victim instance id -> seconds until it can be hit again.
 var _trampled: Dictionary = {}
+## The same for her OWN side under her feet (overdrive friendly fire) — apart, so it never fills
+## the target cap the enemies are counted against.
+var _trampled_friends: Dictionary = {}
 ## Size the model is drawn at right now; eases toward size_factor() on a level-up.
 var _shown_size: float = 1.0
 
@@ -307,6 +310,8 @@ var _chase_timer: float = 0.0
 var _own_order: bool = false
 
 var _model: Node3D = null
+## Burst at 1 km (explode_overdrive): no body left to show, the death sound is the burst.
+var _exploded: bool = false
 var _arm: Node3D = null
 var _flag_mesh: MeshInstance3D = null
 var _anim: AnimationPlayer = null
@@ -586,10 +591,6 @@ func _is_ranged() -> bool:
 
 func renders_as_sprite() -> bool:
 	return false   # own 3D model
-
-
-func death_sfx_key() -> StringName:
-	return &"golem_death"
 
 
 func is_conversion_immune() -> bool:
@@ -895,8 +896,9 @@ static func max_targets_for(p_level: int, p_growth_steps: int) -> int:
 		+ (Balance.GOLEM_FULL_SIZE_TARGETS if full_size else 0)
 
 
+## Plus GOLEM_OVERDRIVE_TARGETS per overdrive step.
 func max_targets() -> int:
-	return max_targets_for(level, growth_steps)
+	return max_targets_for(level, growth_steps) + Balance.GOLEM_OVERDRIVE_TARGETS * overdrive_steps()
 
 
 # --- The attack table (Balance.GOLEM_STAND_ATTACKS, user spec 2026-11-19) ------------
@@ -928,7 +930,8 @@ func max_targets_of(kind: StringName) -> int:
 ## GOLEM_GROWTH_REGEN per growth step, and GOLEM_FULL_SIZE_REGEN on top for the full-grown golem.
 func regen_per_second() -> float:
 	var regen: float = Balance.GOLEM_BASE_REGEN + Balance.GOLEM_LEVEL_REGEN * float(level) \
-		+ Balance.GOLEM_GROWTH_REGEN * float(growth_steps)
+		+ Balance.GOLEM_GROWTH_REGEN * float(growth_steps) \
+		+ Balance.GOLEM_OVERDRIVE_REGEN * float(overdrive_steps())
 	return regen + Balance.GOLEM_FULL_SIZE_REGEN if is_full_size() else regen
 
 
@@ -938,7 +941,8 @@ func max_health_cap() -> int:
 	if level < Balance.GOLEM_MAX_LEVEL:
 		return Balance.GOLEM_MAX_HP_CAP
 	return Balance.GOLEM_MAX_HP_CAP + Balance.GOLEM_GIANT_MAX_HP + Balance.GOLEM_GROWTH_MAX_HP * growth_steps \
-		+ (Balance.GOLEM_FULL_SIZE_MAX_HP if is_full_size() else 0)
+		+ (Balance.GOLEM_FULL_SIZE_MAX_HP if is_full_size() else 0) \
+		+ Balance.GOLEM_OVERDRIVE_MAX_HP * overdrive_steps()
 
 
 ## Level a golem with `p_kills` kills has reached.
@@ -1021,8 +1025,74 @@ static func max_size_factor() -> float:
 
 
 func size_factor() -> float:
-	return minf(size_factor_for(level)
+	var f: float = minf(size_factor_for(level)
 		* pow(1.0 + Balance.GOLEM_GROWTH_SIZE, float(growth_steps)), max_size_factor())
+	var od: int = overdrive_steps()
+	if od > 0:
+		f = minf(max_size_factor() * pow(1.0 + Balance.GOLEM_OVERDRIVE_GROWTH, float(od)),
+			Balance.GOLEM_OVERDRIVE_MAX_HEIGHT / Balance.GOLEM_HEIGHT)
+	return f
+
+
+# --- Overdrive (optional, user spec 2026-12-10; Balance.GOLEM_OVERDRIVE_*) ---------------
+## Match-wide switch, set by Main from MatchConfig.golem_overdrive (tests switch it themselves).
+static var overdrive: bool = false
+
+
+## Overdrive steps `p_kills` kills are worth (0 with the switch off): from GOLEM_OVERDRIVE_START_KILLS
+## one per further GOLEM_OVERDRIVE_KILLS, until GOLEM_OVERDRIVE_MAX_HEIGHT.
+static func overdrive_steps_for_kills(p_kills: int) -> int:
+	if not overdrive or p_kills < Balance.GOLEM_OVERDRIVE_START_KILLS:
+		return 0
+	return mini((p_kills - Balance.GOLEM_OVERDRIVE_START_KILLS) / Balance.GOLEM_OVERDRIVE_KILLS,
+		max_overdrive_steps())
+
+
+## Kills needed for `steps` overdrive steps.
+static func kills_for_overdrive_steps(steps: int) -> int:
+	return Balance.GOLEM_OVERDRIVE_START_KILLS + steps * Balance.GOLEM_OVERDRIVE_KILLS
+
+
+## The overdrive step at which the body reaches GOLEM_OVERDRIVE_MAX_HEIGHT (33).
+static func max_overdrive_steps() -> int:
+	return int(ceil(log(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT / Balance.GOLEM_MAX_HEIGHT)
+		/ log(1.0 + Balance.GOLEM_OVERDRIVE_GROWTH) - 0.000001))
+
+
+## Does the overdrive apply to this golem at all? Only the normal one (demon and genesis: false).
+func overdrive_capable() -> bool:
+	return true
+
+
+## Overdrive steps this golem has taken (0 when it does not apply). 3000 kills lie far beyond the
+## 912 of full size, so a golem in the overdrive is always full-grown.
+func overdrive_steps() -> int:
+	if not overdrive or not overdrive_capable():
+		return 0
+	return overdrive_steps_for_kills(kills)
+
+
+## Has the overdrive brought her to 1 km (the world breaks)?
+func overdrive_complete() -> bool:
+	return overdrive_steps() >= max_overdrive_steps()
+
+
+## From GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT on her blows, feet and seat hit her own side too.
+func hits_friends() -> bool:
+	return overdrive_steps() > 0 and height_m() >= Balance.GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT - 0.0001
+
+
+## The height her timings are taken at: in the overdrive never beyond 80 m — she turns, sits
+## and switches as fast as at 80 m (user spec: slower she does not get).
+func tempo_height() -> float:
+	return minf(height_m(), Balance.GOLEM_MAX_HEIGHT) if overdrive_steps() > 0 else height_m()
+
+
+## Flat overdrive damage bonus for attacks of `category` (none for trampling: that grows with the height).
+func overdrive_damage_bonus(category: StringName) -> int:
+	if category == CATEGORY_TRAMPLE:
+		return 0
+	return Balance.GOLEM_OVERDRIVE_DAMAGE * overdrive_steps()
 
 
 ## Factor of the strike areas from the growth beyond level 7 (1 below that): the
@@ -1206,7 +1276,7 @@ func sit_mod() -> Dictionary:
 ## What the sit attacks of `category` gain on top of their damage at 30 m: only growth steps that begin at
 ## 30 m or more count. The normal golem: only the full-size bonus at 80 m (his last step; GOLEM_FULL_SIZE_DAMAGE).
 func sit_damage_growth(category: StringName) -> float:
-	return float(full_size_damage_bonus(category))
+	return float(full_size_damage_bonus(category) + overdrive_damage_bonus(category))
 
 
 ## The full-grown golem's (80 m) extra damage for attacks of `category` (user spec 2026-11-19), standing and seated.
@@ -1228,7 +1298,8 @@ func damage_value(row: Dictionary) -> float:
 	var category: StringName = row["category"]
 	if category == CATEGORY_TRAMPLE:
 		return float(row["damage"]) * float(trample_damage())
-	return float(row["damage"]) + float(level_damage_bonus(category) + full_size_damage_bonus(category))
+	return float(row["damage"]) + float(level_damage_bonus(category) + full_size_damage_bonus(category)
+		+ overdrive_damage_bonus(category))
 
 
 ## Damage of the standing attack `kind` right now (Balance.GOLEM_STAND_ATTACKS, damage_value).
@@ -1520,7 +1591,7 @@ func crab_ready() -> bool:
 ## Seconds sitting down / getting up from the sit takes: GOLEM_SIT_TIME at
 ## GOLEM_SIT_REF_HEIGHT, with the root of the height, no cap (user spec 2026-11-17).
 func sit_switch_time() -> float:
-	return Balance.GOLEM_SIT_TIME * sqrt(height_m() / Balance.GOLEM_SIT_REF_HEIGHT)
+	return Balance.GOLEM_SIT_TIME * sqrt(tempo_height() / Balance.GOLEM_SIT_REF_HEIGHT)
 
 
 ## How far behind her feet the middle of the seat lies at her size (metres).
@@ -1776,18 +1847,29 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 			if dh <= max_span:
 				spread = maxf(spread, absf(dh))
 	var bank: float = spread / maxf(slope, 0.05) + cs
-	var indices: PackedInt32Array = PackedInt32Array()
-	var targets: PackedFloat32Array = PackedFloat32Array()
-	var min_v: Vector2i = Vector2i(td.verts, td.verts)
-	var max_v: Vector2i = Vector2i(-1, -1)
-	for vz in range(maxi(int(floor((lo.y - bank) / cs)), 0), mini(int(ceil((hi.y + bank) / cs)), td.verts - 1) + 1):
-		for vx in range(maxi(int(floor((lo.x - bank) / cs)), 0), mini(int(ceil((hi.x + bank) / cs)), td.verts - 1) + 1):
+	var box: Rect2i = _vertex_box(maxi(int(floor((lo.x - bank) / cs)), 0),
+		maxi(int(floor((lo.y - bank) / cs)), 0), mini(int(ceil((hi.x + bank) / cs)), td.verts - 1),
+		mini(int(ceil((hi.y + bank) / cs)), td.verts - 1))
+	if box.size.x <= 0 or box.size.y <= 0:
+		return empty
+	# First pass: which vertices the levelling may pass (not a barrier) and what each one would become.
+	var passable: PackedByteArray = PackedByteArray()
+	passable.resize(box.size.x * box.size.y)
+	var want: PackedFloat32Array = PackedFloat32Array()
+	want.resize(box.size.x * box.size.y)
+	want.fill(INF)
+	var seed_local: int = -1
+	var seed_d2: float = INF
+	for vz in range(box.position.y, box.end.y):
+		for vx in range(box.position.x, box.end.x):
 			var idx: int = vz * td.verts + vx
 			var h: float = td.heights[idx]
 			if h <= floor_height or _next_to_water(td, vx, vz):
 				continue   # sea bed and shore stay
 			if h - level > max_span or _vertex_blocked(blocked, vx, vz):
 				continue   # a cliff high above her feet, or the guard zone of a building (2026-12-06)
+			var local: int = (vz - box.position.y) * box.size.x + (vx - box.position.x)
+			passable[local] = 1
 			var d: Vector3 = Vector3(float(vx) * cs - feet.x, 0.0, float(vz) * cs - feet.z)
 			var along: float = d.dot(fwd)
 			var outside: float
@@ -1797,17 +1879,51 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 				var dx: float = maxf(absf(d.dot(right)) - half_w, 0.0)
 				var dz: float = maxf(maxf(along - front, -back - along), 0.0)
 				outside = sqrt(dx * dx + dz * dz)
+			if outside <= 0.0 and d.x * d.x + d.z * d.z < seed_d2:
+				seed_d2 = d.x * d.x + d.z * d.z
+				seed_local = local
 			var dev: float = outside * slope
 			# Only lowered, never raised (user spec 2026-11-18): ground below her feet stays as it is.
 			var target: float = minf(h, level + dev)
 			target = maxf(target, minf(h, floor_height + 0.0))
 			target = maxf(target, h - max_step)
-			if absf(target - h) < 0.01:
-				continue
-			indices.append(idx)
-			targets.append(target)
-			min_v = Vector2i(mini(min_v.x, vx), mini(min_v.y, vz))
-			max_v = Vector2i(maxi(max_v.x, vx), maxi(max_v.y, vz))
+			if absf(target - h) >= 0.01:
+				want[local] = target
+	return _reachable_plan(td, box, passable, want, seed_local)
+
+
+## The vertex box from (x0, z0) to (x1, z1), both inclusive, as a Rect2i (size 0 when it is empty).
+static func _vertex_box(x0: int, z0: int, x1: int, z1: int) -> Rect2i:
+	return Rect2i(x0, z0, maxi(x1 - x0 + 1, 0), maxi(z1 - z0 + 1, 0))
+
+
+## The plan of a levelling from its first pass (user spec 2026-12-10): only the vertices CONNECTED to the
+## reference spot (`seed_local`, the passable vertex of the levelled region nearest to her) through passable
+## vertices - edge to edge, no diagonal - are changed. What a guard zone, a cliff or the shore cuts off stays
+## as it is, so no lowered patch appears behind a building with untouched ground in between. `passable` and
+## `want` (target height, INF = no change) are indexed box-locally, row by row. Plan format as flatten_plan.
+static func _reachable_plan(td: TerrainData, box: Rect2i, passable: PackedByteArray,
+		want: PackedFloat32Array, seed_local: int) -> Dictionary:
+	var empty: Dictionary = {"indices": PackedInt32Array(), "targets": PackedFloat32Array(),
+		"rect": Rect2i()}
+	if seed_local < 0:
+		return empty
+	var w: int = box.size.x
+	var h: int = box.size.y
+	var reached: PackedByteArray = _flood_from(passable, w, h, seed_local)
+	var indices: PackedInt32Array = PackedInt32Array()
+	var targets: PackedFloat32Array = PackedFloat32Array()
+	var min_v: Vector2i = Vector2i(td.verts, td.verts)
+	var max_v: Vector2i = Vector2i(-1, -1)
+	for local in range(w * h):
+		if reached[local] == 0 or want[local] == INF:
+			continue
+		var vx: int = box.position.x + local % w
+		var vz: int = box.position.y + local / w
+		indices.append(vz * td.verts + vx)
+		targets.append(want[local])
+		min_v = Vector2i(mini(min_v.x, vx), mini(min_v.y, vz))
+		max_v = Vector2i(maxi(max_v.x, vx), maxi(max_v.y, vz))
 	if indices.is_empty():
 		return empty
 	var cmin: Vector2i = Vector2i(clampi(min_v.x - 1, 0, td.size - 1),
@@ -1816,6 +1932,25 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 		clampi(max_v.y, 0, td.size - 1))
 	return {"indices": indices, "targets": targets,
 		"rect": Rect2i(cmin, cmax - cmin + Vector2i.ONE)}
+
+
+## Box-local flags of every passable vertex connected to `seed_local` edge to edge (4-neighbourhood).
+static func _flood_from(passable: PackedByteArray, w: int, h: int, seed_local: int) -> PackedByteArray:
+	var reached: PackedByteArray = PackedByteArray()
+	reached.resize(w * h)
+	reached[seed_local] = 1
+	var stack: PackedInt32Array = PackedInt32Array([seed_local])
+	while not stack.is_empty():
+		var cur: int = stack[stack.size() - 1]
+		stack.resize(stack.size() - 1)
+		var cx: int = cur % w
+		var cz: int = cur / w
+		for n in [cur - 1 if cx > 0 else -1, cur + 1 if cx < w - 1 else -1,
+				cur - w if cz > 0 else -1, cur + w if cz < h - 1 else -1]:
+			if n >= 0 and passable[n] == 1 and reached[n] == 0:
+				reached[n] = 1
+				stack.append(n)
+	return reached
 
 
 ## The guard zones the levelling of the golem (standing and seated) leaves alone: one around every
@@ -1894,19 +2029,22 @@ func _on_seated() -> void:
 			if u == self or u.state == State.DEAD or u.doomed or u is Golem:
 				continue
 			if u is CrewedVehicle:
-				if u is Airship or u.tribe_id == tribe_id:
+				if u is Airship or (u.tribe_id == tribe_id and not crushes_own_vehicle(u)):
 					continue
 			elif not u.is_targetable() or u.is_airborne():
 				continue
 			if on_seat(u.position):
 				_sit_victims.append(u)
-	# Enemy buildings under the seat (she may sit down on them, user spec 2026-11-23: from the stand as from the crab walk).
+	# Enemy buildings under the seat (she may sit down on them, user spec 2026-11-23: from the stand as from the crab walk);
+	# with the overdrive friendly fire her own as well.
 	_sit_buildings.clear()
 	if building_manager != null:
 		var c: Vector2 = Vector2(_seat_center.x, _seat_center.z)
 		var f: Vector2 = Vector2(_seat_fwd.x, _seat_fwd.z)
+		var friends: bool = hits_friends()
 		for b in building_manager.buildings:
-			if not is_instance_valid(b) or b.health <= 0 or b.tribe_id == tribe_id or not b.is_attackable():
+			if not is_instance_valid(b) or b.health <= 0 or (b.tribe_id == tribe_id and not friends) \
+					or not b.is_attackable():
 				continue
 			var box: Rect2 = Rect2(Vector2(b.cell) * TerrainData.CELL_SIZE,
 				Vector2(b.footprint) * TerrainData.CELL_SIZE)
@@ -1998,7 +2136,10 @@ func _sit_damage_tick() -> void:
 		if not on_seat(u.position):
 			continue
 		if u is CrewedVehicle:
-			_crush_vehicle(u)
+			if u.tribe_id == tribe_id:
+				(u as CrewedVehicle).take_crush_hit(position)   # overdrive friendly fire: no kill
+			else:
+				_crush_vehicle(u)
 			if is_instance_valid(u) and u.state != State.DEAD:
 				kept.append(u)
 			continue
@@ -2020,7 +2161,10 @@ func _sit_damage_tick() -> void:
 	for b in _sit_buildings:
 		if not is_instance_valid(b) or b.health <= 0:
 			continue
-		_strike_building(b, building_damage_for(damage))
+		if b.tribe_id == tribe_id:
+			b.take_damage(building_damage_for(damage))   # overdrive friendly fire: no kill
+		else:
+			_strike_building(b, building_damage_for(damage))
 		if is_instance_valid(b) and b.health > 0:
 			standing.append(b)
 	_sit_buildings = standing
@@ -2211,7 +2355,7 @@ func crab_limb_reach() -> float:
 ## Seconds crab_up / crab_down take: GOLEM_CRAB_SWITCH_TIME at GOLEM_SIT_REF_HEIGHT, with the root of
 ## the height like sitting down.
 func crab_switch_time() -> float:
-	return Balance.GOLEM_CRAB_SWITCH_TIME * sqrt(height_m() / Balance.GOLEM_SIT_REF_HEIGHT)
+	return Balance.GOLEM_CRAB_SWITCH_TIME * sqrt(tempo_height() / Balance.GOLEM_SIT_REF_HEIGHT)
 
 
 ## Ground one loop of crab_walk covers at 4 m (each model its own, measured on the export).
@@ -3072,8 +3216,9 @@ func _attack_or_switch(building = null) -> void:
 	if stance == STANCE_SIT:
 		return   # she gets up first (_tick_stance); nothing is struck from the sit
 	var ship: Airship = _airship_in_reach()
-	if ship != null:
-		# An airship overhead goes before the crowd at her feet — standing.
+	if ship != null and airship_beats_ground(ship):
+		# An airship overhead is worth more than the crowd at her feet (it counts as
+		# GOLEM_AIRSHIP_UNIT_COUNT units, user spec 2026-12-10) — standing.
 		if stance == STANCE_STAND:
 			_swat(ship)
 			return
@@ -3409,7 +3554,7 @@ func cooldown_for(kind: StringName) -> float:
 ## root of the size below and above (user spec 2026-11-19). Seated: sit_turn_rate().
 func turn_rate() -> float:
 	# (the crab walk turns as slowly as the sit — user spec 2026-11-18; it stays in STANCE_SIT)
-	return sit_turn_rate() if stance == STANCE_SIT else standing_turn_rate(height_m())
+	return sit_turn_rate() if stance == STANCE_SIT else standing_turn_rate(tempo_height())
 
 
 ## The standing turn rate of a golem `h` metres tall (rad/s).
@@ -3422,7 +3567,7 @@ static func standing_turn_rate(h: float) -> float:
 ## GOLEM_MAX_HEIGHT, times (80 m / height) to the power GOLEM_SIT_TURN_EXPONENT below and above (flatter
 ## than the root: at 30 m 20 % slower than with it); below GOLEM_SIT_MIN_HEIGHT as at it.
 func sit_turn_rate() -> float:
-	return Golem.sit_turn_rate_at(height_m())
+	return Golem.sit_turn_rate_at(tempo_height())
 
 
 static func sit_turn_rate_at(h: float) -> float:
@@ -3584,13 +3729,63 @@ func _credit_kill(_victim_hp: int = -1) -> void:
 		growth_steps = steps
 		_apply_speed()
 		_queue_stretch()
+	elif overdrive and overdrive_capable() \
+			and overdrive_steps_for_kills(kills) != overdrive_steps_for_kills(kills - 1):
+		_apply_speed()   # overdrive: the body grows on beyond 80 m
+		_queue_stretch()
+		if overdrive_complete():
+			_announce_overdrive_complete()
 	# The ceiling: +5 per kill up to 1000; the giant has the full 1000 at once,
-	# and every growth step beyond level 7 lifts it by GOLEM_GROWTH_MAX_HP.
+	# and every growth step beyond level 7 lifts it by GOLEM_GROWTH_MAX_HP; the
+	# overdrive adds GOLEM_OVERDRIVE_MAX_HP per step.
 	if level >= Balance.GOLEM_MAX_LEVEL:
 		max_health = max_health_cap()
 	else:
 		max_health = mini(max_health + Balance.GOLEM_MAX_HP_PER_KILL, max_health_cap())
 	health = mini(health + Balance.GOLEM_HP_PER_KILL, max_health)
+
+
+## She has reached 1 km in the overdrive: Main's WorldBreak lets the world break (Events bus;
+## absent in headless tests).
+func _announce_overdrive_complete() -> void:
+	var bus: Node = get_node_or_null("/root/Events") if is_inside_tree() else null
+	if bus != null:
+		bus.golem_overdrive_complete.emit(self)
+
+
+## Overdrive at 1 km, the end (user spec 2026-12-10, WorldBreak): she bursts like the fire
+## ram (VehicleWreck.BLAST) — pieces of her size, in her current pose, thrown in proportion
+## to her and slowed by GOLEM_OVERDRIVE_BURST_SLOWDOWN — and dies. Harms nobody: no blast
+## damage, nobody's kill (as _crumble). Headless (no mesh data) she just dies.
+func explode_overdrive() -> void:
+	if state == State.DEAD:
+		return
+	_exploded = true
+	if _model != null:
+		if path_service != null:
+			var k: float = maxf(_shown_size, 1.0)
+			var slow: float = Balance.GOLEM_OVERDRIVE_BURST_SLOWDOWN
+			var seed: int = int(position.x * 10.0) * 7919 + int(position.z * 10.0)
+			var shards: BuildingShards = VehicleWreck.shatter(_model, VehicleWreck.BLAST,
+				terrain_data, seed, Balance.GOLEM_OVERDRIVE_BURST_CELL, k / slow,
+				Balance.GOLEM_OVERDRIVE_BURST_PIECES, true)
+			if shards != null:
+				# Same arcs as the fire ram's, scaled up by k and stretched in time by slow.
+				shards.gravity = BuildingShards.GRAVITY * k / (slow * slow)
+				shards.rest_time = Balance.GOLEM_OVERDRIVE_BURST_REST
+				shards.sink_depth = BuildingShards.SINK_DEPTH * k
+				shards.max_time = BuildingShards.MAX_TIME * slow + Balance.GOLEM_OVERDRIVE_BURST_REST
+				shards.fall_off_disc = true
+				path_service.register_projectile(shards)
+		_model.visible = false
+	life_left = 0.0
+	health = 0
+	last_harm_tribe = -1
+	_die()
+
+
+func death_sfx_key() -> StringName:
+	return &"siege_death_burst" if _exploded else &"golem_death"
 
 
 ## Health limit of a victim for the kill reward: a unit's max_health, -1 for a
@@ -3646,6 +3841,8 @@ func flatten_radius() -> float:
 ## `blocked` (user spec 2026-12-06): vertices on these cells stay - the guard zones around buildings
 ## (level_guard_rect); they neither count for the level nor are lowered. `max_span` (same day): only
 ## ground at most this far above the level is touched - higher ground (a cliff) stays as it is.
+## Since 2026-12-10 the level, the spread and the lowered ground come only from ground connected to the
+## spot under him (_flatten_reached, _reachable_plan).
 static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: float,
 		min_spread: float, max_drop: float = INF, natural: Dictionary = {},
 		floor_height: float = -INF, blocked: Array[Rect2i] = [], max_span: float = INF) -> Dictionary:
@@ -3655,6 +3852,7 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 	var cx: float = at.x / cs
 	var cz: float = at.z / cs
 	var rv: float = radius / cs
+	# A first guess from every free vertex under him: it only sizes the box the level is looked for in.
 	var lo: float = INF
 	var hi: float = -INF
 	for vz in range(maxi(int(ceil(cz - rv)), 0), mini(int(floor(cz + rv)), td.verts - 1) + 1):
@@ -3663,55 +3861,121 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 			if d2 > rv * rv or _vertex_blocked(blocked, vx, vz):
 				continue
 			var idx0: int = vz * td.verts + vx
-			# The level comes from the natural ground.
 			lo = minf(lo, float(natural.get(idx0, td.heights[idx0])))
+			hi = maxf(hi, td.heights[idx0])
 	if lo == INF:
 		return empty
 	# Never below the waterline: at the shore the plate stops just above the sea.
 	lo = maxf(lo, floor_height)
-	# The spread from what is there NOW (so a finished plate is recognised as level) - only ground
-	# within max_span of the level counts, a cliff above it stays (2026-12-06).
-	for vz in range(maxi(int(ceil(cz - rv)), 0), mini(int(floor(cz + rv)), td.verts - 1) + 1):
-		for vx in range(maxi(int(ceil(cx - rv)), 0), mini(int(floor(cx + rv)), td.verts - 1) + 1):
-			var d2: float = (float(vx) - cx) * (float(vx) - cx) + (float(vz) - cz) * (float(vz) - cz)
-			if d2 > rv * rv or _vertex_blocked(blocked, vx, vz):
+	# The level (lowest NATURAL ground) and the spread (from what is there NOW, so a finished plate is
+	# recognised as level; only ground within max_span of the level, a cliff above it stays - 2026-12-06)
+	# count only ground CONNECTED to the spot under him (user spec 2026-12-10): a low spot behind a
+	# guard zone or a cliff does not pull the level down. The barriers depend on the level, so it is
+	# settled in a few rounds; the box holds every bank the final level can need.
+	var lbank: float = minf(max_span, maxf(hi - lo, 0.0)) / maxf(slope, 0.05) + cs
+	var lreach: float = rv + lbank / cs
+	var lbox: Rect2i = _vertex_box(maxi(int(ceil(cx - lreach)), 0), maxi(int(ceil(cz - lreach)), 0),
+		mini(int(floor(cx + lreach)), td.verts - 1), mini(int(floor(cz + lreach)), td.verts - 1))
+	var reached: PackedByteArray = PackedByteArray()
+	for _round in range(4):
+		reached = _flatten_reached(td, lbox, cx, cz, radius, lo, blocked, max_span)
+		if reached.is_empty():
+			return empty
+		var lo2: float = INF
+		for local in range(reached.size()):
+			if reached[local] == 0 or not _box_vertex_within(lbox, local, cx, cz, rv):
 				continue
-			var h: float = td.heights[vz * td.verts + vx]
-			if h - lo <= max_span:
-				hi = maxf(hi, h)
+			var idx1: int = _box_vertex_index(td, lbox, local)
+			lo2 = minf(lo2, float(natural.get(idx1, td.heights[idx1])))
+		lo2 = maxf(lo2, floor_height)
+		if absf(lo2 - lo) < 0.001:
+			break
+		lo = lo2
+	hi = -INF
+	for local in range(reached.size()):
+		if reached[local] == 0 or not _box_vertex_within(lbox, local, cx, cz, rv):
+			continue
+		var h: float = td.heights[_box_vertex_index(td, lbox, local)]
+		if h - lo <= max_span:
+			hi = maxf(hi, h)
 	if hi == -INF or hi - lo <= min_spread:
 		return empty
 	# The bank reaches as far as the highest ground under him needs to come down.
 	var bank: float = (hi - lo) / maxf(slope, 0.05) + cs
 	var reach_v: float = rv + bank / cs
-	var indices: PackedInt32Array = PackedInt32Array()
-	var targets: PackedFloat32Array = PackedFloat32Array()
-	var min_v: Vector2i = Vector2i(td.verts, td.verts)
-	var max_v: Vector2i = Vector2i(-1, -1)
-	for vz in range(maxi(int(ceil(cz - reach_v)), 0), mini(int(floor(cz + reach_v)), td.verts - 1) + 1):
-		for vx in range(maxi(int(ceil(cx - reach_v)), 0), mini(int(floor(cx + reach_v)), td.verts - 1) + 1):
+	var box: Rect2i = _vertex_box(maxi(int(ceil(cx - reach_v)), 0), maxi(int(ceil(cz - reach_v)), 0),
+		mini(int(floor(cx + reach_v)), td.verts - 1), mini(int(floor(cz + reach_v)), td.verts - 1))
+	if box.size.x <= 0 or box.size.y <= 0:
+		return empty
+	# First pass: the barriers and the targets; then only what is connected to the spot under him
+	# (user spec 2026-12-10, _reachable_plan).
+	var passable: PackedByteArray = PackedByteArray()
+	passable.resize(box.size.x * box.size.y)
+	var want: PackedFloat32Array = PackedFloat32Array()
+	want.resize(box.size.x * box.size.y)
+	want.fill(INF)
+	var seed_local: int = -1
+	var seed_d: float = INF
+	for vz in range(box.position.y, box.end.y):
+		for vx in range(box.position.x, box.end.x):
 			var d: float = sqrt((float(vx) - cx) * (float(vx) - cx)
 				+ (float(vz) - cz) * (float(vz) - cz)) * cs
 			var limit: float = lo + maxf(d - radius, 0.0) * slope
 			var idx: int = vz * td.verts + vx
-			if td.heights[idx] <= limit + 0.01 or td.heights[idx] <= floor_height:
-				continue   # already at or below the plate / the bank, or sea bed
+			if td.heights[idx] <= floor_height:
+				continue   # sea bed
 			if td.heights[idx] - lo > max_span or _vertex_blocked(blocked, vx, vz):
 				continue   # a cliff high above the level, or the guard zone of a building (2026-12-06)
 			if floor_height > -INF and _next_to_water(td, vx, vz):
 				continue   # the shore itself stays: lowering it moves the sea inland
-			indices.append(idx)
-			targets.append(maxf(limit, td.heights[idx] - max_drop))
-			min_v = Vector2i(mini(min_v.x, vx), mini(min_v.y, vz))
-			max_v = Vector2i(maxi(max_v.x, vx), maxi(max_v.y, vz))
-	if indices.is_empty():
-		return empty
-	var cmin: Vector2i = Vector2i(clampi(min_v.x - 1, 0, td.size - 1),
-		clampi(min_v.y - 1, 0, td.size - 1))
-	var cmax: Vector2i = Vector2i(clampi(max_v.x, 0, td.size - 1),
-		clampi(max_v.y, 0, td.size - 1))
-	return {"indices": indices, "targets": targets,
-		"rect": Rect2i(cmin, cmax - cmin + Vector2i.ONE)}
+			var local: int = (vz - box.position.y) * box.size.x + (vx - box.position.x)
+			passable[local] = 1
+			if d <= radius and d < seed_d:
+				seed_d = d
+				seed_local = local
+			if td.heights[idx] <= limit + 0.01:
+				continue   # already at or below the plate / the bank
+			want[local] = maxf(limit, td.heights[idx] - max_drop)
+	return _reachable_plan(td, box, passable, want, seed_local)
+
+
+## Which vertices of `box` count for the level of the standing levelling at level `lo`: those connected to
+## the vertex nearest to (cx, cz) within `radius` (box-local flags, empty when there is none). Barriers are the
+## guard zones and cliffs more than max_span above the level. Sea bed and shore are NOT barriers here (unlike
+## for the lowering itself): water next to his ground still sets the level to the waterline, as before.
+static func _flatten_reached(td: TerrainData, box: Rect2i, cx: float, cz: float, radius: float,
+		lo: float, blocked: Array[Rect2i], max_span: float) -> PackedByteArray:
+	var cs: float = TerrainData.CELL_SIZE
+	var passable: PackedByteArray = PackedByteArray()
+	passable.resize(box.size.x * box.size.y)
+	var seed_local: int = -1
+	var seed_d: float = INF
+	for vz in range(box.position.y, box.end.y):
+		for vx in range(box.position.x, box.end.x):
+			var h: float = td.heights[vz * td.verts + vx]
+			if h - lo > max_span or _vertex_blocked(blocked, vx, vz):
+				continue
+			var local: int = (vz - box.position.y) * box.size.x + (vx - box.position.x)
+			passable[local] = 1
+			var d: float = sqrt((float(vx) - cx) * (float(vx) - cx) + (float(vz) - cz) * (float(vz) - cz)) * cs
+			if d <= radius and d < seed_d:
+				seed_d = d
+				seed_local = local
+	if seed_local < 0:
+		return PackedByteArray()
+	return _flood_from(passable, box.size.x, box.size.y, seed_local)
+
+
+## The terrain vertex index of a box-local vertex.
+static func _box_vertex_index(td: TerrainData, box: Rect2i, local: int) -> int:
+	return (box.position.y + local / box.size.x) * td.verts + box.position.x + local % box.size.x
+
+
+## Whether a box-local vertex lies within `rv` vertices of (cx, cz).
+static func _box_vertex_within(box: Rect2i, local: int, cx: float, cz: float, rv: float) -> bool:
+	var dx: float = float(box.position.x + local % box.size.x) - cx
+	var dz: float = float(box.position.y + local / box.size.x) - cz
+	return dx * dx + dz * dz <= rv * rv
 
 
 ## Whether a vertex touches the sea (one of its eight neighbours at or below the
@@ -3802,6 +4066,11 @@ func _tick_trample(delta: float) -> void:
 			_trampled[id] -= delta
 			if _trampled[id] <= 0.0:
 				_trampled.erase(id)
+	if not _trampled_friends.is_empty():
+		for id in _trampled_friends.keys():
+			_trampled_friends[id] -= delta
+			if _trampled_friends[id] <= 0.0:
+				_trampled_friends.erase(id)
 	var crab: bool = crab_walking()
 	# Turning on the seat she treads under her feet and hands as in the crab walk (user spec 2026-11-20).
 	var sit_turn: bool = not crab and sit_turn_tramples()
@@ -3820,7 +4089,7 @@ func _tick_trample(delta: float) -> void:
 	# vehicles 2 s, buildings 4 s), and while that list is full nothing new is
 	# trampled. Units first (nearest first), then vehicles, then buildings.
 	var room: int = max_targets() - _trampled.size()
-	if room <= 0:
+	if room <= 0 and not hits_friends():
 		return
 	var damage: int = trample_damage()
 	# Where she treads: her body circle — in the crab walk only her four limbs (user spec
@@ -3841,6 +4110,8 @@ func _tick_trample(delta: float) -> void:
 			under.append(u)
 	under.sort_custom(func(a: Unit, b: Unit) -> bool:
 		return _trample_gap(circles, a.position) < _trample_gap(circles, b.position))
+	if hits_friends():
+		_trample_friends(under, circles, damage)
 	for u in under:
 		if room <= 0:
 			return
@@ -3904,6 +4175,41 @@ func _tick_trample(delta: float) -> void:
 		room -= 1
 		_no_combat_timer = 0.0
 		_strike_building(b, building_damage_for(damage))
+
+
+## Overdrive friendly fire under her feet: her own units (no golems), ground vehicles and buildings
+## where she treads take the trampling like enemies — each on its own interval, outside the target
+## cap, never as a kill, without passing herself on as the attacker.
+func _trample_friends(under: Array[Unit], circles: PackedVector3Array, damage: int) -> void:
+	for u in under:
+		if u == self or u.tribe_id != tribe_id or u.state == State.DEAD or u.is_golem():
+			continue
+		var id: int = u.get_instance_id()
+		if _trampled_friends.has(id):
+			continue
+		if u is CrewedVehicle:
+			if crushes_own_vehicle(u):
+				_trampled_friends[id] = Balance.GOLEM_TRAMPLE_VEHICLE_INTERVAL
+				(u as CrewedVehicle).take_crush_hit(position)
+			continue
+		if not u.is_targetable() or u.is_airborne():
+			continue
+		_trampled_friends[id] = Balance.GOLEM_TRAMPLE_INTERVAL
+		u.take_damage(damage)
+	if building_manager == null or not tramples_structures():
+		return
+	for bi in building_manager.building_indices_touching(position, trample_radius() * 2.0):
+		var b = building_manager.buildings[bi]
+		if not is_instance_valid(b) or b.health <= 0 or b.tribe_id != tribe_id or not b.is_attackable():
+			continue
+		var bid: int = b.get_instance_id()
+		if _trampled_friends.has(bid):
+			continue
+		for c in circles:
+			if b.footprint_distance_to(Vector2(c.x, c.z)) <= c.y:
+				_trampled_friends[bid] = Balance.GOLEM_TRAMPLE_BUILDING_INTERVAL
+				b.take_damage(building_damage_for(damage))
+				break
 
 
 ## Does she tread while she turns on the seat (user spec 2026-11-20)? Seated (not in the crab stand), turning.
@@ -4548,6 +4854,60 @@ func _airship_in_reach() -> Airship:
 	return best
 
 
+## Is `ship` worth more than the ground right now? No priority (user spec 2026-12-10): it counts as
+## Balance.GOLEM_AIRSHIP_UNIT_COUNT units against the most her ground attacks would strike from where
+## she stands (ground_target_count); a tie goes to the ground. The ship the player ordered always wins.
+func airship_beats_ground(ship: Airship) -> bool:
+	if ship == null:
+		return false
+	if ship == _ordered_ship:
+		return true
+	return float(Balance.GOLEM_AIRSHIP_UNIT_COUNT) > best_ground_count()
+
+
+## The most targets one of her ground attacks would strike right now (ground_target_count), over every
+## attack she has standing or crouched, both kick legs. Leaves kick_side as it was.
+func best_ground_count() -> float:
+	var kinds: Array[StringName] = [ATTACK_SLAM, ATTACK_DRUM]
+	if can_stomp():
+		kinds.append(ATTACK_STOMP)
+	var best: float = 0.0
+	for kind in kinds:
+		best = maxf(best, ground_target_count(kind))
+	var side: float = kick_side
+	for leg in [1.0, -1.0]:
+		kick_side = leg
+		best = maxf(best, ground_target_count(ATTACK_KICK))
+	kick_side = side
+	return best
+
+
+## How many targets the attack `kind` would strike as the airship comparison counts them: every unit
+## its foe_weight (her attention: one fighting her counts double, the shaman always wins), a building
+## GOLEM_BUILDING_VALUE_SHARE, a vehicle 1 — after the target cap, like the landing.
+func ground_target_count(kind: StringName) -> float:
+	var struck: Dictionary = _struck_targets(kind)
+	var n: float = 0.0
+	for u in struck.units:
+		n += foe_weight(u)
+	n += Balance.GOLEM_BUILDING_VALUE_SHARE * float((struck.buildings as Array).size())
+	return n + float((struck.vehicles as Array).size())
+
+
+## Enemies on the ground in her aggro radius, as the airship comparison counts them (foe_weight each):
+## so many keep her from walking after a ship (_tick_air_chase).
+func ground_foes_in_aggro() -> float:
+	if path_service == null:
+		return 0.0
+	var n: float = 0.0
+	for u in path_service.get_units_in_radius(position, aggro_radius()):
+		if u == self or u.tribe_id == tribe_id or u.state == State.DEAD or u.is_airborne() \
+				or not u.is_targetable():
+			continue
+		n += foe_weight(u)
+	return n
+
+
 ## Where the golem has to walk to get under `ship`: the spot below it when he
 ## can reach that on foot, else the nearest walkable spot that still lies within
 ## striking distance of the ship. Vector3.INF = out of his reach (open water, the
@@ -4605,6 +4965,14 @@ func _tick_air_chase(delta: float) -> void:
 		_chase_ship = null
 	var chasing: bool = _chase_ship != null and state == State.MOVE
 	if state != State.IDLE and not chasing:
+		return
+	if float(Balance.GOLEM_AIRSHIP_UNIT_COUNT) <= ground_foes_in_aggro():
+		# More foes around her than the ship is worth (user spec 2026-12-10): she lets it be.
+		_chase_ship = null
+		if chasing:
+			_clear_path()
+			_pending_target = Vector3.INF
+			_set_state(State.IDLE)
 		return
 	var ship: Airship = _chase_target()
 	_chase_ship = ship
@@ -4865,13 +5233,14 @@ func _swat(ship: Airship) -> bool:
 	return true
 
 
-## An attack is due in melee (unit or building): with an airship in reach she turns to IT, not to her
-## ground target — it goes first (_attack_or_switch), and the swat waits until she faces it (_swat).
+## An attack is due in melee (unit or building): with an airship in reach that is worth more than the
+## ground (airship_beats_ground) she turns to IT, not to her ground target — it goes first
+## (_attack_or_switch), and the swat waits until she faces it (_swat).
 func _aim_at_airship() -> void:
 	if stance == STANCE_SIT:
 		return
 	var ship: Airship = _airship_in_reach()
-	if ship != null:
+	if ship != null and airship_beats_ground(ship):
 		_face_point(ship.position)
 
 
@@ -4887,8 +5256,12 @@ func _tick_air_strike(delta: float) -> void:
 	if state == State.ATTACK and _in_melee:
 		return
 	var ship: Airship = _airship_in_reach()
-	if ship != null:
-		_swat(ship)
+	if ship == null:
+		return
+	if not airship_beats_ground(ship):
+		_air_cooldown = AIR_CHASE_INTERVAL   # more on the ground: look again a little later
+		return
+	_swat(ship)
 
 
 ## Heading frame of the golem: [forward, right], flat in XZ.
@@ -4899,7 +5272,8 @@ func _heading_frame() -> Array[Vector3]:
 
 ## Every enemy unit the attack `kind` would strike right now: living, targetable,
 ## on the ground, no devices (they have no HP) — sitting converts included.
-func _victims(kind: StringName) -> Array[Unit]:
+## `friends` (overdrive friendly fire): her OWN units in the area instead of the enemies — no golems.
+func _victims(kind: StringName, friends: bool = false) -> Array[Unit]:
 	var out: Array[Unit] = []
 	if path_service == null:
 		return out
@@ -4930,7 +5304,9 @@ func _victims(kind: StringName) -> Array[Unit]:
 		var r: float = SLAM_RADIUS * scale
 		lim2 = r * r
 	for u in path_service.get_units_in_radius(position, _hit_zone_reach(kind) + _max_target_radius()):
-		if u == self or u.state == State.DEAD or u.tribe_id == tribe_id:
+		if u == self or u.state == State.DEAD or (u.tribe_id == tribe_id) != friends:
+			continue
+		if friends and u.is_golem():
 			continue
 		var inside: bool
 		if u.target_radius() > 0.0:
@@ -5086,8 +5462,8 @@ func _ordered_victims(kind: StringName) -> Array[Unit]:
 	return units
 
 
-## Enemy buildings the attack `kind` would strike right now.
-func _buildings_in_area(kind: StringName) -> Array:
+## Enemy buildings the attack `kind` would strike right now (`friends`: her own instead).
+func _buildings_in_area(kind: StringName, friends: bool = false) -> Array:
 	var out: Array = []
 	if building_manager == null:
 		return out
@@ -5101,7 +5477,7 @@ func _buildings_in_area(kind: StringName) -> Array:
 		var b = all[bi]
 		if not is_instance_valid(b) or b.health <= 0:
 			continue
-		if b.tribe_id == tribe_id or not b.is_attackable():
+		if (b.tribe_id == tribe_id) != friends or not b.is_attackable():
 			continue
 		if _building_in_area(b, kind, forward):
 			out.append(b)
@@ -5122,8 +5498,16 @@ func crushes_vehicle(v) -> bool:
 	return v.tribe_id != tribe_id
 
 
-## Ground vehicles the attack `kind` would wreck right now (see crushes_vehicle).
-func _vehicles_in_area(kind: StringName) -> Array:
+## Overdrive friendly fire: does she wreck this OWN ground vehicle (from GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT)?
+func crushes_own_vehicle(v) -> bool:
+	if not (v is CrewedVehicle) or v is Airship or not is_instance_valid(v) or v.state == State.DEAD:
+		return false
+	return v.tribe_id == tribe_id and tramples_structures() and hits_friends()
+
+
+## Ground vehicles the attack `kind` would wreck right now (see crushes_vehicle; `friends`: her own,
+## crushes_own_vehicle).
+func _vehicles_in_area(kind: StringName, friends: bool = false) -> Array:
 	var out: Array = []
 	if not is_giant() or path_service == null:
 		return out
@@ -5133,7 +5517,8 @@ func _vehicles_in_area(kind: StringName) -> Array:
 	for u in path_service.get_units_in_radius(position, _hit_zone_reach(kind)):
 		if u == self or not (u is CrewedVehicle):
 			continue
-		if crushes_vehicle(u) and _in_hit_zone(kind, u.position, frame[0], frame[1]):
+		var crushed: bool = crushes_own_vehicle(u) if friends else crushes_vehicle(u)
+		if crushed and _in_hit_zone(kind, u.position, frame[0], frame[1]):
 			out.append(u)
 	return out
 
@@ -5546,6 +5931,8 @@ func _land_attack(kind: StringName, hit: int = 0) -> Dictionary:
 			continue
 		struck_buildings[b] = true
 		_strike_building(b, to_building)
+	if hits_friends():
+		_strike_friends(kind, damage, last_hit)
 	tally(kind, 1 if last_hit else 0, (struck.units as Array).size(), killed, dealt)
 	if not last_hit:
 		return struck_buildings
@@ -5553,6 +5940,24 @@ func _land_attack(kind: StringName, hit: int = 0) -> Dictionary:
 	for v in struck.vehicles:
 		_crush_vehicle(v)
 	return struck_buildings
+
+
+## Overdrive friendly fire (from GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT): her own units, buildings and
+## (with `vehicles_too`, the attack's last hit) ground vehicles in the area of `kind` take the blow as
+## well — outside the target cap, without knock-back, and never as a kill. No attacker is passed on,
+## so nobody turns against her.
+func _strike_friends(kind: StringName, damage: int, vehicles_too: bool) -> void:
+	for u in _victims(kind, true):
+		if is_instance_valid(u) and u.state != State.DEAD:
+			u.take_damage(damage)
+	var to_building: int = building_damage_for(damage)
+	for b in _buildings_in_area(kind, true):
+		if is_instance_valid(b) and b.health > 0:
+			b.take_damage(to_building)
+	if vehicles_too:
+		for v in _vehicles_in_area(kind, true):
+			if is_instance_valid(v) and v.state != State.DEAD:
+				(v as CrewedVehicle).take_crush_hit(position)
 
 
 ## `amount` hit points off a building (since 2026-11-18 its stages fall by hit points, as under

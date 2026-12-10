@@ -29,6 +29,9 @@ var map_id: String = MapGenerator.DEFAULT_MAP
 ## are random; Main resolves them (AIPersonality.resolve_ids).
 const PERSONALITY_RANDOM: StringName = &"random"
 var ai_personalities: Array[StringName] = []
+## Golem overdrive (optional, user spec 2026-12-10): taken from the options switch when the
+## menu starts a match and saved with it, so a loaded match keeps its rules.
+var golem_overdrive: bool = false
 
 
 static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MAP,
@@ -112,6 +115,7 @@ func to_dict() -> Dictionary:
 		"variant": String(variant),
 		"map_id": map_id,
 		"ai_personalities": ai_personalities.map(func(p: StringName) -> String: return String(p)),
+		"golem_overdrive": golem_overdrive,
 	}
 
 
@@ -125,6 +129,7 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	config.ai_personalities.clear()
 	for p in data.get("ai_personalities", []):
 		config.ai_personalities.append(StringName(String(p)))
+	config.golem_overdrive = bool(data.get("golem_overdrive", false))
 	return config
 
 
