@@ -568,6 +568,17 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   `RitualChamber._update_glow`, Nutzervorgabe 2026-12-07: man soll sehen, wann sie benutzbar ist). Gebäude ohne Skelettdatei behalten Gerüst und alte
   Schadensdarstellung; Holzstation und Ritualkammer bekommen kein Balkenskelett (Ritualkammer:
   später weniger vollständiger Steinkreis). Prüfbilder: `tests/diag_building_decay.gd`.
+  Seit 2026-12-10 (Nutzerauftrag: Zerstörungsmodelle für die übrigen Gebäude) haben **alle
+  Dorfgebäude** ein Innenskelett: Hütte in allen fünf Stufen (eigenes Skelett je Stufe, 32–59
+  Balken), Kaserne (Mannschaftshütte, Wehrturm, Palisadenpfosten mit Riegel, Tor; 111),
+  Feuertempel (Achteck-Pfostenkranz, Ring- und Zeltdachrippen, Torhaus; 108), Tempel (Pfostenkranz,
+  Glockenrippen, Laterne, Vorbau; 107), Försterei (35), Katapultwerkstatt (Halle, Torhaus,
+  Zwerchgiebel; 104), Luftschiffwerft (Schuppen, Helling-Unterbau, Streben zur Gondel, Kranmast;
+  90) und Ausbildungshalle (62). Kleinkram (Fässer, Beete, Zäune, Stapel, Werkbänke) hat keine
+  Balken und zerfällt mit der Hülle. Die **Reinkarnationsstätte** ist wie die Ritualkammer ein
+  Steinkreis: ihre vier Zähne fallen einzeln (Zerstörung 0/1/2/3 von 4 weg, Bau 1–4 mit 0/1/2/3
+  Zähnen; vorn links zuerst, der höchste hinten links zuletzt), die Schale bleibt ganz. Ohne
+  Skelett bleibt nur die Holzstation (Nutzervorgabe).
 - **Stammeszeichen an Gebäudemodellen** (Nutzervorgabe 2026-12-06): Feuerrammenwerkstatt,
   Wachturm und Ritualkammer sind eigene Modelle aus `tools/gebaeude` (≤ rund 400 Dreiecke,
   64-px-Texturen, im Stil der alten Gebäude). Jedes trägt sein Zeichen (Flamme, Auge, Spirale) als
@@ -606,8 +617,8 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   bei der Rammenwerkstatt: je Gebäude ein eigenes Stammeszeichen als Rundschild (Haus, Axt,
   Feuerschale, Sonne, Baum, Rad, Ballon, Mond, Hammer), aus jeder Kamerarichtung mindestens eins
   sichtbar, dazu die dunkle Firstkappe mit schmaler Bogenlinie (`stamm_dach`) an allen Dächern und
-  vereinzelt bemalte Knäufe (`stamm_pfosten`). Kein `Flag`, keine Ersatzflagge. Innenskelette für
-  Bau und Zerstörung haben die neuen Gebäude noch nicht (Gerüst und Bruchstücke wie bisher).
+  vereinzelt bemalte Knäufe (`stamm_pfosten`). Kein `Flag`, keine Ersatzflagge. Seit 2026-12-10
+  haben sie Innenskelette für Bau und Zerstörung (oben, „Innenskelett“).
   Prüfbilder: `tests/diag_village_models.gd`. Nachträge 2026-12-10 (Nutzer): Schornsteine ohne
   Glut (dunkler Schlund, auch an der Esse der Feuerrammenwerkstatt), keine Bäume auf dem Dach
   der Försterei, an der Ausbildungshalle ein Podest mit dem heiligen Hammer statt des

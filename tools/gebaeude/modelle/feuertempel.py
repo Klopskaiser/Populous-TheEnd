@@ -86,6 +86,78 @@ def feuerpfeiler(b, x, y):
         dreh(b, [(0.17, 1.42), (0.0, 1.78)], 'glut', seg=4)
 
 
+def _profil_z(profil, r):
+    """Hoehe eines Dachprofils [(r, z), ...] (Eckradius) bei r, aussen weitergefuehrt."""
+    pts = sorted(profil)
+    for (ra, za), (rb, zb) in zip(pts, pts[1:]):
+        if r <= rb or (rb, zb) == pts[-1]:
+            return za + (zb - za) * (r - ra) / (rb - ra)
+
+
+RINGDACH = [(1.72, 2.90), (2.62, 2.25), (3.30, 1.90)]
+ZELTDACH = [(0.40, 4.36), (2.06, 3.50)]
+
+
+def skelett(YG, GW, GH, neig):
+    """Innenskelett: Achteck-Pfostenkranz knapp in der Steinwand (Schwelle, Riegel, Rahm;
+    vorn offen, dort steht das Torhaus), Sparren des Ringdachs auf den Graten bis unter die
+    Trommel, vier Innenpfosten, Trommelpfosten mit Kopfring, Rippen des Zeltdachs zur Spitze
+    unter der Feuerschale. Torhaus: zwei Pfosten, Sturz, Giebelsparren und First bis zu
+    einem Wechsel unter der Trommel. Feuerpfeiler, Mauern und Pflaster ohne Balken.
+    Kein Fussring rundum: so fallen in Stufe 3 auch einige Sparrenspitzen (Stuempfe)."""
+    sk = Skelett()
+    E, AB = 0.15, 0.20                       # Abstand innen zur Wand, unter dem Dach
+    rw = (AP - E) / math.cos(A0)             # Eckradius des Pfostenkranzes
+    rt = (R_TROMMEL * math.cos(A0) - 0.20) / math.cos(A0)   # weiter innen: Ringdachkante
+    Z_S, Z_M, Z_R = 0.08, 1.0, 1.85          # Wand endet bei 2,0
+    Z_FUSS, Z_KOPF = 2.70, 3.45              # Trommel 2,74 .. 3,58
+    winkel = [A0 + k * math.pi / 4 for k in range(8)]
+    p = lambda r, w, z: (r * math.cos(w), CY + r * math.sin(w), z)
+    dach = lambda r: _profil_z(RINGDACH, r) - AB
+
+    # Ecken des Kranzes; die beiden vorderen sitzen etwas zur Seite, neben den Torhauswaenden
+    ecken = [p(rw, w, 0.0)[:2] for w in winkel]
+    for k, k_nach in ((5, 4), (6, 7)):
+        (xa, ya), (xb, yb) = ecken[k], ecken[k_nach]
+        l = math.hypot(xb - xa, yb - ya)
+        ecken[k] = (xa + (xb - xa) * 0.15 / l, ya + (yb - ya) * 0.15 / l)
+    reihe = [6, 7, 0, 1, 2, 3, 4, 5]          # rundum, vorn (5 -> 6) offen
+    for x, y in ecken:
+        sk.kette([(x, y, 0.0), (x, y, Z_M), (x, y, Z_R)])
+    for z in (Z_S, Z_M, Z_R):
+        sk.kette([(ecken[k][0], ecken[k][1], z) for k in reihe])
+
+    # Ringdach: Sparren auf den Graten in drei Stuecken vom Rahm bis unter die Trommel
+    for k, w in enumerate(winkel):
+        x, y = ecken[k]
+        sk.kette([(x, y, Z_R), p(2.55, w, dach(2.55)), p(2.10, w, dach(2.10)), p(rt, w, Z_FUSS)])
+    # Innenpfosten unter der Trommel (an den vier seitlichen Ecken)
+    for k in (0, 3, 4, 7):
+        sk.balken_neu(p(rt, winkel[k], 0.0), p(rt, winkel[k], Z_FUSS))
+    # Trommel und Zeltdach
+    for w in winkel:
+        sk.balken_neu(p(rt, w, Z_FUSS), p(rt, w, Z_KOPF))
+        sk.kette([p(rt, w, Z_KOPF), p(1.0, w, _profil_z(ZELTDACH, 1.0) - AB), (0.0, CY, 4.02)])
+    sk.kette([p(rt, w, Z_KOPF) for w in winkel + winkel[:1]])
+
+    # Torhaus: Giebelgeruest, der First laeuft zum Wechsel unter der Trommel
+    tx, ty, zt = GW - E, YG + E, GH - E
+    dz = lambda x: GH + (GW - abs(x)) * neig + 0.06 - AB
+    for sx in (-1, 1):
+        sk.kette([(sx * tx, ty, 0.0), (sx * tx, ty, Z_M), (sx * tx, ty, zt)])
+        sk.kette([(sx * tx, ty, zt), (sx * 0.45, ty, dz(0.45)), (0.0, ty, dz(0.0))])
+    sk.balken_neu((-tx, ty, zt), (tx, ty, zt))
+    # Wechsel zwischen den vorderen Gratsparren, hinter dem Ende des Torhausdachs und
+    # unter der Unterkante der Trommel (2,74)
+    yw = CY - R_TROMMEL * math.cos(A0) + 0.15
+    a, c = p(2.10, winkel[6], dach(2.10)), p(rt, winkel[6], Z_FUSS)
+    f = (yw - a[1]) / (c[1] - a[1])
+    xw, zw = a[0] + (c[0] - a[0]) * f, a[2] + (c[2] - a[2]) * f
+    sk.balken_neu((-xw, yw, zw), (xw, yw, zw))
+    sk.balken_neu((0.0, ty, dz(0.0)), (0.0, yw, zw))
+    SKELETTE['firewarrior_camp'] = sk
+
+
 def feuertempel():
     b = Bau()
     mitte = Matrix.Translation((0, CY, 0))
@@ -100,10 +172,10 @@ def feuertempel():
     # sonst bleibt ein Schlitz, durch den die Kamera ins hohle Innere sieht.
     # Das oberste Stueck des Ringdachs ist stamm_dach: die dunkle Kappe steckt fast ganz in
     # der Trommel, die Bogenlinie laeuft knapp davor einmal um den Bau (Farbe von allen Seiten).
-    dach_rund(b, [(1.72, 2.90), (2.62, 2.25), (3.30, 1.90)], seg=8, spitze_m=0.4,
+    dach_rund(b, RINGDACH, seg=8, spitze_m=0.4,
               mitte=(0, CY), a0=A0)
     wand(b, achteck(R_TROMMEL), 2.74, 3.58, 'feuertempel_fachwerk', v_fit=True)
-    dach_rund(b, [(0.40, 4.36), (2.06, 3.50)], seg=8, spitze_m=0.5, mitte=(0, CY), a0=A0)
+    dach_rund(b, ZELTDACH, seg=8, spitze_m=0.5, mitte=(0, CY), a0=A0)
 
     # --- Grosse Feuerschale auf der Dachspitze --------------------------------------
     # Dieselbe Schale wie auf den Pfeilern, das Dach zeigt so das Stammeszeichen. Achteckig
@@ -164,6 +236,7 @@ def feuertempel():
     poly(b, [(-1.0, YG, 0.015), (1.0, YG, 0.015), (1.7, -3.95, 0.015), (-1.7, -3.95, 0.015)],
          'platten', (0, 0, 1))
 
+    skelett(YG, GW, GH, neig)
     ob = b.objekt('firewarrior_camp')
     # Die Grate der Achteckdaecher sollen kantig bleiben (Knick zwischen zwei Dachflaechen
     # rund 23 Grad, unter der Grenze des Kerns von 40 Grad)

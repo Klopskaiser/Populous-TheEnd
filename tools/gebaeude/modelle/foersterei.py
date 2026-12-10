@@ -268,6 +268,44 @@ def foersterei():
             poly(b, [(-hx, sy * hy, 0.0), (hx, sy * hy, 0.0), (hx, sy * hy, hz), (-hx, sy * hy, hz)],
                  'hirnholz', (0, sy, 0), [(0, 0), (3, 0), (3, 2), (0, 2)])
 
+    # Innenskelett (nur die Huette; Beet, Fass, Zaun und Pfaehle zerfallen mit der Huelle):
+    # Schwelle auf dem Sockel, vier Eckpfosten, Rahm unter dem Dach, ein Tuerpfosten, zwei
+    # Bundpfosten in der Mitte der Seitenwaende, drei Sparrenpaare (Giebel und Mitte), die dem
+    # Dachknick folgen, First und an den Giebeln je ein Koenigspfosten.
+    sk = Skelett()
+    E = 0.13                          # Balkenachse so weit innerhalb der Wand
+    xi, yv, yh = XW - E, YV + E, YH - E
+    ym = (yv + yh) / 2
+
+    def dach_innen(x):                # Dachprofil, um 0,15 m nach innen versetzt
+        z = 9.0
+        for (xa, za), (xb, zb) in zip(DACH, DACH[1:]):
+            dx, dz = xb - xa, zb - za
+            n = math.hypot(dx, dz)
+            ox, oz = xa + 0.15 * dz / n, za - 0.15 * dx / n
+            z = min(z, oz + dz / dx * (x - ox))
+        return z
+
+    Z_S = SOCKEL + 0.08               # Schwelle liegt auf dem Feldsteinsockel
+    Z_R = dach_innen(xi) - 0.02       # Rahm, so hoch wie das steile Dach ueber der Wand zulaesst
+    x_knick = 0.28                    # Sparren knicken mit dem Dach
+    z_first = dach_innen(0.0)
+    ecken = [(-xi, yv), (xi, yv), (xi, yh), (-xi, yh)]
+    for x, y in ecken:
+        sk.kette([(x, y, 0.0), (x, y, Z_S), (x, y, Z_R)])
+    for z in (Z_S, Z_R):
+        sk.kette([(x, y, z) for x, y in ecken + ecken[:1]])
+    sk.balken_neu((-0.20, yv, Z_S), (-0.20, yv, Z_R))     # Tuerpfosten links der Tuer
+    for sx in (-1, 1):
+        sk.balken_neu((sx * xi, ym, Z_S), (sx * xi, ym, Z_R))   # Bundpfosten unter dem mittleren Paar
+    for y in (yv, ym, yh):
+        for sx in (-1, 1):
+            sk.kette([(sx * xi, y, Z_R), (sx * x_knick, y, dach_innen(x_knick)), (0.0, y, z_first)])
+    sk.kette([(0.0, y, z_first) for y in (yv, ym, yh)])     # First
+    for y in (yv, yh):
+        sk.balken_neu((0.0, y, Z_R), (0.0, y, z_first))     # Koenigspfosten im Giebel
+    SKELETTE['forester'] = sk
+
     return b.objekt('forester')
 
 

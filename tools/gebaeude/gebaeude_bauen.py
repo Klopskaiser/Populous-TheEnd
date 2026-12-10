@@ -1138,10 +1138,55 @@ def skelett_schreiben(name, sk):
     with open(pfad, 'w', encoding='utf-8') as f:
         f.write('{"staerke": %s,\n "balken": [\n  %s\n ]\n}\n' % (sk.d, ',\n  '.join(zeilen)))
     log('  geschrieben', pfad)
+    return weg
+
+
+def skelett_pruefen(name, sk, objs, weg):
+    """Prueft, ob die Balken innen liegen (seit 2026-12-10, fuer die Module). Je Balken
+    fuenf Punkte; von jedem gehen acht waagrechte Strahlen und einer nach oben. Treffen
+    weniger als sechs die Huelle, liegt der Punkt draussen (oder in einer offenen Halle).
+    'Zu nah' = die Balkenkante steckt in der Huelle (Abstand Achse-Flaeche < halbe Staerke):
+    dort schaut der Balken in Stufe 1 und 2 aus der Wand. Nur Warnungen, kein Abbruch."""
+    from mathutils.bvhtree import BVHTree
+    pts, polys = [], []
+    for o in objs:
+        mw, n0 = o.matrix_world, len(pts)
+        pts += [mw @ v.co for v in o.data.vertices]
+        polys += [[n0 + i for i in p.vertices] for p in o.data.polygons]
+    baum = BVHTree.FromPolygons(pts, polys)
+    richtungen = [Vector((math.cos(2 * math.pi * k / 8), math.sin(2 * math.pi * k / 8), 0.0))
+                  for k in range(8)] + [Vector((0, 0, 1))]
+    draussen, nah = [], []
+    for i, (a, c) in enumerate(sk.balken):
+        n_aus, n_nah = 0, 0
+        for t in (0.1, 0.3, 0.5, 0.7, 0.9):
+            p = a.lerp(c, t)
+            if p.z < 0.05:
+                continue
+            treffer = sum(1 for r in richtungen if baum.ray_cast(p, r, 40.0)[0] is not None)
+            if treffer < 6:
+                n_aus += 1
+            gefunden = baum.find_nearest(p)
+            if gefunden[0] is not None and gefunden[3] < sk.d / 2 - 0.01:
+                n_nah += 1
+        if n_aus >= 2:
+            draussen.append(i)
+        if n_nah:
+            nah.append(i)
+    fmt = lambda i: '#%d (%.2f %.2f %.2f)-(%.2f %.2f %.2f)%s' % (
+        (i,) + tuple(sk.balken[i][0]) + tuple(sk.balken[i][1]) + (' oben' if i in weg else '',))
+    log('  Skelettpruefung: %d Balken draussen, %d zu nah an der Huelle' % (len(draussen), len(nah)))
+    for titel, liste in (('draussen', draussen), ('zu nah', nah)):
+        for i in liste[:12]:
+            log('    %s: %s' % (titel, fmt(i)))
+        if len(liste) > 12:
+            log('    %s: ... und %d weitere' % (titel, len(liste) - 12))
 
 
 # Steinkreis der Ritualkammer: Reihenfolge, in der die Steine zerbrechen (vorn zuerst, der
 # hohe Stein hinten links bleibt am laengsten), und wie viele je Stufe fehlen.
+# STEINKREISE[modell] = Liste (Reihenfolge, dann gelten die Zahlen der Ritualkammer) oder
+# {'folge': [...], 'weg_je_stufe': [4 Zahlen], 'weg_beim_bau': [4 Zahlen]} (seit 2026-12-10).
 STEINKREISE = {}
 STEIN_FOLGE = ['stein_325', 'stein_215', 'stein_165', 'stein_15', 'stein_115', 'stele', 'stein_65']
 STEINE_WEG_JE_STUFE = [0, 2, 4, 6]     # Zerstoerungsstufe 0..3
@@ -1149,6 +1194,13 @@ STEINE_WEG_BEIM_BAU = [6, 4, 2, 1]     # Baustufe 1..4
 
 
 def steinkreis_schreiben(name, folge, objs):
+    je_stufe, beim_bau = STEINE_WEG_JE_STUFE, STEINE_WEG_BEIM_BAU
+    if isinstance(folge, dict):
+        je_stufe = folge.get('weg_je_stufe', je_stufe)
+        beim_bau = folge.get('weg_beim_bau', beim_bau)
+        folge = folge['folge']
+    if len(je_stufe) != 4 or len(beim_bau) != 4 or max(je_stufe + beim_bau) > len(folge):
+        raise RuntimeError('Steinkreis %s: je Stufe/beim Bau brauchen je 4 Zahlen <= %d' % (name, len(folge)))
     namen = {o.name for o in objs}
     fehlt = [n for n in folge if n not in namen]
     if fehlt:
@@ -1157,10 +1209,10 @@ def steinkreis_schreiben(name, folge, objs):
     pfad = os.path.join(MODELLE, 'buildings', name + '_skelett.json')
     with open(pfad, 'w', encoding='utf-8') as f:
         f.write('{"huelle_zerfaellt": false,\n "weg_je_stufe": %s,\n "weg_beim_bau": %s,\n'
-                ' "steine": [\n  %s\n ]\n}\n' % (json.dumps(STEINE_WEG_JE_STUFE),
-                                               json.dumps(STEINE_WEG_BEIM_BAU), ',\n  '.join(zeilen)))
+                ' "steine": [\n  %s\n ]\n}\n' % (json.dumps(je_stufe),
+                                               json.dumps(beim_bau), ',\n  '.join(zeilen)))
     log('  Steinkreis %d Steine, je Stufe fehlen %s, beim Bau %s' % (
-        len(folge), STEINE_WEG_JE_STUFE, STEINE_WEG_BEIM_BAU))
+        len(folge), je_stufe, beim_bau))
     log('  geschrieben', pfad)
 
 
@@ -1745,28 +1797,72 @@ def vorschau(name, objs):
         if ton != ton_jetzt:
             stammesfarbe_zeigen(ton)
             ton_jetzt = ton
-        cam = bpy.data.cameras.new('cam')
-        co = bpy.data.objects.new('cam', cam)
-        sc.collection.objects.link(co)
-        sc.camera = co
-        cam.type = 'ORTHO'
-        cam.ortho_scale = r * 2.25
-        sc.render.resolution_x = sc.render.resolution_y = (
-            max(64, int(cam.ortho_scale * ZOOM_PX_JE_M)) if zoom else 720)
-        a, e = math.radians(az), math.radians(el)
-        d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
-        co.location = mitte + d * r * 5
-        co.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
-        cam.clip_end = 500
-        sc.render.filepath = os.path.join(VORSCHAU, '%s_%s.png' % (name, tag))
-        bpy.ops.render.render(write_still=True)
-        bpy.data.objects.remove(co)
-        if zoom:
-            bild = bpy.data.images.load(sc.render.filepath, check_existing=False)
-            bild.scale(bild.size[0] * 4, bild.size[1] * 4)
-            bild.save()
-            bpy.data.images.remove(bild)
+        _aufnahme(name, tag, az, el, zoom, mitte, r)
+    VORSCHAU_RAHMEN[name] = (mitte, r)
     bpy.data.objects.remove(pfahl)
+
+
+VORSCHAU_RAHMEN = {}
+
+
+def _aufnahme(name, tag, az, el, zoom, mitte, r):
+    sc = bpy.context.scene
+    cam = bpy.data.cameras.new('cam')
+    co = bpy.data.objects.new('cam', cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    cam.type = 'ORTHO'
+    cam.ortho_scale = r * 2.25
+    sc.render.resolution_x = sc.render.resolution_y = (
+        max(64, int(cam.ortho_scale * ZOOM_PX_JE_M)) if zoom else 720)
+    a, e = math.radians(az), math.radians(el)
+    d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    co.location = mitte + d * r * 5
+    co.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
+    cam.clip_end = 500
+    sc.render.filepath = os.path.join(VORSCHAU, '%s_%s.png' % (name, tag))
+    bpy.ops.render.render(write_still=True)
+    bpy.data.objects.remove(co)
+    if zoom:
+        bild = bpy.data.images.load(sc.render.filepath, check_existing=False)
+        bild.scale(bild.size[0] * 4, bild.size[1] * 4)
+        bild.save()
+        bpy.data.images.remove(bild)
+
+
+def _balken_objekt(name, balken, d, mat):
+    b = Bau()
+    for a, c in balken:
+        v = c - a
+        if v.length < 1e-6:
+            continue
+        m = Matrix.Translation((a + c) / 2) @ v.to_track_quat('Z', 'Y').to_matrix().to_4x4()
+        with trafo(b, m):
+            quader(b, (0, 0, 0), (d, d, v.length), mat)
+    return b.objekt(name, schweissen=False)
+
+
+def skelett_vorschau(name, objs, sk, weg):
+    """Bilder des Innenskeletts (seit 2026-12-10): skelett_vorn / skelett_hinten mit der
+    durchscheinender Huelle (Roentgenansicht), Balken der Stufe 3 (fallen weg) in Glut-Orange;
+    skelett_stufe3 = was in Stufe 3 stehen bleibt, ohne Huelle; skelett_oben = Draufsicht."""
+    mitte, r = VORSCHAU_RAHMEN[name]
+    fest = _balken_objekt('sk_fest', [bk for i, bk in enumerate(sk.balken) if i not in weg], sk.d, 'balken')
+    oben = _balken_objekt('sk_oben', [bk for i, bk in enumerate(sk.balken) if i in weg], sk.d, 'glut')
+    sh = bpy.context.scene.display.shading
+    sh.show_xray, sh.xray_alpha = True, 0.35
+    _aufnahme(name, 'skelett_vorn', 25, 35, False, mitte, r)
+    _aufnahme(name, 'skelett_hinten', 205, 30, False, mitte, r)
+    _aufnahme(name, 'skelett_oben', 0, 89, False, mitte, r)
+    sh.show_xray = False
+    for o in objs:
+        o.hide_render = True
+    oben.hide_render = True
+    _aufnahme(name, 'skelett_stufe3', 25, 35, False, mitte, r)
+    for o in objs:
+        o.hide_render = False
+    bpy.data.objects.remove(fest)
+    bpy.data.objects.remove(oben)
 
 
 AUFTRAEGE = {
@@ -1881,12 +1977,16 @@ def main():
             objs = [objs]
         ausgeben(datei, objs)
         modell = os.path.splitext(os.path.basename(datei))[0]
+        weg = None
         if modell in SKELETTE:
-            skelett_schreiben(modell, SKELETTE[modell])
+            weg = skelett_schreiben(modell, SKELETTE[modell])
+            skelett_pruefen(modell, SKELETTE[modell], objs, weg)
         if modell in STEINKREISE:
             steinkreis_schreiben(modell, STEINKREISE[modell], objs)
         if VORSCHAU:
             vorschau(n, objs)
+            if weg is not None:
+                skelett_vorschau(n, objs, SKELETTE[modell], weg)
     log('fertig')
 
 

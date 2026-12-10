@@ -205,6 +205,44 @@ def holzstoss(b, x, y0, y1):
             poly(b, [(px, y, pz) for px, pz in e], 'hirnholz', (0, s, 0), list(uvs))
 
 
+# --- Innenskelett (Bau- und Zerstoerungsstufen) ---------------------------------------
+# Nur das Haus bekommt Balken; Zaun, Toepfe, Faesser, Holzstoss und Vordach zerfallen mit
+# der Huelle. Balkenachse ~0,15 m innerhalb der Wand, Sparren SP_UNTER unter der Dachhaut.
+
+SP_UNTER = 0.22                                 # Sparrenachse senkrecht unter dem Dach
+
+
+def profil_z(profil, r):
+    """Hoehe eines Dachprofils [(r, z), ...] (von der Spitze nach aussen) bei r."""
+    r = abs(r)
+    for (ra, za), (rb, zb) in zip(profil, profil[1:]):
+        if ra <= r <= rb:
+            return za + (zb - za) * (r - ra) / (rb - ra)
+    return profil[-1][1]
+
+
+def kegel_skelett(sk, seg, a0, r, z_rahm, profil, r_mitte, fx=1.0):
+    """Runde Huette: Pfosten an jeder Wandecke, Rahmkranz obenauf, Sparren in zwei
+    Stuecken unter den Graten des Kegels zur Spitze."""
+    ecken = [(a0 + 2 * math.pi * j / seg) for j in range(seg)]
+    p = lambda w, rr, z: (rr * math.cos(w) * fx, rr * math.sin(w), z)
+    z_mitte = profil_z(profil, r_mitte) - SP_UNTER
+    spitze = (0.0, 0.0, profil_z(profil, 0.0) - SP_UNTER)
+    for w in ecken:
+        sk.balken_neu(p(w, r, 0.0), p(w, r, z_rahm))
+        sk.kette([p(w, r, z_rahm), p(w, r_mitte, z_mitte), spitze])
+    sk.kette([p(w, r, z_rahm) for w in ecken + ecken[:1]])
+
+
+def geschoss(sk, ecken, z0, z1, schwelle=True):
+    """Fachwerkgeschoss im Grundriss ecken [(x, y), ...]: Eckpfosten von z0 bis z1, Rahm
+    obenauf und (ab dem Obergeschoss) eine Schwelle unten."""
+    for x, y in ecken:
+        sk.balken_neu((x, y, z0), (x, y, z1))
+    for z in ((z0, z1) if schwelle else (z1,)):
+        sk.kette([(x, y, z) for x, y in ecken + ecken[:1]])
+
+
 # =============================================================================
 # Stufe 0: Huette  (runde Lehmhuette, Strohkegel)
 # =============================================================================
@@ -227,6 +265,11 @@ def huette0():
         dachschild(b, DACH[1], DACH[2], 0.50, w, 0.26, SEG)
     topf(b, 1.30, -1.32)
     topf(b, 1.55, -1.02, 0.75)
+    # Innenskelett: acht Eckpfosten, Rahmkranz unter der Traufe, acht Sparren zur Spitze
+    sk = Skelett()
+    r = RW - 0.15 / math.cos(math.pi / SEG)
+    kegel_skelett(sk, SEG, A0, r, 1.76, DACH, 0.50)
+    SKELETTE['hut'] = sk
     return b.objekt('hut')
 
 
@@ -259,6 +302,11 @@ def huette1():
         dachschild(b, DACH[1], DACH[2], 0.50, w, 0.28, SEG, FX)
     topf(b, -1.32, -1.36)
     holzstoss(b, 1.20, -1.62, -1.02)
+    # Innenskelett: zehn Eckpfosten im Oval, Rahmkranz, zehn Sparren zur Spitze unter der Haube
+    sk = Skelett()
+    r = RW - 0.15 / math.cos(math.pi / SEG)
+    kegel_skelett(sk, SEG, A0, r, 1.64, DACH, 0.60, FX)   # Rahm unter dem Vordachende
+    SKELETTE['hut1'] = sk
     return b.objekt('hut1')
 
 
@@ -311,6 +359,22 @@ def huette2():
         schild(b, (sx * (HW + 0.03), -0.35, 0.86), 0.26, (sx, 0, 0))
     holzstoss(b, 1.47, 0.25, 1.22)
     fass(b, -1.56, -1.22)
+    # Innenskelett: vier Bindungen mit Pfostenpaar, Bundbalken und Sparrenpaar (je zwei
+    # Stuecke), Rahm an den Langseiten, First, Firstsaeule in beiden Giebeln
+    sk = Skelett()
+    xi, yi, zr = HW - 0.15, YH - 0.15, 1.70
+    zf = dz(0.0) - SP_UNTER
+    bindung = [-yi, -yi / 3, yi / 3, yi]
+    for y in bindung:
+        for sx in (-1, 1):
+            sk.balken_neu((sx * xi, y, 0.0), (sx * xi, y, zr))
+            sk.kette([(sx * xi, y, zr), (sx * 0.6, y, dz(0.6) - SP_UNTER), (0.0, y, zf)])
+        sk.balken_neu((-xi, y, zr), (xi, y, zr))
+    for sx in (-1, 1):
+        sk.kette([(sx * xi, y, zr) for y in bindung])
+        sk.balken_neu((0.0, sx * yi, zr), (0.0, sx * yi, zf))
+    sk.kette([(0.0, y, zf) for y in bindung])
+    SKELETTE['hut2'] = sk
     return b.objekt('hut2')
 
 
@@ -376,6 +440,33 @@ def huette3():
     _fenster_reihe(b, WO, 1, 'y', (-GF, GF), 2.12)
     fass(b, 1.15, -1.69)
     topf(b, -1.14, -1.70, 0.9)
+    # Innenskelett: Steingeschoss mit Eckpfosten und Rahm, darauf das Fachwerkgeschoss
+    # (Schwelle, Pfosten, Rahm), Sparren an beiden Giebeln und hinten in der Mitte, First
+    # quer mit Firstsaeulen, vorn der Zwerchgiebel mit Saeule, Sparren und eigenem First
+    sk = Skelett()
+    xu, xo = WG - 0.15, WO - 0.16
+    zu, zs, zr = ZG - 0.07, ZG + 0.06, ZE
+    zf, zz = ZR - SP_UNTER, ZA - SP_UNTER
+    sp = lambda x, s: [(x, s * q, (haupt(0, q) - SP_UNTER) if q < xo else zr)
+                       for q in (xo, 0.55 * xo, 0.25 * xo, 0.0)]   # drei Stuecke, unten lang (Stuempfe)
+    geschoss(sk, rechteck(xu, xu)[:4], 0.0, zu, schwelle=False)
+    geschoss(sk, rechteck(xo, xo)[:4], zs, zr)
+    for q in (-WO / 3, WO / 3):              # Bundpfosten zwischen den Gefachen
+        for s in (-1, 1):
+            sk.balken_neu((q, s * xo, zs), (q, s * xo, zr))
+            sk.balken_neu((s * xo, q, zs), (s * xo, q, zr))
+    for x in (-xo, xo):
+        for s in (-1, 1):
+            sk.kette(sp(x, s))
+        sk.balken_neu((x, 0.0, zr), (x, 0.0, zf))
+    sk.kette(sp(0.0, 1))
+    sk.balken_neu((0.0, -xo, zr), (0.0, xo, zr))
+    sk.balken_neu((0.0, -xo, zr), (0.0, -xo, zz))
+    sk.kette([(0.0, -xo, zz), (0.0, P[1], zz), (0.0, 0.0, zf)])
+    for s in (-1, 1):
+        sk.balken_neu((s * 0.9, -xo, zr), (0.0, -xo, zz))
+    sk.kette([(-xo, 0.0, zf), (0.0, 0.0, zf), (xo, 0.0, zf)])
+    SKELETTE['hut3'] = sk
     return b.objekt('hut3')
 
 
@@ -441,6 +532,43 @@ def huette4():
     tuer(b, -WG)
     vordach(b, -WO + 0.02, 2.40, 1.84, 0.80)
     fass(b, 1.15, -1.69)
+    # Innenskelett: zwei Geschosse wie das Wohnhaus; an der Turmecke steht statt des
+    # Eckpfostens ein Mast durch das Tuermchen mit drei Kegelrippen. Unter dem Kreuzdach
+    # vier Giebelsaeulen, vier Firste zur Vierung, Kehlsparren aus den Ecken und Ortsparren
+    # in jedem Giebel; ueber der Vierung die Saeule des Dachreiters.
+    sk = Skelett()
+    xu, xo = WG - 0.15, WO - 0.16
+    zu, zs, zr = ZG - 0.07, ZG + 0.06, ZE
+    zf = ZR - SP_UNTER
+    turm = lambda x, y: (TX, TY) if x < 0 < y else (x, y)
+    unten = [turm(x, y) for x, y in rechteck(xu, xu)[:4]]
+    oben = [turm(x, y) for x, y in rechteck(xo, xo)[:4]]
+    # Eckpfosten ohne die Turmecke (dort steht der Mast); Rahm und Schwelle laufen ueber den Mast
+    for ecken, z0, z1 in ((unten, 0.0, zu), (oben, zs, zr)):
+        for x, y in ecken:
+            if (x, y) != (TX, TY):
+                sk.balken_neu((x, y, z0), (x, y, z1))
+    sk.kette([(x, y, zu) for x, y in unten + unten[:1]])
+    for z in (zs, zr):
+        sk.kette([(x, y, z) for x, y in oben + oben[:1]])
+    sk.kette([(TX, TY, z) for z in (0.0, zu, zr, zf, 4.45)])
+    for j in range(3):
+        w = math.pi / 3 * (2 * j + 1)
+        sk.balken_neu((TX, TY, 4.45), (TX + 0.36 * math.cos(w), TY + 0.36 * math.sin(w), 3.95))
+    for viertel in range(4):
+        c, s = round(math.cos(viertel * math.pi / 2)), round(math.sin(viertel * math.pi / 2))
+        dreh_p = lambda x, y, z: (c * x - s * y, s * x + c * y, z)
+        sk.balken_neu(dreh_p(0.0, -xo, zr), dreh_p(0.0, -xo, zf))
+        sk.balken_neu(dreh_p(0.0, 0.0, zf), dreh_p(0.0, -xo, zf))
+        for sx in (-1, 1):
+            ex, ey = dreh_p(sx * xo, -xo, 0)[:2]
+            ex, ey = turm(ex, ey)
+            zm = (zr + zf) / 2
+            sk.kette([(ex, ey, zr), dreh_p(sx * xo / 2, -xo, zm), dreh_p(0.0, -xo, zf)])
+        ex, ey = turm(*dreh_p(xo, -xo, 0)[:2])
+        sk.kette([(ex, ey, zr), dreh_p(xo / 2, -xo / 2, arm(xo / 2, 0) - SP_UNTER), (0.0, 0.0, zf)])
+    sk.kette([(0.0, 0.0, zf), (0.0, 0.0, 4.20), (0.0, 0.0, 4.55)])
+    SKELETTE['hut4'] = sk
     return b.objekt('hut4')
 
 

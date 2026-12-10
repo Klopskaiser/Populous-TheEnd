@@ -277,6 +277,72 @@ def kaserne():
         dreh(b, [(0.25, 0.0), (0.30, 0.30)], 'stein', seg=6)
         dreh(b, [(0.30, 0.30)], 'glut', seg=6, deckel='oben')
 
+    # Innenskelett. Huette: Schwelle, Riegel, Rahm knapp innerhalb der Wandlinie, Pfosten an den
+    # Fachwerkfeldern (je Geschoss geteilt), an jeder Bindung ein Sparrenpaar in zwei Stuecken,
+    # First und Giebelpfosten. Turm: vier Pfosten an Achteckecken folgen der Verjuengung, Streben
+    # hinaus zum Holzkragen, drei Ringe (Mitte, Steinkrone, Kragen), vier Kegelrippen. Palisade:
+    # einige Stuetzpfosten hinter der Wand mit Riegel auf Hoehe des Querriegels der Textur. Tor:
+    # Pfostenpaar mit Sturz. Uebungspfahl und Feuerbecken haben keine Balken.
+    sk = Skelett()
+    E = 0.13
+    # Westwand liegt im Turm: dort weiter einruecken, sonst steckt der Balken im Turmstein
+    xi0, xi1, yi0, yi1 = HX0 + 0.30, HX1 - E, HY0 + E, HY1 - E
+    Z_S, Z_M, Z_R = 0.08, 0.90, 1.52                  # Schwelle, Riegel, Rahm (Wand bis 1,60)
+    zd = lambda y: first - H_NEIG * abs(y - yc) - E * math.hypot(1, H_NEIG)   # unter dem Dach
+    felder = [xi0, HX0 + (HX1 - HX0) / 3, HX0 + 2 * (HX1 - HX0) / 3, xi1]
+    for x in felder:
+        for y in (yi0, yi1):
+            sk.kette([(x, y, 0.0), (x, y, Z_M), (x, y, Z_R)])
+    for z in (Z_S, Z_R):
+        sk.kette([(xi0, yi0, z), (xi1, yi0, z), (xi1, yi1, z), (xi0, yi1, z), (xi0, yi0, z)])
+    sk.balken_neu((xi0, yi0, Z_M), (felder[1], yi0, Z_M))   # vorn ueber der Tuer kein Riegel
+    sk.balken_neu((felder[2], yi0, Z_M), (xi1, yi0, Z_M))
+    sk.kette([(xi1, yi0, Z_M), (xi1, yi1, Z_M), (xi0, yi1, Z_M), (xi0, yi0, Z_M)])
+    ym = yi0 + 0.27
+    for x in felder:                                   # Sparren: Rahm -> Mitte -> First
+        for y0, y1 in ((yi0, ym), (yi1, 2 * yc - ym)):
+            sk.kette([(x, y0, Z_R), (x, y1, zd(y1)), (x, yc, zd(yc))])
+    sk.kette([(x, yc, zd(yc)) for x in felder])        # First
+    for x in (xi0, xi1):                               # Giebelpfosten
+        sk.balken_neu((x, yc, Z_R), (x, yc, zd(yc)))
+
+    # Turm: Ecken des Achtecks liegen bei T_DREH + k * 45 Grad; die Ostseite steckt in der
+    # Huette, dort keine Pfosten. Die Pfosten bei k = 5 und 6 rahmen die Tuer.
+    ET = 0.15 / KOS                                    # an der Ecke 0,15 m von beiden Flaechen
+    ecke = lambda k, z, r: (TX + r * math.cos(T_DREH + k * math.pi / 4),
+                            TY + r * math.sin(T_DREH + k * math.pi / 4), z)
+    rs = lambda z: turm_r(max(z, 0.30)) - ET
+    Z_TS, Z_TK = T_STEIN[-1][1], T_KRAGEN_O - 0.10    # Steinkrone, Kragenring
+    r_k = T_KRAGEN_R - ET
+    neig = (T_SPITZE - T_TRAUFE_Z) / T_TRAUFE_R
+    zk = lambda r: T_SPITZE - neig * r - 0.15 * math.hypot(1, neig)          # unter dem Kegel
+    for k in (1, 3, 5, 6):
+        sk.kette([ecke(k, z, rs(z)) for z in (0.0, 1.15, Z_TS)] + [ecke(k, Z_TK, r_k)])
+    for k in (1, 3, 5, 7):                             # Kegelrippen gleichmaessig verteilt
+        sk.kette([ecke(k, Z_TK, r_k), ecke(k, zk(0.45), 0.45), ecke(k, zk(0.0), 0.0)])
+    for z, r in ((1.15, rs(1.15)), (Z_TS, rs(Z_TS)), (Z_TK, r_k)):
+        sk.kette([ecke(k, z, r) for k in range(9)])
+
+    # Palisade: Stuetzpfosten innen hinter der Wand, Riegel entlang ihrer Linie
+    # Der Riegel beginnt auf der Innenlinie neben dem Torpfosten (vom Pfostenmittelpunkt aus
+    # schnitte er schraeg durch die Innenwand); der Pfosten rueckt dafuer 3 cm zum Hof.
+    Z_P = 1.08
+    torp = {}
+    for pfad, pf, sx in ((PAL_R, (1, 3, 4), 1), (PAL_L, (1, 3), -1)):
+        innen = versetzen(pfad, -(PAL_D / 2 + 0.10))
+        for i in pf:
+            p = innen[i]
+            sk.balken_neu((p.x, p.y, 0.0), (p.x, p.y, Z_P))
+        g = Vector((sx * TOR, TOR_Y))
+        torp[sx] = g + ((innen[0] if sx > 0 else innen[-1]) - g) * 0.15
+        sk.kette([(p.x, p.y, Z_P) for p in (innen if sx > 0 else innen[1:])])   # links nicht in den Turm
+    # Tor: Pfostenpaar in den Torpfosten, Sturz im Sturzbalken
+    for sx in (-1, 1):
+        p = torp[sx]
+        sk.kette([(p.x, p.y, 0.0), (p.x, p.y, Z_P), (p.x, p.y, 1.79)])
+    sk.balken_neu((-TOR, TOR_Y, 1.79), (TOR, TOR_Y, 1.79))
+    SKELETTE['warrior_camp'] = sk
+
     return b.objekt('warrior_camp')
 
 

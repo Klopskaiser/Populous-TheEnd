@@ -14463,5 +14463,28 @@ Reichweite voneinander, und kommen nie hinüber. Dazu kommen viele Angriffsscans
   Ausbildungshalle mit Podest und heiligem Hammer statt Schleifstein (367 Dreiecke),
   Reinkarnationsstätte ohne Moosfleck (268 Dreiecke, passt auf jeden Boden).
   Balance: `TRAINING_HALL_TRAINING_TIME` 8 → 7 s (`test_technician` angepasst).
-- **Offen:** Nutzerurteil im echten Spiel; Innenskelett für die Dorfgebäude; im Standardzoom sind
+- **Offen:** Nutzerurteil im echten Spiel; im Standardzoom sind
   die Schilde eher kleine helle Flecken, die Farbe tragen vor allem Firstlinien und Knäufe.
+
+## 2026-12-10: Innenskelett für alle Dorfgebäude (Nutzerauftrag)
+
+- **Auftrag:** Zerstörungsmodelle (Innenskelett wie Feuerrammenwerkstatt, Wachturm, Ritualkammer)
+  für alle übrigen Gebäude. Die Spielseite (`BuildingSkeleton`) war schon generisch; neu sind nur
+  die Daten `<kind>_skelett.json` aus den Modulen `tools/gebaeude/modelle/*.py`. Je Modul ein
+  Bau-Agent auf eigener Werkbank, danach ein unabhängiger Prüfer (fand und behob: Diagonalbalken
+  quer durch Hütte 4, Palisadenriegel durch die Kasernenwand, frei endende Querfirste der Werkstatt).
+- **Balken** (Stufe 3 weg): Hütte 32/40/39/53/59 (eigene Form je Stufe), Kaserne 111, Feuertempel
+  108, Tempel 107, Werkstatt 104, Werft 90, Halle 62, Försterei 35. Kleinkram ohne Balken.
+  **Reinkarnationsstätte** als Steinkreis (vier Zähne als eigene Knoten, Schale bleibt). Sie ist
+  unverwundbar und wird nie gebaut; der Steinkreis wirkt nur bei ihrer Selbstzerstörung (Zähne
+  zerbrechen, Schale versinkt). Alle GLBs außer `reincarnation_site.glb` (jetzt fünf Knoten,
+  weiter 268 Dreiecke) sind byte-gleich.
+- **Werkzeuge:** `skelett_pruefen` (Balken draußen / zu nah an der Hülle, Warnungen im Protokoll),
+  Werkbank-Bilder `_skelett_vorn/_hinten/_oben/_stufe3`, `STEINKREISE` auch als Wörterbuch mit
+  eigenen Stufenzahlen; `tests/diag_building_decay.gd` kennt jetzt alle Arten samt `hut1`–`hut4`,
+  Abstand nach Footprint.
+- **Tests:** `test_building_skeleton` führt alle Dorfgebäude als Arten mit Skelett (nur
+  Holzstation ohne); `test_construction_assault`: der Gerüsttest nimmt der Hütte das Skelett für
+  seine Dauer, neuer Test `test_hut_builds_in_skeleton_stages`. Suite **10308/0**, Ladecheck
+  sauber. Prüfbilder aller Arten in `tools/gebaeude/bilder_zerfall/<art>/`.
+- **Offen:** Nutzerurteil im echten Spiel.

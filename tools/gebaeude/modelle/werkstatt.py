@@ -293,6 +293,64 @@ def werkstatt():
         auf = Vector((0, -d.z, d.y)) * 0.10                                      # auf dem Arm
         kantholz(b, kopf - d * 0.32 + auf, kopf + d * 0.04 + auf, 0.36, 0.07, mat='bretter')   # Schale
 
+    # --- Innenskelett (wie ramme()): Schwelle, Riegel und Rahm laufen knapp innerhalb der
+    # Hallenwaende um, vorn offen zum Torhaus. Fuenf Bindungen quer zur Halle, jede mit einem
+    # Sparrenpaar in drei Stuecken bis zum First; Koenigspfosten in den Hallengiebeln. Die
+    # Bindungen meiden |x| < 1,3, dort laufen die Daecher von Torhaus und Zwerchgiebel innen
+    # unter das Hallendach (ausser x = 0, wo deren First ansetzt). Torhaus und Zwerchgiebel
+    # bekommen je ein Sparrenpaar mit Koenigspfosten am Giebel und einen First bis zum
+    # Hallensparren.
+    # Werkhof, Raeder und Stapel haben keine Balken, sie zerfallen mit der Huelle.
+    sk = Skelett()
+    E = 0.17                         # Wandbalken so weit innen (frei von den Eckpfosten)
+    ED = 0.13 + SKELETT_D / 2        # Dachbalken so weit (senkrecht) unter dem Stroh
+    xl, xr, yv, yh = XL + E, XR - E, YV + E, YH - E
+    xp, yp = PW - E, YP + E          # Torhaus: Seitenwaende, Giebel
+    Z_S, Z_M, Z_R = 0.08, 0.95, 1.80  # Schwelle, Riegel, Rahm (unter der Traufe der Querdaecher)
+    Z_T = 2.00                       # Rahm am Torgiebel (ueber der Torlaibung)
+    dz = lambda d: dach_z(d) - ED
+    z_first, zp_first = dz(0.0), ZP - ED
+    bindung = [xl, -2.19, -1.40, 0.0, xr]
+    stiele = [xl, -2.19, -xp, xp, xr]                # Wandpfosten vorn und hinten
+    for y in (yv, yh):
+        for x in stiele:
+            sk.kette([(x, y, 0.0), (x, y, Z_M), (x, y, Z_R)])
+    for z in (Z_S, Z_M):
+        sk.kette([(x, yv, z) for x in stiele[:3]])   # vorn links vom Torhaus
+        sk.balken_neu((xp, yv, z), (xr, yv, z))      # vorn rechts
+        sk.kette([(x, yh, z) for x in stiele])
+        for x in (xl, xr):
+            sk.balken_neu((x, yv, z), (x, yh, z))    # Hallengiebel
+    for y in (yv, yh):
+        sk.kette([(x, y, Z_R) for x in sorted(set(stiele + bindung))])
+    for x in (xl, xr):
+        sk.balken_neu((x, yv, Z_R), (x, yh, Z_R))
+    for x in bindung[1:4]:
+        sk.balken_neu((x, yv, Z_R), (x, yh, Z_R))   # Bundbalken
+    for x in bindung:                                # Sparren vom Rahm zum First
+        for s, y in ((-1, yv), (1, yh)):
+            sk.kette([(x, y, Z_R)] + [(x, Y0 + s * d, dz(d)) for d in (0.85, 0.40)] + [(x, Y0, z_first)])
+    sk.kette([(x, Y0, z_first) for x in bindung])    # First
+    for x in (xl, xr):
+        sk.balken_neu((x, Y0, Z_R), (x, Y0, z_first))   # Koenigspfosten
+    # Torhaus: Eckpfosten am Torgiebel (die hinteren sind Wandpfosten der Halle), Schwelle
+    # seitlich, Rahm ueber dem Tor, Sparrenpaar mit Koenigspfosten, First bis zum Hallensparren
+    for sx in (-1, 1):
+        sk.balken_neu((sx * xp, yp, 0.0), (sx * xp, yp, Z_T))
+        sk.balken_neu((sx * xp, yp, Z_S), (sx * xp, yv, Z_S))
+        sk.balken_neu((sx * xp, yp, Z_T), (0.0, yp, zp_first))
+    sk.balken_neu((-xp, yp, Z_T), (xp, yp, Z_T))
+    sk.balken_neu((0.0, yp, Z_T), (0.0, yp, zp_first))
+    # Die Querfirste enden auf dem Hallensparren bei x = 0 (dort liegt er auf Hoehe zp_first)
+    d_k = DACH[1][0] * (ZF - ZP) / (ZF - DACH[1][1])
+    sk.balken_neu((0.0, yp, zp_first), (0.0, Y0 - d_k, zp_first))
+    # Zwerchgiebel hinten: Sparrenpaar und Koenigspfosten auf dem Rahm, First wie vorn
+    for sx in (-1, 1):
+        sk.balken_neu((sx * xp, yh, Z_R), (0.0, yh, zp_first))
+    sk.balken_neu((0.0, yh, Z_R), (0.0, yh, zp_first))
+    sk.balken_neu((0.0, yh, zp_first), (0.0, Y0 + d_k, zp_first))
+    SKELETTE['workshop'] = sk
+
     return b.objekt('workshop')
 
 

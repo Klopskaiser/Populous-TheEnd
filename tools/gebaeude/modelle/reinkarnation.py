@@ -15,7 +15,9 @@ Aus dem Gebaeudeskript (scripts/buildings/reincarnation_site.gd):
     Eingang, sonst der Ring um den Footprint), nicht in der Mitte. Das Modell hat keine
     festen Plaetze einzuhalten; die Front (-Y) bleibt zwischen den vorderen Zaehnen offen.
   - Unzerstoerbar (take_damage / apply_destruction_stages tun nichts), einmal je Stamm,
-    steht von Anfang an. Kein Innenskelett noetig.
+    steht von Anfang an. Fuer die Bau- und Zerstoerungsstufen (falls das Spiel sie doch
+    zeigt) ist es trotzdem ein Steinkreis wie die Ritualkammer: jeder Zahn ein eigenes Objekt
+    (zahn_<grad>), die Schale bleibt ganz (STEINKREISE, siehe reinkarnation()).
   - Uebersteht als einziges Gebaeude Gelaendeverformung und wird ohne Einebnen gesetzt:
     Zahnfuesse und Schalenwand reichen deshalb 0,25 m in den Boden (TIEF).
   - Der Platzhalter (heller Ring + Stein, Ersatzflagge) entfaellt mit eigenem Modell.
@@ -216,20 +218,35 @@ def reinkarnation():
     # sieht die Spielkamera aus dieser Richtung den Zahn verkuerzt als Klotz.
     # Die beiden vorderen Schilde sitzen deutlich verschieden hoch (Mitte rund 0,95 und 1,25 m):
     # auf gleicher Hoehe wirkten sie aus Sueden wie zwei Augen ueber der runden Schale.
+    # Steinkreis fuer Bau und Zerstoerung: jeder Zahn ist ein eigenes Objekt (zahn_<grad>),
+    # die Schale bleibt im Hauptobjekt und immer ganz. Gleiche Reihenfolge wie bisher, damit
+    # die Zufallszahlen und damit die Formen gleich bleiben.
     RHO = 1.24
+    zaehne = []
     for grad, laenge, wirbel, schild_bei in ((225, 0.38, 10, 0.36), (315, 0.46, 12, 0.60),
                                              (45, 0.53, 8, 0.42), (135, 0.60, 12, 0.48)):
         m = (Matrix.Rotation(math.radians(grad), 4, 'Z') @ Matrix.Translation((RHO, 0, 0))
              @ Matrix.Rotation(math.radians(wirbel), 4, 'Z'))
-        with trafo(b, m):
-            zahn(b, laenge, rng, schild_bei=schild_bei)
+        bz = Bau()
+        with trafo(bz, m):
+            zahn(bz, laenge, rng, schild_bei=schild_bei)
+        zaehne.append((grad, bz))
 
     # Kontrolle fuers Protokoll: alles ueber 0,6 m muss 0,15 m innerhalb des Footprints
     # bleiben. Der Zahnbauch (Ring 1) liegt je nach Zahn knapp darunter, deshalb ab 0,35 m.
-    hoch = [v.co for v in b.bm.verts if v.co.z > 0.35]
+    hoch = [v.co for bb in [b] + [bz for _, bz in zaehne] for v in bb.bm.verts if v.co.z > 0.35]
     log('  hoeher als 0,35 m: |x| bis %.2f, |y| bis %.2f (erlaubt 1,35 ab 0,6 m)' % (
         max(abs(v.x) for v in hoch), max(abs(v.y) for v in hoch)))
-    return b.objekt('reincarnation_site')
+
+    # Fallreihenfolge wie die Spirale: vorn links der kuerzeste zuerst, der hohe Zahn hinten
+    # links zuletzt. Zerstoerung 0..3: 0/1/2/3 Zaehne weg (Stufe 3: Schale und der hohe Zahn).
+    # Beim Bau steht in Stufe 1 nur die Schale, dann waechst die Spirale von hinten links.
+    STEINKREISE['reincarnation_site'] = {
+        'folge': ['zahn_225', 'zahn_315', 'zahn_45', 'zahn_135'],
+        'weg_je_stufe': [0, 1, 2, 3],
+        'weg_beim_bau': [4, 3, 2, 1],
+    }
+    return [b.objekt('reincarnation_site')] + [bz.objekt('zahn_%d' % grad) for grad, bz in zaehne]
 
 
 auftrag_neu('reinkarnation', 'buildings/reincarnation_site.glb', reinkarnation, footprint=(3, 3))
