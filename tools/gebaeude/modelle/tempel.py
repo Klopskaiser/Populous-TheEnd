@@ -194,7 +194,80 @@ def tempel():
         for sy in (-1, 1):
             gebetspfosten(b, sx * 2.30, CY + sy * 2.24)
 
+    tempel_skelett()
     return b.objekt('temple')
+
+
+def _profil_z(profil, r):
+    """Hoehe eines Dachprofils [(r, z), ...] bei r, an beiden Enden gerade verlaengert."""
+    for (ra, za), (rb, zb) in zip(profil, profil[1:]):
+        if r <= rb or (rb, zb) == profil[-1]:
+            return za + (zb - za) * (r - ra) / (rb - ra)
+
+
+def _eck_r(rho, w, n, a0):
+    """Profilradius eines n-Ecks (erste Ecke bei a0), dessen Flaeche bei Winkel w im
+    Abstand rho liegt (zwischen den Ecken liegt die Flaeche naeher an der Mitte)."""
+    d = ((w - a0) % (2 * math.pi / n)) - math.pi / n
+    return rho * math.cos(d) / math.cos(math.pi / n)
+
+
+def tempel_skelett():
+    """Innenskelett: Pfostenkranz in der Rundwand mit Riegel und Rahm, der
+    aeussere Pfostenkranz unter der Traufe mit Traufring, acht Sparren der Glocke (Schwanz
+    zur Traufe, zwei Stuecke bis zum Laternenring), Laterne mit vier Pfosten und Kopfring,
+    vier Rippen zur Spitze, am Vorbau zwei Torpfosten, Bogen unter der Tonne, Rahm und First."""
+    sk = Skelett()
+    E, H = 0.15, 0.20                 # Abstand zur Wand, Achse unter der Dachflaeche
+    W8 = [math.pi * k / 4 for k in range(8)]
+    z_wand = lambda z: 2.00 - 0.12 * (max(z, PODEST) - PODEST) / (2.15 - PODEST)
+    p = lambda rho, w, z: (rho * math.cos(w), CY + rho * math.sin(w), z)
+    dach_u = lambda rho, w: _profil_z(DACH_U, _eck_r(rho, w, 12, A12)) - H
+    dach_o = lambda rho, w: _profil_z(DACH_O, _eck_r(rho, w, 8, math.pi / 8)) - H
+    # Rundwand: Punkt E hinter der naechsten Wandflaeche des Zwoelfecks
+    rund = lambda w, z: p((z_wand(z) * math.cos(A12) - E) / (_eck_r(1, w, 12, A12) * math.cos(A12)), w, z)
+    Z_M, Z_R = 1.15, 2.05             # Riegel, Rahm (Wand bis 2,15)
+    for w in W8:                      # geteilt, sonst streift der Fuss die Plattenkante
+        sk.kette([rund(w, 0.0), rund(w, Z_M), rund(w, Z_R)])
+    for z in (Z_M, Z_R):
+        sk.kette([rund(w, z) for w in W8 + W8[:1]])
+
+    # Pfostenkranz unter der Traufe (Balken in den Huellenpfosten), Traufring vorn offen
+    R_PF, L_RING = 2.45, 0.84
+    aussen = [w for w in W8 if abs(w - 1.5 * math.pi) > 0.1]
+    for w in aussen:
+        sk.balken_neu(p(R_PF, w, 0.0), p(R_PF, w, dach_u(R_PF, w)))
+    ring = aussen[-1:] + aussen[:-1]                     # 315 Grad .. 225 Grad
+    sk.kette([p(R_PF, w, dach_u(R_PF, w)) for w in ring])
+
+    # Sparren der Glocke: Schwanz vom Traufpfosten auf den Rahm, dann zwei Stuecke zum
+    # Laternenring. Der Ring liegt unter der Laternenwand (beginnt bei 2,70), die Sparren gehen
+    # darunter durch. Teilung je Sparren verschieden: in Stufe 3 bleiben ungleiche Stuempfe.
+    teilung = [1.15, 1.40, 1.25, 1.10, 1.35, 1.20, 1.45, 1.15]
+    Z_L0, Z_L1 = 2.50, 3.60           # Laternenring unten (im Dach), Kopfring
+    for k, w in enumerate(W8):
+        rahm = rund(w, Z_R)
+        if w in aussen:
+            sk.balken_neu(p(R_PF, w, dach_u(R_PF, w)), rahm)
+        sk.kette([rahm, p(teilung[k], w, dach_u(teilung[k], w)), p(L_RING, w, Z_L0)])
+    sk.kette([p(L_RING, w, Z_L0) for w in W8 + W8[:1]])
+    for w in W8[::2]:
+        sk.balken_neu(p(L_RING, w, Z_L0), p(L_RING, w, Z_L1))
+    sk.kette([p(L_RING, w, Z_L1) for w in W8 + W8[:1]])
+    for w in W8[1::2]:
+        sk.kette([p(L_RING, w, Z_L1), p(0.42, w, dach_o(0.42, w)), (0.0, CY, 4.18)])
+
+    # Vorbau: Torpfosten hinter den Wangenecken, Bogen unter der Tonne vorn, Rahm auf den
+    # Wangen bis vor die Rundwand, kurzer First (weiter hinten taucht die Tonne unters Hauptdach)
+    xp, yp = HV - 0.13, YV + 0.13
+    bogen_v = [(RV - H) * math.sin(math.radians(a)) for a in (75, 40)]
+    for sx in (-1, 1):
+        sk.kette([(sx * xp, yp, 0.0), (sx * xp, yp, 1.20), (sx * xp, yp, 1.83)])
+        sk.kette([(sx * xp, yp, 1.83), (sx * bogen_v[1], yp, ZV0 + (RV - H) * math.cos(math.radians(40))),
+                  (0.0, yp, ZV0 + RV - H)])
+        sk.balken_neu((sx * xp, yp, 1.50), (sx * xp, -1.85, 1.50))
+    sk.balken_neu((0.0, yp, ZV0 + RV - H), (0.0, -2.15, 2.16))
+    SKELETTE['temple'] = sk
 
 
 auftrag_neu('tempel', 'buildings/temple.glb', tempel, footprint=(6, 6))

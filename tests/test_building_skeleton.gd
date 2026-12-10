@@ -16,9 +16,13 @@ func _skeleton(kind: StringName = KIND) -> Array:
 
 
 func test_which_kinds_have_a_skeleton() -> void:
-	for kind in [KIND, &"watchtower", &"ritual_chamber"]:
+	# Since 2026-12-10 every village building has one (all five hut stages too);
+	# only the wood depot stays without (user spec).
+	for kind in [KIND, &"watchtower", &"ritual_chamber", &"hut", &"hut1", &"hut2", &"hut3",
+			&"hut4", &"warrior_camp", &"firewarrior_camp", &"temple", &"forester", &"workshop",
+			&"airship_wharf", &"reincarnation_site", &"training_hall"]:
 		check(BuildingSkeleton.has_skeleton(kind), "%s ships a skeleton" % kind)
-	for kind in [&"wood_depot", &"hut", &""]:
+	for kind in [&"wood_depot", &""]:
 		check(not BuildingSkeleton.has_skeleton(kind), "%s has no skeleton" % kind)
 
 

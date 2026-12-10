@@ -63,9 +63,20 @@ Stufen in `docs/game_spec.md` §5 „Innenskelett“).
 - Balkenstärke `SKELETT_D` = 0,15 m; dünner flimmert bei Standardzoom. Die Balken nehmen das
   Material `balken` des Modells.
 - Das GLB selbst ändert sich dadurch nicht (die Werkstatt hat weiter 341 Dreiecke).
-- Prüfen: `tests\diag_building_decay.gd` (ohne `--headless`, Bilder nach `bilder_zerfall\`):
-  Baustufen, Zerstörungsstufen von vorn und hinten, Nahaufnahmen, Standardzoom, Splitter im
-  Flug und am Boden.
+- Prüfen: `tests\diag_building_decay.gd -- <ordner> <art>` (ohne `--headless`, Bilder z. B. nach
+  `bilder_zerfall\`): Baustufen, Zerstörungsstufen von vorn und hinten, Nahaufnahmen, Standardzoom,
+  Splitter im Flug und am Boden. Arten: `fireram`, `watchtower`, `ritual` und seit 2026-12-10 alle
+  Dorfgebäude (`hut`, `hut1` … `hut4`, `warrior_camp`, `firewarrior_camp`, `temple`, `forester`,
+  `workshop`, `airship_wharf`, `reincarnation`, `training_hall`); der Abstand richtet sich nach dem
+  Footprint. Hütten werden nur in Stufe 0 gebaut, für `hut1` … `hut4` zeigt die Bau-Reihe die
+  Stufen deshalb direkt am Skelett.
+- **Werkbank** (seit 2026-12-10): Hat ein Modell ein Skelett, prüft der Lauf es zusätzlich
+  (`skelett_pruefen`, nur Warnungen im Protokoll): „draußen“ = Balkenpunkte, von denen weniger als
+  sechs von neun Strahlen die Hülle treffen (in offenen Hallen auch harmlos), „zu nah“ = die
+  Balkenkante steckt in der Hülle (harmlos, wenn in einem dickeren Hüllenpfosten). Die Werkstatt
+  hat 0 draußen und 10 zu nah (Eckpfosten). Dazu Bilder `<auftrag>_skelett_vorn`, `_hinten`,
+  `_oben` (Hülle durchscheinend, Balken der Stufe 3 orange) und `_skelett_stufe3` (was stehen
+  bleibt).
 
 Werkstatt: 102 Balken, in Stufe 3 fallen 34 (Dach, First, Kuppelrippen, bis auf drei Sparrenstümpfe).
 Wachturm (seit 2026-12-07, Nutzer: Holzgerüst innen passt, „Balken reichen“): 59 Balken, sechs
@@ -78,6 +89,29 @@ trägt in `STEINKREISE` die Fallreihenfolge `STEIN_FOLGE` ein. `steinkreis_schre
 `ritual_chamber_skelett.json` mit `"huelle_zerfaellt": false`, `weg_je_stufe` (Zerstörung 0–3:
 0/2/4/6 Steine weg) und `weg_beim_bau` (Baustufe 1–4: 6/4/2/1). Die Plattform bleibt ganz; die
 Spirale sitzt auf drei Steinen und dem Bodenring (vier `stamm_spirale`-Flächen).
+Seit 2026-12-10 darf `STEINKREISE[modell]` auch ein Wörterbuch sein: `{'folge': [...],
+'weg_je_stufe': [4 Zahlen], 'weg_beim_bau': [4 Zahlen]}`; die Liste allein nimmt die Zahlen der
+Ritualkammer.
+
+### Skelette der Dorfgebäude (seit 2026-12-10)
+
+Jedes Modul legt sein Skelett am Ende der Bau-Funktion an (Nutzerauftrag: Zerstörungsmodelle für
+alle übrigen Gebäude). Kleinkram (Fässer, Beete, Zäune, Stapel, Werkbank, Amboss, Übungspfahl)
+bekommt keine Balken und zerfällt mit der Hülle. Ablauf wie bei den Modellen: ein Agent je Modul
+auf eigener Werkbank, dann eine unabhängige Prüfung (sie fand und behob Diagonalbalken quer durch
+Hütte 4, Palisadenriegel durch die Kasernenwand und frei endende Querfirste der Werkstatt).
+
+| Modell | Balken (Stufe 3 weg) | Prüfung draußen / zu nah | Was nachgebildet ist |
+|---|---|---|---|
+| `hut` … `hut4` | 32 (11), 40 (14), 39 (13), 53 (18), 59 (20) | 0 / 0, nur `hut4` 11 zu nah (Laterne, Turmschaft, Kaminfuß, verdeckt) | je Stufe eigene Form: Pfostenkranz mit Kegelsparren, Oval mit Vordach, Langhaus, Fachwerkhaus mit Zwerchgiebel, Kreuzdach mit Kehlsparren, Dachreiter und Turmmast |
+| `warrior_camp` | 111 (37) | 0 / 4 | Mannschaftshütte, Wehrturm (Pfosten, Achteckringe, Kegelrippen), Palisadenpfosten mit Riegel auf der Innenlinie, Torpfosten mit Sturz |
+| `firewarrior_camp` | 108 (36) | 0 / 6 | Achteck-Pfostenkranz, Ringdach- und Zeltdachrippen, Trommel, Torhaus |
+| `temple` | 107 (36) | 6 / 11 (Traufring unter dem offenen Überstand, Sparrenschwänze, verdeckt) | Zwölfeck-Pfostenkranz, Traufring, Glockensparren, Laterne, Vorbaubogen |
+| `forester` | 35 (12) | 0 / 0 | Blockhütte: Schwellen, Eckpfosten, Rähm, Sparrenpaare, First |
+| `workshop` | 104 (35) | 0 / 7 | Halle mit Bindungen, Quergiebel von Torhaus und Zwerchgiebel bis zum Hallensparren |
+| `airship_wharf` | 90 (30) | 0 / 19 (Helling-Pfosten durchs Deck, Streben in den Hüllenstreben) | Schuppen, Helling-Unterbau mit Ringen, Streben zur Gondel, Kranmast mit Ausleger |
+| `training_hall` | 62 (21) | 0 / 0 | Halle mit Bindungen, Sparren, First; Schornstein ohne Balken |
+| `reincarnation_site` | Steinkreis | – | vier Zähne als eigene Knoten (`zahn_225`, `zahn_315`, `zahn_45`, `zahn_135`, in dieser Reihenfolge weg), Zerstörung 0/1/2/3, Bau 4/3/2/1 weg; Schale bleibt; zusammen weiter 268 Dreiecke |
 
 ## Holzstation
 
@@ -207,7 +241,8 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
   soll nach Lehr- und Weihestätte aussehen, nicht nach Rüstungsschmiede. **Reinkarnationsstätte
   ohne Bodenfleck:** kein Moos oder Gras am Modell, Zähne und Schale stehen direkt im Gelände,
   damit sie auf Sand, Gras und Fels gleich gut passt.
-- Offen: Innenskelett für Bau/Zerstörung (die Dorfgebäude nutzen Gerüst und Bruchstücke wie bisher).
+- Innenskelett: seit 2026-12-10 haben alle Dorfgebäude eins (Abschnitt „Innenskelett“, Tabelle
+  „Skelette der Dorfgebäude“).
 
 ## Vertrag mit dem Spiel
 

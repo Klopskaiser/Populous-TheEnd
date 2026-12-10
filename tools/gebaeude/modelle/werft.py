@@ -236,7 +236,75 @@ def werft():
     _fass(b, 3.42, -3.42)
     _fass(b, -1.80, -0.30, h=0.56, r=0.19)
 
+    _skelett(gx, gy, g0, fy, spitze)
     return b.objekt('airship_wharf')
+
+
+def _skelett(gx, gy, g0, fy, spitze):
+    """Innenskelett (Bau- und Zerstoerungsstufen): Helling-Unterbau (Pfosten an den
+    Achteckecken, Ringbalken unter dem Deck und als Handlauf hinter der Bruestung, zwei
+    Laengsbalken unter der Gondel), vier Streben bis zur Gondel, Kranmast mit Ausleger und
+    der Schuppen wie ein kleines Fachwerkhaus (Riegel, Rahm, Tuerpfosten, Sparren, First).
+    Trockengestell, Stapel und Faesser bekommen keine Balken."""
+    sk = Skelett()
+    E = 0.13
+
+    # Helling: Pfosten knapp innerhalb der Bruestungspfaehle, vorn an der Rampe hoeher
+    R = PR - 0.07 - 0.18
+    Z_U, Z_H = Z_DECK - E, Z_BRUEST - E
+    ring = lambda z: [_eck(k, R, z) for k in range(8)]
+    for k in range(8):
+        sk.balken_neu(_eck(k, R, 0.0), _eck(k, R, 1.15 if k in (5, 6) else Z_H))
+    sk.kette(ring(Z_U) + ring(Z_U)[:1])
+    sk.kette([ring(Z_H)[k % 8] for k in range(6, 14)])        # vorn (Seite 5) offen
+    yr = R * math.cos(math.radians(22.5))
+    for sx in (-1, 1):                                       # Laengsbalken unter der Gondel
+        sk.balken_neu((PX + sx * (gx - 0.07), PY - yr, Z_U), (PX + sx * (gx - 0.07), PY + yr, Z_U))
+        # Streben der Huelle, nach unten bis auf den Laengsbalken verlaengert und geteilt:
+        # in Stufe 3 bleiben Stuempfe des Schiffsgeruests auf dem Deck
+        for sy in (-1, 1):
+            a = Vector((PX + sx * (gx - 0.05), PY + sy * (gy - 0.05), g0 + 0.10))
+            c = Vector((PX + sx * 0.80, PY + sy * 0.80 * fy, 2.56))
+            a = a + (c - a) * ((Z_U - a.z) / (c.z - a.z))
+            sk.kette([a, a.lerp(c, 0.5), c])
+
+    # Kranmast als Balkenkette, Ausleger in zwei Stuecken
+    mx, my = MAST
+    sk.kette([(mx, my, z) for z in (0.0, 1.50, 2.85, 4.46)])
+    a, c = Vector((mx, my, 2.85)), Vector(spitze)
+    sk.kette([a, a.lerp(c, 0.5), c])
+
+    # Schuppen: Pfosten an Ecken, Langwandmitten, Tuer und hinterem Giebel (je Geschoss
+    # geteilt), Riegel und Rahm rundum, Bundbalken, Sparren in zwei Stuecken, First
+    xm = (SX0 + SX1) / 2
+    xl, xr, yv, yh = SX0 + E, SX1 - E, SY0 + E, SY1 - E
+    ym = (SY0 + SY1) / 2
+    xt = (xm - 0.60, xm + 0.60)                               # Tuerpfosten
+    Z_M, Z_R = 1.00, S_WAND - 0.10
+    dz = lambda x: _dach_z(x) - E - SKELETT_D / 2
+    z_first = dz(0.0)
+    pfosten_xy = [(xl, yv), (xr, yv), (xl, yh), (xr, yh), (xl, ym), (xr, ym), (xm, yh),
+                  (xt[0], yv), (xt[1], yv)]
+    for x, y in pfosten_xy:
+        sk.kette([(x, y, 0.0), (x, y, Z_M), (x, y, Z_R)])
+    for x in (xl, xr):
+        for z in (Z_M, Z_R):
+            sk.kette([(x, y, z) for y in (yv, ym, yh)])
+    for z in (Z_M, Z_R):
+        sk.kette([(x, yh, z) for x in (xl, xm, xr)])
+    sk.balken_neu((xl, yv, Z_M), (xt[0], yv, Z_M))
+    sk.balken_neu((xt[1], yv, Z_M), (xr, yv, Z_M))
+    sk.kette([(x, yv, Z_R) for x in (xl, xt[0], xt[1], xr)])  # Rahm vorn, ueber der Tuer
+    sk.balken_neu((xl, ym, Z_R), (xr, ym, Z_R))               # Bundbalken
+    w0 = xr - xm
+    for y in (yv, ym, yh):
+        for sx in (-1, 1):
+            sk.kette([(xm + sx * w0, y, Z_R), (xm + sx * DACH[1][0], y, dz(DACH[1][0])),
+                      (xm, y, z_first)])
+    for y in (yv, yh):                                        # Koenigspfosten in den Giebeln
+        sk.balken_neu((xm, y, Z_R), (xm, y, z_first))
+    sk.kette([(xm, y, z_first) for y in (yv, ym, yh)])
+    SKELETTE['airship_wharf'] = sk
 
 
 auftrag_neu('werft', 'buildings/airship_wharf.glb', werft, footprint=(8, 8))

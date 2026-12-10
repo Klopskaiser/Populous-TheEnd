@@ -227,13 +227,23 @@ func test_bare_plot_is_no_target_until_first_wood_is_built_in() -> void:
 
 
 ## Die Optik selbst (im Szenenbaum): Grundriss + Pfeil, Geruest mit drei Stufen,
-## das Modell erst in der letzten Baustufe sichtbar.
+## das Modell erst in der letzten Baustufe sichtbar. Das gilt fuer Gebaeude ohne
+## Innenskelett; seit 2026-12-10 hat die Huette eins, der Test nimmt es ihr deshalb
+## fuer seine Dauer (leerer Eintrag im Datencache von BuildingSkeleton).
 func test_scaffold_visuals_follow_the_stages() -> void:
 	var w: Dictionary = _make_world()
 	var site: Building = _site(w)
+	var had: bool = BuildingSkeleton._data_cache.has(&"hut")
+	var saved: Dictionary = BuildingSkeleton._data_cache.get(&"hut", {})
+	BuildingSkeleton._data_cache[&"hut"] = {}
 	# Headless tests run outside the scene tree, so _ready (which builds the
 	# visuals) never fires on its own - call it like the tree would.
 	site._ready()
+	if had:
+		BuildingSkeleton._data_cache[&"hut"] = saved
+	else:
+		BuildingSkeleton._data_cache.erase(&"hut")
+	check(site._skeleton == null, "hut without skeleton for this test")
 	var plan: Node = site.get_node_or_null("PlotMarker")
 	check(plan != null and (plan as MeshInstance3D).mesh != null, "bare plot: ground plan mesh")
 	check(site.get_node_or_null("Scaffold") == null, "bare plot: no scaffold")
@@ -256,4 +266,38 @@ func test_scaffold_visuals_follow_the_stages() -> void:
 			and site._mesh_root.scale == Vector3.ONE, "stage 4: the full building inside the scaffold")
 	site.finish_construction()
 	check(site._scaffold == null and site._mesh_root.visible, "finished: scaffold gone")
+	_free_world(w)
+
+
+## Seit 2026-12-10 hat die Huette ein Innenskelett: kein Geruest, das Modell ist ab
+## Baustufe 1 da und waechst in den Stufen des Skeletts (reduziertes Skelett, volles
+## Skelett, dann die Huelle mit Loechern).
+func test_hut_builds_in_skeleton_stages() -> void:
+	var w: Dictionary = _make_world()
+	var site: Building = _site(w)
+	site._ready()
+	var sk: BuildingSkeleton = site._skeleton
+	check(sk != null and not sk.beams.is_empty(), "hut has a beam skeleton")
+	if sk == null or sk.beams.is_empty():
+		_free_world(w)
+		return
+	var hull_shown: Callable = func() -> bool:
+		for mi in sk._hull:
+			if mi.visible:
+				return true
+		return false
+	check(not site._mesh_root.visible, "bare plot: no building")
+	_deliver_wood(w, site, Balance.HUT_WOOD_COST)
+	_start_building(site)
+	check(site.get_node_or_null("Scaffold") == null, "no scaffold")
+	check(site._mesh_root.visible and sk._fixed.visible and not sk._upper.visible
+		and not hull_shown.call(), "stage 1: reduced skeleton, no shell")
+	site.add_build_progress(0.3)
+	check(sk._fixed.visible and sk._upper.visible and not hull_shown.call(),
+		"stage 2: full skeleton, no shell")
+	site.add_build_progress(0.25)
+	check(sk._upper.visible and hull_shown.call(), "stage 3: shell with holes over the skeleton")
+	site.finish_construction()
+	check(not sk._fixed.visible and not sk._upper.visible and hull_shown.call(),
+		"finished: whole shell, beams hidden")
 	_free_world(w)

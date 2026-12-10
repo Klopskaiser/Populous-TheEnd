@@ -277,6 +277,48 @@ def halle():
     wand(b, [(-1.95, YF), (-1.95, -1.95), (-1.05, -1.95)], 0.0, 0.55, 'flechtwerk')
     wand(b, [(1.05, -1.95), (1.95, -1.95), (1.95, EY0)], 0.0, 0.55, 'flechtwerk')
 
+    # Innenskelett (wie die Feuerrammenwerkstatt in klein): Schwelle, Riegel und Rahm knapp
+    # innerhalb der Wandlinie, Pfosten an drei Bindungen (Giebel vorn, Mitte, Rueckwand) und
+    # am Tor, je Bindung ein Sparrenpaar in drei Stuecken mit Kehlbalken, First und
+    # Koenigspfosten in beiden Giebeln, je Seitenwand eine Strebe. Schornstein, Podest,
+    # Amboss, Werkbank, Stapel und Zaun haben keine Balken.
+    sk = Skelett()
+    E = 0.14                         # Balkenachse so weit innerhalb der Huelle
+    xi = HW - E                      # halbe Breite der Balkenachsen (um XM)
+    yv, ym, yh = YF + E, 0.35, YB - E
+    Z_S, Z_M, Z_R = 0.08, 0.95, 1.58  # Schwelle, Riegel, Rahm (Wand endet bei 1,70)
+    TP = TOR + 0.12                  # Torpfosten (die dunkle Laibung reicht bis 1,50)
+    dz = lambda dx: dach_z(dx) - E - SKELETT_D / 2
+    z_first = dz(0.0)
+    bindung = [yv, ym, yh]
+    for sx in (-1, 1):
+        x = XM + sx * xi
+        for y in bindung:
+            sk.kette([(x, y, 0.0), (x, y, Z_M), (x, y, Z_R)])
+        for z in (Z_S, Z_M):
+            sk.balken_neu((x, yv, z), (x, yh, z))
+        sk.kette([(x, y, Z_R) for y in bindung])
+        sk.balken_neu((x, ym, Z_M), (x, yh, Z_R))               # Strebe im oberen Feld
+        # Torpfosten mit Schwelle und Riegel zum Eckpfosten
+        sk.kette([(XM + sx * TP, yv, 0.0), (XM + sx * TP, yv, Z_M), (XM + sx * TP, yv, Z_R)])
+        for z in (Z_S, Z_M):
+            sk.balken_neu((x, yv, z), (XM + sx * TP, yv, z))
+        sk.balken_neu((x, yv, Z_R), (XM + sx * TP, yv, Z_R))
+        # Sparren: vom Rahm in drei Stuecken zum First (das unterste lang: Stumpf in Stufe 3)
+        for y in bindung:
+            sk.kette([(x, y, Z_R)] + [(XM + sx * d, y, dz(d)) for d in (0.55, 0.25)]
+                     + [(XM, y, z_first)])
+    sk.balken_neu((XM - TP, yv, Z_R), (XM + TP, yv, Z_R))      # Torsturz
+    for z in (Z_S, Z_M, Z_R):                                  # Rueckwand
+        sk.balken_neu((XM - xi, yh, z), (XM + xi, yh, z))
+    sk.balken_neu((XM - xi, ym, Z_R), (XM + xi, ym, Z_R))      # Bundbalken Mitte
+    for y in bindung:                                          # Kehlbalken
+        sk.balken_neu((XM - 0.55, y, dz(0.55)), (XM + 0.55, y, dz(0.55)))
+    for y in (yv, yh):                                         # Koenigspfosten
+        sk.balken_neu((XM, y, Z_R), (XM, y, z_first))
+    sk.kette([(XM, y, z_first) for y in bindung])              # First
+    SKELETTE['training_hall'] = sk
+
     return b.objekt('training_hall')
 
 
