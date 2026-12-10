@@ -257,3 +257,37 @@ func test_hard_unit_cap() -> void:
 	for u in dummies:
 		u.free()
 	_free_world(w)
+
+
+## Bug 2026-12-10 (user report: many huts rallied onto a ritual chamber with a
+## full line, only some seemed to produce): a brave refused by the full line used
+## to stay idle at the hut door for good. It now walks to the rally and joins the
+## line as soon as it has room.
+func test_hut_brave_waits_for_a_full_rally_line() -> void:
+	var w: Dictionary = _make_world()
+	var hut: Hut = _place_hut(w, Vector2i(30, 30))
+	var chamber: TrainingBuilding = w.bm.place(
+		preload("res://scenes/buildings/ritual_chamber.tscn"), w.tribe,
+		Vector2i(50, 30), 0, true) as TrainingBuilding
+	chamber.queue_limit = 1
+	var blocker: Brave = w.um.spawn_unit(BRAVE_SCENE, 0,
+		chamber.entrance_world() + Vector3(0.0, 0.0, 3.0)) as Brave
+	blocker.order_train(chamber)
+	check(not chamber.has_queue_room(), "the line is full (test precondition)")
+	hut.rally_point = chamber.center_world()
+	hut._spawn_brave()
+	var fresh: Brave = null
+	for u in w.um.units:
+		if u is Brave and u != blocker:
+			fresh = u
+	check(fresh != null and fresh.train_target == null, "the full line refuses the new brave")
+	check(fresh != null and fresh.state == Unit.State.MOVE,
+		"the refused brave walks to the rally instead of idling at the hut")
+	check(hut._rally_waiters.size() == 1, "the hut keeps it as a waiting brave")
+	# The line frees up: the next waiter check hands the brave over.
+	chamber.remove_trainee(blocker)
+	blocker.cancel_training()
+	hut._tick_rally_waiters()
+	check(fresh != null and fresh.train_target == chamber, "the waiting brave joins the line")
+	check(hut._rally_waiters.is_empty(), "and leaves the waiting list")
+	_free_world(w)

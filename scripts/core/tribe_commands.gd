@@ -635,6 +635,42 @@ static func crop_to_disc(area: Rect2, center: Vector2, radius: float) -> Rect2:
 	return out
 
 
+## True when the ground between the two VISIBLE ground points `a` and `b` (both
+## hit by camera rays from `eye`) is partly hidden behind terrain — then a fold
+## (plateau edge, ridge) lies between them. Probes the ground at the quarter, half
+## and three-quarter points of a -> b for a line of sight from `eye`. Used by the
+## fell rectangle to end at the edge of what the player can see (2026-12-10).
+static func ground_hidden_between(td: TerrainData, eye: Vector3, a: Vector3,
+		b: Vector3) -> bool:
+	for f in [0.25, 0.5, 0.75]:
+		var p: Vector3 = a.lerp(b, f)
+		p.y = td.get_height(p.x, p.z)
+		if terrain_blocks_sight(td, eye, p):
+			return true
+	return false
+
+
+## Line of sight from `eye` to a point SIGHT_HEIGHT above the ground point `p` —
+## roughly a tree crown: true when the terrain rises above that sight line
+## somewhere before it. Aiming above the ground keeps small bumps on rolling
+## ground from counting as a fold (the trees behind them are still seen); a
+## plateau edge hides the slope below it by many metres.
+static func terrain_blocks_sight(td: TerrainData, eye: Vector3, p: Vector3) -> bool:
+	const STEP: float = 1.0
+	const SLACK: float = 0.3
+	const SIGHT_HEIGHT: float = 3.0
+	var target: Vector3 = p + Vector3(0.0, SIGHT_HEIGHT, 0.0)
+	var flat: float = Vector2(target.x - eye.x, target.z - eye.z).length()
+	if flat < 2.0 * STEP:
+		return false
+	var n: int = int(floor((flat - STEP) / STEP))
+	for i in range(1, n + 1):
+		var q: Vector3 = eye.lerp(target, float(i) * STEP / flat)
+		if td.get_height(q.x, q.z) > q.y + SLACK:
+			return true
+	return false
+
+
 ## Area orders are clamped AROUND THEIR CENTRE: a whole-map drag must not become
 ## an absurd standing order. Below the minimum on BOTH sides it was a stray click
 ## (empty Rect2 = rejected); a legitimately thin strip along a row of trees only

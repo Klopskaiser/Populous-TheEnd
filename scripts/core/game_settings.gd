@@ -7,6 +7,7 @@ class_name GameSettings extends RefCounted
 
 const FILE_PATH: String = "user://settings.cfg"
 const SECTION: String = "display"
+const GAMEPLAY_SECTION: String = "gameplay"
 
 const DEFAULT_RESOLUTION: Vector2i = Vector2i(1920, 1080)
 ## Selectable window resolutions (bug backlog #1: 1080p and 1440p must both
@@ -16,6 +17,23 @@ const RESOLUTIONS: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(2560, 1440)
 static var _loaded: bool = false
 static var _show_fps: bool = false
 static var _resolution: Vector2i = DEFAULT_RESOLUTION
+## Golem overdrive (user trial 2026-12-10, default OFF): the full-grown normal golem
+## keeps growing past 80 m (Balance.GOLEM_OVERDRIVE_*). Read once per match by Main
+## into Golem.overdrive, so tests never depend on this file.
+static var _golem_overdrive: bool = false
+
+
+static func golem_overdrive() -> bool:
+	_ensure_loaded()
+	return _golem_overdrive
+
+
+static func set_golem_overdrive(value: bool) -> void:
+	_ensure_loaded()
+	_golem_overdrive = value
+	_save()
+
+
 static func show_fps() -> bool:
 	_ensure_loaded()
 	return _show_fps
@@ -61,6 +79,7 @@ static func _ensure_loaded() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	if cfg.load(FILE_PATH) == OK:
 		_show_fps = bool(cfg.get_value(SECTION, "show_fps", false))
+		_golem_overdrive = bool(cfg.get_value(GAMEPLAY_SECTION, "golem_overdrive", false))
 		var w: int = int(cfg.get_value(SECTION, "resolution_w", DEFAULT_RESOLUTION.x))
 		var h: int = int(cfg.get_value(SECTION, "resolution_h", DEFAULT_RESOLUTION.y))
 		_resolution = Vector2i(w, h)
@@ -72,6 +91,7 @@ static func _save() -> void:
 	cfg.set_value(SECTION, "show_fps", _show_fps)
 	cfg.set_value(SECTION, "resolution_w", _resolution.x)
 	cfg.set_value(SECTION, "resolution_h", _resolution.y)
+	cfg.set_value(GAMEPLAY_SECTION, "golem_overdrive", _golem_overdrive)
 	# The ritual chamber option is gone (always buildable since 2026-11-22): drop the stale key.
 	if cfg.has_section_key(SECTION, "ritual_chamber"):
 		cfg.erase_section_key(SECTION, "ritual_chamber")

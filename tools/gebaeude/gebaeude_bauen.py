@@ -3,6 +3,8 @@
 Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
     blender --background --factory-startup --python gebaeude_bauen.py -- <was> [<vorschau-ordner>]
     <was> = ramme | turm | ritual | stapel | tanne | laub | bambus | gebaeude | baeume | alle
+           oder ein Auftrag bzw. Modulname aus modelle/*.py (huette, kaserne, ...)
+    Werkbank: ... -- <was> <vorschau-ordner|-> <werkbank-ordner> <modul|->  (werkbank_bauen.sh)
 
 Ausgang:   ../../assets/models/buildings/fireram_workshop.glb, watchtower.glb, ritual_chamber.glb,
            wood_depot.glb
@@ -33,17 +35,29 @@ import numpy as np
 from mathutils import Vector, Matrix
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-MODELLE = os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models'))
-TEX = os.path.join(HIER, 'texturen')
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 WAS = ARGS[0] if ARGS else 'alle'
-VORSCHAU = ARGS[1] if len(ARGS) > 1 else None
+VORSCHAU = ARGS[1] if len(ARGS) > 1 and ARGS[1] not in ('', '-') else None
+# Werkbank (seit 2026-12-09): ein eigener Ausgabeordner, damit mehrere Laeufe nebeneinander
+# arbeiten koennen. Texturen, Modelle und Protokoll landen dann dort statt im Projekt;
+# geladen wird nur das Modul PLUGIN aus modelle/ (siehe LIESMICH.md "Module").
+WERKBANK = ARGS[2] if len(ARGS) > 2 and ARGS[2] not in ('', '-') else None
+PLUGIN = ARGS[3] if len(ARGS) > 3 else None
+BASIS = WERKBANK or HIER
+MODELLE = (os.path.join(WERKBANK, 'modelle') if WERKBANK
+           else os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models')))
+TEX = os.path.join(BASIS, 'texturen')
+MODULE = os.path.join(HIER, 'modelle')
+os.makedirs(BASIS, exist_ok=True)
+# Module holen sich den Baukasten mit "from gebaeude_bauen import *": dasselbe Modul, kein
+# zweiter Lauf dieses Skripts.
+sys.modules.setdefault('gebaeude_bauen', sys.modules[__name__])
 
 N = 256            # Rechengroesse der Texturen in Pixeln
 TEX_PX = 64        # ausgegebene Groesse: etwas feiner als die 32-px-Kacheln der alten Gebaeude
 SCHARF_GRAD = 40   # Kanten mit groesserem Knick bleiben hart, alles andere wird weich
 
-_log = open(os.path.join(HIER, 'bau_protokoll.txt'), 'w', encoding='utf-8')
+_log = open(os.path.join(BASIS, 'bau_protokoll.txt'), 'w', encoding='utf-8')
 
 
 def log(*teile):
@@ -336,6 +350,60 @@ def tex_spaene(rng):
     return col * (1 + 0.08 * rausch(rng, 140))[..., None]
 
 
+# --- Dorf (seit 2026-12-09, gemeinsame Texturen der Gebaeude-Module in modelle/) -----
+
+def tex_flechtwerk(rng):
+    """Flechtzaun: waagerechte Ruten, abwechselnd vor und hinter vier Staken je Kachel."""
+    reihen, staken = 8, 4
+    k = np.floor(YY * reihen).astype(int) % reihen
+    fy = YY * reihen - np.floor(YY * reihen)
+    welle = 0.5 + 0.5 * np.cos(2 * math.pi * (XX * staken + 0.5 * (k % 2)))   # 1 = Rute vorn
+    col = farbe(122, 94, 62) * (0.80 + 0.35 * rng.random((reihen, 1)))[k]
+    col *= (1 + 0.12 * rausch(rng, 6, 90))[..., None]
+    rund = np.sin(math.pi * fy) ** 0.6
+    col *= ((0.45 + 0.55 * rund) * (0.62 + 0.38 * welle))[..., None]
+    return mische(col, farbe(66, 47, 32), glatt(0.22, 0.06, welle) * 0.8)
+
+
+def tex_tuch(rng):
+    """Grobes Leinen (Planen, Ballonhuelle, Vordach): Gewebe, Falten, eine Naht je halbe
+    Kachel, ein paar Flecken. Bleibt unter 0,40 Leuchtdichte (Anstrich darauf moeglich)."""
+    col = np.ones((N, N, 3)) * farbe(166, 150, 118)
+    col *= (1 + 0.07 * rausch(rng, 120, 14) + 0.07 * rausch(rng, 14, 120))[..., None]
+    col *= (1 + 0.09 * fbm(rng, 3, 3, ax=2.0, ay=0.6))[..., None]
+    naht = np.abs(((XX * 2) % 1.0) - 0.5)
+    col *= (1 - 0.30 * glatt(0.03, 0.012, naht))[..., None]
+    return mische(col, farbe(118, 102, 80), glatt(1.2, 2.0, rausch(rng, 9)) * 0.5)
+
+
+def tex_schindel(rng):
+    """Holzschindeln: vier Reihen je Kachel, versetzt, sechs Schindeln je Reihe; Schatten
+    unter der naechsten Reihe wie beim Stroh (gleiche Richtung)."""
+    reihen, je = 4, 6
+    k = np.floor(YY * reihen).astype(int) % reihen
+    t = YY * reihen - np.floor(YY * reihen)
+    u = XX * je + 0.5 * (k % 2)
+    j = np.floor(u).astype(int) % je
+    fu = u - np.floor(u)
+    col = farbe(98, 78, 60) * (0.75 + 0.45 * rng.random((reihen, je)))[k, j][..., None]
+    col *= (1 + 0.14 * rausch(rng, 80, 5))[..., None]
+    col = mische(col, farbe(104, 100, 90), glatt(0.2, 1.6, fbm(rng, 3, 3)) * 0.35)
+    col *= (0.50 + 0.50 * glatt(0.0, 0.30, t))[..., None]
+    col *= (1 + 0.10 * glatt(0.8, 1.0, t))[..., None]
+    return mische(col, farbe(30, 22, 16), glatt(0.05, 0.02, np.minimum(fu, 1 - fu)) * 0.9)
+
+
+def tex_moos(rng):
+    """Grasdach (Foersterei): Moos- und Graspolster, trockene Stellen, drei Soden je Kachel."""
+    col = np.ones((N, N, 3)) * farbe(84, 100, 48)
+    col *= (1 + 0.16 * fbm(rng, 5, 4))[..., None]
+    col = mische(col, farbe(112, 96, 60), glatt(0.6, 1.6, fbm(rng, 3, 3)) * 0.55)
+    col = mische(col, farbe(48, 62, 30), glatt(0.9, 1.7, rausch(rng, 26)) * 0.7)
+    col *= (1 + 0.14 * rausch(rng, 130, 40))[..., None]
+    t = (YY * 3 + 0.05 * rausch(rng, 30, 20)) % 1.0
+    return col * (0.72 + 0.28 * glatt(0.0, 0.3, t))[..., None]
+
+
 # --- Stammeszeichen ------------------------------------------------------------
 # Eigene Zeichen, gerechnet auf 512 px und auf 256 px gemittelt. Koordinaten im
 # Zeichen: -1..1, y nach oben.
@@ -514,16 +582,27 @@ TEXTUREN = {
     'rinde': tex_rinde, 'nadeln': tex_nadeln, 'laub': tex_laub, 'bambus': tex_bambus,
     'bambusblatt': tex_bambusblatt,
     'hirnholz': tex_hirnholz, 'spaene': tex_spaene,
+    'flechtwerk': tex_flechtwerk, 'tuch': tex_tuch, 'schindel': tex_schindel, 'moos': tex_moos,
 }
 # Startwert je Textur: feste Reihenfolge, damit neue Texturen die alten nicht neu
 # auswuerfeln (die ersten zwoelf sind die alphabetische Reihenfolge der Gebaeudetexturen).
 SAAT_REIHE = ['balken', 'bretter', 'dunkel', 'eisen', 'fachwerk', 'fels', 'glut', 'lehm',
               'platten', 'stein', 'stroh', 'violett',
-              'rinde', 'nadeln', 'laub', 'bambus', 'bambusblatt', 'hirnholz', 'spaene']
+              'rinde', 'nadeln', 'laub', 'bambus', 'bambusblatt', 'hirnholz', 'spaene',
+              'flechtwerk', 'tuch', 'schindel', 'moos']
+# Zeichen und Anstriche des Kerns behalten ihre alten Startwerte; alles, was ein Modul
+# anmeldet, bekommt einen Startwert aus dem Namen (unabhaengig von der Reihenfolge).
+ZEICHEN_SAAT = {'stamm_auge': 200, 'stamm_flamme': 201, 'stamm_spirale': 202, 'stamm_stapel': 203}
+ANSTRICH_SAAT = {'stamm_bruestung': 300, 'stamm_dach': 301, 'stamm_pfosten': 302}
 
 
 def saat(name):
-    return 100 + SAAT_REIHE.index(name)
+    if name in SAAT_REIHE:
+        return 100 + SAAT_REIHE.index(name)
+    for feste in (ZEICHEN_SAAT, ANSTRICH_SAAT):
+        if name in feste:
+            return feste[name]
+    return 1000 + zlib.crc32(name.encode('utf-8')) % 9000
 
 
 # Neue Zeichen so benennen, dass sie alphabetisch hinter den alten liegen (Startwert 200 + i)
@@ -545,12 +624,12 @@ def texturen_bauen():
             os.remove(os.path.join(TEX, alt))
     for name, fn in sorted(TEXTUREN.items()):
         png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(fn(np.random.default_rng(saat(name)))))
-    for i, (name, fn) in enumerate(sorted(ZEICHEN.items())):
-        col, maske = tex_zeichen(np.random.default_rng(200 + i), fn())
+    for name, fn in sorted(ZEICHEN.items()):
+        col, maske = tex_zeichen(np.random.default_rng(saat(name)), fn())
         png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(col))
         png_schreiben(os.path.join(TEX, name + '_maske.png'), verkleinern(maske))
-    for i, (name, fn) in enumerate(sorted(ANSTRICHE.items())):
-        col, maske = fn(np.random.default_rng(300 + i))
+    for name, fn in sorted(ANSTRICHE.items()):
+        col, maske = fn(np.random.default_rng(saat(name)))
         png_schreiben(os.path.join(TEX, name + '.png'), verkleinern(col))
         png_schreiben(os.path.join(TEX, name + '_maske.png'), verkleinern(maske))
     log('Texturen geschrieben nach', TEX)
@@ -588,6 +667,10 @@ MATERIAL = {
     'spaene': ('spaene', 1.2, 0, False),
     'stamm_stapel': ('stamm_stapel', 1.0, 0, False),
     'stamm_pfosten': ('stamm_pfosten', 0.6, 0, False),   # wie balken
+    'flechtwerk': ('flechtwerk', 1.0, 0, True),
+    'tuch': ('tuch', 1.2, 0, True),
+    'schindel': ('schindel', 1.2, 0, True),
+    'moos': ('moos', 1.2, 0, True),
 }
 
 
@@ -893,6 +976,79 @@ def bogen(xl, xr, z_kaempfer, stich, n=10):
             for i in range(n + 1)]
 
 
+# --- Daecher mit Anstrich (seit 2026-12-09) -------------------------------------------
+# Gemeinsame Regel fuer alle Daecher: v = Weg am Dach entlang ab First bzw. Spitze (in
+# Kacheln), wie am Werkstattfirst. Das oberste Stueck kann ein zweites Material tragen;
+# mit 'stamm_dach' ist das die dunkle Strohkappe mit der schmalen Bogenlinie in Stammesfarbe.
+
+def _profil_teilen(profil, s_teil):
+    """Profilpunkte mit Bogenlaenge; bei s_teil wird ein Punkt eingefuegt."""
+    pts, s = [tuple(profil[0])], [0.0]
+    for a, c in zip(profil, profil[1:]):
+        l = math.hypot(c[0] - a[0], c[1] - a[1])
+        s0 = s[-1]
+        if s_teil is not None and s0 + 1e-4 < s_teil < s0 + l - 1e-4:
+            f = (s_teil - s0) / l
+            pts.append((a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f))
+            s.append(s_teil)
+        pts.append(tuple(c))
+        s.append(s0 + l)
+    return pts, s
+
+
+def dach_rund(b, profil, seg=8, mat='stroh', spitze='stamm_dach', spitze_m=0.5,
+              mitte=(0.0, 0.0), fx=1.0, fy=1.0, a0=0.0, a1=None):
+    """Rundes oder vieleckiges Dach (Kegel, Zelt, Kuppel). profil = [(r, z), ...] von der
+    Spitze nach aussen zur Traufe (r = 0 an der Spitze, sonst bleibt oben ein Loch).
+    Die obersten spitze_m (Meter am Dach entlang) bekommen das Material `spitze`
+    (None = keins). fx/fy strecken zum Oval, a0 dreht die erste Ecke, a1 gibt ein Teilstueck."""
+    t = kachel(mat)
+    pts, s = _profil_teilen(profil, spitze_m if spitze else None)
+    grenze = spitze_m if spitze else -1.0
+    voll = a1 is None
+    a1 = a0 + 2 * math.pi if voll else a1
+    r_ref = max(r for r, _ in pts) * 0.6
+    if voll:      # ganze Kacheln rundum, sonst gibt es eine Naht
+        r_ref = max(1, round(2 * math.pi * r_ref / t)) * t / (2 * math.pi)
+
+    def punkt(r, z, j):
+        w = a0 + (a1 - a0) * j / seg
+        return (mitte[0] + r * math.cos(w) * fx, mitte[1] + r * math.sin(w) * fy, z)
+
+    for j in range(seg):
+        u0 = (a1 - a0) * j / seg * r_ref / t
+        u1 = (a1 - a0) * (j + 1) / seg * r_ref / t
+        for i in range(len(pts) - 1):
+            (ra, za), (rb, zb) = pts[i], pts[i + 1]
+            m = spitze if s[i + 1] <= grenze + 1e-4 else mat
+            va, vb = s[i] / t, s[i + 1] / t
+            if ra < 1e-6:
+                b.flaeche([punkt(0, za, j), punkt(rb, zb, j), punkt(rb, zb, j + 1)],
+                          [((u0 + u1) / 2, va), (u0, vb), (u1, vb)], m)
+            else:
+                b.flaeche([punkt(ra, za, j), punkt(rb, zb, j), punkt(rb, zb, j + 1), punkt(ra, za, j + 1)],
+                          [(u0, va), (u0, vb), (u1, vb), (u1, va)], m)
+
+
+def dach_first(b, profil, y0, y1, mat='stroh', first='stamm_dach', first_m=0.5, seiten=(-1, 1)):
+    """Satteldach, First entlang Y bei x = 0. profil = [(x, z), ...] vom First nach aussen
+    zur Traufe (mehr Punkte = Knick oder Woelbung), gespiegelt auf beide Seiten
+    (seiten=(1,) nur die rechte). Die obersten first_m bekommen das Material `first`.
+    Fuer einen First entlang X: with trafo(b, Matrix.Rotation(math.pi / 2, 4, 'Z'))."""
+    t = kachel(mat)
+    pts, s = _profil_teilen(profil, first_m if first else None)
+    grenze = first_m if first else -1.0
+    for sx in seiten:
+        for i in range(len(pts) - 1):
+            (xa, za), (xb, zb) = pts[i], pts[i + 1]
+            m = first if s[i + 1] <= grenze + 1e-4 else mat
+            P = [(sx * xa, y0, za), (sx * xb, y0, zb), (sx * xb, y1, zb), (sx * xa, y1, za)]
+            U = [(y0 / t, s[i] / t), (y0 / t, s[i + 1] / t), (y1 / t, s[i + 1] / t), (y1 / t, s[i] / t)]
+            if sx < 0:
+                P, U = P[::-1], U[::-1]
+            b.flaeche(P, U, m)
+
+
 # =============================================================================
 # Innenskelett (Bau- und Zerstoerungsstufen, Nutzervorgabe 2026-12-07)
 # Balken, die die Form des Gebaeudes innen nachbilden. Das Spiel zeigt sie, wenn die Huelle
@@ -1081,10 +1237,11 @@ def ramme():
     for sx in (-1, 1):
         scheibe(b, (sx * (HW + 0.03), 0.3, 1.05), 0.36, 'stamm_flamme', (sx, 0, 0), seg=10, uv_rund=True)
 
-    # Esse mit Glut
+    # Esse: der Schlund ist dunkel und russig. Bis 2026-12-10 lag dort Glut; das sah aus
+    # wie ein mit Lava gefuellter Schornstein (Nutzervorgabe).
     with trafo(b, Matrix.Translation((-0.62, 0.9, 0))):
         dreh(b, [(0.30, 2.3), (0.27, 3.7)], 'stein', seg=8)
-        dreh(b, [(0.27, 3.7)], 'glut', seg=8, deckel='oben')
+        dreh(b, [(0.27, 3.7)], 'dunkel', seg=8, deckel='oben')
 
     # Wasserfass und zwei Stammholz-Rollen
     with trafo(b, Matrix.Translation((1.12, -3.02, 0))):
@@ -1509,29 +1666,93 @@ def ausgeben(datei, objs):
     log('  geschrieben', pfad, os.path.getsize(pfad), 'Bytes')
 
 
+def png_lesen(pfad):
+    """Liest ein PNG, das png_schreiben geschrieben hat (8 bit RGB, ungefiltert)."""
+    d = open(pfad, 'rb').read()
+    i, idat, w, h = 8, b'', 0, 0
+    while i < len(d):
+        n, typ = struct.unpack('>I', d[i:i + 4])[0], d[i + 4:i + 8]
+        if typ == b'IHDR':
+            w, h = struct.unpack('>II', d[i + 8:i + 16])
+        elif typ == b'IDAT':
+            idat += d[i + 8:i + 8 + n]
+        i += 12 + n
+    roh = np.frombuffer(zlib.decompress(idat), dtype=np.uint8).reshape(h, 1 + w * 3)
+    return roh[:, 1:].reshape(h, w, 3) / 255.0
+
+
+# Vorschau in Stammesfarbe: dieselbe Rechnung wie shaders/tribe_emblem.gdshader
+STAMM_FARBEN = {'blau': (0.35, 0.55, 1.0), 'rot': (1.0, 0.3, 0.25)}     # Unit.TRIBE_COLORS 0, 1
+ZOOM_PX_JE_M = 22        # Standardzoom des Spiels (Boom 45): rund 22 Pixel je Meter
+
+
+def _linear(c):
+    c = np.asarray(c, dtype=float)
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def _srgb(c):
+    c = np.clip(c, 0, None)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def stammesfarbe_zeigen(ton):
+    """Faerbt die stamm_-Materialien der Szene fuer die Vorschau wie das Spiel."""
+    stamm = _linear(STAMM_FARBEN[ton])
+    for m in bpy.data.materials:
+        if not m.name.startswith('stamm_') or m.node_tree is None:
+            continue
+        kn = next((k for k in m.node_tree.nodes if k.type == 'TEX_IMAGE'), None)
+        if kn is None:
+            continue
+        lin = _linear(png_lesen(os.path.join(TEX, MATERIAL[m.name][0] + '.png')))
+        l = lin @ np.array([0.2126, 0.7152, 0.0722])
+        gemalt = stamm * np.clip(l / 0.67, 0.0, 1.15)[..., None]
+        pfad = os.path.join(VORSCHAU, '_farbe_%s_%s.png' % (m.name, ton))
+        png_schreiben(pfad, _srgb(mische(lin, gemalt, glatt(0.40, 0.52, l))))
+        kn.image = bpy.data.images.load(pfad, check_existing=False)
+
+
 def vorschau(name, objs):
+    """Bilder aus Blender (Workbench): vorn, hinten, spiel (Kamera wie im Spiel) in Blau,
+    seite_rot in Rot, dazu zoom_sued / zoom_nord in der Pixelgroesse des Standardzooms
+    (vierfach vergroessert). Am Boden der Footprint (dunkle Linie), daneben ein 1,44 m
+    hoher Pfahl wie eine Einheit."""
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_WORKBENCH'
     sc.display.shading.light = 'STUDIO'
     sc.display.shading.color_type = 'TEXTURE'
     sc.display.shading.show_shadows = True
-    sc.render.resolution_x = sc.render.resolution_y = 720
     sc.world = bpy.data.worlds.new('welt')
     sc.world.color = (0.30, 0.40, 0.30)
-    # Massstab: 1,44 m hoher Pfahl wie eine Einheit
+    fp = FOOTPRINT.get(name)
     p = Bau()
-    quader(p, (1.9, -1.0, 0.72), (0.08, 0.08, 1.44), 'dunkel')
+    px, py = (fp[0] / 2 + 0.35, -fp[1] / 2 + 0.5) if fp else (1.9, -1.0)
+    quader(p, (px, py, 0.72), (0.08, 0.08, 1.44), 'dunkel')
+    if fp:
+        hx, hy, d = fp[0] / 2, fp[1] / 2, 0.03
+        for mx, my, gx, gy in ((0, -hy, 2 * hx, d), (0, hy, 2 * hx, d), (-hx, 0, d, 2 * hy), (hx, 0, d, 2 * hy)):
+            poly(p, [(mx - gx / 2, my - gy / 2, 0.006), (mx + gx / 2, my - gy / 2, 0.006),
+                     (mx + gx / 2, my + gy / 2, 0.006), (mx - gx / 2, my + gy / 2, 0.006)], 'dunkel', (0, 0, 1))
     pfahl = p.objekt('pfahl')
     lo, hi = masse(objs)
     mitte = (lo + hi) / 2
     r = max((hi - lo).length / 2, 1.0)
-    for tag, az, el in (('vorn', 25, 35), ('hinten', 205, 30), ('spiel', 0, 55)):
+    ton_jetzt = None
+    for tag, az, el, ton, zoom in (('vorn', 25, 35, 'blau', False), ('hinten', 205, 30, 'blau', False),
+                                   ('spiel', 0, 55, 'blau', False), ('zoom_sued', 0, 55, 'blau', True),
+                                   ('seite_rot', 100, 35, 'rot', False), ('zoom_nord', 180, 55, 'rot', True)):
+        if ton != ton_jetzt:
+            stammesfarbe_zeigen(ton)
+            ton_jetzt = ton
         cam = bpy.data.cameras.new('cam')
         co = bpy.data.objects.new('cam', cam)
         sc.collection.objects.link(co)
         sc.camera = co
         cam.type = 'ORTHO'
         cam.ortho_scale = r * 2.25
+        sc.render.resolution_x = sc.render.resolution_y = (
+            max(64, int(cam.ortho_scale * ZOOM_PX_JE_M)) if zoom else 720)
         a, e = math.radians(az), math.radians(el)
         d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
         co.location = mitte + d * r * 5
@@ -1540,6 +1761,11 @@ def vorschau(name, objs):
         sc.render.filepath = os.path.join(VORSCHAU, '%s_%s.png' % (name, tag))
         bpy.ops.render.render(write_still=True)
         bpy.data.objects.remove(co)
+        if zoom:
+            bild = bpy.data.images.load(sc.render.filepath, check_existing=False)
+            bild.scale(bild.size[0] * 4, bild.size[1] * 4)
+            bild.save()
+            bpy.data.images.remove(bild)
     bpy.data.objects.remove(pfahl)
 
 
@@ -1556,14 +1782,98 @@ GRUPPEN = {'alle': list(AUFTRAEGE), 'gebaeude': ['ramme', 'turm', 'ritual', 'sta
            'baeume': ['tanne', 'laub', 'bambus']}
 
 
+FOOTPRINT = {'ramme': (3, 6), 'turm': (2, 2), 'ritual': (3, 3), 'stapel': (1, 1)}
+
+# =============================================================================
+# Module (seit 2026-12-09): jedes weitere Gebaeude ist eine Datei modelle/<name>.py.
+# Sie holt sich den Baukasten mit "from gebaeude_bauen import *" und meldet an, was sie
+# mitbringt. Namen sind einmalig: wer einen vergebenen Namen anmeldet, bricht ab.
+# =============================================================================
+
+MODUL_AUFTRAEGE = {}      # Modulname -> Kurznamen seiner Auftraege
+_modul = [None]
+
+
+def _frei(name, wo):
+    if name in wo:
+        raise RuntimeError('Name schon vergeben: %s' % name)
+
+
+def textur_neu(name, fn, kachel_m=1.0, leucht=0, beidseitig=False):
+    """Eigene Textur samt gleichnamigem Material. fn(rng) -> Bild (N, N, 3), kachelbar.
+    kachel_m = Meter je Wiederholung, leucht = glTF-Emission (Godot zeigt sie heller)."""
+    _frei(name, TEXTUREN)
+    _frei(name, MATERIAL)
+    TEXTUREN[name] = fn
+    MATERIAL[name] = (name, kachel_m, leucht, beidseitig)
+
+
+def material_neu(name, textur, kachel_m=1.0, leucht=0, beidseitig=False):
+    """Zweites Material auf einer vorhandenen Textur (andere Kachelgroesse, beidseitig ...)."""
+    _frei(name, MATERIAL)
+    MATERIAL[name] = (textur, kachel_m, leucht, beidseitig)
+
+
+def zeichen_neu(name, glyphe):
+    """Stammeszeichen als Rundschild (tex_zeichen). glyphe() -> bool-Feld ueber ZX, ZY
+    (-1..1, y nach oben; das Schildfeld reicht bis Radius 0,70). name beginnt mit stamm_."""
+    if not name.startswith('stamm_'):
+        raise RuntimeError('Zeichen muessen stamm_... heissen: %s' % name)
+    _frei(name, MATERIAL)
+    ZEICHEN[name] = glyphe
+    MATERIAL[name] = (name, 1.0, 0, False)
+
+
+def anstrich_neu(name, fn, kachel_m=1.2, beidseitig=True):
+    """Anstrich in Stammesfarbe. fn(rng) -> (Bild, Maske), am einfachsten mit
+    _farbe_auf(rng, _basis('<grundtextur>'), maske). name beginnt mit stamm_."""
+    if not name.startswith('stamm_'):
+        raise RuntimeError('Anstriche muessen stamm_... heissen: %s' % name)
+    _frei(name, MATERIAL)
+    ANSTRICHE[name] = fn
+    MATERIAL[name] = (name, kachel_m, 0, beidseitig)
+
+
+def auftrag_neu(kurz, datei, fn, footprint=None):
+    """Modell anmelden: kurz = Name auf der Befehlszeile, datei = 'buildings/<kind>.glb',
+    fn() -> Objekt oder Liste, footprint = (Breite x, Tiefe y) in Metern laut balance.gd."""
+    _frei(kurz, AUFTRAEGE)
+    AUFTRAEGE[kurz] = (datei, fn)
+    GRUPPEN['alle'].append(kurz)
+    GRUPPEN['gebaeude'].append(kurz)
+    if footprint:
+        FOOTPRINT[kurz] = footprint
+    MODUL_AUFTRAEGE.setdefault(_modul[0], []).append(kurz)
+
+
+def module_laden():
+    """Laedt modelle/*.py (auf der Werkbank nur PLUGIN). Ein kaputtes Modul bricht den
+    Lauf ab: ein halbes Dorf soll nicht als fertig durchgehen."""
+    if not os.path.isdir(MODULE) or PLUGIN == '-':
+        return
+    import importlib.util
+    namen = sorted(f[:-3] for f in os.listdir(MODULE) if f.endswith('.py') and not f.startswith('_'))
+    if PLUGIN:
+        namen = [PLUGIN]
+    for n in namen:
+        _modul[0] = n
+        spec = importlib.util.spec_from_file_location('modell_' + n, os.path.join(MODULE, n + '.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        log('Modul', n, '->', ', '.join(MODUL_AUFTRAEGE.get(n, [])) or 'keine Auftraege')
+    _modul[0] = None
+
+
 def main():
+    module_laden()
     texturen_bauen()
     if VORSCHAU:
         os.makedirs(VORSCHAU, exist_ok=True)
-    namen = GRUPPEN.get(WAS, [WAS])
+    namen = MODUL_AUFTRAEGE.get(WAS) or GRUPPEN.get(WAS, [WAS])
     for n in namen:
         datei, fn = AUFTRAEGE[n]
         os.makedirs(os.path.dirname(os.path.join(MODELLE, datei)), exist_ok=True)
+        os.makedirs(os.path.join(MODELLE, 'buildings'), exist_ok=True)
         log(n)
         leeren()
         objs = fn()

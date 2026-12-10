@@ -23,6 +23,14 @@ const LIE_KEEP: int = 2
 
 var done: bool = false
 var terrain_data: TerrainData = null
+## Per wreck (defaults = the constants): the exploding giant golem
+## (Golem.explode_overdrive) throws pieces of her size, slower in time.
+var gravity: float = GRAVITY
+var rest_time: float = REST_TIME
+var sink_depth: float = SINK_DEPTH
+var max_time: float = MAX_TIME
+## Off the disc the pieces fall on into space (no ground to land on).
+var fall_off_disc: bool = false
 
 var _pieces: Array[Dictionary] = []
 var _time: float = 0.0
@@ -59,7 +67,7 @@ func tick(delta: float) -> void:
 		var landed: float = p.landed
 		if landed < 0.0:
 			var vel: Vector3 = p.vel
-			vel.y -= GRAVITY * delta
+			vel.y -= gravity * delta
 			p.vel = vel
 			node.position += vel * delta
 			node.rotation += (p.spin as Vector3) * delta
@@ -67,17 +75,19 @@ func tick(delta: float) -> void:
 			if vel.y < 0.0 and node.position.y - float(p.half) <= ground:
 				p.landed = _time
 				_lay_down(node, int(p.lie), ground + float(p.half), p.scale)
-		elif _time - landed > REST_TIME + SINK_TIME:
+		elif _time - landed > rest_time + SINK_TIME:
 			node.visible = false
-		elif _time - landed > REST_TIME:
-			node.position.y -= SINK_DEPTH / SINK_TIME * delta
-	if not busy or _time >= MAX_TIME:
+		elif _time - landed > rest_time:
+			node.position.y -= sink_depth / SINK_TIME * delta
+	if not busy or _time >= max_time:
 		done = true
 
 
 func _ground(at: Vector3) -> float:
 	if terrain_data == null:
 		return 0.0
+	if fall_off_disc and not terrain_data.has_ground(at.x, at.z):
+		return -INF
 	return terrain_data.get_height(at.x, at.z)
 
 

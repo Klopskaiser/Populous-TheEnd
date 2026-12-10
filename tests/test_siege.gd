@@ -2409,3 +2409,54 @@ func test_catapult_hits_a_target_walking_across() -> void:
 ## User spec 2026-12-06: aggro radius 22 m.
 func test_catapult_aggro_radius() -> void:
 	check_near(SiegeEngine.SIEGE_AGGRO, 22.0, "the catapult scans 22 m around itself")
+
+
+## Bug 2026-12-10 (user report: cap raised, no further catapult until one died):
+## the previous catapult still parked on the dispatch point made the fresh one's
+## move end at once (blocked goal), so it stayed on the pad and exit_blocked()
+## held production for good. The fresh vehicle now heads for a free spot.
+func test_workshop_dispatch_avoids_an_occupied_spot() -> void:
+	var w: Dictionary = _make_world()
+	var ws: Workshop = _place_workshop(w)
+	w.wood_pile_manager.deposit(ws.delivery_point(), 20)
+	for i in range(Workshop.WORKER_SLOTS):
+		_house_worker(w, ws)
+	# A crewed catapult already parked exactly on the dispatch point.
+	var parked: SiegeEngine = w.unit_manager.spawn_unit(
+		SIEGE_SCENE, 0, ws._dispatch_point()) as SiegeEngine
+	_board_crew(w, parked)
+	_board_crew(w, parked)
+	# Idle braves at the entrance for the fresh catapult's auto-crew.
+	for i in range(Workshop.AUTO_CREW):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 0,
+			ws.entrance_world() + Vector3(2.0 + float(i), 0.0, 2.0))
+	var produced: bool = false
+	var ticks: int = 0
+	while ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+		if _siege_units(w).size() >= 2:
+			produced = true
+		if produced and not ws.exit_blocked():
+			break
+	check(produced, "the workshop finished a second catapult")
+	check(not ws.exit_blocked(), "the fresh catapult left the pad despite the parked one")
+	check(ws.can_start_production(), "production may go on")
+	_free_world(w)
+
+
+## Bugfix 2026-12-10 (user report: no deck spell near the enemy plateaus): an
+## airship whose deck crew closes in on an enemy by itself (auto approach) stops for
+## a deck cast instead of refusing it; a player route keeps flying.
+func test_airship_halts_its_auto_approach_for_a_deck_cast() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = w.unit_manager.spawn_unit(AIRSHIP_SCENE, 0, Vector3(40, 0, 40)) as Airship
+	ship._plan_path_to(Vector3(60, 0, 40))
+	ship._auto_approach = true
+	ship._set_state(Unit.State.MOVE)
+	check(ship.halt_for_deck_cast() and ship.state == Unit.State.IDLE,
+		"an auto approach stops for the cast")
+	ship._start_path_to(Vector3(60, 0, 40))
+	check(ship.state == Unit.State.MOVE and not ship.halt_for_deck_cast(),
+		"a player route is not stopped")
+	_free_world(w)

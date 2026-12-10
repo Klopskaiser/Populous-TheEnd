@@ -20,6 +20,9 @@ const CAST_TIME: float = Balance.SHAMAN_CAST_TIME
 ## CAST_STALL_SECONDS, else the cast is called off (2026-12-07, see _cast_stall).
 const CAST_STALL_SECONDS: float = 3.0
 const CAST_PROGRESS_STEP: float = 0.5
+## A stalled walk that ends at most this far OUTSIDE the range still casts
+## (bugfix 2026-12-10: between huts she got stuck 10.0-10.5 m from a 10 m target).
+const CAST_STALL_RANGE_SLACK: float = 0.75
 ## Killing an enemy shaman grants the killer's tribe bonus mana worth this
 ## share of its total charge capacity, paid straight into spell charges.
 const KILL_BONUS_SHARE: float = Balance.SHAMAN_KILL_MANA_MINUTE_SHARE
@@ -43,6 +46,10 @@ var _casting: bool = false
 ## builds no landbridge while its shaman casts (AIController._tick_attack).
 var _cast_best_dist: float = INF
 var _cast_stall: float = 0.0
+## Cached walk goal into cast range (_cast_approach_point) and the target it was
+## picked for — re-picked once a locked target moved more than a metre.
+var _cast_goal: Vector3 = Vector3.INF
+var _cast_goal_for: Vector3 = Vector3.INF
 
 
 func _init() -> void:
@@ -115,9 +122,9 @@ func order_cast(spell: Spell, target: Vector3, ctx: SpellContext,
 	# or mid-flight = the cast fails silently (charge kept).
 	if rides_airborne():
 		var ship = siege_engine
-		if ship.state == State.MOVE:
-			return false
 		if _flat_dist(ship.position, target) > spell.cast_range + Balance.AIRSHIP_RANGE_BONUS:
+			return false
+		if ship.state == State.MOVE and not (ship is Airship and ship.halt_for_deck_cast()):
 			return false
 		_emit_spell_voice(spell)
 		if spell.cast(tribe, target, ctx):
@@ -137,6 +144,7 @@ func order_cast(spell: Spell, target: Vector3, ctx: SpellContext,
 	_casting = false
 	_cast_best_dist = INF
 	_cast_stall = 0.0
+	_cast_goal = Vector3.INF
 	_set_state(State.CAST)
 	return true
 
@@ -207,7 +215,11 @@ func _tick_cast(delta: float) -> void:
 		_emit_spell_warded(spell_id, ward)
 		return
 	var dist: float = _flat_dist(position, pending_target)
-	if dist > pending_spell.cast_range:
+	# A wind-up already running from a stalled spot just short of the range
+	# (CAST_STALL_RANGE_SLACK) goes on; it is not reset every tick.
+	var in_reach: bool = dist <= pending_spell.cast_range \
+		or (_casting and dist <= pending_spell.cast_range + CAST_STALL_RANGE_SLACK)
+	if not in_reach:
 		_casting = false
 		_cast_timer = CAST_TIME
 		# Out of reach on foot: no closer for CAST_STALL_SECONDS (no path, or the
@@ -221,13 +233,16 @@ func _tick_cast(delta: float) -> void:
 		# im Grundriss eines Gebaeudes oder auf einem Vulkanberg — scheitert der
 		# A* und sie blieb fuer immer stehen, obwohl der Zauber es erreicht
 		# (Nutzerreport). Sie laeuft bis knapp INNERHALB der Reichweite.
-		_approach(stand_off_point(position, pending_target,
-			pending_spell.cast_range * APPROACH_RANGE_FRACTION), delta)
-		if _cast_stall >= CAST_STALL_SECONDS:
+		_approach(_cast_approach_point(), delta)
+		if _cast_stall < CAST_STALL_SECONDS:
+			return
+		if dist > pending_spell.cast_range + CAST_STALL_RANGE_SLACK:
 			_cancel_cast()
 			_clear_path()
 			_set_state(State.IDLE)
-		return
+			return
+		# Stuck just short of the range (a hut corner, a footprint edge — 2026-12-10):
+		# close enough, she casts from here instead of giving up.
 	if _has_path():
 		_clear_path()
 	if not _casting:
@@ -255,6 +270,56 @@ func _tick_cast(delta: float) -> void:
 	elif spell.cast(tribe, target, ctx):
 		_emit_spell_cast(spell, target)
 	_set_state(State.IDLE)
+
+
+## Where she walks to get the pending target into range: the stand-off point on
+## the straight line — or, when that lies on ground she cannot stand on or reach
+## (a hut's footprint, a cliff, a pocket walled in by buildings), the reachable
+## walkable cell within APPROACH_RANGE_FRACTION of the range nearest to her.
+##
+## Bugfix 2026-12-10 (user report: the golem spell could not be cast at some spots
+## around the shaman circle, no reason given): the path search snaps an unwalkable
+## goal to the NEAREST walkable cell, and between huts that cell often lay just
+## outside the range (10.0-10.5 m for the 10 m golem spell). She arrived there —
+## or was already standing there and did not move at all — and the stall watchdog
+## called the cast off. Measured in a dense base: 23 of 192 casts failed.
+func _cast_approach_point() -> Vector3:
+	var reach: float = pending_spell.cast_range * APPROACH_RANGE_FRACTION
+	if _cast_goal != Vector3.INF and _flat_dist(_cast_goal_for, pending_target) < 1.0:
+		return _cast_goal
+	_cast_goal_for = pending_target
+	_cast_goal = _reachable_spot_in_range(
+		stand_off_point(position, pending_target, reach), reach)
+	return _cast_goal
+
+
+func _reachable_spot_in_range(stand_off: Vector3, reach: float) -> Vector3:
+	if nav_grid == null:
+		return stand_off
+	var home: int = nav_grid.island_at(nav_grid.nearest_walkable_cell(
+		nav_grid.world_to_cell(position)))
+	var so_cell: Vector2i = nav_grid.world_to_cell(stand_off)
+	if nav_grid.is_cell_walkable(so_cell) and nav_grid.island_at(so_cell) == home:
+		return stand_off
+	var centre: Vector2i = nav_grid.world_to_cell(pending_target)
+	var r: int = int(ceil(reach / TerrainData.CELL_SIZE))
+	var best: Vector3 = stand_off
+	var best_d: float = INF
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var c: Vector2i = centre + Vector2i(dx, dz)
+			if not nav_grid.is_cell_walkable(c):
+				continue
+			var w: Vector3 = nav_grid.cell_to_world(c)
+			if _flat_dist(w, pending_target) > reach:
+				continue
+			if nav_grid.island_at(c) != home:
+				continue
+			var d: float = _flat_dist(w, position)
+			if d < best_d:
+				best_d = d
+				best = w
+	return best
 
 
 ## The manned enemy watchtower whose ward covers the pending target, or null

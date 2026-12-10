@@ -45,6 +45,8 @@ const CHAMBER_GOLEM_OFFSET: Vector2i = Vector2i(0, 24)
 ## and on a spot where she can sit down at once (find_seat; straight north she could not).
 const CHAMBER_BIG_GOLEM_HEIGHT: float = Balance.GOLEM_MAX_HEIGHT
 const CHAMBER_BIG_GOLEM_OFFSET: Vector2i = Vector2i(14, -26)
+## Golem overdrive (user trial 2026-12-10): how far the camera may zoom out so a 1-km golem fits.
+const OVERDRIVE_CAMERA_MAX_BOOM: float = 2500.0
 
 ## Phase 8.1 (Stufe A): route unit path requests through the off-main-thread
 ## PathWorker. Set to false for an A/B comparison or as an emergency fallback to
@@ -179,6 +181,12 @@ func _ready() -> void:
 		config = MatchConfig.start_mission()
 		GameState.match_config = config
 	GameState.stop_win_tracking()
+	# Golem overdrive (optional, 2026-12-10): the menu switch (MatchConfig, saved with the match),
+	# or "overdrive" on the command line.
+	Golem.overdrive = config.golem_overdrive or OS.get_cmdline_user_args().has("overdrive")
+	config.golem_overdrive = Golem.overdrive
+	if Golem.overdrive:
+		_camera_rig.enable_overdrive_zoom(OVERDRIVE_CAMERA_MAX_BOOM)
 	GameState.match_time = 0.0
 
 	# Map (phase 7i): skirmish uses the chosen map; other modes use the default
@@ -296,6 +304,8 @@ func _ready() -> void:
 	# Terrain deformations (foundation flattening, later Landbridge) rebuild
 	# the affected mesh chunks + collision here.
 	Events.terrain_deformed.connect(_terrain.apply_deformation)
+	# Golem overdrive (2026-12-10): at 1 km the world breaks apart and the match ends in a draw.
+	Events.golem_overdrive_complete.connect(_on_golem_overdrive_complete)
 
 	# End screen (phase 7): shows Sieg/Niederlage once the match is decided.
 	GameState.match_ended.connect(_end_screen.show_result)
@@ -586,6 +596,20 @@ func _setup_golem_survival(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 	return anchor
 
 
+## The world break of the golem overdrive (2026-12-10), once per match.
+var _world_break: WorldBreak = null
+
+
+func _on_golem_overdrive_complete(golem: Node) -> void:
+	if _world_break != null or not (golem is Golem):
+		return
+	_world_break = WorldBreak.new()
+	_world_break.name = "WorldBreak"
+	add_child(_world_break)
+	_world_break.camera = _camera_rig
+	_world_break.start(golem as Golem, _tribe_commands.spell_context)
+
+
 ## A normal golem of `tribe` near `at`, grown by kills to at least `height` metres (golem sizes come
 ## in steps) — level, size and values those of a real golem with that many kills; no stretching for the
 ## skipped steps, full health, and the figure at its size at once.
@@ -658,7 +682,11 @@ func _setup_chamber_blue(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 			_unit_manager.spawn_unit(entry[0], tribe.id, nav.cell_to_world(cell))
 	_spawn_braves_near(tribe.id, anchor + Vector2i(0, 2), CHAMBER_BRAVES, nav)
 	_spawn_chamber_golem(tribe, anchor + CHAMBER_GOLEM_OFFSET, nav, CHAMBER_GOLEM_HEIGHT)
-	_spawn_chamber_golem(tribe, anchor + CHAMBER_BIG_GOLEM_OFFSET, nav, CHAMBER_BIG_GOLEM_HEIGHT)
+	# With the overdrive switched on (2026-12-10) the big one stands there one step short of 1 km
+	# (941 m): another GOLEM_OVERDRIVE_KILLS kills and the world breaks.
+	_spawn_chamber_golem(tribe, anchor + CHAMBER_BIG_GOLEM_OFFSET, nav,
+		Balance.GOLEM_MAX_HEIGHT * pow(1.0 + Balance.GOLEM_OVERDRIVE_GROWTH, float(Golem.max_overdrive_steps() - 1))
+		if Golem.overdrive else CHAMBER_BIG_GOLEM_HEIGHT)
 	# The hut as a full palace, fully manned, and the production chain set up
 	# (user request 2026-11-16): the hut sends its braves into the fire temple, the
 	# fire temple sends its firewarriors to the shaman's spot.
@@ -681,6 +709,14 @@ func _spawn_chamber_golem(tribe: Tribe, at: Vector2i, nav: NavGrid, height: floa
 		return
 	golem.terrain_ctx = _tribe_commands.spell_context
 	while golem.height_m() < height - 0.01 and golem.growth_steps < Golem.max_growth_steps():
+		golem._credit_kill()
+	# Overdrive: the kills for the remaining steps in one go (one kill per step would be thousands).
+	if Golem.overdrive and height > Balance.GOLEM_MAX_HEIGHT + 0.01:
+		var od: int = 0
+		while od < Golem.max_overdrive_steps() and Balance.GOLEM_MAX_HEIGHT \
+				* pow(1.0 + Balance.GOLEM_OVERDRIVE_GROWTH, float(od)) < height - 0.01:
+			od += 1
+		golem.kills = maxi(golem.kills, Golem.kills_for_overdrive_steps(od) - 1)
 		golem._credit_kill()
 	golem._stretch_queued = false   # no stretching for the steps it skipped
 	golem.health = golem.max_health

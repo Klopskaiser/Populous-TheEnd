@@ -7230,6 +7230,80 @@ func test_seated_levelling_spares_cliffs_more_than_4_m_above_her_feet() -> void:
 	_free_world(w)
 
 
+## User spec 2026-12-10: the levelling changes only ground CONNECTED to the spot under her. A guard zone across the
+## whole region shields what lies behind it; with a way around it, the ground behind comes down as before.
+func test_levelling_stops_at_a_guard_zone_it_cannot_pass() -> void:
+	var w: Dictionary = _make_world(7.0)   # 2 m above her feet everywhere
+	var feet: Vector3 = Vector3(50, 5, 50)
+	var floor_h: float = TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER
+	var wall: Array[Rect2i] = [Rect2i(30, 53, 40, 2)]   # vertices z 53..55 across the whole box
+	var gate: Array[Rect2i] = [Rect2i(44, 53, 13, 2)]   # the same zone, ground left free at both ends
+	var counts: Array = []
+	for zones in [[] as Array[Rect2i], wall, gate]:
+		var plan: Dictionary = Golem.sit_level_plan(w.td, feet, Vector3(0, 0, 1), 0.0, 0.0, 0.0, 5.0, 1.0,
+			floor_h, zones, INF, 8.0, Balance.GOLEM_LEVEL_MAX_SPAN)
+		counts.append(_rows_split(w.td, plan, 52, 56))
+	check(counts[0][1] > 0, "seated, without a zone the ground beyond z 56 comes down (%d)" % counts[0][1])
+	check(counts[1][0] > 0 and counts[1][1] == 0,
+		"seated, a zone across the region shields what lies behind it (before %d, behind %d)" % counts[1])
+	check(counts[2][1] > 0, "seated, with a way around the zone the ground behind comes down (%d)" % counts[2][1])
+	_free_world(w)
+	# Standing: the same with the giant's levelling (lowest spot 5 m under him, ground at 8 m around).
+	w = _make_world(8.0)
+	for vz in range(49, 52):
+		for vx in range(49, 52):
+			if Vector2(float(vx) - 50.0, float(vz) - 50.0).length() <= 1.0:
+				w.td.set_vertex_height(vx, vz, 5.0)
+	counts.clear()
+	for zones in [[] as Array[Rect2i], wall, gate]:
+		var plan: Dictionary = Golem.flatten_plan(w.td, feet, 6.0, 1.0, 0.25, INF, {}, -INF, zones,
+			Balance.GOLEM_LEVEL_MAX_SPAN)
+		counts.append(_rows_split(w.td, plan, 52, 56))
+	check(counts[0][1] > 0, "standing, without a zone the ground beyond z 56 comes down (%d)" % counts[0][1])
+	check(counts[1][0] > 0 and counts[1][1] == 0,
+		"standing, a zone across the region shields what lies behind it (before %d, behind %d)" % counts[1])
+	check(counts[2][1] > 0, "standing, with a way around the zone the ground behind comes down (%d)" % counts[2][1])
+	_free_world(w)
+
+
+## User spec 2026-12-10: standing, the level comes only from ground connected to the spot under him - a deep
+## spot behind a guard zone across the region does not pull it down; with a way around the zone it does.
+func test_standing_level_ignores_a_low_spot_it_cannot_reach() -> void:
+	var w: Dictionary = _make_world(8.0)
+	for vz in range(49, 52):
+		for vx in range(49, 52):
+			if Vector2(float(vx) - 50.0, float(vz) - 50.0).length() <= 1.0:
+				w.td.set_vertex_height(vx, vz, 7.0)   # the low spot under him
+	for vx in range(48, 53):
+		w.td.set_vertex_height(vx, 56, 5.0)   # a deeper spot behind the zone, (50, 56) inside his radius
+	var at: Vector3 = Vector3(50, 7, 50)
+	var lowest: Array = []
+	for zones in [[Rect2i(30, 53, 40, 2)] as Array[Rect2i], [Rect2i(44, 53, 13, 2)] as Array[Rect2i]]:
+		var plan: Dictionary = Golem.flatten_plan(w.td, at, 6.0, 1.0, 0.25, INF, {}, -INF, zones,
+			Balance.GOLEM_LEVEL_MAX_SPAN)
+		var m: float = INF
+		for t in (plan.targets as PackedFloat32Array):
+			m = minf(m, t)
+		lowest.append(m)
+	check(lowest[0] >= 6.99 and lowest[0] < 7.5,
+		"a zone across the region: the level stays at the low spot under him (lowest target %.2f)" % lowest[0])
+	check(lowest[1] < 5.5, "with a way around the zone the deeper spot sets the level (lowest target %.2f)" % lowest[1])
+	_free_world(w)
+
+
+## How many vertices of a plan lie at z <= `before` and at z >= `behind`.
+func _rows_split(td: TerrainData, plan: Dictionary, before: int, behind: int) -> Array:
+	var a: int = 0
+	var b: int = 0
+	for idx in (plan.indices as PackedInt32Array):
+		var vz: int = idx / td.verts
+		if vz <= before:
+			a += 1
+		elif vz >= behind:
+			b += 1
+	return [a, b]
+
+
 ## (Am Dateiende, damit der Zufallsstrom der Tests davor gleich bleibt.)
 ## Im Nahkampf mit einem Bodenziel vor ihr und einem Luftschiff hinter ihr (2026-12-06): sie dreht sich zum Schiff,
 ## holt aus, sobald sie ihm zugewandt ist, und bleibt nicht zwischen beiden Richtungen haengen.
@@ -7254,4 +7328,208 @@ func test_in_melee_she_turns_to_an_airship_behind_her_before_the_swat() -> void:
 	var to: Vector3 = (ship.position - g.position) * Vector3(1, 0, 1)
 	check(g.heading().dot(to.normalized()) >= cos(deg_to_rad(Balance.GOLEM_ATTACK_ALIGN_DEG)) - 0.001,
 		"turned to it when she winds up")
+	_free_world(w)
+
+
+# --- Overdrive (optional, Nutzervorgabe 2026-12-10) -------------------------------------
+
+## Mit dem Schalter waechst nur die normale Golemin ab 3000 Kills wieder: alle 150 weitere Kills ein
+## Schritt, 8 % groesser (ab 80 m), je Schritt +1 Schaden (nicht Trampeln), +2 Ziele, +100 LP, +10 LP/s;
+## nach 33 Schritten (7950 Kills) ist sie 1 km gross. Ohne Schalter bleibt alles bei 80 m.
+func test_overdrive_grows_the_golem_from_3000_kills_to_one_kilometre() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	Golem.overdrive = false
+	g.kills = 911
+	g._credit_kill()
+	check(g.is_full_size() and is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT), "full-grown at 80 m")
+	var cap: int = g.max_health_cap()
+	var regen: float = g.regen_per_second()
+	var targets: int = g.max_targets()
+	var slam: int = g.attack_damage(Golem.ATTACK_SLAM)
+	var kick: int = g.attack_damage(Golem.ATTACK_KICK)
+	g.kills = 7950
+	check(is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT) and g.max_health_cap() == cap,
+		"without the switch she stays at 80 m")
+	Golem.overdrive = true
+	g.kills = 3149
+	check(g.overdrive_steps() == 0 and is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT),
+		"3149 kills: no overdrive step yet")
+	g._credit_kill()
+	check(g.overdrive_steps() == 1, "3150 kills: the first step")
+	check_near(g.height_m(), Balance.GOLEM_MAX_HEIGHT * 1.08, "8 % taller", 0.001)
+	check(g._stretch_queued, "the step plays the growth stretch")
+	check(g.max_health_cap() == cap + 100 and g.max_health == g.max_health_cap(), "+100 health limit")
+	check_near(g.regen_per_second(), regen + 10.0, "+10 health per second")
+	check(g.max_targets() == targets + 2, "+2 targets")
+	check(g.attack_damage(Golem.ATTACK_SLAM) == slam + 1 and g.attack_damage(Golem.ATTACK_KICK) == kick + 1,
+		"+1 damage on the attacks")
+	check(g.overdrive_damage_bonus(Golem.CATEGORY_TRAMPLE) == 0, "trampling gets no flat bonus (it grows with the height)")
+	check(is_equal_approx(g.tempo_height(), Balance.GOLEM_MAX_HEIGHT), "she turns and sits as fast as at 80 m")
+	check(not g.hits_friends(), "86 m: no friendly fire yet")
+	g.kills = Golem.kills_for_overdrive_steps(8)
+	check(g.height_m() < 150.0 and not g.hits_friends(), "step 8 (148 m): still none")
+	g.kills = Golem.kills_for_overdrive_steps(9)
+	check(g.height_m() >= 150.0 and g.hits_friends(), "step 9 (160 m): her own side is hit too")
+	check(Golem.max_overdrive_steps() == 33 and Golem.kills_for_overdrive_steps(33) == 7950, "33 steps, 7950 kills")
+	g.kills = 7949
+	check(not g.overdrive_complete() and g.height_m() < Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "7949 kills: below 1 km")
+	g._credit_kill()
+	check(g.overdrive_complete(), "7950 kills: the overdrive is complete")
+	check_near(g.height_m(), Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "1 km")
+	g.kills = 20000
+	check_near(g.height_m(), Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "and not beyond")
+	check(g.max_health_cap() == cap + 3300, "33 steps: +3300 health limit")
+	Golem.overdrive = false
+	_free_world(w)
+
+
+## Nur die normale Golemin: Daemon und Genesis kennen keinen Overdrive.
+func test_overdrive_is_the_normal_golems_alone() -> void:
+	var w: Dictionary = _make_world()
+	Golem.overdrive = true
+	var demon: DemonGolem = _spawn(w, load("res://scenes/units/demon_golem.tscn"), 0, Vector3(50, 5, 50)) as DemonGolem
+	demon.kills = 7950
+	check(not demon.overdrive_capable() and demon.overdrive_steps() == 0, "the demon golem has no overdrive")
+	Golem.overdrive = false
+	_free_world(w)
+
+
+## Ab 150 m trifft ihr Handschlag auch eigene Einheiten — die zaehlen nicht als Kill; darunter nicht.
+func test_overdrive_friendly_fire_from_150_metres() -> void:
+	var w: Dictionary = _make_world()
+	Golem.overdrive = true
+	var g: Golem = _golem(w, 0, Vector3(60, 5, 60))
+	g.kills = 911
+	g._credit_kill()   # full-grown first (level 7, every growth step)
+	g.kills = Golem.kills_for_overdrive_steps(8)
+	var forward: Vector3 = g._heading_frame()[0]
+	var spot: Vector3 = g.position + forward * (Golem.SLAM_FORWARD * g.limb_factor())
+	var own: Unit = _spawn(w, BRAVE_SCENE, 0, spot)
+	var hp: int = own.health
+	g._land_attack(Golem.ATTACK_SLAM)
+	check(own.health == hp, "148 m: her own brave stays unharmed")
+	g.kills = Golem.kills_for_overdrive_steps(9)
+	var kills: int = g.kills
+	check(g._victims(Golem.ATTACK_SLAM, true).has(own), "160 m: her own brave is in the area")
+	check(not g._victims(Golem.ATTACK_SLAM).has(own), "but never among the enemies")
+	g._land_attack(Golem.ATTACK_SLAM)
+	check(not is_instance_valid(own) or own.state == Unit.State.DEAD or own.health < hp, "her own brave is hit")
+	check(g.kills == kills, "her own victims are no kills")
+	Golem.overdrive = false
+	_free_world(w)
+
+
+## Der Weltbruch: ein Riss quer durch die Mitte der Scheibe sinkt auf den Meeresgrund; der Rand bleibt.
+func test_world_break_rift_runs_through_the_middle() -> void:
+	var td: TerrainData = _flat_terrain(8.0)
+	var plan: Dictionary = WorldBreak.rift_plan(td)
+	var indices: PackedInt32Array = plan.indices
+	check(not indices.is_empty(), "the rift lowers ground")
+	var mid: int = td.size / 2
+	var centre_idx: int = mid * td.verts + mid
+	var at: int = indices.find(centre_idx)
+	check(at >= 0, "it runs through the middle")
+	if at >= 0:
+		check(absf(float(plan.targets[at]) - WorldBreak.RIFT_FLOOR) < 2.0, "down to the sea floor there")
+	check(indices.find(0) < 0, "a corner far off is not touched")
+	var rect: Rect2i = plan.rect
+	check(rect.size.x > td.size / 2, "it crosses the whole disc")
+
+
+## Bei 1 km explodiert sie vor dem Riss (Nutzervorgabe 2026-12-10): tot, niemandes Kill, niemand
+## sonst nimmt Schaden.
+func test_overdrive_explosion_harms_nobody() -> void:
+	var w: Dictionary = _make_world()
+	Golem.overdrive = true
+	var g: Golem = _golem(w, 0, Vector3(60, 5, 60))
+	g.kills = Golem.kills_for_overdrive_steps(Golem.max_overdrive_steps())
+	var enemy: Unit = _spawn(w, BRAVE_SCENE, 1, g.position + Vector3(2, 0, 0))
+	var own: Unit = _spawn(w, BRAVE_SCENE, 0, g.position + Vector3(-2, 0, 0))
+	var hp_enemy: int = enemy.health
+	var hp_own: int = own.health
+	var kills: int = g.kills
+	g.explode_overdrive()
+	check(g.state == Unit.State.DEAD, "she is dead")
+	check(g.last_harm_tribe == -1, "nobody's kill")
+	check(g.death_sfx_key() == &"siege_death_burst", "the burst is her death sound")
+	check(enemy.health == hp_enemy and own.health == hp_own, "nobody else is harmed")
+	check(g.kills == kills, "no kills from the blast")
+	g.explode_overdrive()   # a second call is harmless
+	check(g.state == Unit.State.DEAD, "still dead")
+	Golem.overdrive = false
+	_free_world(w)
+
+
+# --- Luftschiff ohne Vorrang (Nutzervorgabe 2026-12-10) ------------------------------------
+
+## Ein Luftschiff zaehlt in der Abwaegung als 7 Einheiten (sechs an Bord und das Schiff): stehen mehr Leute in
+## ihren Bodenangriffen, schlaegt sie die, bei weniger das Schiff. Ein befohlenes Schiff geht immer vor.
+func test_airship_counts_as_seven_units_against_the_crowd() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _crewed_airship(w, 1, Vector3(50, 5, 50))
+	var g: Golem = _golem(w, 0, Vector3(ship.position.x, 5, ship.position.z + 3.0))
+	_level_to(g, Balance.GOLEM_FINAL_BONUS_LEVEL)
+	g._stretch_queued = false
+	g.health = 100000
+	g.max_health = 100000
+	g.facing = Vector3(0, 0, 1)
+	g._heading = Vector3(0, 0, 1)   # her back to the ship
+	var spot: Vector3 = g.position + Vector3(0, 0, 1) * (Golem.SLAM_FORWARD * g.limb_factor())
+	var crowd: Array[Unit] = []
+	for i in range(10):
+		var b: Unit = _spawn(w, BRAVE_SCENE, 1, spot + Vector3(0.3 * float(i % 4) - 0.45, 0, 0.3 * float(i / 4) - 0.3))
+		b.health = 100000
+		b.max_health = 100000
+		crowd.append(b)
+	check(g._airship_in_reach() == ship, "the ship is in reach")
+	check(g.best_ground_count() >= 7.0, "her ground attacks would strike %.1f (>= 7)" % g.best_ground_count())
+	check(not g.airship_beats_ground(ship), "so the ship has no priority")
+	g._begin_attack(crowd[0])
+	var ticks: int = 0
+	while g._pending_attack == &"" and ticks < 120:
+		_tick_world(w)
+		ticks += 1
+	check(g._pending_attack != &"" and g._pending_attack != Golem.ATTACK_SWAT,
+		"she strikes the crowd, not the ship (%s after %d ticks)" % [g._pending_attack, ticks])
+	# Only three left: the ship is worth more.
+	for i in range(3, crowd.size()):
+		crowd[i].health = 0
+		crowd[i]._die()
+	check(g.best_ground_count() < 7.0 and g.airship_beats_ground(ship),
+		"three at her feet (%.1f): the ship goes first" % g.best_ground_count())
+	# Ordered against the ship, it wins whatever stands around.
+	for i in range(8):
+		var b: Unit = _spawn(w, BRAVE_SCENE, 1, spot + Vector3(0.25 * float(i % 4) - 0.4, 0, 0.3 * float(i / 4)))
+		b.health = 100000
+	check(not g.airship_beats_ground(ship), "eleven at her feet: the ship waits")
+	g._ordered_ship = ship
+	check(g.airship_beats_ground(ship), "unless she was ordered against it")
+	g._ordered_ship = null
+	_free_world(w)
+
+
+## Sie laeuft keinem Luftschiff nach, wenn in ihrem Aggroradius 7 oder mehr Gegner stehen.
+func test_no_airship_chase_with_seven_foes_around() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _crewed_airship(w, 1, Vector3(50, 5, 50))
+	var start: Vector3 = Vector3(ship.position.x + 18.0, 5, ship.position.z)
+	var g: Golem = _golem(w, 0, start)
+	_level_to(g, Balance.GOLEM_FINAL_BONUS_LEVEL)
+	g._stretch_queued = false
+	var foes: Array[Unit] = []
+	for i in range(7):
+		var b: Unit = _spawn(w, BRAVE_SCENE, 1, start + Vector3(-3.0 + float(i), 0, -10.0))
+		foes.append(b)
+	check(g.ground_foes_in_aggro() >= 7.0, "seven foes in her aggro radius (%.1f)" % g.ground_foes_in_aggro())
+	g._chase_timer = 0.0
+	g._tick_air_chase(TICK)
+	check(g._chase_ship == null and g.state != Unit.State.MOVE, "she does not go after the ship")
+	for b in foes:
+		b.health = 0
+		b._die()
+	check(g.ground_foes_in_aggro() == 0.0, "the foes are dead")
+	g._chase_timer = 0.0
+	g._tick_air_chase(TICK)
+	check(g._chase_ship == ship and g.state == Unit.State.MOVE, "now she walks after it")
 	_free_world(w)

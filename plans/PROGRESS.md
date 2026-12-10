@@ -14435,3 +14435,33 @@ Reichweite voneinander, und kommen nie hinüber. Dazu kommen viele Angriffsscans
     (`ISLAND_REFRESH_MS`) laufen weiter auf der Wanduhr.
   - Die Suite brauchte 136 s statt 96 s in Runde 1; auch unberührte Dateien waren langsamer,
     vermutlich Schwankung des Rechners (nicht belegt).
+
+## 2026-12-10: Eigene Modelle für alle Dorfgebäude (Nutzervorgabe)
+
+- **Auftrag:** Alle Gebäude mit Platzhalter bekommen ein eigenes Modell im Stil der
+  Rammenwerkstatt, mit stimmiger Low-Poly-Palette und sinnvollen Stammesfarben-Markern; die
+  Modelle aus dem Download des Nutzers dienen nur als Vorlage. Je Gebäude arbeitete ein eigener
+  Agent parallel.
+- **Baukette** (`tools/gebaeude`): Gebäude sind jetzt Module `modelle/<modul>.py` neben dem Kern
+  `gebaeude_bauen.py` (Anmeldung mit `textur_neu`, `zeichen_neu`, `anstrich_neu`, `auftrag_neu`).
+  Neu sind die Dachhelfer `dach_rund`/`dach_first` (oberstes Stück als `stamm_dach`), die gemeinsamen
+  Texturen `flechtwerk`, `tuch`, `schindel`, `moos` und die Werkbank (`werkbank_bauen.sh <modul>`:
+  eigener Ausgabeordner, Vorschau mit Stammesfarbe, Footprint-Linie und Bildern in Standardzoom-Größe,
+  bis drei Blender gleichzeitig). Kernmodelle, Bäume und alle alten Texturen sind nach dem Umbau
+  byte-gleich (Prüfsummen).
+- **Modelle:** `hut.glb`, `hut1`–`hut4` (Grundriss in allen Stufen gleich, nur Höhe wächst),
+  `warrior_camp`, `firewarrior_camp`, `temple`, `forester`, `workshop`, `airship_wharf`,
+  `reincarnation_site`, `training_hall`; 195–499 Dreiecke; je Gebäude ein eigenes Zeichen als
+  Rundschild plus `stamm_dach`-Firstlinie. Kein `Flag`. Ablauf: Bau → unabhängige Prüfung →
+  Nacharbeit → Stilabgleich aller Gebäude nebeneinander (Hütte 4 auf 4,85 m gesenkt, weniger und
+  größere Schilde an Kaserne und Feuertempel, Tempel ohne farbige Eckpunkte, Halle ohne
+  Giebelhörner, Reinkarnationsstätte dunkler).
+- **Prüfung:** `tests/diag_village_models.gd` (neu) zeigt alle 13 als `model`, Stammesfarbe blau/rot
+  greift. Import und Ladecheck ohne Fehler. Suite **10210/0** (141 s), Spiellogik unverändert.
+- **Nachträge 2026-12-10 (Nutzer):** Schornsteine ohne Glut (Halle und Esse der
+  Feuerrammenwerkstatt, Schlund `dunkel`), Försterei ohne Dachbäume (274 Dreiecke),
+  Ausbildungshalle mit Podest und heiligem Hammer statt Schleifstein (367 Dreiecke),
+  Reinkarnationsstätte ohne Moosfleck (268 Dreiecke, passt auf jeden Boden).
+  Balance: `TRAINING_HALL_TRAINING_TIME` 8 → 7 s (`test_technician` angepasst).
+- **Offen:** Nutzerurteil im echten Spiel; Innenskelett für die Dorfgebäude; im Standardzoom sind
+  die Schilde eher kleine helle Flecken, die Farbe tragen vor allem Firstlinien und Knäufe.

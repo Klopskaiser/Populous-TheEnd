@@ -270,6 +270,11 @@ func is_full_size() -> bool:
 	return height_m() >= Balance.GENESIS_GOLEM_HARDEN_HEIGHT - 0.0001
 
 
+## The golem overdrive is the normal golem's alone (user spec 2026-12-10).
+func overdrive_capable() -> bool:
+	return false
+
+
 func has_lifetime() -> bool:
 	return false
 

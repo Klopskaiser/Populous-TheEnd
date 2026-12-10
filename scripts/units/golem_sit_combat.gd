@@ -1076,9 +1076,40 @@ func _land(kind: StringName, at: Vector3) -> void:
 	for b in struck_b:
 		if is_instance_valid(b) and b.health > 0:
 			g._strike_building(b, Golem.building_damage_for(dmg))
+	if g.hits_friends():
+		_land_on_friends(kind, at, dmg)
 	last_struck[kind] = struck
 	last_struck_buildings[kind] = struck_b
 	g._play_strike_sfx(kind)   # its own sound, else its category (Golem.STRIKE_SFX)
+
+
+## Overdrive friendly fire (Golem.hits_friends): her own units (no golems), ground vehicles and
+## buildings in the area of `kind` take the blow as well — outside the target cap, without
+## knock-back, never as a kill, and without her as the attacker.
+func _land_on_friends(kind: StringName, at: Vector3, dmg: int) -> void:
+	if g.path_service != null:
+		var bd: Vector3 = bound_of(kind)
+		var r2: float = bd.z * bd.z
+		for u in g.path_service.get_units_in_radius(g.position, _scan_radius()):
+			if u == g or u.tribe_id != g.tribe_id or u.state == Unit.State.DEAD or u.is_golem():
+				continue
+			var dx: float = u.position.x - bd.x
+			var dz: float = u.position.z - bd.y
+			if dx * dx + dz * dz > r2 or not in_area(kind, u.position, at):
+				continue
+			if u is CrewedVehicle:
+				if g.crushes_own_vehicle(u):
+					(u as CrewedVehicle).take_crush_hit(g.position)
+			elif u.is_targetable() and not u.is_airborne():
+				u.take_damage(dmg)
+	if g.building_manager == null:
+		return
+	var radius: float = _scan_radius()
+	for b in g.building_manager.buildings.duplicate():
+		if not is_instance_valid(b) or b.health <= 0 or b.tribe_id != g.tribe_id or not b.is_attackable():
+			continue
+		if b.footprint_distance_to(Vector2(g.position.x, g.position.z)) <= radius and building_in_area(kind, b):
+			b.take_damage(Golem.building_damage_for(dmg))
 
 
 ## Where the one she turns to stands — INF when it is dead, gone, no longer an enemy

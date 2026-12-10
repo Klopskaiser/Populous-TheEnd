@@ -401,6 +401,18 @@ static func area_rings(spell_id: StringName) -> Array:
 	return []
 
 
+## A refused cast click: the mode stays armed. Into a ward (phase 10m) the tower's
+## ring blinks so the cause is plain; any other refusal (from an airship deck: out
+## of reach or the ship is moving; from a tower: out of reach) plays the blocked
+## cue — before 2026-12-10 those failed without any sign (user report).
+func _refused(point: Vector3) -> void:
+	var tower: Watchtower = ward_at(point)
+	if tower != null:
+		flash_ward(tower)
+	elif _selection != null:
+		_selection._play_blocked_sound()
+
+
 func _terrain_hit(screen_pos: Vector2) -> Dictionary:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
@@ -454,7 +466,7 @@ func _unhandled_input(event: InputEvent) -> void:
 						dev.flash_target_ring()   # red blink marks the spell target
 						cancel()
 					else:
-						flash_ward(ward_at(dev.position))   # refused by a ward (10m)
+						_refused(dev.position)
 					get_viewport().set_input_as_handled()
 					return
 			var hit: Dictionary = _terrain_hit(mb.position)
@@ -462,9 +474,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _tribe_commands.cast_spell(_tribe, _armed_spell, hit.position):
 					cancel()
 				else:
-					# Refused into a ward (phase 10m): the mode stays armed, the
-					# tower's ring blinks so the cause is plain.
-					flash_ward(ward_at(hit.position))
+					_refused(hit.position)
 			get_viewport().set_input_as_handled()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			cancel()

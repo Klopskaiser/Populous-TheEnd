@@ -716,6 +716,42 @@ const GOLEM_GROWTH_SIZE: float = 0.08
 const GOLEM_GROWTH_AREA_EXPONENT: float = 0.2527848   # = log(1,0075) / log(1,03)
 const GOLEM_GROWTH_SPEED_EXPONENT: float = 0.0844716  # = log(1,0025) / log(1,03)
 const GOLEM_MAX_HEIGHT: float = 80.0
+## OVERDRIVE (optional, Nutzervorgabe 2026-12-10; Schalter Optionen -> "Golem-Overdrive", gespeichert in
+## MatchConfig.golem_overdrive): nur der NORMALE Golem. Ab GOLEM_OVERDRIVE_START_KILLS (3000) Kills waechst
+## er wieder: alle GOLEM_OVERDRIVE_KILLS (150) weitere Kills ein Overdrive-Schritt, der Koerper je Schritt
+## GOLEM_OVERDRIVE_GROWTH (8 %, aufgezinst ab 80 m) groesser, bis GOLEM_OVERDRIVE_MAX_HEIGHT (1 km: 33
+## Schritte, 7950 Kills). Je Schritt FLACH: +GOLEM_OVERDRIVE_DAMAGE Schaden fuer jeden Angriff ausser dem
+## Trampeln (das waechst mit der Hoehe; Trommeln +1 fuer alle drei Schlaege zusammen), +GOLEM_OVERDRIVE_TARGETS
+## Ziele, +GOLEM_OVERDRIVE_MAX_HP Lebensobergrenze, +GOLEM_OVERDRIVE_REGEN Leben/s. Was an der Groesse haengt
+## (Reichweite, Flaechen, Tempo, Trampelschaden), waechst mit; Takt, Drehen und Hinsetzen bleiben auf dem
+## Stand von 80 m (langsamer wird sie nicht). Ab GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT trifft sie auch
+## Eigenes (Einheiten, Fahrzeuge, Gebaeude; keine Golems), ohne dass es als Kill zaehlt. Bei 1 km zerbricht
+## die Welt (WorldBreak) und die Partie endet unentschieden.
+const GOLEM_OVERDRIVE_START_KILLS: int = 3000
+const GOLEM_OVERDRIVE_KILLS: int = 150
+const GOLEM_OVERDRIVE_GROWTH: float = 0.08
+const GOLEM_OVERDRIVE_MAX_HEIGHT: float = 1000.0
+const GOLEM_OVERDRIVE_DAMAGE: int = 1
+const GOLEM_OVERDRIVE_TARGETS: int = 2
+const GOLEM_OVERDRIVE_MAX_HP: int = 100
+const GOLEM_OVERDRIVE_REGEN: float = 10.0
+const GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT: float = 150.0
+## Weltbruch: halbe Breite des Risses (m), Randzone bis zum unberuehrten Boden (m), Dauer des Absinkens (s),
+## Wartezeit danach bis zum Endbildschirm (s) und laengste Wartezeit, bis die Figur ihre volle Groesse zeigt (s).
+const WORLD_BREAK_HALF_WIDTH: float = 6.0
+const WORLD_BREAK_FALLOFF: float = 8.0
+const WORLD_BREAK_DURATION: float = 4.0
+const WORLD_BREAK_END_DELAY: float = 2.0
+const WORLD_BREAK_MAX_WAIT: float = 90.0
+## Vor dem Riss explodiert die Golemin (Nutzervorgabe 2026-12-10, wie die Feuerramme, ohne Schaden): Zeit
+## von der Explosion bis zum Riss (s), Kantenlaenge der Brocken im Netz des Modells (Einheiten des Netzes, die Figur ist dort ~1,4 hoch), hoechstens
+## so viele Brocken, und um diesen Faktor langsamer als die Feuerramme (sonst fliegt alles in einer halben
+## Sekunde; Wurfweite bleibt im Verhaeltnis zur Figur), Liegezeit der Brocken (s).
+const WORLD_BREAK_EXPLODE_DELAY: float = 3.0
+const GOLEM_OVERDRIVE_BURST_CELL: float = 0.2
+const GOLEM_OVERDRIVE_BURST_PIECES: int = 200
+const GOLEM_OVERDRIVE_BURST_SLOWDOWN: float = 3.0
+const GOLEM_OVERDRIVE_BURST_REST: float = 6.0
 const GOLEM_LEVEL_LIFETIME: float = 20.0
 const GOLEM_LEVEL_REGEN: float = 3.0
 const GOLEM_LEVEL_GROWTH: float = 0.2
@@ -1054,6 +1090,13 @@ const GOLEM_TRAMPLE_MIN_SPEED: float = 0.5
 ## er eine Stelle in Schlagweite des Schiffs zu Fuss erreichen kann (gleiche
 ## Insel; ein Schiff ueber offenem Wasser laesst er ziehen).
 const GOLEM_AIR_CHASE_RADIUS: float = 25.0
+## Keinen Vorrang hat das Luftschiff (Nutzervorgabe 2026-12-10: sie ging Zeppeline an und lief zu ihnen, waehrend
+## viel mehr Leute um sie herum standen, und wurde dabei gegrillt): in der Abwaegung zaehlt es als
+## GOLEM_AIRSHIP_UNIT_COUNT Einheiten (sechs an Bord und das Schiff). Sie schlaegt danach nur, wenn ihr bester
+## Bodenangriff weniger trifft (jede Einheit mit ihrer Aufmerksamkeit foe_weight, ein Gebaeude
+## GOLEM_BUILDING_VALUE_SHARE, ein Fahrzeug 1), und verfolgt es nur, wenn weniger Gegner in ihrem Aggroradius
+## stehen. Ein befohlenes Schiff geht weiter vor.
+const GOLEM_AIRSHIP_UNIT_COUNT: int = 7
 ## KONTER gegen den Golem (Nutzervorgabe 2026-11-15):
 ##  * FEUER macht wieder vollen Schaden (15/s wie bei jeder Einheit) — weiterhin
 ##    ohne Panik. Das Rinnsal GOLEM_BURN_DPS gilt nur noch fuer den
@@ -2780,7 +2823,7 @@ const RITUAL_CHAMBER_MANA_MAX_CHARGES: int = 2
 const TRAINING_HALL_FOOTPRINT: Vector2i = Vector2i(4, 4)
 const TRAINING_HALL_WOOD_COST: int = 10
 const TRAINING_HALL_HP: int = 450
-const TRAINING_HALL_TRAINING_TIME: float = 8.0   # war 10,0 (Nutzervorgabe 2026-11-21: -2 s)
+const TRAINING_HALL_TRAINING_TIME: float = 7.0   # war 10,0, dann 8,0 (Nutzervorgaben 2026-11-21: -2 s, 2026-12-10: -1 s)
 
 # =============================================================================
 # ÜBERLEBEN (Spielmodus: 20 Wellen gegen eine kleine Basis, SurvivalMode)

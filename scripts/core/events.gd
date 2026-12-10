@@ -13,6 +13,9 @@ signal population_changed(tribe_id: int, population: int, capacity: int)
 ## Terrain heights changed in this cell rect (flattening, later Landbridge);
 ## Main rebuilds the affected mesh chunks + collision.
 signal terrain_deformed(rect: Rect2i)
+## A golem reached 1 km in the golem overdrive (2026-12-10): Main's WorldBreak breaks the
+## world apart and ends the match in a draw.
+signal golem_overdrive_complete(golem: Node)
 ## A combat hit landed (kind: punch/kick/shove/fireball); CombatAudio plays a
 ## matching procedural sound at the position.
 signal combat_hit(kind: StringName, pos: Vector3)
