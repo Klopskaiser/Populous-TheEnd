@@ -47,6 +47,15 @@ Abend: Heilung +3 HP/s außerhalb des Kampfes für ihren Stamm und Bekehrschutz 
   die Boni gebaut werden. Abweichungen vom Plan: die Balance-Konstanten und die Regel-Abfragen am
   Stamm kommen erst mit ihrer Wirkung (Schritte 3–5); Direktstart nur `shamans=` in Stammreihenfolge
   (Spieler zuerst) wie `personalities=`, kein eigenes `player_shaman=`.
+- **2026-12-11 nachts:** Auch Schritt 3 (Werwölfin) und 5b (Lamia) umgesetzt; alle Boni wirken,
+  offen ist die KI (Schritt 6).
+- **2026-12-11 nachts:** Schritt 4 (Harpie) und 5 (Fuchsmagierin) umgesetzt. Statt einzelner
+  Abfragen je Gebäude gibt es eine Tempo-Tabelle (Nutzertipp): `Balance.SHAMAN_BUILDING_SPEED`
+  (Schamanin → Gebäudeart → Faktor), gelesen über `Tribe.building_speed(kind)` und
+  `Building.work_speed()`. Ausbildungsgebäude zählen ihren Timer damit schneller herunter,
+  Werkstätten ihre Arbeiter-Sekunden schneller hoch; das Mana läuft weiter je Sekunde. Werwölfin
+  (Kaserne, Försterei) und Lamia (Tempel, Feuertempel) brauchen dort nur noch ihre Einträge.
+  Tests `tests/test_shaman_boons.gd`.
 - **2026-12-11 spätabends:** Lamia und Försterei der Werwölfin in den Plan aufgenommen (noch kein
   Code). Danach am selben Abend: Lamia im Menü wählbar (`ShamanKind.LAMIA`, Sprite-Slot
   `shaman_lamia`, noch ohne Boni), Harpie- und Lamia-Sheets im Spiel. Am selben Abend festgelegt: Heilung +3 HP/s,
@@ -112,56 +121,63 @@ Abend: Heilung +3 HP/s außerhalb des Kampfes für ihren Stamm und Bekehrschutz 
 - Tooltip je Eintrag mit den Boni aus `ShamanKind`.
 - `_start_skirmish` gibt beide Listen an `MatchConfig.skirmish(...)` weiter.
 
-### Schritt 3 — Werwölfin
+### Schritt 3 — Werwölfin ✅ (2026-12-11 nachts)
 
-- `Shaman.apply_kind(kind)`: wird aufgerufen, sobald die Schamanin ihrem Stamm zugeordnet ist
-  (`Tribe`, `tribe.gd:555`), also auch nach jeder Wiederbelebung. Setzt `max_health`,
-  `health` (beim Erscheinen voll) und `speed`.
-- `melee_strength()` liefert 4,0 bei der Werwölfin.
-- Heilung: `_tick_regen` überschreiben, erst `super`, dann eigener Bruchteil-Zähler mit
-  3 HP/s, ohne Kampfpause. **Vorsicht SoA-Hold:** Eine verletzte Werwölfin muss den Hold
-  verweigern wie Einheiten mit Buff-Arbeit (siehe CLAUDE.md §4), sonst heilt sie gehalten
-  nicht.
-- Kaserne: Ausbildungszeit aus `tribe.warrior_training_time()` (beim Start jeder Ausbildung
-  gelesen, nicht im `_init`, weil der Stamm dort noch fehlt). Das Mana pro Sekunde bleibt
-  0,6, ein Krieger kostet also nur noch die Hälfte. Die Ritualkammer rechnet weiter mit der
-  Konstante `WARRIOR_CAMP_TRAINING_TIME`.
-- Försterei: Arbeiter-Sekunden je Takt mit `tribe.forester_work_mult()` multiplizieren (wie die
-  Werkstatt der Harpie). Das Mana läuft weiter je Arbeiter und Sekunde, ein Baum kostet also
-  die Hälfte.
+- `Tribe.add_unit` ruft für die Schamanin `on_joined_tribe(tribe)` (Hook auf `Unit`), sie setzt
+  `Shaman.apply_kind(kind)`: Lebensobergrenze 300 (volles Leben bleibt voll, verletztes bleibt,
+  wie es ist) und Tempo 4,4 über `Unit.set_walk_speed`. Das schreibt auch die Kopie im
+  Bewegungs-Kernel (`UnitManager.soa_speed`), die beim Anmelden VOR der Stammeszuordnung
+  angelegt wird. Läuft bei jeder Wiederbelebung und beim Laden; der Spielstand setzt das
+  aktuelle Leben danach.
+- `Shaman.melee_strength()` fragt live den Stamm: 4,0 bei der Werwölfin.
+- Heilung: `Shaman._tick_regen` ruft `super` und heilt danach mit eigenem Bruchteil-Zähler
+  `tribe.shaman_always_regen()` (3 HP/s), auch im Kampf. Verletzt verweigert sie jeden
+  Kernel-Hold (`Shaman._has_pending_buff_work`), sonst würde sie gehalten nicht heilen.
+- Kaserne und Försterei: Einträge in `SHAMAN_BUILDING_SPEED`; die Försterei multipliziert ihre
+  Arbeiter-Sekunden mit `work_speed()`. Das Mana läuft weiter je Arbeiter und Sekunde, ein Baum
+  kostet also die Hälfte. Der Weg des Försters zum Pflanzplatz wird nicht schneller, der
+  Holznachschub steigt also etwas weniger als aufs Doppelte.
 
-### Schritt 4 — Harpie
+### Schritt 4 — Harpie ✅ (2026-12-11 nachts)
 
-- Werkstatt und Werft (F4): in `Workshop._tick_active` (`work_done += inside * delta`,
-  `workshop.gd:416`) mit `tribe.workshop_work_mult()` multiplizieren. Die Fortschrittsanzeige
-  rechnet aus `work_done` und stimmt damit von selbst.
-- Ausbildungshalle: Zeit aus `tribe.technician_training_time()` (3,5 s).
-- Holz: Timer im Tribe-Tick, ab Partiezeit 180 s alle 30 s 2 Holz am eigenen
-  Reinkarnationsplatz (F6), nur solange sie lebt (F5). Ohne Platz (zerstört) gibt es kein
-  Holz. Der Zähler kommt in den Spielstand (`tribe`-Daten), sonst verschiebt ein Laden den Takt.
+- Werkstatt, Feuerrammenwerkstatt und Werft (F4) sowie Ausbildungshalle: Faktor 2 in
+  `SHAMAN_BUILDING_SPEED`. `Workshop._tick_active` rechnet `work_done += inside * delta *
+  work_speed()`, `TrainingBuilding._tick_active` `_train_timer -= delta * work_speed()`. Die
+  Fortschrittsanzeigen rechnen aus `work_done` bzw. dem Timer-Anteil und stimmen von selbst;
+  die gespeicherten Timer bleiben unverändert gültig.
+- Holz: im Tick des Reinkarnationsplatzes (`ReincarnationSite._tick_harpy_wood`), weil der
+  Platz Stamm und Ort kennt; ohne Platz gibt es kein Holz. Der Platz hat eine eigene Uhr
+  (`age`, ab Partiebeginn, Gebäude lesen `GameState` nicht); ab `HARPY_WOOD_START` 180 s fällt
+  alle `HARPY_WOOD_INTERVAL` 30 s `HARPY_WOOD_AMOUNT` 2 Holz als Bodenstapel am Lieferpunkt
+  (`_refund_wood`), genau bei 3:00, 3:30 … Der Zähler `wood_timer` läuft nur, solange sie
+  lebt (F5). `age` und `wood_timer` stehen im Spielstand (`site`-Liste, ältere Stände laden
+  ohne). Abweichung von F6: immer Bodenstapel, keine Holzstation.
 
-### Schritt 5 — Fuchsmagierin
+### Schritt 5 — Fuchsmagierin ✅ (2026-12-11 nachts)
 
-- `Tribe.mana_rate()` + 1,5, solange `shaman` lebt. Das zählt brutto, erhöht also auch den
+- `Tribe.mana_rate()` + `shaman_mana_rate()` (1,5, solange `shaman_alive()`). Das zählt brutto, erhöht also auch den
   Golem-Unterhalt (8 % des Brutto-Einkommens) um 0,12/s, was vertretbar ist.
-- Ritualkammer: `training_time` aus `tribe.ritual_training_time()` (0,5 s). Das Mana läuft
-  unverändert nach Zeit (1,2/s), ein Opfer kostet damit 0,6 statt 1,2 Mana.
-- Tod: `_grant_kill_bonus` zahlt bei der Fuchsmagierin nichts aus (F3).
+- Ritualkammer: Faktor 2 in `SHAMAN_BUILDING_SPEED` (0,5 s). Das Mana läuft unverändert nach
+  Zeit (1,2/s), ein Opfer kostet damit 0,6 statt 1,2 Mana.
+- Tod: `_grant_kill_bonus` zahlt nichts aus, wenn `not tribe.shaman_kill_bonus_allowed()` (F3).
 - Wiederbelebung: `ReincarnationSite` setzt `respawn_timer` aus `tribe.shaman_respawn_time()`
-  statt aus der Konstante `RESPAWN_TIME` (`reincarnation_site.gd:110`); die Einebnung bleibt
+  (`FOX_MAGE_RESPAWN_TIME` 10 s) statt aus der Konstante `RESPAWN_TIME`; die Einebnung bleibt
   zeitlich am Ende (F7). Die Anzeige „Wiederbelebung in …“ liest `respawn_remaining()` und
   stimmt damit von selbst.
 
-### Schritt 5b — Lamia
+### Schritt 5b — Lamia ✅ (2026-12-11 nachts)
 
-- Tempel und Feuertempel: Ausbildungszeit aus `tribe.temple_training_time()` bzw.
-  `tribe.firewarrior_training_time()`, beim Start jeder Ausbildung gelesen. Mana bleibt 0,6/s,
-  Prediger und Feuerkrieger kosten also die Hälfte.
-- Heilung (F11): `Unit._tick_regen` nimmt statt der Konstante `REGEN_RATE` den Wert des Stammes
-  (`regen_rate`, beim Zuordnen zum Stamm gesetzt, damit der Tick keinen Stamm nachschlagen muss).
-  Golem und Fahrzeuge überschreiben den Tick und bleiben, wie sie sind.
-- Bekehrschutz (F12): die gewürfelte Bekehrdauer des Predigers mal `convert_time_mult()` des
-  Zielstamms. Zufall nicht neu würfeln, nur skalieren, damit der RNG-Strom gleich bleibt.
+- Tempel und Feuertempel: Einträge `&"temple": 2.0` und `&"firewarrior_camp": 2.0` in
+  `SHAMAN_BUILDING_SPEED`, sonst nichts. Mana bleibt 0,6/s, Prediger und Feuerkrieger kosten also
+  die Hälfte.
+- Heilung (F11): `Unit._tick_regen` nimmt `_out_of_combat_regen_rate()` = `REGEN_RATE` +
+  `tribe.regen_bonus()` für Einheiten mit `counts_population`. Abweichung vom Plan: live
+  gefragt statt beim Zuordnen gespeichert; das trifft nur verletzte Einheiten nach der
+  Kampfpause, der Leerlauf-Pfad bleibt frei, und nach einer Bekehrung stimmt es von selbst.
+  Golems und Fahrzeuge zählen nicht zur Bevölkerung und bekommen nichts.
+- Bekehrschutz (F12): `Unit.begin_conversion` multipliziert die übergebene Dauer mit
+  `tribe.convert_time_mult()` des Ziels (1,5). Alle Bekehrwege (Prediger zu Fuß, auf dem
+  Wachturm, auf dem Luftschiff) laufen dort durch; der Zufall wird nicht neu gewürfelt.
 
 ### Schritt 6 — KI
 

@@ -333,6 +333,8 @@ var crew_action_anim: StringName = &""
 ## site produces ghost targets at stale positions).
 var _idx: int = -1
 var _soa_pos: PackedVector3Array
+## The move kernel's copy of `speed` (set_walk_speed keeps it in step).
+var _soa_speed: PackedFloat32Array
 var _soa_state: PackedInt32Array
 var _soa_flags: PackedInt32Array
 ## Combat/move-kernel arrays (Stufe C2, plans/08e): target handle + hold state.
@@ -349,6 +351,7 @@ var _mgr_slot_gen: PackedInt32Array
 
 ## Called by UnitManager.register after the SoA slots were appended.
 func _bind_soa(manager: UnitManager) -> void:
+	_soa_speed = manager.soa_speed
 	_soa_pos = manager.soa_pos
 	_soa_state = manager.soa_state
 	_soa_flags = manager.soa_flags
@@ -361,6 +364,19 @@ func _bind_soa(manager: UnitManager) -> void:
 	_soa_goal = manager.soa_goal
 	_soa_kb = manager.soa_kb
 	_mgr_slot_gen = manager._slot_gen
+
+
+## Hook for Tribe.add_unit (the shaman takes her kind's stats here, 10n).
+func on_joined_tribe(_t: Tribe) -> void:
+	pass
+
+
+## Sets the walk speed AND its copy in the move kernel (UnitManager.soa_speed is
+## captured at register, which runs before the unit joins its tribe).
+func set_walk_speed(value: float) -> void:
+	speed = value
+	if _idx >= 0 and _idx < _soa_speed.size():
+		_soa_speed[_idx] = value
 
 
 ## Mirrors position into the manager's SoA arrays. Every writer that sets the
@@ -2925,11 +2941,20 @@ func _tick_regen(delta: float) -> void:
 	# same for vehicles). The rate itself is unchanged.
 	if _no_combat_timer < REGEN_DELAY and buff_mask & BUFF_REGEN == 0:
 		return
-	_regen_frac += REGEN_RATE * delta
+	_regen_frac += _out_of_combat_regen_rate() * delta
 	if _regen_frac >= 1.0:
 		var heal: int = int(_regen_frac)
 		_regen_frac -= float(heal)
 		health = mini(health + heal, max_health)
+
+
+## Life per second past REGEN_DELAY: REGEN_RATE, plus the lamia's bonus for the
+## foot units of her tribe (10n; golems and vehicles heal their own way). Only
+## asked for hurt units, so the tribe lookup stays off the idle hot path.
+func _out_of_combat_regen_rate() -> float:
+	if tribe != null and counts_population:
+		return REGEN_RATE + tribe.regen_bonus()
+	return REGEN_RATE
 
 
 ## Circling stars = CRITICAL DAMAGE (below BADLY_HURT_FRAC of max health;
@@ -2996,6 +3021,9 @@ func begin_conversion(preacher: Unit, duration: float,
 	waypoint_queue.clear()
 	_clear_path()
 	converting_preacher = preacher
+	# The lamia's tribe resists (10n): the rolled duration is scaled, not re-rolled.
+	if tribe != null:
+		duration *= tribe.convert_time_mult()
 	conversion_time = maxf(duration, 0.1)
 	conversion_progress = 0.0
 	conversion_reach = reach

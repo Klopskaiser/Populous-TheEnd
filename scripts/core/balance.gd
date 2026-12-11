@@ -1415,6 +1415,56 @@ const SPELL_EFFECT_DELAY_LATE: float = 1.0
 const SHAMAN_KILL_MANA_MINUTE_SHARE: float = 0.10
 ## Wartezeit bis zum Respawn am Reinkarnationsplatz.
 const SHAMAN_RESPAWN_TIME: float = 20.0
+
+# --- SCHAMANINNEN (Phase 10n, Nutzervorgabe 2026-12-11) ---
+## Arbeitstempo je Gebäudeart (asset_kind) für den Stamm einer Schamanin, Schlüssel wie
+## ShamanKind (&"werewolf", &"harpy", &"fox_mage", &"lamia"). 2.0 = doppelt so schnell:
+## Ausbildungsgebäude zählen ihren Timer doppelt so schnell herunter (die Ausbildungszeit
+## halbiert sich, das Mana läuft weiter je Sekunde, die Einheit kostet also die Hälfte),
+## Werkstätten zählen die Arbeiter-Sekunden doppelt. Fehlt ein Eintrag, gilt 1.0
+## (Tribe.building_speed).
+const SHAMAN_BUILDING_SPEED: Dictionary = {
+	&"werewolf": {
+		&"warrior_camp": 2.0,   # Krieger in 1 statt 2 s
+		&"forester": 2.0,       # 15 statt 30 Arbeiter-Sekunden je Baum
+	},
+	&"harpy": {
+		&"workshop": 2.0, &"fireram_workshop": 2.0, &"airship_wharf": 2.0,   # halbe Bauzeit
+		&"training_hall": 2.0,   # Techniker in 3,5 statt 7 s
+	},
+	&"fox_mage": {
+		&"ritual_chamber": 2.0,   # 0,5 statt 1 s je Opfer
+	},
+	&"lamia": {
+		&"temple": 2.0,             # Prediger in 2 statt 4 s
+		&"firewarrior_camp": 2.0,   # Feuerkrieger in 1,5 statt 3 s
+	},
+}
+## Werwölfin selbst: Lebensobergrenze SHAMAN_HP + WEREWOLF_EXTRA_HP, Lauftempo
+## SHAMAN_SPEED x WEREWOLF_SPEED_MULT, Nahkampf x WEREWOLF_MELEE_STRENGTH (statt
+## SHAMAN_MELEE_STRENGTH), dazu WEREWOLF_REGEN Leben/s immer, auch im Kampf und
+## zusätzlich zur normalen Heilung außerhalb des Kampfes (Shaman.apply_kind, _tick_regen).
+const WEREWOLF_EXTRA_HP: int = 60
+const WEREWOLF_SPEED_MULT: float = 1.1
+const WEREWOLF_MELEE_STRENGTH: float = 4.0
+const WEREWOLF_REGEN: float = 3.0
+## Lamia: Fußeinheiten ihres Stammes (zählen zur Bevölkerung, also ohne Golems und
+## Fahrzeuge) heilen außerhalb des Kampfes REGEN_RATE + LAMIA_REGEN_BONUS Leben/s;
+## feindliche Prediger brauchen an ihnen LAMIA_CONVERT_TIME_MULT-mal so lang
+## (die gewürfelte Dauer wird skaliert, nicht neu gewürfelt).
+const LAMIA_REGEN_BONUS: float = 3.0
+const LAMIA_CONVERT_TIME_MULT: float = 1.5
+## Harpie: ab HARPY_WOOD_START Sekunden (Uhr des Reinkarnationsplatzes, also ab Partiebeginn)
+## alle HARPY_WOOD_INTERVAL Sekunden HARPY_WOOD_AMOUNT Holz als Bodenstapel am
+## Reinkarnationsplatz, nur solange sie lebt (die Zeit, in der sie tot ist, zählt nicht).
+const HARPY_WOOD_START: float = 180.0
+const HARPY_WOOD_INTERVAL: float = 30.0
+const HARPY_WOOD_AMOUNT: int = 2
+## Fuchsmagierin: Mana je Sekunde zusätzlich, solange sie lebt (brutto, zählt also auch
+## für den Golem-Unterhalt), und kürzere Wiederbelebung. Ihr Tod bringt dem Töter keinen
+## Bonus (Shaman._grant_kill_bonus, Tribe.shaman_kill_bonus_allowed).
+const FOX_MAGE_MANA_RATE: float = 1.5
+const FOX_MAGE_RESPAWN_TIME: float = 10.0
 ## Erscheint die Schamanin am Reinkarnationskreis (Nutzer 2026-12-06), wird der Kreis zuerst aus dem
 ## Wasser gehoben — auf mindestens REINCARNATION_MIN_ABOVE_WATER Meter ueber TerrainData.SEA_LEVEL,
 ## falls er tiefer abgesunken ist —, dann wird das Gelaende im Umkreis REINCARNATION_LEVEL_RADIUS

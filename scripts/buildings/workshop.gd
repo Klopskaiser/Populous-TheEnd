@@ -413,7 +413,8 @@ func _tick_active(delta: float) -> void:
 	if production_active:
 		# Housed workers hammer worker-seconds into the current vehicle.
 		if inside > 0:
-			work_done += float(inside) * delta
+			# The harpy's tribe works twice as fast (10n, Building.work_speed).
+			work_done += float(inside) * delta * work_speed()
 			if work_done >= work_per_product():
 				_finish_catapult()
 		return

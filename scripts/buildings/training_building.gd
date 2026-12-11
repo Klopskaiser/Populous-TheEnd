@@ -137,7 +137,9 @@ func _tick_active(delta: float) -> void:
 	_admit_front()
 	if trainee != null:
 		_charge_training_mana(delta)
-		_train_timer -= delta
+		# The tribe's shaman may speed this building up (10n): the timer runs
+		# faster, the mana keeps flowing per second, so the unit gets cheaper.
+		_train_timer -= delta * work_speed()
 		if _train_timer <= 0.0:
 			_finish_one()
 

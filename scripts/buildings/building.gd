@@ -528,6 +528,13 @@ func live_workers() -> int:
 	return count
 
 
+## How fast this building works for its tribe (phase 10n, Tribe.building_speed):
+## training buildings count their timer down this much faster, workshops their
+## worker-seconds up. 1.0 without a tribe (headless tests, neutral setups).
+func work_speed() -> float:
+	return tribe.building_speed(asset_kind()) if tribe != null else 1.0
+
+
 ## Drops `amount` wood as ground piles at the delivery point (there is no tribe
 ## wood stock). Wood dropped into water is lost — same rule as any other pile.
 func _refund_wood(amount: int) -> void:
