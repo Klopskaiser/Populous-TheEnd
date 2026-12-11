@@ -57,8 +57,8 @@ func check_terrain_integrity(rect: Rect2i) -> void:
 		for b in building_manager.buildings.duplicate():
 			if not is_instance_valid(b) or b.health <= 0:
 				continue
-			if b is ReincarnationSite:
-				continue   # invulnerable, also against the terrain (10d)
+			if b is ReincarnationSite or b is Totem:
+				continue   # invulnerable, also against the terrain (10d; totem 2026-12-10)
 			if not grown.intersects(b.footprint_rect()):
 				continue
 			if _flooded_fraction(b) >= FLOOD_FRACTION:

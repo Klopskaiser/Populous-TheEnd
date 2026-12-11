@@ -127,6 +127,7 @@ func tick(delta: float) -> void:
 		_advance_sectors(step)
 		_update_hazard()
 		if is_molten():
+			_scorch_ground()
 			_ignite_covered_units()
 			_touch_buildings(step)
 	_visual_timer -= delta
@@ -212,6 +213,32 @@ func _update_hazard() -> void:
 
 func _release_hazard() -> void:
 	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells, PackedInt32Array())
+
+
+## Scorched ground (user spec 2026-12-10): every cell the molten sheet covers is
+## burnt — the same sector test as the ignition, without the path margin. Runs with
+## the contact check while the sheet glows, so lava that keeps lying on a cell
+## keeps it fully burnt; the ground only recovers once the lava is gone.
+func _scorch_ground() -> void:
+	if terrain_data == null:
+		return
+	var cs: float = TerrainData.CELL_SIZE
+	var n: int = terrain_data.size
+	var x0: int = clampi(floori((position.x - _front_radius) / cs), 0, n - 1)
+	var x1: int = clampi(floori((position.x + _front_radius) / cs), 0, n - 1)
+	var z0: int = clampi(floori((position.z - _front_radius) / cs), 0, n - 1)
+	var z1: int = clampi(floori((position.z + _front_radius) / cs), 0, n - 1)
+	# The cell under the vent always burns: a catapult puddle (0.8 m) that lands on
+	# a cell corner covers no cell CENTRE at all.
+	terrain_data.scorch_index(clampi(floori(position.z / cs), 0, n - 1) * n
+		+ clampi(floori(position.x / cs), 0, n - 1))
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var dx: float = (float(x) + 0.5) * cs - position.x
+			var dz: float = (float(z) + 0.5) * cs - position.z
+			var r: float = _sector_radius_at(dx, dz)
+			if dx * dx + dz * dz <= r * r:
+				terrain_data.scorch_index(z * n + x)
 
 
 func _notification(what: int) -> void:

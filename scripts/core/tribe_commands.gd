@@ -120,14 +120,22 @@ func place_building(tribe: Tribe, building_scene: PackedScene, cell: Vector2i,
 	probe.free()
 	if orientation % 2 == 1:
 		fp = Vector2i(fp.y, fp.x)   # non-square footprints turn with the entrance
-	if not can_place_at(cell, fp, orientation):
+	if not can_place_at(cell, fp, orientation, true):
 		return null
 	return building_manager.place(building_scene, tribe, cell, orientation)
 
 
 ## A plot is valid when every footprint cell is on land, free of buildings and
-## trees, the total height range stays below MAX_LEVEL_DIFF (workers flatten the
-## rest during construction) AND workers have a reachable spot to serve it from.
+## not burnt, the total height range stays below MAX_LEVEL_DIFF (workers flatten
+## the rest during construction) AND workers have a reachable spot to serve it
+## from.
+##
+## TREES (user spec 2026-12-10): a construction site may be placed over trees —
+## its workers fell them first and only then grade the plot (Building.site_tree).
+## That is `allow_trees`, which place_building and the build menu's ghost pass.
+## It is OFF by default because every other caller wants clear ground: the
+## pre-built start bases (a finished hut must not swallow a tree) and the AI's
+## plot search, which keeps choosing open plots.
 ##
 ## The approach check (10i, F4) is what stops the reported dead site at the root:
 ## a plot whose entrance cell sits in a neighbour's footprint and whose whole
@@ -141,7 +149,8 @@ func place_building(tribe: Tribe, building_scene: PackedScene, cell: Vector2i,
 ## PLACE_RIM_MARGIN cells around it must lie on the disc. Before, only a
 ## walkable approach cell was required, so a plot could reach over the rounded
 ## rim — the site hung half in the void and its workers walked off the edge.
-func can_place_at(cell: Vector2i, footprint: Vector2i, orientation: int = 0) -> bool:
+func can_place_at(cell: Vector2i, footprint: Vector2i, orientation: int = 0,
+		allow_trees: bool = false) -> bool:
 	if nav_grid == null:
 		return false
 	if not fits_on_disc(nav_grid.terrain, cell, footprint):
@@ -161,8 +170,10 @@ func can_place_at(cell: Vector2i, footprint: Vector2i, orientation: int = 0) -> 
 				return false
 			if nav_grid.is_cell_blocked_by_building(c):
 				return false
-			if tree_manager != null and tree_manager.has_tree_at(c):
+			if not allow_trees and tree_manager != null and tree_manager.has_tree_at(c):
 				return false
+			if terrain.is_scorched(c):
+				return false   # nothing is built on burnt ground (2026-12-10)
 			if terrain.cell_height(c) <= TerrainData.SEA_LEVEL + 0.1:
 				return false
 	if not keeps_building_gap(cell, footprint, orientation):
@@ -250,7 +261,7 @@ func demolish_building(tribe: Tribe, building: Building) -> bool:
 		return false
 	if building.tribe_id != tribe.id or building.health <= 0:
 		return false
-	if building is ReincarnationSite:
+	if building is ReincarnationSite or building is Totem:
 		return false
 	if building.demolishing:
 		return false

@@ -63,6 +63,8 @@ const SEABED_CULL_MARGIN: float = 0.6
 const TERRAIN_ANTI_TILE_MODE: int = 1
 
 var data: TerrainData = null
+## The map's look (sea colours; WorldLook). Set BEFORE build(); null = the defaults.
+var look: WorldLook = null
 
 var _chunks_root: Node3D = null
 var _static_body: StaticBody3D = null
@@ -73,6 +75,14 @@ var _rim: TerrainRim = null
 var _chunk_count: int = TerrainData.SIZE / CHUNK  # chunks per side
 
 
+## The burn map the terrain shader samples (one R8 texel per cell) and the
+## TerrainData.scorch_version it was last uploaded for.
+var _scorch_texture: ImageTexture = null
+var _scorch_seen: int = 0
+const SCORCH_UPLOAD_INTERVAL: float = 0.1
+var _scorch_upload_timer: float = 0.0
+
+
 ## Builds the whole terrain from the given data. Call once at startup.
 func build(p_data: TerrainData) -> void:
 	data = p_data
@@ -80,6 +90,34 @@ func build(p_data: TerrainData) -> void:
 	_ensure_nodes()
 	_build_all_chunks()
 	update_collision()
+
+
+func _process(delta: float) -> void:
+	# Throttled: a spreading lava sheet burns new cells every frame for seconds.
+	_scorch_upload_timer -= delta
+	if _scorch_upload_timer <= 0.0 and data != null and data.scorch_version != _scorch_seen:
+		_scorch_upload_timer = SCORCH_UPLOAD_INTERVAL
+		_upload_scorch()
+
+
+## Hands the burn levels to the terrain shader. TerrainData.scorch is already the
+## image (one byte per cell), so this is a copy and one upload — at most once per
+## fade step (a second) plus whenever lava burns new cells.
+func _upload_scorch() -> void:
+	_scorch_seen = data.scorch_version
+	var mat: ShaderMaterial = _material as ShaderMaterial
+	if mat == null or data.scorch.size() != data.size * data.size:
+		return
+	if mat.get_shader_parameter("scorch_tex") == null:
+		return   # no scorched.png: the layer stays off
+	var img: Image = Image.create_from_data(data.size, data.size, false,
+		Image.FORMAT_R8, data.scorch)
+	if _scorch_texture == null:
+		_scorch_texture = ImageTexture.create_from_image(img)
+		mat.set_shader_parameter("scorch_map", _scorch_texture)
+		mat.set_shader_parameter("scorch_map_size", float(data.size) * TerrainData.CELL_SIZE)
+	else:
+		_scorch_texture.update(img)
 
 
 func _ensure_nodes() -> void:
@@ -111,6 +149,7 @@ func _ensure_nodes() -> void:
 		# Static meshes, no tick — see TerrainRim.
 		_rim = TerrainRim.new()
 		_rim.name = "Rim"
+		_rim.look = look
 		add_child(_rim)
 	_rim.rebuild(data)
 
@@ -141,6 +180,10 @@ func _create_material() -> Material:
 		shader_mat.set_shader_parameter("sand_top", SAND_TOP)
 		shader_mat.set_shader_parameter("rock_bottom", ROCK_BOTTOM)
 		shader_mat.set_shader_parameter("anti_tile_mode", TERRAIN_ANTI_TILE_MODE)
+		# Burnt ground (2026-12-10). The layer stays off (scorch_map_size 0) until
+		# the first cell burns — see _upload_scorch.
+		shader_mat.set_shader_parameter("scorch_tex",
+			AssetLibrary.texture("textures/terrain/scorched.png"))
 		return shader_mat
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -211,10 +254,10 @@ func _ensure_water() -> void:
 	# square water hanging over the void. The texture is fed INTO the shader instead.
 	var smat: ShaderMaterial = ShaderMaterial.new()
 	smat.shader = preload("res://shaders/water.gdshader")
-	smat.set_shader_parameter("deep", Vector3(
-		COLOR_WATER.r, COLOR_WATER.g, COLOR_WATER.b))
-	smat.set_shader_parameter("crest", Vector3(
-		COLOR_WATER_HIGHLIGHT.r, COLOR_WATER_HIGHLIGHT.g, COLOR_WATER_HIGHLIGHT.b))
+	var deep: Color = look.water_deep if look != null else COLOR_WATER
+	var crest: Color = look.water_crest if look != null else COLOR_WATER_HIGHLIGHT
+	smat.set_shader_parameter("deep", Vector3(deep.r, deep.g, deep.b))
+	smat.set_shader_parameter("crest", Vector3(crest.r, crest.g, crest.b))
 	smat.set_shader_parameter("disc_center",
 		Vector2(data.disc_center(), data.disc_center()))
 	# The land's mesh edge is now an inscribed polygon of exactly this circle, so a
@@ -229,6 +272,12 @@ func _ensure_water() -> void:
 	if water_tex != null:
 		smat.set_shader_parameter("albedo_tex", water_tex)
 		smat.set_shader_parameter("use_tex", true)
+	# A map with its own sea (WorldLook): the colour comes from its colour map.
+	if look != null and look.water_tint_texture != "":
+		var tint_tex: Texture2D = AssetLibrary.texture(look.water_tint_texture)
+		if tint_tex != null:
+			smat.set_shader_parameter("tint_tex", tint_tex)
+			smat.set_shader_parameter("use_tint_tex", true)
 	water.material_override = smat
 	add_child(water)
 

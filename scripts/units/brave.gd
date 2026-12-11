@@ -920,8 +920,9 @@ func _tick_job(delta: float) -> void:
 	_fetch_check_timer -= delta
 	if _fetch_check_timer <= 0.0:
 		_fetch_check_timer = FETCH_CHECK_INTERVAL
-		if (task == Task.CHOP or task == Task.PICKUP) and not _job_needs_my_wood():
-			_call_off_fetch()
+		if (task == Task.CHOP or task == Task.PICKUP) and not _job_needs_my_wood() \
+				and not (task == Task.CHOP and _stands_on_job_plot(task_tree)):
+			_call_off_fetch()   # (a tree on the plot is felled whether wood is needed or not)
 	# Terrain deformation (landbridge, earthquake, sink) can cut a worker off
 	# from its site. Checked once a second (O(1) island compare): the brave then
 	# drops its wood where it stands and quits instead of walking forever
@@ -1007,6 +1008,11 @@ func _choose_job_task() -> void:
 			_choose_workshop_task()
 			return
 		_choose_repair_task()
+		return
+	# Trees on the plot come down before anything else (user spec 2026-12-10):
+	# the site cannot be graded while they stand. Who cannot fell (a technician)
+	# or finds every remaining tree burning goes on to fetch wood below.
+	if job.has_site_trees() and _claim_site_tree():
 		return
 	if job.needs_flatten() and job.has_unclaimed_flatten_cell():
 		if _claim_flatten():
@@ -1198,6 +1204,34 @@ func _enemies_near(pos: Vector3, radius: float) -> bool:
 	return false
 
 
+## Takes on a tree that stands on the site's own plot (Building.site_tree). It is
+## an ordinary job chop — the wood is carried to the site — except that it goes on
+## whether or not the site still wants wood: the tree has to go either way.
+func _claim_site_tree() -> bool:
+	if tree_manager == null or not can_gather_wood():
+		return false
+	var tree: TreeResource = job.site_tree(position)
+	if tree == null:
+		return false
+	tree.add_claimer(self)
+	task_tree = tree
+	_chop_timer = tree.chop_time()
+	task = Task.CHOP
+	_reset_seek()
+	return true
+
+
+## True when `tree` stands on the plot of this worker's construction site.
+## Untyped parameter: the tree may be freed (see _tree_valid).
+func _stands_on_job_plot(tree) -> bool:
+	if not _tree_valid(tree) or job == null or not is_instance_valid(job) \
+			or not job.under_construction:
+		return false
+	return job.footprint_rect().has_point(Vector2i(
+		int(floor(tree.position.x / TerrainData.CELL_SIZE)),
+		int(floor(tree.position.z / TerrainData.CELL_SIZE))))
+
+
 func _claim_flatten() -> bool:
 	var c: Vector2i = job.claim_flatten_cell(position)
 	if c.x < 0:
@@ -1227,9 +1261,13 @@ func _tick_flatten(delta: float) -> void:
 func _tick_job_chop(delta: float) -> void:
 	if not _tree_valid(task_tree):
 		task_tree = null
-		_end_subtask(TASK_RETRY)
+		# A tree on the plot that fell to somebody else: straight on to the next.
+		_end_subtask(0.0 if job.has_site_trees() else TASK_RETRY)
 		return
-	if not _seek(task_tree.position, CHOP_RANGE, delta):
+	# A tree on the plot stands on nav-solid cells: the last stretch is walked
+	# directly, like a grader's way to its cell.
+	var site_chop: bool = _stands_on_job_plot(task_tree)
+	if not _seek(task_tree.position, CHOP_RANGE, delta, site_chop):
 		return
 	_set_working(true)
 	_face_toward(task_tree.position)
@@ -1237,7 +1275,7 @@ func _tick_job_chop(delta: float) -> void:
 	if _chop_timer <= 0.0:
 		carried_wood += tree_manager.harvest_tree(task_tree)
 		if carried_wood >= CARRY_CAPACITY or not _tree_valid(task_tree) \
-				or not _job_wants_wood():
+				or (not site_chop and not _job_wants_wood()):
 			if tree_manager != null and _tree_valid(task_tree):
 				tree_manager.release_claim(task_tree, self)
 			task_tree = null

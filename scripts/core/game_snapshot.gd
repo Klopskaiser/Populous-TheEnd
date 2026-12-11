@@ -55,6 +55,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 		"terrain": {
 			"size": ctx.terrain_data.size,
 			"heights": ctx.terrain_data.heights.duplicate(),
+			# Burnt ground (2026-12-10): the levels and the fade clock.
+			"scorch": ctx.terrain_data.scorch_state(),
 		},
 		"trees": _capture_trees(ctx),
 		# Spell "Baumwachstum" (2026-12-06): the open growth zones with their timers.
@@ -70,6 +72,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 	}
 	if ctx.survival != null:
 		data["survival"] = ctx.survival.save_state(unit_index)
+	if ctx.totem_world != null:
+		data["totem_world"] = ctx.totem_world.save_state()
 	if ctx.game_state != null:
 		data["tracking"] = ctx.game_state.save_tracking()
 	if ctx.camera != null and ctx.camera.has_method("save_view"):
@@ -291,6 +295,7 @@ static func _capture_tribe(t: Tribe) -> Dictionary:
 		"max_airships": t.max_airships,
 		"eliminated": t.eliminated,
 		"ritual_sacrifices": t.ritual_sacrifices,
+		"totem_sacrifices": t.totem_sacrifices,
 		"ritual_feeds_golems": t.ritual_feeds_golems,
 		"ai_personality_name": t.ai_personality_name,
 		"spells": spells,
@@ -316,6 +321,7 @@ static func apply_terrain(td: TerrainData, data: Dictionary) -> bool:
 		return false
 	td.heights = heights.duplicate()
 	td._average_height = -INF
+	td.restore_scorch(terrain.get("scorch", {}))
 	return true
 
 
@@ -678,6 +684,7 @@ static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
 	t.max_airships = int(d.get("max_airships", t.max_airships))
 	t.eliminated = bool(d.get("eliminated", false))
 	t.ritual_sacrifices = int(d.get("ritual_sacrifices", 0))
+	t.totem_sacrifices = int(d.get("totem_sacrifices", 0))
 	t.ritual_feeds_golems = bool(d.get("ritual_feeds_golems", true))
 	t.ai_personality_name = String(d.get("ai_personality_name", ""))
 	for s in d.get("spells", []):
@@ -725,6 +732,10 @@ static func fingerprint(data: Dictionary) -> PackedStringArray:
 	for h in heights:
 		sum += h
 	lines.append("terrain %d %d %.2f" % [int(terrain.get("size", 0)), heights.size(), sum])
+	var burnt: int = 0
+	for level in (terrain.get("scorch", {}) as Dictionary).get("levels", PackedByteArray()):
+		burnt += level
+	lines.append("scorch %d" % burnt)
 	for section in ["trees", "tree_zones", "piles", "buildings", "units", "tribes", "ai"]:
 		var items: PackedStringArray = PackedStringArray()
 		for item in data.get(section, []):
@@ -737,7 +748,7 @@ static func fingerprint(data: Dictionary) -> PackedStringArray:
 			items.append("%s %s" % [section, _norm(item)])
 		items.sort()
 		lines.append_array(items)
-	for key in ["survival", "tracking"]:
+	for key in ["survival", "totem_world", "tracking"]:
 		if data.has(key):
 			lines.append("%s %s" % [key, _norm(data[key])])
 	return lines

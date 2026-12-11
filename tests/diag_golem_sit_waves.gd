@@ -139,7 +139,7 @@ func _golem(w: Dictionary, mode: String) -> Golem:
 	var g: Golem = w.um.spawn_unit(scene, 0, _centre) as Golem
 	g.facing = Vector3(0, 0, 1)
 	g.snap_heading()
-	# As the start mission (Main._spawn_chamber_golem): grown by kills to the first sit size.
+	# As the golem survival (Main._spawn_grown_golem): grown by kills to the first sit size.
 	while not g.can_sit() and g.kills < 2000:
 		g._credit_kill()
 	g._stretch_queued = false

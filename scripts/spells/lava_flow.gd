@@ -139,6 +139,7 @@ func tick(delta: float) -> void:
 		_since_check = 0.0
 		_ignite_touching_units(step)
 		_update_hazard()
+		_scorch_ground()
 	_visual_timer -= delta
 	if _visual_timer <= 0.0:
 		_visual_timer = VISUAL_INTERVAL
@@ -223,21 +224,30 @@ func _ignite_touching_units(step: float) -> void:
 func _update_hazard() -> void:
 	if _hazard_nav == null:
 		return
-	var m: float = Balance.LAVA_PATH_MARGIN
-	var along_max: float = CONTACT_RADIUS + m
-	var across_max: float = _contact_half_width() + m
+	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells,
+		_molten_cells(_hazard_nav.terrain, Balance.LAVA_PATH_MARGIN))
+
+
+## Cells (index z * size + x) whose centre lies in a molten segment's contact box
+## grown by `margin` — the area _covering_molten burns.
+func _molten_cells(td: TerrainData, margin: float) -> PackedInt32Array:
+	var along_max: float = CONTACT_RADIUS + margin
+	var across_max: float = _contact_half_width() + margin
 	var reach: float = Vector2(along_max, across_max).length()
 	var cs: float = TerrainData.CELL_SIZE
-	var size: int = _hazard_nav.terrain.size
+	var size: int = td.size
 	var seen: Dictionary[int, bool] = {}
 	for seg in _segments:
 		if seg.cooled:
 			continue
 		var p: Vector3 = seg.pos
 		var d: Vector3 = seg.dir
-		var box: Rect2i = LavaCommon.cell_box(_hazard_nav, p.x, p.z, reach)
-		for z in range(box.position.y, box.end.y):
-			for x in range(box.position.x, box.end.x):
+		var x0: int = clampi(floori((p.x - reach) / cs), 0, size - 1)
+		var x1: int = clampi(floori((p.x + reach) / cs), 0, size - 1)
+		var z0: int = clampi(floori((p.z - reach) / cs), 0, size - 1)
+		var z1: int = clampi(floori((p.z + reach) / cs), 0, size - 1)
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
 				var idx: int = z * size + x
 				if seen.has(idx):
 					continue
@@ -248,8 +258,17 @@ func _update_hazard() -> void:
 				if absf(dx * -d.z + dz * d.x) > across_max:
 					continue
 				seen[idx] = true
-	_hazard_cells = LavaCommon.sync_hazard(_hazard_nav, _hazard_cells,
-		PackedInt32Array(seen.keys()))
+	return PackedInt32Array(seen.keys())
+
+
+## Scorched ground (user spec 2026-12-10): the cells under the molten segments are
+## burnt, whichever lava this is — the earthquake's fault lava leaves no black
+## crust of its own (`scorch` off), but the ground it ran over is burnt all the same.
+func _scorch_ground() -> void:
+	if terrain_data == null:
+		return
+	for idx in _molten_cells(terrain_data, 0.0):
+		terrain_data.scorch_index(idx)
 
 
 func _release_hazard() -> void:

@@ -1,0 +1,60 @@
+class_name WorldLook extends RefCounted
+
+## How a map LOOKS apart from its heights (2026-12-10, the volcano world): the sea,
+## the waterfall at the rim, the minimap's water and the sky. Every map but the
+## volcano world uses the defaults — the Populous blue and the plain starfield.
+##
+## Read by Terrain (sea), TerrainRim (waterfall), Minimap and Main (sky). The
+## values are look only; nothing in the simulation asks for them.
+
+## The sea's colour pair (water.gdshader / waterfall.gdshader `deep` and `crest`).
+var water_deep: Color = Terrain.COLOR_WATER
+var water_crest: Color = Terrain.COLOR_WATER_HIGHLIGHT
+## Colour map the sea takes its colour from (under assets/, "" = none: the sea
+## is `water_deep`/`water_crest` with the grey detail map).
+var water_tint_texture: String = ""
+## The light the waterfall glows with where it thins out.
+var waterfall_glow: Color = Color(0.55, 0.80, 1.0)
+## Minimap water, shallow and deep.
+var minimap_water: Color = Minimap.COLOR_WATER
+var minimap_water_deep: Color = Minimap.COLOR_WATER_DEEP
+## Panorama the starfield adds its clouds from (under assets/, "" = the
+## procedural nebula only).
+var sky_texture: String = ""
+## Starfield uniforms that differ from the shader's defaults.
+var sky_params: Dictionary = {}
+
+
+static func for_map(map_id: String) -> WorldLook:
+	var look: WorldLook = WorldLook.new()
+	if map_id == MapGenerator.VOLCANO_WORLD:
+		# Blood-red sea under a purple and red star nebula.
+		look.water_deep = Color(0.23, 0.0, 0.012)
+		look.water_crest = Color(0.40, 0.012, 0.02)
+		look.water_tint_texture = "textures/terrain/water_blood.png"
+		look.waterfall_glow = Color(1.0, 0.42, 0.34)
+		look.minimap_water = Color(0.52, 0.05, 0.07)
+		look.minimap_water_deep = Color(0.26, 0.01, 0.03)
+		look.sky_texture = "textures/sky/nebula_crimson.png"
+		look.sky_params = {
+			"sky_top": Color(0.020, 0.006, 0.030),
+			"sky_bottom": Color(0.045, 0.012, 0.040),
+			# The procedural clouds step back: the panorama carries the nebula.
+			"nebula": Color(0.16, 0.03, 0.14),
+			"nebula_strength": 0.30,
+		}
+	return look
+
+
+## Sets the starfield material up for this look. Every uniform a look may touch is
+## written (null = the shader's default): the material is a sub-resource of the
+## main scene and shared by every match of the session.
+func apply_sky(material: ShaderMaterial) -> void:
+	if material == null:
+		return
+	for key in ["sky_top", "sky_bottom", "nebula", "nebula_strength",
+			"star_density", "star_brightness", "nebula_tex_strength"]:
+		material.set_shader_parameter(key, sky_params.get(key))
+	var tex: Texture2D = AssetLibrary.texture(sky_texture) if sky_texture != "" else null
+	material.set_shader_parameter("nebula_tex", tex)
+	material.set_shader_parameter("use_nebula_tex", tex != null)

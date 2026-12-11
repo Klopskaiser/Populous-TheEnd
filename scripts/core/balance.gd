@@ -1848,6 +1848,15 @@ const LAVA_AVOID_LOOKAHEAD: float = 8.0
 ## (Kostendeckel, wenn es keinen Weg außen herum gibt).
 const LAVA_REPLAN_WAYPOINTS: int = 3
 
+# --- VERBRANNTER BODEN (Nutzervorgabe 2026-12-10) ---
+## Alles, worüber Lava läuft, ist verbrannt (TerrainData.scorch): dort wächst
+## nichts und es kann nicht gebaut werden; stehende Gebäude bleiben unberührt.
+## Sekunden, bis verbrannter Boden ohne neue Lava wieder ganz normal ist.
+const SCORCH_RECOVER_TIME: float = 180.0
+## Ab diesem Brandwert (0..1) gilt ein Feld als verbrannt. Darunter ist der Boden
+## schon fast wieder der alte — bei 0,35 sind das die letzten 63 s der Erholung.
+const SCORCH_BLOCK_LEVEL: float = 0.35
+
 # =============================================================================
 # ZAUBER — Ladungen (charge_cost = Mana pro Ladung) und Reichweite
 # =============================================================================
@@ -2895,3 +2904,43 @@ const GOLEM_SURVIVAL_INTERVAL: float = 45.0
 const GOLEM_SURVIVAL_FIRST_DELAY: float = 20.0
 ## Abstand der beiden Golems von der Kartenmitte (Zellen, links und rechts).
 const GOLEM_SURVIVAL_SPREAD: int = 10
+
+
+# --- Vulkanwelt: Totem und Vulkane (Nutzervorgabe 2026-12-10) --------------------------
+# Karte "Vulkanwelt" (MapGenerator.VOLCANO_WORLD), Regeln in TotemWorld. Jeder Stamm hat
+# ein unzerstoerbares Totem; ein hineingeschickter Gefolgsmann verschwindet und
+# beruhigt die Welt fuer TOTEM_CALM_TIME. Laeuft die Zeit ohne Opfer ab, brechen um
+# die eigene Siedlung Vulkane aus: alle TOTEM_UNREST_INTERVAL einer, auf einem Ring,
+# der in TOTEM_UNREST_APPROACH_TIME von START_DISTANCE auf MIN_DISTANCE schrumpft.
+const TOTEM_FOOTPRINT: Vector2i = Vector2i(3, 3)
+## Nur fuer Anzeigen: das Totem nimmt keinen Schaden.
+const TOTEM_HP: int = 1000
+## Sekunden, die ein Gefolgsmann im Totem ist, bevor das Opfer zaehlt.
+const TOTEM_SACRIFICE_TIME: float = 2.0
+## Ruhe nach einem Opfer und zu Spielbeginn (s): "so etwa 4 min".
+const TOTEM_CALM_TIME: float = 240.0
+## Ab dieser Restzeit warnt die Anzeige, und die Augen des Totems gluehen staerker.
+const TOTEM_WARNING_TIME: float = 60.0
+## Erster Vulkan nach Ablauf der Zeit, danach alle TOTEM_UNREST_INTERVAL ("langsam").
+const TOTEM_UNREST_FIRST_DELAY: float = 15.0
+const TOTEM_UNREST_INTERVAL: float = 40.0
+## Abstand des Ausbruchs von der Siedlungsmitte (m): beginnt bei START, erreicht nach
+## TOTEM_UNREST_APPROACH_TIME Sekunden Unruhe MIN ("naeherkommend").
+const TOTEM_UNREST_START_DISTANCE: float = 52.0
+const TOTEM_UNREST_MIN_DISTANCE: float = 8.0
+const TOTEM_UNREST_APPROACH_TIME: float = 300.0
+## Kein Ausbruch naeher als das an einem Totem (Kegelradius 7 + Lavasaum): es muss
+## erreichbar bleiben, sonst liesse sich die Unruhe nie beenden.
+const TOTEM_SAFE_RADIUS: float = 13.0
+## Die Mitte: erster Ausbruch nach FIRST_DELAY, danach alle MIN..MAX Sekunden,
+## unabhaengig von den Totems. SMOOTH_DELAY nach einem Ausbruch (Kegel 3 s + Lava
+## 20 s) wird die Ascheebene in SMOOTH_DURATION wieder eingeebnet.
+const TOTEM_CENTER_FIRST_DELAY: float = 60.0
+const TOTEM_CENTER_INTERVAL_MIN: float = 70.0
+const TOTEM_CENTER_INTERVAL_MAX: float = 110.0
+const TOTEM_CENTER_SMOOTH_DELAY: float = 30.0
+const TOTEM_CENTER_SMOOTH_DURATION: float = 8.0
+## Die KI schickt ihr Opfer, sobald die Restzeit hierunter faellt.
+const TOTEM_AI_LEAD: float = 60.0
+## Abstand des Totems vom Basisanker (Zellen) beim Spielstart.
+const TOTEM_BASE_OFFSET: Vector2i = Vector2i(8, -3)

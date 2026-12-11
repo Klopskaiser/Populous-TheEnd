@@ -87,6 +87,34 @@ var _release_frac: float = -1.0
 var _release_offset: Vector3 = Vector3.ZERO
 
 
+static var _stone_look: Dictionary = {}
+static var _stone_look_loaded: bool = false
+
+
+## Mesh and scale ({"mesh": Mesh, "scale": Vector3}) of the "Stone" in the
+## catapult model, for projectiles that fly as the catapult's stone without a
+## catapult at hand (the firestorm, 2026-12-10). Empty when the model or its stone
+## is missing. Loaded once; the model instance it is read from is freed again.
+static func catapult_stone() -> Dictionary:
+	if _stone_look_loaded:
+		return _stone_look
+	_stone_look_loaded = true
+	var model: Node3D = AssetLibrary.instantiate_model("models/units/siege_engine.glb")
+	if model == null:
+		return _stone_look
+	var stone: MeshInstance3D = model.find_child("Stone", true, false) as MeshInstance3D
+	if stone != null and stone.mesh != null:
+		# Not in the tree, so no global_transform: walk the parents up to the root.
+		var xf: Transform3D = Transform3D.IDENTITY
+		var node: Node = stone
+		while node is Node3D:
+			xf = (node as Node3D).transform * xf
+			node = node.get_parent()
+		_stone_look = {"mesh": stone.mesh, "scale": xf.basis.get_scale()}
+	model.free()
+	return _stone_look
+
+
 ## Seconds a stone needs for `flat_dist` metres (same clamp as setup's _total).
 static func flight_time(flat_dist: float) -> float:
 	return maxf(flat_dist, 0.1) / SPEED

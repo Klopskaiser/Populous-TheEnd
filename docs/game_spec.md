@@ -184,6 +184,36 @@
   `TerrainRim.WATERFALL_TUCK` (0,25 m) innerhalb des Randes auf `SEA_LEVEL`, also unter der
   deckenden Meeresfläche. Das Wasser kommt so unter der Kante hervor.
 
+### Verbrannter Boden, Feuerprojektile, Kartenaussehen (Nutzervorgabe 2026-12-10)
+
+- **Verbrannter Boden** ist ein vierter Bodentyp über Sand, Gras und Fels. Er ist kein Höhenband, sondern eine
+  Schicht je Zelle: `TerrainData.scorch` (ein Byte je Zelle, 255 = frisch verbrannt). Alles, worüber Lava läuft, wird
+  verbrannt: die Lavadecke des Vulkans und die Pfütze des Katapults (`LavaSurge._scorch_ground`), der Lavastrom und
+  die Spaltenlava des Erdbebens (`LavaFlow._scorch_ground`). Wasser und Leere verbrennen nicht.
+- Ohne neue Lava erholt sich der Boden gleichmäßig in `Balance.SCORCH_RECOVER_TIME` (180 s) zu dem Boden, der dort
+  nach der Höhe hingehört (`TerrainData.tick_scorch`, getaktet aus `UnitManager.tick`). Neue Lava setzt die Zelle
+  wieder auf voll.
+- Solange die Stufe mindestens `Balance.SCORCH_BLOCK_LEVEL` (0,35, also etwa die ersten 117 s) beträgt, gilt die
+  Zelle als verbrannt (`TerrainData.is_scorched`): dort wird **nichts gebaut** (`TribeCommands.can_place_at`) und
+  **nichts wächst** (kein Setzling, kein Spross, stehende Bäume wachsen nicht weiter: `TreeManager`). Gebäude, die
+  schon stehen, bleiben unverändert.
+- Darstellung: eigene Textur `assets/textures/terrain/scorched.png` (erzeugt, siehe
+  `tools/terrain_textures/LIESMICH.md`), im Terrain-Shader über eine Brandkarte (`scorch_map`, ein Texel je Zelle,
+  `Terrain._upload_scorch`) eingeblendet. Der Rand franst mit einem Rauschmuster aus, und die Fläche löst sich beim
+  Erholen in Flecken auf. Die Minimap färbt verbrannte Zellen dunkel (`Minimap.COLOR_SCORCH`).
+- **Feuerball** (Feuerkrieger `Fireball`, Schamanin `FireballBolt`): statt der orangen Kugel ein Komet mit
+  weißglühendem Kopf und züngelndem Schweif (`FireballLook`, `shaders/fireball.gdshader`). Ein Streifen aus sechs
+  Eckpunkten je Ball, ein gemeinsames Material ohne Textur, Licht und Partikel; nur `seed` ist je Ball verschieden.
+  Der Streifen dreht sich um die Flugachse zur Kamera, der Kopf liegt in der Bildebene.
+- **Feuerregen**: die Geschosse sehen aus wie das des Katapults, ein brennender, sich überschlagender Stein mit
+  Feuerschweif (`FireballBolt.stone_look`, Modell aus `SiegeShot.catapult_stone()`). Nur das Aussehen; Schaden,
+  Brand und Streuung des Feuerregens sind unverändert, es entstehen keine Lavapfützen.
+- **Kartenaussehen** (`WorldLook.for_map`): eine Karte kann Meer, Wasserfall, Minimap-Wasser und Himmel selbst
+  festlegen. Alle Karten außer der Vulkanwelt nutzen die Vorgaben. Der Himmelshader kann dazu ein Nebelpanorama
+  einblenden (`nebula_tex`), der Wassershader seine Farbe aus einer Farbtextur nehmen (`tint_tex`). Das Ambient
+  bleibt `AMBIENT_SOURCE_COLOR`.
+- Prüfung: `tests/test_scorched_ground.gd`, Optik `tests/diag_fire_look.gd`.
+
 ## 4. Einheiten & Steuerung
 
 | Einheit | Rolle |
@@ -471,8 +501,8 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
 - **Kamera:** nur mit Overdrive zoomt sie über die ferne Stufe hinaus in Schritten von ×1,4 bis 2500 m
   Abstand, die Sichtweite wächst mit (`CameraRig.enable_overdrive_zoom`, `Main.OVERDRIVE_CAMERA_MAX_BOOM`);
   ohne Overdrive bleibt es bei 117 m.
-- **Startmission:** mit Overdrive steht die große Golemin einen Schritt vor 1 km da (941 m, 7800 Kills) —
-  150 Kills später zerbricht die Welt.
+- **Startmission:** seit 2026-12-10 abends ohne Golems (Nutzerwunsch; vorher standen dort zwei, mit Overdrive die
+  große einen Schritt vor 1 km). Den Overdrive probiert man an einer selbst beschworenen Golemin.
 - Bekannt: der Brandeffekt ist bei dieser Größe grob gepixelt; steht die Kamera in ihrem Körper, ist sie
   von innen nicht zu sehen. Die Brocken sind offene Schalen wie bei der Feuerramme. Verliert während der
   Sequenz ein Stamm seine letzte Einheit, gilt dieses Ergebnis vor dem Unentschieden.
@@ -765,6 +795,32 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   seine Baustelle wegnimmt (Landbrücke, Erdbeben, Absinken), legt sein Holz ab und
   beendet den Auftrag statt hängen zu bleiben.
 
+### Bauen über Bäumen (Nutzervorgabe 2026-12-10)
+
+- Ein Bauplatz darf dort gesetzt werden, wo Bäume stehen (`TribeCommands.place_building` und der Geist im Baumenü
+  rufen `can_place_at(..., allow_trees = true)`). Die Startbasen und die Platzsuche der KI verlangen weiter freien
+  Boden (Vorgabe `allow_trees = false`).
+- Die Bäume auf dem Grundriss werden **zuerst gefällt**, erst dann wird eingeebnet: `Building.needs_flatten()` ist
+  falsch, solange `has_site_trees()` gilt. Die Arbeiter der Baustelle fällen sie selbst (`Brave._claim_site_tree`,
+  Baum mit den wenigsten Händen zuerst, dann der nächste) und tragen das Holz wie jedes andere zur Baustelle. Sie
+  fällen auch dann, wenn die Baustelle kein Holz mehr braucht.
+- Ein brennender Baum wird nicht gefällt, blockiert das Einebnen aber, bis er abgebrannt ist. Solange Arbeiter an den
+  Bäumen sind, läuft die Verfallsuhr der Baustelle nicht.
+- Prüfung: `tests/test_build_over_trees.gd`.
+
+### Totem (Vulkanwelt, Nutzervorgabe 2026-12-10)
+
+- Eigenes Gebäude `Totem` (`scenes/buildings/totem.tscn`, 3 × 3), nur auf der Karte Vulkanwelt: jeder Stamm hat von
+  Beginn an genau eines neben seiner Basis (`Balance.TOTEM_BASE_OFFSET`). Es steht nicht im Baumenü, niemand baut es.
+- **Unzerstörbar** wie der Reinkarnationsplatz: kein Angriffsziel (`is_attackable()` falsch), kein Schaden durch
+  Einheiten, Zauber, Lava oder Geländeverformung (`SpellContext.check_terrain_integrity` überspringt es), kein Abriss
+  (`TribeCommands.demolish_building`). Es geht nur mit seinem Stamm unter (`Tribe.eliminate`).
+- Gefolgsleute werden hineingeschickt wie in die Ritualkammer (Rechtsklick, sie stellen sich an, einer geht hinein)
+  und **verschwinden** nach `TOTEM_SACRIFICE_TIME` (2 s). Das Opfer kostet kein Mana; gezählt wird in
+  `Tribe.totem_sacrifices`. Nur eigene Braves.
+- Modell: prozedural (Pfahl aus drei Köpfen auf Steinsockel, Flügel und Kappe in Stammesfarbe, Hörner). Die Augen
+  zeigen den Zustand: ruhig, Warnung in der letzten Minute, Zorn (`Totem.Mood`).
+
 ## 6. Magiesystem
 
 - **Zaubern in engen Basen und vom Luftschiff (Fehlerbehebung 2026-12-10, Nutzerreport Vier Rampen):**
@@ -996,7 +1052,32 @@ Achsen in 0,352 · size Abstand), von jedem eine lange (~90 Zellen), breite (24 
 (0,37 m je Zelle ≈ 20°, begehbar, unter `STEEP_ROLL_SLOPE`) hinab zum ebenen Quadrat in der Mitte (28 × 28, Höhe 5),
 wo sich alle vier treffen. Alles andere ist Wasser; jede Kante fällt als Klippe ab, die Rampen sind die einzigen
 Landwege. Plateaus liegen über `GRASS_MAX` (Fels, nur Standardbäume).
-Reihenfolge im Menü: Insel, Plateau, Seenland, Große Insel, Flusstal, Kontinent, Inselreich, Vier Rampen.
+**Vulkanwelt** (`vulkanwelt`, `VOLC_*`, Nutzervorgabe 2026-12-10) — doppelte Kante (288). Ein runder Kontinent mit
+sanften Hügeln in einem **blutroten Meer** unter einem **lila-roten Sternennebel** (`WorldLook`: Texturen
+`assets/textures/terrain/water_blood.png` und `assets/textures/sky/nebula_crimson.png`, beide erzeugt; Wasserfall und
+Minimap-Wasser rot). Basen auf den Achsen in 0,30 · size Abstand (Spieler Süd, dann Nord, West, Ost), Bauflächen
+geglättet, je ein See auf den Diagonalen, ringsum Küste und Wasserfall. In der Mitte eine ebene Ascheebene
+(Radius 0,10 · size ≈ 29 m, Höhe `VOLC_CENTER_HEIGHT`).
+Eigene Regeln (`TotemWorld`, Werte `Balance.TOTEM_*`):
+- **Je Stamm eine Uhr.** Sie startet mit `TOTEM_CALM_TIME` (240 s). Jedes Opfer im eigenen Totem stellt sie wieder auf
+  die volle Zeit; mehrere Opfer auf einmal bringen nicht mehr.
+- **Läuft sie ab, beginnt die Unruhe:** nach `TOTEM_UNREST_FIRST_DELAY` (15 s) bricht der erste Vulkan aus, danach
+  alle `TOTEM_UNREST_INTERVAL` (40 s) ein weiterer. Sie stehen auf einem Ring um die Siedlungsmitte (Mittel der
+  Gebäude des Stammes ohne Totem, `TotemWorld.settlement_center`), der mit der Dauer der Unruhe schrumpft: von
+  `TOTEM_UNREST_START_DISTANCE` (52 m) auf `TOTEM_UNREST_MIN_DISTANCE` (8 m) in `TOTEM_UNREST_APPROACH_TIME` (300 s).
+  Das nächste Opfer beendet die Unruhe; die nächste beginnt wieder außen.
+- **Gilt für jeden Stamm**, auch für die Gegner. Eine KI opfert von selbst: ab `TOTEM_AI_LEAD` (60 s) Restzeit schickt
+  `TotemWorld._tick_ai_duty` den nächsten freien Brave ins Totem. Hat sie keinen, trifft es auch sie.
+- **Die Mitte** bricht unabhängig von allen Uhren aus: erstmals nach `TOTEM_CENTER_FIRST_DELAY` (60 s), danach alle
+  `TOTEM_CENTER_INTERVAL_MIN`..`MAX` (70–110 s) an einem zufälligen Punkt der Ascheebene. `TOTEM_CENTER_SMOOTH_DELAY`
+  (30 s) später wird die Ebene in `TOTEM_CENTER_SMOOTH_DURATION` (8 s) wieder eingeebnet (`TotemWorld.smooth_center`).
+- Die Vulkane sind die des Zaubers (bleibender Berg, zwei Lavawellen, verbrannter Boden) und gehören niemandem. Kein
+  Ausbruch steht näher als `TOTEM_SAFE_RADIUS` (13 m) an einem Totem, damit es erreichbar bleibt.
+- Anzeige oben in der Mitte (`TotemHud`): Restzeit, Warnung in der letzten Minute, in der Unruhe Dauer und Abstand des
+  nächsten Vulkans. Meldungen beim Beginn der Unruhe und nach dem Opfer.
+- Prüfung: `tests/test_totem_world.gd`; Optik `tests/diag_volcano_world_look.gd` (Karte, Himmel, Meer, Totem) und
+  `tests/diag_volcano_world_match.gd` (echte Partie bis in die Unruhe).
+Reihenfolge im Menü: Insel, Plateau, Seenland, Große Insel, Flusstal, Kontinent, Inselreich, Vier Rampen, Vulkanwelt.
 Prüfung: `tests/test_maps.gd`.
 
 ## 7. Skirmish-KI
@@ -1201,8 +1282,8 @@ Wellen werden gekürzt, wenn der Spieler nicht genug tötet.
 **Golem-Überleben (Nutzervorgabe 2026-11-19):** vierter Eintrag (`MatchConfig.survival_golems()`, `-- survival_golems`,
 `Main._setup_golem_survival`): der Spieler hat nur **zwei normale Golems**, schon auf **31,3 m** gewachsen
 (`GOLEM_SURVIVAL_HEIGHT`, über Kills wie im Spiel, ohne Strecken, und das Modell gleich in voller Größe —
-`Golem.snap_shown_size`; vorher wuchs die Figur über ~20 s auf ihre Größe, auch in der Startmission, dort jetzt
-ebenfalls sofort), 10 Zellen links und rechts der Mitte; keine Basis, keine Schamanin. **Endlose Wellen von allen
+`Golem.snap_shown_size`; vorher wuchs die Figur über ~20 s auf ihre Größe; die Startmission hatte bis
+2026-12-10 ebenfalls zwei Golems, seitdem keine), 10 Zellen links und rechts der Mitte; keine Basis, keine Schamanin. **Endlose Wellen von allen
 Seiten in kleinen Trupps** (`all_fronts`: jede Welle aus allen 8 Spawnpunkten), erste Welle 50 Einheiten nach 20 s,
 dann **+14 je Welle alle 45 s** (`linear_first`/`linear_step`, `GOLEM_SURVIVAL_*`). **Verloren erst, wenn beide Golems
 tot sind:** die Golems sind `SurvivalMode.guardians` — solange einer lebt, ist der Spielerstamm von der Siegprüfung
@@ -1250,3 +1331,8 @@ und Gebäude die Golems (`_hunt_target`).
   Ertrinken) zählt für den letzten Verursacher; eigene Tote, Fahrzeuge und zerfallende Golems
   sind kein Kill. Standbild: `& $GODOT --path D:\game\Populous-TheEnd res://scenes/main.tscn -- endscreen-shot=<png>`
   (ohne `--headless`).
+
+- **Ergänzung 2026-12-10:** Zum Spielstand gehören der verbrannte Boden (`terrain.scorch`, auch im Fingerabdruck),
+  `Tribe.totem_sacrifices` und auf der Vulkanwelt die Uhren von `TotemWorld` (`totem_world`: Restzeiten, Unruhe,
+  Zähler, Zeitgeber der Mitte, Zufallszustand). Laufende Ausbrüche sind wie alle Zaubereffekte nicht gespeichert.
+  Rundlauf geprüft mit `-- skirmish=3 map=vulkanwelt save-roundtrip=270 roundtrip-run=60`.

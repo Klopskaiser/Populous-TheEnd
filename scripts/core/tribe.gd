@@ -96,6 +96,9 @@ var eliminated: bool = false
 ## Braves sacrificed in the tribe's ritual chambers (RitualChamber): every
 ## RITUAL_CHAMBER_BRAVES_PER_REWARD-th brings a reward.
 var ritual_sacrifices: int = 0
+## Followers given to the tribe's totem (Totem, volcano world): TotemWorld reads
+## the count and calms the world on every new one.
+var totem_sacrifices: int = 0
 ## Tribe-wide switch of all its ritual chambers (user spec 2026-12-06): true = the
 ## sacrifices credit kills to a golemin, false = they produce mana. It stores the
 ## CHOICE; without a living golemin or demon golemin the chambers fall back to mana

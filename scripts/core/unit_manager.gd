@@ -717,6 +717,10 @@ func tick(delta: float) -> void:
 	_apply_combat_groups(delta)
 	_apply_idle_regroup(delta)
 	_tick_projectiles(delta)
+	# Burnt ground recovers on the simulation clock (2026-12-10) — after the
+	# projectiles, so lava that still lies there has re-burnt its cells first.
+	if terrain_data != null:
+		terrain_data.tick_scorch(delta)
 	_sweep_orphans(delta)
 
 

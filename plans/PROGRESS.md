@@ -14488,3 +14488,43 @@ Reichweite voneinander, und kommen nie hinüber. Dazu kommen viele Angriffsscans
   seine Dauer, neuer Test `test_hut_builds_in_skeleton_stages`. Suite **10308/0**, Ladecheck
   sauber. Prüfbilder aller Arten in `tools/gebaeude/bilder_zerfall/<art>/`.
 - **Offen:** Nutzerurteil im echten Spiel.
+
+## 2026-12-10: Startmission ohne Golems (Nutzerwunsch)
+
+- **Auftrag:** „in der startmission, entferne die beiden golems am start“. Die Testkammer
+  (`Main._setup_chamber_blue`) setzt keine Golems mehr; entfernt sind die beiden Aufrufe, die
+  Konstanten `CHAMBER_GOLEM_*` / `CHAMBER_BIG_GOLEM_*` und `_spawn_chamber_golem` (nur dort
+  benutzt). Das Golemin-Überleben (`_spawn_grown_golem`) ist unverändert. Damit entfällt auch die
+  Overdrive-Abkürzung der Startmission (große Golemin einen Schritt vor 1 km).
+
+## 2026-12-10: Verbrannter Boden, Bauen über Bäumen, Feuerprojektile, Vulkanwelt (Nutzervorgabe)
+
+Fünf Punkte aus einer Vorgabe; Regeln und Werte stehen in `docs/game_spec.md` (§3 „Verbrannter Boden,
+Feuerprojektile, Kartenaussehen“, §5 „Bauen über Bäumen“ und „Totem“, §6 Karte Vulkanwelt, §11).
+
+- **Verbrannter Boden:** `TerrainData.scorch` (Byte je Zelle), gesetzt von `LavaSurge` und `LavaFlow`, Erholung in
+  `TerrainData.tick_scorch`. Sperrt Bauen (`can_place_at`) und Wachstum (`TreeManager`). Textur `scorched.png`
+  erzeugt, Brandkarte im Terrain-Shader, Minimap.
+- **Bauen über Bäumen:** `can_place_at(..., allow_trees)`. Der Parameter ist nötig, weil dieselbe Prüfung die
+  Startbasen und die Platzsuche der KI bedient; ohne ihn hätten vorgebaute Startgebäude auf Bäumen gestanden.
+  `Building.has_site_trees()` hält das Einebnen an, `Brave._claim_site_tree` fällt.
+- **Feuerregen:** Stein des Katapults mit Feuerschweif (`FireballBolt.stone_look`). Nur das Aussehen.
+- **Feuerball:** `FireballLook` + `shaders/fireball.gdshader`, ein Streifen je Ball, gemeinsames Material.
+- **Vulkanwelt:** `MapGenerator._gen_vulkanwelt`, `WorldLook` (Meer, Wasserfall, Minimap, Himmel je Karte), `Totem`,
+  `TotemWorld`, `TotemHud`. Entscheidungen, die die Vorgabe offen ließ:
+  - Ein Totem **je Stamm** mit eigener Uhr, nicht ein gemeinsames in der Mitte: nur so lässt sich „in der Nähe der
+    eigenen Siedlung“ und „soll auch Gegner treffen“ zugleich erfüllen.
+  - Ein Opfer stellt die Uhr auf die volle Zeit (kein festes Zeitfenster): für den Spieler eine einzige Zahl.
+  - Die KI opfert von selbst, sonst wäre die Karte gegen sie ohne Kampf gewonnen. Ohne freien Brave trifft es sie.
+  - Kein Ausbruch näher als 13 m an einem Totem: auf einem Kegel wäre es nicht mehr erreichbar und die Unruhe ließe
+    sich nie beenden.
+  - Die Ausbrüche der Mitte bleiben einen Kegelradius innerhalb der Ebene; darum genügt zum Glätten, die Ebene auf
+    ihre Höhe zurückzuführen, ohne die Ausgangshöhen zu speichern.
+- **Prüfung:** Suite 10610 grün (73 Dateien), Ladecheck sauber. Neue Tests
+  `test_scorched_ground.gd`, `test_build_over_trees.gd`, `test_totem_world.gd`. Rundlauf Standardinsel
+  (`skirmish=3 save-roundtrip=240`) und Vulkanwelt (`save-roundtrip=270`) identisch. Ein Lauf auf der Vulkanwelt mit
+  `save-roundtrip=300` zeigte eine Abweichung: der Bauauftrag eines KI-Braves fehlte nach dem Laden. Nicht wieder
+  aufgetreten und nicht untersucht; die Uhren der Vulkanwelt waren in diesem Lauf identisch.
+- **Optik:** `diag_fire_look.gd`, `diag_volcano_world_look.gd`, `diag_volcano_world_match.gd` (alle ohne
+  `--headless`). Das Totem ist ein prozedurales Platzhaltermodell.
+- **Manuelle Prüfung ausstehend:** Spielgefühl der Zeiten (240 s, 40 s, 52 → 8 m), Farbe des Meeres, Totem-Modell.

@@ -1571,15 +1571,20 @@ func _tick_decay(delta: float) -> void:
 	# gives up. The signature below is reset by every partial booking and every
 	# graded cell, so a site whose anchor occasionally drifted back within reach
 	# of its pile could live forever without ever building anything.
+	# Trees on the plot (2026-12-10): felling them is progress too, and while
+	# workers are at it the "never started" clock waits — a wooded plot needs its
+	# time before the first cell can be graded.
+	var trees_left: int = site_tree_count()
 	if build_progress <= 0.0:
-		_no_start_timer += delta
+		if trees_left == 0 or live_workers() == 0:
+			_no_start_timer += delta
 		if _no_start_timer >= Balance.CONSTRUCTION_NO_START_TIMEOUT:
 			_decay_stalled_site()
 			return
 	else:
 		_no_start_timer = 0.0
 	var signature: Vector3 = Vector3(build_progress, float(wood_delivered),
-		float(_flatten_remaining.size()))
+		float(_flatten_remaining.size() + trees_left * 1000))
 	if signature != _decay_signature:
 		_decay_signature = signature
 		_decay_timer = 0.0
@@ -1618,10 +1623,67 @@ func leave(worker: Brave) -> void:
 	workers.erase(worker)
 
 
+# --- Trees on the plot (user spec 2026-12-10) ----------------------------------------
+
+## A plot may be placed over trees (TribeCommands.can_place_at); they are felled
+## FIRST, and only then is the site graded. The wood goes the usual way: the
+## worker who chopped it carries it to the site. Latched once the plot is clear —
+## nothing can sprout or be planted on a footprint (its cells are nav-solid).
+var _site_trees_cleared: bool = false
+
+
+func _site_tree_manager() -> TreeManager:
+	return unit_manager.tree_manager if unit_manager != null else null
+
+
+## Standing trees on the footprint (burning ones included: they still stand).
+func site_tree_count() -> int:
+	if _site_trees_cleared or not under_construction or foundation_done:
+		return 0
+	var tm: TreeManager = _site_tree_manager()
+	var count: int = 0
+	if tm != null:
+		for z in range(cell.y, cell.y + footprint.y):
+			for x in range(cell.x, cell.x + footprint.x):
+				if tm.has_tree_at(Vector2i(x, z)):
+					count += 1
+	if count == 0:
+		_site_trees_cleared = true
+	return count
+
+
+func has_site_trees() -> bool:
+	return site_tree_count() > 0
+
+
+## The tree on the plot a worker at `from` should fell next: the one with the
+## fewest hands on it, then the nearest. Null when none can be chopped right now
+## (plot clear, or what is left is burning down on its own).
+func site_tree(from: Vector3) -> TreeResource:
+	if not has_site_trees():
+		return null
+	var tm: TreeManager = _site_tree_manager()
+	var best: TreeResource = null
+	var best_score: float = INF
+	for z in range(cell.y, cell.y + footprint.y):
+		for x in range(cell.x, cell.x + footprint.x):
+			var tree: TreeResource = tm.tree_at(Vector2i(x, z))
+			if tree == null or tree.felled_flag or tree.is_burning():
+				continue
+			var score: float = float(tree.claimers.size()) * 1000.0 \
+				+ Vector2(tree.position.x - from.x, tree.position.z - from.z).length()
+			if score < best_score:
+				best_score = score
+				best = tree
+	return best
+
+
 # --- Flatten phase -------------------------------------------------------------------
 
+## Grading starts only once the plot is free of trees.
 func needs_flatten() -> bool:
-	return under_construction and not foundation_done and not _flatten_remaining.is_empty()
+	return under_construction and not foundation_done and not _flatten_remaining.is_empty() \
+		and not has_site_trees()
 
 
 ## True when `c` lies inside the footprint of a building that is NOT this one.
@@ -1653,6 +1715,8 @@ func _cell_in_foreign_footprint(c: Vector2i) -> bool:
 func _tick_flatten_stall(delta: float) -> void:
 	if _flatten_remaining.is_empty() or live_workers() == 0:
 		return
+	if has_site_trees():
+		return   # nobody grades yet: the trees on the plot come down first
 	_flatten_stall_tick += delta
 	if _flatten_stall_tick < 1.0:
 		return

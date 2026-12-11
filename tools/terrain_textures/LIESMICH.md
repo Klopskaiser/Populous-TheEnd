@@ -38,6 +38,28 @@ verfärben.
 
 Das Foto aus dem Asset-Paket (blau gestrichener Putz, 600×400) wird nicht mehr benutzt.
 
+## Verbrannter Boden, Vulkanwelt
+
+Drei weitere Bilder entstehen ganz ohne Foto (seit 2026-12-10):
+
+- `scorched.png`: verbrannter Boden. Kohlschwarzer Grund, Aschefahnen, feine Risse mit etwas Glut.
+- `water_blood.png`: das Meer der Karte Vulkanwelt. Anders als `water.png` ein Farbbild; der
+  Wassershader nimmt die Farbe direkt daraus (`tint_tex`), statt sie zu multiplizieren.
+- `..\sky\nebula_crimson.png`: lila-roter Sternennebel als Panorama (2048 × 1024). Alle Werte sind
+  3D-Rauschen auf der Blickrichtung, darum gibt es keine Naht und keine Stauchung an den Polen. Die
+  Sterne selbst zeichnet weiter der Himmelshader.
+
+```powershell
+& $GODOT --path D:\game\Populous-TheEnd --headless -s res://tests/tool_terrain_textures.gd -- only=scorched
+```
+
+```powershell
+& $GODOT --path D:\game\Populous-TheEnd --headless -s res://tests/tool_terrain_textures.gd -- only=vulkanwelt
+```
+
+`only=vulkanwelt` braucht etwa 40 s (das Panorama). Danach einmal `--headless --import`.
+Ansehen: `tests\diag_fire_look.gd` und `tests\diag_volcano_world_look.gd`, beide ohne `--headless`.
+
 ## Prüfen
 
 ```powershell

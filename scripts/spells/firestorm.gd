@@ -1,6 +1,7 @@
 class_name FirestormSpell extends Spell
 
-## "Feuerregen": fireballs RAINING FROM THE SKY over DURATION (20 s since 10k)
+## "Feuerregen": burning stones RAINING FROM THE SKY over DURATION (20 s since 10k;
+## since 2026-12-10 they look like the catapult's projectile, FireballBolt.stone_look)
 ## onto random points within SPREAD_RADIUS of the target — each bolt drops from
 ## high above its own impact point (not from the shaman). A small scheduler entity
 ## on the projectile list spawns them over time.
@@ -158,4 +159,7 @@ class FirestormShower extends Node3D:
 		# und eigene Gebaeude im Regen brennen genauso. Nur der Panik-Ring der
 		# Zuschauer (_panic_the_onlookers) bleibt gegnerisch.
 		bolt.friendly_fire = true
+		# The rain is the catapult's projectile (user spec 2026-12-10): burning
+		# stones instead of fireballs. Look only — the values above decide the hit.
+		bolt.stone_look = true
 		unit_manager.register_projectile(bolt)
