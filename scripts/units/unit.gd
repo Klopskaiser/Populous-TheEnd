@@ -621,6 +621,8 @@ var _render_index: int = -1
 var _render_kind: StringName = &"unit"
 var _render_pos: Vector3 = Vector3.INF
 var _render_frame: int = -1
+## sprite_scale(), read ONCE in UnitRenderer.register_unit (per-instance custom data).
+var _render_scale: float = 1.0
 ## Idle-animation pacing, both filled ONCE in UnitRenderer.register_unit. These
 ## are DERIVED CONSTANTS, not a schedule: when the animation actually runs is a
 ## pure function of them plus the elapsed time (UnitRenderer.idle_frame), so
@@ -839,6 +841,9 @@ var _roll_min_time: float = 0.0
 var _roll_damage_frac: float = 0.0
 ## Momentum of a throw-landing roll (0 = plain constant-speed roll).
 var _roll_init_speed: float = 0.0
+## The running roll is a MOMENTUM roll (started with initial_speed > 0): it
+## slides out instead of tumbling on at ROLL_SPEED (see _roll_floor_speed).
+var _roll_momentum: bool = false
 ## State to resume when a harmless downhill STUMBLE ends (-1 = combat roll:
 ## orders were cleared, the unit gets up idle). Workers continue their task,
 ## movers continue their route (phase 8.2 — stumbling used to wipe orders).
@@ -1007,6 +1012,13 @@ func selection_ring_oriented() -> bool:
 ## 3D model is clickable.
 func pick_size_m() -> Vector2:
 	return Vector2.ZERO
+
+
+## Drawing size of the billboard sprite relative to the standard 0.96 x 1.44 m
+## (UnitRenderer). Scales the sprite, its blob shadow, the sprite pick rect and
+## the icons over the head; pure presentation, no effect on reach or collision.
+func sprite_scale() -> float:
+	return 1.0
 
 
 ## Optional world-space points whose screen projection bounds the pick rect —
@@ -1961,11 +1973,12 @@ func displace(dir: Vector3, dist: float) -> void:
 ## shove progressively harder; it decays in _tick_knockback (or, while the
 ## unit is kernel-held, in the kernel — hence the clear FIRST, which writes
 ## the decayed value back into knockback_accum before it is read here).
-func apply_knockback(dir: Vector3) -> void:
+## `scale` stretches the shove (the flak bolt rolls it at random, 2026-12-11).
+func apply_knockback(dir: Vector3, scale: float = 1.0) -> void:
 	if state == State.DEAD:
 		return
 	_clear_soa_hold()
-	var dist: float = KNOCKBACK_BASE + knockback_accum * KNOCKBACK_STACK_BONUS
+	var dist: float = (KNOCKBACK_BASE + knockback_accum * KNOCKBACK_STACK_BONUS) * scale
 	knockback_accum += 1.0
 	displace(dir, dist)
 
@@ -2074,7 +2087,20 @@ func fall_off_cliff(horizontal_dir: Vector3, drop: float) -> void:
 ## Public so a follow-up hit can build on the CURRENT speed instead of guessing
 ## it — see Fireball._steer_and_boost.
 func roll_speed_now() -> float:
-	return maxf(_roll_init_speed, ROLL_SPEED)
+	return maxf(_roll_init_speed, _roll_floor_speed(ROLL_END_SLOPE))
+
+
+## Speed a roll never drops below while its momentum bleeds off (bugfix
+## 2026-12-11): a plain tumble keeps ROLL_SPEED; a MOMENTUM roll (throw landing,
+## golem kick, flak bolt) slides out to a standstill and lies there for the rest
+## of its minimum time. Before, a momentum roll fell back to the 5.5 m/s tumble
+## the moment its momentum hit zero — the golem kick braked to 0.1 m/s and then
+## shot off again for another 1.8 m. On a steep slope every roll still tumbles
+## down the fall line at ROLL_SPEED.
+func _roll_floor_speed(slope: float) -> float:
+	if _roll_momentum and slope <= ROLL_END_SLOPE:
+		return 0.0
+	return ROLL_SPEED
 
 
 ## Starts (or extends) a roll along `dir`. Mini rolls on flat ground end after
@@ -2102,6 +2128,10 @@ func start_roll(dir: Vector3, duration: float = MINI_ROLL_DURATION,
 		# Another hit while tumbling (e.g. a follow-up fireball): extend.
 		_roll_min_time = maxf(_roll_min_time, _roll_time + duration)
 		_roll_init_speed = maxf(_roll_init_speed, initial_speed)
+		# A plain tumble hit (no momentum, real extra time) turns a sliding
+		# momentum roll back into a tumble; a momentum hit keeps the kind.
+		if initial_speed <= 0.0 and duration > 0.0:
+			_roll_momentum = false
 		if not stumble and _stumble_resume >= 0:
 			# A combat/spell hit extends a harmless stumble: from here on it
 			# is a real combat roll — the saved orders are cleared like on a
@@ -2127,6 +2157,7 @@ func start_roll(dir: Vector3, duration: float = MINI_ROLL_DURATION,
 	_roll_min_time = duration
 	_roll_damage_frac = 0.0
 	_roll_init_speed = initial_speed
+	_roll_momentum = initial_speed > 0.0
 	_roll_probe_pos = position
 	_roll_probe_timer = 0.0
 	_set_state(State.ROLL)
@@ -2171,11 +2202,11 @@ func _tick_roll(delta: float) -> void:
 	var slope: float = down.length()
 	if slope > ROLL_END_SLOPE:
 		roll_dir = down.normalized()
-	# Momentum rolls (throw landings) use their decaying speed instead of the
-	# constant tumble speed.
-	var speed_now: float = ROLL_SPEED
+	# Momentum (throw landings, kicks, boosts) decays via friction; the roll never
+	# drops below its floor — ROLL_SPEED for a tumble, standstill for a momentum
+	# roll on flat ground (_roll_floor_speed, bugfix 2026-12-11).
+	var speed_now: float = maxf(_roll_init_speed, _roll_floor_speed(slope))
 	if _roll_init_speed > 0.0:
-		speed_now = _roll_init_speed
 		_roll_init_speed = maxf(_roll_init_speed - ROLL_FRICTION * delta, 0.0)
 	var step: float = speed_now * (1.0 + slope * 0.4) * delta
 	var nx: float = position.x + roll_dir.x * step

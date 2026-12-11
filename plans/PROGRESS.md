@@ -14528,3 +14528,154 @@ Feuerprojektile, Kartenaussehen“, §5 „Bauen über Bäumen“ und „Totem�
 - **Optik:** `diag_fire_look.gd`, `diag_volcano_world_look.gd`, `diag_volcano_world_match.gd` (alle ohne
   `--headless`). Das Totem ist ein prozedurales Platzhaltermodell.
 - **Manuelle Prüfung ausstehend:** Spielgefühl der Zeiten (240 s, 40 s, 52 → 8 m), Farbe des Meeres, Totem-Modell.
+
+## 2026-12-11: Armbrust-Flak, Fahrzeugziele, Kombiwerkstätten, Bauvoraussetzungen (Nutzervorgabe)
+- **Flak** (`CrossbowFlak`, `FlakBolt`, `test_flak.gd`):
+  - Rückstoß und Rollen wie der Feuerkrieger-Feuerball, mit Zufall und 25 % ohne Reaktion.
+  - Leuchtende Bolzenspitze, 150 Schuss/min.
+  - Aggro 16 m: Einheiten vor Gebäuden; Gebäude greift sie jetzt auch von selbst an.
+  - Der Bolzen fliegt 14 m, die Angriffsreichweite bleibt 13 m. Baukosten 6 Holz.
+  - Techniker: der erste wie auf der Feuerramme, jeder weitere −20 % Nachladezeit und +15 % Feuerrate.
+- **Rollfix:** Eine Rolle mit Anfangsschwung bleibt nach dem Abbremsen liegen (`Unit._roll_floor_speed`).
+- **Fahrzeugziele:**
+  - Rechtsklick auf ein bemanntes feindliches Bodenfahrzeug: Katapult und Feuerramme nehmen das
+    Fahrzeug, Flak und Fußeinheiten dessen Besatzung, die Flak Mitglied für Mitglied.
+  - Feuerramme und Flak greifen kein Luftschiff an.
+- **Kombiwerkstätten** (`Workshop.product_kinds`, `pick_product`, Schalter `Tribe.produce_*`,
+  `test_combo_workshop.gd`):
+  - Die Werkstatt baut Katapulte und Feuerrammen, die Werft Luftschiffe und Flaks.
+  - Die Feuerrammenwerkstatt ist ausgemustert: kein Baumenü, keine KI; der Code bleibt.
+  - Die Werft nimmt nur Techniker, die dafür auch Holz fällen.
+- **Voraussetzungen** (`Tribe.building_unlocked`):
+  - Die Werft braucht eine stehende Ausbildungshalle, die Ritualkammer einen Tempel oder Feuertempel.
+  - Die KI baut die Halle vorher und bildet Techniker für die Werft aus.
+- **Prüfung:**
+  - Suite 10708 grün, Ladecheck sauber.
+  - Rundlauf `skirmish=3 save-roundtrip=240` identisch.
+  - Startmission headless ohne Fehler.
+  - `diag_ai_match.gd -- sim=1500`: KI 0 bei 900 s mit Werkstatt, Werft, Halle, 5 Technikern und
+    16 Fahrzeugen (3 Luftschiffe, 3 Flaks). Die übrigen drei KIs waren bis 600 s ausgelöscht.
+- **Manuelle Prüfung ausstehend:**
+  - Bedienung der Fertigungsschalter und die ausgegrauten Bauknöpfe.
+  - Spielgefühl der Flak mit Aggro 16 m.
+
+## 2026-12-11 abends: Feuerkrieger und Prediger als 3D-Figur (Nutzerauftrag)
+
+Auftrag: die restlichen Figuren mit Sprites animieren, aus den gelieferten Vorlagenbildern
+(13 Bilder: Feuerkrieger und Prediger rundum) ein 3D-Modell bauen wie beim Brave und die
+Bilder ins Spiel bringen. Vorgaben zu Stammesfarbe und Animationen: `docs/game_spec.md` §3,
+Absatz „Feuerkrieger und Prediger aus derselben Figur“.
+
+- `tools/einheiten`: zwei neue Einheiten `feuerkrieger` (Ordner `firewarrior`) und `priester`
+  (`preacher`). Neu in der Baukette sind freie Teile, die an keinem Knochen hängen
+  (`Figur.nach`, Stellgrößen `fx` in der Haltung): Flammen, die immer nach oben brennen, und
+  das Buch, das die Hand verlassen kann. Flammen bestehen aus drei Schalen, die je Bild zur
+  Kamera gerichtet werden, ohne Lichtstufen und Linien, mit roter Außenlinie.
+- Je 13 Sheets (64 × 96, acht Ansichten, Maske) in `assets/units/firewarrior` und `preacher`;
+  die Generator-Sheets sind überschrieben (alte Fassung in der Git-Historie). Manifest:
+  Feuerkrieger `throw` 9 Bilder × 6 fps, Prediger `cast` 12 Bilder × 6 fps.
+- Kein Spielcode geändert. `throw` beginnt mit dem Abschuss, weil `Firewarrior` die Animation
+  mit dem Schuss startet.
+- Neu: `tests/diag_unit_sprites_look.gd` (Standbilder der Sheets einer Einheit im Renderer
+  des Spiels: Posen in zwei Stammesfarben, rundum, Menge).
+- Geprüft: `sheets_pruefen.py` nur Hinweise (`throw`, `cast` beginnen nicht in der Ruhepose,
+  Feuerkrieger `walk` von hinten 4 % höher); `--headless --import`, Ladecheck ohne Fehler;
+  Testsuite 10737 bestanden, 0 fehlgeschlagen; Diagnose-Standbilder angesehen (Stammesfarbe
+  auf Lendenschurz bzw. Hut, Leichen und Flug richtig gekippt).
+- Offen: Abnahme durch den Nutzer in einer laufenden Partie (Entwurf und alle Haltungen sind
+  ohne Rückmeldung entstanden).
+
+## 2026-12-11 nachts: Bolzenwerfer-Modell mit Animationen (Nutzerauftrag)
+
+Auftrag: ein ordentliches 3D-Modell für den Bolzenwerfer mit Animationen für Fahren, Verankern,
+Feuern und Nachladen; dicke Armbrust mit Dampfmaschine, deren Riemen ein Rad zum Zurückziehen
+der Sehne antreibt; Holz wie bei Feuerramme und Gebäuden.
+
+- `tools/fahrzeuge/bolzenwerfer_bauen.py` (neu): baut `assets/models/units/crossbow_flak.glb`
+  komplett aus Code, mit eigenen gerechneten Texturen (rund 4 000 Dreiecke). Aufbau, Knoten und
+  Vertragszahlen: `tools/fahrzeuge/LIESMICH.md`, Abschnitt „Bolzenwerfer“. `bauen_und_zeigen.sh`
+  baut, importiert und schreibt die Prüfbilder.
+- `scripts/units/flak_rig.gd` (neu, `FlakRig`): bewegt die Knoten. Kurbelradius, Pleuellänge,
+  Auszug und Totpunkte liest es aus der Ruhelage des Modells; fest sind nur sechs Winkel und
+  Verhältnisse.
+- `CrossbowFlak`: lädt das Modell (`_create_model`), `_pose_rig` gibt Verankerung, Spannphase,
+  Nachladefortschritt und Munitionsstand weiter; Dampfmaschine und Dampfwolken (`_tick_puffs`,
+  sechs Billboards, ohne Zufall). Der Platzhalter bleibt als Rückfall. Keine Regeländerung.
+- Neu: `tests/diag_flak_model.gd` (15 Standbilder aus dem Spiel-Renderer und `messwerte.txt`;
+  die Bilder 12–15 zeigen einen echten bemannten Bolzenwerfer in einer kleinen tickenden Welt:
+  Feuern, Nachladen, Fahrt, Wrack), zwei Tests in `tests/test_flak.gd` (Knoten und Kurbeltrieb
+  des Modells, Ablauf des Nachladens).
+- Motor: `ENGINE_FIRE_HOLD` (0,8 s) hält die Feuerdrehzahl zwischen zwei Schüssen, abgebremst
+  wird langsamer (`ENGINE_SLOWDOWN`) als beschleunigt.
+- Geprüft: Blender-Bau läuft durch (4 028 Dreiecke), `--headless --import` und Ladecheck ohne
+  Fehler, Testsuite 10 763 bestanden, 0 fehlgeschlagen; Diagnose: Mechanik vollständig,
+  Kurbelradius 0,225, Pleuel 0,62, Schlitten 0,343–0,800, vorderer Totpunkt bei Phase 0,522;
+  live feuert er 1,7 s nach dem Befehl (verankert), lädt nach, fährt mit drehenden Rädern und
+  zerfällt beim Zerstören über `VehicleWreck` in seine Teile.
+- Offen: Urteil des Nutzers zu Aussehen und Animationen in einer laufenden Partie (nur
+  Standbilder geprüft, kein Bewegtbild, keine ganze Partie gespielt).
+
+## 2026-12-11 nachts: Arbeitseffekte der Gebäude, zweites Produkt an Werkstatt und Werft (Nutzerauftrag)
+
+Auftrag: passende Animationen, wenn Gebäude arbeiten und besetzt sind (Wohnhaus, Ausbildungsgebäude,
+Försterei, Fahrzeugbau; Wachturm, Holzstation und Reinkarnationskreis brauchen nichts), zum Beispiel
+Rauch aus Schornsteinen. Dazu Katapultwerkstatt und Zeppelinwerft anpassen, weil sie jetzt weitere
+Fahrzeuge bauen.
+
+- `Building.is_working()` (neu, virtuell): Hütte (`production_progress() >= 0`), `TrainingBuilding`
+  (Auszubildender drin, nicht pausiert), `Forester` (bezahlte Arbeiter, Setzling wächst oder wird
+  gepflanzt), `Workshop` (`production_active` und ein Arbeiter drin). `Building.tick` reicht das
+  zusammen mit „benutzbar, nicht gestürmt“ an `BuildingWorkFx.set_working` weiter. Keine
+  Regeländerung.
+- `scripts/buildings/building_work_fx.gd` (neu, `BuildingWorkFx`) und
+  `shaders/building_work_fx.gdshaderinc` mit `_mix`/`_add`: sechs Effektarten (Rauch, Staub, Blatt,
+  Funken, Flamme, Licht) als MultiMesh-Billboards, Bewegung im Shader aus `TIME`, kein Tick je Bild,
+  kein `randf()`. `gate` lässt die Säule beim Start aus dem Ursprung wachsen und beim Ende abziehen.
+- `tools/gebaeude`: `effekt()` meldet Effektpunkte am Modell, der Lauf schreibt
+  `<modell>_effekte.json`. Eingetragen für alle fünf Hütten, Kaserne, Feuertempel, Tempel,
+  Försterei, Ausbildungshalle, Werkstatt, Werft, Ritualkammer und die alte Feuerrammenwerkstatt.
+  Tabelle in `docs/game_spec.md` §5 „Arbeitseffekte der Gebäude“, Anleitung in
+  `tools/gebaeude/LIESMICH.md` „Arbeitseffekte“.
+- Modelle: Werkstatt mit Esse im Dach und Feuerramme im Bau vorn im Hof (422 Dreiecke, vorher 396),
+  Werft mit Bolzenwerfer im Bau vorn links und Trockengestell hinter der Helling (530, vorher 499).
+  Alle übrigen GLBs sind nach dem Neubau bytegleich.
+- Neu: `tests/test_work_fx.gd` (49 Prüfungen: welche Modelle Effekte haben, Aufbau des Knotens, wann
+  Hütte, Lager, Försterei und Werkstatt arbeiten); `tests/diag_village_models.gd -- <ordner> arbeit`
+  zeigt alle Gebäude bei der Arbeit.
+- Geprüft: Blender-Bau läuft durch, `--headless --import` und Ladecheck ohne Fehler, Bilder aus dem
+  Spiel-Renderer in Nahaufnahme und Standardzoom, Bildfolge zum Ein- und Ausblenden (Säule wächst
+  in rund 5 s und zieht nach dem Stopp ab). Testsuite 10 840 bestanden, 1 fehlgeschlagen:
+  `test_harvest_area.gd` „the full-grown standard tree uses stage scale 1.0“, verursacht durch die
+  offenen Änderungen an `TREE_TYPE_PARAMS.stage_scales` in `balance.gd`, nicht durch diese Arbeit.
+- Offen: Urteil des Nutzers in einer laufenden Partie (nur Standbilder und eine Bildfolge geprüft,
+  keine ganze Partie gespielt); Stärke des Rauchs bei vielen Hütten nebeneinander.
+
+## 2026-12-11: Palme, doppelt so große Bäume, Bodendeko (Nutzervorgabe)
+
+Auftrag: die Welten verschönern. Neue Baumart Palme (nur auf Sand, 50 % schneller als die Tanne,
+höchstens 3 Holz, sonst wie der Standardbaum); etwas echtes Gras an manchen Stellen, ein paar Steine,
+am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und ausgewachsen verdoppeln.
+
+- **Palme**: `TreeResource.TreeType.PALM`, `Balance.TREE_TYPE_PARAMS[3]`, `TerrainData.is_sand()`.
+  Die Bodenregel der Baumarten ist verallgemeinert: jede Art hat einen Heimatboden (`home`), die
+  Schlüssel heißen `growth_home`/`repro_home`/`home_only`, das Merkmal am Baum `on_home`
+  (`TreeManager.is_home_ground`). Kartenstart: 75 % der wilden Bäume auf Sand sind Palmen, dazu
+  Palmengruppen am Strand (`spawn_palm_groves`). Modell `tree_palm.glb` aus `tools/gebaeude`
+  (`palme()`, 154 Dreiecke). Handbuch ergänzt.
+- **Baumgröße**: gemessen 2,2 m (Tanne), 2,5 m (Laubbaum), 1,95 m (Bambus) gegen 1,44 m Einheit und
+  3,0–5,4 m Gebäude. Jetzt `TREE_FULL_SCALE = 2,0` über `stage_scales` (Bambus nach Rückmeldung des
+  Nutzers nur 1,5: `TREE_BAMBOO_FULL_SCALE`, 2,9 m), Laubbaum mit `girth` 0,75,
+  Markierungsring `TREE_RING_PER_SCALE` 1,0. Im Prüfbild verdeckte ein doppelt so großer Laubhain
+  die Einheiten darin vollständig, deshalb die schmalere Krone.
+- **Bodendeko**: `scripts/core/ground_decor.gd` (`GroundDecor`), `shaders/ground_grass.gdshader`,
+  Dünen in `shaders/terrain_triplanar.gdshader`, Feldsteine `assets/models/decor/stones.glb`
+  (`steine()`). Beschreibung in `docs/game_spec.md` §3 „Bodendeko“. `Terrain.scorch_texture()` neu.
+- Geprüft: Ladecheck ohne Fehler; Testsuite 10 866 bestanden, 0 fehlgeschlagen (neu
+  `tests/test_ground_decor.gd`, 25 Prüfungen; `test_tree_types.gd` 53); Spielstand-Rundlauf
+  `-- skirmish=3 save-roundtrip=240 roundtrip-run=120` identisch; Bilder aus dem Spiel-Renderer
+  (`tools/gebaeude/bilder_baeume`, `bilder_deko`, große Insel in `bilder_deko/gross`).
+- Offen: Urteil des Nutzers im laufenden Spiel (nur Standbilder geprüft, der Wind im Gras ist auf
+  Standbildern nicht zu sehen). Größere Kronen verdecken Einheiten stärker als vorher. Die Deko hat
+  noch keinen Schalter in den Optionen. Die Holzbilanz am Strand ändert sich (Palmen statt Tannen,
+  3 statt 4 Holz, dafür schnelleres Wachstum und zusätzliche Palmengruppen); keine KI-Partie dazu
+  gemessen.

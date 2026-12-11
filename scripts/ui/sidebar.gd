@@ -66,6 +66,7 @@ const FOLLOWER_ROWS: Array[Dictionary] = [
 	{"kind": &"preacher", "name": "Prediger", "active": true},
 	{"kind": &"siege", "name": "Belagerungswaffe", "active": true},
 	{"kind": &"fireram", "name": "Feuerrammen", "active": true},
+	{"kind": &"flak", "name": "Bolzenwerfer", "active": true},
 	{"kind": &"airship", "name": "Luftschiffe", "active": true},
 	{"kind": &"golem", "name": "Goleminnen", "active": true},
 	{"kind": &"shaman", "name": "Schamanin", "active": true},
@@ -79,7 +80,6 @@ const FIREWARRIOR_CAMP_SCENE: PackedScene = preload("res://scenes/buildings/fire
 const TEMPLE_SCENE: PackedScene = preload("res://scenes/buildings/temple.tscn")
 const FORESTER_SCENE: PackedScene = preload("res://scenes/buildings/forester.tscn")
 const WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/workshop.tscn")
-const FIRERAM_WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/fire_ram_workshop.tscn")
 const AIRSHIP_WHARF_SCENE: PackedScene = preload("res://scenes/buildings/airship_wharf.tscn")
 const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const WOOD_DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
@@ -118,6 +118,9 @@ var _idle_button: Button = null
 ## Per-tribe vehicle-cap steppers (followers tab): one entry per vehicle type
 ## with {label, title, get_cap, set_cap, get_owned, limit}.
 var _cap_steppers: Array[Dictionary] = []
+## Build buttons with a prerequisite (entry "requires"): greyed out while the
+## player's tribe has none of the required buildings standing.
+var _gated_build_buttons: Array[Dictionary] = []
 ## Per-tribe toggle (followers tab): military units auto-crew nearby ground vehicles.
 var _auto_recrew_check: CheckButton = null
 var _pause_menu: Control = null
@@ -127,6 +130,9 @@ var _crew_title: Label = null
 var _crew_info: Label = null
 var _crew_slot_buttons: Array[Button] = []
 var _crew_pause_button: Button = null
+## Workshop / wharf: one switch per product kind (2026-12-11 evening). Reached
+## through the shop, but tribe-wide (Tribe.set_produces): every shop of the kind.
+var _crew_produce_checks: Array[CheckButton] = []
 var _crew_unload_button: Button = null   # airship "Absetzen an…" (unload arm)
 var _crew_tech_button: Button = null   # vehicles: "Mit Technikern besetzen"
 var _golem_sit_button: Button = null   # golem "Hinsetzen" / "Aufstehen" (key V)
@@ -244,7 +250,8 @@ static func default_build_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = _base_build_entries()
 	entries.append({"id": &"ritual_chamber", "name": "Ritualkammer",
 		"scene": RITUAL_CHAMBER_SCENE, "icon": &"ritual_chamber",
-		"wood_cost": RitualChamber.WOOD_COST, "enabled": true})
+		"wood_cost": RitualChamber.WOOD_COST, "enabled": true,
+		"requires": "Tempel oder Feuertempel"})
 	return entries
 
 
@@ -262,14 +269,14 @@ static func _base_build_entries() -> Array[Dictionary]:
 			"icon": &"training_hall", "wood_cost": TrainingHall.WOOD_COST, "enabled": true},
 		{"id": &"forester", "name": "Försterei", "scene": FORESTER_SCENE,
 			"icon": &"forester", "wood_cost": Forester.WOOD_COST, "enabled": true},
-		{"id": &"workshop", "name": "Katapultwerkstatt", "scene": WORKSHOP_SCENE,
-			"icon": &"workshop", "wood_cost": Workshop.WOOD_COST, "enabled": true},
-		{"id": &"fireram_workshop", "name": "Feuerrammenwerkstatt",
-			"scene": FIRERAM_WORKSHOP_SCENE, "icon": &"fireram_workshop",
-			"wood_cost": FireRamWorkshop.RAM_WOOD_COST, "enabled": true},
-		{"id": &"airship_wharf", "name": "Luftschiffwerft", "scene": AIRSHIP_WHARF_SCENE,
-			"icon": &"airship_wharf", "wood_cost": AirshipWharf.WHARF_WOOD_COST,
+		# Combination shops (2026-12-11); the fire-ram workshop is retired.
+		{"id": &"workshop", "name": "Werkstatt (Katapulte, Feuerrammen)",
+			"scene": WORKSHOP_SCENE, "icon": &"workshop", "wood_cost": Workshop.WOOD_COST,
 			"enabled": true},
+		{"id": &"airship_wharf", "name": "Luftschiffwerft (Luftschiffe, Bolzenwerfer; nur Techniker)",
+			"scene": AIRSHIP_WHARF_SCENE, "icon": &"airship_wharf",
+			"wood_cost": AirshipWharf.WHARF_WOOD_COST, "enabled": true,
+			"requires": "Ausbildungshalle"},
 		{"id": &"watchtower", "name": "Wachturm", "scene": WATCHTOWER_SCENE,
 			"icon": &"watchtower", "wood_cost": Watchtower.WOOD_COST, "enabled": true},
 		{"id": &"wood_depot", "name": "Holzstation", "scene": WOOD_DEPOT_SCENE,
@@ -744,6 +751,10 @@ func _make_build_cell(entry: Dictionary) -> Control:
 	if entry["enabled"]:
 		var scene: PackedScene = entry["scene"]
 		b.pressed.connect(func() -> void: _on_build_pressed(scene))
+		if entry.has("requires"):
+			b.tooltip_text = "%s\nBenötigt: %s" % [tip, entry["requires"]]
+			_gated_build_buttons.append({"button": b, "id": entry["id"], "tip": tip,
+				"requires": entry["requires"]})
 	cell.add_child(b)
 
 	var cost: Label = Label.new()
@@ -923,28 +934,36 @@ func _build_followers_tab() -> Control:
 
 	# Per-tribe vehicle caps (independent of any selected building): every
 	# production shop of the tribe reads its Tribe.max_* value. Label shows
-	# "Max. <Typ>: cap (owned)" in one line — three steppers must fit the tab.
+	# "<Typ>: owned/cap" in one line. The tribe-wide production switches moved to
+	# the workshop's own tab (2026-12-11 evening, _crew_produce_checks).
 	_add_cap_stepper(vb, "Katapulte",
-		"Katapult-Limit des Stammes: alle Katapultwerkstätten stoppen die"
-		+ " Fertigung, sobald so viele eigene Katapulte existieren",
+		"Katapult-Limit des Stammes: die Werkstätten bauen keine Katapulte mehr,"
+		+ " sobald so viele eigene existieren",
 		Tribe.MAX_CATAPULTS_LIMIT,
 		func(t: Tribe) -> int: return t.max_catapults,
 		func(t: Tribe, v: int) -> void: t.max_catapults = v,
 		func(t: Tribe) -> int: return t.owned_catapult_count())
 	_add_cap_stepper(vb, "Feuerrammen",
-		"Feuerrammen-Limit des Stammes: alle Feuerrammenwerkstätten stoppen"
-		+ " die Fertigung, sobald so viele eigene Feuerrammen existieren",
+		"Feuerrammen-Limit des Stammes: die Werkstätten bauen keine Feuerrammen"
+		+ " mehr, sobald so viele eigene existieren",
 		Tribe.MAX_FIRE_RAMS_LIMIT,
 		func(t: Tribe) -> int: return t.max_fire_rams,
 		func(t: Tribe, v: int) -> void: t.max_fire_rams = v,
 		func(t: Tribe) -> int: return t.owned_fire_ram_count())
 	_add_cap_stepper(vb, "Luftschiffe",
-		"Luftschiff-Limit des Stammes: alle Luftschiffwerften stoppen die"
-		+ " Fertigung, sobald so viele eigene Luftschiffe existieren",
+		"Luftschiff-Limit des Stammes: die Werften bauen keine Luftschiffe mehr,"
+		+ " sobald so viele eigene existieren",
 		Tribe.MAX_AIRSHIPS_LIMIT,
 		func(t: Tribe) -> int: return t.max_airships,
 		func(t: Tribe, v: int) -> void: t.max_airships = v,
 		func(t: Tribe) -> int: return t.owned_airship_count())
+	_add_cap_stepper(vb, "Bolzenwerfer",
+		"Bolzenwerfer-Limit des Stammes: die Werften bauen keine Bolzenwerfer mehr,"
+		+ " sobald so viele eigene existieren",
+		Tribe.MAX_FLAKS_LIMIT,
+		func(t: Tribe) -> int: return t.max_flaks,
+		func(t: Tribe, v: int) -> void: t.max_flaks = v,
+		func(t: Tribe) -> int: return t.owned_flak_count())
 
 	# Per-tribe toggle: military units auto-crew nearby ground vehicles (default on).
 	# Its long label must NOT dictate the width — wrap it (and let it shrink), or
@@ -1010,6 +1029,21 @@ func _add_cap_stepper(vb: VBoxContainer, title: String, tooltip: String,
 	entry["title_label"] = title_label
 	entry["count_label"] = count_label
 	_cap_steppers.append(entry)
+
+
+## Prerequisite gate of the build buttons (Tribe.building_unlocked).
+func _refresh_gated_build_buttons() -> void:
+	var player: Tribe = _player_tribe()
+	if player == null:
+		return
+	for g in _gated_build_buttons:
+		var b: Button = g["button"]
+		if b == null or not is_instance_valid(b):
+			continue
+		var open: bool = player.building_unlocked(g["id"])
+		b.disabled = not open
+		b.tooltip_text = "%s\n%s: %s" % [g["tip"],
+			"Benötigt" if open else "Gesperrt — benötigt", g["requires"]]
 
 
 func _on_cap_delta(entry: Dictionary, delta: int) -> void:
@@ -1094,6 +1128,16 @@ func _build_crew_tab() -> Control:
 	UiTheme.style_button(_crew_pause_button)
 	_crew_pause_button.pressed.connect(_on_crew_pause)
 	vb.add_child(_crew_pause_button)
+
+	# Production switches of the selected shop (one per product kind; two at most).
+	for i in range(2):
+		var produce: CheckButton = CheckButton.new()
+		produce.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiTheme.style_button(produce)
+		var idx: int = i
+		produce.toggled.connect(func(on: bool) -> void: _on_crew_produce(idx, on))
+		vb.add_child(produce)
+		_crew_produce_checks.append(produce)
 
 	# Airship only: arms the unload mode — the next right-click on terrain
 	# sends the ship there and drops ALL passengers (SelectionManager).
@@ -1220,31 +1264,22 @@ func _crew_view(target: Object) -> Dictionary:
 		var f: Forester = target as Forester
 		return {"members": f.occupants, "cap": Forester.WORKER_SLOTS,
 			"info": "Arbeiter: %d/%d" % [f.occupants.size(), Forester.WORKER_SLOTS]}
-	# Subclasses BEFORE the Workshop branch (`is Workshop` matches them too).
-	if target is FireRamWorkshop:
-		var rws: FireRamWorkshop = target as FireRamWorkshop
-		return {"members": rws.occupants, "cap": rws.worker_slots(),
-			"info": "Arbeiter: %d/%d   Vorrat: %d/%d   Feuerrammen: %d/%d" % [
-				rws.occupants.size(), rws.worker_slots(),
-				rws.stock_wood(), rws.stock_target(),
-				rws.tribe.owned_fire_ram_count() if rws.tribe != null else 0,
-				rws.tribe.max_fire_rams if rws.tribe != null else 0]}
-	if target is AirshipWharf:
-		var aw: AirshipWharf = target as AirshipWharf
-		return {"members": aw.occupants, "cap": aw.worker_slots(),
-			"info": "Arbeiter: %d/%d   Vorrat: %d/%d   Luftschiffe: %d/%d" % [
-				aw.occupants.size(), aw.worker_slots(),
-				aw.stock_wood(), aw.stock_target(),
-				aw.tribe.owned_airship_count() if aw.tribe != null else 0,
-				aw.tribe.max_airships if aw.tribe != null else 0]}
+	# Every production shop (fire-ram workshop and wharf are Workshops): the
+	# product being stocked for / built and its tribe count.
 	if target is Workshop:
 		var ws: Workshop = target as Workshop
+		var kind: StringName = ws.product_kind()
+		var kinds: Array[String] = []
+		for k in ws.product_kinds():
+			if ws.tribe != null:
+				kinds.append("%s %d/%d%s" % [Workshop.kind_label(k),
+					ws.tribe.owned_vehicle_count(k), ws.tribe.vehicle_cap(k),
+					"" if ws.tribe.produces(k) else " (aus)"])
 		return {"members": ws.occupants, "cap": ws.worker_slots(),
-			"info": "Arbeiter: %d/%d   Vorrat: %d/%d   Katapulte: %d/%d" % [
+			"info": "Arbeiter: %d/%d   Vorrat: %d/%d   Als Nächstes: %s   %s" % [
 				ws.occupants.size(), ws.worker_slots(),
-				ws.stock_wood(), ws.stock_target(),
-				ws.tribe.owned_catapult_count() if ws.tribe != null else 0,
-				ws.tribe.max_catapults if ws.tribe != null else 0]}
+				ws.stock_wood(), ws.stock_target(), Workshop.kind_label(kind),
+				"   ".join(kinds)]}
 	if target is Watchtower:
 		var t: Watchtower = target as Watchtower
 		return {"members": t.crew, "cap": Watchtower.CREW_CAPACITY,
@@ -1295,6 +1330,10 @@ func _vehicle_crew_hint(e: CrewedVehicle) -> String:
 			return "(min. 1 fahren, 2 feuern)"
 		&"fireram":
 			return "(min. 1 fahren & feuern)"
+		&"flak":
+			var flak: CrossbowFlak = e as CrossbowFlak
+			return "(min. 1 fahren, 2 feuern) — Magazin %d/%d%s" % [
+				flak.ammo, CrossbowFlak.MAGAZINE, ", lädt nach" if flak.is_reloading() else ""]
 	return ""
 
 
@@ -1316,6 +1355,12 @@ func _technician_hint(e: CrewedVehicle) -> String:
 			var r_rate: float = Balance.TECHNICIAN_FIRERAM_FIRERATE_BASE 				+ Balance.TECHNICIAN_FIRERAM_FIRERATE_PER_EXTRA * float(n - 1)
 			return "  — %d Techniker: +%d %% Tempo, +%d %% Feuerrate, resistent" % [
 				n, speed_pct, int(round(r_rate * 100.0))]
+		&"flak":
+			var flak_t: CrossbowFlak = e as CrossbowFlak
+			var f_rate: float = Balance.FLAK_TECH_FIRERATE_PER_EXTRA * float(n - 1)
+			return "  — %d Techniker: +%d %% Tempo, +%d %% Feuerrate, Nachladen %s s, resistent" % [
+				n, speed_pct, int(round(f_rate * 100.0)),
+				String.num(flak_t.reload_time(), 1)]
 		&"airship":
 			if n < 2:
 				return "  — 1 Techniker: +%d %% Tempo, Hüllenreparatur" % [speed_pct]
@@ -1376,6 +1421,7 @@ func _refresh_crew_tab() -> void:
 	if _crew_pause_button.visible:
 		_crew_pause_button.text = "Produktion fortsetzen" if target.paused \
 			else "Produktion pausieren"
+	_refresh_crew_produce(target)
 	if _crew_unload_button != null:
 		_crew_unload_button.visible = target is Airship \
 			and (target as Airship).boarded_count() > 0
@@ -1450,6 +1496,39 @@ func _on_crew_eject(index: int) -> void:
 			var member = engine.crew[index]
 			if member != null and is_instance_valid(member):
 				member.leave_crew()
+	_refresh_crew_tab()
+
+
+## The selected shop's product kinds as switches (own shops only); the state is
+## the tribe's, so every shop shows the same.
+func _refresh_crew_produce(target: Object) -> void:
+	var player: Tribe = _player_tribe()
+	var kinds: Array[StringName] = []
+	var shop_word: String = "Werkstätten"
+	if target is Workshop and player != null and (target as Workshop).tribe == player:
+		kinds = (target as Workshop).product_kinds()
+		if target is AirshipWharf:
+			shop_word = "Luftschiffwerften"
+	for i in range(_crew_produce_checks.size()):
+		var c: CheckButton = _crew_produce_checks[i]
+		c.visible = i < kinds.size()
+		if not c.visible:
+			continue
+		var label: String = Workshop.kind_label(kinds[i])
+		c.text = "%s fertigen" % label
+		c.set_pressed_no_signal(player.produces(kinds[i]))
+		c.tooltip_text = "Gilt für alle %s des Stammes. Sind beide an, wird im Wechsel gefertigt." \
+			% shop_word if kinds.size() > 1 else "Gilt für alle %s des Stammes." % shop_word
+
+
+func _on_crew_produce(idx: int, on: bool) -> void:
+	var player: Tribe = _player_tribe()
+	var target: Object = _selected_crew_target()
+	if player == null or not (target is Workshop) or (target as Workshop).tribe != player:
+		return
+	var kinds: Array[StringName] = (target as Workshop).product_kinds()
+	if idx < kinds.size():
+		player.set_produces(kinds[idx], on)
 	_refresh_crew_tab()
 
 
@@ -1727,6 +1806,7 @@ func _refresh_followers() -> void:
 		if lbl != null:
 			lbl.text = "%s: %d" % [row["name"], counts[kind]]
 	_refresh_cap_steppers()
+	_refresh_gated_build_buttons()
 	var player: Tribe = _player_tribe()
 	if _auto_recrew_check != null and player != null:
 		_auto_recrew_check.set_pressed_no_signal(player.auto_recrew_vehicles)

@@ -220,13 +220,14 @@ static func workshop_target(braves: int) -> int:
 ## Per-tribe vehicle caps by brave count. Pure: reads only Balance and the Tribe
 ## DEFAULT constants. The CONTROLLER clamps against the Tribe MAX_*_LIMIT values
 ## — those limits belong to the tribe, not to the mix.
-## 0 -> 3/3/2 (defaults) | 200 -> 8/8/4 | 400 -> 13/13/7
+## 0 -> 3/3/2/3 (defaults) | 200 -> 8/8/4/8 | 400 -> 13/13/7/13
 static func vehicle_caps(braves: int) -> Dictionary:
 	var slots: int = braves / Balance.AI_BRAVES_PER_VEHICLE_SLOT
 	return {
 		&"catapults": Tribe.MAX_CATAPULTS_DEFAULT + slots,
 		&"fire_rams": Tribe.MAX_FIRE_RAMS_DEFAULT + slots,
 		&"airships": Tribe.MAX_AIRSHIPS_DEFAULT + slots / 2,
+		&"flaks": Tribe.MAX_FLAKS_DEFAULT + slots,
 	}
 
 
@@ -236,7 +237,9 @@ static func vehicle_caps(braves: int) -> Dictionary:
 ##
 ## `counts` keys, all int and PLANNED (construction sites included): "hut",
 ## "hut_sites", "warrior_camp", "firewarrior_camp", "temple", "forester",
-## "workshop", "fireram_workshop", "airship_wharf", "watchtower", "wood_depot",
+## "workshop", "fireram_workshop" (retired 2026-12-11, no longer built),
+## "airship_wharf", "training_hall", "training_hall_ready" (finished halls),
+## "watchtower", "wood_depot",
 ## "forward_depot"; plus the situation: "braves", "population",
 ## "housing_capacity" (int) and "wood_thin", "grove_far" (bool).
 ## Returns the kind identifier, or &"" for "nothing to build".
@@ -315,8 +318,6 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 		return &"workshop"
 	if int(counts.get("temple", 0)) < 1:
 		return &"temple"
-	if early_shops and int(counts.get("fireram_workshop", 0)) < 1:
-		return &"fireram_workshop"
 	# 10g: extra training camps moved from the very END of the ladder to HERE.
 	# They used to sit behind up to twelve workshops, and workshop_target grows
 	# with the braves while the hut count grows far more slowly — so the AI never
@@ -326,10 +327,15 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	# The FIRST shop of every vehicle kind once the tribe is established (2026-12-05):
 	# the wharf used to be the very last rung, and a growing tribe always found another
 	# hut or camp to build first — it never fielded a single airship.
+	# Since 2026-12-11 two combination shops (the fire-ram workshop is retired);
+	# the wharf needs a finished training hall (its technicians man it).
 	if population >= Balance.AI_FIRST_SHOPS_POP:
-		for shop in [&"workshop", &"fireram_workshop", &"airship_wharf"]:
-			if int(counts.get(String(shop), 0)) < 1:
-				return shop
+		if int(counts.get("workshop", 0)) < 1:
+			return &"workshop"
+		if int(counts.get("airship_wharf", 0)) < 1:
+			var first_wharf: StringName = wharf_rung(counts)
+			if first_wharf != &"":
+				return first_wharf
 	var camp_kind: StringName = missing_camp_kind(counts)
 	if camp_kind != &"":
 		return camp_kind
@@ -360,16 +366,26 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	if int(counts.get("workshop", 0)) < shops \
 			and _may_add_shop(counts, int(counts.get("workshop", 0))):
 		return &"workshop"
-	if int(counts.get("fireram_workshop", 0)) < shops \
-			and _may_add_shop(counts, int(counts.get("fireram_workshop", 0))):
-		return &"fireram_workshop"
 	if int(counts.get("watchtower", 0)) \
 			< int(counts.get("watchtower_target", Balance.AI_TARGET_WATCHTOWERS)):
 		return &"watchtower"
 	if int(counts.get("airship_wharf", 0)) < shops \
 			and _may_add_shop(counts, int(counts.get("airship_wharf", 0))):
-		return &"airship_wharf"
+		var wharf: StringName = wharf_rung(counts)
+		if wharf != &"":
+			return wharf
 	return &""
+
+
+## The wharf rung (2026-12-11): a wharf may only be placed while a FINISHED
+## training hall stands (Tribe.building_unlocked). No hall planned -> the hall
+## first; one still under construction -> nothing on this rung yet (&"").
+static func wharf_rung(counts: Dictionary) -> StringName:
+	if int(counts.get("training_hall", 0)) < 1:
+		return &"training_hall"
+	if int(counts.get("training_hall_ready", 0)) < 1:
+		return &""
+	return &"airship_wharf"
 
 
 ## Whether another production shop of a kind that already has `have` of them may
@@ -686,7 +702,7 @@ static func unit_spell_value(kind: StringName, power: int = 1) -> float:
 			return Balance.AI_SPELL_VALUE_SHAMAN
 		&"golem":
 			return Balance.AI_SPELL_VALUE_GOLEM_POWER * float(maxi(power, 1))
-		&"siege", &"fireram", &"airship":
+		&"siege", &"fireram", &"airship", &"flak":
 			return Balance.AI_SPELL_VALUE_VEHICLE
 	return Balance.AI_SPELL_VALUE_BRAVE
 

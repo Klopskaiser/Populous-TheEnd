@@ -37,6 +37,15 @@ const IGNITE_INTERVAL: float = 0.2
 const SMOKE_PUFFS: int = 5
 const SMOKE_CYCLE: float = 3.2
 const SMOKE_RISE: float = 4.5
+## Fireballs spat from the crater (user spec 2026-12-11): real catapult shots
+## (SiegeShot, same impact) in random directions, counted, from the summit centre.
+## Range is the HORIZONTAL distance past the mountain's foot (VolcanoSpell.RADIUS):
+## the flank costs no range, every ball lands outside the slope.
+const BOMB_COUNT: int = Balance.VOLCANO_BOMB_COUNT
+const BOMB_NEAR: float = VolcanoSpell.RADIUS + Balance.VOLCANO_BOMB_MIN_RANGE
+const BOMB_FAR: float = VolcanoSpell.RADIUS + Balance.VOLCANO_BOMB_RANGE
+## Re-rolls for a landing point that lies off the disc (volcano near the rim).
+const BOMB_AIM_TRIES: int = 8
 
 var done: bool = false
 var tribe_id: int = 0
@@ -58,6 +67,13 @@ var _smoke: Array[MeshInstance3D] = []
 var _hazard_nav: NavGrid = null
 var _hazard_cells: PackedInt32Array = PackedInt32Array()
 var _smoke_mats: Array[StandardMaterial3D] = []
+var _bomb_timer: float = 0.0
+var _bombs_spawned: int = 0
+## Own seeded stream (like the firestorm): the global RNG of the tests stays untouched.
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## One sector of TAU / BOMB_COUNT per ball, in shuffled order: random, but the
+## balls cover every side of the mountain instead of clumping.
+var _bomb_sectors: Array[int] = []
 
 
 func setup(p_tribe_id: int, at: Vector3, p_unit_manager: UnitManager,
@@ -72,6 +88,15 @@ func setup(p_tribe_id: int, at: Vector3, p_unit_manager: UnitManager,
 	# angehoben und die Randhoehe waere nicht mehr rekonstruierbar (10k).
 	if terrain_data != null:
 		_base_height = terrain_data.get_height(at.x, at.z)
+	var seed_cell: Vector2i = Vector2i(int(floor(at.x)), int(floor(at.z)))
+	_rng.seed = seed_cell.x * 40503 + seed_cell.y * 96269 + 7
+	for i in range(BOMB_COUNT):
+		_bomb_sectors.append(i)
+	for i in range(BOMB_COUNT - 1, 0, -1):   # Fisher-Yates with the own stream
+		var j: int = _rng.randi_range(0, i)
+		var tmp: int = _bomb_sectors[i]
+		_bomb_sectors[i] = _bomb_sectors[j]
+		_bomb_sectors[j] = tmp
 
 
 func tick(delta: float) -> void:
@@ -96,6 +121,12 @@ func tick(delta: float) -> void:
 			_surge_timer = SURGE_INTERVAL
 			_surges_spawned += 1
 			_spawn_surge()
+		_bomb_timer -= delta
+		if _bomb_timer <= 0.0 and _bombs_spawned < BOMB_COUNT:
+			_bomb_timer = _rng.randf_range(Balance.VOLCANO_BOMB_INTERVAL_MIN,
+				Balance.VOLCANO_BOMB_INTERVAL_MAX)
+			_bombs_spawned += 1
+			_spit_fireball()
 		_ignite_timer -= delta
 		if _ignite_timer <= 0.0:
 			_ignite_timer = IGNITE_INTERVAL
@@ -121,6 +152,51 @@ func _spawn_surge() -> void:
 	# as a small round plateau (10k). A second, short morph — the hole must not
 	# stay open, and a filled crater is walkable.
 	_fill_the_crater()
+
+
+## One fireball out of the summit centre: a catapult shot (same arc, shockwave,
+## lava puddle and building damage as the siege engine's) to a random point on
+## the ring BOMB_NEAR..BOMB_FAR around the centre (5..12 m past the foot), each
+## ball in its own sector (_bomb_sectors). No shooter — the mountain is no unit (kill credit and
+## raider blast handle a null shooter). Landing points off the disc are re-rolled;
+## after BOMB_AIM_TRIES misses the ball is skipped (it still counts).
+func _spit_fireball() -> void:
+	if unit_manager == null:
+		return
+	var impact: Vector3 = Vector3.ZERO
+	var found: bool = false
+	var sector: int = _bomb_sectors[(_bombs_spawned - 1) % _bomb_sectors.size()] \
+		if not _bomb_sectors.is_empty() else 0
+	var width: float = TAU / float(maxi(BOMB_COUNT, 1))
+	for _i in range(BOMB_AIM_TRIES):
+		var angle: float = (float(sector) + _rng.randf()) * width
+		# Area-uniform on the ring outside the slope.
+		var r2: float = _rng.randf_range(BOMB_NEAR * BOMB_NEAR, BOMB_FAR * BOMB_FAR)
+		var dist: float = sqrt(r2)
+		impact = position + Vector3(cos(angle) * dist, 0.0, sin(angle) * dist)
+		if terrain_data == null:
+			found = true
+			break
+		if terrain_data.has_ground(impact.x, impact.z):
+			impact.y = terrain_data.get_height(impact.x, impact.z)
+			found = true
+			break
+	if not found:
+		return
+	# From the summit centre: rim height (the hollow fills up to it anyway).
+	var top: float = _base_height + VolcanoSpell.PEAK if _base_height > -9000.0 \
+		else position.y
+	var from: Vector3 = Vector3(position.x, top, position.z)
+	var shot: SiegeShot = SiegeShot.new()
+	shot.setup(tribe_id, from, impact, null, unit_manager, terrain_data,
+		building_manager)
+	# Look of the catapult's stone (like the firestorm); without the model the
+	# shot keeps its glowing fireball.
+	var stone: Dictionary = SiegeShot.catapult_stone()
+	if not stone.is_empty():
+		shot.stone_mesh = stone.mesh
+		shot.stone_scale = stone.scale
+	unit_manager.register_projectile(shot)
 
 
 ## Pulls the crater hollow up to rim height (see VolcanoSpell.fill_crater_targets).

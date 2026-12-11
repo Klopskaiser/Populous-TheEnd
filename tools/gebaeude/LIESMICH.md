@@ -1,4 +1,4 @@
-# Gebäude- und Baummodelle bauen (alle Gebäude des Spiels; Tanne, Laubbaum, Bambus)
+# Gebäude- und Baummodelle bauen (alle Gebäude des Spiels; Tanne, Laubbaum, Bambus, Palme; Feldsteine)
 
 Die Modelle entstehen komplett aus Code: Formen **und** Texturen rechnet `gebaeude_bauen.py`
 in Blender selbst aus (Rauschen, Voronoi, eigene Stammeszeichen). Es wird keine fremde Grafik
@@ -7,7 +7,7 @@ geladen. Der Ordner liegt unter `tools\` mit einer `.gdignore`, Godot importiert
 | | |
 |---|---|
 | Skript | `gebaeude_bauen.py` (Blender; Maße stehen in den Funktionen `ramme()`, `turm()`, `ritual()`, Materialien in `MATERIAL`) |
-| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb`, `wood_depot.glb`, dazu die Dorfgebäude aus `modelle\*.py` (Abschnitt „Dorfgebäude“); `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb` |
+| Ausgang | `assets\models\buildings\fireram_workshop.glb`, `watchtower.glb`, `ritual_chamber.glb`, `wood_depot.glb`, dazu die Dorfgebäude aus `modelle\*.py` (Abschnitt „Dorfgebäude“); `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb`, `tree_palm.glb`; `assets\models\decor\stones.glb`; je Modell bei Bedarf `<modell>_skelett.json` und `<modell>_effekte.json` |
 | Texturen | `texturen\*.png`, **64 px**, kachelbar (gerechnet auf 256 px und gemittelt, `TEX_PX`); dieselben Bytes stecken in den GLBs. `stamm_*_maske.png` = gemalte Fläche des Zeichens (nur zur Kontrolle, das Spiel braucht sie nicht) |
 | Protokoll | `bau_protokoll.txt` (Maße, Dreiecke, Materialien, Dateigröße; Fehler als Traceback) |
 | Prüfbilder | `bilder\` (aus `tests\diag_building_models.gd`) |
@@ -21,8 +21,8 @@ wenn im Protokoll `fertig` steht (gut 30 s für alle drei).
 & "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- alle
 ```
 
-Statt `alle` geht `ramme`, `turm`, `ritual`, `stapel`, `tanne`, `laub`, `bambus` oder die Gruppen
-`gebaeude` und `baeume`. Ein zweites Argument ist ein Ordner für
+Statt `alle` geht `ramme`, `turm`, `ritual`, `stapel`, `tanne`, `laub`, `bambus`, `palme`, `steine`
+oder die Gruppen `gebaeude`, `baeume` und `deko`. Ein zweites Argument ist ein Ordner für
 Vorschaubilder aus Blender (Workbench, ohne Leuchten; ein 1,44 m hoher Pfahl als Maßstab).
 
 Danach importieren und im Spiel-Renderer ansehen (ohne `--headless`, ein Fenster öffnet sich kurz):
@@ -113,6 +113,38 @@ Hütte 4, Palisadenriegel durch die Kasernenwand und frei endende Querfirste der
 | `training_hall` | 62 (21) | 0 / 0 | Halle mit Bindungen, Sparren, First; Schornstein ohne Balken |
 | `reincarnation_site` | Steinkreis | – | vier Zähne als eigene Knoten (`zahn_225`, `zahn_315`, `zahn_45`, `zahn_135`, in dieser Reihenfolge weg), Zerstörung 0/1/2/3, Bau 4/3/2/1 weg; Schale bleibt; zusammen weiter 268 Dreiecke |
 
+## Arbeitseffekte (seit 2026-12-11)
+
+Ein Gebäude raucht, sprüht Funken oder leuchtet, solange es besetzt ist und arbeitet
+(`Building.is_working()`, Tabelle in `docs/game_spec.md` §5 „Arbeitseffekte der Gebäude“). Am Modell
+ändert sich dafür nichts: die Bau-Funktion meldet nur, **wo** ein Effekt entsteht, und das Spiel
+zeichnet ihn selbst (`scripts/buildings/building_work_fx.gd`).
+
+```python
+kamin(b, 0.95, 0.80, 3.30, 4.75)
+effekt('hut3', 'rauch', (0.95, 0.80, 4.75), staerke=0.85)
+```
+
+- `effekt(modell, art, ort, staerke=1.0, farbe=None)`: `modell` ist der Dateiname ohne `.glb`, `ort`
+  in Blender-Koordinaten. Der Aufruf steht neben dem Bauteil, zu dem er gehört; verschiebt man den
+  Schornstein, wandert der Rauch mit. `trafo()` wirkt auf `effekt()` nicht, der Ort ist immer
+  absolut.
+- Arten: `rauch` (Schornstein, Rauchloch), `funken` (Amboss, Feuerschale; in Stößen), `flamme`
+  (Feuerschale, Becken), `staub` (Sägestaub, Übungsplatz; in Stößen), `licht` (Lichtpunkte,
+  braucht `farbe`), `blatt` (Blätter über einem Beet). `farbe=(r, g, b)` ersetzt die Farbe der
+  Art, zum Beispiel weißer Dampf als `rauch`.
+- `staerke` skaliert Größe und Steighöhe. 1,0 ist der Schornstein der Ausbildungshalle (Rauch
+  steigt gut 3 m), Hütten liegen bei 0,7 bis 0,9, die große Feuerschale des Feuertempels bei 2,0.
+- Der Lauf schreibt `assets\models\buildings\<modell>_effekte.json` (Spielkoordinaten) und nennt
+  Zahl und Arten im Protokoll. Ein Modell ohne `effekt()` bekommt keine Datei und im Spiel keine
+  Effekte: Wachturm, Holzstation und Reinkarnationsstätte bleiben so (Nutzervorgabe).
+- Aussehen der Arten (Farbe, Größe, Lebensdauer, Zahl der Partikel) steht im Spiel in
+  `BuildingWorkFx.KINDS`, nicht hier.
+- Prüfen: `tests\diag_village_models.gd -- <ordner> arbeit` (ohne `--headless`, Bilder z. B. nach
+  `bilder_arbeit\`) schaltet alle Effekte ein und wartet sechs Sekunden, bis die Rauchsäulen
+  stehen. Maßgeblich ist der Standardzoom (`4_standard_sued_ausschnitt_*`): die erste Fassung des
+  Rauchs war dort kaum zu sehen.
+
 ## Holzstation
 
 Seit 2026-12-06 hat auch die Holzstation (`holzstation()` → `wood_depot.glb`, Footprint 1 × 1)
@@ -146,8 +178,27 @@ Download (`tx`-Kacheln mit bunten Markierungspixeln in den Ecken, am Modell hell
   Unterkante in Lappen hängen (`lappen`).
 - Prüfen: `tests\diag_tree_models.gd` (Bilder nach `bilder_baeume\`): alle Wachstumsstufen,
   ein Hain je Art, Nahaufnahmen, Standardzoom.
+- **Palme** (seit 2026-12-11, `palme()` → `tree_palm.glb`, Texturen `palmstamm`, `palmwedel`,
+  `kokos`): 2,75 m hoch, 154 Dreiecke. Der Stamm ist aus Ringen entlang einer gebogenen Achse
+  gebaut, die acht Wedel sind in der Mittelrippe gefaltete Streifen (abwechselnd lang und hängend,
+  kurz und steil), darunter drei Kokosnüsse. Im Spiel wächst sie nur auf Sand.
+- **Größe im Spiel**: seit 2026-12-11 skaliert das Spiel ausgewachsene Bäume auf das Doppelte
+  (`Balance.TREE_FULL_SCALE`; Bambus nur auf das 1,5-Fache), den Laubbaum dabei in der Breite auf 75 %. Die Modelle bleiben in
+  der gebauten Größe; wer die Proportion ändern will, ändert sie hier und nicht über die Skalierung.
+- **Einzeln bauen, ohne das Projekt anzufassen**: `bash tools/gebaeude/werkbank_bauen.sh kern baeume`
+  (oder `kern deko`) baut nach `werkbank\kern\`; die GLBs von dort nach `assets\models\` kopieren.
+  So stört der Lauf keinen zweiten, der gerade Gebäude baut.
 - **Startwerte der Texturen** stehen fest in `SAAT_REIHE`. Neue Texturen hinten anhängen,
   sonst würfeln sich alle anderen neu aus.
+
+## Bodendeko: Feldsteine (seit 2026-12-11)
+
+`steine()` baut drei Feldsteine (`stone_1` bis `stone_3`, 25–30 Dreiecke, Textur `kiesel`) in eine
+Datei `assets\models\decor\stones.glb`. Das Spiel liest nur die drei Netze und streut sie als
+MultiMesh (`scripts/core/ground_decor.gd`); die Lage der Knoten in der Datei dient nur der Vorschau.
+Ursprung am Boden, der Stein reicht 8 cm darunter, damit er an Hängen nicht schwebt. Gras und Dünen
+der Bodendeko entstehen im Spiel (Shader), nicht hier. Prüfbilder:
+`tests\diag_ground_decor_look.gd -- <ordner>`.
 
 ## Module: ein Gebäude je Datei (seit 2026-12-09)
 
@@ -213,8 +264,8 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 | `feuertempel` | `firewarrior_camp.glb` | 8 × 8 | 391 | `stamm_feuerschale` | – (`feuertempel_fachwerk` = Material auf `fachwerk`) |
 | `tempel` | `temple.glb` | 6 × 6 | 383 | `stamm_sonne` | – |
 | `foersterei` | `forester.glb` | 2 × 4 | 274 | `stamm_baum` | `foersterei_block`, `foersterei_beet` |
-| `werkstatt` | `workshop.glb` | 7 × 4 | 396 | `stamm_rad` | `werkstatt_rad` |
-| `werft` | `airship_wharf.glb` | 8 × 8 | 499 | `stamm_ballon` | – |
+| `werkstatt` | `workshop.glb` | 7 × 4 | 422 | `stamm_rad` | `werkstatt_rad` |
+| `werft` | `airship_wharf.glb` | 8 × 8 | 530 | `stamm_ballon` | – |
 | `reinkarnation` | `reincarnation_site.glb` | 3 × 3 | 268 | `stamm_mond` | `reinkarnation_licht` (leuchtet 0,30), `reinkarnation_zahn`, Anstrich `stamm_reinkarnation_rand` |
 | `halle` | `training_hall.glb` | 4 × 4 | 367 | `stamm_hammer` | – |
 
@@ -227,6 +278,20 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
   der Boden vor dem Einebnen schräg sein kann.
 - Werft: das fertige Luftschiff erscheint auf der Eingangszelle vor dem Footprint; vorn in der Mitte
   bleibt alles frei. Das halbfertige Schiff auf dem Deck steht immer da (nicht an die Produktion gekoppelt).
+- **Zweites Produkt am Modell (seit 2026-12-11, Kombiwerkstätten):** Die Werkstatt baut auch
+  Feuerrammen, die Werft auch Bolzenwerfer; beide Modelle zeigen das jetzt.
+  - Werkstatt: hinten links eine gemauerte Esse im Dach (`esse()`, dunkler Schlund, endet bei
+    4,30 m unter der Infoleiste, steht zwischen zwei Bindungen des Skeletts). Im Hof vorn eine
+    aufgebockte Feuerramme im Bau, quer zur Kamera: Bohlenrumpf als liegendes Sechseck, eiserner
+    Wolfskopf als stumpfer Kegel mit zwei Ohren, noch ohne Räder. Das halbfertige Katapult steht
+    dahinter (es ist hoch genug, die Ramme nicht). Entfallen sind der Kantholzstapel und das
+    liegende Rad; 422 statt 396 Dreiecke.
+  - Werft: vorn links ein Bolzenwerfer im Bau, 1,2-fach: Lafette ohne Räder, Schaft, Bogen als
+    flaches V zur Kamera, hinten der schwarze Dampfkessel. Das Trockengestell steht dafür mit
+    einer statt zwei Tuchbahnen hinter der Helling, die Tuchrolle daneben; der Bretterstapel
+    hinten rechts ist entfallen. 530 statt 499 Dreiecke. Hinten rechts stand der Bolzenwerfer
+    zuerst und war aus der Standardkamera hinter Kran und Hülle kaum zu sehen.
+  - Esse, Ramme und Bolzenwerfer haben keine Balken im Skelett, sie zerfallen mit der Hülle.
 - Ablauf war: ein Agent je Gebäude auf eigener Werkbank, unabhängige Prüfung, Nacharbeit,
   Stilabgleich aller Gebäude nebeneinander (Palette, Höhenstaffelung, Zahl der Schilde, Dachsprache:
   auf Schindeln `first_m` 0,32, sonst bleibt ein Strohband stehen).

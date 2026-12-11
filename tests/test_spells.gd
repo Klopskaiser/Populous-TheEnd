@@ -1131,7 +1131,10 @@ func test_volcano_spawns_exactly_two_surges() -> void:
 		for p in w.unit_manager.projectiles:
 			if p is LavaSurge and not p.has_meta(&"counted"):
 				p.set_meta(&"counted", true)
-				surges += 1
+				# The spat fireballs (2026-12-11) leave catapult puddles — those
+				# are no eruption waves.
+				if p.max_radius > SiegeShot.LAVA_RADIUS:
+					surges += 1
 	check(surges == Balance.VOLCANO_SURGE_COUNT,
 		"exactly %d lava waves per eruption (got %d)"
 		% [Balance.VOLCANO_SURGE_COUNT, surges])

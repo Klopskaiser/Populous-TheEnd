@@ -1,0 +1,6 @@
+{"effekte": [
+  {"art": "rauch", "ort": [-2.6, 4.3, -0.9], "staerke": 1.0},
+  {"art": "funken", "ort": [3.05, 0.75, 1.4], "staerke": 0.9},
+  {"art": "staub", "ort": [2.5, 0.3, -0.45], "staerke": 1.0}
+ ]
+}

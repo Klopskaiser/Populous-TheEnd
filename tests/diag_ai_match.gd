@@ -109,12 +109,19 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 				stages[clampi((b as Hut).upgrade_stage, 0, 4)] += 1
 		var veh: int = 0
 		var ships: int = 0
+		var flaks: int = 0
+		var techs: int = 0
 		for u in tribe.units:
 			if is_instance_valid(u) and u.state != Unit.State.DEAD \
-					and u.unit_kind() in [&"siege", &"fireram", &"airship"]:
+					and u.unit_kind() == &"technician":
+				techs += 1
+			if is_instance_valid(u) and u.state != Unit.State.DEAD \
+					and u.unit_kind() in [&"siege", &"fireram", &"airship", &"flak"]:
 				veh += 1
 				if u.unit_kind() == &"airship":
 					ships += 1
+				if u.unit_kind() == &"flak":
+					flaks += 1
 		var casts: Array[String] = []
 		if "casts" in ai:
 			var ids: Array = ai.casts.keys()
@@ -125,15 +132,15 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 		for s in tribe.spells:
 			if s.charges > 0:
 				charges.append("%s%d" % [String(s.id).substr(0, 4), s.charges])
-		print("  KI %d %-11s %-6s%s pop %4d br %4d armee %3d | Huetten %2d %s | Lager K%d F%d T%d | Turm %d Werk %d/%d/%d Fz %d (Zep %d) | Baust %d | Mana %.1f/s" % [
+		print("  KI %d %-11s %-6s%s pop %4d br %4d armee %3d | Huetten %2d %s | Lager K%d F%d T%d | Turm %d Werk %d/%d/%d Halle %d Tech %d Fz %d (Zep %d Flak %d) | Baust %d | Mana %.1f/s" % [
 			tribe.id, _personality_name(ai), AIState.State.keys()[ai.state],
 			" AUS" if tribe.eliminated else "", c.population, c.brave_count, c.army_count,
 			c.usable_huts, str(stages), int(kinds.get("warrior_camp", 0)),
 			int(kinds.get("firewarrior_camp", 0)), int(kinds.get("temple", 0)),
 			int(kinds.get("watchtower", 0)),
 			int(kinds.get("workshop", 0)), int(kinds.get("fire_ram_workshop", 0)),
-			int(kinds.get("airship_wharf", 0)),
-			veh, ships, c.sites.size(), tribe.charging_income()])
+			int(kinds.get("airship_wharf", 0)), int(kinds.get("training_hall", 0)), techs,
+			veh, ships, flaks, c.sites.size(), tribe.charging_income()])
 		var skips: Array[String] = []
 		if "dbg_spell_skips" in ai:
 			var sids: Array = ai.dbg_spell_skips.keys()

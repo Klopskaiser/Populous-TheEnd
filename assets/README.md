@@ -21,9 +21,10 @@ assets/
 │   ├── buildings/<kind>.glb     # hut hut1 hut2 hut3 hut4 | warrior_camp | firewarrior_camp |
 │   │                            # temple | forester | workshop | fireram_workshop |
 │   │                            # airship_wharf | watchtower | wood_depot | reincarnation_site
-│   ├── units/<kind>.glb         # siege_engine | fire_ram | airship | golem  (Fahrzeuge + Golem;
+│   ├── units/<kind>.glb         # siege_engine | fire_ram | airship | crossbow_flak | golem  (Fahrzeuge + Golem;
 │   │                            # alle anderen Fußeinheiten sind Sprites, s. units/)
-│   └── trees/<kind>.glb         # tree | tree_leaf | tree_bamboo
+│   ├── trees/<kind>.glb         # tree | tree_leaf | tree_bamboo | tree_palm
+│   └── decor/stones.glb         # Feldsteine der Bodendeko (Netze stone_1..3)
 ├── textures/
 │   ├── terrain/                 # sand.png, grass.png, rock.png, water.png (water optional),
 │   │                            # scorched.png (verbrannter Boden), water_blood.png (Meer der Vulkanwelt)
@@ -90,7 +91,9 @@ Der Wirbel selbst wird **prozedural** gezeichnet — kein Modell/Sprite nötig.
 `assets/units/<einheit>/<animation>.png` — eine PNG pro Animation.
 `<einheit>` ist `brave`, `warrior`, `firewarrior`, `preacher`, `shaman` oder `technician`.
 Krieger und Techniker werden seit 2026-12-10 aus einer 3D-Figur gerendert (`tools/einheiten/LIESMICH.md`),
-die Schamanin aus ihrer eigenen; der Lendenschurz trägt bei beiden die Stammesfarbe (Maske).
+seit 2026-12-11 auch der Brave (dieselbe Figur ohne Ausrüstung) und seit 2026-12-11 abends Feuerkrieger und
+Prediger, die Schamanin aus ihrer eigenen; die Stammesfarbe (Maske) trägt der Lendenschurz, beim Prediger
+der Doktorhut. Aus dem Bildgenerator kommt keine Fußeinheit mehr.
 Layout innerhalb der PNG: **Zeilen = Blickrichtungen, Spalten = Frames.**
 
 ### Beispiel: Krieger mit Lauf-Animation (6 Frames à 64×96 px)
@@ -201,8 +204,8 @@ dann rechts, und die **lange** Zellachse (96 px = 1,44 m) wird zur Körperlänge
 Eine einfach liegend in die Zelle gezeichnete Leiche würde im Spiel **senkrecht
 stehen** und wäre nur 0,96 m lang. Zwei Arten, die Zelle zu füllen:
 
-- **Liegend, schräg von der Seite (Vorgabe seit 2026-12-11; so bei Krieger,
-  Techniker, Schamanin):** die Leiche als **Querbild 96 × 64** zeichnen oder
+- **Liegend, schräg von der Seite (Vorgabe seit 2026-12-11; so bei allen
+  Fußeinheiten und der Schamanin):** die Leiche als **Querbild 96 × 64** zeichnen oder
   rendern — Bauchlage, leicht schräg auf dem Boden, von schräg oben gesehen
   (gerendert mit 32° Kamerahöhe) — und das Querbild **um 90° gegen den
   Uhrzeigersinn** in die Zelle drehen (rechts im Querbild ist oben in der Zelle).
@@ -210,8 +213,8 @@ stehen** und wäre nur 0,96 m lang. Zwei Arten, die Zelle zu füllen:
   ist im Spiel der Fußpunkt der Einheit. `dead_back.png`: Kopf **links** und näher
   an der Kamera. `dead_front.png`: Kopf **rechts** und weiter weg. Die Dateinamen
   bezeichnen dann nur die zwei Varianten.
-- **Aufrecht von oben (ältere Sheets: Brave, Feuerkrieger, Prediger,
-  Platzhalter):** Kopf oben, Füße unten, volle Zellhöhe. `dead_back.png` liegt auf
+- **Aufrecht von oben (nur noch die Platzhalter; bis 2026-12-11 auch die
+  Generator-Sheets von Feuerkrieger und Prediger):** Kopf oben, Füße unten, volle Zellhöhe. `dead_back.png` liegt auf
   dem **Rücken** (Ansicht auf die Vorderseite, Gesicht sichtbar), `dead_front.png`
   auf dem **Bauch** (Ansicht auf den Rücken). Der Name meint hier die Lage, nicht
   die sichtbare Seite.
@@ -224,8 +227,8 @@ dabei leicht, als suche sie das Gleichgewicht. Keine Drehung in der Bildebene.
 Gezeichnet oder gerendert wie die liegenden Leichen: als Querbild 96 × 64 schräg
 von der Seite (gerendert mit 28° Kamerahöhe), um 90° gegen den Uhrzeigersinn in
 die Zelle gedreht; die Figur liegt über alle Bilder mittig im Querbild. So bei
-Krieger, Techniker, Schamanin. Die älteren Flug-Sheets (Brave, Feuerkrieger,
-Prediger, Platzhalter) sind aufrecht von hinten gezeichnet: Ansicht von oben auf
+allen Fußeinheiten und der Schamanin. Die Platzhalter (und bis 2026-12-11 die
+Generator-Sheets von Feuerkrieger und Prediger) sind aufrecht von hinten gezeichnet: Ansicht von oben auf
 den Rücken, kein Gesicht.
 
 - Welche der beiden Leichen-Varianten eine Einheit bekommt, wird **einmal je
@@ -306,7 +309,7 @@ Die zugehörigen Stufentexturen heißen ebenfalls nach dem `<kind>` — für die
 
 ### Fahrzeuge und Golem — `models/units/<kind>.glb`
 
-Nur die drei Fahrzeuge und der beschworene Golem sind 3D; alle anderen Fußeinheiten
+Nur die vier Fahrzeuge und der beschworene Golem sind 3D; alle anderen Fußeinheiten
 sind Spritesheets (Abschnitt oben). Vorderseite +Z, Ursprung am Boden mittig. Als
 Größenreferenz die Platzhalter:
 
@@ -315,6 +318,7 @@ Größenreferenz die Platzhalter:
 | `siege_engine.glb` | Katapult | Rumpf ~0,9 × 1,9 m, Räder ⌀ 0,56 m | **`Arm`** (`Node3D`, optional): Wurfarm, Ursprung im Drehbolzen, dreht beim Feuern um seine X-Achse; die Lage im Modell ist die gespannte Ruhelage, **positive Drehung hebt das hintere Ende (die Schale)**. Der Arm schnellt in 0,12 s um 1,15 rad hoch (`SiegeEngine.ARM_MODEL_SWING` — so weit muss er frei schwingen können), federt 0,25 s am Anschlag und wird in 0,7 s zurückgespannt. **`Stone`** (optional, `MeshInstance3D`, Kind von `Arm`, Ursprung in der Steinmitte): der Stein in der Schale, unsichtbar vom Abwurf bis der Arm wieder gespannt ist — **und er ist das Geschoss**: sein Netz fliegt statt des Feuerballs (`SiegeEngine._dress_shot`, `SiegeShot.stone_mesh`), 1,6-fach vergrößert, taumelnd, mit kleinerem Funkenschweif. Er löst sich 0,1 s nach dem Schuss dort, wo der Arm ihn dann hält, und läuft bis 60 % der Flugstrecke auf die unveränderte Geschossbahn ein. Ohne `Stone` fliegt weiter der Feuerball. **`Winch`** (optional): Winde, dreht eine Umdrehung um X mit dem Arm mit. **`Wheel*`** und `Flag` optional (s. u.). Projektmodell seit 2026-11-22: 1,45 m breit, 2,4 m lang, Räder ⌀ 0,59 m. |
 | `fire_ram.glb` | Feuerramme | Rumpf ~1,0 × 1,7 m (Platzhalter auf 85 % skaliert) | **`Wheel*`** und `Flag` optional (s. u.). Die Flamme beginnt 1,2 m vor dem Ursprung (`FireRam.NOZZLE_OFFSET`) — dort sollte die Düse sitzen. Projektmodell seit 2026-11-22: 1,17 m breit, 2,0 m lang, Schnauze 1,15 m vor dem Ursprung, Räder ⌀ 0,46 m. |
 | `airship.glb` | Luftschiff (Zeppelin) | Ballon ~6 m lang × 2 m breit, Unterkante ca. 2,5 m über dem Ursprung; Gondel/Deck 1,6 × 3,6 m | `Flag` optional. **Das Deck muss bei y = 0,6 m liegen** (`Airship.DECK_Y`): dort stellt das Spiel die Passagiere hin — zwei Spalten ±0,44 m neben der Mittelachse, drei Ränge im Abstand 0,85 m. Der Rumpf wippt ±0,15 m (Periode ~5 s), die Passagiere schweben mit. Der Ursprung ist der Punkt **unter** dem Schiff am Boden; die Flughöhe setzt das Spiel. Eine `Flag` **mit Textur** behält sie und wird mit der Stammesfarbe multipliziert (Textur also hell/grau anlegen). Projektmodell seit 2026-12-07: der ganze Ballon ist `Flag` (Graustufen), 2,4 m breit, 2,85 m lang, 3,85 m hoch, Deck 1,37 × 2,7 m. |
+| `crossbow_flak.glb` | Bolzenwerfer | Rahmen ~0,85 × 1,6 m, Räder ⌀ 0,52 m | Projektmodell seit 2026-12-11, komplett aus Code (`tools\fahrzeuge\bolzenwerfer_bauen.py`): Armbrust mit Dampfmaschine, 2,4 m lang, 1,9 m breit über die Wurfarme. Die Mündung liegt 1,0 m vor dem Ursprung auf 0,9 m Höhe (`CrossbowFlak.MUZZLE_OFFSET`, `FlakBolt.FLY_HEIGHT`). Bewegliche Knoten (`CockWheel`, `Rod`, `Slider`, `Limb_*`, `String_*`, `Bolt`, `Magazine`, `MagazineBolts`, `Pulley`, `Belt`, `Flywheel`, `Piston`, `Anchor_*`, `Chimney`) und ihr Vertrag: `tools\fahrzeuge\LIESMICH.md`, Abschnitt „Bolzenwerfer“; das Spiel bewegt sie über `FlakRig`. `Wheel*` und `Flag` wie unten. |
 
 | `golem.glb` | Golem (Zauber 13) | Modell **4 m hoch gebaut** (`Golem.MODEL_HEIGHT`) — das Spiel skaliert es auf `Balance.GOLEM_HEIGHT` (5,25 m, so hoch wie der Wachturm); schlanke Figur, im Spiel 2,3 m breit × 1,8 m tief, Ursprung an den Füßen mittig; Platzhalter: Beine, Rumpf, Schultern, Kopf, zwei hängende Arme | **`AnimationPlayer`** (optional) mit den Clips `idle` / `walk` / `slam` / `kick` / `swat` / `death` (s. u.). **`Flag`** (`MeshInstance3D`, optional): Teil in Stammesfarbe (leuchtet leicht) — beim Projektmodell seit 2026-11-17 eine **Raute auf der Brust** (die Figur trägt jetzt einen weißen Gymnastikanzug; vorher die Krawattenschleife der Schuluniform). `grow` und `stomp` seit 2026-11-17 in der **niedlichen Fassung** wie beim Dämonengolem (Namen und Zeiten unverändert). **`Arm`** (`Node3D`, optional, nur für Modelle ohne Clips): Schulter-Pivot beider Arme, schwingt beim Angriff um seine X-Achse. |
 | `golem_demon.glb` | Dämonengolem (Zauber 14) | Modell **4 m hoch gebaut** wie `golem.glb`; das Spiel skaliert es auf seine Größe (2 m beim Erscheinen, +3 m je Wachstumsstufe, seit 2026-11-17) und zeigt es **25 % breiter und tiefer** als den Golem gleicher Höhe (`DemonGolem.model_scale`). Die Figur mit den Jeansschuhen, muskulöser; fehlt die Datei: derselbe Platzhalter wie beim Golem | Wie `golem.glb`: **`AnimationPlayer`** mit denselben 16 Clipnamen und Zeiten, **`Flag`** (Krawattenschleife). `walk` deckt 2,575 m je Durchlauf (`DemonGolem.WALK_CLIP_STRIDE`). Erzeugt von `D:\game\gymnastikschuh\golem_export.mjs` aus `jeans_variante/out/avatar_1_example_daemon.vrm`. Seit 2026-11-17 mit der **niedlichen Fassung** von `grow` und `stomp` (`--bewegung=./golem_bewegung_niedlich.mjs`: Schuhspitzen nach innen, graziles Strecken, Mädchensprung) — Namen und Zeiten unverändert. |
@@ -378,14 +382,16 @@ Tritt mit Ausholen“.
 
 ### Bäume — `models/trees/<kind>.glb`
 
-Ein Modell je Baumtyp, gezeichnet in **ausgewachsener** Größe (Platzhalter: rund 3 m
-hoch). Die Wachstumsstufen skaliert das Spiel als Ganzes:
+Ein Modell je Baumtyp. Das Spiel skaliert die Wachstumsstufen als Ganzes; seit 2026-12-11 endet
+jede Art beim **Doppelten** der gebauten Größe (`Balance.TREE_FULL_SCALE`; Bambus beim 1,5-Fachen), die Modelle selbst sind
+unverändert (Tanne 2,2 m, Laubbaum 2,5 m, Bambus 1,95 m, Palme 2,75 m):
 
 | Datei | Typ | Stufen-Skalierung (Stufe 0 → max) | Bemerkung |
 |---|---|---|---|
-| `tree.glb` | Standardbaum (Nadel) | 0,28 · 0,35 · 0,55 · 0,8 · 1,0 | überall |
-| `tree_leaf.glb` | Laubbaum | 0,28 · 0,35 · 0,55 · 0,8 · 1,0 | wächst auf Gras schneller |
-| `tree_bamboo.glb` | Bambus | 0,3 · 0,65 · 1,0 (nur 3 Stufen) | nur auf Gras, steht dicht |
+| `tree.glb` | Standardbaum (Nadel) | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 | überall |
+| `tree_leaf.glb` | Laubbaum | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 (Breite × 0,75) | wächst auf Gras schneller |
+| `tree_bamboo.glb` | Bambus | 0,3 · 0,9 · 1,5 (nur 3 Stufen, `TREE_BAMBOO_FULL_SCALE`) | nur auf Gras, steht dicht |
+| `tree_palm.glb` | Palme | 0,28 · 0,75 · 1,4 · 2,0 (nur 4 Stufen) | nur auf Sand |
 
 - Stufe 0 ist der Sämling: **0,28-fach** — das Modell sollte auch so klein noch lesbar
   sein (dünner Stamm, kleine Krone).

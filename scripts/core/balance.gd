@@ -1386,6 +1386,11 @@ const PREACHER_KICK_CHANCE: float = 0.0
 const SHAMAN_HP: int = 240              # 4 x Brave
 const SHAMAN_SPEED: float = 4.0
 const SHAMAN_MELEE_STRENGTH: float = 2.0   # 2 x Brave-Schaden
+## Die Schamanin wird so viel größer gezeichnet als die übrigen Fußeinheiten,
+## damit man sie in der Masse findet (Nutzervorgabe 2026-12-11 abends). Nur die
+## Darstellung: Sprite, Schatten, Klickfläche, Symbole über dem Kopf; dieselben
+## Bilder (64x96), also beim nahen Zoom etwas gröber.
+const SHAMAN_SPRITE_SCALE: float = 1.5
 ## Wind-up vor dem Zauber-Release: die Zeit, in der die Schamanin die
 ## Zauberformel spricht (Phase 10b). Für alle Zauber gleich.
 ## Dauer der Zauber-Animation (Wind-up). Phase 10k-Nachtrag: 1,0 -> 0,5 s
@@ -1541,6 +1546,101 @@ const FIRERAM_DEATH_BLAST_DAMAGE: int = 30
 const FIRERAM_DEATH_BLAST_FRONT: float = 2.0
 const FIRERAM_DEATH_BLAST_BACK: float = 4.0
 const FIRERAM_DEATH_BLAST_HALF_WIDTH: float = 1.5
+
+# --- Bolzenwerfer (bis 2026-12-11 "Armbrust-Flak"; Testeinheit, Nutzervorgabe 2026-12-11) ---
+## Schnellfeuer-Armbrust mit Besatzung. Zum Feuern wird sie abgestellt
+## (FLAK_DEPLOY_TIME), zum Fahren wieder aufgenommen (FLAK_PACK_TIME); im Stand
+## dreht sie fast sofort. Bolzen fliegen bis FLAK_BOLT_RANGE (= Angriffsreichweite),
+## durchschlagen bis zu FLAK_BOLT_MAX_HITS Einheiten und landen dann im Boden;
+## Gelände und Gebäude halten sie vorher auf. Friendly Fire wie das Katapult
+## (nur die eigene Besatzung ist ausgenommen). Gebaut in der Luftschiffwerft
+## (Kombiwerft seit 2026-12-11).
+## 3,5 m/s, langsamer als ein Brave (Nutzervorgabe 2026-12-11 abends, vorher BRAVE_SPEED).
+const FLAK_SPEED: float = 3.5
+const FLAK_MAX_CREW: int = 4
+const FLAK_MIN_MOVE_CREW: int = 1
+const FLAK_MIN_FIRE_CREW: int = 2
+## Angriffsreichweite (2026-12-11 abends: 14, vorher 13).
+const FLAK_FIRE_RANGE: float = 14.0
+## Fährt er ein Ziel an, rückt er bis hierhin heran, bevor er abstellt — so wechselt
+## er nicht ständig zwischen Fahren und Abstellen, wenn das Ziel am Rand der
+## Reichweite steht (Nutzervorgabe 2026-12-11 abends, wie der Krebsgang der Golemin).
+const FLAK_CLOSE_IN_RANGE: float = 12.0
+## Erst ab hier zielt sie (der Bolzen verlässt die Mündung ~1 m vor der Achse).
+const FLAK_MIN_RANGE: float = 1.5
+## Automatische Zielsuche: Einheiten, sonst Gebäude in diesem Radius (Einheiten
+## haben Vorrang); auto Ziele werden nur bis hierhin verfolgt (2026-12-11: 16).
+const FLAK_AGGRO_RADIUS: float = 16.0
+## So weit fliegt ein Bolzen, bevor er landet — so weit wie FLAK_FIRE_RANGE
+## (2026-12-11 abends; vorher 1 m darüber hinaus).
+const FLAK_BOLT_RANGE: float = 14.0
+## 150 Schuss pro Minute (Nutzervorgabe 2026-12-11, vorher 180).
+const FLAK_SHOT_INTERVAL: float = 60.0 / 150.0
+## 30 Bolzen (2026-12-11 abends, vorher 40).
+const FLAK_MAGAZINE: int = 30
+## Leeres Magazin: so lange wird mit voller Besatzung (4) nachgeladen. Dieselbe
+## Zeit ohne Schuss (Fahrt oder Stand) füllt das Magazin ebenfalls auf.
+const FLAK_RELOAD_TIME: float = 4.0
+## Mit der Mindestbesatzung zum Feuern (2) dauert das Nachladen so viel länger;
+## jedes weitere Besatzungsmitglied senkt den Faktor linear bis 1,0 bei voller
+## Besatzung (Nutzervorgabe 2026-12-11 abends). Die Feuerrate hängt nicht an der
+## Besatzung.
+const FLAK_RELOAD_MULT_MIN_CREW: float = 2.0
+const FLAK_DEPLOY_TIME: float = 0.5
+const FLAK_PACK_TIME: float = 0.5
+## Drehrate im Stand (rad/s) — "sehr schnell" (180° in 0,4 s); fahrend dreht
+## sie wie die übrigen Fahrzeuge.
+const FLAK_TURN_RATE_DEPLOYED: float = 8.0
+const FLAK_TURN_RATE: float = 2.0
+const FLAK_AIM_TOLERANCE: float = 0.08
+## Techniker an Bord (Nutzervorgabe 2026-12-11): der erste wie bei der Feuerramme
+## (Tempobonus TECHNICIAN_VEHICLE_SPEED_BONUS, Feuer-/Panik-/Bekehrungsresistenz);
+## jeder weitere verkürzt das Nachladen um 20 % (additiv) und erhöht die
+## Feuerrate um 15 % (additiv).
+const FLAK_TECH_RELOAD_CUT_PER_EXTRA: float = 0.2
+const FLAK_TECH_FIRERATE_PER_EXTRA: float = 0.15
+const FLAK_WOOD: int = 6
+
+# Bolzen
+const FLAK_BOLT_SPEED: float = 40.0
+const FLAK_BOLT_DAMAGE: int = 10
+## Gebäudeschaden: die Hälfte, wie beim Feuerkrieger (5 statt 10).
+const FLAK_BOLT_BUILDING_DAMAGE: int = 5
+const FLAK_BOLT_MAX_HITS: int = 6
+## Volltreffer: Einheitenmitte höchstens so weit (flach) neben der Flugbahn —
+## Schaden, Trefferreaktion, zählt gegen FLAK_BOLT_MAX_HITS.
+const FLAK_BOLT_HIT_RADIUS: float = 0.3
+## Streifschaden bis hier: nur FLAK_BOLT_GRAZE_DAMAGE, keine Reaktion, zählt nicht.
+const FLAK_BOLT_GRAZE_RADIUS: float = 0.5
+const FLAK_BOLT_GRAZE_DAMAGE: int = 3
+## Höhe über Grund, auf der der Bolzen fliegt (Mündung und Brusthöhe des Ziels);
+## eine Einheit wird nur getroffen, wenn ihre Brust so nah an der Bahn liegt.
+const FLAK_BOLT_HEIGHT: float = 0.9
+const FLAK_BOLT_HIT_HEIGHT: float = 1.0
+## Auf dem letzten Stück vor der Reichweitengrenze senkt sich der Bolzen in den Boden.
+const FLAK_BOLT_DROP_LENGTH: float = 1.5
+
+# Trefferreaktion — wie der Feuerkrieger-Feuerball (Fireball._impact: Schubser
+# mit Stapelzähler, Umwerfen, Uppercut, Lenken/Beschleunigen einer laufenden
+# Rolle, Nachbarn mitreißen), dazu eine Chance auf gar keine Reaktion und
+# Zufall in den Stärken (Nutzervorgabe 2026-12-11).
+const FLAK_BOLT_NO_REACTION_CHANCE: float = 0.25
+const FLAK_BOLT_ROLL_CHANCE: float = 0.15
+const FLAK_BOLT_LIFT_CHANCE: float = 0.04
+const FLAK_BOLT_ROLL_CHANCE_ROLLING: float = 0.5
+const FLAK_BOLT_LIFT_CHANCE_ROLLING: float = 0.08
+## Schubser: Feuerball-Schubser (Unit.apply_knockback) mal Zufallsfaktor.
+const FLAK_BOLT_SHOVE_SCALE_MIN: float = 0.7
+const FLAK_BOLT_SHOVE_SCALE_MAX: float = 1.4
+const FLAK_BOLT_ROLL_DURATION_MIN: float = 0.35
+const FLAK_BOLT_ROLL_DURATION_MAX: float = 0.65
+const FLAK_BOLT_ROLL_BOOST_GAIN_MIN: float = 1.5
+const FLAK_BOLT_ROLL_BOOST_GAIN_MAX: float = 2.5
+## Gleicher Deckel wie beim Feuerball (siehe FW_FIREBALL_ROLL_BOOST_MAX).
+const FLAK_BOLT_ROLL_BOOST_MAX: float = 12.0
+## Uppercut: Feuerkrieger-Werte mal Zufallsfaktor.
+const FLAK_BOLT_LIFT_SCALE_MIN: float = 0.8
+const FLAK_BOLT_LIFT_SCALE_MAX: float = 1.2
 
 # --- Luftschiff ---
 const AIRSHIP_SPEED: float = 5.0
@@ -2077,6 +2177,18 @@ const VOLCANO_SURGE_COUNT: int = 1
 ## ACHTUNG: > LAVA_MOLTEN_TIME + LAVA_BUILDING_CONTACT_GRACE schaltet den
 ## Gebäudeschaden des Vulkans still ab (Herleitung in plans/10c).
 const VOLCANO_SURGE_INTERVAL: float = 3.5
+## Feuerbaelle beim Ausbruch (Nutzervorgabe 2026-12-11): der Krater spuckt
+## zusaetzlich zur Lava echte Katapultgeschosse (SiegeShot, gleicher Einschlag)
+## in zufaellige Richtungen, gezaehlt, vom Gipfel aus.
+const VOLCANO_BOMB_COUNT: int = 9
+## Weite waagerecht gemessen AB DEM BERGFUSS (VOLCANO_RADIUS), nicht ab der Mitte:
+## der Hang beansprucht keine Reichweite, jeder Ball landet ausserhalb davon
+## (Nutzervorgabe 2026-12-11). Ab der Mitte also 12 bis 19 m.
+const VOLCANO_BOMB_RANGE: float = 12.0
+const VOLCANO_BOMB_MIN_RANGE: float = 5.0
+## Zufaelliger Abstand zwischen zwei Baellen (s), 9 Baelle also ueber ~4 s.
+const VOLCANO_BOMB_INTERVAL_MIN: float = 0.25
+const VOLCANO_BOMB_INTERVAL_MAX: float = 0.75
 
 # --- Ebene / Absinken / Landbrücke ---
 const FLATTEN_HALF_EXTENT: float = 4.5     # halbe Kantenlänge des Quadrats
@@ -2261,6 +2373,8 @@ const WHARF_WORKER_SLOTS: int = 4
 ## Arbeiter-Sekunden pro Luftschiff (4 Arbeiter -> 20 s); 8 Holz x 10.
 const WHARF_WORK_PER_AIRSHIP: float = 80.0
 const WHARF_AIRSHIP_WOOD: int = 7   # war 8 (Nutzervorgabe 2026-11-21)
+## Arbeiter-Sekunden pro Armbrust-Flak (Werft seit 2026-12-11): 6 Holz x 10.
+const WHARF_WORK_PER_FLAK: float = 60.0
 
 # --- Holzstation ---
 const WOOD_DEPOT_WOOD_COST: int = 1
@@ -2415,29 +2529,54 @@ const TREE_YIELDS: Array[int] = [0, 1, 2, 3, 4]
 const TREE_REPRO_SAMPLE_SHARE: float = 0.12
 
 ## Parameter je Baumtyp, indiziert per TreeResource.TreeType (STANDARD/LEAF/
-## BAMBOO). growth_*/repro_* sind Multiplikatoren auf Wachstum/Vermehrung je
-## nach Untergrund (Gras vs. Nicht-Gras, TerrainData.is_grass); Faktor 0 heißt
-## Pause bzw. keine Sprossen. max_stage begrenzt Wachstum UND Ertrag (Bambus:
-## Stufe 2 = max. 2 Holz über TREE_YIELDS). min_spacing/density_limit steuern,
-## wie dicht der Typ stehen darf; grass_only-Typen sprießen nur auf Gras.
+## BAMBOO/PALM). "home" ist der Heimatboden des Typs ("grass" = Grasband,
+## TerrainData.is_grass; "sand" = Strand, TerrainData.is_sand). growth_*/repro_*
+## sind Multiplikatoren auf Wachstum/Vermehrung auf dem Heimatboden (home) und
+## abseits davon (off); Faktor 0 heißt Pause bzw. keine Sprossen. max_stage
+## begrenzt Wachstum UND Ertrag (Bambus: Stufe 2 = max. 2 Holz, Palme: Stufe 3 =
+## max. 3 Holz über TREE_YIELDS). min_spacing/density_limit steuern, wie dicht der
+## Typ stehen darf; home_only-Typen sprießen nur auf ihrem Heimatboden.
+## Palme (Nutzervorgabe 2026-12-11): wächst nur auf Sand, dort 50 % schneller als
+## die Tanne, höchstens 3 Holz, sonst wie der Standardbaum.
+## stage_scales = Modellgröße je Wachstumsstufe (dazwischen stufenlos). Seit
+## 2026-12-11 (Nutzervorgabe: ausgewachsene Bäume doppelt so groß, realistischer
+## neben den 1,44 m hohen Einheiten) endet jede Art bei TREE_FULL_SCALE: Tanne
+## 4,4 m, Laubbaum 5,0 m, Palme 5,5 m. Der Setzling bleibt klein. Ausnahme Bambus
+## (Nutzervorgabe 2026-12-11): nur TREE_BAMBOO_FULL_SCALE = 1,5, also 2,9 m.
+## girth (optional, sonst 1) staucht das Modell in der Breite: der Laubbaum wäre
+## doppelt so groß 5,1 m breit, ein Hain damit ein geschlossenes Dach, unter dem
+## keine Einheit mehr zu sehen ist; mit 0,75 bleibt er bei 3,8 m.
+const TREE_FULL_SCALE: float = 2.0
+const TREE_BAMBOO_FULL_SCALE: float = 1.5
 const TREE_TYPE_PARAMS: Array[Dictionary] = [
-	{ "growth_grass": 1.0, "growth_off": 1.0,  "repro_grass": 1.0, "repro_off": 1.0,
-	  "max_stage": 4, "min_spacing": 2, "density_limit": 6, "grass_only": false,
+	{ "home": "grass", "growth_home": 1.0, "growth_off": 1.0,  "repro_home": 1.0, "repro_off": 1.0,
+	  "max_stage": 4, "min_spacing": 2, "density_limit": 6, "home_only": false,
 	  "model": "models/trees/tree.glb",
-	  "stage_scales": [0.28, 0.35, 0.55, 0.8, 1.0] },
-	{ "growth_grass": 1.5, "growth_off": 0.75, "repro_grass": 1.2, "repro_off": 0.6,
-	  "max_stage": 4, "min_spacing": 2, "density_limit": 6, "grass_only": false,
-	  "model": "models/trees/tree_leaf.glb",
-	  "stage_scales": [0.28, 0.35, 0.55, 0.8, 1.0] },
-	{ "growth_grass": 1.0, "growth_off": 0.0,  "repro_grass": 3.0, "repro_off": 0.0,
-	  "max_stage": 2, "min_spacing": 1, "density_limit": 18, "grass_only": true,
+	  "stage_scales": [0.28, 0.6, 1.05, 1.55, TREE_FULL_SCALE] },
+	{ "home": "grass", "growth_home": 1.5, "growth_off": 0.75, "repro_home": 1.2, "repro_off": 0.6,
+	  "max_stage": 4, "min_spacing": 2, "density_limit": 6, "home_only": false,
+	  "model": "models/trees/tree_leaf.glb", "girth": 0.75,
+	  "stage_scales": [0.28, 0.6, 1.05, 1.55, TREE_FULL_SCALE] },
+	{ "home": "grass", "growth_home": 1.0, "growth_off": 0.0,  "repro_home": 3.0, "repro_off": 0.0,
+	  "max_stage": 2, "min_spacing": 1, "density_limit": 18, "home_only": true,
 	  "model": "models/trees/tree_bamboo.glb",
-	  "stage_scales": [0.3, 0.65, 1.0] },
+	  "stage_scales": [0.3, 0.9, TREE_BAMBOO_FULL_SCALE] },
+	{ "home": "sand", "growth_home": 1.5, "growth_off": 0.0,  "repro_home": 1.0, "repro_off": 0.0,
+	  "max_stage": 3, "min_spacing": 2, "density_limit": 6, "home_only": true,
+	  "model": "models/trees/tree_palm.glb",
+	  "stage_scales": [0.28, 0.75, 1.4, TREE_FULL_SCALE] },
 ]
 ## Startbestand (Map-Gen): Typ-Anteile der Wildverteilung auf Gras-Zellen
-## (Nicht-Gras bleibt immer Standard) plus reine Laub-/Bambus-Haine.
+## (Fels bleibt immer Standard) plus reine Laub-/Bambus-Haine. Auf Sand-Zellen
+## ist der Anteil TREE_PALM_SHARE eine Palme, der Rest Standard; dazu kleine
+## Palmengruppen am Strand (TREE_PALM_GROVE_*).
 const TREE_LEAF_SHARE: float = 0.20
 const TREE_BAMBOO_SHARE: float = 0.10
+const TREE_PALM_SHARE: float = 0.75
+const TREE_PALM_GROVES_PER_STANDARD_MAP: int = 3   # Palmengruppen je Standardkarte
+const TREE_PALM_GROVE_TREES_MIN: int = 3
+const TREE_PALM_GROVE_TREES_MAX: int = 6
+const TREE_PALM_GROVE_RADIUS: int = 4
 const TREE_GROVES_PER_STANDARD_MAP: int = 3   # Haine je Standardkarte (skaliert wie TREE_COUNT)
 ## Holz-Zuschlag beim Start auf KLEINEN Karten (10h, Nutzervorgabe): dort liegen die
 ## Basen eng zusammen, jeder Stamm hat also weniger Wald für sich. Der Zuschlag gilt

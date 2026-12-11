@@ -154,9 +154,10 @@ static func game_page() -> String:
 		% Balance.TREE_YIELDS.size() \
 		+ "(etwa %s s je Stufe): der Setzling bringt nichts, jede weitere Stufe ein Holz mehr " \
 		% _num(Balance.TREE_GROWTH_TIME) \
-		+ "(Bambus wächst nur bis zwei Holz). Wälder vermehren sich von selbst: " \
+		+ "(Bambus wächst nur bis zwei Holz, die Palme bis drei). Wälder vermehren sich von selbst: " \
 		+ "je dichter (aber nicht zu dicht), desto schneller. Laubbäume wachsen auf Gras schneller, " \
-		+ "Bambus nur auf Gras. Die Försterei pflanzt neue Bäume.\n\n"
+		+ "Bambus nur auf Gras. Palmen wachsen nur auf Sand, dort aber um die Hälfte schneller " \
+		+ "als die Tanne. Die Försterei pflanzt neue Bäume.\n\n"
 	t += _h("Mana und Zauber")
 	t += "Mana entsteht aus deiner Bevölkerung (bis 100 Anhänger zählt jeder voll, darüber weniger). " \
 		+ "Vom Einkommen gehen zuerst Unterhaltskosten ab (Försterei, Ausbildung, Ritualkammer, lebende " \
@@ -205,11 +206,14 @@ static func _building_text(id: StringName) -> String:
 			return "Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter." \
 				% Forester.WORKER_SLOTS
 		&"workshop":
-			return "Arbeiter bauen hier Katapulte aus angeliefertem Holz."
+			return "Arbeiter bauen hier Katapulte und Feuerrammen aus angeliefertem Holz — " \
+				+ "welche, legen die Fertigungsschalter in der Werkstatt fest (gelten für alle Werkstätten; beide an: im Wechsel)."
 		&"fireram_workshop":
-			return "Arbeiter bauen hier Feuerrammen aus angeliefertem Holz."
+			return "Ausgemustert: wird nicht mehr gebaut. Bestehende Werkstätten bauen weiter Feuerrammen."
 		&"airship_wharf":
-			return "Arbeiter bauen hier Luftschiffe aus angeliefertem Holz."
+			return "Nur Techniker arbeiten hier; sie fällen auch selbst Holz dafür. Sie bauen " \
+				+ "Luftschiffe und Bolzenwerfer (Fertigungsschalter wie bei der Werkstatt). " \
+				+ "Baubar, solange eine fertige Ausbildungshalle steht."
 		&"watchtower":
 			return "%d Plätze für Kampfeinheiten oder die Schamanin (keine Braves). Wer darin steht, " \
 				% Watchtower.CREW_CAPACITY \
@@ -226,7 +230,8 @@ static func _building_text(id: StringName) -> String:
 				+ "Dämonengolemin bekommt einen Kill (sie wächst und heilt davon); ohne lebende Golemin gibt es " \
 				+ "automatisch Mana, bis wieder eine beschworen ist. [b]Mana[/b] — %d Mana gehen in einen zufälligen " \
 				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist (ist keiner " \
-				+ "eingeschaltet, in irgendeinen solchen).") % [
+				+ "eingeschaltet, in irgendeinen solchen). Baubar, solange ein fertiger Tempel oder " \
+				+ "Feuertempel steht.") % [
 					Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
 					Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
 	return ""

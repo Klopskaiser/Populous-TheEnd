@@ -135,3 +135,66 @@ func test_hut_brave_enters_clicked_ritual_chamber() -> void:
 	check(brave != null and brave.train_target == chamber and brave in chamber.incoming,
 		"the brave is queued at the ritual chamber")
 	_free_world(w)
+
+
+# --- Double click on a building (user spec 2026-12-11) -------------------------------
+
+## Same type = same script: huts of every upgrade stage match, other buildings
+## (incl. a subclass such as the fire-ram workshop next to the workshop) do not;
+## construction sites, destroyed and foreign buildings stay out.
+func test_double_click_building_type_filter() -> void:
+	var w: Dictionary = _make_world()
+	var bm: BuildingManager = w.building_manager
+	var enemy: Tribe = Tribe.new(1)
+	var hut_a: Hut = bm.place(HUT_SCENE, w.tribe, Vector2i(20, 30), 0, true) as Hut
+	var hut_b: Hut = bm.place(HUT_SCENE, w.tribe, Vector2i(30, 30), 0, true) as Hut
+	hut_b.upgrade_stage = 1
+	var hut_site: Hut = bm.place(HUT_SCENE, w.tribe, Vector2i(40, 30), 0, false) as Hut
+	var hut_dead: Hut = bm.place(HUT_SCENE, w.tribe, Vector2i(50, 30), 0, true) as Hut
+	hut_dead.health = 0
+	var hut_enemy: Hut = bm.place(HUT_SCENE, enemy, Vector2i(60, 30), 0, true) as Hut
+	var workshop: Building = bm.place(
+		preload("res://scenes/buildings/workshop.tscn"), w.tribe, Vector2i(20, 45), 0, true)
+	var ram_shop: Building = bm.place(
+		preload("res://scenes/buildings/fire_ram_workshop.tscn"), w.tribe, Vector2i(34, 45), 0, true)
+	var all: Array[Building] = [hut_a, hut_b, hut_site, hut_dead, hut_enemy, workshop, ram_shop]
+
+	var picked: Array[Building] = SelectionManager.filter_buildings_of_type(all, hut_a)
+	check(picked.size() == 2 and hut_a in picked and hut_b in picked,
+		"a finished hut picks the finished own huts of every stage (got %d)" % picked.size())
+	picked = SelectionManager.filter_buildings_of_type(all, hut_site)
+	check(picked.size() == 1 and picked[0] == hut_site,
+		"a hut site picks only the hut sites")
+	picked = SelectionManager.filter_buildings_of_type(all, workshop)
+	check(picked.size() == 1 and picked[0] == workshop,
+		"the workshop does not pick the fire-ram workshop (subclass)")
+
+	# The right-click then gives every picked building the same rally point.
+	var ground: Vector3 = w.nav.cell_to_world(Vector2i(45, 60))
+	for b in SelectionManager.filter_buildings_of_type(all, hut_a):
+		b.rally_point = SelectionManager.rally_point_for(b, ground, null)
+	check(hut_a.rally_point == ground and hut_b.rally_point == ground,
+		"both selected huts share the clicked rally point")
+	check(hut_site.rally_point != ground, "the unselected site keeps its own")
+	_free_world(w)
+
+
+## The on-screen check projects the click box: eight corners spanning the
+## footprint from the ground up.
+func test_building_pick_world_points_span_the_click_box() -> void:
+	var w: Dictionary = _make_world()
+	var hut: Hut = w.building_manager.place(
+		HUT_SCENE, w.tribe, Vector2i(20, 30), 0, true) as Hut
+	var pts: PackedVector3Array = hut.pick_world_points()
+	check(pts.size() == 8, "eight corners")
+	var box: AABB = AABB(pts[0], Vector3.ZERO)
+	for p in pts:
+		box = box.expand(p)
+	check(is_equal_approx(box.size.x, float(hut.footprint.x) * TerrainData.CELL_SIZE)
+		and is_equal_approx(box.size.z, float(hut.footprint.y) * TerrainData.CELL_SIZE),
+		"the box covers the footprint")
+	check(box.size.y > 1.0 and is_equal_approx(box.position.y, hut.center_world().y),
+		"it stands on the ground and has the click box height")
+	var c: Vector3 = hut.center_world()
+	check(box.has_point(c + Vector3(0.0, 0.5, 0.0)), "the building centre lies inside")
+	_free_world(w)

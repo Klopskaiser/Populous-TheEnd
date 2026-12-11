@@ -387,8 +387,9 @@ func _target_alive() -> bool:
 
 
 ## Head radius of the comet (m). The old sphere was 0.16 m — at the default zoom
-## (about 16 pixels per metre) a five-pixel dot.
-const LOOK_RADIUS: float = 0.3
+## (about 16 pixels per metre) a five-pixel dot; the overhaul's 0.3 m was too big
+## (user 2026-12-11), so in between.
+const LOOK_RADIUS: float = 0.22
 
 ## The comet (FireballLook); null outside the tree (headless tests).
 var _look: FireballLook = null

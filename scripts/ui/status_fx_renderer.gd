@@ -221,7 +221,8 @@ func _process(delta: float) -> void:
 			var e: Dictionary = _effects[i]
 			if visual_mask & int(e.bit) and counts[i] < int(e.cap):
 				var basis: Basis = Basis.IDENTITY
-				var height: float = float(e.height)
+				# A larger drawn sprite (shaman) carries its icons higher.
+				var height: float = float(e.height) * unit._render_scale
 				if int(e.bit) == FX_BURNING:
 					# Per-object flame size (vehicles burn bigger than braves).
 					basis = Basis.IDENTITY.scaled(

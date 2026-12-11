@@ -259,6 +259,7 @@ def huette0():
     dreh(b, [(RW, 0.30), (RW, 1.84)], 'lehm', seg=SEG, a0=A0, a1=A1)
     tuer(b, -RW * math.cos(math.pi / SEG))
     dach_rund(b, DACH, seg=SEG, a0=A0)
+    effekt('hut', 'rauch', (0, 0, 3.02), staerke=0.7)          # Rauch zieht durch die Dachspitze
     # Hauszeichen liegt auf dem Dach ueber der Tuer und hinten: so sieht es die Kamera
     # von schraeg oben aus jeder Richtung
     for w in (-math.pi / 2, math.pi / 2):
@@ -294,6 +295,7 @@ def huette1():
     dach_rund(b, DACH, seg=SEG, spitze=None, fx=FX, a0=A0)
     # Rauchhaube: kleiner Strohkegel ueber der Dachspitze, traegt den Anstrich
     dach_rund(b, [(0.0, 3.74), (0.60, 3.27)], seg=6, fx=FX, a0=-math.pi / 2 - math.pi / 6)
+    effekt('hut1', 'rauch', (0, 0, 3.76), staerke=0.75)
     vordach(b, -0.95, 2.44, 1.76, 0.80, r_schild=0.26)
     # Hauszeichen: vorn im Vordachgiebel, dazu auf den beiden hinteren Schraegflaechen des
     # Dachs (54 Grad hinter der Querachse). So zeigt jede Kamerarichtung eins oder zwei,
@@ -355,6 +357,7 @@ def huette2():
             pfosten(b, x, y, 0.0, dz(HW + 0.08) - 0.03, 0.16, 'balken')    # bleibt unter dem Dach
     tuer(b, YV, breite=0.92, hoehe=1.66)
     dach_first(b, PROFIL, -1.85, 1.85)
+    effekt('hut2', 'rauch', (0, 0.75, 3.22), staerke=0.8)      # Rauch zieht durch den First
     for sx in (-1, 1):
         schild(b, (sx * (HW + 0.03), -0.35, 0.86), 0.26, (sx, 0, 0))
     holzstoss(b, 1.47, 0.25, 1.22)
@@ -427,6 +430,7 @@ def huette3():
         dachstueck(b, [P, (0, -E), (s * A, -E)], gaube, uv_y, 'stroh')
 
     kamin(b, 0.95, 0.80, 3.30, 4.75)
+    effekt('hut3', 'rauch', (0.95, 0.80, 4.75), staerke=0.85)
     tuer(b, -WG)
     vordach(b, -WO + 0.02, 2.36, 1.82, 0.80)
     # Hauszeichen: im Zwerchgiebel ueber der Tuer, in beiden Giebeln, hinten unter der Traufe
@@ -529,6 +533,7 @@ def huette4():
         dreh(b, [(RS, ZG), (RO, ZG + 0.16), (RO, 3.96)], 'lehm', seg=6)
     dach_rund(b, [(0.0, 4.80), (0.55, 3.90)], seg=6, mat='schindel', spitze=None, mitte=(TX, TY))
     kamin(b, 1.02, 0.62, 3.30, 4.66)
+    effekt('hut4', 'rauch', (1.02, 0.62, 4.66), staerke=0.9)
     tuer(b, -WG)
     vordach(b, -WO + 0.02, 2.40, 1.84, 0.80)
     fass(b, 1.15, -1.69)

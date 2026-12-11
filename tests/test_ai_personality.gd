@@ -162,7 +162,8 @@ func test_build_order_follows_the_personality() -> void:
 	d["workshop"] = 1
 	check(AIState.next_building_kind(d) == &"temple", "the temple")
 	d["temple"] = 1
-	check(AIState.next_building_kind(d) == &"fireram_workshop", "and early fire rams")
+	check(AIState.next_building_kind(d) != &"fireram_workshop",
+		"no early fire-ram workshop any more (retired 2026-12-11; the workshop builds rams)")
 	# Aggressive (no personality keys): the old ladder.
 	var a: Dictionary = _base_counts()
 	check(AIState.next_building_kind(a) == &"firewarrior_camp", "aggressive: as before")

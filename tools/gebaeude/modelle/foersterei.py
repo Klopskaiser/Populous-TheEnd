@@ -237,6 +237,11 @@ def foersterei():
                     ht, 0.11 + 0.08 * i / 2, w=rng.uniform(0, 1.2), stufen=1 if i == 0 else 2)
         laub_klein(b, xl + rng.uniform(-0.02, 0.02), y + rng.uniform(-0.03, 0.03), BEET_H,
                    hl, 0.115 + 0.055 * i / 2, w=rng.uniform(0, 1.2))
+    # Arbeitseffekt: ueber dem Beet treiben Blaetter und gruene Lichtpunkte (die Foersterei
+    # zieht ihre Setzlinge mit Mana)
+    bm = ((bx0 + bx1) / 2, (by0 + by1) / 2)
+    effekt('forester', 'blatt', (bm[0], bm[1], 0.45), staerke=1.0)
+    effekt('forester', 'licht', (bm[0], bm[1], 0.30), staerke=0.7, farbe=(0.55, 1.0, 0.40))
 
     # Giessfass zwischen Beet und Wand, links der Tuer
     with trafo(b, Matrix.Translation((-0.42, -0.63, 0.0))):

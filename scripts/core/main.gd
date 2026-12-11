@@ -23,7 +23,12 @@ const TECHNICIAN_SCENE: PackedScene = preload("res://scenes/units/technician.tsc
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const FIRE_RAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
 const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
-const FIRERAM_WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/fire_ram_workshop.tscn")
+## Armbrust-Flak (test unit 2026-12-11): not buildable yet, placed by the start
+## mission and the debug battle only.
+const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
+## The fire-ram workshop is retired (2026-12-11): the start mission places a
+## training hall in its spot instead (technicians for the wharf).
+const TRAINING_HALL_SCENE: PackedScene = preload("res://scenes/buildings/training_hall.tscn")
 const AIRSHIP_WHARF_SCENE: PackedScene = preload("res://scenes/buildings/airship_wharf.tscn")
 const START_BRAVES: int = 20
 const TREE_COUNT: int = 60
@@ -80,6 +85,7 @@ const DEBUG_EXTRA_ARMY: int = 100      # additional foot units per side
 const DEBUG_ZEPPELINS: int = 3
 const DEBUG_CATAPULTS: int = 2
 const DEBUG_FIRERAMS: int = 4
+const DEBUG_FLAKS: int = 2
 const DEBUG_REAR_OFFSET: int = 14      # cells behind the army anchor (rear direction)
 ## Technicians in the debug battle (user request 2026-09-09): HALF the ground
 ## vehicles per side run on an all-technician crew, so a boosted catapult/ram
@@ -280,6 +286,13 @@ func _ready() -> void:
 	water_fx.name = "WaterFxRenderer"
 	add_child(water_fx)
 	water_fx.setup(_unit_manager, _building_manager)
+	# Ground decoration (2026-12-11): grass tufts and stones, look only. Headless
+	# runs (tests, benchmarks) have nothing to look at and skip it.
+	if DisplayServer.get_name() != "headless":
+		var decor: GroundDecor = GroundDecor.new()
+		decor.name = "GroundDecor"
+		add_child(decor)
+		decor.setup(td, _terrain, _building_manager, GameState.ISLAND_SEED)
 	# Range rings for ranged units, toggled with G (phase 7f).
 	var ranges: RangeRenderer = RangeRenderer.new()
 	ranges.name = "RangeRenderer"
@@ -348,6 +361,9 @@ func _ready() -> void:
 	# _rng seeded by spawn_trees.
 	_tree_manager.spawn_groves(int(round(
 		float(Balance.TREE_GROVES_PER_STANDARD_MAP) * area_factor * wood_bonus)))
+	# Palm groups on the beach (2026-12-11), scaled the same way.
+	_tree_manager.spawn_palm_groves(int(round(
+		float(Balance.TREE_PALM_GROVES_PER_STANDARD_MAP) * area_factor * wood_bonus)))
 	match config.mode:
 		MatchConfig.Mode.DEBUG_BATTLE:
 			# Sandbox: two armies clashing, no bases and no win tracking.
@@ -716,7 +732,7 @@ func _setup_chamber_blue(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 		[TEMPLE_SCENE, anchor + Vector2i(7, 11)],
 		[FORESTER_SCENE, anchor + Vector2i(-17, -3)],
 		[WORKSHOP_SCENE, anchor + Vector2i(5, -12)],
-		[FIRERAM_WORKSHOP_SCENE, anchor + Vector2i(13, -4)],
+		[TRAINING_HALL_SCENE, anchor + Vector2i(13, -4)],
 		[AIRSHIP_WHARF_SCENE, anchor + Vector2i(15, 6)],
 		[WATCHTOWER_SCENE, anchor + Vector2i(0, -7)],
 	], nav)
@@ -726,6 +742,11 @@ func _setup_chamber_blue(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 		var cell: Vector2i = _find_walkable_near(anchor + entry[1], nav, 0)
 		if cell.x >= 0:
 			_unit_manager.spawn_unit(entry[0], tribe.id, nav.cell_to_world(cell))
+	# The crossbow flak (test unit 2026-12-11) comes fully manned, ready to try.
+	var flak_cell: Vector2i = _find_walkable_near(anchor + Vector2i(-4, 5), nav, 0)
+	if flak_cell.x >= 0:
+		_crew_vehicle_full(_unit_manager.spawn_unit(
+			FLAK_SCENE, tribe.id, nav.cell_to_world(flak_cell)) as CrewedVehicle, tribe.id)
 	_spawn_braves_near(tribe.id, anchor + Vector2i(0, 2), CHAMBER_BRAVES, nav)
 	# The hut as a full palace, fully manned, and the production chain set up
 	# (user request 2026-11-16): the hut sends its braves into the fire temple, the
@@ -771,7 +792,7 @@ func _setup_chamber_red(red: Tribe, center: Vector2i, nav: NavGrid) -> void:
 		[TEMPLE_SCENE, banchor + Vector2i(9, 6)],
 		[FORESTER_SCENE, banchor + Vector2i(1, 0)],
 		[WORKSHOP_SCENE, banchor + Vector2i(16, -12)],
-		[FIRERAM_WORKSHOP_SCENE, banchor + Vector2i(16, 0)],
+		[TRAINING_HALL_SCENE, banchor + Vector2i(16, 0)],
 		[AIRSHIP_WHARF_SCENE, banchor + Vector2i(17, 10)],
 		# Three more huts for the enemy (user request 2026-11-15): more buildings to
 		# bring down — and a red tribe that keeps growing new followers.
@@ -816,6 +837,7 @@ func _setup_chamber_red(red: Tribe, center: Vector2i, nav: NavGrid) -> void:
 		[SIEGE_SCENE, Vector2i(0, -8)], [SIEGE_SCENE, Vector2i(0, -4)],
 		[FIRE_RAM_SCENE, Vector2i(0, 4)], [FIRE_RAM_SCENE, Vector2i(0, 8)],
 		[AIRSHIP_SCENE, Vector2i(3, -11)], [AIRSHIP_SCENE, Vector2i(3, 11)],
+		[FLAK_SCENE, Vector2i(-3, 0)],
 	]
 	for entry in vehicles:
 		var cell: Vector2i = _find_walkable_near(rear + entry[1], nav, 0)
@@ -961,6 +983,9 @@ func _spawn_debug_reinforcements(tribe_id: int, anchor: Vector2i, dir: Vector2i,
 	for i in range(DEBUG_FIRERAMS):
 		plan.append([FIRE_RAM_SCENE, Vector2i(dir.x * 6, 8 + i * 5),
 			i < DEBUG_FIRERAMS / 2])
+	for i in range(DEBUG_FLAKS):
+		plan.append([FLAK_SCENE, Vector2i(dir.x * 2, -10 + i * 20),
+			i < DEBUG_FLAKS / 2])
 	for entry in plan:
 		var cell: Vector2i = _find_walkable_near(rear + entry[1], nav, 0)
 		if cell.x < 0:

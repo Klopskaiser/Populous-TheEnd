@@ -350,6 +350,9 @@ func test_footprint_clear_spares_graders_on_big_plot() -> void:
 	# Bumpy but placeable 8x8 plot (the biggest footprint in the game).
 	td.raise_area(Vector2(64.0, 64.0), 3.0, 1.2)
 	w.nav.update_region(Rect2i(56, 56, 16, 16))
+	# The wharf needs a standing training hall (prerequisite since 2026-12-11).
+	bm.place(preload("res://scenes/buildings/training_hall.tscn"), w.tribe,
+		Vector2i(20, 20), 0, true)
 	var wharf: Building = w.commands.place_building(w.tribe,
 		preload("res://scenes/buildings/airship_wharf.tscn"), Vector2i(60, 60))
 	check(wharf != null, "8x8 construction site placed on the bumpy plot")

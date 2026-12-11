@@ -62,6 +62,11 @@ func unit_kind() -> StringName:
 	return &"shaman"
 
 
+## Drawn larger so she stands out in a crowd (user spec 2026-12-11 evening).
+func sprite_scale() -> float:
+	return Balance.SHAMAN_SPRITE_SCALE
+
+
 func death_sfx_key() -> StringName:
 	return &"shaman_death"
 

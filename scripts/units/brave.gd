@@ -757,8 +757,8 @@ func order_workshop(workshop: Workshop) -> void:
 		return
 	if workshop == null or not is_instance_valid(workshop) or not workshop.is_usable():
 		return
-	if not workshop.has_free_slot():
-		return
+	if not workshop.has_free_slot_for(self):
+		return   # full, or not for us (the wharf takes technicians only)
 	_interrupt_tasks()
 	if not workshop.reserve_slot(self):
 		return

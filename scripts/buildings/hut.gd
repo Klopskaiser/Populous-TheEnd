@@ -303,6 +303,11 @@ func production_progress() -> float:
 	return clampf(1.0 - spawn_timer / Balance.HUT_SPAWN_SECONDS_PER_WORKER, 0.0, 1.0)
 
 
+## Work effects (chimney smoke): while the crew is bringing forth the next brave.
+func is_working() -> bool:
+	return production_progress() >= 0.0
+
+
 ## Estimated growth this hut contributes, in braves per minute (sidebar readout):
 ## the CURRENT rate, so it correctly reads 0 while the tribe sits at its housing
 ## or unit cap and nothing is actually being produced.

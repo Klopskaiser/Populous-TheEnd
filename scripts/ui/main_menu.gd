@@ -94,6 +94,14 @@ func _ready() -> void:
 	if args.has("stresstest"):
 		_launch.call_deferred(MatchConfig.stress_test())
 		return
+	# `-- startmission` / `-- debugbattle`: the menu's start mission and debug
+	# battle directly (2026-12-11, quick access to the crossbow flak test unit).
+	if args.has("startmission"):
+		_launch.call_deferred(MatchConfig.start_mission())
+		return
+	if args.has("debugbattle"):
+		_launch.call_deferred(MatchConfig.debug_battle())
+		return
 	# `godot ... -- survival` starts the survival mode directly (same match as
 	# the menu button "Überleben").
 	if args.has("survival"):

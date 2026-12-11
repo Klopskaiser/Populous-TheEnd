@@ -2,13 +2,15 @@
 
 Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
     blender --background --factory-startup --python gebaeude_bauen.py -- <was> [<vorschau-ordner>]
-    <was> = ramme | turm | ritual | stapel | tanne | laub | bambus | gebaeude | baeume | alle
+    <was> = ramme | turm | ritual | stapel | tanne | laub | bambus | palme | steine |
+            gebaeude | baeume | deko | alle
            oder ein Auftrag bzw. Modulname aus modelle/*.py (huette, kaserne, ...)
     Werkbank: ... -- <was> <vorschau-ordner|-> <werkbank-ordner> <modul|->  (werkbank_bauen.sh)
 
 Ausgang:   ../../assets/models/buildings/fireram_workshop.glb, watchtower.glb, ritual_chamber.glb,
            wood_depot.glb
-           ../../assets/models/trees/tree.glb, tree_leaf.glb, tree_bamboo.glb
+           ../../assets/models/trees/tree.glb, tree_leaf.glb, tree_bamboo.glb, tree_palm.glb
+           ../../assets/models/decor/stones.glb (Feldsteine der Bodendeko)
 Texturen:  texturen/*.png (zum Ansehen; dieselben Bytes stecken in den GLBs)
 Protokoll: bau_protokoll.txt neben diesem Skript (der Store-Starter gibt nichts aus).
 
@@ -321,6 +323,44 @@ def tex_bambusblatt(rng):
     return mische(col, farbe(150, 168, 90), glatt(0.025, 0.01, mitte) * 0.7)
 
 
+def tex_palmstamm(rng):
+    """Palmenstamm: graubraun, fuenf Blattnarben-Ringe je Kachel (v), feine Laengsfasern."""
+    col = np.ones((N, N, 3)) * farbe(126, 106, 80)
+    col *= (1 + 0.10 * rausch(rng, 70, 6) + 0.05 * rausch(rng, 150, 40))[..., None]
+    ring = ((YY * 5 + 0.05 * rausch(rng, 6, 3)) % 1.0)
+    col *= (0.80 + 0.26 * glatt(0.0, 0.8, ring))[..., None]          # unter jeder Narbe heller
+    col = mische(col, farbe(62, 50, 38), glatt(0.16, 0.04, ring) * 0.8)
+    return mische(col, farbe(158, 140, 104), glatt(1.5, 2.3, rausch(rng, 30, 12)) * 0.35)
+
+
+def tex_palmwedel(rng):
+    """Palmwedel: Mittelrippe laengs (v) bei u = 0,5, Fiedern schraeg zur Spitze hin als
+    helle und dunkle Streifen, Rand dunkler."""
+    mitte = np.abs(XX - 0.5)
+    col = np.ones((N, N, 3)) * farbe(62, 112, 44)
+    col *= (1 + 0.08 * rausch(rng, 5) + 0.05 * rausch(rng, 110))[..., None]
+    fieder = ((1 - YY) * 9 - mitte * 4.0 + 0.04 * rausch(rng, 40)) % 1.0
+    col *= (0.70 + 0.42 * glatt(0.05, 0.6, fieder))[..., None]
+    col = mische(col, farbe(24, 52, 20), glatt(0.12, 0.02, fieder) * 0.75)
+    col *= (1 - 0.30 * glatt(0.30, 0.5, mitte))[..., None]
+    return mische(col, farbe(168, 172, 92), glatt(0.035, 0.012, mitte) * 0.8)
+
+
+def tex_kokos(rng):
+    """Kokosnuss: dunkelbraun, faserig."""
+    col = np.ones((N, N, 3)) * farbe(84, 58, 34)
+    return col * (1 + 0.14 * rausch(rng, 30, 6) + 0.06 * rausch(rng, 120))[..., None]
+
+
+def tex_kiesel(rng):
+    """Feldstein (Bodendeko): grau wie der Fels der Karte, grobe Flecken, feines Korn,
+    ein paar Flechten."""
+    col = np.ones((N, N, 3)) * farbe(124, 120, 112)
+    col *= (1 + 0.14 * fbm(rng, 3, 4) + 0.07 * rausch(rng, 120))[..., None]
+    col = mische(col, farbe(84, 82, 78), glatt(0.9, 1.8, rausch(rng, 7)) * 0.5)
+    return mische(col, farbe(132, 134, 96), glatt(1.5, 2.2, rausch(rng, 12)) * 0.35)
+
+
 # --- Holzstation ------------------------------------------------------------------
 
 def tex_hirnholz(rng):
@@ -581,6 +621,8 @@ TEXTUREN = {
     'fachwerk': tex_fachwerk,
     'rinde': tex_rinde, 'nadeln': tex_nadeln, 'laub': tex_laub, 'bambus': tex_bambus,
     'bambusblatt': tex_bambusblatt,
+    'palmstamm': tex_palmstamm, 'palmwedel': tex_palmwedel, 'kokos': tex_kokos,
+    'kiesel': tex_kiesel,
     'hirnholz': tex_hirnholz, 'spaene': tex_spaene,
     'flechtwerk': tex_flechtwerk, 'tuch': tex_tuch, 'schindel': tex_schindel, 'moos': tex_moos,
 }
@@ -663,6 +705,10 @@ MATERIAL = {
     'laub': ('laub', 1.3, 0, False),
     'bambus': ('bambus', 0.6, 0, False),
     'bambusblatt': ('bambusblatt', 1.0, 0, True),
+    'palmstamm': ('palmstamm', 0.6, 0, False),
+    'palmwedel': ('palmwedel', 1.0, 0, True),
+    'kokos': ('kokos', 0.3, 0, False),
+    'kiesel': ('kiesel', 0.9, 0, False),
     'hirnholz': ('hirnholz', 1.0, 0, False),
     'spaene': ('spaene', 1.2, 0, False),
     'stamm_stapel': ('stamm_stapel', 1.0, 0, False),
@@ -1188,6 +1234,45 @@ def skelett_pruefen(name, sk, objs, weg):
 # STEINKREISE[modell] = Liste (Reihenfolge, dann gelten die Zahlen der Ritualkammer) oder
 # {'folge': [...], 'weg_je_stufe': [4 Zahlen], 'weg_beim_bau': [4 Zahlen]} (seit 2026-12-10).
 STEINKREISE = {}
+
+# Arbeitseffekte (seit 2026-12-11): wo am Modell Rauch, Funken, Flammen, Staub, Lichtpunkte
+# oder Blaetter entstehen, solange das Gebaeude arbeitet. Die Bau-Funktion meldet die Punkte
+# mit effekt() neben dem Bauteil, zu dem sie gehoeren (Schornstein, Feuerschale, Beet); sie
+# gehen als <modell>_effekte.json neben das GLB (Spielkoordinaten wie beim Skelett). Das Spiel
+# zeichnet sie selbst (scripts/buildings/building_work_fx.gd), am Modell aendert sich nichts.
+EFFEKT_ARTEN = ('rauch', 'funken', 'flamme', 'staub', 'licht', 'blatt')
+EFFEKTE = {}            # Modellname -> Liste der Effektpunkte
+
+
+def effekt(modell, art, ort, staerke=1.0, farbe=None):
+    """Effektpunkt am Modell (Blender-Koordinaten). art aus EFFEKT_ARTEN, staerke = Groesse
+    (1,0 = der Schornstein der Ausbildungshalle), farbe = (r, g, b) statt der Farbe der Art
+    (Lichtpunkte in Gold, Violett oder Gruen; weisser Dampf statt Rauch)."""
+    if art not in EFFEKT_ARTEN:
+        raise RuntimeError('Effektart unbekannt: %s' % art)
+    e = {'art': art, 'ort': tuple(float(v) for v in ort), 'staerke': float(staerke)}
+    if farbe is not None:
+        e['farbe'] = [round(float(v), 3) for v in farbe]
+    EFFEKTE.setdefault(modell, []).append(e)
+
+
+def effekte_schreiben(name):
+    """Schreibt <name>_effekte.json neben das Modell."""
+    zeilen = []
+    for e in EFFEKTE[name]:
+        x, y, z = e['ort']
+        d = {'art': e['art'], 'ort': [round(x, 3), round(z, 3), round(-y, 3)],
+             'staerke': round(e['staerke'], 3)}
+        if 'farbe' in e:
+            d['farbe'] = e['farbe']
+        zeilen.append(json.dumps(d))
+    pfad = os.path.join(MODELLE, 'buildings', name + '_effekte.json')
+    with open(pfad, 'w', encoding='utf-8') as f:
+        f.write('{"effekte": [\n  %s\n ]\n}\n' % ',\n  '.join(zeilen))
+    log('  Effekte %d (%s), geschrieben %s' % (
+        len(zeilen), ', '.join(sorted(set(e['art'] for e in EFFEKTE[name]))), pfad))
+
+
 STEIN_FOLGE = ['stein_325', 'stein_215', 'stein_165', 'stein_15', 'stein_115', 'stele', 'stein_65']
 STEINE_WEG_JE_STUFE = [0, 2, 4, 6]     # Zerstoerungsstufe 0..3
 STEINE_WEG_BEIM_BAU = [6, 4, 2, 1]     # Baustufe 1..4
@@ -1294,6 +1379,7 @@ def ramme():
     with trafo(b, Matrix.Translation((-0.62, 0.9, 0))):
         dreh(b, [(0.30, 2.3), (0.27, 3.7)], 'stein', seg=8)
         dreh(b, [(0.27, 3.7)], 'dunkel', seg=8, deckel='oben')
+    effekt('fireram_workshop', 'rauch', (-0.62, 0.9, 3.74))
 
     # Wasserfass und zwei Stammholz-Rollen
     with trafo(b, Matrix.Translation((1.12, -3.02, 0))):
@@ -1514,6 +1600,7 @@ def ritual():
     dreh(b, [(0.40, 0.22), (0.36, 0.70), (0.44, 0.76), (0.30, 0.80)], 'fels', seg=8)
     dreh(b, [(0.30, 0.80)], 'violett', seg=8, deckel='oben')
     dreh(b, [(0.0, 1.08), (0.11, 1.14), (0.15, 1.25), (0.11, 1.36), (0.0, 1.42)], 'violett', seg=6)
+    effekt('ritual_chamber', 'licht', (0, 0, 1.25), staerke=0.9, farbe=(0.78, 0.42, 1.0))
 
     # Runenkreis im Boden
     for k in range(8):
@@ -1688,6 +1775,114 @@ def bambus():
                            (0.5, v0 + laenge / t), (0.5 - breit / t, v0 + 0.35 * laenge / t)]
                     poly(b, [tuple(p) for p in pts], 'bambusblatt', (0, 0, 1), uvs)
     return b.objekt('tree_bamboo', schweissen=False)
+
+
+def palme():
+    """Palme (Nutzervorgabe 2026-12-11, waechst nur auf Sand): schlanker, leicht gebogener
+    Stamm mit Blattnarben, oben ein Schopf aus acht Wedeln (in der Mitte gefaltet, zur
+    Spitze haengend) und drei Kokosnuesse. Etwas hoeher als der Laubbaum, viel schmaler
+    im Stamm."""
+    rng = np.random.default_rng(14)
+    b = Bau()
+    # Stamm: Ringe entlang einer gebogenen Achse, unten ausgestellt
+    hoehe, seg = 2.30, 5
+    achse = []
+    for z, r in ((0.0, 0.165), (0.22, 0.115), (0.80, 0.100), (1.40, 0.088), (1.90, 0.078),
+                 (hoehe, 0.085)):
+        achse.append((Vector((0.34 * (z / hoehe) ** 2, 0.05 * math.sin(2.4 * z / hoehe), z)), r))
+    t = kachel('palmstamm')
+    ringe, s_weg = [], [0.0]
+    for i, (p, r) in enumerate(achse):
+        ringe.append([p + Vector((r * math.cos(2 * math.pi * (k + 0.5 * (i % 2)) / seg),
+                                  r * math.sin(2 * math.pi * (k + 0.5 * (i % 2)) / seg), 0))
+                      for k in range(seg)])
+        if i:
+            s_weg.append(s_weg[-1] + (p - achse[i - 1][0]).length)
+    for i in range(len(ringe) - 1):
+        for k in range(seg):
+            k1 = (k + 1) % seg
+            u0, u1 = k / seg * 0.6 / t, (k + 1) / seg * 0.6 / t
+            b.flaeche([ringe[i][k], ringe[i][k1], ringe[i + 1][k1], ringe[i + 1][k]],
+                      [(u0, s_weg[i] / t), (u1, s_weg[i] / t),
+                       (u1, s_weg[i + 1] / t), (u0, s_weg[i + 1] / t)], 'palmstamm')
+    kopf = achse[-1][0]
+    # Schopf: Wedel als gefaltete Streifen; jeder steigt kurz an und haengt dann durch
+    n_wedel = 8
+    a0 = rng.uniform(0, 2 * math.pi)
+    for i in range(n_wedel):
+        a = a0 + 2 * math.pi * i / n_wedel + rng.uniform(-0.18, 0.18)
+        lang = (1.10 if i % 2 == 0 else 0.92) * rng.uniform(0.94, 1.06)
+        steig = (0.30 if i % 2 == 0 else 0.46) * rng.uniform(0.9, 1.1)
+        fall = (0.62 if i % 2 == 0 else 0.34) * rng.uniform(0.9, 1.1)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        q = Vector((-d.y, d.x, 0))
+        v0 = rng.uniform(0, 1)
+        rippe, links, rechts, vs = [], [], [], []
+        for tt, breit in ((0.0, 0.035), (0.30, 0.21), (0.66, 0.17), (1.0, 0.0)):
+            m = kopf + d * (0.04 + lang * tt) + Vector(
+                (0, 0, 0.03 + steig * math.sin(math.pi * min(tt * 1.15, 1.0)) - fall * tt * tt))
+            rippe.append(m)
+            links.append(m + q * breit - Vector((0, 0, 0.42 * breit)))
+            rechts.append(m - q * breit - Vector((0, 0, 0.42 * breit)))
+            vs.append(v0 + lang * tt)
+        for j in range(3):
+            if j < 2:
+                b.flaeche([rippe[j], links[j], links[j + 1], rippe[j + 1]],
+                          [(0.5, vs[j]), (0.0, vs[j]), (0.0, vs[j + 1]), (0.5, vs[j + 1])], 'palmwedel')
+                b.flaeche([rechts[j], rippe[j], rippe[j + 1], rechts[j + 1]],
+                          [(1.0, vs[j]), (0.5, vs[j]), (0.5, vs[j + 1]), (1.0, vs[j + 1])], 'palmwedel')
+            else:
+                b.flaeche([rippe[j], links[j], rippe[j + 1]],
+                          [(0.5, vs[j]), (0.0, vs[j]), (0.5, vs[j + 1])], 'palmwedel')
+                b.flaeche([rechts[j], rippe[j], rippe[j + 1]],
+                          [(1.0, vs[j]), (0.5, vs[j]), (0.5, vs[j + 1])], 'palmwedel')
+    # Kokosnuesse unter dem Schopf (Oktaeder)
+    for w_grad in (40, 170, 290):
+        w = math.radians(w_grad)
+        mitte = kopf + Vector((0.115 * math.cos(w), 0.115 * math.sin(w), -0.09))
+        with trafo(b, Matrix.Translation(mitte)):
+            dreh(b, [(0.0, -0.075), (0.07, 0.0), (0.0, 0.075)], 'kokos', seg=4)
+    return b.objekt('tree_palm', schweissen=False)
+
+
+# =============================================================================
+# Bodendeko (seit 2026-12-11): Feldsteine. Das Spiel streut die drei Netze als MultiMesh
+# (scripts/core/ground_decor.gd); es liest nur die Netze, nicht die Lage der Knoten.
+# Ursprung am Boden, der Stein reicht ein Stueck darunter (Haenge).
+# =============================================================================
+
+def steine():
+    objs = []
+    for nr, (rx, ry, h, seg, schief) in enumerate(((0.30, 0.22, 0.20, 6, 0.06),
+                                                   (0.21, 0.19, 0.24, 5, -0.04),
+                                                   (0.36, 0.20, 0.13, 6, 0.03))):
+        rng = np.random.default_rng(40 + nr)
+        b = Bau()
+        fx = [rng.uniform(0.82, 1.15) for _ in range(seg)]
+        with trafo(b, Matrix.Scale(ry / rx, 4, Vector((0, 1, 0)))):
+            ringe = [(rx * 1.00, -0.08), (rx * 1.06, h * 0.28), (rx * 0.66, h * 0.82)]
+            P = []
+            for i, (r, z) in enumerate(ringe):
+                P.append([(r * fx[j] * math.cos(2 * math.pi * (j + 0.5 * (i % 2)) / seg) + schief * z / h,
+                           r * fx[j] * math.sin(2 * math.pi * (j + 0.5 * (i % 2)) / seg),
+                           z + rng.uniform(-0.02, 0.02) * (i > 0)) for j in range(seg)])
+            innen = (0, 0, h * 0.3)
+            for i in range(len(P) - 1):
+                for j in range(seg):
+                    j1 = (j + 1) % seg
+                    if i % 2 == 0:
+                        tri(b, P[i][j], P[i][j1], P[i + 1][j], 'kiesel', innen)
+                        tri(b, P[i][j1], P[i + 1][j1], P[i + 1][j], 'kiesel', innen)
+                    else:
+                        tri(b, P[i][j], P[i][j1], P[i + 1][j1], 'kiesel', innen)
+                        tri(b, P[i][j], P[i + 1][j1], P[i + 1][j], 'kiesel', innen)
+            spitze = (schief, 0.02, h)
+            for j in range(seg):
+                tri(b, P[-1][j], P[-1][(j + 1) % seg], spitze, 'kiesel', innen)
+        ob = b.objekt('stone_%d' % (nr + 1))
+        ob.location = (0.9 * (nr - 1), 0, 0)
+        objs.append(ob)
+    return objs
 
 
 # =============================================================================
@@ -1873,9 +2068,11 @@ AUFTRAEGE = {
     'tanne': ('trees/tree.glb', tanne),
     'laub': ('trees/tree_leaf.glb', laubbaum),
     'bambus': ('trees/tree_bamboo.glb', bambus),
+    'palme': ('trees/tree_palm.glb', palme),
+    'steine': ('decor/stones.glb', steine),
 }
 GRUPPEN = {'alle': list(AUFTRAEGE), 'gebaeude': ['ramme', 'turm', 'ritual', 'stapel'],
-           'baeume': ['tanne', 'laub', 'bambus']}
+           'baeume': ['tanne', 'laub', 'bambus', 'palme'], 'deko': ['steine']}
 
 
 FOOTPRINT = {'ramme': (3, 6), 'turm': (2, 2), 'ritual': (3, 3), 'stapel': (1, 1)}
@@ -1983,6 +2180,8 @@ def main():
             skelett_pruefen(modell, SKELETTE[modell], objs, weg)
         if modell in STEINKREISE:
             steinkreis_schreiben(modell, STEINKREISE[modell], objs)
+        if modell in EFFEKTE:
+            effekte_schreiben(modell)
         if VORSCHAU:
             vorschau(n, objs)
             if weg is not None:

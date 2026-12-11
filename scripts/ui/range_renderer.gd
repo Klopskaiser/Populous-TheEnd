@@ -54,6 +54,8 @@ static func range_for_kind(kind: StringName) -> float:
 			return SiegeEngine.FIRE_RANGE
 		&"fireram":
 			return FireRam.FIRE_RANGE
+		&"flak":
+			return CrossbowFlak.FIRE_RANGE
 		&"airship":
 			# The deck's best combat reach (firewarriors: 8 + 3 deck bonus).
 			return Firewarrior.FIRE_RANGE + Balance.AIRSHIP_RANGE_BONUS
@@ -169,7 +171,7 @@ static func _color_for(kind: StringName) -> Color:
 			return C_FIREWARRIOR
 		&"preacher":
 			return C_PREACHER
-		&"siege", &"fireram":
+		&"siege", &"fireram", &"flak":
 			return C_SIEGE
 		&"airship":
 			return C_AIRSHIP

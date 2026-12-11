@@ -174,6 +174,10 @@ func _model_heading() -> Vector3:
 ## Explicit attack order on a unit: clears a building focus; the base marks
 ## the target ORDERED so the ram chases it even beyond the flame range.
 func order_attack(enemy: Unit) -> void:
+	# Airships are out of reach — the hull and its deck crew (user spec 2026-12-11).
+	if enemy != null and is_instance_valid(enemy) \
+			and (enemy is Airship or enemy.rides_airborne()):
+		return
 	attack_building = null
 	super.order_attack(enemy)
 

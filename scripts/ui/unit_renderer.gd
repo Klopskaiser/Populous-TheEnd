@@ -36,6 +36,11 @@ const KINDS: Array[StringName] = [&"brave", &"warrior", &"firewarrior", &"preach
 	&"shaman", &"technician"]
 ## Sprite Y offset while airborne selects the arms-up jump frame.
 const HOP_FRAME_THRESHOLD: float = 0.12
+## Flatten hop (Brave.hop_visual): peak height in metres and phase speed in rad/ms.
+## One hop takes PI / HOP_RATE ms: 0.008 = 393 ms (was 0.012 = 262 ms until
+## 2026-12-11, the user wanted the hopping a bit slower).
+const HOP_HEIGHT: float = 0.35
+const HOP_RATE: float = 0.008
 ## Small extra depth nudge toward the camera (metres) so a sprite standing on
 ## a step/next to a foundation lip is not z-fought / buried by the ground.
 const DEPTH_BIAS: float = 0.35
@@ -106,6 +111,11 @@ void vertex() {
 		roll * pivot.x + keep * pivot.y
 			+ mix(lie_geom.x, lie_geom.y - lie_geom.z, abs(roll)),
 		VERTEX.z);
+	// INSTANCE_CUSTOM.w: per-unit drawing size (Unit.sprite_scale, e.g. the
+	// shaman). Scales around the feet, so the lying poses' drop scales along.
+	// 0 (never written) reads as 1.
+	float s = INSTANCE_CUSTOM.w > 0.0 ? INSTANCE_CUSTOM.w : 1.0;
+	v.xy *= s;
 	// Camera-facing (spherical) billboard: the quad axes follow the camera so
 	// the sprite never foreshortens. This is used for the on-screen SHAPE.
 	mat4 mv = VIEW_MATRIX * mat4(
@@ -360,6 +370,7 @@ func register_unit(unit: Unit) -> void:
 	# would eat exactly what the VISUAL_SLICES stagger saves.
 	unit._idle_interval_ms = int(unit._idle_anim_interval() * 1000.0)
 	unit._idle_seed = unit.get_instance_id()
+	unit._render_scale = unit.sprite_scale()
 	_units.append(unit)
 	_multimesh.set_instance_color(unit._render_index,
 		Unit.TRIBE_COLORS[unit.tribe_id % Unit.TRIBE_COLORS.size()])
@@ -371,7 +382,7 @@ func register_unit(unit: Unit) -> void:
 	var rest: PackedInt32Array = _rest.get(unit._render_kind, _rest[KINDS[0]])
 	var rest_uv: Vector2 = _uvs[rest[0]]
 	_multimesh.set_instance_custom_data(unit._render_index,
-		Color(rest_uv.x, rest_uv.y, 0.0, 0.0))
+		Color(rest_uv.x, rest_uv.y, 0.0, unit._render_scale))
 	_multimesh.visible_instance_count = _units.size()
 	_blob_multimesh.visible_instance_count = _units.size()
 
@@ -392,6 +403,10 @@ func unregister_unit(unit: Unit) -> void:
 		moved._render_pos = Vector3.INF
 		moved._render_frame = -1
 		moved._blob_hidden = false   # re-hidden by the frame pass if DEAD
+		# Carry its own frame/roll/size along: until the slice pass reaches the
+		# slot (up to VISUAL_SLICES frames) it would otherwise show the removed
+		# unit's data — a brave flashing up at the shaman's size.
+		_multimesh.set_instance_custom_data(index, _multimesh.get_instance_custom_data(last))
 		_multimesh.set_instance_color(index,
 			Unit.TRIBE_COLORS[moved.tribe_id % Unit.TRIBE_COLORS.size()])
 	_multimesh.visible_instance_count = _units.size()
@@ -418,7 +433,7 @@ func _process(_delta: float) -> void:
 	var basis: Basis = camera.global_transform.basis
 	var cam_forward: Vector3 = -basis.z
 	var cam_right: Vector3 = basis.x
-	var hop_offset: float = absf(sin(float(Time.get_ticks_msec()) * 0.012)) * 0.35
+	var hop_offset: float = absf(sin(float(Time.get_ticks_msec()) * HOP_RATE)) * HOP_HEIGHT
 	var now_ms: int = Time.get_ticks_msec()
 
 	# Animation frames/views, staggered over VISUAL_SLICES frames.
@@ -441,8 +456,9 @@ func _process(_delta: float) -> void:
 			_multimesh.set_instance_transform(unit._render_index,
 				Transform3D(Basis.IDENTITY, pos))
 			if unit.state != Unit.State.DEAD:
+				var bs: float = unit._render_scale
 				_blob_multimesh.set_instance_transform(unit._render_index,
-					Transform3D(Basis.IDENTITY, Vector3(
+					Transform3D(Basis.IDENTITY.scaled(Vector3(bs, 1.0, bs)), Vector3(
 						unit.position.x, unit.position.y + BLOB_Y, unit.position.z)))
 
 
@@ -489,4 +505,4 @@ func _update_frame(unit: Unit, cam_forward: Vector3, cam_right: Vector3,
 	# Deliberately behind that return, so this runs on real frame changes only
 	# and not for every unit every frame.
 	_multimesh.set_instance_custom_data(
-		unit._render_index, Color(uv.x, uv.y, pose_roll(base), 0.0))
+		unit._render_index, Color(uv.x, uv.y, pose_roll(base), unit._render_scale))

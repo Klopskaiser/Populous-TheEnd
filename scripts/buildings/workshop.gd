@@ -1,6 +1,13 @@
 class_name Workshop extends Building
 
-## Werkstatt (phase 7f): continuously manufactures siege engines (catapults).
+## Werkstatt (phase 7f): continuously manufactures siege engines.
+##
+## Combination workshop since 2026-12-11 (user spec): this shop builds
+## catapults AND fire rams, the airship wharf airships AND flaks
+## (product_kinds()). The tribe's production switches (Tribe.produces) pick
+## which kinds are built; with both on they alternate, a kind at its tribe cap
+## is skipped (pick_product). The product is chosen before the stock is fetched
+## and kept until it is finished.
 ##
 ## Worker model = the FORESTER's (user feedback), without mana upkeep: up to
 ## WORKER_SLOTS braves hold a slot (Brave.order_workshop -> reserve_slot),
@@ -64,6 +71,9 @@ const REDISPATCH_INTERVAL: float = 1.0
 const DISPATCH_SEARCH_RINGS: int = 4
 
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
+const FIRE_RAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
+const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
+const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
 
 const C_WALL: Color = Color(0.45, 0.33, 0.2)
 const C_ROOF: Color = Color(0.32, 0.22, 0.12)
@@ -85,6 +95,10 @@ var _engine_dispatched: bool = false
 var _auto_crew_timer: float = 0.0
 ## Countdown before a dispatched-but-idle pending engine is sent off again.
 var _redispatch_timer: float = 0.0
+## The vehicle kind being stocked for / built (unit_kind(); &"" = not chosen).
+var current_product: StringName = &""
+## The kind finished last (alternation).
+var last_product: StringName = &""
 
 
 func _init() -> void:
@@ -95,7 +109,7 @@ func _init() -> void:
 
 
 func display_name() -> String:
-	return "Katapultwerkstatt"
+	return "Werkstatt"
 
 
 func housing_capacity() -> int:
@@ -113,24 +127,92 @@ func crew_display_filled() -> int:
 	return occupants.size()
 
 
-# --- Product hooks (overridden by the fire-ram workshop / airship wharf) -------------
+# --- Product hooks ---------------------------------------------------------------------
 # GDScript cannot override constants, so the production loop reads these
-# virtual getters; the defaults preserve the catapult workshop exactly.
+# virtual getters. The product kind comes from product_kinds()/pick_product().
 
-func product_scene() -> PackedScene:
+## Vehicle kinds (unit_kind()) this shop builds, in alternation order.
+func product_kinds() -> Array[StringName]:
+	return [&"siege", &"fireram"]
+
+
+static func scene_for_kind(kind: StringName) -> PackedScene:
+	match kind:
+		&"fireram": return FIRE_RAM_SCENE
+		&"airship": return AIRSHIP_SCENE
+		&"flak": return FLAK_SCENE
 	return SIEGE_SCENE
 
 
-func product_wood() -> int:
+static func wood_for_kind(kind: StringName) -> int:
+	match kind:
+		&"fireram": return Balance.FIRERAM_WOOD
+		&"airship": return Balance.WHARF_AIRSHIP_WOOD
+		&"flak": return Balance.FLAK_WOOD
 	return CATAPULT_WOOD
 
 
-func work_per_product() -> float:
+static func work_for_kind(kind: StringName) -> float:
+	match kind:
+		&"fireram": return Balance.FIRERAM_WORK_PER_RAM
+		&"airship": return Balance.WHARF_WORK_PER_AIRSHIP
+		&"flak": return Balance.WHARF_WORK_PER_FLAK
 	return WORK_PER_CATAPULT
+
+
+## German plural for the info line / tooltips.
+static func kind_label(kind: StringName) -> String:
+	match kind:
+		&"siege": return "Katapulte"
+		&"fireram": return "Feuerrammen"
+		&"airship": return "Luftschiffe"
+		&"flak": return "Bolzenwerfer"
+	return String(kind)
+
+
+## The kind currently stocked for / built (the first kind until one is chosen).
+func product_kind() -> StringName:
+	return current_product if current_product != &"" else product_kinds()[0]
+
+
+## A kind may be started: its switch is on and the tribe is below its cap.
+func kind_open(kind: StringName) -> bool:
+	return tribe != null and tribe.produces(kind) \
+		and tribe.owned_vehicle_count(kind) < tribe.vehicle_cap(kind)
+
+
+## The next product: the open kinds in turn after the last one finished;
+## nothing open -> the current choice stays (its stock is kept, production waits
+## via product_cap_reached).
+func pick_product() -> StringName:
+	var kinds: Array[StringName] = product_kinds()
+	var start: int = kinds.find(last_product)
+	for step in range(1, kinds.size() + 1):
+		var k: StringName = kinds[(start + step) % kinds.size()]
+		if kind_open(k):
+			return k
+	return product_kind()
+
+
+func product_scene() -> PackedScene:
+	return scene_for_kind(product_kind())
+
+
+func product_wood() -> int:
+	return wood_for_kind(product_kind())
+
+
+func work_per_product() -> float:
+	return work_for_kind(product_kind())
 
 
 func worker_slots() -> int:
 	return WORKER_SLOTS
+
+
+## Who may take a worker slot: braves (the wharf: technicians only).
+func accepts_worker(brave: Brave) -> bool:
+	return brave != null and brave.unit_kind() == &"brave"
 
 
 ## Stock the workers keep bunkered at the entrance while idle: exactly one
@@ -140,10 +222,10 @@ func stock_target() -> int:
 	return product_wood()
 
 
-## True once the tribe owns as many vehicles of this workshop's kind as its
-## per-tribe cap allows (production pauses until one is lost).
+## True while none of this shop's kinds may be built: every one is switched
+## off or at its tribe cap (production pauses until that changes).
 func product_cap_reached() -> bool:
-	return tribe == null or tribe.owned_catapult_count() >= tribe.max_catapults
+	return not kind_open(product_kind())
 
 
 # --- Worker slots (forester pattern, no mana upkeep) --------------------------------
@@ -151,6 +233,11 @@ func product_cap_reached() -> bool:
 func has_free_slot() -> bool:
 	_prune_occupants()
 	return is_usable() and occupants.size() < worker_slots()
+
+
+## A free slot this brave may take (accepts_worker).
+func has_free_slot_for(brave: Brave) -> bool:
+	return accepts_worker(brave) and has_free_slot()
 
 
 ## Housed crew are storm occupants (thrown out when the storm begins).
@@ -163,6 +250,8 @@ func has_occupants() -> bool:
 func reserve_slot(brave: Brave) -> bool:
 	_prune_occupants()
 	if not is_usable() or occupants.size() >= worker_slots():
+		return false
+	if not accepts_worker(brave):
 		return false
 	if not (brave in occupants):
 		occupants.append(brave)
@@ -328,8 +417,10 @@ func _tick_active(delta: float) -> void:
 			if work_done >= work_per_product():
 				_finish_catapult()
 		return
-	# Not producing: top the entrance stock up first (spec: fetch all the
-	# wood BEFORE starting to work), then start the next vehicle.
+	# Not producing: choose the next product (switches, caps, alternation),
+	# top the entrance stock up for it (spec: fetch all the wood BEFORE starting
+	# to work), then start it.
+	current_product = pick_product()
 	if wants_more_stock_wood() and not wood_stalled:
 		for b in occupants:
 			if is_instance_valid(b) and b.workshop_inside:
@@ -355,11 +446,18 @@ func _tick_active(delta: float) -> void:
 		work_done = 0.0
 
 
+## Work effects: while a vehicle is being built and at least one worker is inside
+## hammering at it (not while they are out fetching wood).
+func is_working() -> bool:
+	return production_active and inside_count() > 0
+
+
 ## Rolls the finished vehicle out of the entrance and auto-mans it with up
 ## to AUTO_CREW idle braves nearby (first scan now, re-scans in _tick_auto_crew).
 func _finish_catapult() -> void:
 	production_active = false
 	work_done = 0.0
+	last_product = product_kind()
 	if unit_manager == null:
 		return
 	var engine: Unit = unit_manager.spawn_unit(

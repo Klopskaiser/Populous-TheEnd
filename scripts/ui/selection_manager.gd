@@ -192,8 +192,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				# and stays armed until its own release (or Esc / right-click).
 				if not harvest_arm_active:
 					cancel_armed_modes()
-				# Double click on an own unit: select every unit of that kind
-				# currently on screen (phase 7b).
+				# Double click on an own unit / building: select every unit of
+				# that kind / building of that type currently on screen.
 				if mb.double_click and not harvest_arm_active:
 					_dragging = false
 					drag_active = false
@@ -623,9 +623,11 @@ func _unit_screen_rect(unit: Unit, camera: Camera3D) -> Rect2:
 	if size_m.y <= 0.0:
 		# Only the sprite fallback knows about the roll — vehicles supply their
 		# hull dimensions above and never reach this branch.
-		size_m = sprite_pick_size(unit.anim_base_name)
+		# Drawn larger (shaman, Unit.sprite_scale): the whole body stays clickable.
+		var scale: float = unit.sprite_scale()
+		size_m = sprite_pick_size(unit.anim_base_name) * scale
 		if PlaceholderSprites.anim_lies_flat(unit.anim_base_name):
-			drop = UnitRenderer.LIE_DROP_M
+			drop = UnitRenderer.LIE_DROP_M * scale
 	# A rolled sprite hangs LIE_DROP_M below the ground point (UnitRenderer), so
 	# anchoring at the feet would leave the rect exactly that far too high.
 	var feet: Vector3 = unit.global_position - camera.global_transform.basis.y * drop
@@ -770,11 +772,21 @@ static func _crew_to_engine(unit: Unit) -> Unit:
 
 
 ## Double click on an own unit: select all own units of the same kind whose
-## sprite is currently on screen (phase 7b).
+## sprite is currently on screen (phase 7b). On an own building: all buildings
+## of that type on screen (_double_click_select_buildings).
 func _double_click_select(screen_pos: Vector2) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null or _unit_manager == null:
 		return
+	# A building under the cursor takes priority, exactly as in _click_select.
+	var hit: Dictionary = _raycast(screen_pos, BUILDING_MASK)
+	if not hit.is_empty():
+		var node: Node = hit.get("collider") as Node
+		if node != null and node.has_meta("building"):
+			var b: Building = node.get_meta("building") as Building
+			if b != null and b.tribe_id == player_tribe_id:
+				_double_click_select_buildings(b, camera)
+				return
 	var clicked: Unit = _pick_unit_at(screen_pos, camera, player_tribe_id)
 	if clicked == null:
 		return
@@ -801,6 +813,43 @@ static func filter_units_of_kind(units: Array[Unit], kind: StringName) -> Array[
 		if is_instance_valid(unit) and unit.state != Unit.State.DEAD \
 				and unit.unit_kind() == kind:
 			result.append(unit)
+	return result
+
+
+## Double click on an own building (user spec 2026-12-11): select every own
+## building of the same type whose click box is in the camera's view. The
+## clicked one stays the primary building (sidebar panel); a right-click then
+## sets the rally point of all of them at once (_set_rally).
+func _double_click_select_buildings(clicked: Building, camera: Camera3D) -> void:
+	if _building_manager == null:
+		_select_building(clicked)
+		return
+	var picked: Array[Building] = [clicked]
+	for b in filter_buildings_of_type(
+			_building_manager.get_buildings_of_tribe(player_tribe_id), clicked):
+		if b != clicked and _screen_rect_from_points(
+				b.pick_world_points(), camera).size.y > 0.0:
+			picked.append(b)
+	_select_buildings(picked)
+	_last_box_select_ms = Time.get_ticks_msec()
+
+
+## Pure type filter for the building double click (headless-testable; the
+## on-screen check happens in _double_click_select_buildings). Same type = same
+## script, so a hut matches huts of EVERY upgrade stage, while workshop, fire-ram
+## workshop and wharf stay apart. Construction sites and finished buildings are
+## kept apart as well: a double click on a finished hut leaves the sites alone
+## (like the type hotkeys), one on a site picks the sites of that type.
+static func filter_buildings_of_type(buildings: Array[Building],
+		clicked: Building) -> Array[Building]:
+	var result: Array[Building] = []
+	if not is_instance_valid(clicked):
+		return result
+	for b in buildings:
+		if is_instance_valid(b) and b.health > 0 and b.tribe_id == clicked.tribe_id \
+				and b.get_script() == clicked.get_script() \
+				and b.under_construction == clicked.under_construction:
+			result.append(b)
 	return result
 
 
@@ -1078,10 +1127,11 @@ func _command_move(screen_pos: Vector2, queue_up: bool, aggressive: bool = false
 		enemy.flash_target_ring()   # red blink marks the attack target
 		_play_golem_attack_sound()
 		return
-	# Enemy AIRSHIP under the cursor: the generic enemy pick skips
+	# Enemy VEHICLE under the cursor: the generic enemy pick skips
 	# non-targetable vehicles, so run a dedicated pass — catapults aim at the
-	# hull, ranged units are redirected onto its crew (TribeCommands).
-	var ship: Unit = _enemy_airship_under_cursor(screen_pos, camera)
+	# hull (airships too), fire rams at ground vehicles, the flak and ranged units
+	# take the crew (TribeCommands; ground vehicles since 2026-12-11).
+	var ship: Unit = _enemy_vehicle_under_cursor(screen_pos, camera)
 	if ship != null and _tribe_commands != null:
 		_tribe_commands.order_attack(selected, ship)
 		_play_golem_attack_sound()
@@ -1340,13 +1390,13 @@ func enemy_golem_at(screen_pos: Vector2, camera: Camera3D = null) -> Unit:
 ## skips non-targetable vehicles), or null. A NEUTRAL ship (nobody serving
 ## aboard) is no attack target: it is skipped here so the click falls through to
 ## the plain move (or, before this, to the crew/takeover order).
-func _enemy_airship_under_cursor(screen_pos: Vector2, camera: Camera3D) -> Unit:
+func _enemy_vehicle_under_cursor(screen_pos: Vector2, camera: Camera3D) -> Unit:
 	var best: Unit = null
 	var best_dist: float = INF
 	for unit in _unit_manager.units:
-		if not (unit is Airship) or unit.state == Unit.State.DEAD \
+		if not (unit is CrewedVehicle) or unit.state == Unit.State.DEAD \
 				or unit.tribe_id == player_tribe_id \
-				or not (unit as Airship).auto_attackable():
+				or not (unit as CrewedVehicle).auto_attackable():
 			continue
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)
 		if sprite.size.y <= 0.0 or not sprite.grow(PICK_MARGIN_PX).has_point(screen_pos):

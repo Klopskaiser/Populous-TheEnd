@@ -184,7 +184,8 @@ static func _capture_building(b: Building, unit_index: Dictionary, pile_index: D
 		}
 	if b is Workshop:
 		var ws: Workshop = b as Workshop
-		d["workshop"] = {"active": ws.production_active, "work": ws.work_done}
+		d["workshop"] = {"active": ws.production_active, "work": ws.work_done,
+			"product": String(ws.current_product), "last": String(ws.last_product)}
 		d["occupants"] = _occupants(ws.occupants, unit_index, &"workshop_inside")
 	elif b is Forester:
 		d["occupants"] = _occupants((b as Forester).occupants, unit_index, &"forester_inside")
@@ -293,6 +294,9 @@ static func _capture_tribe(t: Tribe) -> Dictionary:
 		"max_catapults": t.max_catapults,
 		"max_fire_rams": t.max_fire_rams,
 		"max_airships": t.max_airships,
+		"max_flaks": t.max_flaks,
+		"produce": [t.produce_catapults, t.produce_fire_rams, t.produce_airships,
+			t.produce_flaks],
 		"eliminated": t.eliminated,
 		"ritual_sacrifices": t.ritual_sacrifices,
 		"totem_sacrifices": t.totem_sacrifices,
@@ -447,6 +451,8 @@ static func _restore_building(d: Dictionary, ctx: SnapshotContext) -> Building:
 		var w: Dictionary = d.get("workshop", {})
 		(b as Workshop).production_active = bool(w.get("active", false))
 		(b as Workshop).work_done = float(w.get("work", 0.0))
+		(b as Workshop).current_product = StringName(String(w.get("product", "")))
+		(b as Workshop).last_product = StringName(String(w.get("last", "")))
 	if b is ReincarnationSite:
 		var s: Array = d.get("site", [0.0, false, false])
 		var site: ReincarnationSite = b as ReincarnationSite
@@ -682,6 +688,13 @@ static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
 	t.max_catapults = int(d.get("max_catapults", t.max_catapults))
 	t.max_fire_rams = int(d.get("max_fire_rams", t.max_fire_rams))
 	t.max_airships = int(d.get("max_airships", t.max_airships))
+	t.max_flaks = int(d.get("max_flaks", t.max_flaks))
+	var produce: Array = d.get("produce", [true, true, true, true])
+	if produce.size() >= 4:
+		t.produce_catapults = bool(produce[0])
+		t.produce_fire_rams = bool(produce[1])
+		t.produce_airships = bool(produce[2])
+		t.produce_flaks = bool(produce[3])
 	t.eliminated = bool(d.get("eliminated", false))
 	t.ritual_sacrifices = int(d.get("ritual_sacrifices", 0))
 	t.totem_sacrifices = int(d.get("totem_sacrifices", 0))

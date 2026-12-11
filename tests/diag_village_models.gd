@@ -10,6 +10,9 @@ extends SceneTree
 ##   godot --path . -s res://tests/diag_village_models.gd -- <output dir>
 ## WITHOUT --headless (it needs a real renderer). Without an output dir the stills
 ## land in user://village_models/.
+## A second argument `arbeit` shows every building AT WORK: the work effects
+## (BuildingWorkFx: chimney smoke, sparks, flames, ...) are switched on and given
+## WORK_WARMUP seconds to develop before the first still.
 ##
 ## The village: two rows per tribe, entrances towards the south. Front row: hut
 ## stages 0-4, forester, reincarnation site, training hall. Back row: warrior camp,
@@ -54,6 +57,8 @@ const NEAR_REACH: float = 0.45
 const CLOSE_MARGIN: float = 1.45
 const CLOSE_MIN_BOOM: float = 7.0
 const CUT_SIZE: Vector2i = Vector2i(640, 360)
+## Seconds the work effects run before the first still (`arbeit`): one smoke life.
+const WORK_WARMUP: float = 6.0
 const CUT_ZOOM: int = 3
 
 ## [scene file, hut upgrade stage (-1 = not a hut)]. The key of a building is its
@@ -76,6 +81,7 @@ const RED_TURNED: Dictionary = {
 }
 
 var _out_dir: String = "user://village_models"
+var _at_work: bool = false
 var _camera: Camera3D = null
 var _keep: Array = []
 var _blue: Dictionary = {}   # key -> Building
@@ -88,6 +94,7 @@ func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_out_dir = args[0]
+	_at_work = args.size() > 1 and args[1] == "arbeit"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	root.size = Vector2i(1600, 900)
 	var env: Environment = Environment.new()
@@ -144,6 +151,12 @@ func _run() -> void:
 	var terrain: Terrain = Terrain.new()
 	terrain.build(td)
 	root.add_child(terrain)
+
+	if _at_work:
+		for b in _blue.values() + _red.values():
+			if (b as Building)._work_fx != null:
+				(b as Building)._work_fx.set_working(true, 0.0)
+		await _wait(WORK_WARMUP)
 
 	_aim_village(38.0, 0.0)
 	await _wait(0.5)

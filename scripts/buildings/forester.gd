@@ -211,6 +211,15 @@ func _tick_active(delta: float) -> void:
 			_plant_progress = 0.0
 
 
+## Work effects: while staffed, paid for and actually growing or planting a tree —
+## not while the area is full and the finished seedling just waits.
+func is_working() -> bool:
+	if paused or _active_workers <= 0:
+		return false
+	return _plant_progress < PLANT_WORK_PER_TREE \
+		or (_planting_worker != null and is_instance_valid(_planting_worker))
+
+
 ## Sends one housed worker out to plant on a free cell in the area. Returns false
 ## when the area is full, no free cell exists or no housed worker is available.
 func _dispatch_plant() -> bool:

@@ -19,6 +19,7 @@ const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
 const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
+const TECHNICIAN_SCENE: PackedScene = preload("res://scenes/units/technician.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
 const FIREWARRIOR_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
 const PREACHER_SCENE: PackedScene = preload("res://scenes/units/preacher.tscn")
@@ -103,9 +104,10 @@ func _board(w: Dictionary, vehicle, scene: PackedScene, tribe_id: int = 0) -> Un
 	return u
 
 
+## The wharf takes technicians only (2026-12-11).
 func _house_worker(w: Dictionary, ws: Workshop) -> Brave:
 	var brave: Brave = w.unit_manager.spawn_unit(
-		BRAVE_SCENE, 0, ws.entrance_world() + Vector3(1.0, 0.0, 1.0)) as Brave
+		TECHNICIAN_SCENE, 0, ws.entrance_world() + Vector3(1.0, 0.0, 1.0)) as Brave
 	brave.order_workshop(ws)
 	var ticks: int = 0
 	while not brave.workshop_inside and ticks < MAX_TICKS:
