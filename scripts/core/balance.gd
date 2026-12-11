@@ -1633,8 +1633,8 @@ const FLAK_AGGRO_RADIUS: float = 16.0
 const FLAK_BOLT_RANGE: float = 14.0
 ## 150 Schuss pro Minute (Nutzervorgabe 2026-12-11, vorher 180).
 const FLAK_SHOT_INTERVAL: float = 60.0 / 150.0
-## 30 Bolzen (2026-12-11 abends, vorher 40).
-const FLAK_MAGAZINE: int = 30
+## 20 Bolzen (Nutzervorgabe 2026-12-12; 30 seit 2026-12-11 abends, davor 40).
+const FLAK_MAGAZINE: int = 20   # 40 -> 30 (2026-12-11 abends) -> 20 (Nutzervorgabe 2026-12-12)
 ## Leeres Magazin: so lange wird mit voller Besatzung (4) nachgeladen. Dieselbe
 ## Zeit ohne Schuss (Fahrt oder Stand) füllt das Magazin ebenfalls auf.
 const FLAK_RELOAD_TIME: float = 4.0
@@ -1660,8 +1660,10 @@ const FLAK_WOOD: int = 6
 
 # Bolzen
 const FLAK_BOLT_SPEED: float = 40.0
-const FLAK_BOLT_DAMAGE: int = 10
-## Gebäudeschaden: die Hälfte, wie beim Feuerkrieger (5 statt 10).
+## 10 -> 15 (Nutzervorgabe 2026-12-12).
+const FLAK_BOLT_DAMAGE: int = 15
+## Gebäudeschaden: bis 2026-12-12 die Hälfte des Volltreffers, wie beim Feuerkrieger;
+## beim Anheben des Volltreffers auf 15 nicht mitgenannt, bleibt also 5.
 const FLAK_BOLT_BUILDING_DAMAGE: int = 5
 const FLAK_BOLT_MAX_HITS: int = 6
 ## Volltreffer: Einheitenmitte höchstens so weit (flach) neben der Flugbahn —
@@ -1669,7 +1671,7 @@ const FLAK_BOLT_MAX_HITS: int = 6
 const FLAK_BOLT_HIT_RADIUS: float = 0.3
 ## Streifschaden bis hier: nur FLAK_BOLT_GRAZE_DAMAGE, keine Reaktion, zählt nicht.
 const FLAK_BOLT_GRAZE_RADIUS: float = 0.5
-const FLAK_BOLT_GRAZE_DAMAGE: int = 3
+const FLAK_BOLT_GRAZE_DAMAGE: int = 5   # 3 -> 5 (Nutzervorgabe 2026-12-12)
 ## Höhe über Grund, auf der der Bolzen fliegt (Mündung und Brusthöhe des Ziels);
 ## eine Einheit wird nur getroffen, wenn ihre Brust so nah an der Bahn liegt.
 const FLAK_BOLT_HEIGHT: float = 0.9
@@ -3030,11 +3032,12 @@ const TECHNICIAN_KICK_CHANCE: float = 0.5
 ## Techniker TECHNICIAN_FIRERAM_SPEED_PER_EXTRA dazu (Nutzervorgabe 2026-11-21; 4er-Crew +48 %).
 const TECHNICIAN_VEHICLE_SPEED_BONUS: float = 0.33
 const TECHNICIAN_FIRERAM_SPEED_PER_EXTRA: float = 0.05
-## Feuerrate: additive Aufschlaege. Das Katapult bekommt den Grundbonus schon
-## vom ersten Techniker, die Feuerramme nicht (dort zahlt der erste in
-## Resistenzen fuer die Techniker an Bord). Nutzervorgabe 2026-11-21: Katapult erster 20 %
-## (vorher 33 %), jeder weitere 15 % (6er-Crew +95 %); Feuerramme jeder weitere 12 % (vorher 10 %).
-const TECHNICIAN_SIEGE_FIRERATE_BASE: float = 0.20
+## Feuerrate: additive Aufschlaege. Der erste Techniker gibt nirgends Feuerrate,
+## er zahlt in Resistenzen fuer die Techniker an Bord (Feuerramme seit 2026-09-09,
+## Bolzenwerfer 2026-12-11, Katapult seit 2026-12-12 als Nutzervorgabe; dort bis
+## dahin +20 %, bis 2026-11-21 +33 %). Jeder weitere: Katapult 15 % (6er-Crew seit
+## 2026-12-12 +75 %, vorher +95 %), Feuerramme 12 % (vorher 10 %).
+const TECHNICIAN_SIEGE_FIRERATE_BASE: float = 0.0
 const TECHNICIAN_SIEGE_FIRERATE_PER_EXTRA: float = 0.15
 const TECHNICIAN_FIRERAM_FIRERATE_BASE: float = 0.0
 const TECHNICIAN_FIRERAM_FIRERATE_PER_EXTRA: float = 0.12

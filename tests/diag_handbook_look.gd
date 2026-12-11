@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Optik-Diagnose (2026-12-06): oeffnet das Handbuch in einem Fenster und speichert Bilder
-## der Reiter Zauber und Gebaeude sowie das Icon von Baumwachstum nach SHOT_DIR (Standard
+## der Reiter Zauber, Gebaeude und Einheiten sowie das Icon von Baumwachstum nach SHOT_DIR (Standard
 ## user://). Ohne --headless starten.
 
 ## Untyped and loaded at runtime: in -s mode the autoloads (GameState, used by the
@@ -31,6 +31,13 @@ func _run() -> void:
 	_hb.show_tab(1)
 	await create_timer(0.3).timeout
 	await _shot("handbook_buildings")
+	# Pictures next to the entries (2026-12-12): the units page, scrolled to the shamans.
+	_hb.show_tab(2)
+	await create_timer(0.3).timeout
+	await _shot("handbook_units")
+	_hb._text.scroll_to_line(_hb._text.get_line_count() / 3)
+	await create_timer(0.3).timeout
+	await _shot("handbook_units_shamans")
 	var icon: Image = load("res://scripts/ui/ui_theme.gd").icon(&"tree_growth").get_image()
 	icon.resize(96, 96, Image.INTERPOLATE_NEAREST)
 	icon.save_png(_out.path_join("icon_tree_growth.png"))

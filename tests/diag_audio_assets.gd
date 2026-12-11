@@ -25,7 +25,7 @@ const GROUPS: Array = [
 	["Status-Loops (audio/sfx/)", "audio/sfx/",
 		["unit_panic_loop", "unit_burning_loop", "unit_injured_loop"]],
 	["Fahrzeuge (audio/sfx/)", "audio/sfx/",
-		["siege_fire", "fireram_burst", "flak_fire", "flak_hit", "siege_impact", "siege_burning",
+		["siege_fire", "fireram_burst", "flak_fire", "flak_hit", "flak_reload", "flak_reload_done", "siege_impact", "siege_burning",
 		"siege_death_burn", "siege_death_burst", "airship_death"]],
 	["Gebaeude & Ereignisse (audio/sfx/)", "audio/sfx/",
 		["build_place", "building_complete", "building_attack_melee",

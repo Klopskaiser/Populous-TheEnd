@@ -191,7 +191,7 @@ func test_magazine_and_refill() -> void:
 	for i in range(CrossbowFlak.MAGAZINE):
 		flak._fire(Vector3(50, 6, 60))
 	check(flak.ammo == 0 and flak.is_reloading(), "empty after 40 bolts, reloading")
-	check(CrossbowFlak.MAGAZINE == 30, "magazine of 30")
+	check(CrossbowFlak.MAGAZINE == 20, "magazine of 20 (2026-12-12, before 30)")
 	flak._tick_magazine(flak.reload_time() - 0.2)
 	check(flak.ammo == 0, "still reloading shortly before the end")
 	flak._tick_magazine(0.3)

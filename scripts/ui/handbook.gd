@@ -8,10 +8,25 @@ class_name Handbook extends Control
 ## live aus Balance bzw. den Registern der Seitenleiste (Sidebar.default_build_entries,
 ## default_spell_entries, Spell.create_player_set) — das Handbuch veraltet also nicht,
 ## wenn sich Werte aendern. Nur die Beschreibungstexte sind von Hand geschrieben.
+##
+## Bilder (2026-12-12, Nutzervorgabe): Gebaeude, Einheiten und einige Zauber zeigen
+## links neben dem Text ein Bild in 3/4-Ansicht — 3D-Modelle bzw. das Sprite in
+## Stammesfarbe. Die PNGs liegen in IMAGE_DIR und werden mit
+## tests/render_handbook_images.gd erzeugt (nach Modell- oder Sprite-Aenderungen neu).
+## Fehlt ein Bild, steht der Eintrag wie frueher ohne.
 
 signal closed
 
 const TAB_TITLES: Array[String] = ["Spiel", "Gebäude", "Einheiten", "Zauber", "Steuerung"]
+const IMAGE_DIR: String = "res://assets/handbook/"
+## Shown size of an entry's picture (the files are 256 px).
+const IMAGE_SIZE: int = 140
+## Picture per spell id where one exists (the golem spells show their golemin).
+const SPELL_IMAGES: Dictionary = {
+	&"fireball": &"spell_fireball", &"swarm": &"spell_swarm", &"tornado": &"spell_tornado",
+	&"supertornado": &"spell_supertornado", &"golem": &"golem",
+	&"demon_golem": &"demon_golem", &"genesis_golem": &"genesis_golem",
+}
 
 var _text: RichTextLabel = null
 var _tab_buttons: Array[Button] = []
@@ -34,7 +49,7 @@ func _ready() -> void:
 	add_child(center)
 	var box: PanelContainer = PanelContainer.new()
 	box.add_theme_stylebox_override("panel", UiTheme.panel_style())
-	box.custom_minimum_size = Vector2(860, 620)
+	box.custom_minimum_size = Vector2(1080, 780)
 	center.add_child(box)
 	var vb: VBoxContainer = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
@@ -123,11 +138,34 @@ static func _h(title: String) -> String:
 	return "[font_size=18][color=#f2d27a][b]%s[/b][/color][/font_size]\n" % title
 
 
-static func _entry(name: String, facts: String, text: String) -> String:
+## One entry: name, grey facts, text; with `image` (a file name in IMAGE_DIR without
+## .png) the picture stands left of it in a two-column table.
+static func _entry(name: String, facts: String, text: String, image: StringName = &"") -> String:
 	var out: String = "[color=#f2d27a][b]%s[/b][/color]" % name
 	if facts != "":
 		out += "   [color=#a8a39a]%s[/color]" % facts
-	return out + "\n" + text + "\n\n"
+	out += "\n" + text
+	var tag: String = image_tag(image)
+	if tag == "":
+		return out + "\n\n"
+	return "[table=2][cell padding=0,2,16,10]%s[/cell][cell expand=1 padding=0,2,0,10]%s[/cell][/table]\n" \
+		% [tag, out]
+
+
+## Path of an entry picture, or "" when there is none.
+static func image_path(image: StringName) -> String:
+	if image == &"":
+		return ""
+	var path: String = IMAGE_DIR + String(image) + ".png"
+	return path if ResourceLoader.exists(path) else ""
+
+
+## BBCode of an entry picture, or "".
+static func image_tag(image: StringName) -> String:
+	var path: String = image_path(image)
+	if path == "":
+		return ""
+	return "[img=%dx%d]%s[/img]" % [IMAGE_SIZE, IMAGE_SIZE, path]
 
 
 static func _num(v: float) -> String:
@@ -167,7 +205,9 @@ static func game_page() -> String:
 		+ "Nur die Schamanin zaubert. Liegt das Ziel außerhalb ihrer Reichweite, läuft sie erst hin. " \
 		+ "Stirbt sie, kehrt sie nach kurzer Zeit am Reinkarnationsplatz zurück — solange der Stamm noch " \
 		+ "Anhänger hat. Wer eine gegnerische Schamanin tötet, bekommt %d %% der Mana, die ihr Stamm in " \
-		% roundi(Balance.SHAMAN_KILL_MANA_MINUTE_SHARE * 100.0) + "einer Minute erzeugt.\n\n"
+		% roundi(Balance.SHAMAN_KILL_MANA_MINUTE_SHARE * 100.0) + "einer Minute erzeugt.\n" \
+		+ "Im Skirmish wählt jeder Stamm eine von vier Schamaninnen — Werwölfin, Harpie, Fuchsmagierin " \
+		+ "oder Lamia. Jede hat eigene Gaben für sich und ihren Stamm (Reiter „Einheiten“).\n\n"
 	t += _h("Kampf")
 	t += "Nahkämpfer schlagen, treten und schubsen; Feuerkrieger und Katapulte schießen. " \
 		+ "Verletzte Einheiten heilen sich nach einer Weile ohne Kampf selbst. " \
@@ -237,6 +277,41 @@ static func _building_text(id: StringName) -> String:
 	return ""
 
 
+## Which shamans make this building faster (Balance.SHAMAN_BUILDING_SPEED), e.g.
+## "Mit der Werwölfin doppelt so schnell (1 s)." — "" when none does.
+static func shaman_speed_note(id: StringName) -> String:
+	var who: Array[String] = []
+	var factor: float = 1.0
+	for kind in ShamanKind.SELECTABLE:
+		var speeds: Dictionary = Balance.SHAMAN_BUILDING_SPEED.get(kind, {})
+		if speeds.has(id):
+			who.append(ShamanKind.display_name(kind))
+			factor = float(speeds[id])
+	if who.is_empty():
+		return ""
+	var how: String = "doppelt so schnell" if is_equal_approx(factor, 2.0) \
+		else "%s-mal so schnell" % _num(factor)
+	var time: float = _base_training_time(id)
+	var detail: String = " (%s s)" % _num(time / factor) if time > 0.0 else ""
+	return "Mit der %s %s%s." % [" oder der ".join(who), how, detail]
+
+
+## Training time of a training building by its id (0 for the other buildings).
+static func _base_training_time(id: StringName) -> float:
+	match id:
+		&"warrior_camp":
+			return Balance.WARRIOR_CAMP_TRAINING_TIME
+		&"firewarrior_camp":
+			return Balance.FIREWARRIOR_CAMP_TRAINING_TIME
+		&"temple":
+			return Balance.TEMPLE_TRAINING_TIME
+		&"training_hall":
+			return Balance.TRAINING_HALL_TRAINING_TIME
+		&"ritual_chamber":
+			return Balance.RITUAL_CHAMBER_TRAINING_TIME
+	return 0.0
+
+
 ## The totem of the volcano world: not in the build menu, so it has its own text.
 static func totem_text() -> String:
 	return ("Jeder Stamm hat von Beginn an eines; es ist unzerstörbar. Braves gehen hinein und kommen nicht " \
@@ -251,11 +326,17 @@ static func buildings_page() -> String:
 	t += "Bauen: Gebäude im Reiter „Gebäude“ (Haus-Symbol) wählen, platzieren (R dreht, der Eingang zeigt nach Süden) " \
 		+ "— Braves liefern das Holz und bauen. Rechtsklick mit einem Gebäude setzt seinen Sammelpunkt.\n\n"
 	for e in Sidebar.default_build_entries():
-		t += _entry(String(e["name"]), "%d Holz" % int(e["wood_cost"]), _building_text(e["id"]))
-	t += _entry("Totem", "nur Karte Vulkanwelt", totem_text())
+		var text: String = _building_text(e["id"])
+		var note: String = shaman_speed_note(e["id"])
+		if note != "":
+			text += " [color=#9fd18b]%s[/color]" % note
+		t += _entry(String(e["name"]), "%d Holz" % int(e["wood_cost"]), text, e["id"])
+	t += _entry("Totem", "nur Karte Vulkanwelt", totem_text(), &"totem")
 	t += _entry("Reinkarnationsplatz", "nicht baubar",
-		"Hier kehrt die Schamanin nach ihrem Tod zurück. Er ist unverwundbar und kein Ziel; hat der Stamm " \
-		+ "keine Anhänger mehr, versinkt er.")
+		("Hier kehrt die Schamanin nach ihrem Tod zurück. Er ist unverwundbar und kein Ziel; hat der Stamm " \
+		+ "keine Anhänger mehr, versinkt er. Bei der Harpie liegt hier ab Minute %d alle %s s neues Holz.") \
+		% [int(Balance.HARPY_WOOD_START / 60.0), _num(Balance.HARPY_WOOD_INTERVAL)],
+		&"reincarnation_site")
 	return t
 
 
@@ -265,21 +346,24 @@ static func units_page() -> String:
 		"Der Arbeiter: fällt Bäume, trägt Holz, baut und repariert, bewohnt Hütten. " \
 		+ "Kämpft, wenn er angegriffen wird; untätig greift er auch Gegner an, die ihm auf %s m nahe kommen. " \
 		% _num(Balance.BRAVE_IDLE_AGGRO_RADIUS) \
-		+ "Wird in Gebäuden zu den anderen Anhängern ausgebildet (nicht zur Schamanin).")
+		+ "Wird in Gebäuden zu den anderen Anhängern ausgebildet (nicht zur Schamanin).", &"brave")
 	t += _entry("Krieger", "%d Leben" % Balance.WARRIOR_HP,
-		"Der stärkste Nahkämpfer. Ausbildung in der Kaserne.")
+		"Der stärkste Nahkämpfer. Ausbildung in der Kaserne.", &"warrior")
 	t += _entry("Feuerkrieger", "%d Leben, %s m Reichweite" % [Balance.FIREWARRIOR_HP,
 			_num(Balance.FIREWARRIOR_FIRE_RANGE)],
-		"Wirft Feuerbälle mit kleinem Flächenschaden — stark gegen dichte Gruppen. Ausbildung im Feuertempel.")
+		"Wirft Feuerbälle mit kleinem Flächenschaden — stark gegen dichte Gruppen. Ausbildung im Feuertempel.",
+		&"firewarrior")
 	t += _entry("Prediger", "%d Leben, %s m Reichweite" % [Balance.PREACHER_HP,
 			_num(Balance.PREACHER_CONVERT_RANGE)],
-		"Bekehrt Gegner zum eigenen Stamm, statt zu kämpfen. Ausbildung im Tempel.")
+		"Bekehrt Gegner zum eigenen Stamm, statt zu kämpfen. Ausbildung im Tempel.", &"preacher")
 	t += _entry("Techniker", "%d Leben" % Balance.TECHNICIAN_HP,
 		"Baut und repariert wie ein Brave, fällt aber keine Bäume, trägt kein Holz und bemannt keine Hütte, " \
 		+ "Försterei oder Werkstatt. An Bord eines Fahrzeugs macht er es " \
-		+ "schneller und stärker. Ausbildung in der Ausbildungshalle.")
+		+ "schneller und stärker. Ausbildung in der Ausbildungshalle.", &"technician")
 	t += _entry("Schamanin", "%d Leben" % Balance.SHAMAN_HP,
-		"Die einzige Zauberin des Stammes, auch im Nahkampf kräftig. Immun gegen Panik und Hypnose.")
+		"Die einzige Zauberin des Stammes, auch im Nahkampf kräftig. Immun gegen Panik und Hypnose. " \
+		+ "So spielt sie in den Überleben-Szenarien, ohne besondere Gaben.", &"shaman")
+	t += shamans_section()
 	t += _h("Fahrzeuge")
 	t += "Fahrzeuge brauchen Besatzung (Rechtsklick mit Einheiten darauf). Ein leeres Fahrzeug kann " \
 		+ "jeder Stamm übernehmen; bleibt es %s s ohne Besatzung, zerfällt es. " % _num(CrewedVehicle.UNCREWED_LIFETIME) \
@@ -289,24 +373,86 @@ static func units_page() -> String:
 		+ "der übrigen Besatzung den Platz und füllen freie Plätze auf — nicht während eines Kampfes.\n\n"
 	t += _entry("Katapult", "Reichweite %s–%s m" % [_num(Balance.SIEGE_MIN_RANGE), _num(Balance.SIEGE_FIRE_RANGE)],
 		"Schießt Steine mit Flächenschaden (auch auf eigene Leute!) und beschädigt Gebäude. " \
-		+ "Mehr Besatzung schießt schneller.")
+		+ "Mehr Besatzung schießt schneller. Gebaut in der Werkstatt.", &"siege")
 	t += _entry("Feuerramme", "Reichweite %s m" % _num(Balance.FIRERAM_FIRE_RANGE),
-		"Langsamer Flammenwerfer: setzt alles vor sich in Brand — Einheiten, Gebäude, Bäume.")
+		"Langsamer Flammenwerfer: setzt alles vor sich in Brand — Einheiten, Gebäude, Bäume. " \
+		+ "Gebaut in der Werkstatt.", &"fireram")
 	t += _entry("Luftschiff", "",
 		"Fliegt geradeaus über Wasser und Berge und trägt bis zu sechs Passagiere, auch die Schamanin. " \
-		+ "Im Stand kämpfen Feuerkrieger und Prediger vom Deck mit Reichweitenbonus. Treffer können es abstürzen lassen.")
+		+ "Im Stand kämpfen Feuerkrieger und Prediger vom Deck mit Reichweitenbonus. Treffer können es abstürzen lassen. " \
+		+ "Gebaut in der Luftschiffwerft.", &"airship")
+	t += _entry("Bolzenwerfer", "Reichweite %s–%s m, %d Besatzung" % [_num(Balance.FLAK_MIN_RANGE),
+			_num(Balance.FLAK_FIRE_RANGE), Balance.FLAK_MAX_CREW],
+		("Schnellfeuer-Armbrust auf Rädern. Zum Schießen wird sie abgestellt, zum Fahren wieder " \
+		+ "aufgenommen. Ein Bolzen macht %d Schaden und durchschlägt bis zu %d Einheiten; Gelände und " \
+		+ "Gebäude halten ihn auf, auch eigene Leute werden getroffen. Nach %d Schuss lädt sie nach. " \
+		+ "Gebaut in der Luftschiffwerft.") % [Balance.FLAK_BOLT_DAMAGE, Balance.FLAK_BOLT_MAX_HITS,
+			Balance.FLAK_MAGAZINE], &"flak")
 	t += _h("Goleminnen")
 	t += golems_intro()
 	t += _entry("Golemin", "%d Leben, %s m groß (bis %s m), %s s Lebenszeit" % [Balance.GOLEM_HP,
 			_num(Balance.GOLEM_HEIGHT), _num(Balance.GOLEM_MAX_HEIGHT), _num(Balance.GOLEM_LIFETIME)],
-		golem_text())
+		golem_text(), &"golem")
 	t += _entry("Dämonengolemin", "%d Leben, %s m groß (bis %s m), keine Lebenszeit" % [demon_start_hp(),
 			_num(demon_start_height()), _num(Balance.DEMON_GOLEM_MAX_HEIGHT)],
-		demon_golem_text())
+		demon_golem_text(), &"demon_golem")
 	t += _entry("Genesisgolemin", "%d Leben, %s m groß (bis %s m), keine Lebenszeit" % [Balance.GENESIS_GOLEM_HP,
 			_num(Balance.GENESIS_GOLEM_START_HEIGHT), _num(Balance.GENESIS_GOLEM_MAX_HEIGHT)],
-		genesis_golem_text())
+		genesis_golem_text(), &"genesis_golem")
 	return t
+
+
+## The four skirmish shamans (phase 10n): what each brings herself and her tribe.
+static func shamans_section() -> String:
+	var t: String = _h("Schamaninnen im Skirmish")
+	t += "Im Skirmish wählt jeder Stamm seine Schamanin (auch zufällig). Sie zaubert wie jede " \
+		+ "Schamanin; dazu hat sie Gaben. Die Gaben für den Stamm gelten immer, auch während sie " \
+		+ "tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt. Die KI baut ihr Dorf " \
+		+ "nach ihrer Schamanin.\n\n"
+	for kind in ShamanKind.SELECTABLE:
+		t += _entry(ShamanKind.display_name(kind), shaman_facts(kind), shaman_text(kind),
+			StringName("shaman_" + String(kind)))
+	return t
+
+
+static func shaman_facts(kind: StringName) -> String:
+	if kind == ShamanKind.WEREWOLF:
+		return "%d Leben, %s m/s" % [Balance.SHAMAN_HP + Balance.WEREWOLF_EXTRA_HP,
+			_num(Balance.SHAMAN_SPEED * Balance.WEREWOLF_SPEED_MULT)]
+	return "%d Leben, %s m/s" % [Balance.SHAMAN_HP, _num(Balance.SHAMAN_SPEED)]
+
+
+## Her boons with the live values.
+static func shaman_text(kind: StringName) -> String:
+	match kind:
+		ShamanKind.WEREWOLF:
+			return ("[b]Selbst:[/b] %d Leben mehr, %d %% schneller, doppelte Nahkampfstärke; sie heilt " \
+				+ "immer %s Leben/s, auch mitten im Kampf. [b]Stamm:[/b] Die Kaserne bildet doppelt so " \
+				+ "schnell aus (%s s je Krieger, also auch das halbe Mana), die Försterei pflanzt doppelt " \
+				+ "so schnell.") % [Balance.WEREWOLF_EXTRA_HP,
+					roundi((Balance.WEREWOLF_SPEED_MULT - 1.0) * 100.0), _num(Balance.WEREWOLF_REGEN),
+					_num(Balance.WARRIOR_CAMP_TRAINING_TIME / 2.0)]
+		ShamanKind.HARPY:
+			return ("[b]Stamm:[/b] Werkstatt und Luftschiffwerft bauen doppelt so schnell, die " \
+				+ "Ausbildungshalle bildet Techniker in %s s aus. Ab Minute %d legt sie alle %s s %d Holz " \
+				+ "an den Reinkarnationsplatz, solange sie lebt.") % [
+					_num(Balance.TRAINING_HALL_TRAINING_TIME / 2.0), int(Balance.HARPY_WOOD_START / 60.0),
+					_num(Balance.HARPY_WOOD_INTERVAL), Balance.HARPY_WOOD_AMOUNT]
+		ShamanKind.FOX_MAGE:
+			return ("[b]Selbst:[/b] Sie kehrt nach %s s statt %s s zurück, und wer sie tötet, bekommt " \
+				+ "kein Mana. [b]Stamm:[/b] +%s Mana/s, solange sie lebt; die Ritualkammer braucht " \
+				+ "%s s je Opfer und kostet damit nur halb so viel Mana.") % [
+					_num(Balance.FOX_MAGE_RESPAWN_TIME), _num(Balance.SHAMAN_RESPAWN_TIME),
+					_num(Balance.FOX_MAGE_MANA_RATE), _num(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0)]
+		ShamanKind.LAMIA:
+			return ("[b]Stamm:[/b] Tempel und Feuertempel bilden doppelt so schnell aus (Prediger %s s, " \
+				+ "Feuerkrieger %s s). Ihre Leute heilen außerhalb des Kampfes %s statt %s Leben/s " \
+				+ "(Goleminnen und Fahrzeuge nicht). Feindliche Prediger brauchen an ihnen %s-mal so lang.") % [
+					_num(Balance.TEMPLE_TRAINING_TIME / 2.0),
+					_num(Balance.FIREWARRIOR_CAMP_TRAINING_TIME / 2.0),
+					_num(Balance.REGEN_RATE + Balance.LAMIA_REGEN_BONUS), _num(Balance.REGEN_RATE),
+					_num(Balance.LAMIA_CONVERT_TIME_MULT)]
+	return ShamanKind.description(kind)
 
 
 ## The demon golem is summoned with DEMON_GOLEM_START_STEPS growth steps (5 m), not at DEMON_GOLEM_START_HEIGHT.
@@ -459,7 +605,8 @@ static func spells_page() -> String:
 		if s != null:
 			facts = "%s Mana je Ladung, %d Ladungen, %s m Reichweite · %s" % [
 				_num(s.charge_cost), s.max_charges, _num(s.cast_range), facts]
-		t += _entry(String(e["name"]), facts, _spell_text(e["id"]))
+		t += _entry(String(e["name"]), facts, _spell_text(e["id"]),
+			SPELL_IMAGES.get(e["id"], &""))
 	return t
 
 

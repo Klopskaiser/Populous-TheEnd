@@ -47,6 +47,9 @@ const DEFAULT_SECONDS: float = 90.0
 const DEFAULT_REPS: int = 5
 ## Startabstand der beiden Aufstellungen in Zellen.
 const SEPARATION: int = 26
+## Nach so vielen Ticks (3 s) bekommen die Fahrzeuge ihren Marschbefehl erneut,
+## dann ist ihre Besatzung an Bord (siehe _fight).
+const VEHICLE_REORDER_TICKS: int = 90
 ## Flache Karte: kein Höhenvorteil, keine Klippen, kein Ertrinken.
 const GROUND_HEIGHT: float = 5.0
 
@@ -59,6 +62,7 @@ const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const FIRERAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
 const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
+const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
 
 ## Einheitenarten: Szene, Standard-Besatzung (0 = keine), Rumpfholz,
 ## Ausbildungs-/Bauzeit in Sekunden (für die Zeit-Spalte) und `crew_kind` =
@@ -97,6 +101,9 @@ const KINDS: Dictionary = {
 	&"katapult_tech":   {"scene": SIEGE_SCENE,   "crew": 6, "wood": 6, "time": 60.0,
 		"crew_kind": &"techniker"},
 	&"feuerramme_tech": {"scene": FIRERAM_SCENE, "crew": 4, "wood": 4, "time": 40.0,
+		"crew_kind": &"techniker"},
+	# Nutzerfrage 2026-12-12: alle vier Fahrzeuge voll mit Technikern.
+	&"bolzenwerfer_tech": {"scene": FLAK_SCENE,  "crew": 4, "wood": 6, "time": 60.0,
 		"crew_kind": &"techniker"},
 }
 
@@ -308,6 +315,46 @@ const SCENARIOS: Array = [
 	{"name": "mix_fw_krieger_vs_reine_krieger_kontakt",
 	 "a": [[&"feuerkrieger", 100], [&"krieger", 100]], "b": [[&"krieger", 200]],
 	 "frage": "Dieselbe Paarung bei Sofortkontakt (Gegenprobe zum Anmarsch)"},
+
+	# --- Wie stark sind die Fahrzeuge? (Nutzerfrage 2026-12-12; Luftschiff ausdruecklich ausgelassen) ---
+	# Gegner jedes Mal: 100 Mann im KI-Mix 40/30/30 (Krieger/Feuerkrieger/
+	# Prediger), keine Fahrzeuge. Jedes Fahrzeug voll mit Technikern besetzt.
+	# Zwei Fragen je Fahrzeug:
+	# - "plus3": dieselben 100 Mann PLUS 3 Fahrzeuge (die Techniker kommen obendrauf,
+	#   BAe also ungleich). Gegen das Eichmass darunter gelesen: was bringen drei
+	#   Fahrzeuge einer sonst gleich starken Armee?
+	# - "nur3": NUR die 3 Fahrzeuge gegen die 100 Mann, die rohe Kampfkraft.
+	# Startabstand 40 (gut 25 m zwischen den Klumpenraendern), damit die
+	# Fernwaffen (Katapult 16 m, Bolzenwerfer 14 m) im Anmarsch schiessen koennen.
+	# Die Fahrzeuge stehen im aeusseren Ring (letzte Zeile), Rammen 4 Zellen vorn.
+	{"name": "fz_eichmass_mix100", "separation": 40,
+	 "a": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "Eichmass: 100er-Mix gegen sich selbst"},
+	{"name": "fz_plus3_katapult", "separation": 40,
+	 "a": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30], [&"katapult_tech", 3, 6]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "100er-Mix + 3 Katapulte (je 6 Techniker) gegen 100er-Mix"},
+	{"name": "fz_plus3_feuerramme", "separation": 40,
+	 "a": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30], [&"feuerramme_tech", 3, 4, 4]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "100er-Mix + 3 Feuerrammen (je 4 Techniker, vorn) gegen 100er-Mix"},
+	{"name": "fz_plus3_bolzenwerfer", "separation": 40,
+	 "a": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30], [&"bolzenwerfer_tech", 3, 4]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "100er-Mix + 3 Bolzenwerfer (je 4 Techniker) gegen 100er-Mix"},
+	{"name": "fz_nur3_katapult", "separation": 40,
+	 "a": [[&"katapult_tech", 3, 6]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "Nur 3 Katapulte (18 Techniker) gegen 100er-Mix"},
+	{"name": "fz_nur3_feuerramme", "separation": 40,
+	 "a": [[&"feuerramme_tech", 3, 4]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "Nur 3 Feuerrammen (12 Techniker) gegen 100er-Mix"},
+	{"name": "fz_nur3_bolzenwerfer", "separation": 40,
+	 "a": [[&"bolzenwerfer_tech", 3, 4]],
+	 "b": [[&"krieger", 40], [&"feuerkrieger", 30], [&"prediger", 30]],
+	 "frage": "Nur 3 Bolzenwerfer (12 Techniker) gegen 100er-Mix"},
 ]
 
 
@@ -371,6 +418,7 @@ func _run_scenario(scenario: Dictionary, reps: int, seconds: float,
 	var pool_b: float = 1.0
 	var closest: float = INF
 	var left_a_samples: Array[float] = []
+	var fire_sum: Dictionary = {"own": {}, "foe": {}}
 	for rep in range(reps):
 		var r: Dictionary = _fight(scenario, BASE_SEED + rep * 7919, seconds,
 			island, rep % 2 == 1)
@@ -391,6 +439,12 @@ func _run_scenario(scenario: Dictionary, reps: int, seconds: float,
 		pool_a = maxf(1.0, float(r["pool_a"]))
 		pool_b = maxf(1.0, float(r["pool_b"]))
 		left_a_samples.append(float(r["left_a"]))
+		for side in ["own", "foe"]:
+			for k in r["fire"][side]:
+				var acc: Array = fire_sum[side].get(k, [0, 0])
+				acc[0] += r["fire"][side][k][0]
+				acc[1] += r["fire"][side][k][1]
+				fire_sum[side][k] = acc
 	var n: float = float(reps)
 	var lost_a: float = sum_lost_a / n
 	var lost_b: float = sum_lost_b / n
@@ -408,6 +462,7 @@ func _run_scenario(scenario: Dictionary, reps: int, seconds: float,
 	print("    Ø ausgeteilter Schaden: A %.0f HP (%.0f %% von B), B %.0f HP (%.0f %% von A)" % [
 		sum_dmg_a / n, sum_dmg_a / n / pool_b * 100.0,
 		sum_dmg_b / n, sum_dmg_b / n / pool_a * 100.0])
+	_print_fire(fire_sum, n)
 	print("    Engster Abstand der Seiten: %.1f m%s" % [closest,
 		"   <<< KEIN KONTAKT — Ergebnis sagt nichts über Kampfkraft!"
 			if closest > 8.0 else ""])
@@ -512,7 +567,28 @@ func _fight(scenario: Dictionary, rep_seed: int, seconds: float,
 	# "Pattsituation, weil sie sich nicht wehtun können" von "sie haben sich nie
 	# getroffen" — ohne diese Zahl ist ein 0:0 nicht deutbar.
 	var closest: float = INF
+	# Fahrzeuge lehnen den Marschbefehl oben ab: ihre Besatzung steigt erst noch
+	# ein, und ohne Besatzung faehrt kein Fahrzeug (2026-12-12 gefunden — bis
+	# dahin blieben alle Fahrzeuge des Labors am Start stehen und kaempften nur,
+	# wenn der Feind zu ihnen kam). Nach VEHICLE_REORDER_TICKS bekommen sie ihn
+	# deshalb noch einmal.
+	var vehicles_ordered: bool = false
+	# Eigenbeschuss messen (2026-12-12): jeder Treffer wird seiner Quelle
+	# zugeordnet, Brandschaden dem, der das Feuer gelegt hat.
+	var fire: Dictionary = {"own": {}, "foe": {}, "igniter": {}}
+	Unit.damage_probe = func(victim: Unit, amount: int, source) -> void:
+		_probe_hit(fire, victim, amount, source)
 	for t in range(ticks):
+		if not vehicles_ordered and t >= VEHICLE_REORDER_TICKS:
+			vehicles_ordered = true
+			for tribe in tribes:
+				var rolling: Array[Unit] = []
+				for u in tribe.units:
+					if is_instance_valid(u) and u is CrewedVehicle \
+							and u.state != Unit.State.DEAD:
+						rolling.append(u)
+				if not rolling.is_empty():
+					commands.order_move(rolling, center, false, true)
 		um.tick_units(TICK)
 		um._rebuild_grid()
 		um._drain_path_queue()
@@ -527,7 +603,9 @@ func _fight(scenario: Dictionary, rep_seed: int, seconds: float,
 				decided_at = t + 1
 				break
 
+	Unit.damage_probe = Callable()
 	var res: Dictionary = _tally(um, origin, be_of, spawned)
+	res["fire"] = fire
 	res["seconds"] = float(decided_at) * TICK
 	res["closest"] = closest
 	# Schaden, den eine Seite AUSGETEILT hat = HP, die der Gegner verloren hat.
@@ -553,6 +631,35 @@ func _fight(scenario: Dictionary, rep_seed: int, seconds: float,
 	commands.free()
 	um.free()
 	return res
+
+
+## Ein Treffer fuer die Eigenbeschuss-Messung. "own" sammelt Schaden an der
+## EIGENEN Seite (gleicher Stamm wie die Quelle), "foe" am Gegner, je Art der
+## Quelle als [Schaden, Tote]. Brandschaden hat keine Quelle: er geht an den,
+## der das Feuer gelegt hat (amount 0 = ignite/scorch, merkt ihn sich).
+func _probe_hit(fire: Dictionary, victim: Unit, amount: int, source) -> void:
+	var vid: int = victim.get_instance_id()
+	if amount <= 0:
+		if source != null and is_instance_valid(source) and source is Unit:
+			fire["igniter"][vid] = [(source as Unit).unit_kind(), (source as Unit).tribe_id]
+		return
+	var kind: StringName = &""
+	var tribe: int = -1
+	if source != null and is_instance_valid(source) and source is Unit:
+		kind = (source as Unit).unit_kind()
+		tribe = (source as Unit).tribe_id
+	elif victim.is_burning() and fire["igniter"].has(vid):
+		kind = fire["igniter"][vid][0]
+		tribe = int(fire["igniter"][vid][1])
+	if tribe < 0:
+		return   # Fall, Lava, unbekannt
+	var bucket: Dictionary = fire["own"] if tribe == victim.tribe_id else fire["foe"]
+	var dealt: int = mini(amount, maxi(victim.health, 0))
+	var entry: Array = bucket.get(kind, [0, 0])
+	entry[0] += dealt
+	if amount >= victim.health:
+		entry[1] += 1
+	bucket[kind] = entry
 
 
 ## Kleinster Abstand zwischen einer lebenden Einheit von A und einer von B.
@@ -721,6 +828,23 @@ func _describe(composition: Array) -> String:
 		else:
 			parts.append("%dx %s" % [int(entry[1]), entry[0]])
 	return ", ".join(parts)
+
+
+## Eigenbeschuss je Quelle (beide Seiten zusammen, Mittel je Gefecht): Schaden
+## und Tote an der eigenen Seite, daneben was dieselbe Quelle beim Gegner anrichtet.
+func _print_fire(fire_sum: Dictionary, n: float) -> void:
+	var kinds: Array = fire_sum["own"].keys()
+	kinds.sort()
+	if kinds.is_empty():
+		print("    Eigenbeschuss: keiner")
+		return
+	var parts: Array[String] = []
+	for k in kinds:
+		var own: Array = fire_sum["own"][k]
+		var foe: Array = fire_sum["foe"].get(k, [0, 0])
+		parts.append("%s %.0f HP/%.1f Tote (Feind %.0f HP/%.1f Tote)" % [
+			k, own[0] / n, own[1] / n, foe[0] / n, foe[1] / n])
+	print("    Eigenbeschuss je Gefecht: %s" % ", ".join(parts))
 
 
 func _fmt_ratio(v: float) -> String:

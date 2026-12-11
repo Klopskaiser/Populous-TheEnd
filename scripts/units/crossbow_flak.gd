@@ -11,7 +11,7 @@ class_name CrossbowFlak extends CrewedVehicle
 ## - Fires FlakBolts (150/min) that pierce up to 6 units on their way, fly to the
 ##   range limit and land in the ground (FlakBolt). Leads moving targets like the
 ##   catapult. Friendly fire like the catapult.
-## - Magazine of FLAK_MAGAZINE (30) bolts; empty -> reload_time(): FLAK_RELOAD_TIME
+## - Magazine of FLAK_MAGAZINE (20) bolts; empty -> reload_time(): FLAK_RELOAD_TIME
 ##   with a full crew of 4, twice that with 2, linear in between. The same time
 ##   without a shot (driving or standing) refills it as well. The fire rate does
 ##   not depend on the crew.
@@ -224,6 +224,7 @@ func _tick_magazine(delta: float) -> void:
 		if _reload_left <= 0.0:
 			_reload_left = 0.0
 			ammo = MAGAZINE
+			_play_reload_sound(&"flak_reload_done")
 	elif ammo < MAGAZINE and _since_shot >= reload_time():
 		ammo = MAGAZINE   # a pause (driving or standing) refills the magazine
 
@@ -527,6 +528,7 @@ func _fire(target_pos: Vector3) -> void:
 	_shot_cooldown = shot_interval()
 	if ammo <= 0:
 		_reload_left = reload_time()
+		_play_reload_sound(&"flak_reload")
 	_recoil = 0.0
 	_cycle_time = 0.0
 	_cycle_len = _shot_cooldown
@@ -548,6 +550,18 @@ func _fire(target_pos: Vector3) -> void:
 			audio.play_sfx(&"flak_fire", position)
 			return
 	_emit_combat_hit(&"throw")
+
+
+## Reload sounds (2026-12-12): flak_reload starts with the reload, when the last
+## bolt of the magazine is out; flak_reload_done plays when the magazine is full
+## again. The quiet refill during a pause (driving or standing) has neither, it
+## shows no reload either. Silent without a file.
+func _play_reload_sound(key: StringName) -> void:
+	if not is_inside_tree():
+		return
+	var audio: Node = get_node_or_null("/root/AudioManager")
+	if audio != null:
+		audio.play_sfx(key, position)
 
 
 ## Muzzle point for a shot at `aim` (the frame turns to it before firing).

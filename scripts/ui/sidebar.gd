@@ -1348,7 +1348,7 @@ func _technician_hint(e: CrewedVehicle) -> String:
 	match e.unit_kind():
 		&"siege":
 			var s_rate: float = Balance.TECHNICIAN_SIEGE_FIRERATE_BASE 				+ Balance.TECHNICIAN_SIEGE_FIRERATE_PER_EXTRA * float(n - 1)
-			return "  — %d Techniker: +%d %% Tempo, +%d %% Feuerrate, +%d m Reichweite" % [
+			return "  — %d Techniker: +%d %% Tempo, +%d %% Feuerrate, +%d m Reichweite, resistent" % [
 				n, speed_pct, int(round(s_rate * 100.0)), int(round(Balance.TECHNICIAN_SIEGE_RANGE_BONUS))]
 		&"fireram":
 			var r_rate: float = Balance.TECHNICIAN_FIRERAM_FIRERATE_BASE 				+ Balance.TECHNICIAN_FIRERAM_FIRERATE_PER_EXTRA * float(n - 1)
