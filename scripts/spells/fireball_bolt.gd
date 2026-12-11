@@ -86,6 +86,7 @@ func tick(delta: float) -> void:
 	var t: float = clampf(_travelled / _total, 0.0, 1.0)
 	position = _start.lerp(target_pos, t)
 	position.y += sin(t * PI) * ARC_HEIGHT   # simple ballistic arc
+	_tick_look(delta)
 	if t >= 1.0:
 		_explode()
 
@@ -206,18 +207,46 @@ func _damage_buildings() -> void:
 		b.take_damage(building_damage)
 
 
+# --- Visuals (in-game only) ---------------------------------------------------------
+
+## Head radius of the comet for the shaman's fireball (m).
+const LOOK_RADIUS: float = 0.5
+## Firestorm stone: the comet behind it is the fire it trails, a little smaller
+## than the stone's own fire would be so the rock stays readable.
+const STONE_LOOK_RADIUS: float = 0.42
+## Tumble of the falling stone (rad/s) and its size next to the one lying in the
+## catapult's bucket — the same enlargement the catapult's own shot flies with.
+const STONE_SPIN: float = 7.0
+
+## The firestorm rains the CATAPULT's projectile (user spec 2026-12-10): with this
+## set the bolt flies as the catapult stone (SiegeShot.catapult_stone) trailing
+## fire. Look only — what a bolt does on impact is in the fields above. Without a
+## stone in the catapult model it stays a fireball.
+var stone_look: bool = false
+
+var _look: FireballLook = null
+var _stone: MeshInstance3D = null
+
+
 func _ready() -> void:
-	var ball: MeshInstance3D = MeshInstance3D.new()
-	# No real shadow (phase 8 rule): a glowing bolt casts none.
-	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = 0.3
-	sphere.height = 0.6
-	ball.mesh = sphere
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.55, 0.15)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.4, 0.05)
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ball.material_override = mat
-	add_child(ball)
+	var stone: Dictionary = SiegeShot.catapult_stone() if stone_look else {}
+	if stone.is_empty():
+		_look = FireballLook.create(LOOK_RADIUS)
+		add_child(_look)
+		return
+	_look = FireballLook.create(STONE_LOOK_RADIUS)
+	add_child(_look)
+	_stone = MeshInstance3D.new()
+	_stone.mesh = stone.mesh
+	_stone.scale = (stone.scale as Vector3) * SiegeShot.STONE_FLIGHT_SCALE
+	# No real shadow (phase 8 rule): a glowing stone casts none.
+	_stone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_look.add_child(_stone)
+
+
+func _tick_look(delta: float) -> void:
+	if _look == null:
+		return
+	_look.step(global_position)
+	if _stone != null:
+		_stone.rotate_x(STONE_SPIN * delta)

@@ -8,6 +8,7 @@ extends Node3D
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const SITE_SCENE: PackedScene = preload("res://scenes/buildings/reincarnation_site.tscn")
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
+const TOTEM_SCENE: PackedScene = preload("res://scenes/buildings/totem.tscn")
 const WARRIOR_CAMP_SCENE: PackedScene = preload("res://scenes/buildings/warrior_camp.tscn")
 const FIREWARRIOR_CAMP_SCENE: PackedScene = preload("res://scenes/buildings/firewarrior_camp.tscn")
 const TEMPLE_SCENE: PackedScene = preload("res://scenes/buildings/temple.tscn")
@@ -35,16 +36,10 @@ const TREE_COUNT: int = 60
 ## face the player, everything else sits behind them. No AI: a static range.
 const CHAMBER_BRAVES: int = 100
 const CHAMBER_RED_ARMY: int = 100
-## Start mission: a normal golem of the player, grown to at least this height (m), on
-## the free ground south of the blue base (cells from the blue anchor).
+## The golem survival starts with grown golems (_spawn_grown_golem). The start mission had two of
+## its own (30 m south of the blue base since 2026-11-17, a full-grown one north-east since
+## 2026-11-19); removed on user request 2026-12-10 ("entferne die beiden golems am start").
 const GOLEM_SCENE: PackedScene = preload("res://scenes/units/golem.tscn")
-const CHAMBER_GOLEM_HEIGHT: float = 30.0
-const CHAMBER_GOLEM_OFFSET: Vector2i = Vector2i(0, 24)
-## Start mission (user request 2026-11-19): a second, full-grown golem (80 m) on the free
-## ground north-east of the blue base, far enough from the buildings for her body and her levelling,
-## and on a spot where she can sit down at once (find_seat; straight north she could not).
-const CHAMBER_BIG_GOLEM_HEIGHT: float = Balance.GOLEM_MAX_HEIGHT
-const CHAMBER_BIG_GOLEM_OFFSET: Vector2i = Vector2i(14, -26)
 ## Golem overdrive (user trial 2026-12-10): how far the camera may zoom out so a 1-km golem fits.
 const OVERDRIVE_CAMERA_MAX_BOOM: float = 2500.0
 
@@ -200,7 +195,14 @@ func _ready() -> void:
 	GameState.terrain_data = td
 	GameState.terrain = _terrain
 
+	# The map's own look (2026-12-10): sea colours before the terrain is built, the
+	# sky on every start (its material is shared by all matches of the session).
+	var look: WorldLook = WorldLook.for_map(map_id)
+	_terrain.look = look
 	_terrain.build(td)
+	var world_env: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if world_env != null and world_env.environment != null and world_env.environment.sky != null:
+		look.apply_sky(world_env.environment.sky.sky_material as ShaderMaterial)
 
 	var nav: NavGrid = NavGrid.new(td)
 	GameState.nav_grid = nav
@@ -432,10 +434,12 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 	# slots resolved here — different ones while any are left. `-- personalities=a,b,c`
 	# overrides it for headless runs (tribe order, the player tribe included with ai-player).
 	var personalities: Array[StringName] = _skirmish_personalities(tribes.size())
+	var ai_ids: Array[int] = []
 	for tribe in tribes:
 		var anchor: Vector2i = anchors[tribe.id]
 		_setup_skirmish_base(tribe, anchor, nav)
 		if tribe.id != GameState.PLAYER_TRIBE or ai_player:
+			ai_ids.append(tribe.id)
 			var ai: AIController = AIController.new()
 			ai.name = "AIController%d" % tribe.id
 			ai.debug_log = OS.get_cmdline_user_args().has("ai-log")
@@ -449,6 +453,8 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 			ai.personality = AIPersonality.from_id(personalities[tribe.id])
 			tribe.ai_personality_name = ai.personality.display_name()
 			print("KI %d: Persönlichkeit %s" % [tribe.id, ai.personality.display_name()])
+	if MapGenerator.has_totems(GameState.map_id):
+		_add_totem_world(tribes, anchors, ai_ids)
 	return anchors[GameState.PLAYER_TRIBE]
 
 
@@ -482,6 +488,13 @@ func _setup_skirmish_base(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 	var hut_cell: Vector2i = _find_plot(anchor + Vector2i(-8, -3), Hut.FOOTPRINT, nav)
 	if hut_cell.x >= 0:
 		_building_manager.place(HUT_SCENE, tribe, hut_cell, 0, true)
+	# Volcano world (2026-12-10): every tribe starts with its totem.
+	if MapGenerator.has_totems(GameState.map_id):
+		var totem_cell: Vector2i = _find_plot(anchor + Balance.TOTEM_BASE_OFFSET, Totem.FOOTPRINT, nav)
+		if totem_cell.x >= 0:
+			_building_manager.place(TOTEM_SCENE, tribe, totem_cell, 0, true)
+		else:
+			push_warning("No plot for the totem of tribe %d" % tribe.id)
 	_spawn_braves_near(tribe.id, anchor + Vector2i(0, 6), START_BRAVES, nav)
 	_ensure_trees_near(anchor, nav)
 
@@ -519,6 +532,39 @@ func _tree_too_close(cell: Vector2i) -> bool:
 			if _tree_manager.has_tree_at(cell + Vector2i(dx, dz)):
 				return true
 	return false
+
+
+# --- Volcano world ("Vulkanwelt") ------------------------------------------------------
+
+## The rules of the volcano world (TotemWorld) with the clock over the play area and
+## the notices for the player. `ai_ids`: the tribes whose sacrifice the world sends
+## itself. The totems stand already (start base or save game).
+func _add_totem_world(tribes: Array[Tribe], anchors: Array[Vector2i],
+		ai_ids: Array[int]) -> TotemWorld:
+	var world: TotemWorld = TotemWorld.new()
+	world.name = "TotemWorld"
+	world.ai_tribes = ai_ids
+	add_child(world)
+	world.setup(tribes, _unit_manager, _building_manager, _tribe_commands,
+		_tribe_commands.spell_context, anchors, GameState.ISLAND_SEED + 4711)
+	var player: int = GameState.PLAYER_TRIBE
+	world.sacrificed.connect(func(id: int) -> void:
+		if id == player:
+			_notify("Das Totem ist besänftigt."))
+	world.unrest_started.connect(func(id: int) -> void:
+		if id == player:
+			_notify("Das Totem zürnt! Vulkane brechen aus."))
+	world.erupted.connect(func(id: int, at: Vector3) -> void:
+		print("Vulkanwelt: Ausbruch %s bei (%d, %d)" % [
+			"in der Mitte" if id == TotemWorld.NEUTRAL_TRIBE else "bei Stamm %d" % id,
+			int(at.x), int(at.z)]))
+	var hud: TotemHud = TotemHud.new()
+	hud.name = "TotemHud"
+	$UI.add_child(hud)
+	# Below the end screen, which has to cover everything once the match is decided.
+	$UI.move_child(hud, _end_screen.get_index())
+	hud.setup(world, player)
+	return world
 
 
 # --- Survival ("Überleben") ---------------------------------------------------------
@@ -681,46 +727,12 @@ func _setup_chamber_blue(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 		if cell.x >= 0:
 			_unit_manager.spawn_unit(entry[0], tribe.id, nav.cell_to_world(cell))
 	_spawn_braves_near(tribe.id, anchor + Vector2i(0, 2), CHAMBER_BRAVES, nav)
-	_spawn_chamber_golem(tribe, anchor + CHAMBER_GOLEM_OFFSET, nav, CHAMBER_GOLEM_HEIGHT)
-	# With the overdrive switched on (2026-12-10) the big one stands there one step short of 1 km
-	# (941 m): another GOLEM_OVERDRIVE_KILLS kills and the world breaks.
-	_spawn_chamber_golem(tribe, anchor + CHAMBER_BIG_GOLEM_OFFSET, nav,
-		Balance.GOLEM_MAX_HEIGHT * pow(1.0 + Balance.GOLEM_OVERDRIVE_GROWTH, float(Golem.max_overdrive_steps() - 1))
-		if Golem.overdrive else CHAMBER_BIG_GOLEM_HEIGHT)
 	# The hut as a full palace, fully manned, and the production chain set up
 	# (user request 2026-11-16): the hut sends its braves into the fire temple, the
 	# fire temple sends its firewarriors to the shaman's spot.
 	_max_out_huts(tribe)
 	_fill_huts(tribe)
 	_chain_rally_points(tribe)
-
-
-## Start mission (user request 2026-11-17): a normal golem of the player at about
-## CHAMBER_GOLEM_HEIGHT, big enough to sit down (Golem.can_sit) — to try the sit
-## attacks. Golem sizes come in steps: it is the first one at or above that height
-## (31,3 m). Grown by crediting kills, so level, size and values are those of a real
-## golem with that many kills. Since 2026-11-19 a second one at full size (80 m).
-func _spawn_chamber_golem(tribe: Tribe, at: Vector2i, nav: NavGrid, height: float) -> void:
-	var cell: Vector2i = _find_walkable_near(at, nav, 0)
-	if cell.x < 0:
-		return
-	var golem: Golem = _unit_manager.spawn_unit(GOLEM_SCENE, tribe.id, nav.cell_to_world(cell)) as Golem
-	if golem == null:
-		return
-	golem.terrain_ctx = _tribe_commands.spell_context
-	while golem.height_m() < height - 0.01 and golem.growth_steps < Golem.max_growth_steps():
-		golem._credit_kill()
-	# Overdrive: the kills for the remaining steps in one go (one kill per step would be thousands).
-	if Golem.overdrive and height > Balance.GOLEM_MAX_HEIGHT + 0.01:
-		var od: int = 0
-		while od < Golem.max_overdrive_steps() and Balance.GOLEM_MAX_HEIGHT \
-				* pow(1.0 + Balance.GOLEM_OVERDRIVE_GROWTH, float(od)) < height - 0.01:
-			od += 1
-		golem.kills = maxi(golem.kills, Golem.kills_for_overdrive_steps(od) - 1)
-		golem._credit_kill()
-	golem._stretch_queued = false   # no stretching for the steps it skipped
-	golem.health = golem.max_health
-	golem.snap_shown_size()   # her full size at once, not grown into over some 20 s
 
 
 ## Every hut of `tribe` jumps to the highest upgrade stage (start mission).
@@ -1245,6 +1257,7 @@ func _snapshot_context(with_scenario: bool = false) -> SnapshotContext:
 		ctx.game_state = GameState
 		ctx.camera = _camera_rig
 		ctx.survival = get_node_or_null("SurvivalMode") as SurvivalMode
+		ctx.totem_world = get_node_or_null("TotemWorld") as TotemWorld
 		for child in get_children():
 			if child is AIController:
 				ctx.ai_controllers.append(child)
@@ -1288,11 +1301,13 @@ func _setup_from_save(data: Dictionary, tribes: Array[Tribe], nav: NavGrid) -> V
 	if config.mode != MatchConfig.Mode.DEBUG_BATTLE and config.mode != MatchConfig.Mode.STRESS_TEST:
 		GameState.start_win_tracking()
 	var ai_list: Array = data.get("ai", [])
+	var ai_ids: Array[int] = []
 	for i in range(ai_list.size()):
 		var ai_data: Dictionary = ai_list[i]
 		var id: int = int(ai_data.get("tribe", -1))
 		if id < 0 or id >= tribes.size():
 			continue
+		ai_ids.append(id)
 		var ai: AIController = AIController.new()
 		ai.name = "AIController%d" % id
 		ai.debug_log = OS.get_cmdline_user_args().has("ai-log")
@@ -1317,6 +1332,12 @@ func _setup_from_save(data: Dictionary, tribes: Array[Tribe], nav: NavGrid) -> V
 		if config.variant != MatchConfig.VARIANT_GOLEMS:
 			_end_screen.victory_subtitle = "Du hast alle %d Wellen überstanden." % [
 				SurvivalMode.WAVE_COUNT]
+	if data.has("totem_world"):
+		var td_state: Dictionary = data["totem_world"]
+		var anchors: Array[Vector2i] = []
+		for a in td_state.get("anchors", []):
+			anchors.append(a as Vector2i)
+		_add_totem_world(tribes, anchors, ai_ids).load_state(td_state)
 	if data.has("tracking"):
 		GameState.load_tracking(data["tracking"])
 	print("Spielstand geladen: %d Einheiten, %d Gebäude, Spielzeit %s" % [

@@ -25,7 +25,9 @@ assets/
 │   │                            # alle anderen Fußeinheiten sind Sprites, s. units/)
 │   └── trees/<kind>.glb         # tree | tree_leaf | tree_bamboo
 ├── textures/
-│   ├── terrain/                 # sand.png, grass.png, rock.png, water.png (water optional)
+│   ├── terrain/                 # sand.png, grass.png, rock.png, water.png (water optional),
+│   │                            # scorched.png (verbrannter Boden), water_blood.png (Meer der Vulkanwelt)
+│   ├── sky/                     # nebula_crimson.png (Sternennebel der Vulkanwelt)
 │   ├── effects/                 # optional: panic.png, burning.png, injured.png (Status-Icons),
 │   │                            #           splash.png (Spritzer auf dem Wasser)
 │   └── spells/                  # optional: fireball.png, swarm.png, tornado.png, lava.png
@@ -446,6 +448,10 @@ Zweierpotenz, Import mit **Mipmaps** und VRAM-Kompression.
 `water.png` ist optional und eine **Graustufen-Detailkarte** (Mittelwert 0,5), kein Farbbild:
 Sie hebt und senkt nur die Helligkeit des Meeres, die Farbe kommt aus dem Shader, damit sie
 zum Wasserfall passt. Import mit Mipmaps, verlustfrei.
+
+`scorched.png` (verbrannter Boden), `water_blood.png` (blutrotes Meer der Vulkanwelt, ein
+**Farbbild**: der Wassershader nimmt die Farbe direkt daraus) und `sky/nebula_crimson.png`
+(Himmelspanorama 2048 × 1024, ohne Mipmaps) sind seit 2026-12-10 dabei und vollständig erzeugt.
 
 Seit 2026-12-05 liegen alle vier hier. Erzeugt werden sie mit
 `tests/tool_terrain_textures.gd`, siehe `tools/terrain_textures/LIESMICH.md`.

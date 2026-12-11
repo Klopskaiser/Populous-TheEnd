@@ -465,6 +465,134 @@ func is_walkable(cell: Vector2i) -> bool:
 	return true
 
 
+# --- Scorched ground (user spec 2026-12-10) -----------------------------------
+
+## Burn level per CELL, index `z * size + x`: 0 = normal ground, SCORCH_FULL =
+## lava ran over it just now. Lava sets it (LavaSurge / LavaFlow), tick_scorch()
+## lets it fade back to the ground underneath over Balance.SCORCH_RECOVER_TIME.
+## While a cell is_scorched() nothing grows on it and nothing can be built there;
+## buildings that already stand are left alone. One byte per cell on purpose: the
+## array IS the image the terrain shader reads (Terrain._upload_scorch).
+const SCORCH_FULL: int = 255
+## Seconds between two fade steps. The fade is a slow ramp, so a coarse step is
+## enough — and it keeps the texture upload at one per second.
+const SCORCH_STEP: float = 1.0
+
+var scorch: PackedByteArray = PackedByteArray()
+## Bumped on every change of `scorch` (renderer and minimap compare it).
+var scorch_version: int = 0
+## Indices of the cells with a level above 0 — the fade walks only these, not the
+## whole map (a 288 map has 83 000 cells, a volcano burns about 200).
+var _scorch_active: Dictionary[int, bool] = {}
+var _scorch_step_timer: float = 0.0
+## Fraction of a level the last fade step could not take off (levels are bytes).
+var _scorch_carry: float = 0.0
+
+
+## Burns the cell with index `z * size + x` (no-op in the void and under the sea).
+func scorch_index(idx: int) -> void:
+	if idx < 0 or idx >= size * size or _disc_mask[idx] == 0:
+		return
+	if scorch.is_empty():
+		scorch.resize(size * size)   # allocated on first use: most matches never burn
+	if scorch[idx] == SCORCH_FULL:
+		return
+	@warning_ignore("integer_division")
+	if cell_height(Vector2i(idx % size, idx / size)) <= SEA_LEVEL:
+		return
+	scorch[idx] = SCORCH_FULL
+	_scorch_active[idx] = true
+	scorch_version += 1
+
+
+## Burns every cell whose centre lies within `radius` of the world point.
+func scorch_disc(world_x: float, world_z: float, radius: float) -> void:
+	if radius <= 0.0:
+		return
+	var x0: int = clampi(int(floor((world_x - radius) / CELL_SIZE)), 0, size - 1)
+	var x1: int = clampi(int(floor((world_x + radius) / CELL_SIZE)), 0, size - 1)
+	var z0: int = clampi(int(floor((world_z - radius) / CELL_SIZE)), 0, size - 1)
+	var z1: int = clampi(int(floor((world_z + radius) / CELL_SIZE)), 0, size - 1)
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var dx: float = (float(x) + 0.5) * CELL_SIZE - world_x
+			var dz: float = (float(z) + 0.5) * CELL_SIZE - world_z
+			if dx * dx + dz * dz <= radius * radius:
+				scorch_index(z * size + x)
+
+
+## Burn level of a cell, 0..1.
+func scorch_level(cell: Vector2i) -> float:
+	if scorch.is_empty() or not in_bounds(cell):
+		return 0.0
+	return float(scorch[cell.y * size + cell.x]) / float(SCORCH_FULL)
+
+
+## True while the cell is burnt enough that nothing grows and nothing is built
+## there (Balance.SCORCH_BLOCK_LEVEL). Below that the ground is almost back.
+func is_scorched(cell: Vector2i) -> bool:
+	if _scorch_active.is_empty() or not in_bounds(cell):
+		return false
+	return float(scorch[cell.y * size + cell.x]) \
+		>= Balance.SCORCH_BLOCK_LEVEL * float(SCORCH_FULL)
+
+
+## True while any cell of the map is burnt at all (cheap guard for per-tree checks).
+func has_scorch() -> bool:
+	return not _scorch_active.is_empty()
+
+
+## Indices (`z * size + x`) of the cells with a level above 0.
+func scorch_cells() -> Array[int]:
+	return _scorch_active.keys()
+
+
+## Lets the burnt ground recover. Driven by the simulation tick (UnitManager.tick);
+## tests call it directly.
+func tick_scorch(delta: float) -> void:
+	if _scorch_active.is_empty():
+		_scorch_step_timer = 0.0
+		_scorch_carry = 0.0
+		return
+	_scorch_step_timer += delta
+	if _scorch_step_timer < SCORCH_STEP:
+		return
+	var exact: float = _scorch_carry + _scorch_step_timer * float(SCORCH_FULL) \
+		/ maxf(Balance.SCORCH_RECOVER_TIME, 0.001)
+	_scorch_step_timer = 0.0
+	var dec: int = int(exact)
+	_scorch_carry = exact - float(dec)
+	if dec <= 0:
+		return
+	for idx: int in _scorch_active.keys():
+		var level: int = scorch[idx] - dec
+		if level <= 0:
+			scorch[idx] = 0
+			_scorch_active.erase(idx)
+		else:
+			scorch[idx] = level
+	scorch_version += 1
+
+
+## Save game: the levels as they are (empty when nothing ever burnt).
+func scorch_state() -> Dictionary:
+	return {"levels": scorch.duplicate(), "timer": _scorch_step_timer, "carry": _scorch_carry}
+
+
+func restore_scorch(state: Dictionary) -> void:
+	var levels: PackedByteArray = state.get("levels", PackedByteArray())
+	scorch = PackedByteArray()
+	_scorch_active.clear()
+	if levels.size() == size * size:
+		scorch = levels.duplicate()
+		for idx in range(scorch.size()):
+			if scorch[idx] > 0:
+				_scorch_active[idx] = true
+	_scorch_step_timer = float(state.get("timer", 0.0))
+	_scorch_carry = float(state.get("carry", 0.0))
+	scorch_version += 1
+
+
 # --- Map generation -----------------------------------------------------------
 
 ## Deterministic procedural island: FastNoiseLite heights multiplied by a radial

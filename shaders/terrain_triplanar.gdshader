@@ -29,6 +29,21 @@ uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, rep
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 
+// --- scorched ground (2026-12-10) -------------------------------------------
+// Burnt earth where lava ran. The burn level is NOT a vertex attribute but a
+// map: one texel per terrain cell (TerrainData.scorch, R8, 0 = normal, 1 =
+// freshly burnt), sampled by world position. The level changes every second
+// while the ground recovers, and as a texture that is one small upload instead
+// of a rebuild of every burnt chunk mesh.
+uniform sampler2D scorch_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scorch_map : hint_default_black, filter_linear, repeat_disable;
+// Edge length of the map in metres; 0 switches the whole layer off (no burnt
+// ground yet, or scorched.png missing).
+uniform float scorch_map_size = 0.0;
+// World frequency of the noise that frays the burn edge and makes the ground
+// come back in patches instead of as one uniform fade.
+uniform float scorch_patch_scale : hint_range(0.2, 4.0) = 1.3;
+
 // Height thresholds, set from Terrain.SAND_TOP / ROCK_BOTTOM. The defaults now
 // MATCH those (TerrainData.GRASS_MIN / GRASS_MAX = 3.5 / 10.0) — the old
 // 6.5 / 13.0 made every inspector preview of this material a lie.
@@ -319,6 +334,28 @@ void fragment() {
 		col += rock * w_rock;
 	}
 
-	ALBEDO = col * mix(vec3(1.0), vcol, vertex_color_mix);
+	// Scorched ground over whatever lies underneath. `burn` is the cell level,
+	// bilinearly filtered, so it already ramps over one cell at the border; the
+	// noise turns that ramp into a ragged edge, and while the level falls the
+	// threshold climbs through the noise — the grass, sand or rock returns in
+	// growing patches. At level 1 the cover is complete whatever the noise says
+	// (0.55 + 0.35 < 1).
+	float tint_mix = vertex_color_mix;
+	if (scorch_map_size > 0.0) {
+		float burn = texture(scorch_map, wpos.xz / scorch_map_size).r;
+		if (burn > 0.004) {
+			float n = 0.6 * vnoise(wpos.xz * scorch_patch_scale)
+					+ 0.4 * vnoise(wpos.xz * scorch_patch_scale * 3.1 + vec2(17.3, 5.9));
+			float cover = smoothstep(n * 0.55, n * 0.55 + 0.35, burn);
+			if (cover > WEIGHT_EPS) {
+				vec3 burnt = ground(scorch_tex, top_uv, top_dx, top_dy, wpos.xz);
+				col = mix(col, burnt, cover);
+				// The height tint (green, sand yellow) must not shine through ash.
+				tint_mix *= 1.0 - cover;
+			}
+		}
+	}
+
+	ALBEDO = col * mix(vec3(1.0), vcol, tint_mix);
 	ROUGHNESS = 1.0;
 }

@@ -143,6 +143,28 @@ Trainingszeit kommt die Kampfeinheit heraus und läuft zum **Rally Point**.
 Rally Points sind für alle Gebäude per Rechtsklick setzbar (bei Selektion
 mehrerer Gebäude für alle gleichzeitig).
 
+**Bauen über Bäumen (2026-12-10):** ein Bauplatz darf auf Bäumen liegen; die Arbeiter fällen sie
+zuerst, erst dann wird eingeebnet. Startbasen und KI-Platzsuche verlangen weiter freien Boden.
+
+**Verbrannter Boden (2026-12-10):** alles, worüber Lava läuft. Erholt sich ohne neue Lava in
+180 s (`SCORCH_RECOVER_TIME`); solange die Stufe mindestens 0,35 beträgt (`SCORCH_BLOCK_LEVEL`,
+etwa 117 s), kann dort nichts gebaut werden und nichts wachsen. Stehende Gebäude bleiben.
+
+**Totem (nur Karte Vulkanwelt, 2026-12-10):** 3 × 3, je Stamm eines ab Spielbeginn, unzerstörbar,
+nicht baubar. Hineingeschickte Braves verschwinden nach 2 s, ohne Manakosten.
+
+| Wert (`Balance.TOTEM_*`) | |
+|---|---|
+| Ruhe nach einem Opfer und zu Beginn (`CALM_TIME`) | 240 s |
+| Warnung ab Restzeit (`WARNING_TIME`) | 60 s |
+| Erster Vulkan nach Ablauf (`UNREST_FIRST_DELAY`) | 15 s |
+| Abstand der Vulkane (`UNREST_INTERVAL`) | 40 s |
+| Entfernung zur Siedlungsmitte (`UNREST_START_DISTANCE` → `MIN_DISTANCE`) | 52 m → 8 m in 300 s |
+| Mindestabstand zu jedem Totem (`SAFE_RADIUS`) | 13 m |
+| Mitte: erster Ausbruch, dann Abstand (`CENTER_*`) | 60 s, dann 70–110 s |
+| Mitte: Einebnen nach Ausbruch, Dauer | 30 s, 8 s |
+| KI opfert ab Restzeit (`AI_LEAD`) | 60 s |
+
 ---
 
 ## 5. Gebäudeschaden & Zerstörungsstufen

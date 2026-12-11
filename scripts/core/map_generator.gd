@@ -24,6 +24,9 @@ const DEFAULT_MAP: String = "island"
 ## The island at twice the edge (288; user spec 2026-11-19, survival on the large map). Since
 ## 2026-12-05 also in the skirmish list (user spec: more and bigger skirmish maps).
 const ISLAND_LARGE: String = "island_large"
+## The volcano world (2026-12-10): its own look (WorldLook) and its own rules
+## (TotemWorld: a totem per tribe that wants sacrifices, volcanoes otherwise).
+const VOLCANO_WORLD: String = "vulkanwelt"
 
 # --- Generation tuning --------------------------------------------------------
 const SEA: float = TerrainData.SEA_LEVEL       # 2.0
@@ -90,6 +93,15 @@ const RAMP_CLIFF: float = 3.0                  # cells over which every edge dro
 const RAMP_SEABED: float = SEA - 4.0
 
 # Plateau
+# Vulkanwelt
+const VOLC_ANCHOR_D_F: float = 0.30              # * size, base anchor from the map centre (86)
+const VOLC_CENTER_R_F: float = 0.10              # * size, the restless ash plain in the middle (29)
+const VOLC_CENTER_HEIGHT: float = LAND           # the plain's height; TotemWorld levels it back to this
+const VOLC_COAST_R_F: float = 0.43               # * size, coastline from the map centre (124)
+const VOLC_LAKE_D_F: float = 0.26                # * size, the four lakes on the diagonals
+const VOLC_LAKE_R_F: float = 0.055               # * size, lake radius (16)
+const VOLC_FLAT_R: float = 24.0                  # flattened build area around an anchor (cells)
+
 const PLATEAU_HEIGHT: float = 12.0             # above LAND (hard-edged)
 const PLATEAU_HALF: int = 16                    # half side of the flat top (cells)
 const RAMP_HALF_WIDTH: float = 3.0             # walkable ramp toward map centre
@@ -99,7 +111,7 @@ const RAMP_HALF_WIDTH: float = 3.0             # walkable ramp toward map centre
 
 static func map_ids() -> PackedStringArray:
 	return PackedStringArray(["island", "plateau", "seenland", ISLAND_LARGE,
-		"flusstal", "kontinent", "inselreich", "rampen"])
+		"flusstal", "kontinent", "inselreich", "rampen", VOLCANO_WORLD])
 
 static func display_name(map_id: String) -> String:
 	match map_id:
@@ -111,12 +123,13 @@ static func display_name(map_id: String) -> String:
 		"kontinent": return "Kontinent"
 		"inselreich": return "Inselreich"
 		"rampen": return "Vier Rampen"
+		VOLCANO_WORLD: return "Vulkanwelt"
 	return map_id
 
 ## "bergpass" (removed 2026-12-07) keeps its size so a save from it still fits its heights.
 static func map_size(map_id: String) -> int:
 	match map_id:
-		"seenland", "flusstal", ISLAND_LARGE, "bergpass": return LARGE_SIZE
+		"seenland", "flusstal", ISLAND_LARGE, "bergpass", VOLCANO_WORLD: return LARGE_SIZE
 		"kontinent", "inselreich", "rampen": return HUGE_SIZE
 	return STANDARD_SIZE
 
@@ -146,6 +159,7 @@ static func generate(td: TerrainData, map_id: String, p_seed: int) -> void:
 		"kontinent": _gen_kontinent(td, p_seed)
 		"inselreich": _gen_inselreich(td, p_seed)
 		"rampen": _gen_rampen(td, p_seed)
+		VOLCANO_WORLD: _gen_vulkanwelt(td, p_seed)
 		_: td.generate_island(p_seed)
 
 
@@ -158,7 +172,7 @@ static func spawn_anchors(td: TerrainData, map_id: String, count: int) -> Array[
 		"seenland", "plateau": return _corner_anchors(td, count)
 		"flusstal": return _river_anchors(td, count)
 		"kontinent": return _continent_anchors(td, count)
-		"inselreich", "rampen": return _cross_anchors(td, map_id, count)
+		"inselreich", "rampen", VOLCANO_WORLD: return _cross_anchors(td, map_id, count)
 		_: return _circle_anchors(td, count)
 
 
@@ -257,8 +271,11 @@ static func _cross_cells(td: TerrainData, dist_f: float) -> Array[Vector2i]:
 
 ## Inselreich / Vier Rampen: one base per island or platform.
 static func _cross_anchors(td: TerrainData, map_id: String, count: int) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = _cross_cells(td,
-		ARCH_ISLAND_D_F if map_id == "inselreich" else RAMP_PLAT_D_F)
+	var dist_f: float = RAMP_PLAT_D_F
+	match map_id:
+		"inselreich": dist_f = ARCH_ISLAND_D_F
+		VOLCANO_WORLD: dist_f = VOLC_ANCHOR_D_F
+	var cells: Array[Vector2i] = _cross_cells(td, dist_f)
 	var result: Array[Vector2i] = []
 	for i in range(count):
 		result.append(cells[i % cells.size()])
@@ -493,4 +510,70 @@ static func _gen_rampen(td: TerrainData, p_seed: int) -> void:
 					var pt: float = 1.0 - smoothstep(plat_r, plat_r + RAMP_CLIFF, pd)
 					h = maxf(h, lerpf(RAMP_SEABED,
 						RAMP_PLAT_HEIGHT + detail.get_noise_2d(p.x, p.y) * 0.3, pt))
+			td.heights[vz * td.verts + vx] = h
+
+
+## Does this map run the totem rules (TotemWorld)?
+static func has_totems(map_id: String) -> bool:
+	return map_id == VOLCANO_WORLD
+
+
+## Centre and radius (metres) of the volcano world's restless middle.
+static func volcano_center(td: TerrainData) -> Vector2:
+	return Vector2(float(td.size), float(td.size)) * 0.5 * TerrainData.CELL_SIZE
+
+
+static func volcano_center_radius(td: TerrainData) -> float:
+	return float(td.size) * VOLC_CENTER_R_F * TerrainData.CELL_SIZE
+
+
+## Vulkanwelt (2026-12-10, user spec "eine neue Welt, doppelt so gross"): one round
+## continent in a blood-red sea. Gentle hills, a base for each player on the cross
+## axes (flattened), a lake on each diagonal between them and, in the very middle, a
+## flat ash plain: that is where volcanoes keep breaking out and where the ground is
+## levelled again in between (TotemWorld). The coast drops into the sea all around,
+## so the waterfall runs along the whole rim.
+static func _gen_vulkanwelt(td: TerrainData, p_seed: int) -> void:
+	var hills: FastNoiseLite = _noise(p_seed + 5, 0.014)
+	var detail: FastNoiseLite = _noise(p_seed + 17, 0.05)
+	var coast: FastNoiseLite = _noise(p_seed + 31, 0.02)
+	var s: int = td.size
+	var c: Vector2 = Vector2(float(s), float(s)) * 0.5
+	var anchors: Array[Vector2i] = _cross_cells(td, VOLC_ANCHOR_D_F)
+	var center_r: float = float(s) * VOLC_CENTER_R_F
+	var coast_r: float = float(s) * VOLC_COAST_R_F
+	var lake_r: float = float(s) * VOLC_LAKE_R_F
+	var lakes: Array[Vector2] = []
+	for a in [PI * 0.25, PI * 0.75, PI * 1.25, PI * 1.75]:
+		lakes.append(c + Vector2(cos(a), sin(a)) * float(s) * VOLC_LAKE_D_F)
+	for vz in range(td.verts):
+		for vx in range(td.verts):
+			var p: Vector2 = Vector2(float(vx), float(vz))
+			var land: float = LAND + 1.0 + hills.get_noise_2d(p.x, p.y) * 3.5 \
+				+ detail.get_noise_2d(p.x, p.y) * 0.8
+			# Flattened build areas around the anchors.
+			for a in anchors:
+				var ad: float = p.distance_to(Vector2(a))
+				if ad < VOLC_FLAT_R + 8.0:
+					var ft: float = 1.0 - smoothstep(VOLC_FLAT_R, VOLC_FLAT_R + 8.0, ad)
+					land = lerpf(land, LAND + 0.5 + detail.get_noise_2d(p.x, p.y) * 0.4, ft)
+			# The ash plain in the middle: dead flat, with a soft bank around it.
+			var cd: float = p.distance_to(c)
+			if cd < center_r + 10.0:
+				land = lerpf(land, VOLC_CENTER_HEIGHT,
+					1.0 - smoothstep(center_r, center_r + 10.0, cd))
+			# Lakes on the diagonals.
+			for lake in lakes:
+				var ld: float = p.distance_to(lake)
+				if ld < lake_r:
+					var lt: float = 1.0 - smoothstep(0.0, lake_r, ld)
+					land = lerpf(land, SEA - LAKE_DEPTH * 0.5, minf(1.0, lt * 1.6))
+			# The coast: shelf and beach like the island maps, wobbling a little.
+			var f: float = coast_r * (1.0 + coast.get_noise_2d(p.x, p.y) * ARCH_COAST_WOBBLE) - cd
+			var h: float = ARCH_SEABED
+			if f > 0.0:
+				if f < ARCH_SHELF:
+					h = lerpf(ARCH_SEABED, SEA, f / ARCH_SHELF)
+				else:
+					h = lerpf(SEA, land, smoothstep(ARCH_SHELF, ARCH_SHELF + ARCH_BEACH, f))
 			td.heights[vz * td.verts + vx] = h

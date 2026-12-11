@@ -205,6 +205,11 @@ static func cone_profile(radius: float) -> Array:
 
 # --- Build --------------------------------------------------------------------------
 
+## The map's look (waterfall colours; WorldLook). Set by Terrain before the first
+## rebuild; null = the defaults.
+var look: WorldLook = null
+
+
 func rebuild(td: TerrainData) -> void:
 	if td == null:
 		return
@@ -454,10 +459,13 @@ func _waterfall_material() -> Material:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = preload("res://shaders/waterfall.gdshader")
 	# Same colour pair as the sea, so the lip cannot drift out of tune.
-	mat.set_shader_parameter("deep", Vector3(
-		Terrain.COLOR_WATER.r, Terrain.COLOR_WATER.g, Terrain.COLOR_WATER.b))
-	mat.set_shader_parameter("crest", Vector3(Terrain.COLOR_WATER_HIGHLIGHT.r,
-		Terrain.COLOR_WATER_HIGHLIGHT.g, Terrain.COLOR_WATER_HIGHLIGHT.b))
+	var deep: Color = look.water_deep if look != null else Terrain.COLOR_WATER
+	var crest: Color = look.water_crest if look != null else Terrain.COLOR_WATER_HIGHLIGHT
+	mat.set_shader_parameter("deep", Vector3(deep.r, deep.g, deep.b))
+	mat.set_shader_parameter("crest", Vector3(crest.r, crest.g, crest.b))
+	if look != null:
+		mat.set_shader_parameter("glow", Vector3(
+			look.waterfall_glow.r, look.waterfall_glow.g, look.waterfall_glow.b))
 	mat.set_shader_parameter("scroll_speed", Balance.WATERFALL_SCROLL_SPEED)
 	mat.set_shader_parameter("tile", WATERFALL_TILE)
 	# The fall fraction in the shader is UV.y / height_tiles (UV.y runs in tiles).

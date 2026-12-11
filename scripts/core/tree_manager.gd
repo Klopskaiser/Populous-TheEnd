@@ -91,12 +91,18 @@ func _physics_process(delta: float) -> void:
 func tick(delta: float) -> void:
 	# Burning trees are destroyed when they finish burning; the rest grow.
 	# Snapshot so removing a spent tree mid-loop does not skip entries.
+	# Nothing grows on burnt ground (2026-12-10); asked per tree only while the map
+	# has any at all.
+	var burnt_ground: bool = terrain_data != null and terrain_data.has_scorch()
 	for tree in trees.duplicate():
 		if not is_instance_valid(tree):
 			continue
 		if tree.is_burning():
 			if tree.burn_tick(delta):
 				_remove_tree(tree)
+			continue
+		if burnt_ground and terrain_data.is_scorched(
+				_tree_cells.get(tree, Vector2i(-1, -1))):
 			continue
 		if growth_zones.is_empty():
 			tree.grow_tick(delta)
@@ -218,6 +224,12 @@ func register(tree: TreeResource, c: Vector2i = Vector2i(-1, -1)) -> void:
 
 func has_tree_at(c: Vector2i) -> bool:
 	return _occupied.has(c)
+
+
+## The tree standing on cell `c`, or null.
+func tree_at(c: Vector2i) -> TreeResource:
+	var tree: TreeResource = _occupied.get(c, null)
+	return tree if tree != null and is_instance_valid(tree) else null
 
 
 const POS_BUCKET_SIZE: float = 8.0
@@ -640,6 +652,8 @@ func _sprout_near(parent_cell: Vector2i,
 			continue
 		if bool(params.grass_only) and (terrain_data == null or not terrain_data.is_grass(c)):
 			continue
+		if terrain_data != null and terrain_data.is_scorched(c):
+			continue   # nothing sprouts on burnt ground
 		if _too_close(c, int(params.min_spacing)):
 			continue
 		# Natural sprouts start as a small grown tree (stage 1) — the sapling
@@ -954,6 +968,8 @@ func can_plant_at(cell: Vector2i, spacing: int) -> bool:
 		return false
 	if _occupied.has(cell):
 		return false
+	if terrain_data != null and terrain_data.is_scorched(cell):
+		return false   # burnt ground takes no sapling
 	for dz in range(-spacing, spacing + 1):
 		for dx in range(-spacing, spacing + 1):
 			if _occupied.has(cell + Vector2i(dx, dz)):

@@ -232,12 +232,22 @@ static func _building_text(id: StringName) -> String:
 	return ""
 
 
+## The totem of the volcano world: not in the build menu, so it has its own text.
+static func totem_text() -> String:
+	return ("Jeder Stamm hat von Beginn an eines; es ist unzerstörbar. Braves gehen hinein und kommen nicht " \
+		+ "wieder heraus. Ein Opfer hält die Welt %s lang ruhig. Läuft die Zeit ohne Opfer ab, brechen " \
+		+ "alle %d s Vulkane um die eigene Siedlung aus, jeder näher als der vorige, bis wieder geopfert wird. " \
+		+ "Das gilt für jeden Stamm. In der Mitte der Karte brechen immer wieder Vulkane aus.") % [
+			SurvivalHud.format_time(Balance.TOTEM_CALM_TIME), int(Balance.TOTEM_UNREST_INTERVAL)]
+
+
 static func buildings_page() -> String:
 	var t: String = _h("Gebäude")
 	t += "Bauen: Gebäude im Reiter „Gebäude“ (Haus-Symbol) wählen, platzieren (R dreht, der Eingang zeigt nach Süden) " \
 		+ "— Braves liefern das Holz und bauen. Rechtsklick mit einem Gebäude setzt seinen Sammelpunkt.\n\n"
 	for e in Sidebar.default_build_entries():
 		t += _entry(String(e["name"]), "%d Holz" % int(e["wood_cost"]), _building_text(e["id"]))
+	t += _entry("Totem", "nur Karte Vulkanwelt", totem_text())
 	t += _entry("Reinkarnationsplatz", "nicht baubar",
 		"Hier kehrt die Schamanin nach ihrem Tod zurück. Er ist unverwundbar und kein Ziel; hat der Stamm " \
 		+ "keine Anhänger mehr, versinkt er.")

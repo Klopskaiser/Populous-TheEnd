@@ -1,0 +1,201 @@
+class_name Totem extends TrainingBuilding
+
+## Totem of the volcano world (user spec 2026-12-10): every tribe has exactly one,
+## standing at its base from the start. Followers are sent in like into the ritual
+## chamber (they queue, one walks in) and are gone. A sacrifice calms the
+## world for Balance.TOTEM_CALM_TIME; what happens without one is TotemWorld's
+## business. The totem only counts (Tribe.totem_sacrifices).
+##
+## It cannot be destroyed, damaged, stormed or torn down: like the reincarnation
+## circle it takes no damage from anything and survives a broken or flooded
+## foundation (SpellContext.check_terrain_integrity skips it). It goes down with
+## its tribe (Tribe.eliminate). Not in the build menu, never built by anybody.
+##
+## The sacrifice costs no mana and only the follower's own life.
+
+const FOOTPRINT: Vector2i = Balance.TOTEM_FOOTPRINT
+const SACRIFICE_TIME: float = Balance.TOTEM_SACRIFICE_TIME
+
+## What the eyes show (set by TotemWorld): calm, the time is running out, unrest.
+enum Mood { CALM, WARNING, ANGRY }
+
+const C_STONE: Color = Color(0.30, 0.27, 0.27)
+const C_WOOD: Color = Color(0.33, 0.20, 0.12)
+const C_WOOD_DARK: Color = Color(0.20, 0.12, 0.08)
+const C_BONE: Color = Color(0.86, 0.80, 0.66)
+const MOOD_COLORS: Array[Color] = [
+	Color(1.0, 0.72, 0.25), Color(1.0, 0.40, 0.10), Color(1.0, 0.08, 0.04)]
+const MOOD_ENERGY: Array[float] = [1.2, 2.2, 4.0]
+
+var mood: Mood = Mood.CALM
+var _eye_material: StandardMaterial3D = null
+
+
+func _init() -> void:
+	wood_cost = 0
+	footprint = FOOTPRINT
+	max_health = Balance.TOTEM_HP
+	health = max_health
+	produces = null   # nobody comes out
+	training_time = SACRIFICE_TIME
+
+
+func display_name() -> String:
+	return "Totem"
+
+
+# --- Invulnerability (like ReincarnationSite) ----------------------------------------
+
+func is_attackable() -> bool:
+	return false
+
+
+func take_damage(_amount: int, _source: int = DMG_GENERIC) -> void:
+	pass
+
+
+func apply_destruction_stages(_count: int) -> void:
+	pass
+
+
+func add_lava_contact(_seconds: float) -> void:
+	pass
+
+
+## Nothing throws a follower out of the totem: no damage reaches it.
+func eject_occupants(_killed: bool) -> void:
+	pass
+
+
+# --- Sacrifice ---------------------------------------------------------------------------
+
+func training_mana_rate() -> float:
+	return 0.0
+
+
+## The follower is gone (the base frees it and, with `produces` null, spawns
+## nothing); the tribe's count goes up, TotemWorld reads it.
+func _finish_one() -> void:
+	var had_trainee: bool = is_instance_valid(trainee)
+	super._finish_one()
+	if had_trainee and tribe != null:
+		tribe.totem_sacrifices += 1
+		if is_inside_tree():
+			_play_sfx(&"spell_cast")
+
+
+## Going down with the tribe: whoever stands in line just walks away.
+func destroy() -> void:
+	super.eject_occupants(false)
+	super.destroy()
+
+
+# --- Visuals -----------------------------------------------------------------------------
+
+func set_mood(value: Mood) -> void:
+	if value == mood:
+		return
+	mood = value
+	_apply_mood()
+
+
+func _apply_mood() -> void:
+	if _eye_material == null:
+		return
+	_eye_material.albedo_color = MOOD_COLORS[mood]
+	_eye_material.emission = MOOD_COLORS[mood]
+	_eye_material.emission_energy_multiplier = MOOD_ENERGY[mood]
+
+
+## The pole is far taller than the default click box.
+func _click_body_height() -> float:
+	return 5.5
+
+
+## A carved pole of three stacked heads on a stone plinth, wings in the tribe's
+## colour, horns of bone on top; the eyes glow in the totem's mood. Authored with
+## the faces looking south (+z); the base rotates the mesh root.
+func _create_visuals() -> void:
+	super._create_visuals()
+	if _has_custom_model:
+		return
+	var tribe_color: Color = Unit.TRIBE_COLORS[tribe_id % Unit.TRIBE_COLORS.size()]
+	_eye_material = _make_material(MOOD_COLORS[mood])
+	_eye_material.emission_enabled = true
+	_apply_mood()
+
+	# Plinth: two stone steps.
+	_add_cylinder(1.42, 1.50, 0.25, 0.125, C_STONE, 12)
+	_add_cylinder(1.15, 1.25, 0.25, 0.375, C_STONE, 12)
+
+	# Three heads, each a little narrower than the one below.
+	var y: float = 0.5
+	var widths: Array[float] = [1.45, 1.30, 1.15]
+	var heights: Array[float] = [1.75, 1.60, 1.45]
+	for i in range(3):
+		var w: float = widths[i]
+		var h: float = heights[i]
+		_add_box(Vector3(w, h, w), Vector3(0.0, y + h * 0.5, 0.0), C_WOOD if i != 1 else C_WOOD_DARK)
+		# Brow ridge, eyes, snout / beak and a mouth slit on the face (south side).
+		var face_z: float = w * 0.5
+		_add_box(Vector3(w * 1.04, h * 0.12, 0.10), Vector3(0.0, y + h * 0.78, face_z), C_WOOD_DARK)
+		for side in [-1.0, 1.0]:
+			var eye: MeshInstance3D = _add_box(Vector3(w * 0.22, h * 0.15, 0.06),
+				Vector3(side * w * 0.24, y + h * 0.62, face_z + 0.02), Color.WHITE)
+			eye.material_override = _eye_material
+			eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_box(Vector3(w * 0.20, h * 0.34, 0.24 + 0.08 * float(2 - i)),
+			Vector3(0.0, y + h * 0.42, face_z + 0.10), C_WOOD_DARK if i != 1 else C_WOOD)
+		_add_box(Vector3(w * 0.62, h * 0.07, 0.05), Vector3(0.0, y + h * 0.15, face_z + 0.01), C_BONE)
+		y += h
+
+	# Wings on the middle head, in the tribe's colour, with a dark rib on top.
+	var wing_y: float = 0.5 + heights[0] + heights[1] * 0.62
+	for side in [-1.0, 1.0]:
+		var wing: MeshInstance3D = _add_box(Vector3(1.70, 0.85, 0.14),
+			Vector3(side * 1.45, wing_y, 0.0), tribe_color)
+		wing.rotation.z = -side * 0.22
+		var rib: MeshInstance3D = _add_box(Vector3(1.78, 0.14, 0.20),
+			Vector3(side * 1.45, wing_y + 0.45, 0.0), C_WOOD_DARK)
+		rib.rotation.z = -side * 0.22
+
+	# Crown: a tribe-coloured cap and two bone horns.
+	_add_box(Vector3(1.35, 0.26, 1.35), Vector3(0.0, y + 0.13, 0.0), tribe_color)
+	for side in [-1.0, 1.0]:
+		var horn: MeshInstance3D = MeshInstance3D.new()
+		var cone: CylinderMesh = CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 0.19
+		cone.height = 1.25
+		cone.radial_segments = 6
+		horn.mesh = cone
+		horn.material_override = _make_material(C_BONE)
+		horn.position = Vector3(side * 0.50, y + 0.80, 0.0)
+		horn.rotation.z = -side * 0.42
+		_mesh_root.add_child(horn)
+
+
+func _add_box(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.material_override = _make_material(color)
+	mi.position = at
+	_mesh_root.add_child(mi)
+	return mi
+
+
+func _add_cylinder(top: float, bottom: float, height: float, y: float, color: Color,
+		segments: int) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = top
+	cyl.bottom_radius = bottom
+	cyl.height = height
+	cyl.radial_segments = segments
+	mi.mesh = cyl
+	mi.material_override = _make_material(color)
+	mi.position.y = y
+	_mesh_root.add_child(mi)
+	return mi

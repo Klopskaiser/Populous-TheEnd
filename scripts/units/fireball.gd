@@ -142,6 +142,8 @@ func tick(delta: float) -> void:
 	if not _follow_ground_or_block(was):
 		done = true   # smacked into a cliff face — no damage
 		return
+	if _look != null:
+		_look.step(global_position)
 	if position.distance_to(_dest) <= HIT_RANGE or _age >= _max_age:
 		_impact()
 
@@ -156,6 +158,8 @@ func _tick_building(delta: float) -> void:
 	if not _follow_ground_or_block(was):
 		done = true
 		return
+	if _look != null:
+		_look.step(global_position)
 	if position.distance_to(_dest) <= BUILDING_HIT_RANGE or _age >= MAX_LIFETIME:
 		_impact_building()
 
@@ -382,24 +386,19 @@ func _target_alive() -> bool:
 		and target.state != Unit.State.DEAD
 
 
+## Head radius of the comet (m). The old sphere was 0.16 m — at the default zoom
+## (about 16 pixels per metre) a five-pixel dot.
+const LOOK_RADIUS: float = 0.3
+
+## The comet (FireballLook); null outside the tree (headless tests).
+var _look: FireballLook = null
+
+
 ## Visual (in-game only; _ready never runs for the manually ticked test
-## instances outside the tree): small glowing orange sphere, unshaded.
+## instances outside the tree): the shared fireball comet, see FireballLook.
 func _ready() -> void:
-	var mesh: MeshInstance3D = MeshInstance3D.new()
-	# No real shadow (phase 8 rule): a glowing ball should not cast one, and a
-	# mass battle floods the Sun's shadow map with hundreds of these.
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = 0.16
-	sphere.height = 0.32
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.55, 0.15)
-	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.4, 0.05)
-	sphere.material = mat
-	mesh.mesh = sphere
-	add_child(mesh)
+	_look = FireballLook.create(LOOK_RADIUS)
+	add_child(_look)
 
 
 ## Attack multiplier of the shooter at launch time (1.0 without one, and for a

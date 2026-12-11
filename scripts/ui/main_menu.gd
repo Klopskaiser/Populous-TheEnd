@@ -46,6 +46,7 @@ static func _map_description(map_id: String) -> String:
 		"kontinent": return "Dreifach groß. Hügelland mit See; zwei Gebirgszüge mit je zwei Pässen trennen deinen Süden vom Norden der KIs."
 		"inselreich": return "Dreifach groß. Jeder Stamm auf eigener Insel, dazu eine kleine Insel in der Mitte. Hinüber nur per Landbrücke."
 		"rampen": return "Dreifach groß. Jeder Stamm auf hohem Plateau; je eine lange, steile Rampe führt hinab zum ebenen Platz in der Mitte. Rundum Wasser."
+		MapGenerator.VOLCANO_WORLD: return "Doppelt groß. Blutrotes Meer unter einem Sternennebel. Jeder Stamm hat ein Totem, das alle vier Minuten ein Opfer verlangt, sonst brechen Vulkane um die Siedlung aus. In der Mitte brodelt es immer."
 	return ""
 
 

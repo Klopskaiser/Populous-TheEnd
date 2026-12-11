@@ -24,5 +24,7 @@ var game_state: Node = null
 var ai_controllers: Array = []
 ## The survival driver, if the match is a survival scenario.
 var survival: SurvivalMode = null
+## The volcano world's rules, if the match runs on that map.
+var totem_world: TotemWorld = null
 ## The camera rig (position, turn, zoom).
 var camera: Node3D = null

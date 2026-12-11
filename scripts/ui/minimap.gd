@@ -28,6 +28,8 @@ const COLOR_ROCK: Color = Color(0.45, 0.44, 0.42)
 # 2026-12-05: follows the darker, saturated royal-blue sea (rendered ~0.08/0.20/0.72).
 const COLOR_WATER: Color = Color(0.06, 0.16, 0.62)
 const COLOR_WATER_DEEP: Color = Color(0.02, 0.06, 0.36)
+## Burnt ground (TerrainData.scorch) at full level; fades to the height colour.
+const COLOR_SCORCH: Color = Color(0.13, 0.11, 0.10)
 
 ## Round island mask (default). Square maps (phase 7i) set this false so the
 ## corners — where players can start — are not clipped away.
@@ -43,6 +45,14 @@ var _texture: ImageTexture = null
 var _image: Image = null
 var _overlay_timer: float = 0.0
 var _dragging: bool = false
+## TerrainData.scorch_version the image shows, and the burnt cells painted for it.
+var _scorch_seen: int = 0
+var _scorch_drawn: Dictionary[int, bool] = {}
+
+
+## The sea's colours on this map (WorldLook); set before setup().
+var water_color: Color = COLOR_WATER
+var water_deep_color: Color = COLOR_WATER_DEEP
 
 
 func setup(p_terrain_data: TerrainData, p_unit_manager: UnitManager,
@@ -69,7 +79,29 @@ func _process(delta: float) -> void:
 	_overlay_timer -= delta
 	if _overlay_timer <= 0.0:
 		_overlay_timer = OVERLAY_INTERVAL
+		_refresh_scorch()
 		queue_redraw()
+
+
+## Burnt ground (2026-12-10) shows dark on the map and fades with the ground.
+## Repaints only the burnt cells plus the ones that recovered since the last pass.
+func _refresh_scorch() -> void:
+	if _image == null or _terrain_data == null \
+			or _terrain_data.scorch_version == _scorch_seen:
+		return
+	_scorch_seen = _terrain_data.scorch_version
+	var n: int = _terrain_data.size
+	var now: Dictionary[int, bool] = {}
+	for idx: int in _terrain_data.scorch_cells():
+		now[idx] = true
+		@warning_ignore("integer_division")
+		_image.set_pixel(idx % n, idx / n, _cell_color(idx % n, idx / n))
+	for idx: int in _scorch_drawn:
+		if not now.has(idx):
+			@warning_ignore("integer_division")
+			_image.set_pixel(idx % n, idx / n, _cell_color(idx % n, idx / n))
+	_scorch_drawn = now
+	_texture.update(_image)
 
 
 # --- Static mapping / colour (headless-testable) ----------------------------
@@ -96,10 +128,12 @@ static func map_to_world(map_xz: Vector2, map_size: float, world_size: float) ->
 ## readability, unlike the flat 3D sea); above it follows the same
 ## sand/grass/rock ramp as the terrain vertex colours. The terrain's wet-shore
 ## band is intentionally NOT mirrored here — the minimap wants a crisp coast.
-static func height_to_color(h: float) -> Color:
+## `water` / `water_deep`: the map's own sea colours (WorldLook).
+static func height_to_color(h: float, water: Color = COLOR_WATER,
+		water_deep: Color = COLOR_WATER_DEEP) -> Color:
 	if h <= TerrainData.SEA_LEVEL:
 		var d: float = clampf((TerrainData.SEA_LEVEL - h) / TerrainData.SEA_LEVEL, 0.0, 1.0)
-		return COLOR_WATER.lerp(COLOR_WATER_DEEP, d)
+		return water.lerp(water_deep, d)
 	if h < SAND_TOP:
 		return COLOR_SAND
 	if h < ROCK_BOTTOM:
@@ -128,7 +162,12 @@ func _build_terrain_image() -> void:
 func _cell_color(x: int, z: int) -> Color:
 	if round_mask and not _terrain_data.in_disc(Vector2i(x, z)):
 		return Color(0, 0, 0, 0)
-	return height_to_color(_terrain_data.cell_height(Vector2i(x, z)))
+	var col: Color = height_to_color(_terrain_data.cell_height(Vector2i(x, z)),
+		water_color, water_deep_color)
+	var burn: float = _terrain_data.scorch_level(Vector2i(x, z))
+	if burn > 0.0:
+		col = col.lerp(COLOR_SCORCH, burn)
+	return col
 
 
 func _on_terrain_deformed(rect: Rect2i) -> void:

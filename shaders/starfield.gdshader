@@ -21,6 +21,13 @@ uniform float nebula_strength = 0.55;
 // Fraction of cells that hold a star (per layer) and overall brightness.
 uniform float star_density = 0.06;
 uniform float star_brightness = 1.0;
+// Optional nebula panorama (equirectangular; WorldLook, 2026-12-10): painted clouds
+// added on top of the gradient — the volcano world's purple and red star nebula.
+// No mipmaps on purpose: the longitude wraps inside one pixel row, and a mip chain
+// would draw that wrap as a line across the sky. The stars stay procedural.
+uniform sampler2D nebula_tex : source_color, hint_default_black, filter_linear, repeat_enable;
+uniform bool use_nebula_tex = false;
+uniform float nebula_tex_strength = 1.0;
 
 // --- hash helpers -----------------------------------------------------------------
 
@@ -82,6 +89,11 @@ void sky() {
 	float clouds = value_noise(dir * 3.0) * 0.65 + value_noise(dir * 7.0) * 0.35;
 	float band = 1.0 - smoothstep(0.0, 0.55, abs(dot(dir, normalize(vec3(0.4, 0.5, -0.6)))));
 	col += nebula * nebula_strength * clouds * (0.35 + 0.65 * band);
+
+	if (use_nebula_tex) {
+		vec2 uv = vec2(atan(dir.z, dir.x) / TAU, acos(clamp(dir.y, -1.0, 1.0)) / PI);
+		col += texture(nebula_tex, uv).rgb * nebula_tex_strength;
+	}
 
 	// Three star layers: many faint, fewer medium, a handful of bright ones.
 	float s = star_layer(dir, 180.0, 0.45)

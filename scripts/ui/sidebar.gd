@@ -358,6 +358,9 @@ func setup(p_tribes: Array[Tribe], p_player_id: int, p_unit_manager: UnitManager
 	_spell_targeting = p_spell_targeting
 	_camera_rig = p_camera_rig
 
+	var look: WorldLook = WorldLook.for_map(GameState.map_id)
+	_minimap.water_color = look.minimap_water
+	_minimap.water_deep_color = look.minimap_water_deep
 	_minimap.setup(p_terrain_data, p_unit_manager, p_building_manager,
 		p_tree_manager, p_camera_rig, MapGenerator.round_mask(GameState.map_id))
 	_refresh_tribe_bars()
@@ -1272,6 +1275,12 @@ func _crew_view(target: Object) -> Dictionary:
 				if rc.tribe != null and rc.tribe.ritual_feeds_golems else "Mana"
 		return {"members": [], "cap": 0, "info": "Wartend: %d   Opfer: %d   Wirkung: %s" % [
 			waiting, rc.tribe.ritual_sacrifices if rc.tribe != null else 0, effect]}
+	if target is Totem:
+		var totem: Totem = target as Totem
+		var coming: int = totem.incoming.size() + (1 if is_instance_valid(totem.trainee) else 0)
+		return {"members": [], "cap": 0, "info": "Wartend: %d   Opfer: %d   Unzerstörbar. Ein Opfer beruhigt die Welt für %s." % [
+			coming, totem.tribe.totem_sacrifices if totem.tribe != null else 0,
+			SurvivalHud.format_time(Balance.TOTEM_CALM_TIME)]}
 	if target is TrainingBuilding:
 		var tb: TrainingBuilding = target as TrainingBuilding
 		var queue: int = tb.incoming.size() + (1 if is_instance_valid(tb.trainee) else 0)

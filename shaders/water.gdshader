@@ -53,6 +53,12 @@ uniform float detail_tile_m = 22.0;
 uniform float detail_strength = 0.16;
 // Metres per second each layer drifts.
 uniform float detail_drift = 0.35;
+// Optional COLOUR map (WorldLook, 2026-12-10 — the volcano world's blood-red sea):
+// with it the sea's colour comes from the map itself, laid out and drifting exactly
+// like the detail map, and only the wave crests brighten it. `deep`/`crest` should
+// then be set to the map's dark and light tone: the waterfall still uses them.
+uniform sampler2D tint_tex : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool use_tint_tex = false;
 // Finite-difference step for the normal, in metres.
 const float NORMAL_EPS = 0.75;
 
@@ -88,7 +94,15 @@ void fragment() {
 	}
 	// No trig in the fragment stage at all — the crest tint rides the varying.
 	vec3 col = mix(deep, crest, clamp(wave * 0.5 + 0.5, 0.0, 1.0));
-	if (use_tex) {
+	if (use_tint_tex) {
+		vec2 drift = vec2(TIME * detail_drift);
+		vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * world_xz;
+		vec3 a = texture(tint_tex, (world_xz + drift) / detail_tile_m).rgb;
+		vec3 b = texture(tint_tex, (q - drift * vec2(0.7, -1.1)) / (detail_tile_m * 0.618)).rgb;
+		// The lighter of the two layers wins a little, so the streaks of both stay
+		// visible instead of averaging out.
+		col = mix(0.5 * (a + b), max(a, b), 0.5) * mix(0.8, 1.25, clamp(wave * 0.5 + 0.5, 0.0, 1.0));
+	} else if (use_tex) {
 		vec2 drift = vec2(TIME * detail_drift);
 		float a = texture(albedo_tex, (world_xz + drift) / detail_tile_m).r;
 		// Rotated ~37 degrees, 0.618 of the size, drifting against the first layer.
