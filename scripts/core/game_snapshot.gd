@@ -193,7 +193,8 @@ static func _capture_building(b: Building, unit_index: Dictionary, pile_index: D
 		d["stock"] = _indices((b as WoodDepot)._stock_piles, pile_index)
 	if b is ReincarnationSite:
 		var site: ReincarnationSite = b as ReincarnationSite
-		d["site"] = [site.respawn_timer, site.respawn_pending, site._saw_followers]
+		d["site"] = [site.respawn_timer, site.respawn_pending, site._saw_followers,
+			site.age, site.wood_timer]
 	return d
 
 
@@ -467,6 +468,9 @@ static func _restore_building(d: Dictionary, ctx: SnapshotContext) -> Building:
 		site.respawn_timer = float(s[0])
 		site.respawn_pending = bool(s[1])
 		site._saw_followers = bool(s[2])
+		if s.size() >= 5:   # 10n: harpy wood clock (older saves: from the start)
+			site.age = float(s[3])
+			site.wood_timer = float(s[4])
 	if b.is_inside_tree():
 		b._update_construction_visual()
 		b._update_damage_visual()

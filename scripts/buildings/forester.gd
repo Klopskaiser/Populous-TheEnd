@@ -205,7 +205,10 @@ func _tick_active(delta: float) -> void:
 		return
 	# Planting progress in worker-seconds; capped so it does not run away while
 	# a worker is out (the next plant fires as soon as it returns).
-	_plant_progress = minf(_plant_progress + float(active) * delta, PLANT_WORK_PER_TREE)
+	# The werewolf's tribe plants twice as fast (10n, Building.work_speed); the
+	# mana above still runs per worker and second, so a tree costs half.
+	_plant_progress = minf(_plant_progress + float(active) * delta * work_speed(),
+		PLANT_WORK_PER_TREE)
 	if _plant_progress >= PLANT_WORK_PER_TREE and _planting_worker == null:
 		if _dispatch_plant():
 			_plant_progress = 0.0

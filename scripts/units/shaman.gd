@@ -28,6 +28,8 @@ const CAST_STALL_RANGE_SLACK: float = 0.75
 const KILL_BONUS_SHARE: float = Balance.SHAMAN_KILL_MANA_MINUTE_SHARE
 
 var pending_spell: Spell = null
+## Fraction carried between ticks of the werewolf's always-on healing (10n).
+var _always_regen_frac: float = 0.0
 var pending_target: Vector3 = Vector3.ZERO
 var pending_ctx: SpellContext = null
 ## Optional locked target (enemy device): while set, pending_target is refreshed
@@ -93,7 +95,53 @@ func air_death_sfx_key() -> StringName:
 
 
 func melee_strength() -> float:
+	if tribe != null and tribe.shaman_kind == ShamanKind.WEREWOLF:
+		return Balance.WEREWOLF_MELEE_STRENGTH
 	return SHAMAN_MELEE_STRENGTH
+
+
+# --- Her kind's stats (phase 10n) ------------------------------------------------
+
+## Tribe.add_unit hands her over: she takes her kind's life cap and walk speed.
+## Runs at every (re)spawn and when a save is loaded (the snapshot restores the
+## current life right after, so a hurt werewolf stays hurt).
+func on_joined_tribe(t: Tribe) -> void:
+	apply_kind(t.shaman_kind)
+
+
+## Life cap and walk speed of the given kind (the werewolf has more of both);
+## full life stays full, a hurt shaman keeps her life (capped).
+func apply_kind(kind: StringName) -> void:
+	var werewolf: bool = kind == ShamanKind.WEREWOLF
+	var cap: int = HP + (Balance.WEREWOLF_EXTRA_HP if werewolf else 0)
+	var was_full: bool = health >= max_health
+	max_health = cap
+	health = cap if was_full else mini(health, cap)
+	set_walk_speed(Balance.SHAMAN_SPEED * (Balance.WEREWOLF_SPEED_MULT if werewolf else 1.0))
+
+
+## The werewolf heals ALWAYS, even in a fight, on top of the normal out-of-combat
+## healing (Tribe.shaman_always_regen).
+func _tick_regen(delta: float) -> void:
+	super._tick_regen(delta)
+	if tribe == null or state == State.DEAD or health >= max_health:
+		return
+	var rate: float = tribe.shaman_always_regen()
+	if rate <= 0.0:
+		return
+	_always_regen_frac += rate * delta
+	if _always_regen_frac >= 1.0:
+		var heal: int = int(_always_regen_frac)
+		_always_regen_frac -= float(heal)
+		health = mini(health + heal, max_health)
+
+
+## A hurt werewolf keeps her object tick: held by a kernel (melee stand, walk)
+## she would skip _tick_regen and not heal in exactly the fight it is meant for.
+func _has_pending_buff_work() -> bool:
+	if super._has_pending_buff_work():
+		return true
+	return health < max_health and tribe != null and tribe.shaman_always_regen() > 0.0
 
 
 ## The shaman shrugs off the swarm's panic effect (not its damage).
@@ -407,6 +455,9 @@ func _die() -> void:
 ## the shaman of a big tribe is worth accordingly more. No bonus without a
 ## (living) attacker — e.g. drowning after a self-inflicted roll.
 func _grant_kill_bonus() -> void:
+	# The fox mage's death is worth nothing to her killer (10n).
+	if tribe != null and not tribe.shaman_kill_bonus_allowed():
+		return
 	var killer = last_attacker
 	if killer == null or not is_instance_valid(killer):
 		return

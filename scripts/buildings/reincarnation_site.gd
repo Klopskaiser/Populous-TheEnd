@@ -8,7 +8,8 @@ class_name ReincarnationSite extends Building
 
 const WOOD_COST: int = 0
 const FOOTPRINT: Vector2i = Balance.REINCARNATION_SITE_FOOTPRINT
-## Seconds between the shaman's death and her reincarnation.
+## Seconds between the shaman's death and her reincarnation (classic value; the
+## tribe decides, Tribe.shaman_respawn_time — the fox mage needs half).
 const RESPAWN_TIME: float = Balance.SHAMAN_RESPAWN_TIME
 
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
@@ -24,6 +25,13 @@ var _saw_followers: bool = false
 var building_manager: BuildingManager = null
 ## True once the levelling for the pending respawn has started (see _start_levelling).
 var _level_started: bool = false
+## The site's own clock (seconds it has been active, i.e. since the match began —
+## the site is pre-placed): the harpy's wood starts at Balance.HARPY_WOOD_START.
+## Buildings do not read GameState.match_time, and saving this keeps the beat.
+var age: float = 0.0
+## Seconds until the harpy's next wood drop; runs only while she lives. 0 at
+## the start, so the first wood comes right at HARPY_WOOD_START.
+var wood_timer: float = 0.0
 
 
 func _init() -> void:
@@ -101,13 +109,15 @@ func _tick_active(delta: float) -> void:
 			return
 	else:
 		_saw_followers = true
+	age += delta
+	_tick_harpy_wood(delta)
 	var shaman: Unit = tribe.shaman
 	if shaman != null and is_instance_valid(shaman) and shaman.state != Unit.State.DEAD:
 		respawn_pending = false   # never a second shaman
 		return
 	if not respawn_pending:
 		respawn_pending = true
-		respawn_timer = RESPAWN_TIME
+		respawn_timer = tribe.shaman_respawn_time()
 		_level_started = false
 		return
 	respawn_timer -= delta
@@ -119,6 +129,19 @@ func _tick_active(delta: float) -> void:
 	if respawn_timer <= 0.0:
 		respawn_pending = false
 		unit_manager.spawn_unit(SHAMAN_SCENE, tribe_id, edge_spawn_position())
+
+
+## The harpy's gift (10n): from minute 3 on, HARPY_WOOD_AMOUNT wood every
+## HARPY_WOOD_INTERVAL seconds as a ground pile at the circle, only while she
+## lives — the time she is dead does not count towards the next drop.
+func _tick_harpy_wood(delta: float) -> void:
+	if not tribe.shaman_brings_wood() or age < Balance.HARPY_WOOD_START \
+			or not tribe.shaman_alive():
+		return
+	if wood_timer <= 0.0:
+		wood_timer += Balance.HARPY_WOOD_INTERVAL
+		_refund_wood(Balance.HARPY_WOOD_AMOUNT)
+	wood_timer -= delta
 
 
 ## The height the circle stands at when she appears (user spec 2026-12-06): its own ground, but at least

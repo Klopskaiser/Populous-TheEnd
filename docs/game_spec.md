@@ -709,18 +709,26 @@ Im **Skirmish** hat jeder Stamm eine von vier Schamaninnen: **Werwölfin**, **Ha
 Die Boni stehen in `plans/10n_shaman_kinds.md`. **Stand 2026-12-11:** Wahl, Spielstand und Anzeige sind
 umgesetzt (Schritt 1 und 2), die Boni und das Umplanen der KI noch nicht; bis dahin spielen sich alle
 vier wie die bisherige Schamanin.
-- **Boni (Nutzervorgabe 2026-12-11, vereinfacht; noch nicht gebaut):**
+- **Boni (Nutzervorgabe 2026-12-11, vereinfacht; alle vier seit 2026-12-11 nachts gebaut, die KI plant
+  noch nicht um):** Das Tempo je Gebäude steht in `Balance.SHAMAN_BUILDING_SPEED`
+  (Schamanin → Gebäudeart → Faktor, `Tribe.building_speed`, `Building.work_speed`): Ausbildungsgebäude
+  zählen ihren Timer schneller herunter, Werkstätten die Arbeiter-Sekunden schneller hoch; das Mana läuft
+  weiter je Sekunde, schnellere Ausbildung ist also billiger.
   - *Werwölfin:* +60 Leben (300), heilt immer 3 Leben/s zusätzlich (auch im Kampf), 10 % schneller,
     doppelte Nahkampfstärke (×4,0); ihr Stamm bildet Krieger in 1 s statt 2 s aus, die Försterei
-    arbeitet doppelt so schnell (Nachtrag 2026-12-11 spätabends).
-  - *Harpie:* Werkstatt und Werft arbeiten doppelt so schnell (halbe Bauzeit), Techniker in 3,5 s
-    statt 7 s, ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt.
+    arbeitet doppelt so schnell (Nachtrag 2026-12-11 spätabends). `WEREWOLF_*`, `Shaman.apply_kind`
+    (beim Beitritt zum Stamm, auch nach Wiederbelebung und Laden), verletzt kein Kernel-Hold.
+  - *Harpie:* Werkstatt, Feuerrammenwerkstatt und Werft arbeiten doppelt so schnell (halbe Bauzeit),
+    Techniker in 3,5 s statt 7 s, ab Minute 3 (3:00, 3:30 …) alle 30 s 2 Holz als Bodenstapel am
+    Reinkarnationsplatz, solange sie lebt; die Zeit, in der sie tot ist, zählt nicht
+    (`ReincarnationSite._tick_harpy_wood`, `HARPY_WOOD_*`; Uhr und Zähler im Spielstand).
   - *Fuchsmagierin:* +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer (Mana nach Zeit wie
     bei allen, also 0,6 statt 1,2 je Opfer); ihr Tod bringt dem Gegner keinen Kill-Bonus;
-    Wiederbelebung nach 10 s statt 20 s.
+    Wiederbelebung nach 10 s statt 20 s (`FOX_MAGE_MANA_RATE`, `FOX_MAGE_RESPAWN_TIME`,
+    `Tribe.shaman_mana_rate`, `shaman_kill_bonus_allowed`, `shaman_respawn_time`).
   - Entfallen: Besatzung +30 % Leben, Luftschiff zum halben Holz, Ritualkammer ohne Mana.
-  - *Lamia* (vierte Schamanin, Nutzervorgabe 2026-12-11 spätabends, religiöser Schwerpunkt; im Menü
-    wählbar, Boni noch nicht gebaut): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);
+  - *Lamia* (vierte Schamanin, Nutzervorgabe 2026-12-11 spätabends, religiöser Schwerpunkt;
+    `LAMIA_*`, `Unit._out_of_combat_regen_rate`, `Unit.begin_conversion`): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);
     ihr Stamm heilt außerhalb des Kampfes 3 HP/s mehr (5 → 8; Golems und Fahrzeuge ausgenommen);
     feindliche Prediger brauchen an ihren Einheiten 1,5-mal so lang (Bekehrschutz).
 - **Wahl:** im Skirmish-Menü „Deine Schamanin“ und je KI neben dem Wesen eine Schamanin, jeweils auch

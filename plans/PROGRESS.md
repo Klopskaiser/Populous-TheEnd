@@ -14763,6 +14763,37 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   (`diag_shaman_looks.gd -- <ordner> lamia`) angesehen: Haare in Stammesfarbe, alle Posen da.
   Offen: Abnahme der Animationen von Harpie und Lamia im laufenden Spiel.
 
+## 2026-12-11 nachts: Boni von Harpie und Fuchsmagierin (Phase 10n Schritt 4 und 5)
+- Tempo je Gebäude (Nutzertipp): `Balance.SHAMAN_BUILDING_SPEED` (Schamanin → `asset_kind` → Faktor),
+  `Tribe.building_speed(kind)`, `Building.work_speed()`. `TrainingBuilding` zählt `_train_timer` mit
+  dem Faktor herunter, `Workshop` die Arbeiter-Sekunden hoch; Mana läuft weiter je Sekunde.
+- Harpie: Werkstatt, Feuerrammenwerkstatt, Werft und Ausbildungshalle ×2. Holz im Tick des
+  Reinkarnationsplatzes (`_tick_harpy_wood`, eigene Uhr `age`, Zähler `wood_timer` nur solange sie lebt;
+  2 Holz bei 3:00, 3:30 … als Bodenstapel). Beides im Spielstand (`site`-Liste um zwei Werte länger).
+- Fuchsmagierin: Ritualkammer ×2; `Tribe.shaman_mana_rate()` +1,5 lebend (in `mana_rate()`, also
+  brutto); `Shaman._grant_kill_bonus` fragt `shaman_kill_bonus_allowed()`; Wiederbelebung über
+  `Tribe.shaman_respawn_time()` (10 s).
+- Neue Abfragen am Stamm: `shaman_alive`, `shaman_mana_rate`, `shaman_respawn_time`,
+  `shaman_kill_bonus_allowed`, `shaman_brings_wood`.
+- `tests/test_shaman_boons.gd` (71 Checks: Tempo-Tabelle, Techniker-Timer und Mana, alle drei
+  Werkstätten, Holz-Takt und Tod, kein Holz bei anderen, Holz-Uhr im Spielstand, Ritualkammer,
+  Mana lebend/tot, Kill-Bonus, Wiederbelebung 10/20 s). Ladecheck sauber, Suite 11084 grün; Rundlauf
+  `shamans=harpy,fox_mage,harpy,fox_mage save-roundtrip=240 roundtrip-run=120` IDENTISCH.
+- Offen: Werwölfin (Schritt 3), Lamia (5b), KI (6); Spielgefühl im laufenden Spiel ungeprüft.
+
+## 2026-12-11 nachts: Boni von Werwölfin und Lamia (Phase 10n Schritt 3 und 5b)
+- Tempo-Tabelle um Kaserne und Försterei (Werwölfin) sowie Tempel und Feuertempel (Lamia) ergänzt;
+  `Forester._tick_active` rechnet die Arbeiter-Sekunden mit `work_speed()`.
+- Werwölfin: `Tribe.add_unit` ruft `Unit.on_joined_tribe`, `Shaman.apply_kind` setzt 300 Leben und
+  4,4 m/s über das neue `Unit.set_walk_speed` (schreibt auch `UnitManager.soa_speed`, das beim Anmelden
+  vor der Stammeszuordnung kopiert wird). `melee_strength()` 4,0 live aus dem Stamm. `Shaman._tick_regen`
+  heilt zusätzlich 3 HP/s immer; verletzt verweigert sie den Kernel-Hold (`_has_pending_buff_work`).
+- Lamia: `Unit._out_of_combat_regen_rate()` (5 + 3 für Bevölkerungs-Einheiten ihres Stammes, live),
+  `Unit.begin_conversion` skaliert die Bekehrdauer mit `Tribe.convert_time_mult()` (1,5).
+- `tests/test_shaman_boons.gd` jetzt 126 Checks. Ladecheck sauber, Suite 11139 grün; Rundlauf
+  `shamans=werewolf,lamia,harpy,fox_mage save-roundtrip=240 roundtrip-run=120` IDENTISCH.
+- Offen: KI (Schritt 6), Handbuch, Spielgefühl im laufenden Spiel.
+
 ## 2026-12-11 nachts: Fuchsmagierin sichtbar (Phase 10n)
 - Fuchsmagierin-Sheets (13, wie die Werwölfin ohne `attack`/`jump`; Modell `tools\einheiten\fuchs.py`,
   Clips `fuchs_clips.py`) aus `tools\einheiten\sheets\shaman_fox_mage` nach `assets\units\shaman_fox_mage`,

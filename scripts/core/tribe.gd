@@ -306,12 +306,70 @@ func set_growth_mode(mode: GrowthMode) -> void:
 			building.clear_manual_override()
 
 
-## Current mana income per second: purely the population base rate since
-## phase 10c (praying at the reincarnation site was dropped as a feature).
-## Forester upkeep is booked as a debt against this income (consume_mana) and
-## is not netted here.
+## Current mana income per second: the population base rate since phase 10c
+## (praying at the reincarnation site was dropped as a feature), plus the fox
+## mage's own income while she lives (10n). Forester upkeep is booked as a debt
+## against this income (consume_mana) and is not netted here.
 func mana_rate() -> float:
-	return mana_population() * MANA_BASE_RATE
+	return mana_population() * MANA_BASE_RATE + shaman_mana_rate()
+
+
+# --- Shaman boons (phase 10n) -----------------------------------------------------
+# Each rule is one query here, so the buildings and units ask once instead of
+# matching shaman kinds themselves. CLASSIC (every mode but skirmish) gets the
+# plain values everywhere.
+
+## Work speed of one building kind (asset_kind) for this tribe: 1.0 normally,
+## Balance.SHAMAN_BUILDING_SPEED per shaman. Training buildings run their timer
+## this much faster, workshops count their worker-seconds this much faster.
+func building_speed(kind: StringName) -> float:
+	var table: Dictionary = Balance.SHAMAN_BUILDING_SPEED.get(shaman_kind, {})
+	return float(table.get(kind, 1.0))
+
+
+## True while the tribe's shaman is on the map and not dead.
+func shaman_alive() -> bool:
+	return shaman != null and is_instance_valid(shaman) and shaman.state != Unit.State.DEAD
+
+
+## Extra mana per second from the shaman herself (fox mage, only while she lives).
+func shaman_mana_rate() -> float:
+	if shaman_kind == ShamanKind.FOX_MAGE and shaman_alive():
+		return Balance.FOX_MAGE_MANA_RATE
+	return 0.0
+
+
+## Seconds between the shaman's death and her reincarnation.
+func shaman_respawn_time() -> float:
+	if shaman_kind == ShamanKind.FOX_MAGE:
+		return Balance.FOX_MAGE_RESPAWN_TIME
+	return Balance.SHAMAN_RESPAWN_TIME
+
+
+## Whether killing this tribe's shaman pays the killer the mana bonus (not for
+## the fox mage).
+func shaman_kill_bonus_allowed() -> bool:
+	return shaman_kind != ShamanKind.FOX_MAGE
+
+
+## Whether the reincarnation site drops the harpy's wood (Balance.HARPY_WOOD_*).
+func shaman_brings_wood() -> bool:
+	return shaman_kind == ShamanKind.HARPY
+
+
+## Life per second the shaman heals ALWAYS, even in a fight (werewolf).
+func shaman_always_regen() -> float:
+	return Balance.WEREWOLF_REGEN if shaman_kind == ShamanKind.WEREWOLF else 0.0
+
+
+## Extra out-of-combat healing (life/s) of this tribe's foot units (lamia).
+func regen_bonus() -> float:
+	return Balance.LAMIA_REGEN_BONUS if shaman_kind == ShamanKind.LAMIA else 0.0
+
+
+## Factor on the time an ENEMY preacher needs to convert one of ours (lamia).
+func convert_time_mult() -> float:
+	return Balance.LAMIA_CONVERT_TIME_MULT if shaman_kind == ShamanKind.LAMIA else 1.0
 
 
 ## Wirksame Bevölkerung für die Manaerzeugung (Phase 10k). Bis
@@ -558,6 +616,7 @@ func add_unit(unit: Unit) -> void:
 		peak_population = maxi(peak_population, _population)
 	if unit.unit_kind() == &"shaman":
 		shaman = unit
+		unit.on_joined_tribe(self)
 	elif unit.unit_kind() == &"preacher" and unit not in preachers:
 		preachers.append(unit)
 	_emit_population()
