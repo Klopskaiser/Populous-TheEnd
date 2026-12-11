@@ -53,17 +53,17 @@
   unberührt bleibt) und deshalb zustandslos. Fehlt `stand.png`, ruht die Einheit auf
   **Frame 1 ihres eigenen `idle.png`** — die einzige Animation, deren Fehlen nicht
   auf den Platzhalter zurückfällt.
-  **Liegende Posen (`dead`, `airborne`) werden aufrecht in die hochkante
-  Sprite-Zelle gezeichnet und vom Renderer um 90° auf dem Bildschirm gerollt**
+  **Liegende Posen (`dead`, `airborne`) stehen aufrecht in der hochkanten
+  Sprite-Zelle und werden vom Renderer um 90° auf dem Bildschirm gerollt**
   (`PlaceholderSprites.FLAT_ANIMS`, `UnitRenderer.LIE_ROLL`): so wird die
   **lange** Zellachse zur Körperlänge und die Leiche ist so lang wie die Figur
-  hoch — liegend gezeichnet wäre sie nur 0,96 statt 1,44 m. Der Roll ist **eine
-  feste Richtung** (Kopf nach rechts); welche Körperseite man sieht, trägt die
-  **Zeichnung**. Beide liegenden Posen sind **blickrichtungslos**
-  (`PlaceholderSprites.VIEWLESS_POSES`) — ein Körper am Boden oder in der Luft
-  hat keine Vorderseite, um die die Kamera laufen könnte. Die acht Slots ihrer
-  Atlas-Zeile tragen deshalb **Varianten** statt Ansichten, gespiegelt wird
-  nichts, und ein geliefertes Sheet hat **eine Zeile je Variante**:
+  hoch — liegend in die Zelle gezeichnet wäre sie nur 0,96 statt 1,44 m. Der Roll
+  ist **eine feste Richtung** (im Uhrzeigersinn, Zelloberkante nach rechts); welche
+  Körperseite man sieht, trägt die **Zeichnung**. Beide liegenden Posen sind
+  **blickrichtungslos** (`PlaceholderSprites.VIEWLESS_POSES`) — ein Körper am Boden
+  oder in der Luft hat keine Vorderseite, um die die Kamera laufen könnte. Die acht
+  Slots ihrer Atlas-Zeile tragen deshalb **Varianten** statt Ansichten, gespiegelt
+  wird nichts, und ein geliefertes Sheet hat **eine Zeile je Variante**:
   - **`dead`** hat zwei Varianten — `dead_back.png` (liegt auf dem **Rücken**,
     also von der Vorderseite gezeichnet, Gesicht sichtbar) und `dead_front.png`
     (liegt auf dem **Bauch**, also ihr Rücken gezeichnet). Der Dateiname meint
@@ -72,8 +72,29 @@
     (`Balance.LIE_FACE_DOWN_CHANCE`). Beide Dateien oder keine.
   - **`airborne`** fällt immer bauchwärts und hat deshalb nur **eine** Variante
     (Platzhalter: die `back`-Ansicht, also der Rücken zum Betrachter).
+  - **Leichen und Flug von Krieger, Techniker und Schamanin (Nutzervorgabe
+    2026-12-11):** nicht von oben gezeichnet, sondern **liegend schräg von der
+    Seite gerendert**. Das Querbild (96 × 64) steht um 90° gegen den Uhrzeigersinn
+    gedreht in der Zelle, der Roll des Renderers legt es wieder hin — am Spielcode
+    ändert sich dafür nichts.
+    Leichen (Kamera 32° über dem Horizont): beide in **Bauchlage** und leicht
+    schräg auf dem Boden, `dead_back.png` mit dem Kopf links und näher an der
+    Kamera, `dead_front.png` mit dem Kopf rechts und weiter weg; die Dateinamen
+    bezeichnen bei diesen Einheiten nur noch die zwei Varianten.
+    Flug (Kamera 28°): wie im Windkanal — waagerecht, **Bauch nach unten**, und die
+    Bilderfolge **dreht die Figur um ihre Hochachse** (8 Bilder = eine Umdrehung,
+    8 fps), Arme und Beine rudern um das Gleichgewicht. Keine Drehung in der
+    Bildebene. (Ein Zwischenstand vom selben Tag zeigte den Flug aufrecht und ohne
+    Roll; das war ein Missverständnis und ist zurückgenommen.)
   `roll` (Purzeln am Boden) und `drown` bleiben aufrecht und behalten ihre acht
   Ansichten.
+  **Krieger und Techniker aus einer 3D-Figur (Nutzervorgabe 2026-12-10):** beide sind
+  derselbe Typ wie der Brave mit anderer Ausrüstung (Krieger: Helm, Brustpanzer, Schild,
+  Schwert; Techniker: Stirnband, Lederschürze, Hammer) und tragen denselben Lendenschurz.
+  **Der Lendenschurz trägt die Stammesfarbe** (`<anim>_mask.png`, im Farbsheet fast weiß).
+  Die Sheets rendert `tools/einheiten` (Blender); Aufruf, Animationen und Einbau stehen in
+  `tools/einheiten/LIESMICH.md`. Der Techniker hat damit erstmals eigene Sheets
+  (`assets/units/technician`, auch `attack`, `jump`, `carry`, `carry_walk`).
 
 - **Wirbelsturm-Optik (2026-11-15):** der Trichter ist reine Shader-Arbeit
   (`TornadoVisual`, `shaders/tornado_funnel.gdshader`, `tornado_specks.gdshader`) —

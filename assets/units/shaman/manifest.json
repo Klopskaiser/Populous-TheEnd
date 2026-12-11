@@ -1,10 +1,13 @@
 {
   "anims": {
+    "airborne": {
+      "fps": 8.0
+    },
     "cast": {
       "fps": 8.0
     },
     "idle": {
-      "fps": 4.0
+      "fps": 6.0
     },
     "walk": {
       "fps": 10.0

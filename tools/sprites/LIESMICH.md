@@ -1,7 +1,8 @@
 # Spritesheets der Fußeinheiten prüfen und angleichen
 
-Die Sheets für Brave, Krieger, Feuerkrieger und Prediger kommen aus einem KI-Bildgenerator
-(die der Schamanin werden aus einer 3D-Figur gerendert, siehe `tests/tool_render_unit_sprites.gd`).
+Die Sheets für Brave, Feuerkrieger und Prediger kommen aus einem KI-Bildgenerator
+(die der Schamanin werden aus einer 3D-Figur gerendert, siehe `tests/tool_render_unit_sprites.gd`;
+Krieger und Techniker seit 2026-12-10 ebenfalls, aus einer eigenen Figur: `tools\einheiten\LIESMICH.md`).
 Generierte Sheets stimmen in Raster, Größe und Stand oft nicht miteinander überein. Das Spiel
 schneidet Frames unverändert aus, jede Abweichung ist dort ein Sprung oder ein Wachsen der Figur.
 Die Regeln selbst stehen in `assets\README.md`, Abschnitt „Einheiten-Spritesheets“.
@@ -93,8 +94,8 @@ Je Animation (Frames und fps sind Vorschläge, der Takt in der dritten Spalte is
 | `sit` | 1 | | Sitzt am Boden (während der Bekehrung). |
 | `roll` | 8 × 8 | Schleife | Purzeln am Boden. |
 | `drown` | 4 × 6 | etwa 0,7 s | Zappeln im Wasser; die untere Hälfte verdeckt das Wasser. |
-| `airborne` | 5–7 × 6 | eine Zeile | Flug durch die Luft, aufrecht gezeichnet, Rücken sichtbar. |
-| `dead_back`, `dead_front` | 1 | eine Zeile, beide oder keine | Leiche, aufrecht gezeichnet: Rückenlage zeigt das Gesicht, Bauchlage den Rücken. |
+| `airborne` | 8 × 8 | eine Zeile, eine Umdrehung | Flug durch die Luft (Wirbel, Wurf) wie im Windkanal: waagerecht, Bauch nach unten, von Bild zu Bild 45° um die Hochachse weitergedreht; Arme und Beine rudern leicht. Liegend schräg von der Seite gesehen, als Querbild 96 × 64 um 90° gegen den Uhrzeigersinn in die Zelle gedreht (das Spiel kippt Flug und Leichen zurück). Seit 2026-12-11; ältere Sheets sind aufrecht von hinten gezeichnet. |
+| `dead_back`, `dead_front` | 1 | eine Zeile, beide oder keine | Leiche in Bauchlage, liegend schräg von der Seite gesehen, als Querbild 96 × 64 um 90° gegen den Uhrzeigersinn in die Zelle gedreht. `dead_back`: Kopf links und näher, `dead_front`: Kopf rechts und weiter weg. Seit 2026-12-11; ältere Sheets sind aufrecht von oben gezeichnet (Rückenlage zeigt das Gesicht, Bauchlage den Rücken). Näheres in `assets\README.md`. |
 
 Welche Einheit was braucht (alle: `stand`, `idle`, `walk`, `sit`, `roll`, `drown`, `airborne`,
 beide Leichen):
@@ -102,7 +103,8 @@ beide Leichen):
 | Einheit | zusätzlich | Stand 2026-11-22: fehlt |
 |---|---|---|
 | Brave | `punch`, `kick`, `shove`, `attack`, `jump`, `carry`, `carry_walk` | echtes `stand` und `idle` (Notbehelf eingebaut), `kick`, `shove`, `attack`, `jump`, `carry`, `carry_walk`, `drown` |
-| Krieger | `punch`, `kick` | `stand`, `idle`, `walk`, `punch`, `kick`, `roll`, `drown` |
+| Krieger | `punch`, `kick` | nichts (seit 2026-12-10 alle aus `tools\einheiten`) |
+| Techniker | `punch`, `kick`, `attack`, `jump`, `carry`, `carry_walk` | nichts (seit 2026-12-10 alle aus `tools\einheiten`) |
 | Feuerkrieger | `throw`, `kick`, `shove` | `kick`, `shove`, `roll`, `drown` |
 | Prediger | `cast`, `punch`, `shove` | echtes `idle` (Notbehelf eingebaut), `walk`, `cast`, `punch`, `shove`, `sit`, `roll`, `drown` |
 
