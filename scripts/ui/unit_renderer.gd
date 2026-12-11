@@ -88,10 +88,12 @@ varying vec2 uv_offset;
 void vertex() {
 	tint = COLOR;
 	uv_offset = INSTANCE_CUSTOM.xy;
-	// The lying poses (dead, airborne) are AUTHORED UPRIGHT in the portrait-
-	// shaped atlas cell and rolled 90 degrees here, so the long cell axis
-	// (1.44 m) becomes the body's LENGTH instead of its 0.96 m width — a corpse
-	// painted lying down was only 0.96 m long and read as a toy.
+	// The lying poses (dead, airborne) sit UPRIGHT in the portrait-shaped atlas
+	// cell — head at the top, or a lying picture turned 90 degrees
+	// counter-clockwise (assets/README.md) — and are rolled 90 degrees here, so
+	// the long cell axis (1.44 m) becomes the body's LENGTH instead of its
+	// 0.96 m width — a corpse painted lying down was only 0.96 m long and read
+	// as a toy.
 	// INSTANCE_CUSTOM.z: 0 = upright, +1 = counter-clockwise (head left),
 	// -1 = clockwise (head right). Both are proper rotations (determinant +1),
 	// never a MIRROR: the eight views tell left from right (shield vs. sword

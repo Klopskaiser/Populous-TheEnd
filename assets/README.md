@@ -86,7 +86,9 @@ Der Wirbel selbst wird **prozedural** gezeichnet — kein Modell/Sprite nötig.
 
 **Die Einheit bestimmt der Ordner, die Animation der Dateiname:**
 `assets/units/<einheit>/<animation>.png` — eine PNG pro Animation.
-`<einheit>` ist `brave`, `warrior`, `firewarrior`, `preacher` oder `shaman`.
+`<einheit>` ist `brave`, `warrior`, `firewarrior`, `preacher`, `shaman` oder `technician`.
+Krieger und Techniker werden seit 2026-12-10 aus einer 3D-Figur gerendert (`tools/einheiten/LIESMICH.md`),
+die Schamanin aus ihrer eigenen; der Lendenschurz trägt bei beiden die Stammesfarbe (Maske).
 Layout innerhalb der PNG: **Zeilen = Blickrichtungen, Spalten = Frames.**
 
 ### Beispiel: Krieger mit Lauf-Animation (6 Frames à 64×96 px)
@@ -139,13 +141,13 @@ einzeln nachgeliefert werden.
     **einmal** ab. Für Posen, deren Blickrichtung keine Aussage trägt.
   - Erkannt wird die Variante an der Bildhöhe (`Höhe / frame_height` = 8, 5 oder
     1); `walk.png` darf 8 Zeilen haben und `attack.png` gleichzeitig 5.
-  - **Die liegenden Posen (`dead`, `airborne`) haben gar keine Zeilen-Auswahl:**
+  - **Leichen und Flug (`dead`, `airborne`) haben gar keine Zeilen-Auswahl:**
     sie sind grundsätzlich blickrichtungslos, jede Datei wird immer aus **Zeile 1**
     geschnitten (weitere Zeilen werden ignoriert). Siehe unten.
 - **Frames (Spalten):** Anzahl = `Bildbreite / frame_width`, frei wählbar pro Animation.
 - **Animationsnamen** (Dateiname = `<anim>.png`): `idle, stand, walk, attack, punch,
   kick, shove, jump, carry, carry_walk, sit, roll, drown` — zusätzlich `cast` (nur
-  Schamanin/Prediger), `throw` (nur Feuerkrieger) und die liegenden Posen
+  Schamanin/Prediger), `throw` (nur Feuerkrieger) und die blickrichtungslosen Posen
   `airborne`, `dead_back`, `dead_front` (siehe unten). Fehlt eine Datei, wird nur
   diese Animation prozedural dargestellt.
   - `stand` = die **Ruhepose**, siehe eigener Abschnitt unten. Sie ist die einzige
@@ -184,35 +186,49 @@ Spielbild unruhig). Zeichne `idle.png` deshalb so, dass es in der Ruhepose
   Auswertungen komplett durchlaufen und gelegentlich unsichtbar bleiben.
 - Maske wie üblich: `stand_mask.png`.
 
-### Die liegenden Posen: `dead_back`, `dead_front`, `airborne`
-
-**Aufrecht zeichnen, das Spiel legt sie hin.** Kopf oben, Füße unten, volle
-Zellhöhe — obwohl es *liegende* Posen sind. Der Renderer rollt sie zur Laufzeit
-um **90° auf dem Bildschirm**, damit die **lange** Zellachse (die Höhe, z. B.
-96 px = 1,44 m) zur Körperlänge wird und die Leiche so lang ist, wie die Figur
-groß ist. Eine liegend gezeichnete Leiche würde im Spiel **senkrecht stehen** und
-wäre außerdem nur 0,96 m lang. Der Roll ist **eine feste Richtung** (Kopf nach
-rechts, `UnitRenderer.LIE_ROLL`).
+### Leichen und Flug: `dead_back`, `dead_front`, `airborne`
 
 **Keine Blickrichtungen, sondern Varianten.** Ein Körper am Boden oder in der
 Luft hat keine Vorderseite, um die die Kamera laufen könnte. Deshalb hat jede
 dieser Posen **eine Zeile pro Datei** (Spalten/Frames beliebig, es bleibt eine
-Animation), und statt acht Ansichten gibt es benannte Varianten:
+Animation).
 
-| Datei | Lage | Was du zeichnest |
-|---|---|---|
-| `dead_back.png` | Leiche auf dem **Rücken** | Ansicht von oben auf ihre **Vorderseite** — Gesicht sichtbar |
-| `dead_front.png` | Leiche auf dem **Bauch** | Ansicht von oben auf ihren **Rücken** — Hinterkopf, kein Gesicht |
-| `airborne.png` | Flug, immer **bauchwärts** | Ansicht von oben auf ihren **Rücken** — kein Gesicht |
+**Das Spiel dreht die Zelle um 90°.** Der Renderer rollt `dead` und `airborne`
+zur Laufzeit im Uhrzeigersinn (`UnitRenderer.LIE_ROLL`): die Zelloberkante liegt
+dann rechts, und die **lange** Zellachse (96 px = 1,44 m) wird zur Körperlänge.
+Eine einfach liegend in die Zelle gezeichnete Leiche würde im Spiel **senkrecht
+stehen** und wäre nur 0,96 m lang. Zwei Arten, die Zelle zu füllen:
 
-> **Achtung, der Name meint die LAGE, nicht die sichtbare Seite** — anders als bei
-> den Ansichtszeilen `front`/`back` der übrigen Sheets. `dead_back.png` liegt auf
-> dem Rücken und zeigt deshalb ihr Gesicht.
+- **Liegend, schräg von der Seite (Vorgabe seit 2026-12-11; so bei Krieger,
+  Techniker, Schamanin):** die Leiche als **Querbild 96 × 64** zeichnen oder
+  rendern — Bauchlage, leicht schräg auf dem Boden, von schräg oben gesehen
+  (gerendert mit 32° Kamerahöhe) — und das Querbild **um 90° gegen den
+  Uhrzeigersinn** in die Zelle drehen (rechts im Querbild ist oben in der Zelle).
+  Die Mitte der Figur liegt 9 bis 12 px unter der Mittellinie des Querbilds; dort
+  ist im Spiel der Fußpunkt der Einheit. `dead_back.png`: Kopf **links** und näher
+  an der Kamera. `dead_front.png`: Kopf **rechts** und weiter weg. Die Dateinamen
+  bezeichnen dann nur die zwei Varianten.
+- **Aufrecht von oben (ältere Sheets: Brave, Feuerkrieger, Prediger,
+  Platzhalter):** Kopf oben, Füße unten, volle Zellhöhe. `dead_back.png` liegt auf
+  dem **Rücken** (Ansicht auf die Vorderseite, Gesicht sichtbar), `dead_front.png`
+  auf dem **Bauch** (Ansicht auf den Rücken). Der Name meint hier die Lage, nicht
+  die sichtbare Seite.
+
+**Flug (`airborne.png`), Vorgabe seit 2026-12-11:** wie im Windkanal — die Figur
+liegt **waagerecht mit dem Bauch nach unten** in der Luft und **dreht sich von
+Bild zu Bild um ihre Hochachse**: die Frames des Sheets sind eine volle Umdrehung
+(8 Bilder zu je 45°, 8 fps), beginnend schräg von vorn. Arme und Beine rudern
+dabei leicht, als suche sie das Gleichgewicht. Keine Drehung in der Bildebene.
+Gezeichnet oder gerendert wie die liegenden Leichen: als Querbild 96 × 64 schräg
+von der Seite (gerendert mit 28° Kamerahöhe), um 90° gegen den Uhrzeigersinn in
+die Zelle gedreht; die Figur liegt über alle Bilder mittig im Querbild. So bei
+Krieger, Techniker, Schamanin. Die älteren Flug-Sheets (Brave, Feuerkrieger,
+Prediger, Platzhalter) sind aufrecht von hinten gezeichnet: Ansicht von oben auf
+den Rücken, kein Gesicht.
 
 - Welche der beiden Leichen-Varianten eine Einheit bekommt, wird **einmal je
-  Einheit** gewürfelt: in **40 %** der Fälle die Bauchlage
-  (`Balance.LIE_FACE_DOWN_CHANCE`). Ein geschleuderter Körper fällt immer
-  bauchwärts, `airborne` hat deshalb nur eine Variante.
+  Einheit** gewürfelt: in **40 %** der Fälle `dead_front`
+  (`Balance.LIE_FACE_DOWN_CHANCE`). `airborne` hat nur eine Variante.
 - **Beide Leichen-Dateien oder keine.** Fehlt eine, bleibt der Platzhalter für
   **beide** Lagen aktiv (sonst mischte eine Einheit Handarbeit und Platzhalter);
   die Konsole nennt dann die fehlende Datei.
@@ -228,7 +244,7 @@ dann sollte die Art hell/fast weiß angelegt sein.
 
 **Zeile 1 zählt doppelt:** Das Schamanin-Portrait in der Seitenleiste (unter der
 Minikarte) zeigt dieselben Sheets — und zwar immer die **Front-Ansicht**, also
-Zeile 1. Im Todesfall zeigt es `dead_back.png` (Rückenlage, Gesicht sichtbar).
+Zeile 1. Im Todesfall zeigt es `dead_back.png`.
 Das Portrait ist 72 Layout-Einheiten hoch; größere Frames werden hineinskaliert
 (bei 64×96 also auf 75 %), das Sidebar-Layout bleibt davon unberührt. Die
 Stammesfarbe wird dort mit derselben Maskenregel angewendet wie im Spiel.

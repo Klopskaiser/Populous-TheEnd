@@ -47,6 +47,7 @@ JE_EINHEIT = {
     'firewarrior': ALLE + ['throw', 'kick', 'shove'],
     'preacher': ALLE + ['cast', 'punch', 'shove'],
     'shaman': ALLE + ['cast', 'punch', 'kick', 'shove'],
+    'technician': ALLE + ['punch', 'kick', 'attack', 'jump', 'carry', 'carry_walk'],
 }
 BEKANNT = set(sum(JE_EINHEIT.values(), []))
 GROESSE_TOLERANZ = 0.035            # Frame 1 gegen die Ruhepose

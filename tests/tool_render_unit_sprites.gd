@@ -14,7 +14,7 @@ extends SceneTree
 ## What it writes into assets/units/<kind>/ (rules: assets/README.md, section
 ## "Einheiten-Spritesheets"):
 ##   <anim>.png        colour sheet, rows = the eight views in PlaceholderSprites
-##                     .VIEWS order (or ONE row for the viewless lying poses),
+##                     .VIEWS order (or ONE row for the viewless poses, see "sicht"),
 ##                     columns = frames, cells FRAME_W x FRAME_H (64 x 96, the cap)
 ##   <anim>_mask.png   L8 mask: white where the tribe colour goes (the HAIR), black
 ##                     elsewhere. The game MULTIPLIES colour * mix(1, tint, mask),
@@ -32,6 +32,18 @@ extends SceneTree
 ## alpha made binary (the game discards below 0.5) and given a one-pixel dark
 ## outline so the figure stays readable at 20-130 screen pixels.
 ##
+## Viewless sheets (plan entry "sicht", one row each):
+##   "liegt"  a corpse or the flight: the figure LIES in the clip and is seen from
+##            the side and above ("hoehe", default LIE_ELEVATION; "drehung" = camera
+##            yaw around it). The camera is rolled 90 degrees, so the lying picture
+##            lands in the portrait cell turned counter-clockwise — the game rolls
+##            the cell clockwise (UnitRenderer.LIE_ROLL) and the picture lies again.
+##            "runde": true lets the camera circle the figure once over the sheet's
+##            frames, so the lying figure turns about the vertical axis (flight);
+##            "tief" = pixels the origin lies below the lying picture's centre line
+##            (default LIE_DROP_PX; the turning flight sits almost centred).
+##   "front" / "back"   upright, seen level from the front or the back (old style)
+##
 ## Options (key=value):
 ##   elevation=22   camera height above the horizon in degrees. The game looks
 ##                  down 55 degrees, the placeholders are flat side views; 22
@@ -47,6 +59,8 @@ extends SceneTree
 ##   scale=8        supersampling (power of two)
 ##   outline=1      0 = no outline
 ##   preview=<dir>  also writes contact sheets there (kontakt.png, kontakt_gross.png)
+##   nur=a,b,c      render only these sheets; the others stay as they are on disk
+##                  (the manifest still lists every sheet of the plan)
 
 const FRAME_W: int = 64
 const FRAME_H: int = 96
@@ -57,6 +71,13 @@ const VIEW_YAW: Array[float] = [0.0, 180.0, -90.0, 90.0, -45.0, 45.0, -135.0, 13
 const OUTLINE: Color = Color(0.09, 0.07, 0.11)
 ## Tribe colour used for the contact sheets only.
 const PREVIEW_TINTS: Array[Color] = [Color(0.25, 0.45, 0.95), Color(0.9, 0.25, 0.2)]
+## Corpses ("sicht": "liegt"): camera height above the horizon, and how far below
+## the picture's centre line the unit's ground point lies. The game hangs the
+## rolled cell's centre line 0.18 m above the ground point (UnitRenderer: half the
+## quad width 0.48 m - LIE_DROP_M 0.30 m), 12 px at 0.015 m per pixel; 9 leaves a
+## little more room below for the arm on the camera side.
+const LIE_ELEVATION: float = 32.0
+const LIE_DROP_PX: float = 9.0
 
 const HAIR_SHADER: String = """
 shader_type spatial;
@@ -100,7 +121,7 @@ var _glb: String = ""
 var _plan_path: String = ""
 var _kind: String = ""
 var _opt: Dictionary = {"elevation": 22.0, "px_per_m": 54.0, "margin": 7.0, "scale": 8.0,
-	"outline": 1.0, "preview": ""}
+	"outline": 1.0, "preview": "", "nur": ""}
 
 var _anim: AnimationPlayer = null
 var _viewports: Array[SubViewport] = []
@@ -123,7 +144,7 @@ func _initialize() -> void:
 	for i in range(3, args.size()):
 		var kv: PackedStringArray = args[i].split("=", true, 1)
 		if kv.size() == 2 and _opt.has(kv[0]):
-			_opt[kv[0]] = kv[1] if kv[0] == "preview" else float(kv[1])
+			_opt[kv[0]] = kv[1] if kv[0] in ["preview", "nur"] else float(kv[1])
 	_run()
 
 
@@ -142,14 +163,18 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	var manifest: Dictionary = {"frame_width": FRAME_W, "frame_height": FRAME_H, "anims": {}}
 	var sheets: Array[Dictionary] = []
+	var only: PackedStringArray = String(_opt["nur"]).split(",", false)
 	for entry in (plan as Dictionary)["sprites"]:
+		# The manifest covers the whole plan, also the sheets not rendered this time.
+		if (entry as Dictionary).has("fps"):
+			manifest["anims"][String(entry["name"])] = {"fps": float(entry["fps"])}
+		if not only.is_empty() and not (String(entry["name"]) in only):
+			continue
 		var sheet: Dictionary = await _render_sheet(entry)
 		if sheet.is_empty():
 			continue
 		(sheet.colour as Image).save_png(out_dir.path_join("%s.png" % sheet.name))
 		(sheet.mask as Image).save_png(out_dir.path_join("%s_mask.png" % sheet.name))
-		if (entry as Dictionary).has("fps"):
-			manifest["anims"][sheet.name] = {"fps": float(entry["fps"])}
 		sheets.append(sheet)
 	var file: FileAccess = FileAccess.open(out_dir.path_join("manifest.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(manifest, "  ") + "\n")
@@ -261,6 +286,24 @@ func _place_camera(i: int, yaw: float, elevation: float) -> void:
 	_cameras[i].look_at_from_position(centre + back * 12.0, centre, Vector3.UP)
 
 
+## Camera `i` for a corpse: the figure lies on the ground around the origin, the
+## camera stands `yaw` around it and `elevation` above the horizon — and is ROLLED
+## 90 degrees: its up axis is the unrolled camera's right axis. The lying picture
+## therefore lands in the portrait cell turned counter-clockwise (its right edge
+## is the cell's top), which is what the game's clockwise roll undoes. The ground
+## point appears `drop_px` right of the cell's centre column, i.e. that far below
+## the centre line of the lying picture.
+func _place_camera_lying(i: int, yaw: float, elevation: float, drop_px: float) -> void:
+	var e: float = deg_to_rad(elevation)
+	var y: float = deg_to_rad(yaw)
+	var back: Vector3 = Vector3(sin(y) * cos(e), sin(e), cos(y) * cos(e))
+	var up_cam: Vector3 = (Vector3.UP + back * Vector3.UP.dot(-back)).normalized()
+	var right_cam: Vector3 = up_cam.cross(back).normalized()
+	var centre: Vector3 = up_cam * (drop_px / float(_opt["px_per_m"]))
+	_cameras[i].size = float(FRAME_H) / float(_opt["px_per_m"])
+	_cameras[i].look_at_from_position(centre + back * 12.0, centre, right_cam)
+
+
 # --- Rendering -----------------------------------------------------------------------
 
 ## Renders one sheet of the plan. Returns {name, colour, mask, frames, rows}.
@@ -278,9 +321,13 @@ func _render_sheet(entry: Dictionary) -> Dictionary:
 			views.append(i)
 			_place_camera(i, VIEW_YAW[i], float(_opt["elevation"]))
 	else:
-		# Viewless pose: one row, seen level from the front or from the back.
+		# Viewless pose: one row.
 		views.append(0)
-		_place_camera(0, 180.0 if sight == "back" else 0.0, 0.0)
+		if sight == "liegt":
+			_place_camera_lying(0, float(entry.get("drehung", 0.0)),
+				float(entry.get("hoehe", LIE_ELEVATION)), float(entry.get("tief", LIE_DROP_PX)))
+		else:
+			_place_camera(0, 180.0 if sight == "back" else 0.0, 0.0)
 	var cols: int = times.size()
 	var rows: int = views.size()
 	var colour: PackedByteArray = PackedByteArray()
@@ -289,6 +336,10 @@ func _render_sheet(entry: Dictionary) -> Dictionary:
 	mask.resize(cols * FRAME_W * rows * FRAME_H)
 	var cut_cells: int = 0
 	for f in range(cols):
+		if sight == "liegt" and bool(entry.get("runde", false)):
+			# The camera circles once per sheet: the lying figure turns about the vertical axis.
+			_place_camera_lying(0, float(entry.get("drehung", 0.0)) + 360.0 * float(f) / float(cols),
+				float(entry.get("hoehe", LIE_ELEVATION)), float(entry.get("tief", LIE_DROP_PX)))
 		_anim.play(clip)
 		_anim.seek(float(times[f]), true)
 		_anim.pause()
@@ -302,7 +353,8 @@ func _render_sheet(entry: Dictionary) -> Dictionary:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		for r in range(rows):
-			var cell: Dictionary = _finish_cell(colour_cells[r], _shrunk(_viewports[views[r]]))
+			var cell: Dictionary = _finish_cell(colour_cells[r], _shrunk(_viewports[views[r]]),
+				sight == "liegt")
 			if cell.cut:
 				cut_cells += 1
 			_blit(colour, cell.colour, cols * FRAME_W, f * FRAME_W, r * FRAME_H, 4)
@@ -328,7 +380,8 @@ func _shrunk(vp: SubViewport) -> PackedByteArray:
 
 ## Turns the two shrunk pictures into the final cell: binary alpha, straight
 ## colour, the mask only where the figure is, and the outline around it.
-func _finish_cell(colour_pm: PackedByteArray, mask_pm: PackedByteArray) -> Dictionary:
+func _finish_cell(colour_pm: PackedByteArray, mask_pm: PackedByteArray,
+		all_edges: bool = false) -> Dictionary:
 	var n: int = FRAME_W * FRAME_H
 	var colour: PackedByteArray = PackedByteArray()
 	colour.resize(n * 4)
@@ -349,7 +402,8 @@ func _finish_cell(colour_pm: PackedByteArray, mask_pm: PackedByteArray) -> Dicti
 		mask[p] = mini(255, mask_pm[p * 4] * 255 / ma) if ma >= 128 else 0
 	var cut: bool = false
 	for x in range(FRAME_W):
-		if solid[x] == 1:
+		# The bottom row is where feet stand; only a lying figure must stay off it.
+		if solid[x] == 1 or (all_edges and solid[(FRAME_H - 1) * FRAME_W + x] == 1):
 			cut = true
 	for y in range(FRAME_H):
 		if solid[y * FRAME_W] == 1 or solid[y * FRAME_W + FRAME_W - 1] == 1:
