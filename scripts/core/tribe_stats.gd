@@ -49,10 +49,16 @@ static func rows(tribes: Array[Tribe], player_id: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for tribe in tribes:
 		var label: String = tribe_name(tribe.id)
+		# Who: "du" or the personality, and the shaman (phase 10n, not the classic one).
+		var who: Array[String] = []
 		if tribe.id == player_id:
-			label += " (du)"
+			who.append("du")
 		elif tribe.ai_personality_name != "":
-			label += " (%s)" % tribe.ai_personality_name
+			who.append(tribe.ai_personality_name)
+		if tribe.shaman_kind != ShamanKind.CLASSIC:
+			who.append(ShamanKind.display_name(tribe.shaman_kind))
+		if not who.is_empty():
+			label += " (%s)" % ", ".join(who)
 		out.append({
 			"id": tribe.id,
 			"name": label,

@@ -120,6 +120,10 @@ var ritual_feeds_golems: bool = true
 ## Personality of the AI driving this tribe (AIPersonality.display_name, set by
 ## Main in skirmish; empty for the player) — shown in the sidebar's tribe bars.
 var ai_personality_name: String = ""
+## Which shaman this tribe has (ShamanKind id, phase 10n): chosen in the skirmish
+## menu and resolved by Main before the shaman appears; CLASSIC (no boons) in every
+## other mode and in save games from before 10n.
+var shaman_kind: StringName = ShamanKind.CLASSIC
 ## Tribe this AI's attack waves and spell raids currently go for (-1: none / not an
 ## AI; 2026-12-05). Public so the OTHER AIs can avoid ganging up on one victim
 ## (AIState.target_tribe_score); the AI controller saves it with its own state.

@@ -24,7 +24,7 @@ func _make_tm() -> Dictionary:
 func test_spell_numbers() -> void:
 	var spell: TreeGrowthSpell = TreeGrowthSpell.new()
 	check(spell.id == &"tree_growth" and spell.display_name_de == "Baumwachstum", "named")
-	check_near(spell.charge_cost, 187.0, "15 % below the tornado (220)")
+	check_near(spell.charge_cost, 170.0, "170 (2026-12-11; was 187, 15 % below the tornado)")
 	check(spell.max_charges == 3, "three charges")
 	check(spell.cast_range >= 9.0, "no spell under 9 m range")
 	check_near(Balance.TREE_GROWTH_SPELL_RADIUS * 2.0, 8.0, "8 m across")

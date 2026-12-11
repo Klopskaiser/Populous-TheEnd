@@ -152,6 +152,8 @@ var _portrait_sprite: AnimatedSprite2D = null
 var _portrait_masks: SpriteFrames = null
 ## Uniform frame size of the portrait art (placeholder or user sheet).
 var _portrait_cell: Vector2i = Vector2i.ZERO
+## Sprite kind the portrait currently shows (phase 10n, Shaman.look_for).
+var _portrait_kind: StringName = &""
 var _portrait_hp: ProgressBar = null
 var _portrait_status: Label = null
 
@@ -483,10 +485,7 @@ func _build_shaman_portrait(root: Control) -> void:
 	# put into assets/units/shaman/ shows up in here too. Going straight to
 	# PlaceholderSprites (as this did until 2026-09-04) made the portrait the one
 	# code path that never looked at assets/ — delivered art stayed invisible.
-	var portrait: Dictionary = UnitSpriteLibrary.make_portrait_frames(&"shaman")
-	_portrait_sprite.sprite_frames = portrait.frames
-	_portrait_masks = portrait.masks
-	_portrait_cell = portrait.cell
+	_apply_portrait_look(&"shaman")
 	_portrait_sprite.material = _make_portrait_material()
 	_portrait_sprite.animation = &"idle_front"
 	_portrait_sprite.play()
@@ -1785,6 +1784,9 @@ func _refresh_tribe_bars() -> void:
 			var who: String = "Du" if i == _player_id else (
 				"KI – %s" % _tribes[i].ai_personality_name
 				if _tribes[i].ai_personality_name != "" else "KI")
+			# Her shaman (phase 10n), not for the boonless classic one.
+			if _tribes[i].shaman_kind != ShamanKind.CLASSIC:
+				who += ", %s" % ShamanKind.display_name(_tribes[i].shaman_kind)
 			_tribe_bars[i].tooltip_text = "%s: %d Anhänger" % [who, pops[i]]
 
 
@@ -1877,10 +1879,30 @@ func _on_portrait_pressed() -> void:
 
 ## Mirrors the shaman into the portrait: her current animation (front view),
 ## tribe colour, health bar; corpse pose + respawn countdown while dead.
+## Loads the portrait frames of one sprite kind (phase 10n: the player's shaman
+## has her own look; the classic one until the match has chosen).
+func _apply_portrait_look(kind: StringName) -> void:
+	var portrait: Dictionary = UnitSpriteLibrary.make_portrait_frames(kind)
+	_portrait_sprite.sprite_frames = portrait.frames
+	_portrait_masks = portrait.masks
+	_portrait_cell = portrait.cell
+	_portrait_kind = kind
+
+
 func _refresh_portrait() -> void:
 	if _portrait_sprite == null:
 		return
 	var player: Tribe = _player_tribe()
+	# The shaman is chosen after the sidebar is built: switch the look once known.
+	if player != null and Shaman.look_for(player.shaman_kind) != _portrait_kind:
+		var anim: StringName = _portrait_sprite.animation
+		_apply_portrait_look(Shaman.look_for(player.shaman_kind))
+		if _portrait_sprite.sprite_frames.has_animation(anim):
+			_portrait_sprite.animation = anim
+		else:
+			_portrait_sprite.animation = &"idle_front"
+		_portrait_sprite.play()
+		_update_portrait_mask()
 	if player != null:
 		# Goes through the shader, not modulate: a user sheet may carry a mask
 		# that decides WHICH pixels take the tribe colour (as in the game world).

@@ -3722,10 +3722,13 @@ func has_lifetime() -> bool:
 func _credit_kill(_victim_hp: int = -1) -> void:
 	kills += 1
 	life_left += Balance.GOLEM_LIFE_PER_KILL
+	var stage_ups: int = 0   # Stufenheilung (2026-12-11): levels 1-7 and growth steps, not overdrive
 	while level < level_for_kills(kills):
 		_level_up()
+		stage_ups += 1
 	var steps: int = growth_steps_for_kills(kills)
 	if steps != growth_steps:
+		stage_ups += maxi(steps - growth_steps, 0)
 		growth_steps = steps
 		_apply_speed()
 		_queue_stretch()
@@ -3742,7 +3745,7 @@ func _credit_kill(_victim_hp: int = -1) -> void:
 		max_health = max_health_cap()
 	else:
 		max_health = mini(max_health + Balance.GOLEM_MAX_HP_PER_KILL, max_health_cap())
-	health = mini(health + Balance.GOLEM_HP_PER_KILL, max_health)
+	health = mini(health + Balance.GOLEM_HP_PER_KILL + Balance.GOLEM_STAGE_HEAL * stage_ups, max_health)
 
 
 ## She has reached 1 km in the overdrive: Main's WorldBreak lets the world break (Events bus;

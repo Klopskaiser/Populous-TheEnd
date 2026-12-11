@@ -1394,7 +1394,11 @@ func register(unit: Unit) -> void:
 	unit.corpse_expired.connect(_on_corpse_expired)
 	unit.converted.connect(_on_unit_converted)
 	if unit_renderer != null and unit.renders_as_sprite():
-		unit_renderer.register_unit(unit)   # siege engines draw their own model
+		# The owner rides along: spawn_unit registers before Tribe.add_unit, and the
+		# shaman's look comes from her tribe (phase 10n).
+		var owner: Tribe = tribes[unit.tribe_id] \
+			if unit.tribe_id >= 0 and unit.tribe_id < tribes.size() else null
+		unit_renderer.register_unit(unit, owner)   # siege engines draw their own model
 
 
 ## Swap-remove (same pattern as UnitRenderer.unregister_unit): the last slot's

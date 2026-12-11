@@ -382,6 +382,10 @@ def wie(e):
 
 
 def arme_stand(e):
+    if e == 'lamia':            # Arme etwas ab: die Hueften sind breit
+        return pose(arm(1, ab=14, beuge=16), arm(-1, ab=14, beuge=16))
+    if e == 'werwoelfin':       # Arme etwas ab: die Hueften sind breit, die Krallen sollen frei haengen
+        return pose(arm(1, ab=17, beuge=18), arm(-1, ab=17, beuge=18))
     if e == 'feuerkrieger':     # Arme etwas ab, damit die Flammen nicht am Schenkel liegen
         return pose(arm(1, ab=15, beuge=14), arm(-1, ab=15, beuge=14))
     if e == 'priester':         # das Buch in der Linken an der Huefte
@@ -394,6 +398,12 @@ def arme_stand(e):
 
 
 def stand(e):
+    if e == 'lamia':            # keine Beine: der Schwanz liegt in der Ruhe so, wie er gebaut ist
+        return pose(arme_stand(e), rumpf())
+    if e == 'werwoelfin':       # die Rute haengt nicht gerade nach hinten, sondern schwingt zu ihrer Linken
+        return pose(arme_stand(e), rumpf(), fuesse(), {'tail1': [(Z, -24)], 'tail2': [(Z, -12)]})
+    if e == 'harpie':           # Arme und geschlossene Fluegel: harpie_clips.py
+        return harpie_clips.stand()
     return pose(arme_stand(e), rumpf(), fuesse())
 
 
@@ -847,3 +857,10 @@ CLIPS = {
 }
 # fps, die nicht am Sheet haengen: beide Leichen teilen sich "dead"
 MANIFEST_MEHR = {'dead': 1, 'stand': 1, 'sit': 1}
+
+import wolf_clips  # noqa: E402  (Werwoelfin: eigene Clips, brauchen die Bausteine oben)
+CLIPS['werwoelfin'] = wolf_clips.CLIPS
+import harpie_clips  # noqa: E402  (Harpie: bisher nur die Ruhepose)
+CLIPS['harpie'] = harpie_clips.CLIPS
+import lamia_clips  # noqa: E402  (Lamia: der Schwanz macht die Beinarbeit)
+CLIPS['lamia'] = lamia_clips.CLIPS

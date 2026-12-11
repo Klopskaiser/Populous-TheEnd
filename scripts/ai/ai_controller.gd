@@ -1930,8 +1930,8 @@ func _shaman_reaches(spell_id: StringName, at: Vector3) -> bool:
 
 
 ## Casts `spell_id` at `at` only if it is worth it (user spec 2026-12-05): the enemy
-## value within `radius` (_spell_value_at) must reach AIState.spell_worth_needed.
-## Counts refusals in `dbg_spell_skips`.
+## value within `radius` (_spell_value_at) must EXCEED AIState.spell_worth_needed
+## (strictly, since 2026-12-11, so a value exactly on the line is no cast). Counts refusals in `dbg_spell_skips`.
 func _cast_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
 	if not _spell_worth(spell_id, at, radius):
 		return false
@@ -1952,7 +1952,7 @@ func _spell_worth(spell_id: StringName, at: Vector3, radius: float) -> bool:
 		return false
 	var need: float = AIState.spell_worth_needed(spell.charge_cost, _all_spells_full(),
 		_near_home(at))
-	if _spell_value_at(at, radius) >= need:
+	if _spell_value_at(at, radius) > need:   # strictly above (2026-12-11): Absinken (320) daheim = 4,0 = eine Huette
 		return true
 	dbg_spell_skips[spell_id] = int(dbg_spell_skips.get(spell_id, 0)) + 1
 	return false

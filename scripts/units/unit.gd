@@ -1014,6 +1014,14 @@ func pick_size_m() -> Vector2:
 	return Vector2.ZERO
 
 
+## Which sprite set the UnitRenderer draws this unit with (read once on
+## registration). Normally the unit kind; the shaman of a skirmish tribe has her
+## own look (phase 10n, Shaman.sprite_kind). `owner` is the unit's tribe where the
+## caller knows it before Tribe.add_unit has set `tribe`. Pure presentation.
+func sprite_kind(_owner: Tribe = null) -> StringName:
+	return unit_kind()
+
+
 ## Drawing size of the billboard sprite relative to the standard 0.96 x 1.44 m
 ## (UnitRenderer). Scales the sprite, its blob shadow, the sprite pick rect and
 ## the icons over the head; pure presentation, no effect on reach or collision.
@@ -3396,10 +3404,14 @@ func is_fire_panic_immune() -> bool:
 ##  * a timed buff has to count down — held, it would never expire;
 ##  * a sermon warm-up has to count up and lapse;
 ##  * REGENERATION even as a pure aura: healing "through a fight" is worthless
-##    if the fight is precisely when the melee hold takes _tick_regen away.
+##    if the fight is precisely when the melee hold takes _tick_regen away;
+##  * a running HYPNOSIS (2026-12-11): _tick_hypnosis counts down in the object
+##    tick only. Before, only the idle hold refused it, so a hypnotized unit that
+##    walked or fought sat in the kernel 96-99 % of its ticks and stayed under
+##    control for 12 to 60 minutes instead of 30 s (tests/diag_hypnosis_duration.gd).
 func _has_pending_buff_work() -> bool:
 	return _buff_timed != 0 or _sermon_preacher != null \
-		or buff_mask & BUFF_REGEN != 0
+		or buff_mask & BUFF_REGEN != 0 or _hypnosis_time > 0.0
 
 
 ## Counts timed buffs down and lets the sermon warm-up lapse. Early-out like

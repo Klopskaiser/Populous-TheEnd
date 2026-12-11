@@ -1408,13 +1408,17 @@ func test_lava_surge_mesh_follows_the_terrain_grid() -> void:
 func test_fireball_bolt_pushes_beyond_damage_radius() -> void:
 	var w: Dictionary = _make_world()
 	var target: Vector3 = Vector3(40, 5, 40)
-	var rim: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE_T, 1, Vector3(43, 5, 40))
+	# Midway between the splash and the push radius (3,25 m since 2026-12-11; was a fixed 3,0 m
+	# while the splash ended at 2,5 m).
+	var rim_d: float = (Balance.FIREBALL_SPLASH_RADIUS + Balance.FIREBALL_PUSH_RADIUS) * 0.5
+	var rim: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE_T, 1, Vector3(40 + rim_d, 5, 40))
 	check(Balance.FIREBALL_PUSH_RADIUS > Balance.FIREBALL_SPLASH_RADIUS,
 		"the push radius is the wider one")
 	var bolt: FireballBolt = FireballBolt.new()
 	bolt.setup(0, Vector3(30, 5, 40), target, null, w.unit_manager, w.td)
 	bolt._explode()
-	check(rim.health == rim.max_health, "3.0 m out: unhurt (splash ends at 2.5 m)")
+	check(rim.health == rim.max_health, "%.2f m out: unhurt (splash ends at %.1f m)"
+		% [rim_d, Balance.FIREBALL_SPLASH_RADIUS])
 	check(rim.state == Unit.State.THROWN, "...but shoved and lifted off the ground")
 	bolt.free()
 	_free_world(w)
@@ -2058,11 +2062,14 @@ func test_fireball_bolt_drops_a_dead_target() -> void:
 	_free_world_with_buildings(w)
 
 
-## 20/10 Schaden, dafuer 4 m bzw. 2 m Wirbel mit Sturzschaden nach der
+## 20/15 Schaden (Splash 10 -> 15 seit 2026-12-11), dafuer 4 m bzw. 2 m Wirbel mit Sturzschaden nach der
 ## spielweiten Regel je Meter — der Wirbel hat KEIN eigenes Schadensmodell.
 func test_fireball_whirls_instead_of_only_shoving() -> void:
 	check(Balance.FIREBALL_DIRECT_DAMAGE == 20, "direct damage is 20")
-	check(Balance.FIREBALL_SPLASH_DAMAGE == 10, "splash damage is 10")
+	check(Balance.FIREBALL_SPLASH_DAMAGE == 15, "splash damage is 15 (2026-12-11, was 10)")
+	check_near(Balance.FIREBALL_DIRECT_RADIUS, 1.0, "direct hit up to 1 m (2026-12-11, was 0.8)")
+	check_near(Balance.FIREBALL_SPLASH_RADIUS, 3.0, "splash up to 3 m (2026-12-11, was 2.5)")
+	check_near(Balance.FIREBALL_PUSH_RADIUS, 3.5, "rim up to 3.5 m (2026-12-11, was 3.2)")
 	check_near(Balance.FIREBALL_WHIRL_DIRECT, 4.0, "a direct hit whirls 4 m up")
 	check_near(Balance.FIREBALL_WHIRL_SPLASH, 2.0, "a splash victim 2 m")
 	check(FireballBolt.fall_damage_for_height(4.0)
@@ -2093,6 +2100,33 @@ func test_fireball_direct_hit_throws_the_victim_into_the_air() -> void:
 
 ## Der Feuerregen wirbelt NICHT — 67 Baelle wuerden das Gebiet sonst dauerhaft
 ## durch die Luft wirbeln, und am Scheibenrand waere er ein Massentoeter.
+## Seit 2026-12-11 hat der Feuerball groessere Radien (1,0 / 3,0 / 3,5 m); die Baelle des
+## Feuerregens laufen durch dieselbe Klasse und behalten ihre eigenen (FIRESTORM_*_RADIUS).
+func test_firestorm_bolts_keep_their_own_radii() -> void:
+	var fb: FireballBolt = FireballBolt.new()
+	check_near(fb.splash_radius, Balance.FIREBALL_SPLASH_RADIUS, "a plain bolt carries the fireball's radii")
+	fb.free()
+	var w: Dictionary = _make_world()
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(30, 0, 30))
+	var spell: FirestormSpell = FirestormSpell.new()
+	check(spell.execute(w.tribe0, Vector3(40, 5, 30), w.ctx), "firestorm cast succeeds")
+	var bolt: FireballBolt = null
+	for i in range(40):
+		w.unit_manager.tick(0.1)
+		for p in w.unit_manager.projectiles:
+			if p is FireballBolt:
+				bolt = p
+		if bolt != null:
+			break
+	check(bolt != null, "the rain launched a bolt")
+	if bolt != null:
+		check(is_equal_approx(bolt.direct_radius, Balance.FIRESTORM_DIRECT_RADIUS)
+			and is_equal_approx(bolt.splash_radius, Balance.FIRESTORM_SPLASH_RADIUS)
+			and is_equal_approx(bolt.push_radius, Balance.FIRESTORM_PUSH_RADIUS),
+			"a firestorm bolt uses the firestorm radii, not the fireball's")
+	_free_world(w)
+
+
 func test_firestorm_bolts_do_not_whirl_but_ignite() -> void:
 	var w: Dictionary = _make_world_with_buildings()
 	var at: Vector3 = Vector3(40, 5, 40)
@@ -2347,4 +2381,63 @@ func test_cast_walk_goal_in_a_footprint_stays_in_range() -> void:
 			<= spell.cast_range * Shaman.APPROACH_RANGE_FRACTION + 0.01,
 		"the walk goal lies within the range")
 	check(w.nav.is_cell_walkable(w.nav.world_to_cell(goal)), "on walkable ground")
+	_free_world(w)
+
+
+# --- Insektenschwarm: Tempo und Zielverhalten (Nutzervorgabe 2026-12-11) ---------------
+# Am Dateiende: die Wolke wuerfelt, und weiter oben verschoebe sie den Zufallsstrom.
+
+func test_swarm_flies_at_the_new_speed() -> void:
+	var w: Dictionary = _make_world()
+	var cloud: SwarmCloud = SwarmCloud.new()
+	cloud.setup(0, Vector3(40, 0, 30), w.unit_manager, w.td)
+	cloud.tick(TICK)
+	check_near(Balance.SWARM_SPEED, 3.0, "3 m/s (2026-12-11, was 1.5)")
+	check_near(cloud._drift.length(), Balance.SWARM_SPEED, "the cloud drifts at SWARM_SPEED", 0.001)
+	check(cloud.crowd_target == Vector3.INF, "nobody around: no crowd to head for")
+	cloud.free()
+	_free_world(w)
+
+
+func test_swarm_picks_the_biggest_crowd_of_any_tribe() -> void:
+	var w: Dictionary = _make_world()
+	var at: Vector3 = Vector3(40, 0, 30)
+	# Three enemies 7 m west, six of the caster's own people 7 m east, a lone one north.
+	for i in range(3):
+		w.unit_manager.spawn_unit(BRAVE_SCENE_T, 1, Vector3(33 + 0.6 * i, 0, 30))
+	for i in range(6):
+		w.unit_manager.spawn_unit(BRAVE_SCENE_T, 0, Vector3(47 + 0.5 * (i % 3), 0, 30 + 0.6 * (i / 3)))
+	w.unit_manager.spawn_unit(BRAVE_SCENE_T, 1, Vector3(40, 0, 37))
+	w.unit_manager.tick(TICK)   # builds the spatial grid
+	var c: Vector3 = SwarmCloud.find_crowd(w.unit_manager, at)
+	check(c != Vector3.INF and c.x > 46.0 and absf(c.z - 30.3) < 1.0,
+		"the six own people win over three enemies (%s)" % str(c))
+	check(SwarmCloud.find_crowd(w.unit_manager, Vector3(40, 0, 45)) == Vector3.INF,
+		"one person alone is no crowd")
+	_free_world(w)
+
+
+func test_swarm_heads_for_a_crowd_and_stays_over_it() -> void:
+	var w: Dictionary = _make_world()
+	var crowd: Array[Unit] = []
+	for i in range(8):
+		crowd.append(w.unit_manager.spawn_unit(BRAVE_SCENE_T, 1,
+			Vector3(50 + 0.6 * (i % 4), 0, 30 + 0.6 * (i / 4))))
+	var spell: SwarmSpell = SwarmSpell.new()
+	check(spell.execute(w.tribe0, Vector3(41, 0, 30), w.ctx), "swarm spawned 10 m from the crowd")
+	var cloud: SwarmCloud = w.unit_manager.projectiles[0]
+	var centre: Vector3 = Vector3(50.9, 0, 30.3)
+	var t: float = 0.0
+	var reached: float = -1.0
+	while t < 8.0 and not cloud.done:
+		w.unit_manager.tick(TICK)
+		t += TICK
+		if reached < 0.0 and Vector2(cloud.position.x - centre.x, cloud.position.z - centre.z).length() < 2.5:
+			reached = t
+	check(reached > 0.0 and reached < 6.0, "it reaches the crowd within 6 s (%.1f s)" % reached)
+	var panicked: int = 0
+	for u in crowd:
+		if u.state == Unit.State.PANIC or u.health < u.max_health:
+			panicked += 1
+	check(panicked >= 4, "and gets into it (%d of 8 panicked or stung)" % panicked)
 	_free_world(w)

@@ -23,6 +23,12 @@ var _personality_options: Array[OptionButton] = []
 const PERSONALITY_CHOICES: Array[StringName] = [
 	MatchConfig.PERSONALITY_RANDOM, &"aggressive", &"economic", &"defensive"]
 const PERSONALITY_LABELS: Array[String] = ["Zufällig", "Aggressiv", "Ökonom", "Verteidiger"]
+## Shaman choice per tribe (phase 10n): index 0 = the player, 1.. = the AI slots.
+## The AI ones sit in the personality rows and hide with them.
+var _shaman_options: Array[OptionButton] = []
+## Same width for both columns of an AI row (Wesen | Schamanin), so they line up
+## under their heads.
+const MENU_COLUMN_WIDTH: float = 150.0
 var _map_option: OptionButton = null
 var _map_desc: Label = null
 ## Selectable map ids, index-aligned with the OptionButton items.
@@ -271,16 +277,40 @@ func _build_skirmish_page() -> Control:
 	_ai_count_option.item_selected.connect(func(_i: int) -> void: _update_personality_rows())
 	vb.add_child(_ai_count_option)
 
-	# Personality per AI (2026-11-22): aggressive attacks early, the economist builds
-	# many huts first, the defender towers and vehicles.
+	# The player's shaman (phase 10n).
+	var own_label: Label = Label.new()
+	own_label.text = "Deine Schamanin"
+	own_label.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
+	vb.add_child(own_label)
+	var own_shaman: OptionButton = _make_shaman_option()
+	vb.add_child(own_shaman)
+	_shaman_options.append(own_shaman)
+
+	# Wesen (personality, 2026-11-22) and shaman (10n) per AI: aggressive attacks
+	# early, the economist builds many huts first, the defender towers and vehicles.
 	var pers_label: Label = Label.new()
-	pers_label.text = "KI-Persönlichkeit"
+	pers_label.text = "KIs"
 	pers_label.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
-	pers_label.tooltip_text = "Aggressiv: greift früh mit kleinen Wellen an.\n" \
+	pers_label.tooltip_text = "Wesen:\n" \
+		+ "Aggressiv: greift früh mit kleinen Wellen an.\n" \
 		+ "Ökonom: baut früh viele Hütten, greift später und stärker an.\n" \
-		+ "Verteidiger: mehr Türme, früh Fahrzeuge, breitet sich langsamer aus."
+		+ "Verteidiger: mehr Türme, früh Fahrzeuge, breitet sich langsamer aus.\n\n" \
+		+ "Die KI plant nach ihrer Schamanin um."
 	pers_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	vb.add_child(pers_label)
+	# Column heads over the two selectors of every AI row.
+	var head: HBoxContainer = HBoxContainer.new()
+	var head_gap: Control = Control.new()
+	head_gap.custom_minimum_size = Vector2(48, 0)
+	head.add_child(head_gap)
+	for text in ["Wesen", "Schamanin"]:
+		var col: Label = Label.new()
+		col.text = text
+		col.custom_minimum_size = Vector2(MENU_COLUMN_WIDTH, 0)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_color_override("font_color", UiTheme.GOLD)
+		head.add_child(col)
+	vb.add_child(head)
 	for slot in range(MatchConfig.MAX_AI):
 		var row: HBoxContainer = HBoxContainer.new()
 		var name_label: Label = Label.new()
@@ -291,13 +321,19 @@ func _build_skirmish_page() -> Control:
 		var option: OptionButton = OptionButton.new()
 		UiTheme.style_button(option)
 		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option.custom_minimum_size = Vector2(MENU_COLUMN_WIDTH, 0)
+		option.tooltip_text = "Wesen"
 		for label in PERSONALITY_LABELS:
 			option.add_item(label)
 		option.select(0)
 		row.add_child(option)
+		var shaman_option: OptionButton = _make_shaman_option()
+		shaman_option.custom_minimum_size = Vector2(MENU_COLUMN_WIDTH, 0)
+		row.add_child(shaman_option)
 		vb.add_child(row)
 		_personality_rows.append(row)
 		_personality_options.append(option)
+		_shaman_options.append(shaman_option)
 	_update_personality_rows()
 
 	var map_label: Label = Label.new()
@@ -510,6 +546,29 @@ func _on_map_selected(index: int) -> void:
 		_map_desc.text = _map_description(_map_ids[index])
 
 
+## One shaman selector (phase 10n): "Zufällig" first, then ShamanKind.SELECTABLE;
+## every entry explains her boons on hover.
+func _make_shaman_option() -> OptionButton:
+	var option: OptionButton = OptionButton.new()
+	UiTheme.style_button(option)
+	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	option.tooltip_text = "Schamanin"
+	var ids: Array[StringName] = [ShamanKind.RANDOM]
+	ids.append_array(ShamanKind.SELECTABLE)
+	for i in range(ids.size()):
+		option.add_item(ShamanKind.display_name(ids[i]))
+		option.set_item_tooltip(i, ShamanKind.description(ids[i]))
+	option.select(0)
+	return option
+
+
+## The shaman id behind entry `index` of a _make_shaman_option selector.
+static func shaman_choice_for_index(index: int) -> StringName:
+	if index <= 0 or index > ShamanKind.SELECTABLE.size():
+		return ShamanKind.RANDOM
+	return ShamanKind.SELECTABLE[index - 1]
+
+
 ## Shows one personality row per selected AI.
 func _update_personality_rows() -> void:
 	var count: int = _ai_count_option.get_selected_id() if _ai_count_option != null else 1
@@ -524,7 +583,12 @@ func _start_skirmish() -> void:
 	for slot in range(ai_count):
 		var index: int = _personality_options[slot].selected if slot < _personality_options.size() else 0
 		personalities.append(PERSONALITY_CHOICES[clampi(index, 0, PERSONALITY_CHOICES.size() - 1)])
-	_launch(MatchConfig.skirmish(ai_count, map_id, personalities))
+	# Shamans in tribe order: the player, then the AIs that take part.
+	var shamans: Array[StringName] = []
+	for id in range(1 + ai_count):
+		shamans.append(shaman_choice_for_index(_shaman_options[id].selected)
+			if id < _shaman_options.size() else ShamanKind.RANDOM)
+	_launch(MatchConfig.skirmish(ai_count, map_id, personalities, shamans))
 
 
 func _start_mission() -> void:

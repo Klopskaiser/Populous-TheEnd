@@ -150,6 +150,9 @@ class FirestormShower extends Node3D:
 		# Feuerregen weiter dieselben Konstanten geteilt.
 		bolt.direct_damage = Balance.FIRESTORM_DIRECT_DAMAGE
 		bolt.splash_damage = Balance.FIRESTORM_SPLASH_DAMAGE
+		bolt.direct_radius = Balance.FIRESTORM_DIRECT_RADIUS
+		bolt.splash_radius = Balance.FIRESTORM_SPLASH_RADIUS
+		bolt.push_radius = Balance.FIRESTORM_PUSH_RADIUS
 		bolt.whirl_direct = 0.0
 		bolt.whirl_splash = 0.0
 		bolt.ignites = true

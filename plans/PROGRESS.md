@@ -14679,3 +14679,86 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   noch keinen Schalter in den Optionen. Die Holzbilanz am Strand ändert sich (Palmen statt Tannen,
   3 statt 4 Holz, dafür schnelleres Wachstum und zusätzliche Palmengruppen); keine KI-Partie dazu
   gemessen.
+
+## 2026-12-11: Drei Schamaninnen zur Wahl, Schritt 1 und 2 (Nutzervorgabe, Phase 10n)
+- Plan: `plans/10n_shaman_kinds.md`. Umgesetzt ist nur die Wahl, die Boni und die KI folgen.
+- `ShamanKind` (neu, `scripts/core/shaman_kind.gd`): Werwölfin, Harpie, Fuchsmagierin, dazu
+  `CLASSIC` (ohne Boni, alle anderen Modi und alte Spielstände) und `RANDOM` (nur Menü);
+  `resolve_ids` wie bei den Persönlichkeiten. `Tribe.shaman_kind`, `MatchConfig.shaman_choices`
+  (Index = Stamm, Spieler zuerst), beides im Spielstand.
+- `Main._skirmish_shamans` löst die Wahl vor dem Aufbau der Basis auf (die Schamanin erscheint
+  schon als die gewählte); headless `-- shamans=werewolf,harpy,fox_mage,random`.
+- Menü: „Deine Schamanin“, je KI „Wesen“ und Schamanin nebeneinander, Tooltips mit den Boni.
+  Seitenleiste (Tooltip der Stammesbalken) und Endbildschirm nennen die Schamanin.
+- Prüfung: Ladecheck sauber; Suite 10921 grün (neu `tests/test_shaman_kinds.gd`, 23 Prüfungen);
+  `-- skirmish=3 shamans=werewolf,harpy,fox_mage,random save-roundtrip=40 roundtrip-run=20`
+  identisch (0 Abweichungen), der zufällige Slot zog die übrige Werwölfin.
+- Menü im Bild geprüft mit der neuen Optik-Diagnose `tests/diag_menu_shaman_look.gd` (ohne
+  `--headless`, Zielpfad nach `--`): Kopfzeile „Wesen | Schamanin“ über den KI-Zeilen, beide
+  Spalten gleich breit (`MENU_COLUMN_WIDTH` 150).
+- Offen: Sprites der drei, Boni (Schritte 3–5), KI (Schritt 6).
+
+## 2026-12-11 abends: Werwölfin im Spiel sichtbar (Nutzerauftrag, Phase 10n Schritt 7, nur Aussehen)
+- Die 13 Sheets aus `tools/einheiten/sheets/shaman_werewolf` liegen in `assets/units/shaman_werewolf`.
+- `Unit.sprite_kind(owner)` (Standard `unit_kind()`), `Shaman.sprite_kind` / `Shaman.look_for`: die
+  Schamanin eines Stammes mit gewählter Schamanin zeichnet als `shaman_<art>`. `UnitRenderer.KINDS` um
+  die drei Aussehen erweitert (nach `shaman`). `UnitSpriteLibrary.base_kind`: ein Aussehen hat die
+  Animationen seiner Basis; was ihm fehlt, zeigt im Atlas auf die Frames der klassischen Schamanin
+  (keine Kopie) und wird fürs Porträt aus `shaman/` geschnitten.
+- `spawn_unit` registriert im Renderer vor `Tribe.add_unit`: `UnitManager.register` gibt den Stamm mit.
+  Erster Versuch über `GameState.tribes` in `shaman.gd` brach die Diagnose-Skripte (`-s` kennt beim
+  Kompilieren keine Autoloads) — Unit-Skripte bleiben ohne `GameState`.
+- Laden: `GameSnapshot.apply` setzt `shaman_kind` der Stämme vor den Einheiten. Porträt der
+  Seitenleiste wechselt in `_refresh_portrait`, sobald der Spielerstamm seine Schamanin hat.
+- Prüfung: Ladecheck sauber; Suite 10963 grün (`test_shaman_kinds.gd` 48); Bilder aus dem
+  Spiel-Renderer mit `tests/diag_shaman_looks.gd` (Reihe, Posen, Menge; Armreifen in Stammesfarbe).
+  Spielstand-Rundlauf `shamans=werewolf,werewolf,harpy,fox_mage`: **6 Abweichungen**, jedes Mal
+  bei Braves von Stamm 1 auf einer Baustelle (Position nach dem Laden um bis 0,1 m auf die Zellmitte
+  gerückt). Nicht von diesem Einbau: wahrscheinlich die zur selben Zeit laufende, noch nicht
+  committete Arbeit am offenen Bauplatz (`brave.gd` `_on_job_plot`, `nav_grid.gd`,
+  `building.gd`); dort klären.
+- Offen: Abnahme der Animationen im laufenden Spiel; Harpie und Fuchsmagierin haben noch keine Sheets.
+
+## 2026-12-11 abends: Ritualkammer kostet Mana nach Zeit (Nutzervorgabe)
+- `RitualChamber.training_mana_rate()` rechnet nach Zeit wie jedes Ausbildungsgebäude:
+  `TRAINING_MANA_PER_BUILDING` (0,6/s) × neuer Faktor `Balance.RITUAL_CHAMBER_MANA_MULT` 2 = 1,2/s.
+  Ein Opfer kostet in 1 s wie bisher 1,2 Mana; eine schnellere Kammer macht es billiger (Füchsin mit
+  0,5 s: 0,6). Vorher war die Rate durch die Ausbildungszeit geteilt, ein Opfer kostete immer 1,2.
+  Zwischenstand am selben Abend ohne Faktor (0,6 je Opfer) auf Wunsch des Nutzers ersetzt.
+- `tests/test_ritual_chamber.gd` (`test_numbers`) angepasst; Suite 10965 grün. `docs/game_spec.md` §5
+  Ritualkammer nachgezogen; `docs/game_mechanics.md` nennt die Kammer nicht.
+
+## 2026-12-11 abends: Schamaninnen-Boni vereinfacht (Phase 10n, nur Plan und Texte)
+- Nutzervorgabe: Werwölfin unverändert; Harpie doppeltes Arbeitstempo in Werkstatt und Werft,
+  Techniker 3,5 s, ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz; Fuchsmagierin Ritualkammer
+  0,5 s, +1,5 Mana/s solange sie lebt, kein Kill-Bonus für den Gegner, Wiederbelebung 10 statt 20 s.
+  Entfallen: Besatzung +30 %, Luftschiff halbes Holz, Ritualkammer ohne Mana.
+- `plans/10n_shaman_kinds.md` (Tabelle, F4/F7/F10, Schritte 3–6, Tests, Risiken),
+  `ShamanKind.description()` (Menü-Tooltips) und `docs/game_spec.md` §4 nachgezogen. Boni selbst noch
+  nicht gebaut. Ladecheck sauber, Suite 10965 grün.
+
+## 2026-12-11 spätabends: Lamia als vierte Schamanin geplant (Phase 10n, nur Plan)
+- Nutzervorgabe: Lamia mit religiösem Schwerpunkt, Tempel und Feuertempel halbe Ausbildungszeit;
+  Werwölfin halbiert zusätzlich die Arbeitszeit der Försterei. Offen: Heilung +2 HP/s für den Stamm
+  der Lamia (F11) und ihr eigener Bonus (F12, Vorschlag Bekehrschutz ×1,5).
+- `plans/10n_shaman_kinds.md` (Tabelle mit vier Spalten, F11/F12, Schritt 5b, KI, Tests, Risiken) und
+  `docs/game_spec.md` §4 ergänzt. Kein Code geändert.
+- Festgelegt am selben Abend (Nutzervorgabe): Heilung der Lamia +3 HP/s außerhalb des Kampfes (F11),
+  dazu Bekehrschutz ×1,5 (F12). Plan und Spec §4 nachgezogen.
+
+## 2026-12-11 spätabends: Vier Schamaninnen im Menü, Harpie sichtbar (Phase 10n)
+- `ShamanKind.LAMIA` (`&"lamia"`) in `SELECTABLE`, Name „Lamia“, Tooltip mit ihren geplanten Boni;
+  Zufall sagt „eine der vier“. Sprite-Slot `shaman_lamia` in `UnitRenderer.KINDS` (zeigt die
+  klassische). Menü, `resolve_ids` und Direktstart (`shamans=lamia,…`) brauchten keine Änderung.
+- Harpie-Sheets (13, wie die Werwölfin ohne `attack`/`jump`) aus `tools\einheiten\sheets\shaman_harpy`
+  nach `assets\units\shaman_harpy`. `tests/diag_shaman_looks.gd` nimmt die Schamanin jetzt als zweites
+  Argument (`-- <ordner> harpy`); Standbilder angesehen: Haare in Stammesfarbe, alle Posen da.
+- `tests/test_shaman_kinds.gd` 62 Checks (vier zur Wahl, drei zufällige KIs verschieden, Harpie aus
+  eigenen Sheets, Lamia klassisch). Ladecheck sauber, Suite 11004 grün; Rundlauf
+  `shamans=lamia,harpy,werewolf,fox_mage save-roundtrip=40 roundtrip-run=20` IDENTISCH (die frühere
+  Abweichung an Baustellen trat diesmal nicht auf).
+- Danach am selben Abend: Lamia-Sheets (13, gleicher Aufbau) aus `tools\einheiten\sheets\shaman_lamia`
+  nach `assets\units\shaman_lamia`. `test_shaman_kinds` 71 Checks (Lamia aus eigenen Sheets,
+  Fuchsmagierin noch klassisch); Ladecheck sauber, Suite 11013 grün. Standbilder
+  (`diag_shaman_looks.gd -- <ordner> lamia`) angesehen: Haare in Stammesfarbe, alle Posen da.
+  Offen: Abnahme der Animationen von Harpie und Lamia im laufenden Spiel.

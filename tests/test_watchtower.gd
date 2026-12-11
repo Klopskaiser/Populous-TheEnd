@@ -602,8 +602,8 @@ func test_cost_and_footprint() -> void:
 	check(site != null and site.wood_cost == Balance.WATCHTOWER_WOOD_COST,
 		"und die Bau-Pipeline setzt ihn mit demselben Preis")
 	check(site.footprint == Vector2i(2, 2), "2x2 footprint")
-	check(not w.nav.is_cell_walkable(Vector2i(30, 30)), "footprint blocks the NavGrid")
-	check(not w.nav.is_cell_walkable(Vector2i(31, 31)), "whole footprint solid")
+	check(w.nav.is_cell_blocked_by_building(Vector2i(30, 30)), "footprint is reserved")
+	check(w.nav.is_cell_blocked_by_building(Vector2i(31, 31)), "whole footprint reserved")
 	_free_world(w)
 
 

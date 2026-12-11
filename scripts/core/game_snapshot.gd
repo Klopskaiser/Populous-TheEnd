@@ -302,6 +302,7 @@ static func _capture_tribe(t: Tribe) -> Dictionary:
 		"totem_sacrifices": t.totem_sacrifices,
 		"ritual_feeds_golems": t.ritual_feeds_golems,
 		"ai_personality_name": t.ai_personality_name,
+		"shaman_kind": String(t.shaman_kind),
 		"spells": spells,
 		"stats": {
 			"kills_by_golems": t.kills_by_golems,
@@ -345,6 +346,13 @@ static func apply(data: Dictionary, ctx: SnapshotContext) -> Dictionary:
 	var buildings: Array = []
 	for d in building_data:
 		buildings.append(_restore_building(d, ctx))
+	# The tribes' shamans first (phase 10n): a shaman takes her look from her
+	# tribe the moment she is spawned below.
+	for td in data.get("tribes", []):
+		var tid: int = int(td.get("id", -1))
+		if tid >= 0 and tid < ctx.tribes.size():
+			ctx.tribes[tid].shaman_kind = StringName(String(
+				td.get("shaman_kind", String(ShamanKind.CLASSIC))))
 	var unit_data: Array = data.get("units", [])
 	var units: Array = []
 	for d in unit_data:
@@ -700,6 +708,7 @@ static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
 	t.totem_sacrifices = int(d.get("totem_sacrifices", 0))
 	t.ritual_feeds_golems = bool(d.get("ritual_feeds_golems", true))
 	t.ai_personality_name = String(d.get("ai_personality_name", ""))
+	t.shaman_kind = StringName(String(d.get("shaman_kind", String(ShamanKind.CLASSIC))))
 	for s in d.get("spells", []):
 		var spell: Spell = t.get_spell(StringName(String(s.get("id", ""))))
 		if spell == null:

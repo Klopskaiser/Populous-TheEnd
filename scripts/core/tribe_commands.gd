@@ -131,8 +131,9 @@ func place_building(tribe: Tribe, building_scene: PackedScene, cell: Vector2i,
 
 ## A plot is valid when every footprint cell is on land, free of buildings and
 ## not burnt, the total height range stays below MAX_LEVEL_DIFF (workers flatten
-## the rest during construction) AND workers have a reachable spot to serve it
-## from.
+## the rest during construction), workers have a reachable spot to serve it
+## from AND a path from the door to open ground can be graded (EntrancePath,
+## user spec 2026-12-11).
 ##
 ## TREES (user spec 2026-12-10): a construction site may be placed over trees —
 ## its workers fell them first and only then grade the plot (Building.site_tree).
@@ -187,7 +188,14 @@ func can_place_at(cell: Vector2i, footprint: Vector2i, orientation: int = 0,
 			var h: float = terrain.vertex_height(vx, vz)
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
-	return hi - lo <= MAX_LEVEL_DIFF
+	if hi - lo > MAX_LEVEL_DIFF:
+		return false
+	# The door must stay reachable once the plot is level (user spec
+	# 2026-12-11): a path from it to open ground has to be gradable. Last on
+	# purpose — on level ground it is one cell, on a hang a short search.
+	var plot: Rect2i = Rect2i(cell, footprint)
+	var target: float = EntrancePath.flatten_target_of(terrain, plot)
+	return not EntrancePath.new(terrain, nav_grid, plot, orientation, target).find().is_empty()
 
 
 ## True when no cell within Balance.BUILDING_MIN_GAP cells around the footprint

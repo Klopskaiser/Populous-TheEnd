@@ -127,6 +127,13 @@ func _init() -> void:
 	vehicle_separation = 3.0
 
 
+## Destroyed on the ground it explodes like the fire ram, with the same death blast
+## (CrewedVehicle._death_blast, Balance.FIRERAM_DEATH_BLAST_*): the lethal fire hit
+## blows it up at once instead of letting it burn down (user spec 2026-12-11).
+func explodes_on_destruction() -> bool:
+	return true
+
+
 func unit_kind() -> StringName:
 	return &"flak"
 

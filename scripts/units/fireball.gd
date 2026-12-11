@@ -381,9 +381,16 @@ static func impact_outcome(r: float, lift_chance: float, roll_chance: float) -> 
 	return OUTCOME_PUSH
 
 
+## Also false once the target left the world (melee raider inside a building) or
+## was housed on a tower platform while the ball was in flight (bug 2026-12-11):
+## the hit used to land anyway — damage plus a roll/lift that swapped the
+## raider's RAID state, so no building held it any more and the orphan sweep had
+## to pull it back out ("Verwaiste Einheit zurückgeholt: preacher"). The ball now
+## flies on to the last aim point and fizzles there, like at a freed target.
 func _target_alive() -> bool:
 	return target != null and is_instance_valid(target) \
-		and target.state != Unit.State.DEAD
+		and target.state != Unit.State.DEAD \
+		and target.in_world and not target.garrison_housed
 
 
 ## Head radius of the comet (m). The old sphere was 0.16 m — at the default zoom

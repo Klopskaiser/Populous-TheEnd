@@ -27,12 +27,16 @@ BASIS = os.path.dirname(os.path.abspath(__file__))
 BILDER = os.path.join(BASIS, 'bilder')
 sys.path.insert(0, BASIS)
 import bewegung  # noqa: E402
+import wolf  # noqa: E402
+import lamia  # noqa: E402
+import harpie  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 EINHEIT = ARGS[0] if ARGS else 'krieger'
 MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
-                   'feuerkrieger': 'firewarrior', 'priester': 'preacher'}
+                   'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia'}
+ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy'
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
 _log = open(os.path.join(BASIS, 'bau_protokoll_%s_%s.txt' % (EINHEIT, MODUS)), 'w', encoding='utf-8')
 
@@ -79,11 +83,31 @@ FARBEN = {
     'buch': '#7E2F2F',
     'buch_dunkel': '#5E2222',   # Ruecken, Kanten
     'seiten': '#E6E0D0',
+    'pelz': '#A4A9B4',          # Werwoelfin: silbergraues Fell
+    'pelz_hell': '#E2E5EA',     # Kehle, Brust, Bauch, Haende, Pfoten, Rutenspitze
+    'pelz_dunkel': '#787D8A',   # Aalstrich, Ohrspitzen
+    'ohr_innen': '#B9959B',
+    'auge': '#E9A31D',          # bernsteinfarben
+    'glanz': '#FFFFFF',         # Lichtpunkt im Auge, Fangzaehne
+    'nase': '#26232B',
+    'kralle': '#3A3640',
+    'gold': '#C9983A',          # Marke am Halsband
+    'haut_hell': '#E6B08A',     # Lamia: Haut
+    'ohr_haut': '#C98B74',      # Innenohr
+    'schuppe': '#B3282D',       # roter Schuppenschwanz
+    'schuppe_dunkel': '#8C1C25',  # Rautenmuster der Schuppen
+    'bauch': '#F2A7B4',         # rosa Unterseite
+    'bauch_dunkel': '#DD8799',  # Querlinien der Bauchschilde
 }
+FARBEN.update(harpie.FARBEN)    # Harpie: ihre Farben (hp_...) stehen in harpie.py
 GLUT = ('glut_rand', 'glut', 'glut_kern')
 GLUT_KONTUR = (0.62, 0.16, 0.05)   # Aussenlinie um Flammen statt der dunklen Kontur
 STAMMESFARBE = 'tuch'           # dieses Material nimmt im Spiel die Stammesfarbe an (Maske weiss)
 TUCH_HELL = 0.93                # im Farbsheet ist es fast weiss; das Spiel multipliziert die Farbe darauf
+PELZ = ('pelz_dunkel', 'pelz', 'pelz_hell')     # Felltoene einer Haut: zwischen ihnen zieht der Renderer keine Linie
+# Lamia: das Muster der Schuppen und der Bauchschilde ist Zeichnung, keine Kante
+OHNE_GRENZEN = {'werwoelfin': (PELZ,), 'lamia': (('schuppe_dunkel', 'schuppe'), ('bauch_dunkel', 'bauch'))}
+OHNE_GRENZEN['harpie'] = harpie.OHNE_GRENZEN     # Harpie: Federn eines Tons, siehe harpie.py
 
 
 def _linear(c):
@@ -1596,6 +1620,22 @@ def _srgb(name):
     return np.array([int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)], dtype=np.float32)
 
 
+def ohne_pelzgrenzen(rgb, gruppen=(PELZ,)):
+    """Fuer die Liniensuche gelten alle Felltoene als eine Farbe, auch ihre Mischungen an
+    geglaetteten Kanten (alles nahe der Strecke dunkel - mittel - hell im Farbraum). gruppen:
+    mehrere solche Farbfolgen (OHNE_GRENZEN), jede fuer sich."""
+    aus = rgb.copy()
+    for namen in gruppen:
+        pkte = [_srgb(n) for n in namen]
+        nah = np.zeros(rgb.shape[:2], dtype=bool)
+        for a, b in zip(pkte, pkte[1:]):
+            ab = b - a
+            t = np.clip(((rgb - a) * ab).sum(axis=2) / float((ab * ab).sum()), 0.0, 1.0)
+            nah |= np.abs(rgb - (a + t[:, :, None] * ab)).max(axis=2) < 0.02
+        aus[nah] = pkte[1]
+    return aus
+
+
 def aufnehmen_comic(pfad, linie):
     """Comic-Bild aus zwei Durchgaengen: flache Materialfarben, dazu das Licht auf Weiss in
     Stufen (Schatten, Grundton, Glanz). Wo zwei Farben aneinanderstossen, eine dunkle Linie
@@ -1634,8 +1674,9 @@ def aufnehmen_comic(pfad, linie):
     aus[:, :, :3] = np.clip(aus[:, :, :3] * stufen[:, :, None], 0.0, 1.0)
     if linie:
         kante = np.zeros(drin.shape, dtype=bool)
-        dx = (np.abs(flach[:, 1:, :3] - flach[:, :-1, :3]).max(axis=2) > 0.06) & drin[:, 1:] & drin[:, :-1]
-        dy = (np.abs(flach[1:, :, :3] - flach[:-1, :, :3]).max(axis=2) > 0.06) & drin[1:] & drin[:-1]
+        fl = ohne_pelzgrenzen(flach[:, :, :3], OHNE_GRENZEN[EINHEIT]) if EINHEIT in OHNE_GRENZEN else flach[:, :, :3]
+        dx = (np.abs(fl[:, 1:] - fl[:, :-1]).max(axis=2) > 0.06) & drin[:, 1:] & drin[:, :-1]
+        dy = (np.abs(fl[1:] - fl[:-1]).max(axis=2) > 0.06) & drin[1:] & drin[:-1]
         kante[:, 1:] |= dx
         kante[1:] |= dy
         kante = weiten(kante, linie - 1) & drin
@@ -1839,6 +1880,15 @@ def figur_bauen(name):
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     log(name)
+    if name == 'werwoelfin':            # eigener Koerper und eigenes Skelett, siehe wolf.py
+        wolf.E = sys.modules[__name__]
+        return wolf.figur_bauen()
+    if name == 'harpie':                # ebenso, siehe harpie.py
+        harpie.E = sys.modules[__name__]
+        return harpie.figur_bauen()
+    if name == 'lamia':                 # ebenso, siehe lamia.py
+        lamia.E = sys.modules[__name__]
+        return lamia.figur_bauen()
     koerper = koerper_bauen()
     skelett = skelett_bauen()
     haut_binden(koerper, skelett)
@@ -1899,6 +1949,12 @@ def main():
         speichern(os.path.join(BILDER, EINHEIT + '_ruhe.png'), mit_kontur(toenen(a, m, STAMM_FARBEN['blau']), 2, glut=g))
         figur.setzen(bewegung.P(bewegung.stand(EINHEIT)))
         entwurf_bilder(EINHEIT, kam)
+        if EINHEIT == 'werwoelfin':
+            wolf.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'lamia':
+            lamia.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'harpie':
+            harpie.kopf_bilder(EINHEIT, kam)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BASIS, 'werkbank', EINHEIT + '.blend'))
     elif MODUS == 'sheets':
         sheets_rendern(EINHEIT, figur, kam, ARGS[2].split(',') if len(ARGS) > 2 else None)

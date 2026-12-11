@@ -13,7 +13,8 @@ Platzhalter. Assets können stückweise geliefert werden (z. B. nur `walk.png` f
 
 ```
 assets/
-├── units/<kind>/                # brave | warrior | firewarrior | preacher | shaman
+├── units/<kind>/                # brave | warrior | firewarrior | preacher | shaman | technician
+│                                # | shaman_werewolf | shaman_harpy | shaman_fox_mage | shaman_lamia (Aussehen, 10n)
 │   ├── manifest.json            # PFLICHT bei Sheets: Framegröße; fps optional
 │   ├── <anim>.png               # Spritesheet pro Animation (s. u.)
 │   └── <anim>_mask.png          # optional: Graustufen-Maske für die Stammesfarbe
@@ -90,6 +91,12 @@ Der Wirbel selbst wird **prozedural** gezeichnet — kein Modell/Sprite nötig.
 **Die Einheit bestimmt der Ordner, die Animation der Dateiname:**
 `assets/units/<einheit>/<animation>.png` — eine PNG pro Animation.
 `<einheit>` ist `brave`, `warrior`, `firewarrior`, `preacher`, `shaman` oder `technician`.
+Dazu seit 2026-12-11 das **Aussehen der wählbaren Schamaninnen** (Phase 10n): `shaman_werewolf`,
+`shaman_harpy`, `shaman_fox_mage`, `shaman_lamia`. Sie verhalten sich wie `shaman` (dieselben Animationen); jede
+Animation, für die ein solcher Ordner kein Sheet hat, zeichnet die klassische Schamanin aus
+`shaman/` (`UnitSpriteLibrary.base_kind`), ein leerer Ordner zeigt also ganz die klassische.
+Geliefert sind bisher `shaman_werewolf` und seit 2026-12-11 spätabends `shaman_harpy` und `shaman_lamia` (je 13 Sheets;
+`attack` und `jump` braucht nur der Brave).
 Krieger und Techniker werden seit 2026-12-10 aus einer 3D-Figur gerendert (`tools/einheiten/LIESMICH.md`),
 seit 2026-12-11 auch der Brave (dieselbe Figur ohne Ausrüstung) und seit 2026-12-11 abends Feuerkrieger und
 Prediger, die Schamanin aus ihrer eigenen; die Stammesfarbe (Maske) trägt der Lendenschurz, beim Prediger

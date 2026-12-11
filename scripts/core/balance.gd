@@ -576,6 +576,11 @@ const GOLEM_FULL_SIZE_REGEN: float = 10.0
 ## Dauerheilung, auch im Kampf — die Stufenboni kommen darauf. Die Erholung gewoehnlicher Einheiten
 ## (REGEN_RATE nach REGEN_DELAY ohne Kampf) gilt fuer Golems dafuer nicht mehr (Golem._tick_regen).
 const GOLEM_BASE_REGEN: float = 6.0
+## STUFENHEILUNG (Nutzervorgabe 2026-12-11): je Stufenaufstieg heilen Golemin (Stufen 1-7 und die
+## Wachstumsstufen danach, nicht die Overdrive-Schritte) und Genesisgolemin (Stufen aus Braves, NICHT das
+## graduelle Holzwachstum) so viel sofort, nach dem Anheben der Lebensobergrenze. Die Daemonengolemin hat
+## ihre eigene (DEMON_GOLEM_GROWTH_HEAL*).
+const GOLEM_STAGE_HEAL: int = 100
 ## STUFEN (Nutzervorgabe 2026-11-15): der Golem beginnt auf Stufe 0 und steigt
 ## nach GOLEM_LEVEL_KILLS Kills je Stufe auf (s. dort), bis Stufe
 ## GOLEM_FINAL_BONUS_LEVEL (6). Je Stufe:
@@ -1287,9 +1292,9 @@ const GENESIS_GOLEM_STAGE_REGEN: float = 2.0
 ## Nutzervorgabe 2026-11-22: jeder Brave geht an GENAU EINEN Genesisgolem des Stammes (den mit den wenigsten
 ## Braves; vorher bekam jeder einen Anteil) und heilt ihn um GENESIS_GOLEM_BRAVE_HEAL sofort und
 ## GENESIS_GOLEM_BRAVE_HEAL_OVER_TIME ueber GENESIS_GOLEM_BRAVE_HEAL_DURATION Sekunden (stapelbar).
-## Nutzervorgabe 2026-11-23: 15 + 15 (vorher 30 + 30, zusammen 60).
-const GENESIS_GOLEM_BRAVE_HEAL: int = 15
-const GENESIS_GOLEM_BRAVE_HEAL_OVER_TIME: int = 15
+## Nutzervorgabe 2026-11-23: 15 + 15 (vorher 30 + 30, zusammen 60); seit 2026-12-11 10 + 10.
+const GENESIS_GOLEM_BRAVE_HEAL: int = 10
+const GENESIS_GOLEM_BRAVE_HEAL_OVER_TIME: int = 10
 const GENESIS_GOLEM_BRAVE_HEAL_DURATION: float = 5.0
 ## Holz abliefern (Nutzervorgabe 2026-11-23, `GenesisGolem.order_deliver_wood`): er legt es vor der Tuer ab,
 ## sobald die Tuer hoechstens Koerperradius + Reichweite (mindestens diese) von ihm entfernt ist; nach so
@@ -1541,7 +1546,9 @@ const FIRERAM_LIFE_REGEN_TIME: float = 30.0
 ## Zellen vor und BACK Zellen hinter der Rumpf-Mitte. Trifft ALLES im Feld
 ## (auch die eigene, gerade freigelassene Crew): Einheiten DAMAGE +
 ## Feuerball-Rückstoß, Gebäude +1 Zerstörungsstufe, Fahrzeuge 1 Feuertreffer/
-## Hüllentreffer.
+## Hüllentreffer. Gilt mit denselben Werten auch für den Bolzenwerfer, der schon
+## beim ersten Feuertreffer explodiert statt abzubrennen (Nutzervorgabe 2026-12-11,
+## CrewedVehicle.explodes_on_destruction / _death_blast).
 const FIRERAM_DEATH_BLAST_DAMAGE: int = 30
 const FIRERAM_DEATH_BLAST_FRONT: float = 2.0
 const FIRERAM_DEATH_BLAST_BACK: float = 4.0
@@ -1777,9 +1784,10 @@ const STEEP_ROLL_CHANCE_PER_SEC: float = 0.5
 # RÜCKSTOSS & ANHEBEN (Phase 10c — Unit.apply_lift)
 # =============================================================================
 
-## Feuerball-Zauber und jeder Feuerregen-Bolt: Schubradius etwas GRÖSSER als
-## der Schadensradius (2,5) — Randtreffer werden nur geschoben, nicht verletzt.
-const FIREBALL_PUSH_RADIUS: float = 3.2
+## Feuerball-Zauber: Schubradius etwas GRÖSSER als der Schadensradius — Randtreffer werden
+## nur geschoben, nicht verletzt. 3,2 -> 3,5 (Nutzervorgabe 2026-12-11). Der Feuerregen hat
+## seit 2026-12-11 eigene Radien (FIRESTORM_*_RADIUS) und blieb bei 0,8 / 2,5 / 3,2.
+const FIREBALL_PUSH_RADIUS: float = 3.5
 const FIREBALL_PUSH_SPEED: float = 5.0
 const FIREBALL_LIFT_SPEED: float = 6.5
 ## Blitz: stärker als der Feuerball.
@@ -1961,37 +1969,37 @@ const SCORCH_BLOCK_LEVEL: float = 0.35
 # ZAUBER — Ladungen (charge_cost = Mana pro Ladung) und Reichweite
 # =============================================================================
 
-const SPELL_FIREBALL_CHARGE_COST: float = 30.0
+const SPELL_FIREBALL_CHARGE_COST: float = 25.0   # 30 -> 25 (Nutzervorgabe 2026-12-11)
 const SPELL_FIREBALL_MAX_CHARGES: int = 4
 ## 8 -> 9 m (Nutzervorgabe 2026-09-07: KEIN Zauber unter 9 m Reichweite — der
 ## Feuerball war der einzige, der die Schamanin naeher heranzwang).
-const SPELL_FIREBALL_CAST_RANGE: float = 9.0
+const SPELL_FIREBALL_CAST_RANGE: float = 10.0   # 9 -> 10 (Nutzervorgabe 2026-12-11)
 
 const SPELL_LIGHTNING_CHARGE_COST: float = 200.0
 const SPELL_LIGHTNING_MAX_CHARGES: int = 4
-const SPELL_LIGHTNING_CAST_RANGE: float = 12.0
+const SPELL_LIGHTNING_CAST_RANGE: float = 13.0   # 12 -> 13 (Nutzervorgabe 2026-12-11)
 
-const SPELL_SWARM_CHARGE_COST: float = 100.0
+const SPELL_SWARM_CHARGE_COST: float = 90.0   # 100 -> 90 (Nutzervorgabe 2026-12-11)
 const SPELL_SWARM_MAX_CHARGES: int = 4
 const SPELL_SWARM_CAST_RANGE: float = 10.0
 
-const SPELL_LANDBRIDGE_CHARGE_COST: float = 150.0
+const SPELL_LANDBRIDGE_CHARGE_COST: float = 140.0   # 150 -> 140 (Nutzervorgabe 2026-12-11)
 const SPELL_LANDBRIDGE_MAX_CHARGES: int = 4
-const SPELL_LANDBRIDGE_CAST_RANGE: float = 9.0
+const SPELL_LANDBRIDGE_CAST_RANGE: float = 10.0   # 9 -> 10 (Nutzervorgabe 2026-12-11)
 
 const SPELL_TORNADO_CHARGE_COST: float = 220.0
 const SPELL_TORNADO_MAX_CHARGES: int = 3
 const SPELL_TORNADO_CAST_RANGE: float = 11.0
 
-const SPELL_SUPERTORNADO_CHARGE_COST: float = 1200.0   # teurer als Tornado, ~Vulkan
+const SPELL_SUPERTORNADO_CHARGE_COST: float = 1100.0   # teurer als Tornado, ~Vulkan; 1200 -> 1100 (Nutzervorgabe 2026-12-11)
 const SPELL_SUPERTORNADO_MAX_CHARGES: int = 1
 const SPELL_SUPERTORNADO_CAST_RANGE: float = 12.0
 
-const SPELL_EARTHQUAKE_CHARGE_COST: float = 400.0
+const SPELL_EARTHQUAKE_CHARGE_COST: float = 360.0   # 400 -> 360 (Nutzervorgabe 2026-12-11)
 const SPELL_EARTHQUAKE_MAX_CHARGES: int = 2
-const SPELL_EARTHQUAKE_CAST_RANGE: float = 11.0
+const SPELL_EARTHQUAKE_CAST_RANGE: float = 12.0   # 11 -> 12 (Nutzervorgabe 2026-12-11)
 
-const SPELL_VOLCANO_CHARGE_COST: float = 1600.0
+const SPELL_VOLCANO_CHARGE_COST: float = 1500.0   # 1600 -> 1500 (Nutzervorgabe 2026-12-11)
 const SPELL_VOLCANO_MAX_CHARGES: int = 1
 const SPELL_VOLCANO_CAST_RANGE: float = 12.0
 
@@ -1999,19 +2007,19 @@ const SPELL_FIRESTORM_CHARGE_COST: float = 775.0
 const SPELL_FIRESTORM_MAX_CHARGES: int = 2
 const SPELL_FIRESTORM_CAST_RANGE: float = 12.0
 
-const SPELL_FLATTEN_CHARGE_COST: float = 300.0
+const SPELL_FLATTEN_CHARGE_COST: float = 280.0   # 300 -> 280 (Nutzervorgabe 2026-12-11)
 const SPELL_FLATTEN_MAX_CHARGES: int = 3
 const SPELL_FLATTEN_CAST_RANGE: float = 10.0
 
-const SPELL_SINK_CHARGE_COST: float = 350.0
+const SPELL_SINK_CHARGE_COST: float = 320.0   # 350 -> 320 (Nutzervorgabe 2026-12-11)
 const SPELL_SINK_MAX_CHARGES: int = 3
-const SPELL_SINK_CAST_RANGE: float = 10.0
+const SPELL_SINK_CAST_RANGE: float = 11.0   # 10 -> 11 (Nutzervorgabe 2026-12-11)
 
 ## --- Hypnose (Zauber 12, Phase 10k) ---
 ## Bekehrt gegnerische Anhänger in einem kleinen Quadrat VORÜBERGEHEND zum
 ## eigenen Stamm; sie sind so lange normal steuerbar. Die Schamanin ist immun,
 ## Prediger sind es NICHT (anders als bei der Bekehrung).
-const SPELL_HYPNOSIS_CHARGE_COST: float = 210.0
+const SPELL_HYPNOSIS_CHARGE_COST: float = 220.0   # 210 -> 220 (Nutzervorgabe 2026-12-11)
 const SPELL_HYPNOSIS_MAX_CHARGES: int = 3
 const SPELL_HYPNOSIS_CAST_RANGE: float = 10.0
 ## Kantenlänge des Wirkquadrats (m) und Dauer des Kontrollwechsels (s).
@@ -2020,26 +2028,29 @@ const HYPNOSIS_DURATION: float = 30.0
 
 ## --- Golem beschwören (Zauber 13, 2026-09-06) ---
 ## Beschwoert am Zielpunkt einen Golem (Werte GOLEM_* oben). Zwischen Feuerregen
-## (775) und Supertornado (1200): 400 LP und drei Minuten Lebenszeit sind stark,
+## (775) und Supertornado (1100): 400 LP und drei Minuten Lebenszeit sind stark,
 ## aber der Golem ist beschiessbar und zeitlich begrenzt (Nutzerentscheidung).
-const SPELL_GOLEM_CHARGE_COST: float = 800.0   # 900 -> 800 (Nutzervorgabe 2026-11-18)
+const SPELL_GOLEM_CHARGE_COST: float = 800.0   # 900 -> 800 (Nutzervorgabe 2026-11-18), am 2026-12-11 kurz 850, dann wieder 800
 const SPELL_GOLEM_MAX_CHARGES: int = 2
 const SPELL_GOLEM_CAST_RANGE: float = 10.0
 ## Zauber 14 "Daemonengolem beschwoeren" (2026-11-16): Ladungen und Reichweite wie
 ## der Golem, die Ladung kostet ein Drittel weniger (Nutzervorgabe 2026-11-16:
 ## 900 -> 600). Vorerst nur beim menschlichen Spieler in der Leiste
-## (Spell.create_player_set), Taste C. Seit der Golem 800 kostet (2026-11-18), bleibt er fest bei 600.
+## (Spell.create_player_set), Taste C. Seit der Golem 800 kostet (2026-11-18), blieb er fest bei 600;
+## am 2026-12-11 kurz alle Golems +50, dann Golem und Daemon wieder 800 / 600 (Genesis blieb 650).
 const SPELL_DEMON_GOLEM_CHARGE_COST: float = 600.0
 const SPELL_DEMON_GOLEM_MAX_CHARGES: int = SPELL_GOLEM_MAX_CHARGES
 const SPELL_DEMON_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
-## Zauber 15 "Genesisgolem beschwoeren" (Nutzervorgabe 2026-11-17): Kosten wie der
-## Daemonengolem. Nur beim menschlichen Spieler (Spell.create_player_set), Taste Y.
-const SPELL_GENESIS_GOLEM_CHARGE_COST: float = SPELL_DEMON_GOLEM_CHARGE_COST
+## Zauber 15 "Genesisgolem beschwoeren" (Nutzervorgabe 2026-11-17): Kosten anfangs wie der
+## Daemonengolem; seit 2026-12-11 eigener Wert 650 (Golem und Daemon gingen auf 800 / 600 zurueck,
+## Genesis nicht). Taste Y.
+const SPELL_GENESIS_GOLEM_CHARGE_COST: float = 650.0
 const SPELL_GENESIS_GOLEM_MAX_CHARGES: int = SPELL_DEMON_GOLEM_MAX_CHARGES
 const SPELL_GENESIS_GOLEM_CAST_RANGE: float = SPELL_DEMON_GOLEM_CAST_RANGE
-## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): 15 % billiger als der
-## Tornado (220 -> 187), 3 Ladungen. Die KI nutzt ihn seit 2026-12-06 (AI_TREE_GROWTH_*).
-const SPELL_TREE_GROWTH_CHARGE_COST: float = SPELL_TORNADO_CHARGE_COST * 0.85
+## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): anfangs 15 % billiger als der
+## Tornado (220 -> 187), seit 2026-12-11 fest 170 (Nutzervorgabe), 3 Ladungen. Die KI nutzt ihn
+## seit 2026-12-06 (AI_TREE_GROWTH_*).
+const SPELL_TREE_GROWTH_CHARGE_COST: float = 170.0
 const SPELL_TREE_GROWTH_MAX_CHARGES: int = 3
 const SPELL_TREE_GROWTH_CAST_RANGE: float = 10.0
 ## Wirkkreis 8 m Durchmesser, 60 s; Baeume darin wachsen und vermehren sich
@@ -2072,7 +2083,7 @@ const AI_TREE_GROWTH_GROWN_WEIGHT: float = 0.5
 ## Stoerwaffe: er wirbelt eine ganze Traube durch die Luft und unterbricht
 ## Kaempfe, Bekehrungen und Arbeit. Bei 30 Mana und 4 Ladungen der Dauerzauber.
 const FIREBALL_DIRECT_DAMAGE: int = 20
-const FIREBALL_SPLASH_DAMAGE: int = 10
+const FIREBALL_SPLASH_DAMAGE: int = 15   # 10 -> 15 (Nutzervorgabe 2026-12-11)
 ## Wirbelhoehen in Metern (Phase 10k): der Direkttreffer fliegt hoeher als die
 ## Splash-Opfer. Der Sturzschaden folgt daraus ueber CLIFF_FALL_DAMAGE_PER_M —
 ## 4 m ergeben 24 HP, 2 m ergeben 12 HP, es gibt also kein eigenes Schadensmodell
@@ -2086,8 +2097,8 @@ const FIREBALL_CHASE_MAX_DRIFT: float = 6.0
 ## Umkreis um den Zielpunkt, in dem beim Ausloesen nach einem Verfolgungsziel
 ## gesucht wird.
 const FIREBALL_ACQUIRE_RADIUS: float = 2.0
-const FIREBALL_DIRECT_RADIUS: float = 0.8
-const FIREBALL_SPLASH_RADIUS: float = 2.5
+const FIREBALL_DIRECT_RADIUS: float = 1.0   # 0,8 -> 1,0 (Nutzervorgabe 2026-12-11)
+const FIREBALL_SPLASH_RADIUS: float = 3.0   # 2,5 -> 3,0 (Nutzervorgabe 2026-12-11)
 ## Fluggeschwindigkeit (m/s) des Schamanen-Feuerballs bzw. jedes Feuerregen-Bolts.
 const FIREBALL_BOLT_SPEED: float = 16.0
 
@@ -2099,6 +2110,19 @@ const LIGHTNING_BUILDING_STAGES: int = 2
 const SWARM_LIFETIME: float = 10.0
 const SWARM_RADIUS: float = 3.0
 const SWARM_DPS: int = 5
+## Flugtempo (m/s, Nutzervorgabe 2026-12-11: 1,5 -> 3,0) — noch langsamer als ein Brave (4,0), wer
+## flieht, entkommt also; wer kaempft oder arbeitet, nicht.
+const SWARM_SPEED: float = 3.0
+## Zielverhalten (Nutzervorgabe 2026-12-11): der Schwarm zieht zur groessten Menschenmenge im
+## Umkreis SWARM_SEEK_RADIUS — egal welchen Stammes, auch zu den eigenen Leuten (die er weiter nicht
+## sticht). "Menschen" sind Einheiten zu Fuss: keine Golems, Fahrzeuge oder Flieger. Eine Menge sind
+## mindestens SWARM_SEEK_MIN_UNITS im Stichradius um eine von hoechstens SWARM_SEEK_SAMPLES geprueften
+## Einheiten; ohne Menge treibt er wie bisher zufaellig. SWARM_SEEK_PULL ist der Anteil der Richtung
+## zur Menge, der Rest bleibt Zufall (er "tendiert", er zielt nicht).
+const SWARM_SEEK_RADIUS: float = 10.0
+const SWARM_SEEK_MIN_UNITS: int = 3
+const SWARM_SEEK_SAMPLES: int = 24
+const SWARM_SEEK_PULL: float = 0.75
 ## Panik-Dauer (gilt auch für andere Panik-Quellen, z. B. Brand).
 const PANIC_DURATION: float = 6.0
 
@@ -2131,6 +2155,11 @@ const FIRESTORM_INTERVAL_MAX: float = 0.55
 ## Schaden je Ball (Nutzervorgabe) — KEIN Hochwirbeln, dafuer Brand.
 const FIRESTORM_DIRECT_DAMAGE: int = 20
 const FIRESTORM_SPLASH_DAMAGE: int = 10
+## Radien je Ball (2026-12-11 vom Feuerball getrennt, als der auf 1,0 / 3,0 / 3,5 m wuchs):
+## Direkttreffer, Schaden/Brand/Gebaeudeschaden, Schub ohne Schaden.
+const FIRESTORM_DIRECT_RADIUS: float = 0.8
+const FIRESTORM_SPLASH_RADIUS: float = 2.5
+const FIRESTORM_PUSH_RADIUS: float = 3.2
 ## Gebaeudeschaden je Ball. "Wie ein Nahkampfangriff von einem Krieger": ein
 ## Kriegerschlag ist MELEE_PUNCH/MELEE_KICK (6/8) x melee_strength() 3,0 = 18-24
 ## HP, die 20 liegen also genau in dieser Spanne. Ueber ~67 Baelle summiert das
@@ -2262,6 +2291,13 @@ const CONSTRUCTION_STALL_REFUND: float = 1.0
 ## dauerhaft blockieren (sonst wird `foundation_done` nie true und damit ist
 ## `add_build_progress` für immer gesperrt).
 const FLATTEN_CELL_TIMEOUT: float = 25.0
+## Weg zum Eingang (Nutzervorgabe 2026-12-11): ist die Tür nach dem Einebnen nicht
+## mehr vom Umland aus begehbar (Eingang am Hang), ebnen die Arbeiter einen Weg von
+## der Tür bis zu begehbarem Boden mit ein — höchstens so viele Zellen lang …
+const ENTRANCE_PATH_MAX_CELLS: int = 12
+## … und mit höchstens diesem Höhenunterschied je Meter (Rampe). Unter
+## Unit.STEEP_ROLL_SLOPE (1,0), damit niemand die Rampe hinunterrollt.
+const ENTRANCE_PATH_SLOPE: float = 0.9
 ## Absolutes Limit für eine Baustelle, die NIE in die Bauphase kommt
 ## (build_progress == 0). Fängt den Fall, in dem Teilbuchungen den
 ## Signatur-Timer von CONSTRUCTION_STALL_TIMEOUT immer wieder zurückstellen.
@@ -2456,9 +2492,10 @@ const AI_SUPERTORNADO_MIN_BUILDINGS: int = 3
 const AI_FIRESTORM_MIN_BUILDINGS: int = 3
 ## Lohnt der Zauber? (Nutzervorgabe 2026-12-05, AIState.spell_worth_needed): die KI wirkt nur,
 ## wenn im Wirkbereich genug Gegnerwert steht — Kosten / AI_SPELL_MANA_PER_VALUE Punkte.
-## Ein Brave ist 1 Punkt; Feuerball (30) lohnt also immer, Blitz (200) braucht 3,3 Punkte
+## Ein Brave ist 1 Punkt; Feuerball (25) lohnt also immer, Blitz (200) braucht 3,3 Punkte
 ## (Prediger, Schamanin, Golem, Gebäude), Feuerregen (775) 12,9 (rund 7 Soldaten), Vulkan
-## (1600) 26,7 (ein halbes Dorf). Vorher genügten Kopfzahlen, und Feuerregen fiel auf 5
+## (1500) 25 (ein halbes Dorf); der Wert muss die Schwelle UEBERSTEIGEN (seit 2026-12-11, sonst
+## lohnte Absinken mit 320 daheim genau eine Huette). Vorher genügten Kopfzahlen, und Feuerregen fiel auf 5
 ## Braves, Erdbeben und Absinken auf eine einzelne Hütte.
 const AI_SPELL_MANA_PER_VALUE: float = 60.0
 ## Daheim (Zielpunkt im Verteidigungsradius der eigenen Basis) zählt der Schutz des Dorfs mit:
@@ -2954,6 +2991,11 @@ const RITUAL_CHAMBER_WOOD_COST: int = 20
 ## Annahme (nicht vorgegeben): so viel Leben wie die Ausbildungshalle.
 const RITUAL_CHAMBER_HP: int = 450
 const RITUAL_CHAMBER_TRAINING_TIME: float = 1.0
+## Manakosten der Kammer als Vielfaches der Rate jedes Ausbildungsgebaeudes
+## (TRAINING_MANA_PER_BUILDING), solange ein Brave drin ist — an die Zeit gekoppelt
+## (Nutzervorgabe 2026-12-11): 2 x 0,6/s x 1 s = 1,2 Mana je Opfer wie zuvor; eine
+## schnellere Kammer macht das Opfer billiger.
+const RITUAL_CHAMBER_MANA_MULT: float = 2.0
 const RITUAL_CHAMBER_BRAVES_PER_REWARD: int = 2
 ## 10 -> 20 (Nutzervorgabe 2026-11-18); seitdem nur in einen AKTIVEN, nicht vollen Golemzauber (Golem, Daemonen-
 ## und Genesisgolem), und nur wenn keiner aktiv und offen ist, wie vorher in einen zufaelligen nicht vollen.
@@ -3022,7 +3064,7 @@ const SURVIVAL_START_HUTS: int = 3
 const SURVIVAL_START_BRAVES: int = 12
 ## Zaubertestgelaende: mit JEDER neuen Welle sind alle Zauber des Spielers wieder
 ## voll geladen. Das normale Einkommen der kleinen Basis (~2 Mana/s) braechte
-## sonst nach den Startladungen kaum einen Zauber nach (ein Golem kostet 900).
+## sonst nach den Startladungen kaum einen Zauber nach (ein Golem kostet 800).
 const SURVIVAL_REFILL_SPELLS_EACH_WAVE: bool = true
 ## UEBERLEBEN AUF GROSSER KARTE (Nutzervorgabe 2026-11-19): dieselbe Basis und dieselben 20 Wellen auf einer
 ## Insel doppelter Kantenlaenge (MapGenerator.ISLAND_LARGE, 288), der Zuwachs je Welle mal
