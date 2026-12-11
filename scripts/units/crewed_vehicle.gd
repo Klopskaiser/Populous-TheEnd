@@ -70,6 +70,13 @@ var chassis_half_width: float = 0.7
 ## Crew members (untyped entries: may be freed). Includes recruits still
 ## walking over (not yet boarded).
 var crew: Array = []
+## True while `attack_building` came from an EXPLICIT order (order_attack_building)
+## rather than the auto scan. An ordered building is not abandoned for enemy units
+## that wander into range — the vehicle keeps firing at it until it falls or a new
+## order comes (user bug 2026-12-11: catapult, ram and flak bombarded the units
+## around a building instead of the building they were sent at). Set only by
+## _set_building_target, which every vehicle building focus goes through.
+var _building_ordered: bool = false
 
 var _crew_prune_timer: float = 0.0
 ## Throttle for the auto-recrew scan (staggered per instance in _tick_auto_recrew).
@@ -1218,14 +1225,22 @@ func _building_target_valid() -> bool:
 
 ## Focuses a building for the vehicle weapon. `keep_route` preserves the
 ## pending (attack-)move waypoint so the vehicle carries on to its destination
-## after the building falls; explicit orders clear it.
+## after the building falls; explicit orders clear it — and mark the focus as
+## ordered (_building_ordered), auto-scan focuses keep the route and stay unmarked.
 func _set_building_target(building, keep_route: bool) -> void:
 	_end_attack()
 	if not keep_route:
 		waypoint_queue.clear()
 	_clear_path()
 	attack_building = building
+	_building_ordered = not keep_route
 	_set_state(State.ATTACK)
+
+
+## Whether an enemy unit in range may pull the vehicle off its building focus:
+## only an auto-picked building yields to units; an ordered one is kept.
+func _building_yields_to_units() -> bool:
+	return not _building_ordered
 
 
 ## Nearest living, ATTACKABLE enemy building within `radius`; null without a

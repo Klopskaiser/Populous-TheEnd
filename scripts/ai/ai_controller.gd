@@ -78,6 +78,12 @@ class TickCache extends RefCounted:
 	var training_halls: Array[Building] = []
 	## Technicians on their way to or inside a training hall.
 	var technicians_in_training: int = 0
+	## Usable ritual chambers (fox mage, phase 10n) and the braves queued in them.
+	var ritual_chambers: Array[Building] = []
+	var ritual_queued: int = 0
+	## Braves _tick_train sent off THIS tick: still braves on their way, so the
+	## ritual tick must not count them as surplus a second time.
+	var sent_to_training: int = 0
 	var towers: Array[Building] = []
 	var depots: Array[Building] = []
 	## Depots far enough from the base to count as forward racks (the crews
@@ -193,6 +199,7 @@ const AIRSHIP_WHARF_SCENE: PackedScene = preload("res://scenes/buildings/airship
 const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const WOOD_DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
 const TRAINING_HALL_SCENE: PackedScene = preload("res://scenes/buildings/training_hall.tscn")
+const RITUAL_CHAMBER_SCENE: PackedScene = preload("res://scenes/buildings/ritual_chamber.tscn")
 
 ## Kind identifier (AIState.next_building_kind) -> scene. Keeps the build order
 ## itself scene-free and therefore testable without instantiating anything.
@@ -206,6 +213,7 @@ const BUILD_SCENES: Dictionary = {
 	&"fireram_workshop": FIRERAM_WORKSHOP_SCENE,
 	&"airship_wharf": AIRSHIP_WHARF_SCENE,
 	&"training_hall": TRAINING_HALL_SCENE,
+	&"ritual_chamber": RITUAL_CHAMBER_SCENE,   # only with the fox mage (phase 10n)
 	&"watchtower": WATCHTOWER_SCENE,
 	&"wood_depot": WOOD_DEPOT_SCENE,
 	# Zweiter Schluessel auf dieselbe Szene: das Werkstatt-Regal IST eine
@@ -228,6 +236,7 @@ const BUILD_FOOTPRINTS: Dictionary = {
 	&"fireram_workshop": Balance.FIRERAM_WORKSHOP_FOOTPRINT,
 	&"airship_wharf": Balance.AIRSHIP_WHARF_FOOTPRINT,
 	&"training_hall": Balance.TRAINING_HALL_FOOTPRINT,
+	&"ritual_chamber": Balance.RITUAL_CHAMBER_FOOTPRINT,
 	&"watchtower": Balance.WATCHTOWER_FOOTPRINT,
 	&"wood_depot": Balance.WOOD_DEPOT_FOOTPRINT,
 	&"shop_rack": Balance.WOOD_DEPOT_FOOTPRINT,
@@ -381,6 +390,8 @@ var _raid_cooldown: int = 0
 static var dbg_raids: int = 0
 ## Spell raids of THIS AI (diag_ai_match).
 var raids: int = 0
+## Braves this AI sent into its ritual chambers (fox mage, diag_ai_match).
+var sacrifices_ordered: int = 0
 ## Periodic status prints (enabled by the `ai-log` command-line user arg).
 var debug_log: bool = false
 ## Own golems: sitting/standing and the pure golem decisions (2026-11-21).
@@ -417,6 +428,16 @@ func setup(p_tribe: Tribe, p_commands: TribeCommands, p_unit_manager: UnitManage
 	nav_grid = p_nav_grid
 	base_anchor = p_base_anchor
 	golem_ai = AIGolems.new(self)
+	apply_personality(personality)
+
+
+## Sets the personality and lays the tribe's shaman over it (phase 10n,
+## AIPersonality.apply_shaman). Call after setup(): the tribe must be known.
+func apply_personality(p: AIPersonality) -> void:
+	personality = p
+	if tribe != null:
+		personality.apply_shaman(tribe.shaman_kind)
+		tribe.ai_personality_name = personality.display_name()
 
 
 ## Save game (2026-11-23): the AI's lasting decisions. Everything else — crews,
@@ -443,9 +464,8 @@ func save_state() -> Dictionary:
 ## Restores save_state() — after setup() (personality and anchor are part of it).
 func load_state(data: Dictionary) -> void:
 	base_anchor = data.get("anchor", base_anchor)
-	personality = AIPersonality.from_id(StringName(String(data.get("personality", "aggressive"))))
-	if tribe != null:
-		tribe.ai_personality_name = personality.display_name()
+	apply_personality(AIPersonality.from_id(StringName(String(
+		data.get("personality", "aggressive")))))
 	state = int(data.get("state", int(state))) as AIState.State
 	attack_wave_size = int(data.get("attack_wave_size", attack_wave_size))
 	_wave_initialized = bool(data.get("wave_initialized", _wave_initialized))
@@ -615,6 +635,41 @@ func tick_ai() -> void:
 			# 10g: ein Spaeher am Dorfrand darf keine laufende Welle zurueckrufen.
 			if int(threat.get("count", 0)) < Balance.AI_ATTACK_ABORT_ENEMIES:
 				_tick_attack(cache)
+	# Fox mage (phase 10n): what training left of the surplus goes into the chambers.
+	_tick_ritual(cache, serious)
+
+
+## Sends surplus braves into the ritual chambers (fox mage, phase 10n). Runs AFTER
+## the training, so the army gets the idle braves first; how many is decided by the
+## pure AIState.ritual_batch (economy crew kept, never under a serious threat, while
+## a wave is gathered only with the housing full). The reward needs no AI: a living
+## golemin gets the kills (Tribe.ritual_feeds_golems is on by default), otherwise
+## the chambers pay mana into a spell (RitualChamber.grant_reward).
+func _tick_ritual(cache: TickCache, serious: bool) -> void:
+	if personality.ritual_chambers <= 0 or cache.ritual_chambers.is_empty():
+		return
+	var room: int = cache.ritual_chambers.size() * Balance.AI_RITUAL_QUEUE_PER_CHAMBER \
+		- cache.ritual_queued
+	var housing_full: bool = cache.housing_capacity > 0 and cache.housing_capacity \
+		- cache.population <= Balance.AI_RITUAL_HOUSING_FULL_HEADROOM
+	var batch: int = AIState.ritual_batch(cache.brave_count - cache.sent_to_training,
+		_min_economy(cache),
+		housing_full, state == AIState.State.TRAIN, serious, room)
+	for i in range(mini(batch, cache.idle_left())):
+		var chamber: TrainingBuilding = null
+		for b in cache.ritual_chambers:
+			var tb: TrainingBuilding = b as TrainingBuilding
+			if tb.queue_load() < Balance.AI_RITUAL_QUEUE_PER_CHAMBER \
+					and (chamber == null or tb.queue_load() < chamber.queue_load()):
+				chamber = tb
+		if chamber == null:
+			return
+		var brave: Array[Unit] = cache.take_idle(1)
+		if brave.is_empty():
+			return
+		commands.order_train(chamber, brave)
+		cache.ritual_queued += 1
+		sacrifices_ordered += 1
 
 
 ## Builds the per-tick read model: ONE pass over tribe.units and ONE over
@@ -684,7 +739,7 @@ func build_tick_cache() -> TickCache:
 		&"hut": 0, &"hut_sites": 0, &"warrior_camp": 0, &"firewarrior_camp": 0,
 		&"temple": 0, &"forester": 0, &"workshop": 0, &"fireram_workshop": 0,
 		&"airship_wharf": 0, &"watchtower": 0, &"wood_depot": 0,
-		&"training_hall": 0, &"training_hall_ready": 0,
+		&"training_hall": 0, &"training_hall_ready": 0, &"ritual_chamber": 0,
 	}
 	for building in tribe.buildings:
 		if not is_instance_valid(building) or building.health <= 0:
@@ -744,6 +799,11 @@ func build_tick_cache() -> TickCache:
 		elif building is Temple:
 			cache.planned[&"temple"] += 1
 			_note_camp(cache, building, &"temple", usable)
+		elif building is RitualChamber:
+			cache.planned[&"ritual_chamber"] += 1
+			if usable:
+				cache.ritual_chambers.append(building)
+				cache.ritual_queued += (building as TrainingBuilding).queue_load()
 		elif building is TrainingHall:
 			cache.planned[&"training_hall"] += 1
 			if usable:
@@ -1023,6 +1083,19 @@ func next_building_kind(cache: TickCache) -> StringName:
 	counts["early_workshops"] = personality.early_workshops
 	counts["army_shares"] = _army_shares()
 	counts["camp_backlog"] = _camp_backlog(cache)
+	# Shaman layer (phase 10n): her faster camps need fewer of them, and her own rungs.
+	counts["camp_speeds"] = {
+		&"warrior_camp": tribe.building_speed(&"warrior_camp"),
+		&"firewarrior_camp": tribe.building_speed(&"firewarrior_camp"),
+		&"temple": tribe.building_speed(&"temple"),
+	}
+	counts["early_temple"] = personality.early_temple
+	counts["early_vehicles"] = personality.early_vehicles
+	counts["extra_foresters"] = personality.extra_foresters
+	counts["extra_shops"] = personality.extra_shops
+	counts["ritual_target"] = personality.ritual_target(cache.population)
+	counts["ritual_unlocked"] = personality.ritual_chambers > 0 \
+		and tribe.building_unlocked(&"ritual_chamber")
 	return AIState.next_building_kind(counts)
 
 
@@ -1242,6 +1315,7 @@ func _tick_train(cache: TickCache) -> void:
 				return
 			commands.order_train(building, brave)
 			counts[kind] += 1
+			cache.sent_to_training += 1
 			break
 
 

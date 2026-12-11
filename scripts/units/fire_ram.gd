@@ -395,9 +395,10 @@ func _tick_attack(delta: float) -> void:
 	if attack_target != null:
 		_end_attack()
 	if _building_target_valid():
-		if _due_to_scan(delta):
+		if _building_yields_to_units() and _due_to_scan(delta):
 			# Divert from the building to any enemy unit within aggro (units
 			# before buildings), preferring fresh over already-burning ones.
+			# Only off an auto-picked building: an ORDERED one is kept.
 			var u: Unit = _nearest_enemy_unit(RAM_AGGRO)
 			if u != null:
 				_begin_attack(u)

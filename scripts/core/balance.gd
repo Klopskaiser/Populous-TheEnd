@@ -2842,6 +2842,22 @@ const AI_ARMY_SHARE_WARRIOR: float = 0.40
 const AI_ARMY_SHARE_FIREWARRIOR: float = 0.30
 const AI_ARMY_SHARE_PREACHER: float = 0.30
 
+# --- KI: Schamaninnen-Schicht (Phase 10n Schritt 6, AIPersonality.apply_shaman) ---
+## Verschiebung im Armee-Mix je Bonus: Werwölfin +0,1 Krieger (zulasten der
+## Feuerkrieger), Lamia je +0,1 Prediger und Feuerkrieger (zulasten der Krieger).
+const AI_SHAMAN_SHARE_SHIFT: float = 0.10
+## Kein Anteil fällt darunter, jede Art wird weiter ausgebildet.
+const AI_SHAMAN_SHARE_MIN: float = 0.10
+## Fuchsmagierin: zweite Ritualkammer ab dieser Bevölkerung.
+const AI_RITUAL_SECOND_POP: int = 120
+## Opfer in der Schlange je Ritualkammer (einschließlich des laufenden).
+const AI_RITUAL_QUEUE_PER_CHAMBER: int = 2
+## Höchstens so viele Braves schickt der Opfertakt je KI-Tick los.
+const AI_RITUAL_BATCH: int = 2
+## Wohnraum gilt als voll, wenn höchstens so viele Plätze frei sind: dann wachsen
+## die Hütten nach, und das Opfer kostet den Stamm fast nichts.
+const AI_RITUAL_HOUSING_FULL_HEADROOM: int = 2
+
 # --- KI: Arena-Enge und zwei Baumuster (10g Teil 5) ---
 ## Neuberechnung des Basisabstands (ein Durchlauf ueber ALLE Gebaeude).
 const AI_ARENA_TTL_TICKS: int = 60

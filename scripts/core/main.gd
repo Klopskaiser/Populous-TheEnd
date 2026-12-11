@@ -470,8 +470,7 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 			add_child(ai)
 			ai.setup(tribe, _tribe_commands, _unit_manager, _building_manager,
 				_tree_manager, nav, anchor)
-			ai.personality = AIPersonality.from_id(personalities[tribe.id])
-			tribe.ai_personality_name = ai.personality.display_name()
+			ai.apply_personality(AIPersonality.from_id(personalities[tribe.id]))
 			print("KI %d: Persönlichkeit %s" % [tribe.id, ai.personality.display_name()])
 	if MapGenerator.has_totems(GameState.map_id):
 		_add_totem_world(tribes, anchors, ai_ids)

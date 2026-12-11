@@ -88,6 +88,22 @@ var spell_goals: Array[StringName] = [
 ## charged, even outside an attack wave.
 var spell_raids: bool = true
 
+# --- Shaman layer (phase 10n, apply_shaman) ---------------------------------------
+## Shaman kind this personality was adapted to (&"classic" = no layer yet).
+var shaman: StringName = &"classic"
+## Foresters on top of AIState.forester_target (the werewolf's doubled forester).
+var extra_foresters: int = 0
+## Production shops per kind on top of AIState.workshop_target (the harpy).
+var extra_shops: int = 0
+## The first workshop and the first wharf (with its training hall) right after the
+## first temple instead of from AI_FIRST_SHOPS_POP on (the harpy).
+var early_vehicles: bool = false
+## The first temple right after the firewarrior camp instead of behind the huts (lamia).
+var early_temple: bool = false
+## Ritual chambers wanted: the first one after the temple, a second from
+## AI_RITUAL_SECOND_POP followers on (0 = never, every shaman but the fox mage).
+var ritual_chambers: int = 0
+
 
 static func aggressive() -> AIPersonality:
 	return AIPersonality.new()
@@ -191,6 +207,79 @@ static func resolve_ids(choices: Array[StringName], rng: RandomNumberGenerator) 
 		out.append(pool[pick])
 		pool.remove_at(pick)
 	return out
+
+
+## The shaman layer (phase 10n, plan 10n step 6): first the personality, then her
+## shaman adapts a few values on top — the three personalities stay recognisable.
+## Only once per personality object; &"classic" (and anything unknown) changes nothing.
+##
+## - werewolf: barracks and forester work twice as fast -> more warriors (cheaper in
+##   mana now) at the expense of firewarriors, one forester more.
+## - harpy: workshops and wharf twice as fast, technicians in half the time -> the
+##   first workshop and wharf right after the temple, one shop more per kind.
+## - fox mage: builds ritual chambers and sacrifices surplus braves
+##   (AIController._tick_ritual); saves for the golem spells first.
+## - lamia: temple and fire temple twice as fast -> the temple early, more preachers
+##   and firewarriors at the expense of warriors.
+func apply_shaman(kind: StringName) -> void:
+	if shaman != &"classic" or kind == shaman:
+		return
+	match kind:
+		&"werewolf":
+			_shift_share(&"warrior", &"firewarrior", Balance.AI_SHAMAN_SHARE_SHIFT)
+			extra_foresters = 1
+		&"harpy":
+			early_vehicles = true
+			extra_shops = 1
+		&"fox_mage":
+			ritual_chambers = 2
+			var goals: Array[StringName] = [&"golem", &"demon_golem"]
+			for goal in spell_goals:
+				if not goals.has(goal):
+					goals.append(goal)
+			spell_goals = goals
+		&"lamia":
+			early_temple = true
+			_shift_share(&"preacher", &"warrior", Balance.AI_SHAMAN_SHARE_SHIFT)
+			_shift_share(&"firewarrior", &"warrior", Balance.AI_SHAMAN_SHARE_SHIFT)
+		_:
+			return
+	shaman = kind
+
+
+## Moves `amount` of the army mix from `from` to `to`; `from` keeps at least
+## AI_SHAMAN_SHARE_MIN (every kind still gets trained).
+func _shift_share(to: StringName, from: StringName, amount: float) -> void:
+	var have: float = _share(from)
+	var moved: float = clampf(have - Balance.AI_SHAMAN_SHARE_MIN, 0.0, amount)
+	_set_share(from, have - moved)
+	_set_share(to, _share(to) + moved)
+
+
+func _share(kind: StringName) -> float:
+	match kind:
+		&"warrior":
+			return share_warrior
+		&"firewarrior":
+			return share_firewarrior
+	return share_preacher
+
+
+func _set_share(kind: StringName, value: float) -> void:
+	match kind:
+		&"warrior":
+			share_warrior = value
+		&"firewarrior":
+			share_firewarrior = value
+		_:
+			share_preacher = value
+
+
+## Ritual chambers wanted at this population (0 without the fox mage).
+func ritual_target(population: int) -> int:
+	if ritual_chambers <= 0:
+		return 0
+	return mini(ritual_chambers, 1 if population < Balance.AI_RITUAL_SECOND_POP else 2)
 
 
 func id() -> StringName:

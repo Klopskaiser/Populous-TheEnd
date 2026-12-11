@@ -237,6 +237,29 @@ func test_deck_firewarrior_fires_with_bonus_reach_only_standing() -> void:
 	_free_world(w)
 
 
+## Building order with firewarriors on deck AND an enemy unit in deck reach: the
+## crew lobs at the ordered building, not at the unit (user check 2026-12-11).
+func test_deck_firewarriors_keep_to_the_ordered_building() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _spawn_ship(w, 0, w.nav.cell_to_world(Vector2i(60, 60)))
+	_board(w, ship, FIREWARRIOR_SCENE)
+	_board(w, ship, FIREWARRIOR_SCENE)
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1,
+		Vector2i(66, 59), 0, true)
+	var foe: Unit = w.unit_manager.spawn_unit(
+		WARRIOR_SCENE, 1, w.nav.cell_to_world(Vector2i(53, 60)))
+	foe.max_health = 1000
+	foe.health = 1000
+	ship.order_attack_building(hut)
+	var hp0: int = hut.health
+	for i in range(150):
+		_tick_world(w)
+	check(ship.attack_building == hut or hut.health <= 0, "the building order stays set")
+	check(hut.health < hp0, "the deck firewarriors hit the ordered building")
+	check(foe.health == foe.max_health, "the unit in reach is not fired at")
+	_free_world(w)
+
+
 func test_warrior_only_ship_never_attacks() -> void:
 	var w: Dictionary = _make_world()
 	var ship: Airship = _spawn_ship(w, 0, w.nav.cell_to_world(Vector2i(60, 60)))

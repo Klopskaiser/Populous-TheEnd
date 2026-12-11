@@ -908,3 +908,28 @@ func test_death_ends_the_flame_burst_at_once() -> void:
 		"a destroyed ram deals no further flame damage (%d -> %d)"
 			% [hp_before, victim.health])
 	_free_world(w)
+
+
+## An ORDERED building is burnt even with an enemy unit inside the ram's aggro
+## (user bug 2026-12-11: the ram turned on the units around the building).
+func test_ordered_building_is_not_dropped_for_units_in_range() -> void:
+	var w: Dictionary = _make_world()
+	var ram: FireRam = _armed_ram(w)
+	var cell: Vector2i = w.nav.world_to_cell(ram.position + Vector3(0, 0, 6.0))
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1, cell, 0, true)
+	# Beside the ram: inside its 12 m aggro, outside the warrior's 8 m melee aggro.
+	var foe: Unit = w.unit_manager.spawn_unit(
+		WARRIOR_SCENE, 1, ram.position + Vector3(-10.5, 0, 0))
+	foe.max_health = 1000
+	foe.health = 1000
+	check(ram._nearest_enemy_unit(FireRam.RAM_AGGRO) == foe, "the warrior is within ram aggro")
+	ram.order_attack_building(hut)
+	var switched: bool = false
+	var ticks: int = 0
+	while hut.destruction_stage() < 1 and ticks < 600:
+		_tick_world(w)
+		switched = switched or ram.attack_target == foe
+		ticks += 1
+	check(not switched, "the ram never swaps the ordered building for the warrior")
+	check(hut.destruction_stage() >= 1, "the ordered hut burns")
+	_free_world(w)

@@ -1011,6 +1011,39 @@ func test_bombard_own_raided_building() -> void:
 	_free_world(w)
 
 
+## An ORDERED building is bombarded even with an enemy unit standing in the fire
+## band (user bug 2026-12-11: the catapult shelled the units around the building
+## instead). The auto-picked focus still yields to units (_auto_acquire tests).
+func test_ordered_building_is_not_dropped_for_units_in_range() -> void:
+	var w: Dictionary = _make_world()
+	var engine: SiegeEngine = w.unit_manager.spawn_unit(
+		SIEGE_SCENE, 0, Vector3(40, 0, 60)) as SiegeEngine
+	_board_crew(w, engine)
+	_board_crew(w, engine)
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1, Vector2i(53, 59), 0, true)
+	# Inside the fire band (3..16 m), outside the warrior's melee aggro of the crew.
+	var foe: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(40, 0, 72))
+	foe.max_health = 1000
+	foe.health = 1000
+	check(engine._nearest_enemy_unit(engine.fire_range()) == foe,
+		"the warrior stands in the catapult's fire band")
+	engine.order_attack_building(hut)
+	check(engine._building_ordered, "the order marks the building focus as ordered")
+	var switched: bool = false
+	var ticks: int = 0
+	while hut.destruction_stage() < 1 and hut.health > 0 and ticks < 600:
+		_tick_world(w)
+		switched = switched or engine.attack_target == foe
+		ticks += 1
+	check(not switched, "the catapult never swaps the ordered building for the warrior")
+	check(hut.destruction_stage() >= 1 or hut.health <= 0, "the ordered hut is hit")
+	# The auto scan's focus is NOT ordered and still yields to units.
+	engine._set_building_target(hut, true)
+	check(not engine._building_ordered and engine._building_yields_to_units(),
+		"an auto-picked building focus stays interruptible")
+	_free_world(w)
+
+
 ## The order path: an own building is only a valid bombardment target while
 ## raiders demolish it — and only for siege engines, never for foot units.
 func test_order_attack_own_building_only_with_raiders() -> void:
