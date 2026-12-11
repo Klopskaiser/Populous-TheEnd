@@ -165,7 +165,9 @@ func _stage_up() -> void:
 	var cap_before: int = max_health_cap()
 	stage += 1
 	max_health = max_health_cap()
-	health = mini(health + max_health - cap_before, max_health)
+	# The raised limit comes with the new hit points, plus the Stufenheilung (2026-12-11). Wood
+	# growth never calls this: it is gradual and has no stage-up.
+	health = mini(health + max_health - cap_before + Balance.GOLEM_STAGE_HEAL, max_health)
 	_queue_stretch()
 	_apply_speed()
 	if ignores_unit_collision() != was_giant:

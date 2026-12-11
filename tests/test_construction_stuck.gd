@@ -387,7 +387,10 @@ func test_can_place_at_still_allows_tight_but_workable_placement() -> void:
 func test_trapped_worker_is_snapped_back_onto_walkable_ground() -> void:
 	var w: Dictionary = _make_world()
 	var site: Hut = w.commands.place_building(w.tribe, HUT_SCENE, Vector2i(60, 60)) as Hut
-	# Standing INSIDE the (solid) footprint, exactly where graders stand.
+	# The plot is open while it is graded (2026-12-11); level it so it is solid.
+	for c: Vector2i in site._flatten_remaining.keys().duplicate():
+		site.work_flatten(c, 10.0)
+	# Standing INSIDE the (solid) footprint, exactly where builders stand.
 	var inside: Vector2i = site.cell + Vector2i(1, 1)
 	var brave: Brave = w.unit_manager.spawn_unit(
 		BRAVE_SCENE, 0, w.nav.cell_to_world(inside)) as Brave

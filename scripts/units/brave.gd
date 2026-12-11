@@ -2077,6 +2077,13 @@ func _seek(target_pos: Vector3, arrive_range: float, delta: float,
 	if not _has_path() or _seek_goal.distance_to(target_pos) > 0.5:
 		_seek_goal = target_pos
 		if not _plan_path_to(target_pos):
+			if allow_direct and _on_job_plot(position) and _on_job_plot(target_pos):
+				# Both ends on the site's own plot (open while it is graded): a
+				# pocket of half-graded ground is no reason to give up — the
+				# worker walks straight across, as over the solid plot before.
+				_path = PackedVector3Array([target_pos])
+				_path_index = 0
+				return false
 			_on_seek_failed()
 			return false
 	if _advance_path(delta):
@@ -2091,6 +2098,14 @@ func _seek(target_pos: Vector3, arrive_range: float, delta: float,
 		else:
 			_on_seek_failed()
 	return false
+
+
+## True when `pos` lies on the job site's plot or the path to its door
+## (Building.work_rect), or right at their edge.
+func _on_job_plot(pos: Vector3) -> bool:
+	if job == null or not is_instance_valid(job) or nav_grid == null:
+		return false
+	return job.work_rect().grow(1).has_point(nav_grid.world_to_cell(pos))
 
 
 ## Unreachable goal: give up the current sub-task (job workers pick a new

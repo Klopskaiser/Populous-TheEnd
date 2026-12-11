@@ -599,3 +599,53 @@ func test_flak_reload_swings_the_magazine_up_and_fills_it() -> void:
 	check(FlakRig.reload_fill(0.1) == 0.0, "empty when it swings up")
 	check(FlakRig.reload_fill(0.85) == 1.0, "full before it swings down")
 	check(FlakRig.reload_fill(0.5) > FlakRig.reload_fill(0.3), "filling in between")
+
+
+## Nutzervorgabe 2026-12-11: zerstört explodiert der Bolzenwerfer sofort wie die
+## Feuerramme (kein Abbrennen) — derselbe Todesschaden im selben Feld
+## (Balance.FIRERAM_DEATH_BLAST_*: 2 vor, 4 hinter der Mitte, 3 breit).
+func test_flak_explodes_on_destruction_like_the_fire_ram() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(60, 0, 60)) as CrossbowFlak
+	flak._heading = Vector3(0, 0, 1)
+	var p: Vector3 = flak.position
+	var front_in: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, p + Vector3(0, 0, 1.5))
+	var back_in: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, p + Vector3(0, 0, -3.5))
+	var friend_in: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, p + Vector3(1.2, 0, 0.5))
+	var side_out: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, p + Vector3(2.0, 0, 0.5))
+	var front_out: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, p + Vector3(0, 0, 2.5))
+	check(flak.explodes_on_destruction(), "the flak is an exploding vehicle")
+	check(flak.wreck_style() == VehicleWreck.BLAST, "its wreck is blown apart")
+	check(CrossbowFlak.BLAST_DAMAGE == FireRam.BLAST_DAMAGE
+			and CrossbowFlak.BLAST_DAMAGE == Balance.FIRERAM_DEATH_BLAST_DAMAGE,
+		"the flak's blast damage is the fire ram's")
+	flak.ignite(p)
+	check(flak.state == Unit.State.DEAD, "one fire hit destroys it at once")
+	check(not flak.is_burning(), "it does not burn down first")
+	check(front_in.health == front_in.max_health - Balance.FIRERAM_DEATH_BLAST_DAMAGE,
+		"unit 1.5 m ahead took the fire ram's blast damage")
+	check(front_in.state == Unit.State.THROWN, "... and was thrown into an arc")
+	check(back_in.health == back_in.max_health - Balance.FIRERAM_DEATH_BLAST_DAMAGE,
+		"unit 3.5 m behind took the blast damage")
+	check(friend_in.health == friend_in.max_health - Balance.FIRERAM_DEATH_BLAST_DAMAGE,
+		"own unit inside the field is hit too (friendly fire)")
+	check(side_out.health == side_out.max_health and front_out.health == front_out.max_health,
+		"units outside the field stay unhurt")
+	# A catapult still burns for a while before it breaks apart.
+	var cat: SiegeEngine = w.unit_manager.spawn_unit(
+		SIEGE_SCENE, 0, Vector3(80, 0, 80)) as SiegeEngine
+	cat.ignite(cat.position)
+	check(cat.state != Unit.State.DEAD and cat.is_burning(),
+		"the catapult burns instead (no explosion)")
+	# Drowning stays blast-free like the ram's.
+	var flak2: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 80)) as CrossbowFlak
+	var bystander: Unit = w.unit_manager.spawn_unit(
+		BRAVE_SCENE, 1, flak2.position + Vector3(0, 0, 1.0))
+	flak2.drown()
+	check(flak2.state == Unit.State.DEAD, "the flak drowned")
+	check(bystander.health == bystander.max_health
+			and bystander.state != Unit.State.THROWN,
+		"drowning triggers no blast")
+	_free_world(w)

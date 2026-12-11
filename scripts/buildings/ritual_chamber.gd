@@ -61,13 +61,12 @@ func asset_kind() -> StringName:
 	return &"ritual_chamber"
 
 
-## Mana while a brave is inside: as much per brave as a warrior costs at the
-## barracks (TRAINING_MANA_PER_BUILDING over WARRIOR_CAMP_TRAINING_TIME), spread
-## over the chamber's own shorter time — user spec "kostet Mana wie die
-## Kriegerproduktion".
+## Mana while a brave is inside: by time like every training building, times
+## RITUAL_CHAMBER_MANA_MULT (user spec 2026-12-11) — 1,2 per sacrifice in 1 s as
+## before, but a faster chamber makes each sacrifice cheaper. Until then the rate
+## was scaled so a sacrifice cost 1,2 whatever the training time.
 func training_mana_rate() -> float:
-	return Balance.TRAINING_MANA_PER_BUILDING * Balance.WARRIOR_CAMP_TRAINING_TIME \
-		/ maxf(training_time, 0.001)
+	return Balance.TRAINING_MANA_PER_BUILDING * Balance.RITUAL_CHAMBER_MANA_MULT
 
 
 ## The brave is gone (the base frees it and, with `produces` null, spawns

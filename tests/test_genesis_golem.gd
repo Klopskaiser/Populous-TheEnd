@@ -91,10 +91,10 @@ func test_spell_is_the_players_alone_and_costs_what_the_demon_golem_costs() -> v
 	check(spell != null and spell is GenesisGolemSpell, "the player's set carries the Genesis golem")
 	check(w.t1.get_spell(&"genesis_golem") == null, "the default set (the AI's) does not")
 	var demon: Spell = w.t0.get_spell(&"demon_golem")
-	check(is_equal_approx(spell.charge_cost, demon.charge_cost)
+	check(is_equal_approx(spell.charge_cost, 650.0) and is_equal_approx(demon.charge_cost, 600.0)
 		and spell.max_charges == demon.max_charges
 		and is_equal_approx(spell.cast_range, demon.cast_range),
-		"costs, charges and range of the demon golem")
+		"650 against the demon's 600 (2026-12-11); charges and range of the demon golem")
 	spell.charges = 1
 	check(spell.cast(w.t0, Vector3(50, 5, 50), w.ctx), "the cast succeeds")
 	var found: GenesisGolem = null
@@ -181,22 +181,38 @@ func test_braves_are_assigned_to_one_genesis_golem_each() -> void:
 	_free_world(w)
 
 
-func test_an_assigned_brave_heals_fifteen_at_once_and_fifteen_over_five_seconds() -> void:
+func test_an_assigned_brave_heals_ten_at_once_and_ten_over_five_seconds() -> void:
 	var w: Dictionary = _make_world()
 	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
 	g.health = 500
 	g.credit_brave(1.0)
-	check(g.health == 515, "15 at once (user spec 2026-11-23, before 30) (%d)" % g.health)
-	check_near(g.pending_kill_heal(), 15.0, "15 still to come", 0.001)
+	check(g.health == 510, "10 at once (user spec 2026-12-11, before 15, before that 30) (%d)" % g.health)
+	check_near(g.pending_kill_heal(), 10.0, "10 still to come", 0.001)
 	for i in range(int(5.0 / TICK) + 2):
 		g._tick_kill_heal(TICK)
-	check_near(float(g.health) + g._heal_frac, 530.0, "and 15 over 5 s (%d)" % g.health, 0.001)
+	check_near(float(g.health) + g._heal_frac, 520.0, "and 10 over 5 s (%d)" % g.health, 0.001)
 	check_near(g.pending_kill_heal(), 0.0, "nothing left", 0.001)
 	g.health = 500
 	g._heal_frac = 0.0
 	GenesisGolem.credit_brave_to_tribe(w.t0)
 	GenesisGolem.credit_brave_to_tribe(w.t0)
-	check(g.health == 530 and is_equal_approx(g.pending_kill_heal(), 30.0), "it stacks (%d)" % g.health)
+	check(g.health == 520 and is_equal_approx(g.pending_kill_heal(), 20.0), "it stacks (%d)" % g.health)
+	_free_world(w)
+
+
+## Stufenheilung (Nutzervorgabe 2026-12-11): ein Stufenaufstieg heilt GOLEM_STAGE_HEAL (100) sofort,
+## zusaetzlich zu den +40 der hoeheren Obergrenze und zur Heilung des Braves selbst.
+func test_a_stage_up_heals_a_hundred_at_once() -> void:
+	var w: Dictionary = _make_world()
+	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
+	g.health = 500
+	for i in range(9):
+		g.credit_brave(1.0)
+	check(g.stage == 0 and g.health == 590, "nine braves: 10 each at once, no stage yet (%d)" % g.health)
+	g.credit_brave(1.0)
+	check(g.stage == 1, "the tenth brave brings stage 1")
+	check(Balance.GOLEM_STAGE_HEAL == 100 and g.health == 590 + 40 + 100 + 10,
+		"stage-up: +40 limit, +100 stage heal, +10 for the brave (%d)" % g.health)
 	_free_world(w)
 
 

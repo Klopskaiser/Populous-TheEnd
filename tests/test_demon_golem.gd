@@ -85,7 +85,7 @@ func test_spell_is_the_players_alone_and_costs_what_the_golem_costs() -> void:
 	check(is_equal_approx(spell.charge_cost, 600.0) and is_equal_approx(golem.charge_cost, 800.0)
 		and spell.max_charges == golem.max_charges
 		and is_equal_approx(spell.cast_range, golem.cast_range),
-		"600 against the golem's 800 (2026-11-18); same charges and range")
+		"600 against the golem's 800 (2026-12-11 back from 650 / 850); same charges and range")
 	check(Spell.create_default_set().size() + 3 == Spell.create_player_set().size(),
 		"the full set (every tribe in the game, the AI too since 2026-11-21) is the default set plus the demon and the Genesis golem and tree growth (2026-12-06)")
 	spell.charges = 1
@@ -625,7 +625,7 @@ func test_a_growth_step_heals_ninety_at_once_and_one_hundred_thirty_five_over_fi
 
 
 ## Die Ladung kostet 600 (Nutzervorgabe 2026-11-16: ein Drittel weniger als der damalige Golem mit 900; seit der
-## Golem 800 kostet, 2026-11-18, bleibt sie fest bei 600).
+## Golem 800 kostet, 2026-11-18, fest 600; am 2026-12-11 kurz 650 / 850, dann wieder 600 / 800).
 func test_the_demon_golem_charge_costs_a_third_less_than_the_golem() -> void:
 	var spell: Spell = DemonGolemSpell.new()
 	check_near(spell.charge_cost, 600.0, "600 (the golem: 800)", 0.001)

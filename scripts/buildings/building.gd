@@ -495,7 +495,13 @@ func worker_can_reach(from: Vector3) -> bool:
 	var mine: int = approach_island()
 	if mine < 0:
 		return false
-	var theirs: int = nav_grid.island_at(nav_grid.world_to_cell(from))
+	var from_cell: Vector2i = nav_grid.world_to_cell(from)
+	if work_rect().has_point(from_cell):
+		# On its own plot: a grader there may stand in a pocket that half-graded
+		# ground cut off for a moment (the open plot, _wants_open_plot). Grading
+		# goes on from there — like on the solid plot before.
+		return true
+	var theirs: int = nav_grid.island_at(from_cell)
 	if theirs < 0:
 		# The worker's own cell is not walkable — it stands ON a footprint
 		# (graders do), on a cliff or in shallow water. That says nothing about
@@ -552,32 +558,29 @@ func init_construction() -> void:
 	foundation_done = false
 	_flatten_remaining.clear()
 	_flatten_claims.clear()
-	var total: float = 0.0
-	var count: int = 0
-	for vz in range(cell.y, cell.y + footprint.y + 1):
-		for vx in range(cell.x, cell.x + footprint.x + 1):
-			total += terrain_data.vertex_height(vx, vz)
-			count += 1
-	flatten_target = total / float(count)
+	flatten_target = EntrancePath.flatten_target_of(terrain_data, footprint_rect())
 	for z in range(cell.y, cell.y + footprint.y):
 		for x in range(cell.x, cell.x + footprint.x):
 			_flatten_remaining[Vector2i(x, z)] = true
-	# The entrance cell is levelled too, so the doorway sits flush — but that is
-	# purely cosmetic, and it must never become a blocker (10i, F3). Inside a
-	# FOREIGN footprint it can never be graded, _flatten_remaining would never
-	# empty, foundation_done would stay false and add_build_progress stays gated
-	# forever. Grading it there would also deform the neighbour's foundation.
-	var entrance: Vector2i = entrance_cell()
-	if terrain_data != null and terrain_data.in_bounds(entrance) \
-			and not _cell_in_foreign_footprint(entrance):
-		_flatten_remaining[entrance] = true
+	# The doorway and, where the graded plot would cut it off, a path from the
+	# door to open ground are levelled too (user spec 2026-12-11). The cells
+	# never lie in a FOREIGN footprint (10i, F3: such a cell could never be
+	# graded, and grading it would deform the neighbour's foundation).
+	# The plot opens FIRST: the planning asks for islands, and labels computed
+	# with the plot solid would stay cached (NavGrid.ISLAND_REFRESH_MS) and cut
+	# the open plot off for the graders.
+	_sync_plot_open()
+	_plan_entrance_path()
 	_flatten_stall.clear()
 	_flatten_stall_tick = 0.0
+	_sync_plot_open()
 
 
 # --- Gameplay tick (driven by BuildingManager) -----------------------------------
 
 func tick(delta: float) -> void:
+	if _plot_open != _wants_open_plot():
+		_sync_plot_open()   # e.g. a site restored from a save game
 	# Lava contact must be CONTINUOUS to wreck: once the grace window runs out
 	# without a fresh add_lava_contact(), the accumulated contact time is void.
 	if _lava_contact_grace > 0.0:
@@ -1705,7 +1708,77 @@ func site_tree(from: Vector3) -> TreeResource:
 	return best
 
 
+# --- Path to the entrance (user spec 2026-12-11) ------------------------------------
+
+## Planned height of the vertices graded OUTSIDE the footprint (doorway and path
+## to it). Footprint vertices are not listed: they go to flatten_target.
+var _vertex_goal: Dictionary[Vector2i, float] = {}
+## Bounding rect of the cells graded outside the footprint; size 0 = none.
+var _path_rect: Rect2i = Rect2i()
+
+## Footprint plus the cells graded in front of it — where the site's workers
+## legitimately stand while it is graded.
+func work_rect() -> Rect2i:
+	if _path_rect.size == Vector2i.ZERO:
+		return footprint_rect()
+	return footprint_rect().merge(_path_rect)
+
+
+## Plans the doorway and, where needed, a path from the door to open ground
+## (EntrancePath; can_place_at refused plots without one). Cells that need
+## grading join _flatten_remaining, their vertex heights go to _vertex_goal.
+## No path (the ground changed since placement): nothing outside the footprint
+## is graded, the doorway stays as it is.
+func _plan_entrance_path() -> void:
+	_vertex_goal.clear()
+	_path_rect = Rect2i()
+	if terrain_data == null:
+		return
+	var ep: EntrancePath = EntrancePath.new(terrain_data, nav_grid, footprint_rect(),
+		orientation, flatten_target)
+	var path: Array[Vector2i] = ep.find()
+	if path.is_empty():
+		return
+	var goals: Dictionary[Vector2i, float] = ep.goals(path)
+	for v: Vector2i in goals.keys():
+		if not ep.is_footprint_vertex(v):
+			_vertex_goal[v] = goals[v]
+	for c in path:
+		var changes: bool = c == path[0]   # the doorway always sits flush
+		for v in EntrancePath.cell_vertices(c):
+			if absf(ep.planned_height(v, goals) - terrain_data.vertex_height(v.x, v.y)) > FLATTEN_EPS:
+				changes = true
+		if changes:
+			_flatten_remaining[c] = true
+			var r: Rect2i = Rect2i(c, Vector2i.ONE)
+			_path_rect = r if _path_rect.size == Vector2i.ZERO else _path_rect.merge(r)
+
+
 # --- Flatten phase -------------------------------------------------------------------
+
+## True while the footprint is open for walking (NavGrid.set_plot_open).
+var _plot_open: bool = false
+
+
+## A bare plot that is still being graded is walkable (user report 2026-12-11):
+## nothing stands on it yet, and the graders must be able to walk across it to
+## their cells. With a solid plot they could only reach a cell by a direct
+## walk from its edge — next to a slope the graded edge became a step too high
+## to pass, the remaining cells were cut off and the workers stood stuck. The
+## plot closes the moment the foundation is level; from then on the building
+## rises and _clear_footprint keeps strangers off it.
+func _wants_open_plot() -> bool:
+	return under_construction and not foundation_done and not _destroyed \
+		and not demolishing
+
+
+func _sync_plot_open() -> void:
+	var want: bool = _wants_open_plot()
+	if want == _plot_open:
+		return
+	_plot_open = want
+	if nav_grid != null:
+		nav_grid.set_plot_open(footprint_rect(), want)
 
 ## Grading starts only once the plot is free of trees.
 func needs_flatten() -> bool:
@@ -1763,6 +1836,7 @@ func _tick_flatten_stall(delta: float) -> void:
 		foundation_done = true
 		position.y = flatten_target
 		_flush_deformation()
+		_sync_plot_open()
 
 
 func flatten_cell_pending(c: Vector2i) -> bool:
@@ -1815,10 +1889,11 @@ func work_flatten(c: Vector2i, amount: float) -> bool:
 	var done: bool = true
 	for dz in range(2):
 		for dx in range(2):
+			var goal: float = _vertex_goal.get(Vector2i(c.x + dx, c.y + dz), flatten_target)
 			var h: float = terrain_data.vertex_height(c.x + dx, c.y + dz)
-			var nh: float = move_toward(h, flatten_target, amount)
+			var nh: float = move_toward(h, goal, amount)
 			terrain_data.set_vertex_height(c.x + dx, c.y + dz, nh)
-			if absf(nh - flatten_target) > FLATTEN_EPS:
+			if absf(nh - goal) > FLATTEN_EPS:
 				done = false
 	_mark_dirty(c)
 	_flatten_stall[c] = 0.0   # somebody reached it: its stall clock restarts
@@ -1829,6 +1904,7 @@ func work_flatten(c: Vector2i, amount: float) -> bool:
 			foundation_done = true
 			position.y = flatten_target  # settle onto the levelled ground
 			_flush_deformation()
+			_sync_plot_open()
 	return done
 
 
@@ -1950,6 +2026,7 @@ func finish_construction() -> void:
 	under_construction = false
 	foundation_done = true
 	build_progress = 1.0
+	_sync_plot_open()
 	# Leave the site HP model: the finished building has the full max_health,
 	# minus any damage the site took (repairable like any other damage).
 	if _site_hp_cap > 0:
@@ -2022,6 +2099,7 @@ func destroy() -> void:
 	# and its wood is lost with the building (like repair_wood).
 	demolishing = false
 	abandon_upgrade()
+	_plot_open = false   # fill_solid_region(false) drops the open flags as well
 	if nav_grid != null:
 		nav_grid.fill_solid_region(footprint_rect(), false)
 	# The footprint is walkable again: the demolishers step out alive (IDLE).

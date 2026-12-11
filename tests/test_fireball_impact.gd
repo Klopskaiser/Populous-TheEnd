@@ -340,3 +340,51 @@ func test_boosted_roll_outlasts_its_minimum_duration() -> void:
 			% [rolled, Balance.FW_FIREBALL_ROLL_DURATION])
 	ball.free()
 	_free_world(w)
+
+
+# --- Bug 2026-12-11: a ball in flight at a unit that leaves the world ---------------
+
+## A melee raider steps into a building while a fireball is already on its way to
+## it: the ball must fizzle, not hit. The hit used to land anyway and its roll/lift
+## replaced the raider's RAID state — no building held the unit any more, and the
+## orphan sweep had to pull it back out ("Verwaiste Einheit zurückgeholt: preacher").
+func test_ball_in_flight_spares_a_unit_that_left_the_world() -> void:
+	var w: Dictionary = _make_world()
+	var shooter: Unit = _spawn(w, FIREWARRIOR_SCENE, 0, Vector2(50, 50))
+	var victim: Unit = _tough(_spawn(w, WARRIOR_SCENE, 1, Vector2(54, 50)))
+	var ball: Fireball = Fireball.new()
+	ball.setup(shooter, victim, shooter.position + Vector3(0.0, 1.1, 0.0))
+	ball.tick(TICK)
+	w.unit_manager.remove_from_world(victim)
+	var before: int = victim.health
+	var state_before: int = victim.state
+	var ticks: int = 0
+	while not ball.done and ticks < 400:
+		ball.tick(TICK)
+		ticks += 1
+	check(ball.done, "the ball ends its flight")
+	check(victim.health == before, "the unit out of the world takes no damage (%d -> %d)"
+		% [before, victim.health])
+	check(victim.state == state_before, "and keeps its state (no roll, no lift)")
+	ball.free()
+	_free_world(w)
+
+
+## Same for a unit housed on a tower platform meanwhile (protected reserve).
+func test_ball_in_flight_spares_a_garrisoned_unit() -> void:
+	var w: Dictionary = _make_world()
+	var shooter: Unit = _spawn(w, FIREWARRIOR_SCENE, 0, Vector2(50, 50))
+	var victim: Unit = _tough(_spawn(w, WARRIOR_SCENE, 1, Vector2(54, 50)))
+	var ball: Fireball = Fireball.new()
+	ball.setup(shooter, victim, shooter.position + Vector3(0.0, 1.1, 0.0))
+	ball.tick(TICK)
+	victim.garrison_housed = true
+	var before: int = victim.health
+	var ticks: int = 0
+	while not ball.done and ticks < 400:
+		ball.tick(TICK)
+		ticks += 1
+	check(victim.health == before, "the housed unit takes no damage (%d -> %d)"
+		% [before, victim.health])
+	ball.free()
+	_free_world(w)

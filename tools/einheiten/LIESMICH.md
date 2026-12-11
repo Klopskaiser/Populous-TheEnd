@@ -12,6 +12,8 @@ Bewegungen und Sheets kommen aus Code (Blender), es wird keine fremde Grafik gel
 |---|---|
 | `einheit_bauen.py` | Blender: Körper, Skelett, Ausrüstung, Bilder, Sheets |
 | `bewegung.py` | Haltungen und Clips (von `einheit_bauen.py` geladen), Tabelle `CLIPS` am Ende |
+| `wolf.py`, `wolf_clips.py`, `lamia.py`, `lamia_clips.py` | die Schamaninnen: eigene Figur je Modul (Abschnitte „Werwölfin“ und „Lamia“) |
+| `harpie.py`, `harpie_clips.py` | die Harpie (Abschnitt „Harpie“), Modell und 13 Sheets, im Spiel eingebaut |
 | `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen |
 | `sheets\brave`, `sheets\warrior`, `sheets\technician`, `sheets\firewarrior`, `sheets\preacher` | gerenderte Sheets, Masken und `manifest.json` |
 | `bilder\` | Entwürfe, `bilder\vorschau\` die Vorschauen der Sheets |
@@ -223,6 +225,378 @@ weniger als 2 px frei sind (`ANGESCHNITTEN`).
 - Der Feuerkrieger schlägt im Spiel nie mit der Faust, der Priester tritt nie
   (`Balance.FIREWARRIOR_*_CHANCE`, `PREACHER_KICK_CHANCE`); `punch` bzw. `kick` sind trotzdem
   gerendert, falls sich das ändert.
+
+## Werwölfin (`wolf.py`, Einheit `werwoelfin`)
+
+Seit 2026-12-11. **Stand: Modell vom Auftraggeber abgenommen (zweite Fassung), alle 13 Sheets
+gerendert nach `sheets\shaman_werewolf` und seit 2026-12-11 abends im Spiel eingebaut
+(`assets\units\shaman_werewolf`, nur das Aussehen); Abnahme der Animationen offen.**
+Einbauen wie bei den Fußeinheiten, Zielordner `assets\units\shaman_werewolf`; Bild aus dem
+Spiel-Renderer: `tests\diag_shaman_looks.gd` (ohne `--headless`).
+Die Werwölfin ist die erste der drei wählbaren Schamaninnen (`docs\game_spec.md` §4 „Drei
+Schamaninnen zur Wahl“, im Spiel später `assets\units\shaman_werewolf`).
+
+**Vorgaben des Auftraggebers (2026-12-11):** weibliche Figur, Fell silbergrau, keine Kleidung außer
+Halsband und zwei Armreifen, die die Stammesfarbe tragen. Grobvorlage war sein früherer Entwurf
+`ronja.blend` (dort nur die große Insel im Objekt `body`; `body.001`, `kopf` und die losen
+Krallen, Zähne und Augen sind Kopiervorlagen). Der Kopf der Vorlage sollte neu, der Rest durfte es.
+Erst das Modell abnehmen lassen, dann Animationen.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- werwoelfin entwurf
+```
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- werwoelfin sheets
+```
+
+`entwurf` schreibt (rund 1,5 min) `bilder\werwoelfin_entwurf.png`, `_kopf.png` (Kopf groß aus vier
+Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\werwoelfin.blend`. `sheets` (rund
+4 min, einzelne mit drittem Argument wie bei den Fußeinheiten) schreibt nach
+`sheets\shaman_werewolf`; Vorschau und Prüfung wie oben (`vorschau.py`, `sheets_pruefen.py`).
+
+- **Aus der Vorlage übernommen:** Zehengänger-Beine (Knie vorn, Sprunggelenk hinten, langer
+  Mittelfuß, Pfote), buschige Rute, breite Hüften, schmale Taille, Wolfskopf mit Stehohren. Neu
+  aus Code gebaut, kein Netz der Vorlage ist geladen. Scheitel 1,74 m, Ohrspitzen 1,85 m.
+- **Rückmeldung zum ersten Entwurf (2026-12-11):** alles wirkte dürr und schmal. Gewünscht: Hände
+  größer, mehr Klauen als normale Hände und fließend aus dem Arm; mehr Struktur und etwas mehr
+  Muskeln an Armen und Beinen; Füße größer und mächtiger; Schultern etwas breiter, aber nicht zu
+  männlich, die Arme wirkten angeklebt. Umgesetzt am selben Tag: Schultergürtel (Kappenmuskel,
+  Schlüsselbein, Füllung zur Achsel), Schulter 12 mm weiter außen, Muskelpakete an Oberarm,
+  Unterarm, Schenkel und Wade, Rumpf breiter und tiefer, Pranke mit Handwurzel im Querschnitt des
+  Unterarms (rund 18 cm ohne Krallen), Pfote rund ein Drittel größer. Vorher und nachher von vorn:
+  `bilder\werwoelfin_vergleich.png`. Diese Fassung hat er am selben Tag abgenommen („Passt, animieren“).
+- **Aufbau:** Rumpf, Arme, Beine und Rute sind eine Haut wie bei den Fußeinheiten (Voxel-Netz
+  6 mm, Gewichte aus Bone Heat). Kopf, Hände und Pfoten sind feiner gebaut (3 bis 3,5 mm), hängen
+  starr an `head`, `hand`, `toe` und sind in dasselbe Objekt `Koerper` gefügt. Die Naht am
+  Handgelenk verdeckt der Armreif. Ohren sind saubere Schläuche (nicht verschmolzen), damit das
+  Innenohr passt. Der Kopf ist um `KOPF_MASS` (1,10) vergrößert.
+- **Fell:** drei Materialien desselben Netzes, nach der Lage der Fläche vergeben (`ton_koerper`,
+  `ton_kopf`): `pelz` silbergrau, `pelz_hell` (Kehle, Brust, Bauch, Backen, Schnauze unten,
+  Hände, Pfoten, Rutenspitze), `pelz_dunkel` (Scheitel, Aalstrich, Ohrspitzen). Zwischen den
+  Felltönen zieht der Renderer keine Linie (`PELZ`, `ohne_pelzgrenzen` in `einheit_bauen.py`).
+  Fellzacken (`buschel`): Backen, Nacken, Schopf, Brust, Ellbogen, Rute.
+- **Stammesfarbe:** Halsband und beide Armreife im Material `tuch`. In der Spielzelle sind das
+  je 2 bis 3 Bildpunkte, deutlich weniger Fläche als der Lendenschurz der Fußeinheiten.
+- **Skelett:** dieselben Knochennamen wie die Fußeinheiten, damit `bewegung.py` passt: `foot`
+  ist der Mittelfuß (Sprunggelenk bis Ballen), `toe` die Pfote; als „Knöchel“ der festen
+  Fußziele gilt das Sprunggelenk (`HOCKE`). Dazu `tail1` bis `tail4`. Die Schurzknochen gibt
+  es, sie verformen nichts. Ohren und Kiefer haben keine Knochen.
+- **Ruhepose** (`bewegung.stand`): Arme 14° ab, die Rute schwingt zu ihrer Linken, damit sie
+  von vorn nicht zwischen den Beinen hängt.
+- **Clips** stehen in `wolf_clips.py` (von `bewegung.py` am Ende geladen, `CLIPS['werwoelfin']`).
+  Die Stellgrößen von `bein()` gelten gegen die Ruhehaltung, in der Knie (rund 50°) und
+  Sprunggelenk (rund 55°) schon gebeugt sind; was die Werte bei der Werwölfin bedeuten, steht im
+  Kopf der Datei. `rute()` stellt die vier Rutenknochen, `hals()` den Hals.
+
+  | Sheet | Bilder × fps | Inhalt |
+  |---|---|---|
+  | `stand` | 1 | Ruhepose |
+  | `idle` | 8 × 6 | heult: duckt sich kurz, wirft Kopf und Brust zurück, Klauen nach unten hinten, Rute hoch |
+  | `walk` | 8 × 10 | rennt auf der Stelle, Oberkörper vorgebeugt, Arme angewinkelt, die Rute pendelt |
+  | `cast` | 8 × 8 (Schleife) | beide Klauen erhoben und auseinander, dann stößt sie sie vor |
+  | `punch` | 8 × 10 | Klauenhieb mit rechts, neben dem Kopf ausgeholt, schräg nach unten |
+  | `kick` | 8 × 10 | Tritt mit rechts: Knie hoch, die Pfote schnellt vor |
+  | `shove` | 8 × 10 | Stoß mit beiden Klauen |
+  | `sit` | 1 | sitzt am Boden, Beine nach vorn, Hände stützen zwischen den Knien, Rute neben ihr |
+  | `roll`, `drown` | 8 × 8, 4 × 6 | Purzeln, Ertrinken |
+  | `airborne` | 8 × 8 | Flug wie bei den Fußeinheiten, die Rute weht hinterher (alle Bilder 91 × 59 px) |
+  | `dead_back`, `dead_front` | 1, 1 | Bauchlage wie bei den Fußeinheiten, Rute am Boden |
+
+  `attack`, `jump`, `carry` gibt es nicht: die Schamanin arbeitet, hüpft und trägt nicht.
+- **Zellrand:** Rute nach hinten und Arme nach vorn zusammen sind schnell breiter als die Zelle
+  (1,3 m). In `cast`, `shove`, `walk` hängt die Rute deshalb tief, und die Arme bleiben
+  angewinkelt. Beim Heulen rückt der Körper 10 cm vor (Protokoll: „eingepasst“), das liest sich
+  als Brust heraus. Der Tritt ist kurz gehalten, sonst rutscht der Körper 22 cm zurück.
+- **Prüfung 2026-12-11:** kein Bild angeschnitten; `sheets_pruefen.py` meldet zwei Hinweise
+  (`cast` beginnt als Schleife nicht in der Ruhepose, `walk` von hinten 4 % höher als die
+  Ruhepose). Angesehen als Standbilder und im GIF (`bilder\vorschau\shaman_werewolf.gif`),
+  nicht im Spiel.
+- **Offen:** Abnahme der Animationen (alle Haltungen sind meine Wahl). Einbau im Spiel: die
+  Sheets nach `assets\units\shaman_werewolf` kopieren und `Unit.sprite_kind()` aus
+  `plans\10n_shaman_kinds.md` Schritt 7 umsetzen; bis dahin zeigt das Spiel die alte Schamanin.
+  Ohren und Kiefer haben keine Knochen (das Maul bleibt beim Heulen zu).
+
+## Lamia (`lamia.py`, `lamia_clips.py`, Einheit `lamia`)
+
+Seit 2026-12-11. **Stand: das Modell ist abgenommen („ja, passt, kannst die Animationen umsetzen“,
+2026-12-11). Alle 13 Sheets sind gerendert (`sheets\shaman_lamia`), die Abnahme der Animationen
+ist offen; seit 2026-12-11 spätabends im Spiel eingebaut (`assets\units\shaman_lamia`, nur das
+Aussehen).** Die Lamia ist die vierte wählbare Schamanin (`plans\10n_shaman_kinds.md`,
+`docs\game_spec.md` §4; Zielordner steht in `ORDNER_IM_SPIEL`).
+
+**Vorgaben des Auftraggebers (2026-12-11):** eine Lamia, „etwas religiös angehaucht“. Ab der Hüfte
+ein **roter Schuppenschwanz mit rosa Unterseite**, länger als Beine, aber etwas geschlängelt, damit
+er nicht zu viel Platz braucht. Ab der Hüfte aufwärts ein **menschlicher, weiblicher Oberkörper**.
+**Haare in Stammesfarbe**, keine Kleidung, lange Kopfhaare verdecken die Brust etwas. **Spitze
+Ohren**, die unter dem Haar hervorragen. Erst das Modell abnehmen lassen, dann Animationen.
+
+**Vorgaben zu den Animationen (2026-12-11):** den Schwanz für die Beinarbeit benutzen.
+**Schlängeln statt Laufen**; der **Tritt ist ein Hauen mit dem Schwanz**; im **Idle** soll sich
+auch der Schwanz bewegen; beim **Rollen und im Flug muss der Schwanz im Bild bleiben**, darf es
+aber ausnutzen.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- lamia entwurf
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- lamia sheets [walk,kick]
+```
+
+`entwurf` schreibt (wenige Minuten) `bilder\lamia_entwurf.png`, `_kopf.png` (Kopf und Brust groß aus
+vier Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\lamia.blend`. `sheets`
+schreibt nach `sheets\shaman_lamia` (je Sheet mit acht Bildern rund 20 s, dazu jedes Mal der Bau der
+Figur).
+`bilder\lamia_animationen.png` zeigt alle Clips auf einem Blatt (von Hand aus den Sheets
+zusammengesetzt), `bilder\vorschau\shaman_lamia*.png` und `.gif` kommen aus `vorschau.py`.
+
+- **Nicht vorgegeben, meine Wahl (zur Abnahme):** Was „religiös angehaucht“ heißt, war offen. Da
+  Kleidung ausgeschlossen ist, steckt es im Schmuck: ein goldener **Stirnreif mit Sonnenscheibe**,
+  eine **Gebetskette** aus goldenen Perlen mit rundem Amulett (roter Stein) und goldene Reife an
+  Handgelenk und Oberarm. Für die Animationen gedacht: im Idle faltet sie die Hände, beim Zaubern
+  eine Segensgeste. Ebenfalls meine Wahl: helle Haut, bernsteinfarbene Augen mit Schlitzpupille,
+  das Rautenmuster der Schuppen, die Form des Schwanzes am Boden.
+- **Maße:** Scheitel 1,80 m (Kopf der Grundfigur, `E.KOPF`, `E.KOPF_MASS`), Hüfte auf 0,93 m,
+  Schwanz **2,80 m** lang (Beine der Fußeinheiten: 0,9 m). In der Spielzelle 81 bis 83 px hoch.
+- **Rückmeldung zum ersten Entwurf (2026-12-11):** der Schwanz sollte noch etwas länger und dafür
+  mehr gekringelt sein. Die erste Fassung hatte 1,91 m und lag als offener Ring rechts hinter
+  ihr; jetzt 2,80 m als Schnecke.
+- **Schwanz** (`SCHWANZ`, Mittellinie mit halber Breite und Höhe; `bahn()` tastet sie als
+  Catmull-Rom-Kurve ab): unter der Hüfte steht er in einem S (der Bauch wölbt sich vor, die Mitte
+  schwingt nach rechts), dreht sich wie eine Wendeltreppe nach vorn links auf den Boden und liegt
+  dort als Schnecke (`schnecke()`, `SCHNECKE_*`): eine volle Windung um ihren Fuß, die nach außen
+  weiter wird (Radius 0,14 bis 0,31 m) und dabei dünner; die Spitze hebt sich und dreht nach
+  innen. Die Windung läuft vorn am Fuß vorbei. Als gerade Säule las er sich in der Spielgröße von
+  hinten wie ein rotes Bein, deshalb das S.
+- **Zelle:** am Boden darf nichts weiter als 0,347 m von der Zellachse liegen, sonst hebt
+  `Figur._heben` die ganze Figur an (was der Kamera näher ist, erscheint tiefer). Länger wird der
+  Schwanz deshalb nur durch Rollen, nicht durch Auslegen. Die fertige Figur wird um `VERSATZ`
+  (3 cm nach rechts, 1 cm nach hinten) verschoben, damit die Schnecke um die Achse liegt. Das
+  Protokoll nennt den Grundriss je Blickrichtung („Grundriss am Boden“, jetzt 0,340 m). In der
+  Höhe ist mehr Platz: dort darf der Schwanz weiter ausschwingen, und die Spitze ist angehoben.
+  Zwischen den Windungen bleiben mindestens 1,5 cm Luft, sonst verschmilzt das Voxel-Netz sie.
+- **Aufbau:** Rumpf, Kopf, Arme und Schwanz sind eine Haut (Voxel-Netz 6 mm, Gewichte am
+  Oberkörper aus Bone Heat, am Schwanz nach der Länge, siehe „Skelett“), Schultergürtel und
+  Muskeln wie bei der Werwölfin. Die Hände sind feiner gebaut (3 mm),
+  hängen starr an `hand` und sind in `Koerper` gefügt; die Naht verdeckt der Armreif.
+- **Farben:** fünf Materialien desselben Netzes, nach der Lage der Fläche am Schwanz vergeben
+  (`ton_koerper`: Winkel um die Mittellinie und Länge in Schuppen): `haut_hell`, `schuppe` rot,
+  `schuppe_dunkel` (Rautenmuster), `bauch` rosa (Unterseite, stehend ±58° um die Bauchlinie,
+  liegend ±42°, `BAUCH_W`), `bauch_dunkel` (Querlinien der Bauchschilde). Die Unterseite zeigt am
+  stehenden Teil nach vorn und ab dem Aufsetzpunkt nach unten. Eine Fläche gehört zu dem Stück
+  des Schwanzes, auf dessen Oberfläche sie liegt, nicht zur nächsten Mittellinie: neben einer
+  dicken Windung liegt die dünne Spitze näher, die Windung bekam so einen rosa Fleck. Die Schuppen reichen an der Hüfte in Bögen bis 0,96 m, vorn tiefer
+  (`grenze`). Zwischen Schuppe und Muster zieht der Renderer keine Linie (`OHNE_GRENZEN` in
+  `einheit_bauen.py`, dieselbe Behandlung wie die Felltöne der Werwölfin); zwischen Rot und Rosa
+  und zwischen Haut und Schuppen bleibt die Linie.
+- **Stammesfarbe:** das ganze **Haar** im Material `tuch`: Kappe mit Mittelscheitel, fünf Strähnen
+  über den Rücken bis zur Hüfte, je Seite zwei über die Schulter nach vorn auf die Brust, dazu
+  zwei seitliche. Viel mehr Fläche als Halsband und Armreife der Werwölfin. Haut (`#E6B08A`) und
+  Rosa (`#F2A7B4`) liegen weit genug vom Tuch (Abstand 0,15 bzw. 0,19 statt der Grenze 0,03).
+- **Ohren:** lange, flache Blätter (rund 15 cm), seitlich nach hinten oben durch das Haar; eigene
+  Schläuche, starr am Kopf.
+- **Skelett:** Oberkörper mit den Knochennamen der Fußeinheiten (`hips` bis `head`, `shoulder`,
+  `upper_arm`, `forearm`, `hand`), der Schwanz als Kette `tail1` bis `tail48` an `hips`
+  (`SCHWANZ_KNOCHEN`, je 5,8 cm; mit den 16 Knochen des Entwurfs ließ er sich nicht schlängeln).
+  Beine gibt es nicht: `thigh.L/R` und die Schurzknochen sind Attrappen, die `bewegung.Figur`
+  erwartet; sie verformen nichts. `bein()`, `fz()`, `fuesse()` sind für sie nicht zu gebrauchen
+  (keine `shin`/`foot`/`toe`).
+- **Gewichte am Schwanz** (`schwanz_gewichte`): nicht Bone Heat, sondern nach der Länge. Jeder
+  Punkt hängt an den zwei Knochen, zwischen deren Mitten er auf der Mittellinie liegt
+  (`zuordner()` sucht das Stück, auf dessen Oberfläche er liegt; dieselbe Zuordnung wie für die
+  Farben). Bone Heat rechnet mit dem Abstand im Raum; in der Schnecke liegen die Windungen dicht
+  nebeneinander, beim Entrollen zöge eine an der anderen. Nur an der Hüfte (bis 11 cm unter dem
+  Anfang) wird mit Bone Heat gemischt. Das Protokoll nennt die Zahl der Kanten zwischen
+  entfernten Windungen; ist sie nicht 0, sind Windungen im Voxel-Netz verschmolzen, und der Bau
+  bricht ab.
+- **Ruhepose** (`bewegung.stand`): Arme 14° ab; der Schwanz liegt so, wie er gebaut ist.
+- Ohren und Haar haben keine eigenen Knochen; das lange Haar folgt Hals, Brust und Lende, hebt
+  sie einen Arm weit, geht er durch die Strähnen.
+
+### Clips der Lamia (`lamia_clips.py`)
+
+Von `bewegung.py` am Ende geladen (`CLIPS['lamia']`). Die 48 Schwanzknochen stellt kein Clip
+einzeln: er beschreibt die **Mittellinie**, der der Schwanz folgen soll (Punkte in der Welt ab
+der Wurzel unter der Hüfte, dazu je Punkt die Richtung der Unterseite oder `None` = dreht sich
+ohne Verwindung mit), und `anlegen()` legt die Kette darauf und trägt die Knochen als `@tailN`
+(Lage in der Welt) in die Haltung ein. Der Oberkörper kommt wie überall aus `pose()`,
+`rumpf()`, `arm()` und `Figur.folge`. Drei Wege zu einer Mittellinie:
+
+| Weg | Wofür | Wie |
+|---|---|---|
+| `ruhelinie()` + `formen()` | Idle, Zaubern, Schlag, Stoß, Hieb, Ertrinken | die Schnecke der Ruhepose; der Stamm folgt der Hüfte (Ort und Drehung), ab 0,8 m liegt er wie gebaut. Eine `Form` ändert ab einer Stelle Steigung (`el`) und Krümmung (`ka`, `kb`) je Punkt; Formen lassen sich mischen (`form_folge`, Zeiten wie `Figur.folge`). `Form()` ohne Angaben ist die Ruhepose, Bild 1 dieser Clips deckt sich deshalb mit `stand` |
+| `schlaengeln()`, `sitz()` | Gehen, Sitzen | neu gezogen: ein Bogen von der Hüfte auf den Boden (`kurve`), dort Schlangenlinie bzw. Ring |
+| `welle()`, Rad in `c_roll` | Flug, Leichen, Purzeln | in den Maßen der Ruhepose gezogen und mit der Hüfte gedreht (`im_koerper`) |
+
+| Clip | Bilder, fps | Was sie tut |
+|---|---|---|
+| `idle` | 8, 6 | Andacht: Hände vor der Brust zusammen, Kopf gesenkt; das Schwanzende (ab 1,92 m) richtet sich neben ihr auf wie ein Krummstab (`aufgerichtet`) und wiegt hin und her, sie sieht hin, es legt sich wieder ab |
+| `walk` | 8, 10 | Schlängeln: Hüfte 17 cm vor der Achse, Oberkörper vorgebeugt und wiegend; hinter ihr läuft eine Schlangenlinie (Wellenlänge 1,7 m, `WELLE`) durch den Schwanz zur Spitze, das Ende ist aufgerichtet und schwingt mit |
+| `cast` | 8, 8 | Schleife: beide Hände erhoben und offen (Anrufung), dann stößt sie den Zauber vor; das Schwanzende richtet sich mit den Armen auf und senkt sich beim Stoß |
+| `punch`, `shove` | 8, 10 | Schlag mit der Rechten, Stoß mit beiden Händen; der Stamm geht mit der Hüfte, die Schwanzspitze schnellt als Gegenschwung hoch (`spitze`) |
+| `kick` | 8, 10 | Rundschlag statt Tritt (`hieb`): der äußere Ring (ab 1,05 m) hebt sich rund 25 cm vom Boden, sie dreht den Oberkörper weg; dann schnellt der Ring auf (Bogen mit 0,38 m Halbmesser) und fegt vor ihr herum, das Ende läuft an ihrer Linken von hinten nach vorn |
+| `sit` | 1 | Hüfte 33 cm tiefer im Ring, Hände im Schoß gefaltet; der Rest des Schwanzes liegt als Schlinge auf dem Ring |
+| `roll` | 8, 8 | Rad: Oberkörper vorgebeugt auf dem Radkranz, der Schwanz fast ein voller Kreis (Halbmesser 0,52 m, `RAD`), das Ende läuft innen am Oberkörper vorbei; das Ganze dreht sich vorwärts um die Radmitte über der Zellachse. Von der Seite 55 px hoch und fast so breit wie die Zelle |
+| `drown` | 4, 6 | Arme rudern, der Körper windet sich, durch den Schwanz laufen Wellen nach oben |
+| `airborne` | 8, 8 | Bauchlage, je Bild 45° weitergedreht; Schlangenlinie mit eingeringelter Spitze (`welle(..., ringel=0.8)`), reicht 0,84 m von der Hüfte, so weit wie der Kopf auf der anderen Seite. Alle Bilder zusammen 93 x 50 von 96 x 64 px |
+| `dead_back`, `dead_front` | 1 | Bauchlage, der Schwanz als schlaffe Schlangenlinie am Boden, die Spitze eingeringelt (einmal links, einmal rechts herum) |
+
+- **Was in die Zelle passt, bestimmt jede Schwanzhaltung:** um die Achse 0,65 m, am Boden nur
+  0,35 m (siehe „Zelle“ oben). Ein 2,8 m langer Schwanz kann deshalb nie gestreckt liegen oder
+  schlagen. Folgen: Im Schlängeln hebt sich alles, was weiter außen liegt, an (`schale()`: je
+  10 cm weiter außen 4 cm höher; von der Kamera aus liegt es dann genau am unteren Zellrand,
+  man sieht es nicht als Schweben). Der Hieb ist ein waagerechter Rundschlag um sie herum und
+  kein Schlag nach vorn: ein erster Versuch als senkrechter Bogen nach vorn reichte 0,8 m weit,
+  und auf dem Weg dorthin steht das Ende schräg und reicht noch weiter. In die Höhe ist Platz,
+  deshalb richten sich die Enden auf.
+- `melden()` schreibt ins Protokoll, wenn eine Mittellinie über 0,65 m von der Achse reicht oder
+  die Figur anheben würde; „eingepasst“ in der Zeile des Sheets muss 0/0 bleiben, sonst hat
+  `Figur._schub` die Figur verschoben. Stand: nur `cast` (bis 4 cm), `punch` (2 cm) und `shove`
+  (6 cm) schieben in einzelnen Bildern, dort reicht der vorgestreckte Arm aus der Zelle (wie bei
+  der Werwölfin).
+- **Prüfung** (`tools\sprites\sheets_pruefen.py sheets\shaman_lamia`): keine Fehler. Zwei
+  Hinweise bleiben und sind so gewollt: `cast` beginnt als Schleife nicht in der Ruhepose (wie
+  bei der Werwölfin), und im `walk` ist die Figur von vorn 13 % niedriger, von hinten 6 % höher
+  als im Stand. Das ist der Umriss, nicht die Größe: im Stand liegt die Schnecke vor ihr, im
+  Schlängeln liegt der Schwanz hinter ihr, und der Oberkörper steht 17 cm vor der Achse.
+- **Offen:** Abnahme der Animationen. Eingebaut ist sie seit 2026-12-11 spätabends (Sheets in
+  `assets\units\shaman_lamia`, `tests\test_shaman_kinds.gd` prüft die eigenen Sheets; Bild aus dem
+  Spiel: `tests\diag_shaman_looks.gd -- <ordner> lamia`). Neue Sheets dorthin kopieren und
+  `--headless --import` laufen lassen. `vorschau.py` nimmt `cast` und `shove` nicht ins
+  GIF auf (feste Liste `reihenfolge`); die Einzelblätter gibt es.
+
+## Harpie (`harpie.py`, `harpie_clips.py`, Einheit `harpie`)
+
+Seit 2026-12-11. **Stand: das Modell (zweite Fassung, längere und dünnere Beine) ist abgenommen
+(„Passt, animieren“, 2026-12-11). Alle 13 Sheets sind gerendert (`sheets\shaman_harpy`), die
+Abnahme der Animationen ist offen; seit 2026-12-11 spätabends im Spiel eingebaut
+(`assets\units\shaman_harpy`, nur das Aussehen).** Im Spiel ist die Harpie
+die zweite wählbare Schamanin (`ShamanKind.HARPY`); ihre Sheets gehören nach
+`assets\units\shaman_harpy` (`ORDNER_IM_SPIEL`).
+
+**Vorgaben des Auftraggebers (2026-12-11):** Vorlage ist ein Bild (Frau mit Flügeln an den
+Armen und Vogelbeinen). **Flügel wachsen aus den Unterarmen, keine richtigen Hände.**
+**Vogeltextur auf den Beinen, Vogelkrallen als Fuß.** Beine „low digitigrade“ wie im Bild: sie
+**steht auf dem Fußballen, der Fuß ist lang**. Kleidung: **Shorts und Crop-Top**. **Haarfarbe ist
+die Stammesfarbe.** Zuerst nur das stehende Modell zur Abnahme, dann Animationen.
+
+**Nicht vorgegeben, von mir gewählt und zur Abnahme vorgelegt:** helle Haut; weißes Gefieder
+mit dunkelbraunen Spitzen und beigen Deckfedern (die Vorlage ist blaugrau); gelbe Vogelhaut mit
+dunklem Band am Sprunggelenk; schieferblaues Neckholder-Top, braune Shorts mit dunklem Bund;
+schulterlanges, zotteliges Haar mit Pony und einem Federschopf, der vom Scheitel nach hinten
+steht; bernsteinfarbene Augen; die Vogelhaut beginnt wie in der Vorlage auf halber Höhe des
+Oberschenkels; an der Flügelhand zwei kleine Krallen (Handgelenk und Spitze); kein Schwanzgefieder.
+
+**Rückmeldung zum ersten Entwurf (2026-12-11):** die Beine im Vergleich zum Körper rund 10 %
+länger; sie können auch etwas dünner sein; die Füße sind in Ordnung. Sonst nichts beanstandet
+(das ist keine ausdrückliche Abnahme der übrigen Teile). Umgesetzt am selben Tag: Ober- und
+Unterschenkel zusammen 9 cm länger (das Bein vom Hüftgelenk zum Boden 1,01 statt 0,92 m), der
+Oberkörper unverändert, die Figur dadurch 9 cm größer; Schenkel und Wade rund 10 % schlanker;
+Fuß und Krallen unverändert. Vorher und nachher von vorn und von der Seite:
+`bilder\harpie_vergleich.png`.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- harpie entwurf
+```
+
+`entwurf` schreibt (rund 1,5 min) `bilder\harpie_entwurf.png` (vier Ansichten der Ruhepose),
+`_spielgroesse_x5.png`, `_ruhe.png` (A-Pose, Flügel offen wie gebaut), `_kopf.png`, `_fuss.png`
+(Beine und Krallenfüße groß), `_fluegel.png` (Arme zur Seite, Flügel offen; passt nicht in die
+Zelle, nur zum Ansehen) und `werkbank\harpie.blend`.
+
+- **Aufbau:** Rumpf, Arme und Beine sind eine Haut wie bei der Werwölfin (Voxel-Netz 6 mm,
+  Gewichte aus Bone Heat, Schultergürtel wie dort). Der Kopf (3,5 mm) und die Krallenfüße (3 mm)
+  sind feiner gebaut, hängen starr an `head` und `toe` und sind in das Objekt `Koerper` gefügt.
+  Scheitel rund 1,89 m, Spitze des Federschopfs 1,94 m; der Kopf ist wie bei den Fußeinheiten um
+  `E.KOPF_MASS` vergrößert und nutzt deren Kopftabelle oberhalb der Ohren (damit `E.haar_punkt`
+  passt), das Kinn ist schmaler (`KINN`).
+- **Arme und Flügel:** Oberarm Haut; ab dem Ellbogen ein gefiederter Ärmel mit Federkragen,
+  statt der Hand ein spitzer Stummel (`HAND`, 10,5 cm) mit zwei Krallen. Die Schwingen sind
+  einzelne Federn (`feder`, flache Blätter mit dunkler Spitze), dazu drei Reihen Deckfedern;
+  Tabelle `SCHWINGEN`: sechs Armschwingen am Unterarm, sieben Handschwingen an der Flügelhand
+  (bis 54 cm). Gebaut ist der Flügel **offen**; seine Hinterkante zeigt in der A-Pose nach
+  hinten (Elle hinten, wie beim hängenden Arm). Spannweite mit gestreckten Armen rund 2,5 m.
+- **Flügelknochen:** je Seite `sec1`–`sec3` (an `forearm`) und `prim1`–`prim3` (an `hand`), je
+  zwei bis drei Federn starr daran. Um `harpie.falt_achse(s)` gedreht schließt sich der Fächer;
+  `harpie_clips.fluegel(s, zu, rund)` stellt alle sechs (`zu` 0 = offen, 1 = geschlossen: die
+  Federn liegen am Unterarm entlang und reichen bis unters Knie). `rund` wölbt
+  den geschlossenen Flügel um den Unterarm (`RUND`): Armschwingen nach außen, Handschwingen nach
+  innen hinter die Beine. Ohne das ist er eine ebene Platte und aus einer der schrägen
+  Blickrichtungen nur ein Strich.
+- **Arm und Flügelfläche:** `arm(udreh=+)` dreht die Hinterkante nach außen; `arm(dreh=-90)` ist
+  „Handfläche nach vorn“: bei seitlich gehobenem Arm hängen die Schwingen dann nach unten, und
+  der Ellbogen beugt nach oben (`harpie_clips.fluegel_offen`, das Bild `_fluegel.png`).
+- **Beine:** Knie in der Ruhe rund 20° gebeugt, das Sprunggelenk (`HOCKE`) 25 cm über dem Boden,
+  von dort der lange Fuß (23 cm) nach vorn unten zum Ballen. Gebaut wird mit dem Boden unter
+  null (`GRUND` = −9,15 cm): so blieben beim Verlängern der Beine alle Höhen des Oberkörpers und
+  die Kopftabelle der Fußeinheiten, wie sie waren. `figur_bauen` hebt am Ende alle Netze und das
+  Skelett um diesen Betrag an; die Maße in `harpie.py` gelten vor dem Anheben. `foot` ist der
+  lange Fuß, `toe` der Krallenfuß am Boden (drei Zehen vorn, eine hinten, große Krallen); als
+  „Knöchel“ der festen Fußziele gilt das Sprunggelenk, wie bei der Werwölfin. Die Schurzknochen
+  sind Attrappen.
+- **Vogelhaut:** Materialien desselben Netzes nach der Lage (`ton_bein`): Grundton, vorn breite
+  Schilde in zwei Tönen (je 4,2 cm), dunkles Band am Sprunggelenk; die Grenze am Oberschenkel
+  ist gezackt (`SCHUPPEN_AB`). Auf den Zehen liegen die Schilde als Bögen um den Ballen.
+- **Linien:** zwischen den beiden Tönen der Schwingen und denen der Deckfedern zieht der Renderer
+  keine Linie (`harpie.OHNE_GRENZEN`, eingehängt in `einheit_bauen.OHNE_GRENZEN`). Mit Linie je
+  Feder wurde das Gefieder in der Spielzelle grau. Die Schilde der Beine behalten ihre Linien.
+- **Kleidung:** Top und Shorts sind aus der Haut geschnitten (`aus_haut`: dieselben Flächen,
+  an Ebenen beschnitten, 3,5 mm nach außen versetzt), Gewichte vom Körper; sie drücken deshalb
+  nicht durch. Das Halsband mit den zwei Trägern ist eigene Geometrie.
+- **Stammesfarbe:** das ganze Haar (Schale `Haar` und Strähnen `Haarzotteln`) im Material `tuch`,
+  deutlich mehr Fläche als bei der Werwölfin. Alle Farben der Harpie stehen in `harpie.FARBEN`
+  (Namen mit `hp_`) und werden in `einheit_bauen.FARBEN` eingehängt.
+- **Ruhepose** (`harpie_clips.stand`): Arme 11° ab, Ellbogen 22° gebeugt, Flügel geschlossen und
+  32° nach außen gedreht. In der Spielzelle 89–90 px hoch (von hinten 83), oben bleiben 4 px frei, seitlich
+  mindestens 6 px frei.
+- **Clips** (`harpie_clips.py`, seit 2026-12-11; derselbe Satz wie bei der Werwölfin, die Posen
+  sind von mir gewählt und zur Abnahme vorgelegt):
+
+  | Clip | Bilder, fps | Inhalt |
+  |---|---|---|
+  | `stand` | 1 | Ruhepose |
+  | `idle` | 8, 6 | legt den Kopf schief, öffnet die hängenden Flügel zum Fächer, schüttelt sie einmal nach links und rechts, legt sie an |
+  | `walk` | 8, 10 | Gehen auf den Ballen, die Flügel liegen an und pendeln gegengleich |
+  | `cast` | 8, 8 (Schleife) | Flügelschlag: entfaltet die Fächer zur Seite, Brust und Kopf zurück, schlägt sie vor dem Körper zusammen |
+  | `punch` | 8, 10 | Flügelhieb mit rechts: offenen Flügel hinter sich ausholen, mit dem Handgelenk voran durchziehen |
+  | `kick` | 8, 10 | Krallentritt mit rechts, die Flügel öffnen sich hängend zum Fächer |
+  | `shove` | 8, 10 | gefaltete Flügel an die Brust, Schritt vor, beide Handgelenke vorstoßen, die Fächer davor wie ein Schild |
+  | `sit` | 1 | sitzt, Knie hoch, die langen Füße flach nach vorn, die gefalteten Flügel auf den Oberschenkeln |
+  | `roll` | 8, 8 | Kugel mit gefalteten Flügeln |
+  | `drown` | 4, 6 | rudert mit den gebreiteten Flügeln abwechselnd vor und zurück, Kopf im Nacken |
+  | `airborne` | 8, 8 | Bauchlage, Flügel flach und halb offen, Beine angewinkelt |
+  | `dead_back`, `dead_front` | 1 | Bauchlage; der Flügel auf der Kameraseite gefaltet am Körper, der andere halb offen am Boden, die Knie seitlich angewinkelt |
+
+- **Flügel in der Zelle** (um die Körperachse passen 0,65 m, nach oben rund 1,98 m; ein offener
+  Flügel misst ab dem Ellbogen 0,85 m): gestreckt zur Seite oder über den Kopf passt er nie.
+  Drei Haltungen passen und tragen die Clips:
+  - **hängender Fächer** `beide(zu=0…0,4)`: Arm wie im Stand, der Fächer öffnet sich nach hinten
+    außen (halbe Breite 0,57 m). Von vorn zwei lange Fächer, von der Seite ein voller Flügel.
+  - **gebreitet** `breit(s)`: Oberarm 30° ab, `dreh=-90`, Unterarm waagerecht nach außen, die
+    Handschwingen in der Handwurzel nach unten geknickt (`hand_kipp=-90`): halbe Breite 0,64 m,
+    größer geht es nicht (`beuge` über 60 oder `zu` über 0,2 ragt hinaus). Von der Seite ist
+    der Fächer dann nur ein Strich; mit `dreh=-30` steht er längs vor den Hüften und ist von der
+    Seite zu sehen. `cast` und `drown` schwenken deshalb `dreh` zwischen beiden.
+  - **gefaltet** `gefaltet()` bzw. `hand_kipp=-105…-130`: die Handschwingen liegen zurück, der
+    Flügel ist nur noch so lang wie der Unterarm. Damit schlägt und stößt sie mit dem
+    Handgelenk voran; ein geschlossener, gestreckter Flügel reicht nach vorn geschwenkt 1,07 m
+    weit und ragt hinaus (deshalb das Zwischenbild `kurz` in `c_shove`).
+- **Höhe:** oben sind im Stand nur 4 px frei. Jede Verschiebung nach hinten hebt die Figur in
+  der Ansicht von vorn (15 cm = 2,6 px): Tritt und Hieb gehen deshalb etwas in die Knie
+  (`ort` z negativ). Im Gehen ist der Abdruck über die Krallen flach gehalten (`fuss` bis −22°),
+  sonst hebt er die Figur im Doppelstand um 8 cm.
+- **Liegend:** die Figur ist mit Krallen länger als das Querbild (96 px = 2,09 m). Im Flug sind
+  die Knie deshalb 54° gebeugt (alle Bilder zusammen 92 px), bei den Leichen liegen beide Knie
+  seitlich angewinkelt (`dreh` 65–70; ohne `dreh` stehen die Unterschenkel in die Luft).
+- **Prüfstand 2026-12-11:** `harpie sheets` ohne `ANGESCHNITTEN`; eingepasst wird nur bei Hieb
+  (Bild 5: 10 cm), Tritt (bis 12 cm), Stoß (bis 12 cm), Sitzen (17 cm) und Rollen (bis 24 cm).
+  `tools\sprites\sheets_pruefen.py sheets\shaman_harpy` meldet nur den Hinweis, dass `cast` nicht
+  in der Ruhepose beginnt (Schleife). Vorschau: `bilder\vorschau\shaman_harpy_<anim>.png` und
+  `shaman_harpy.gif` (`vorschau.py` zeigt seitdem auch `cast` und `shove` im GIF).
+- **Offen:** Abnahme der Animationen; danach Einbau ins Spiel (Sheets nach
+  `assets\units\shaman_harpy`). Haar, Schopf und
+  Krallen haben keine eigenen Knochen. Die Fußeinheiten haben am Hinterkopf
+  einen schmalen Schlitz in der Haarschale (zu sehen in `bilder\grundfigur_entwurf.png`, zweite
+  Ansicht; `haar_bauen`, `behalten` mittelt die Winkel über den Sprung π/−π und landet vorn). Bei
+  der Harpie ist das behoben, an `einheit_bauen.py` ist es nicht angefasst.
 
 ## Stolpersteine
 

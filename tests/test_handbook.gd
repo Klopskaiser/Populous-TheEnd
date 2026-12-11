@@ -18,7 +18,7 @@ func test_every_building_and_spell_is_described() -> void:
 	for e in Sidebar.default_spell_entries():
 		check(spells.contains(String(e["name"])), "%s listed" % e["name"])
 		check(Handbook._spell_text(e["id"]) != "", "%s described" % e["name"])
-	check(spells.contains("187 Mana"), "tree growth costs shown from the spell (187)")
+	check(spells.contains("170 Mana"), "tree growth costs shown from the spell (170)")
 
 
 func test_golemin_naming() -> void:

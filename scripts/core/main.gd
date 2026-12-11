@@ -450,9 +450,13 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 	# slots resolved here — different ones while any are left. `-- personalities=a,b,c`
 	# overrides it for headless runs (tribe order, the player tribe included with ai-player).
 	var personalities: Array[StringName] = _skirmish_personalities(tribes.size())
+	# Shamans (phase 10n): set BEFORE the base, so the shaman appears as what she is.
+	var shamans: Array[StringName] = _skirmish_shamans(tribes.size())
 	var ai_ids: Array[int] = []
 	for tribe in tribes:
 		var anchor: Vector2i = anchors[tribe.id]
+		tribe.shaman_kind = shamans[tribe.id]
+		print("Stamm %d: Schamanin %s" % [tribe.id, ShamanKind.display_name(tribe.shaman_kind)])
 		_setup_skirmish_base(tribe, anchor, nav)
 		if tribe.id != GameState.PLAYER_TRIBE or ai_player:
 			ai_ids.append(tribe.id)
@@ -494,6 +498,27 @@ func _skirmish_personalities(count: int) -> Array[StringName]:
 	# left); the player's entry on its own, so it never takes one away from them.
 	var out: Array[StringName] = AIPersonality.resolve_ids([choices[0]] as Array[StringName], rng)
 	out.append_array(AIPersonality.resolve_ids(choices.slice(1), rng))
+	return out
+
+
+## One resolved shaman id per tribe (index = tribe id, 0 = the player; phase 10n):
+## the menu choice, `-- shamans=werewolf,harpy,fox_mage,random` overrides it in tribe
+## order for headless runs. Like the personalities, the player's entry is resolved on
+## its own and the AI entries together (different shamans while any are left).
+func _skirmish_shamans(count: int) -> Array[StringName]:
+	var choices: Array[StringName] = []
+	var config: MatchConfig = GameState.match_config
+	for id in range(count):
+		choices.append(config.shaman_choice(id) if config != null else ShamanKind.RANDOM)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("shamans="):
+			var parts: PackedStringArray = arg.get_slice("=", 1).split(",")
+			for i in range(mini(parts.size(), count)):
+				choices[i] = StringName(parts[i])
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	var out: Array[StringName] = ShamanKind.resolve_ids([choices[0]] as Array[StringName], rng)
+	out.append_array(ShamanKind.resolve_ids(choices.slice(1), rng))
 	return out
 
 

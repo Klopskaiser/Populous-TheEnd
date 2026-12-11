@@ -41,6 +41,11 @@ var _total: float = 0.0
 # --- Per-instance effect values (10k) -----------------------------------------
 var direct_damage: int = DIRECT_DAMAGE
 var splash_damage: int = SPLASH_DAMAGE
+## Radii (2026-12-11): per instance too, so the fireball's 1,0 / 3,0 / 3,5 m did not
+## widen every firestorm ball (FIRESTORM_*_RADIUS keeps the rain at 0,8 / 2,5 / 3,2 m).
+var direct_radius: float = DIRECT_RADIUS
+var splash_radius: float = SPLASH_RADIUS
+var push_radius: float = PUSH_RADIUS
 ## Whirl heights in metres (0 = no whirl, only the old ground shove).
 var whirl_direct: float = Balance.FIREBALL_WHIRL_DIRECT
 var whirl_splash: float = Balance.FIREBALL_WHIRL_SPLASH
@@ -116,19 +121,19 @@ func _explode() -> void:
 		return
 	# Fire sets nearby trees and wood piles alight (phase 7d).
 	if unit_manager.tree_manager != null:
-		unit_manager.tree_manager.ignite_in_radius(target_pos, SPLASH_RADIUS)
+		unit_manager.tree_manager.ignite_in_radius(target_pos, splash_radius)
 	if unit_manager.wood_pile_manager != null:
-		unit_manager.wood_pile_manager.ignite_in_radius(target_pos, SPLASH_RADIUS)
+		unit_manager.wood_pile_manager.ignite_in_radius(target_pos, splash_radius)
 	# ONE query over the wider push radius; the damage test below narrows it
 	# back down to the splash radius.
-	for u in unit_manager.get_units_in_radius(target_pos, maxf(SPLASH_RADIUS, PUSH_RADIUS)):
+	for u in unit_manager.get_units_in_radius(target_pos, maxf(splash_radius, push_radius)):
 		if u.state == Unit.State.DEAD or (u.tribe_id == tribe_id and not friendly_fire):
 			continue
 		var flat_d: float = Vector2(u.position.x - target_pos.x,
 			u.position.z - target_pos.z).length()
 		var away: Vector3 = Vector3(u.position.x - target_pos.x, 0.0,
 			u.position.z - target_pos.z)
-		if flat_d > SPLASH_RADIUS:
+		if flat_d > splash_radius:
 			# Rim of the blast: shoved and lifted, but unhurt (and vehicles
 			# out there are neither hulled nor set alight).
 			if not (u is CrewedVehicle):
@@ -145,7 +150,7 @@ func _explode() -> void:
 			# then sinks; the crew takes the splash on its own.
 			u.ignite(target_pos)
 			continue
-		var direct: bool = flat_d <= DIRECT_RADIUS
+		var direct: bool = flat_d <= direct_radius
 		var dmg: int = direct_damage if direct else splash_damage
 		var attacker = shooter if (shooter != null and is_instance_valid(shooter)) else null
 		u.take_damage(dmg, attacker)
@@ -202,7 +207,7 @@ func _damage_buildings() -> void:
 			continue
 		if not b.is_attackable():
 			continue   # the reincarnation circle is never a target (10g)
-		if b.footprint_distance_to(Vector2(target_pos.x, target_pos.z)) > SPLASH_RADIUS:
+		if b.footprint_distance_to(Vector2(target_pos.x, target_pos.z)) > splash_radius:
 			continue
 		b.take_damage(building_damage)
 

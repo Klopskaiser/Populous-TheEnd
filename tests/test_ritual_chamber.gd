@@ -98,9 +98,14 @@ func test_numbers() -> void:
 	check_near(RitualChamber.TRAINING_TIME, 1.0, "1 s inside")
 	var c: RitualChamber = CHAMBER_SCENE.instantiate() as RitualChamber
 	check(c.produces == null, "nobody comes out")
-	check_near(c.training_mana_rate() * c.training_time,
-		Balance.TRAINING_MANA_PER_BUILDING * Balance.WARRIOR_CAMP_TRAINING_TIME,
-		"one brave costs as much mana as one warrior at the barracks", 0.0001)
+	check_near(c.training_mana_rate(),
+		Balance.TRAINING_MANA_PER_BUILDING * Balance.RITUAL_CHAMBER_MANA_MULT,
+		"mana by time, a multiple of the training rate (2026-12-11)", 0.0001)
+	check_near(c.training_mana_rate() * c.training_time, 1.2,
+		"one sacrifice costs 1,2 mana as before", 0.0001)
+	c.training_time = 0.5
+	check_near(c.training_mana_rate() * c.training_time, 0.6,
+		"a faster chamber makes the sacrifice cheaper", 0.0001)
 	check(c.display_name() == "Ritualkammer", "named in German")
 	c.free()
 

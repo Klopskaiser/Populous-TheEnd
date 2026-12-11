@@ -33,7 +33,11 @@ const BLOB_Y: float = 0.04
 const BLOB_COLOR: Color = Color(0.0, 0.0, 0.0, 0.4)
 ## Kinds baked into the atlas.
 const KINDS: Array[StringName] = [&"brave", &"warrior", &"firewarrior", &"preacher",
-	&"shaman", &"technician"]
+	&"shaman", &"technician",
+	# Looks of the four shamans (phase 10n), after their base "shaman": what a
+	# look brings no sheet for is drawn as the classic shaman (UnitSpriteLibrary).
+	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage",
+	&"shaman_lamia"]
 ## Sprite Y offset while airborne selects the arms-up jump frame.
 const HOP_FRAME_THRESHOLD: float = 0.12
 ## Flatten hop (Brave.hop_visual): peak height in metres and phase speed in rad/ms.
@@ -354,14 +358,16 @@ func _ready() -> void:
 
 # --- Registration ------------------------------------------------------------------
 
-func register_unit(unit: Unit) -> void:
+## `owner`: the unit's tribe, when the caller knows it before Tribe.add_unit has
+## set unit.tribe (UnitManager.register) — the shaman's look depends on it.
+func register_unit(unit: Unit, owner: Tribe = null) -> void:
 	if unit._render_index >= 0:
 		return
 	if _units.size() >= MAX_UNITS:
 		push_warning("UnitRenderer: capacity of %d units reached" % MAX_UNITS)
 		return
 	unit._render_index = _units.size()
-	unit._render_kind = unit.unit_kind()
+	unit._render_kind = unit.sprite_kind(owner)
 	unit._render_pos = Vector3.INF
 	unit._render_frame = -1
 	unit._blob_hidden = false

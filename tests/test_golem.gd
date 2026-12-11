@@ -7533,3 +7533,33 @@ func test_no_airship_chase_with_seven_foes_around() -> void:
 	g._tick_air_chase(TICK)
 	check(g._chase_ship == ship and g.state == Unit.State.MOVE, "now she walks after it")
 	_free_world(w)
+
+
+## Stufenheilung (Nutzervorgabe 2026-12-11): jeder Stufenaufstieg (Stufen 1-7 und die Wachstumsstufen
+## danach) heilt GOLEM_STAGE_HEAL (100) sofort, auf die 15 des Kills obendrauf. Steht bewusst am
+## Dateiende: weiter oben verschob er den Zufallsstrom und kippte den Dreh-Test der Sitzenden
+## (test_sitting_she_turns_for_a_much_better_attack haengt am RNG-Stand).
+func test_a_stage_up_heals_a_hundred_at_once() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	var to_level1: int = Golem.kills_for_level(1)
+	for i in range(to_level1 - 1):
+		g._credit_kill()
+	g.health = 300
+	g._credit_kill()
+	check(g.level == 1, "level 1 after %d kills" % to_level1)
+	check(Balance.GOLEM_STAGE_HEAL == 100 and g.health == 300 + Balance.GOLEM_HP_PER_KILL + 100,
+		"the level-up kill heals 15 + 100 (%d)" % g.health)
+	g.health = 300
+	g._credit_kill()
+	check(g.health == 300 + Balance.GOLEM_HP_PER_KILL, "an ordinary kill only 15 (%d)" % g.health)
+	# The first growth step beyond level 7.
+	var to_step1: int = Golem.kills_for_level(Balance.GOLEM_MAX_LEVEL) + Golem.kills_for_growth_step(1)
+	while g.kills < to_step1 - 1:
+		g._credit_kill()
+	check(g.growth_steps == 0, "no growth step yet")
+	g.health = 300
+	g._credit_kill()
+	check(g.growth_steps == 1 and g.health == 300 + Balance.GOLEM_HP_PER_KILL + 100,
+		"the growth step heals 15 + 100 as well (%d)" % g.health)
+	_free_world(w)

@@ -166,7 +166,8 @@ func _charge_training_mana(delta: float) -> void:
 	tribe.book_upkeep_rate(training_mana_rate(), delta)
 
 
-## Mana per second while a brave is inside (the ritual chamber charges more).
+## Mana per second while a brave is inside (the ritual chamber charges a multiple,
+## the totem nothing).
 func training_mana_rate() -> float:
 	return Balance.TRAINING_MANA_PER_BUILDING
 

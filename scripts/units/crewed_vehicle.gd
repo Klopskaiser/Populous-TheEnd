@@ -21,6 +21,14 @@ const CREW_LEASH: float = Balance.SIEGE_CREW_LEASH
 ## Burn time after a fire-spell/lava hit, then the wreck sinks.
 const VEHICLE_BURN_TIME: float = Balance.SIEGE_VEHICLE_BURN_TIME
 const SINK_SPEED: float = 0.8   # m/s downward while the wreck sinks
+## Death blast of the vehicles that explode on destruction (explodes_on_destruction:
+## fire ram, Bolzenwerfer — the same values for both, user spec 2026-12-11): a rect
+## 2 * BLAST_HALF_WIDTH wide, BLAST_FRONT ahead / BLAST_BACK behind the hull centre.
+## Hits EVERYTHING inside, the just-released own crew included.
+const BLAST_DAMAGE: int = Balance.FIRERAM_DEATH_BLAST_DAMAGE
+const BLAST_FRONT: float = Balance.FIRERAM_DEATH_BLAST_FRONT
+const BLAST_BACK: float = Balance.FIRERAM_DEATH_BLAST_BACK
+const BLAST_HALF_WIDTH: float = Balance.FIRERAM_DEATH_BLAST_HALF_WIDTH
 ## A jump farther than this in one tick is a placement, not a drive: the wheels
 ## of a user model do not spin for it.
 const WHEEL_MAX_STEP: float = 1.0
@@ -277,10 +285,15 @@ func displace(_dir: Vector3, _dist: float) -> void:
 
 
 ## Fire spells and lava DO destroy the device: it catches fire, burns for a
-## moment and then sinks into the ground. The crew is released alive at the
-## wreck (it takes the area damage on its own).
+## moment and then breaks apart. The crew is released alive at the wreck (it
+## takes the area damage on its own). A vehicle that explodes on destruction
+## (explodes_on_destruction) does not burn first: the lethal hit blows it up at
+## once (user spec 2026-12-11, Bolzenwerfer like the fire ram's last life).
 func ignite(_source_pos: Vector3, _source = null) -> void:
 	if state == State.DEAD or _vehicle_burn > 0.0:
+		return
+	if explodes_on_destruction():
+		_destroy_vehicle(true)
 		return
 	_vehicle_burn = VEHICLE_BURN_TIME
 	_play_sfx(&"siege_burning")
@@ -369,13 +382,31 @@ func destroys_when_uncrewed() -> bool:
 	return true
 
 
+## Whether the vehicle explodes when destroyed on the ground: it always bursts apart
+## (VehicleWreck.BLAST, burst cue) and detonates over the death-blast rect
+## (_death_blast). True for the fire ram and the Bolzenwerfer (user spec
+## 2026-12-11); the catapult only splinters.
+func explodes_on_destruction() -> bool:
+	return false
+
+
 ## Ground destruction (burn-out, terrain rip, abandoned, crushed): the model breaks
 ## into pieces (VehicleWreck, user spec 2026-12-07; before, a burnt-out wreck sank).
 ## Water keeps its own sink (drown). Either way the crew survives, is released and
-## controllable.
+## controllable. An exploding vehicle (explodes_on_destruction) always bursts and
+## then detonates — after the crew is released, so the blast hits it too.
+## Drowning and the tornado tip bypass this, so they stay blast-free.
 func _destroy_vehicle(burst: bool) -> void:
 	if state == State.DEAD:
 		return
+	var explodes: bool = explodes_on_destruction()
+	var origin: Vector3 = position
+	var forward: Vector3 = _model_heading()
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length_squared() > 0.000001 \
+		else Vector3(0, 0, 1)
+	if explodes:
+		burst = true
 	for m in crew.duplicate():
 		if is_instance_valid(m):
 			m.leave_crew()
@@ -388,12 +419,71 @@ func _destroy_vehicle(burst: bool) -> void:
 		_sinking = true
 	health = 0
 	_die()
+	if explodes:
+		_death_blast(origin, forward)
 
 
 ## How the model breaks when the vehicle is destroyed: VehicleWreck.SPLINTER (the
-## catapult just falls apart) or VehicleWreck.BLAST (the fire ram is blown apart).
+## catapult just falls apart) or VehicleWreck.BLAST (an exploding vehicle — fire
+## ram, Bolzenwerfer — is blown apart, user spec 2026-12-07).
 func wreck_style() -> int:
-	return VehicleWreck.SPLINTER
+	return VehicleWreck.BLAST if explodes_on_destruction() else VehicleWreck.SPLINTER
+
+
+## The detonation: everything inside the rect along ∈ [-BLAST_BACK, BLAST_FRONT]
+## x |side| <= BLAST_HALF_WIDTH (heading frame, like the fire ram's flame rectangle).
+## Units take BLAST_DAMAGE plus the fireball throw-back arc; buildings take one
+## destruction stage; ground vehicles one fire hit, a (low) airship one hull
+## hit. Friendly fire on purpose — the released crew stands right at the wreck.
+func _death_blast(origin: Vector3, forward: Vector3) -> void:
+	var right: Vector3 = Vector3(-forward.z, 0.0, forward.x)
+	if path_service != null:
+		var centre: Vector3 = origin + forward * ((BLAST_FRONT - BLAST_BACK) * 0.5)
+		var broad: float = (BLAST_FRONT + BLAST_BACK) * 0.5 + BLAST_HALF_WIDTH + 0.5
+		for u in path_service.get_units_in_radius(centre, broad):
+			if u == self or u.state == State.DEAD:
+				continue
+			if u.state == State.THROWN or u.rides_airborne():
+				continue
+			# Ground burst: anything well above the wreck (cruising airship,
+			# a ledge overhead) is out of reach.
+			if u.position.y - origin.y > 2.5:
+				continue
+			var rel: Vector3 = u.position - origin
+			var along: float = rel.x * forward.x + rel.z * forward.z
+			var side: float = rel.x * right.x + rel.z * right.z
+			if along < -BLAST_BACK or along > BLAST_FRONT \
+					or absf(side) > BLAST_HALF_WIDTH:
+				continue
+			if u is Airship:
+				u.register_hull_hit(origin)
+				continue
+			if u is CrewedVehicle:
+				u.ignite(origin, null)
+				continue
+			u.take_damage(BLAST_DAMAGE, null)
+			if u.state == State.DEAD:
+				continue
+			var away: Vector3 = Vector3(u.position.x - origin.x, 0.0,
+				u.position.z - origin.z)
+			# Same launch strength as a fireball blast (phase 10c: via the
+			# shared lift primitive, which handles the zero-direction case
+			# and amplifies hits on units that are already flying).
+			u.apply_lift(away, FireballBolt.PUSH_SPEED, FireballBolt.LIFT_SPEED)
+	if building_manager != null:
+		# Centreline samples like the fire ram's _apply_flames; duplicate()
+		# because a stage can level a construction site and mutate the list.
+		var candidates: Array = building_manager.buildings.duplicate()
+		var blasted: Dictionary = {}
+		for i in range(int(BLAST_FRONT + BLAST_BACK)):
+			var sample: Vector3 = origin + forward * (-BLAST_BACK + 0.5 + float(i))
+			var flat: Vector2 = Vector2(sample.x, sample.z)
+			for b in candidates:
+				if not is_instance_valid(b) or b.health <= 0 or blasted.has(b):
+					continue
+				if b.footprint_distance_to(flat) <= BLAST_HALF_WIDTH:
+					blasted[b] = true
+					b.apply_destruction_stages(1)
 
 
 ## Chunk size of the wreck in metres; <= 0 = the style's default (VehicleWreck.CELL).

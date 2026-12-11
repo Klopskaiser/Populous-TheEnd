@@ -693,8 +693,8 @@ func _sprout_near(parent_cell: Vector2i,
 		if absi(offset.x) < SPROUT_MIN and absi(offset.y) < SPROUT_MIN:
 			continue
 		var c: Vector2i = parent_cell + offset
-		if nav_grid == null or not nav_grid.is_cell_walkable(c):
-			continue
+		if nav_grid == null or not nav_grid.is_cell_free_ground(c):
+			continue   # also no sprout on an open construction plot
 		if bool(params.home_only) and (terrain_data == null or not is_home_ground(type, c)):
 			continue
 		if terrain_data != null and terrain_data.is_scorched(c):
@@ -1009,7 +1009,7 @@ func trees_in_area(center: Vector2i, radius: int) -> int:
 ## steep ground and building footprints), free of trees and with no tree within
 ## `spacing` cells (forester plantings may pack denser than the wild MIN_SPACING).
 func can_plant_at(cell: Vector2i, spacing: int) -> bool:
-	if nav_grid == null or not nav_grid.is_cell_walkable(cell):
+	if nav_grid == null or not nav_grid.is_cell_free_ground(cell):
 		return false
 	if _occupied.has(cell):
 		return false

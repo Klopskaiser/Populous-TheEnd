@@ -29,18 +29,24 @@ var map_id: String = MapGenerator.DEFAULT_MAP
 ## are random; Main resolves them (AIPersonality.resolve_ids).
 const PERSONALITY_RANDOM: StringName = &"random"
 var ai_personalities: Array[StringName] = []
+## SKIRMISH only (phase 10n, 2026-12-11): the shaman choice per TRIBE (index = tribe
+## id, 0 = the player) — a ShamanKind id or ShamanKind.RANDOM. Missing entries are
+## random; Main resolves them. The other modes ignore it (ShamanKind.CLASSIC).
+var shaman_choices: Array[StringName] = []
 ## Golem overdrive (optional, user spec 2026-12-10): taken from the options switch when the
 ## menu starts a match and saved with it, so a loaded match keeps its rules.
 var golem_overdrive: bool = false
 
 
 static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MAP,
-		p_personalities: Array[StringName] = []) -> MatchConfig:
+		p_personalities: Array[StringName] = [],
+		p_shamans: Array[StringName] = []) -> MatchConfig:
 	var config: MatchConfig = MatchConfig.new()
 	config.mode = Mode.SKIRMISH
 	config.ai_count = clampi(p_ai_count, MIN_AI, MAX_AI)
 	config.map_id = p_map_id if p_map_id in MapGenerator.map_ids() else MapGenerator.DEFAULT_MAP
 	config.ai_personalities = p_personalities.duplicate()
+	config.shaman_choices = p_shamans.duplicate()
 	return config
 
 
@@ -49,6 +55,13 @@ func personality_choice(index: int) -> StringName:
 	if index >= 0 and index < ai_personalities.size():
 		return ai_personalities[index]
 	return PERSONALITY_RANDOM
+
+
+## The shaman choice of tribe `tribe_id` (0 = the player), ShamanKind.RANDOM if unset.
+func shaman_choice(tribe_id: int) -> StringName:
+	if tribe_id >= 0 and tribe_id < shaman_choices.size():
+		return shaman_choices[tribe_id]
+	return ShamanKind.RANDOM
 
 
 static func start_mission() -> MatchConfig:
@@ -115,6 +128,7 @@ func to_dict() -> Dictionary:
 		"variant": String(variant),
 		"map_id": map_id,
 		"ai_personalities": ai_personalities.map(func(p: StringName) -> String: return String(p)),
+		"shaman_choices": shaman_choices.map(func(s: StringName) -> String: return String(s)),
 		"golem_overdrive": golem_overdrive,
 	}
 
@@ -129,6 +143,9 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	config.ai_personalities.clear()
 	for p in data.get("ai_personalities", []):
 		config.ai_personalities.append(StringName(String(p)))
+	config.shaman_choices.clear()
+	for s in data.get("shaman_choices", []):
+		config.shaman_choices.append(StringName(String(s)))
 	config.golem_overdrive = bool(data.get("golem_overdrive", false))
 	return config
 

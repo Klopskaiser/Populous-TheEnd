@@ -31,6 +31,23 @@ const MIRROR_SOURCE: Dictionary = {
 	&"left": &"right", &"front_left": &"front_right", &"back_left": &"back_right"}
 
 
+## Sprite kinds that only change a unit's LOOK (phase 10n): "shaman_werewolf" etc.
+## are drawn from assets/units/<kind>/ but behave as their base kind — same
+## animation set, and every animation the variant brings no sheet for is taken
+## from the base kind (in the atlas without copying a single frame). The base
+## kind must come BEFORE its variants in the kinds list.
+const VARIANT_PREFIX_BASE: Dictionary = {"shaman_": &"shaman"}
+
+
+## The kind whose animation set and art a sprite kind falls back on: itself,
+## or the base of a look variant (VARIANT_PREFIX_BASE).
+static func base_kind(kind: StringName) -> StringName:
+	for prefix: String in VARIANT_PREFIX_BASE:
+		if String(kind).begins_with(prefix):
+			return VARIANT_PREFIX_BASE[prefix]
+	return kind
+
+
 ## Drop-in replacement for PlaceholderSprites.build_atlas (plus mask_texture).
 static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 	# 1) Load + slice all available sheets and find the atlas cell size.
@@ -40,7 +57,7 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 	for kind in kinds:
 		var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % kind)
 		var per_anim: Dictionary = {}
-		for anim in PlaceholderSprites._anims_for(kind):
+		for anim in PlaceholderSprites._anims_for(base_kind(kind)):
 			var sliced: Dictionary = _slice_sheet(kind, anim, manifest)
 			if sliced.is_empty():
 				continue
@@ -57,8 +74,15 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 	for kind in kinds:
 		var kind_sheets: Dictionary = sheets.get(kind, {})
 		var per_base: Dictionary = {}
-		for anim in PlaceholderSprites._anims_for(kind):
+		var base: StringName = base_kind(kind)
+		for anim in PlaceholderSprites._anims_for(base):
 			var sheet: Dictionary = kind_sheets.get(anim, {})
+			# A look variant without its own sheet for this animation points at
+			# the base kind's frames (the base was built first) — no new cells.
+			if sheet.is_empty() and base != kind and table.has(base) \
+					and (table[base] as Dictionary).has(anim):
+				per_base[anim] = (table[base][anim] as Array).duplicate(true)
+				continue
 			# The resting pose is the ONE animation that gets no placeholder of
 			# its own. Without a stand.png the table simply has no "stand" key
 			# and UnitRenderer.rest_frames() falls back on frame 0 of this kind's
@@ -152,7 +176,10 @@ static func white_mask_texture() -> ImageTexture:
 ## face-up drawing the animation named "dead_front" wants.
 static func make_portrait_frames(kind: StringName) -> Dictionary:
 	var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % kind)
-	var anims: Array[StringName] = PlaceholderSprites._anims_for(kind)
+	var base: StringName = base_kind(kind)
+	var base_manifest: Dictionary = manifest if base == kind \
+			else AssetLibrary.json("units/%s/manifest.json" % base)
+	var anims: Array[StringName] = PlaceholderSprites._anims_for(base)
 	# 1) Slice first: the cell size is only known once every sheet of this kind
 	#    has been seen (same two-pass shape as build_atlas).
 	var sliced: Dictionary = {}
@@ -160,11 +187,16 @@ static func make_portrait_frames(kind: StringName) -> Dictionary:
 	var cell_h: int = PlaceholderSprites.H
 	for anim in anims:
 		var sheet: Dictionary = _slice_sheet(kind, anim, manifest)
+		var used: Dictionary = manifest
+		if sheet.is_empty() and base != kind:
+			# A look variant takes what it lacks from its base (as in the atlas).
+			sheet = _slice_sheet(base, anim, base_manifest)
+			used = base_manifest
 		if sheet.is_empty():
 			continue
 		sliced[anim] = sheet
-		cell_w = maxi(cell_w, int(manifest.get("frame_width", 0)))
-		cell_h = maxi(cell_h, int(manifest.get("frame_height", 0)))
+		cell_w = maxi(cell_w, int(used.get("frame_width", 0)))
+		cell_h = maxi(cell_h, int(used.get("frame_height", 0)))
 
 	# 2) Fill the two parallel resources, everything fitted into the same cell so
 	#    the portrait does not change size when the animation changes.
@@ -175,7 +207,7 @@ static func make_portrait_frames(kind: StringName) -> Dictionary:
 	var white: ImageTexture = white_mask_texture()
 	for anim in anims:
 		var sheet: Dictionary = sliced.get(anim, {})
-		var images: Array[Image] = _portrait_slot(sheet, kind, anim)
+		var images: Array[Image] = _portrait_slot(sheet, base, anim)
 		if images.is_empty():
 			continue   # play() on a 0-frame animation would fail silently
 		var mask_images: Array = sheet.masks.get(0, []) if not sheet.is_empty() else []

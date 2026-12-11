@@ -262,7 +262,9 @@ func test_place_building_validation() -> void:
 	check(hut != null, "placement on a flat plot succeeds")
 	check(hut.under_construction, "building starts as a construction site")
 	check(not hut.foundation_done, "foundation is not levelled yet")
-	check(not w.nav.is_cell_walkable(Vector2i(60, 60)), "footprint cells are nav-solid")
+	check(w.nav.is_cell_blocked_by_building(Vector2i(60, 60)), "footprint cells are reserved")
+	check(w.nav.is_cell_walkable(Vector2i(60, 60)),
+		"the bare plot stays walkable while it is graded (2026-12-11)")
 
 	# Overlap.
 	check(tc.place_building(tribe, HUT_SCENE, Vector2i(61, 61)) == null,

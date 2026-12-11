@@ -67,6 +67,21 @@ func sprite_scale() -> float:
 	return Balance.SHAMAN_SPRITE_SCALE
 
 
+## Her look follows her tribe's shaman (phase 10n): "shaman_werewolf" etc., the
+## classic shaman keeps "shaman". The renderer asks on registration, inside
+## spawn_unit BEFORE Tribe.add_unit sets `tribe` — so the owner is passed in.
+func sprite_kind(owner: Tribe = null) -> StringName:
+	var t: Tribe = owner if owner != null else tribe
+	return look_for(t.shaman_kind if t != null else ShamanKind.CLASSIC)
+
+
+## Sprite kind of a shaman kind: the classic one draws as "shaman".
+static func look_for(kind: StringName) -> StringName:
+	if kind == ShamanKind.CLASSIC or kind == &"":
+		return &"shaman"
+	return StringName("shaman_%s" % kind)
+
+
 func death_sfx_key() -> StringName:
 	return &"shaman_death"
 

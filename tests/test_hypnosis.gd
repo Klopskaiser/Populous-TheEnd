@@ -103,6 +103,37 @@ func test_control_returns_after_the_duration() -> void:
 	_free_world(w)
 
 
+## Wie im Spiel getickt (UnitManager.tick_units + tick, also MIT den SoA-Holds): auch eine
+## laufende und eine kaempfende Einheit faellt nach HYPNOSIS_DURATION zurueck. Bis 2026-12-11
+## sperrte nur der Ruhe-Hold die Hypnose — im Lauf- und Kampf-Hold blieb die Uhr stehen, und
+## die Kontrolle hielt 12 bis 60 Minuten (tests/diag_hypnosis_duration.gd).
+func test_control_returns_on_time_while_walking_or_fighting() -> void:
+	for scenario in ["walking", "fighting"]:
+		var w: Dictionary = _make_world()
+		var victim: Unit = _spawn(w, WARRIOR_SCENE, 1, Vector3(40, 5, 64))
+		var foe: Unit = null
+		if scenario == "fighting":
+			foe = _spawn(w, WARRIOR_SCENE, 1, Vector3(41.5, 5, 64))
+			for u in [victim, foe]:
+				u.max_health = 1000000
+				u.health = 1000000
+		victim.hypnotize(w.t0, Balance.HYPNOSIS_DURATION)
+		if foe != null:
+			victim.order_attack(foe)
+		else:
+			victim.order_move(Vector3(100, 5, 64))   # 60 m: a good part of the 30 s on foot
+		var dt: float = 1.0 / 30.0
+		var t: float = 0.0
+		while t < Balance.HYPNOSIS_DURATION + 5.0 and victim.tribe_id != 1:
+			w.um.tick_units(dt)
+			w.um.tick(dt)
+			t += dt
+		check(victim.tribe_id == 1 and absf(t - Balance.HYPNOSIS_DURATION) < 0.5,
+			"%s: control returns after %.1f s (expected %.1f s)"
+				% [scenario, t, Balance.HYPNOSIS_DURATION])
+		_free_world(w)
+
+
 func test_remaining_time_counts_down() -> void:
 	var w: Dictionary = _make_world()
 	var victim: Unit = _spawn(w, WARRIOR_SCENE, 1, Vector3(50, 5, 50))
@@ -230,7 +261,7 @@ func test_mana_income_follows_the_controller() -> void:
 func test_area_is_four_by_four_metres() -> void:
 	check_near(Balance.HYPNOSIS_AREA_SIZE, 4.0, "the square is 4 m per side")
 	check_near(Balance.HYPNOSIS_DURATION, 30.0, "control lasts 30 s")
-	check_near(Balance.SPELL_HYPNOSIS_CHARGE_COST, 210.0, "210 mana per charge")
+	check_near(Balance.SPELL_HYPNOSIS_CHARGE_COST, 220.0, "220 mana per charge (2026-12-11, was 210)")
 	check(Balance.SPELL_HYPNOSIS_MAX_CHARGES == 3, "three charges")
 	check_near(Balance.SPELL_HYPNOSIS_CAST_RANGE, 10.0, "10 m cast range")
 

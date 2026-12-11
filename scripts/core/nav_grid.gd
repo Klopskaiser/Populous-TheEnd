@@ -21,6 +21,11 @@ var path_worker: PathWorker = null
 
 var _astar: AStarGrid2D = AStarGrid2D.new()
 var _building_cells: Dictionary[Vector2i, bool] = {}  # cells blocked by buildings
+## Reserved footprint cells that stay WALKABLE (user report 2026-12-11): a bare
+## construction plot that is still being graded. It holds the plot against other
+## buildings (is_cell_blocked_by_building) but units — the graders above all — walk
+## across it like open ground. Subset of _building_cells.
+var _open_plot_cells: Dictionary[Vector2i, bool] = {}
 ## Flat walkability mirror of the unit grid (index = z * size + x, 1 =
 ## walkable): the C2 movement kernels check their steps against this without
 ## an AStarGrid2D object call per unit. Maintained by update_region — the
@@ -329,7 +334,8 @@ func update_region(rect: Rect2i) -> void:
 	for z in range(r.position.y, r.position.y + r.size.y):
 		for x in range(r.position.x, r.position.x + r.size.x):
 			var cell: Vector2i = Vector2i(x, z)
-			var solid: bool = _building_cells.has(cell) or not terrain.is_walkable(cell)
+			var solid: bool = (_building_cells.has(cell) and not _open_plot_cells.has(cell)) \
+				or not terrain.is_walkable(cell)
 			_astar.set_point_solid(cell, solid)
 			walkable_map[z * terrain.size + x] = 0 if solid else 1
 			if path_worker != null:
@@ -515,4 +521,28 @@ func fill_solid_region(rect: Rect2i, solid: bool) -> void:
 				_building_cells[cell] = true
 			else:
 				_building_cells.erase(cell)
+				_open_plot_cells.erase(cell)
 	update_region(r)
+
+
+## Opens (or closes again) a reserved footprint for walking: the cells stay
+## blocked for building (is_cell_blocked_by_building) but become walkable where
+## the ground allows. Used by construction sites while they are graded
+## (Building._sync_plot_open). Only cells already reserved by fill_solid_region
+## are opened.
+func set_plot_open(rect: Rect2i, open: bool) -> void:
+	var r: Rect2i = rect.intersection(Rect2i(0, 0, terrain.size, terrain.size))
+	for z in range(r.position.y, r.position.y + r.size.y):
+		for x in range(r.position.x, r.position.x + r.size.x):
+			var cell: Vector2i = Vector2i(x, z)
+			if open and _building_cells.has(cell):
+				_open_plot_cells[cell] = true
+			else:
+				_open_plot_cells.erase(cell)
+	update_region(r)
+
+
+## True when the cell is walkable open ground: no building or construction plot
+## reserves it (an open plot is walkable, but nothing may grow on it).
+func is_cell_free_ground(cell: Vector2i) -> bool:
+	return is_cell_walkable(cell) and not _building_cells.has(cell)
