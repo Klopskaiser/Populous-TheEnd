@@ -404,6 +404,8 @@ def stand(e):
         return pose(arme_stand(e), rumpf(), fuesse(), {'tail1': [(Z, -24)], 'tail2': [(Z, -12)]})
     if e == 'harpie':           # Arme und geschlossene Fluegel: harpie_clips.py
         return harpie_clips.stand()
+    if e == 'fuchsmagierin':    # Statur der Werwoelfin, Robe und buschige Rute: fuchs_clips.py
+        return fuchs_clips.stand()
     return pose(arme_stand(e), rumpf(), fuesse())
 
 
@@ -864,3 +866,5 @@ import harpie_clips  # noqa: E402  (Harpie: bisher nur die Ruhepose)
 CLIPS['harpie'] = harpie_clips.CLIPS
 import lamia_clips  # noqa: E402  (Lamia: der Schwanz macht die Beinarbeit)
 CLIPS['lamia'] = lamia_clips.CLIPS
+import fuchs_clips  # noqa: E402  (Fuchsmagierin: eigene Clips nach denen der Werwoelfin)
+CLIPS['fuchsmagierin'] = fuchs_clips.CLIPS

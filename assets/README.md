@@ -95,7 +95,8 @@ Dazu seit 2026-12-11 das **Aussehen der wählbaren Schamaninnen** (Phase 10n): `
 `shaman_harpy`, `shaman_fox_mage`, `shaman_lamia`. Sie verhalten sich wie `shaman` (dieselben Animationen); jede
 Animation, für die ein solcher Ordner kein Sheet hat, zeichnet die klassische Schamanin aus
 `shaman/` (`UnitSpriteLibrary.base_kind`), ein leerer Ordner zeigt also ganz die klassische.
-Geliefert sind bisher `shaman_werewolf` und seit 2026-12-11 spätabends `shaman_harpy` und `shaman_lamia` (je 13 Sheets;
+Geliefert sind bisher `shaman_werewolf`, seit 2026-12-11 spätabends `shaman_harpy` und `shaman_lamia` und seit
+2026-12-11 nachts `shaman_fox_mage` (je 13 Sheets;
 `attack` und `jump` braucht nur der Brave).
 Krieger und Techniker werden seit 2026-12-10 aus einer 3D-Figur gerendert (`tools/einheiten/LIESMICH.md`),
 seit 2026-12-11 auch der Brave (dieselbe Figur ohne Ausrüstung) und seit 2026-12-11 abends Feuerkrieger und

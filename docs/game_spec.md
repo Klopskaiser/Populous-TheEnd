@@ -737,8 +737,8 @@ vier wie die bisherige Schamanin.
   (`Shaman.sprite_kind` → `shaman_werewolf`, `shaman_harpy`, `shaman_fox_mage`; `unit_kind()` bleibt
   `shaman`); was dort fehlt, kommt von der klassischen Schamanin (`UnitSpriteLibrary.base_kind`, im
   Atlas ohne Kopie). Das Porträt in der Seitenleiste wechselt mit, sobald die Partie die Schamanin des
-  Spielers kennt. Werwölfin, Harpie und Lamia (beide seit 2026-12-11 spätabends) haben eigene Sheets,
-  die Fuchsmagierin zeigt noch die klassische.
+  Spielers kennt. Werwölfin, Harpie und Lamia (beide seit 2026-12-11 spätabends) und die Fuchsmagierin
+  (seit 2026-12-11 nachts) haben eigene Sheets.
   Der Stamm wird beim Anmelden im Renderer mitgegeben (`UnitRenderer.register_unit(unit, owner)`), weil
   `spawn_unit` vor `Tribe.add_unit` registriert; beim Laden setzt `GameSnapshot.apply` die Schamaninnen
   der Stämme vor den Einheiten.
@@ -781,6 +781,22 @@ vier wie die bisherige Schamanin.
   Haut, weißes Gefieder mit dunklen Spitzen, gelbe Vogelhaut ab halber Höhe des Oberschenkels,
   schieferblaues Neckholder-Top, braune Shorts, schulterlanges Haar mit Federschopf, bernsteinfarbene
   Augen, zwei kleine Krallen an der Flügelhand. Sheets später nach `assets\units\shaman_harpy`.
+  **Fuchsmagierin (Nutzervorgabe 2026-12-11):** **Statur der Werwölfin** (die abgenommene, kräftigere
+  Fassung), aber eine **andere Felltextur**; eine **Robe, nicht zu lang, die Beine bleiben zu sehen**,
+  mit **kurzen Ärmeln**; **kein Halsband und keine Armreife**; die **Stammesfarbe liegt auf der Robe**.
+  Rückmeldung zum ersten Entwurf (2026-12-11): **den Hals etwas kürzen** (jetzt 3,5 cm kürzer als bei
+  der Werwölfin, `fuchs.HALS_KUERZER`).
+  **Stand 2026-12-11:** Modell abgenommen (`tools\einheiten\fuchs.py`, Einheit `fuchsmagierin`,
+  Abschnitt „Fuchsmagierin“ in `tools\einheiten\LIESMICH.md`), die 13 Sheets gerendert
+  (`fuchs_clips.py`) und vom Nutzer zum Einbau freigegeben; seit 2026-12-11 nachts im Spiel
+  (`assets\units\shaman_fox_mage`, nur Aussehen). Idle und Zaubern sind die einer Magierin
+  (Hand mit Zauberlicht betrachten; Kraft sammeln, heben, mit der Rechten vorstoßen), sie geht statt zu
+  rennen, und sie sitzt im Fersensitz, damit der Rock über den Oberschenkeln liegt. Nicht vorgegeben und
+  mit dem Modell abgenommen: Fuchsrot mit weißer Kehle, Backen und Rutenspitze, dunkle Hände und Unterarme
+  und dunkle „Strümpfe“ bis über das Sprunggelenk, dunkle Ohrspitzen; schmalere, spitzere Schnauze und
+  größere Ohren als die Wölfin, breiter weißer Backenbart; dickere, buschige Rute; die ganze Robe in der
+  Stammesfarbe (Kittel mit V-Ausschnitt bis zur Mitte der Oberschenkel, Schlitz hinten für die Rute),
+  dunkelviolette Borten und Gürtel mit Knoten vorn links.
 
 ## 5. Gebäude & Wirtschaft
 

@@ -155,9 +155,16 @@ func test_atlas_draws_the_werewolf_and_borrows_the_rest() -> void:
 			"%s comes from the lamia's own sheet" % anim)
 	for anim in [&"attack", &"jump"]:
 		check(lamia[anim] == base[anim], "%s (no lamia sheet) points at the classic frames" % anim)
-	var fox: Dictionary = UnitSpriteLibrary.build_atlas(
-		[&"shaman", &"shaman_fox_mage"] as Array[StringName]).table
-	check(fox[&"shaman_fox_mage"] == fox[&"shaman"], "without sheets the fox mage is drawn as the classic shaman")
+	var fox_table: Dictionary = UnitSpriteLibrary.build_atlas(
+		[&"shaman", &"shaman_werewolf", &"shaman_fox_mage"] as Array[StringName]).table
+	var fox: Dictionary = fox_table[&"shaman_fox_mage"]
+	check(fox.keys().size() == fox_table[&"shaman"].keys().size(), "the fox mage has every animation of the shaman")
+	for anim in [&"idle", &"walk", &"cast", &"punch", &"stand", &"dead"]:
+		check(fox.has(anim) and fox[anim] != fox_table[&"shaman"][anim]
+			and fox[anim] != fox_table[&"shaman_werewolf"][anim],
+			"%s comes from the fox mage's own sheet" % anim)
+	for anim in [&"attack", &"jump"]:
+		check(fox[anim] == fox_table[&"shaman"][anim], "%s (no fox mage sheet) points at the classic frames" % anim)
 	var portrait: Dictionary = UnitSpriteLibrary.make_portrait_frames(&"shaman_werewolf")
 	check((portrait.frames as SpriteFrames).has_animation(&"idle_front")
 		and (portrait.frames as SpriteFrames).has_animation(&"jump_front"),
