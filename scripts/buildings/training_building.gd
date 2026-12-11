@@ -142,6 +142,11 @@ func _tick_active(delta: float) -> void:
 			_finish_one()
 
 
+## Work effects: while a trainee is inside and being trained.
+func is_working() -> bool:
+	return trainee != null and is_instance_valid(trainee) and not paused
+
+
 ## Mana cost of ACTIVE training (phase 10k): as much as one forester worker,
 ## and only while a trainee is actually inside — braves waiting in the queue are
 ## free. Booked as a debt against the income exactly like the forester upkeep

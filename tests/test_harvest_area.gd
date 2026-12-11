@@ -454,8 +454,8 @@ func test_mark_radius_follows_tree_stage() -> void:
 	check(TreeMarkRenderer.mark_radius(sapling) >= TreeMarkRenderer.MIN_RADIUS,
 		"a sapling still gets at least MIN_RADIUS")
 	check(is_equal_approx(TreeMarkRenderer.mark_radius(grown),
-		TreeMarkRenderer.RADIUS_PER_SCALE),
-		"the full-grown standard tree uses stage scale 1.0")
+		TreeMarkRenderer.RADIUS_PER_SCALE * Balance.TREE_FULL_SCALE),
+		"the full-grown standard tree uses the full stage scale")
 	_free_world(w)
 
 

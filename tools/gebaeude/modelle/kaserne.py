@@ -270,12 +270,17 @@ def kaserne():
     rohr(b, [(ux - 0.48, uy, 1.20), (ux + 0.48, uy, 1.20)], 0.05, 'balken', seg=4, enden=True)
     with trafo(b, Matrix.Translation((ux, uy, 0))):
         dreh(b, [(0.21, 0.66), (0.17, 1.36)], 'stroh', seg=5, deckel='oben')
+    # Arbeitseffekt: am Uebungspfahl fliegen Stroh und Staub
+    effekt('warrior_camp', 'staub', (ux, uy - 0.25, 0.75), staerke=0.9)
+    effekt('warrior_camp', 'staub', (ux - 0.1, uy - 0.45, 0.10), staerke=0.8)
 
     # Feuerbecken in der Hofmitte: von Sueden ueber Sturz und Torschild, von Norden neben
     # dem Turmdach zu sehen (hinter dem Torpfosten schaute nur ein Keil Glut heraus)
     with trafo(b, Matrix.Translation((-0.10, -0.45, 0))):
         dreh(b, [(0.25, 0.0), (0.30, 0.30)], 'stein', seg=6)
         dreh(b, [(0.30, 0.30)], 'glut', seg=6, deckel='oben')
+    effekt('warrior_camp', 'flamme', (-0.10, -0.45, 0.34), staerke=1.0)
+    effekt('warrior_camp', 'rauch', (-0.10, -0.45, 0.70), staerke=0.45)
 
     # Innenskelett. Huette: Schwelle, Riegel, Rahm knapp innerhalb der Wandlinie, Pfosten an den
     # Fachwerkfeldern (je Geschoss geteilt), an jeder Bindung ein Sparrenpaar in zwei Stuecken,

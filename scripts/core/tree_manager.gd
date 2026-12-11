@@ -2,9 +2,10 @@ class_name TreeManager extends Node
 
 ## Registry for wild trees (child of Main). Drives growth and reproduction,
 ## answers nearest-tree queries and handles claiming/felling for workers.
-## Trees carry a TYPE (standard/leaf/bamboo, Balance.TREE_TYPE_PARAMS) whose
-## ground-dependent factors this manager feeds via the cached on_grass flag
-## (set on spawn/register, refreshed on Events.terrain_deformed).
+## Trees carry a TYPE (standard/leaf/bamboo/palm, Balance.TREE_TYPE_PARAMS) whose
+## ground-dependent factors this manager feeds via the cached on_home flag
+## (the tree stands on its type's home ground — grass, sand for the palm; set on
+## spawn/register, refreshed on Events.terrain_deformed).
 ##
 ## Reproduction: every REPRO_INTERVAL a share of the trees (Balance.
 ## TREE_REPRO_SAMPLE_SHARE, at least min(12, count)) is sampled as parents; the
@@ -69,7 +70,17 @@ func _ready() -> void:
 		bus.terrain_deformed.connect(_on_terrain_deformed)
 
 
-## Recomputes the cached on_grass flag for every tree whose cell lies in the
+## True when `c` is home ground for `type` (Balance.TREE_TYPE_PARAMS.home): the
+## grass band, or the beach for the palm.
+func is_home_ground(type: TreeResource.TreeType, c: Vector2i) -> bool:
+	if terrain_data == null:
+		return true
+	if String(Balance.TREE_TYPE_PARAMS[type].home) == "sand":
+		return terrain_data.is_sand(c)
+	return terrain_data.is_grass(c)
+
+
+## Recomputes the cached on_home flag for every tree whose cell lies in the
 ## deformed rect (tests call this directly — no Events bus headless).
 func _on_terrain_deformed(rect: Rect2i) -> void:
 	if not growth_zones.is_empty():
@@ -81,7 +92,7 @@ func _on_terrain_deformed(rect: Rect2i) -> void:
 			var c: Vector2i = rect.position + Vector2i(dx, dz)
 			var tree: TreeResource = _occupied.get(c, null)
 			if tree != null and is_instance_valid(tree):
-				tree.on_grass = terrain_data.is_grass(c)
+				tree.on_home = is_home_ground(tree.type, c)
 
 
 func _physics_process(delta: float) -> void:
@@ -121,7 +132,8 @@ func tick(delta: float) -> void:
 
 ## Deterministic start distribution; start trees get random grown stages
 ## (new trees later always sprout small). Grass cells roll a tree type
-## (bamboo/leaf/standard shares from Balance); off-grass is always standard.
+## (bamboo/leaf/standard shares from Balance), sand cells roll palm or standard
+## (TREE_PALM_SHARE); rock is always standard.
 func spawn_trees(count: int, p_seed: int) -> void:
 	if nav_grid == null:
 		return
@@ -144,6 +156,9 @@ func spawn_trees(count: int, p_seed: int) -> void:
 				type = TreeResource.TreeType.BAMBOO
 			elif roll < Balance.TREE_BAMBOO_SHARE + Balance.TREE_LEAF_SHARE:
 				type = TreeResource.TreeType.LEAF
+		elif terrain_data.is_sand(c):
+			if _rng.randf() < Balance.TREE_PALM_SHARE:
+				type = TreeResource.TreeType.PALM
 		var params: Dictionary = Balance.TREE_TYPE_PARAMS[type]
 		var tree: TreeResource = spawn_tree(
 			c, _rng.randi_range(1, int(params.max_stage)), type)
@@ -174,24 +189,52 @@ func spawn_groves(count: int) -> void:
 			continue
 		var type: TreeResource.TreeType = TreeResource.TreeType.LEAF \
 			if _rng.randf() < 0.5 else TreeResource.TreeType.BAMBOO
-		var params: Dictionary = Balance.TREE_TYPE_PARAMS[type]
-		var grove_size: int = _rng.randi_range(
-			Balance.TREE_GROVE_TREES_MIN, Balance.TREE_GROVE_TREES_MAX)
-		for j in range(grove_size):
-			if trees.size() >= MAX_TREES:
-				return
-			var c: Vector2i = seed_cell + Vector2i(
-				_rng.randi_range(-Balance.TREE_GROVE_RADIUS, Balance.TREE_GROVE_RADIUS),
-				_rng.randi_range(-Balance.TREE_GROVE_RADIUS, Balance.TREE_GROVE_RADIUS))
-			if not nav_grid.is_cell_walkable(c):
-				continue
-			if bool(params.grass_only) and not terrain_data.is_grass(c):
-				continue
-			if _too_close(c, int(params.min_spacing)):
-				continue
-			var tree: TreeResource = spawn_tree(
-				c, _rng.randi_range(1, int(params.max_stage)), type)
-			tree.set_growth(tree.growth + _rng.randf())
+		_fill_grove(seed_cell, type, _rng.randi_range(
+			Balance.TREE_GROVE_TREES_MIN, Balance.TREE_GROVE_TREES_MAX),
+			Balance.TREE_GROVE_RADIUS)
+
+
+## Small groups of palms on the beach (map start, after spawn_groves — same
+## shared _rng, same fixed call order). A map without sand gets none.
+func spawn_palm_groves(count: int) -> void:
+	if nav_grid == null:
+		return
+	for i in range(count):
+		var seed_cell: Vector2i = Vector2i(-1, -1)
+		for attempt in range(60):
+			var c: Vector2i = Vector2i(
+				_rng.randi_range(0, terrain_data.size - 1),
+				_rng.randi_range(0, terrain_data.size - 1))
+			if nav_grid.is_cell_walkable(c) and terrain_data.is_sand(c) \
+					and not _too_close(c):
+				seed_cell = c
+				break
+		if seed_cell.x < 0:
+			continue
+		_fill_grove(seed_cell, TreeResource.TreeType.PALM, _rng.randi_range(
+			Balance.TREE_PALM_GROVE_TREES_MIN, Balance.TREE_PALM_GROVE_TREES_MAX),
+			Balance.TREE_PALM_GROVE_RADIUS)
+
+
+## Up to `grove_size` trees of `type` scattered within `radius` cells of
+## `seed_cell`; home_only types skip cells off their home ground.
+func _fill_grove(seed_cell: Vector2i, type: TreeResource.TreeType, grove_size: int,
+		radius: int) -> void:
+	var params: Dictionary = Balance.TREE_TYPE_PARAMS[type]
+	for j in range(grove_size):
+		if trees.size() >= MAX_TREES:
+			return
+		var c: Vector2i = seed_cell + Vector2i(
+			_rng.randi_range(-radius, radius), _rng.randi_range(-radius, radius))
+		if not nav_grid.is_cell_walkable(c):
+			continue
+		if bool(params.home_only) and not is_home_ground(type, c):
+			continue
+		if _too_close(c, int(params.min_spacing)):
+			continue
+		var tree: TreeResource = spawn_tree(
+			c, _rng.randi_range(1, int(params.max_stage)), type)
+		tree.set_growth(tree.growth + _rng.randf())
 
 
 func spawn_tree(c: Vector2i, stage: int = 0,
@@ -213,9 +256,9 @@ func register(tree: TreeResource, c: Vector2i = Vector2i(-1, -1)) -> void:
 	if c.x >= 0:
 		_occupied[c] = tree
 		_tree_cells[tree] = c
-		# Standalone test nodes without a cell keep the default on_grass = true.
+		# Standalone test nodes without a cell keep the default on_home = true.
 		if terrain_data != null:
-			tree.on_grass = terrain_data.is_grass(c)
+			tree.on_home = is_home_ground(tree.type, c)
 	var bucket: Vector2i = _pos_bucket(tree.position)
 	if not _pos_buckets.has(bucket):
 		_pos_buckets[bucket] = []
@@ -406,10 +449,12 @@ static func _point_near_area(p: Vector2, area: Rect2, poly: PackedVector2Array,
 ## Radius of the white confirmation ring around a tree (TreeMarkRenderer draws it):
 ## the tree's growth stage scale x TREE_RING_PER_SCALE, at least TREE_RING_MIN.
 ## Read from Balance, not node.scale, so it is defined headless too.
-const TREE_RING_PER_SCALE: float = 1.6
+## 1.0 since 2026-12-11 (was 1.6): the stage scales doubled with the tree size, and
+## a ring of 2 m still clears the widest full-grown crown.
+const TREE_RING_PER_SCALE: float = 1.0
 const TREE_RING_MIN: float = 0.5
 ## Upper bound of ring_radius over all tree types (bucket search margin).
-const TREE_RING_MAX: float = TREE_RING_PER_SCALE
+const TREE_RING_MAX: float = TREE_RING_PER_SCALE * Balance.TREE_FULL_SCALE
 
 
 static func ring_radius(tree: TreeResource) -> float:
@@ -547,8 +592,8 @@ func _reproduce() -> void:
 			REPRO_BASE_CHANCE * pow(float(maxi(neighbors, 1)), 1.5), 0.0, 0.2)
 		# Type factor AFTER the 0.2 cap: standard/leaf keep the legacy curve
 		# shape, bamboo gets headroom up to 0.6 instead of starving at the
-		# clamp; off-grass factor 0 (bamboo) yields chance 0 — no special case.
-		chance *= float(params.repro_grass if parent.on_grass else params.repro_off)
+		# clamp; off-home factor 0 (bamboo, palm) yields chance 0 — no special case.
+		chance *= float(params.repro_home if parent.on_home else params.repro_off)
 		# Growth zones AFTER the cap too, so the spell really multiplies even in
 		# woods already at the 0.2 clamp; at most certainty.
 		if not growth_zones.is_empty():
@@ -636,8 +681,8 @@ func _neighbor_count(c: Vector2i) -> int:
 	return count
 
 
-## Sprouts inherit their parent's type (with its spacing; grass_only types
-## reject non-grass candidate cells within the 8 attempts).
+## Sprouts inherit their parent's type (with its spacing; home_only types
+## reject candidate cells off their home ground within the 8 attempts).
 func _sprout_near(parent_cell: Vector2i,
 		type: TreeResource.TreeType = TreeResource.TreeType.STANDARD) -> void:
 	var params: Dictionary = Balance.TREE_TYPE_PARAMS[type]
@@ -650,7 +695,7 @@ func _sprout_near(parent_cell: Vector2i,
 		var c: Vector2i = parent_cell + offset
 		if nav_grid == null or not nav_grid.is_cell_walkable(c):
 			continue
-		if bool(params.grass_only) and (terrain_data == null or not terrain_data.is_grass(c)):
+		if bool(params.home_only) and (terrain_data == null or not is_home_ground(type, c)):
 			continue
 		if terrain_data != null and terrain_data.is_scorched(c):
 			continue   # nothing sprouts on burnt ground

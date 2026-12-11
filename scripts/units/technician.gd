@@ -5,7 +5,8 @@ class_name Technician extends Brave
 ## Statistically a brave — same health, same speed, same base damage — with two
 ## differences and one speciality:
 ##  * melee: half kick, half punch, never a shove;
-##  * civilian: he BUILDS and REPAIRS like a brave, but wood is not his job.
+##  * civilian: he BUILDS and REPAIRS like a brave, but wood is not his job
+##    (except as a worker of the airship wharf, see can_gather_wood).
 ##    He takes what already lies around (pile or wood depot) for his own site
 ##    and never fells a tree, never gathers for the tribe's stock and never
 ##    mans a hut (that one comes for free — Hut._find_idle_brave_near and
@@ -40,8 +41,12 @@ func _kick_chance() -> float:
 
 ## Wood is not his job: no felling, no gathering, no hauling. He still uses a
 ## pile or a depot that already sits at his own building site (Brave._try_fetch_wood).
+## Exception (user spec 2026-12-11): working for a shop that only technicians
+## may man (the airship wharf) he fells trees for its stock too — nobody else
+## could.
 func can_gather_wood() -> bool:
-	return false
+	return job != null and is_instance_valid(job) and job is Workshop \
+		and (job as Workshop).accepts_worker(self)
 
 
 ## Already trained: no retraining into a warrior/firewarrior/preacher. Without
@@ -55,8 +60,12 @@ func order_forester(_forester: Forester) -> void:
 	pass
 
 
-## Workshop duty means fetching stock wood and being housed; he stays outside
-## and builds. Manning the finished VEHICLE is a different thing entirely and
-## stays open to him (that is his whole point).
-func order_workshop(_workshop: Workshop) -> void:
-	pass
+## Workshop duty: only where the shop takes technicians (the airship wharf,
+## user spec 2026-12-11; Workshop.accepts_worker) — the catapult/ram workshop
+## stays a brave's job. Manning the finished VEHICLE is a different thing
+## entirely and stays open to him everywhere (that is his whole point).
+func order_workshop(workshop: Workshop) -> void:
+	if workshop == null or not is_instance_valid(workshop) \
+			or not workshop.accepts_worker(self):
+		return
+	super.order_workshop(workshop)

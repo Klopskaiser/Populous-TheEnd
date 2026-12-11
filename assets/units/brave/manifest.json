@@ -3,27 +3,42 @@
   "frame_height": 96,
   "anims": {
     "idle": {
-      "fps": 1
-    },
-    "sit": {
-      "fps": 1
-    },
-    "walk": {
       "fps": 6
     },
+    "walk": {
+      "fps": 10
+    },
     "punch": {
+      "fps": 10
+    },
+    "kick": {
       "fps": 10
     },
     "roll": {
       "fps": 8
     },
+    "drown": {
+      "fps": 6
+    },
     "airborne": {
-      "fps": 5
+      "fps": 8
+    },
+    "shove": {
+      "fps": 10
+    },
+    "attack": {
+      "fps": 6
+    },
+    "carry_walk": {
+      "fps": 10
     },
     "dead": {
       "fps": 1
     },
     "stand": {
+      "fps": 1
+    },
+    "sit": {
       "fps": 1
     }
   }

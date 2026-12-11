@@ -120,6 +120,12 @@ func _upload_scorch() -> void:
 		_scorch_texture.update(img)
 
 
+## The burn map as the terrain shader reads it (one R8 texel per cell), null until
+## the first cell burnt. The ground decoration lays its grass flat with it.
+func scorch_texture() -> ImageTexture:
+	return _scorch_texture
+
+
 func _ensure_nodes() -> void:
 	if _material == null:
 		_material = _create_material()
@@ -180,6 +186,7 @@ func _create_material() -> Material:
 		shader_mat.set_shader_parameter("sand_top", SAND_TOP)
 		shader_mat.set_shader_parameter("rock_bottom", ROCK_BOTTOM)
 		shader_mat.set_shader_parameter("anti_tile_mode", TERRAIN_ANTI_TILE_MODE)
+		shader_mat.set_shader_parameter("sea_level", TerrainData.SEA_LEVEL)
 		# Burnt ground (2026-12-10). The layer stays off (scorch_map_size 0) until
 		# the first cell burns — see _upload_scorch.
 		shader_mat.set_shader_parameter("scorch_tex",

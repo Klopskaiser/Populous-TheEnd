@@ -1,8 +1,10 @@
 # Spritesheets der Fußeinheiten prüfen und angleichen
 
-Die Sheets für Brave, Feuerkrieger und Prediger kommen aus einem KI-Bildgenerator
-(die der Schamanin werden aus einer 3D-Figur gerendert, siehe `tests/tool_render_unit_sprites.gd`;
-Krieger und Techniker seit 2026-12-10 ebenfalls, aus einer eigenen Figur: `tools\einheiten\LIESMICH.md`).
+Seit 2026-12-11 abends kommt kein Sheet einer Fußeinheit mehr aus dem KI-Bildgenerator: die
+Schamanin wird aus einer 3D-Figur gerendert (`tests/tool_render_unit_sprites.gd`), Krieger und
+Techniker seit 2026-12-10 aus einer eigenen Figur, seit 2026-12-11 auch Brave, Feuerkrieger und
+Prediger (`tools\einheiten\LIESMICH.md`). Die Werkzeuge hier prüfen weiter jedes Sheet, auch die
+gerenderten, und gleichen an, falls doch wieder eines aus dem Generator kommt.
 Generierte Sheets stimmen in Raster, Größe und Stand oft nicht miteinander überein. Das Spiel
 schneidet Frames unverändert aus, jede Abweichung ist dort ein Sprung oder ein Wachsen der Figur.
 Die Regeln selbst stehen in `assets\README.md`, Abschnitt „Einheiten-Spritesheets“.
@@ -54,7 +56,8 @@ Feuerkriegers). Der Brave hatte keine brauchbare Ruhepose: `stand.png` ist die D
 (Fäuste vor der Brust), `punch` beginnt jetzt dort. `idle.png` ist bei Brave und Prediger nur dieser
 eine Frame, damit das Spiel nicht alle paar Sekunden den Platzhalter zeigt. Beides ersetzen, sobald
 echte `stand`- und `idle`-Sheets kommen. `sit`, `roll` und die liegenden Posen sind unverändert,
-sie passten schon zum Feuerkrieger.
+sie passten schon zum Feuerkrieger. Seit 2026-12-11 sind alle Brave-Sheets durch gerenderte ersetzt
+(`tools\einheiten`), der Notbehelf beim Brave ist damit erledigt.
 
 ## Vorgaben für neue Sheets aus dem Generator
 
@@ -102,16 +105,24 @@ beide Leichen):
 
 | Einheit | zusätzlich | Stand 2026-11-22: fehlt |
 |---|---|---|
-| Brave | `punch`, `kick`, `shove`, `attack`, `jump`, `carry`, `carry_walk` | echtes `stand` und `idle` (Notbehelf eingebaut), `kick`, `shove`, `attack`, `jump`, `carry`, `carry_walk`, `drown` |
+| Brave | `punch`, `kick`, `shove`, `attack`, `jump`, `carry`, `carry_walk` | nichts (seit 2026-12-11 alle aus `tools\einheiten`) |
 | Krieger | `punch`, `kick` | nichts (seit 2026-12-10 alle aus `tools\einheiten`) |
 | Techniker | `punch`, `kick`, `attack`, `jump`, `carry`, `carry_walk` | nichts (seit 2026-12-10 alle aus `tools\einheiten`) |
-| Feuerkrieger | `throw`, `kick`, `shove` | `kick`, `shove`, `roll`, `drown` |
-| Prediger | `cast`, `punch`, `shove` | echtes `idle` (Notbehelf eingebaut), `walk`, `cast`, `punch`, `shove`, `sit`, `roll`, `drown` |
+| Feuerkrieger | `throw`, `kick`, `shove` | nichts (seit 2026-12-11 abends alle aus `tools\einheiten`) |
+| Prediger | `cast`, `punch`, `shove` | nichts (seit 2026-12-11 abends alle aus `tools\einheiten`) |
 
 Im Manifest steht `fps` je Animation; für die Leichen unter `"dead"`, nicht unter
 `"dead_back"` / `"dead_front"`.
 
+Die gerenderten Sheets von Feuerkrieger (`throw`) und Prediger (`cast`) beginnen absichtlich
+nicht in der Ruhepose: das Spiel startet `throw` mit dem Schuss, Bild 1 ist also der Abschuss,
+und `cast` läuft als Schleife. Der Prüfer meldet dazu je einen Hinweis.
+
 ## Bekannte Mängel der gelieferten Sheets (2026-11-22)
+
+Alle Punkte betreffen Sheets aus dem Generator, die inzwischen ersetzt sind.
+
+Die beiden Punkte zum Brave betreffen die Sheets aus dem Generator, die seit 2026-12-11 ersetzt sind.
 
 - **Brave `idle.png`:** 1116 px breit, das sind 18 Frames zu 62 statt 64 px, und alle acht Zeilen
   zeigen die Seitenansicht. Nicht eingebaut, neu erzeugen.

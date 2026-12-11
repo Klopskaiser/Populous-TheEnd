@@ -192,3 +192,47 @@ func test_a_single_surge_still_wrecks_a_building() -> void:
 		> Balance.LAVA_MOLTEN_TIME + Balance.LAVA_BUILDING_CONTACT_GRACE,
 		"and its lifetime outlasts the molten window plus the contact grace")
 	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-11: beim Ausbruch spuckt der Krater zusätzlich
+## VOLCANO_BOMB_COUNT Feuerbälle — echte Katapultgeschosse (SiegeShot) aus der
+## Gipfelmitte in zufällige Richtungen. Die Weite zählt ab dem Bergfuß (der Hang
+## beansprucht keine Reichweite): 5 bis 12 m außerhalb des Hangs.
+func test_the_eruption_spits_nine_catapult_fireballs() -> void:
+	var w: Dictionary = _make_world()
+	var centre: Vector3 = Vector3(60.0, 6.0, 60.0)
+	var spell: VolcanoSpell = VolcanoSpell.new()
+	check(spell.execute(w.t0, centre, w.ctx), "the volcano was cast")
+	var seen: Dictionary = {}
+	var in_range: bool = true
+	var from_the_top: bool = true
+	var angles: Array[float] = []
+	var elapsed: float = 0.0
+	while elapsed < Balance.VOLCANO_ZONE_LIFETIME + 2.0:
+		w.um._tick_projectiles(TICK)
+		elapsed += TICK
+		for p in w.um.projectiles:
+			if not (p is SiegeShot) or seen.has(p.get_instance_id()):
+				continue
+			var shot: SiegeShot = p
+			seen[shot.get_instance_id()] = true
+			var d: float = Vector2(shot.target_pos.x - centre.x,
+				shot.target_pos.z - centre.z).length()
+			var past_foot: float = d - VolcanoSpell.RADIUS
+			if past_foot > Balance.VOLCANO_BOMB_RANGE + 0.01 \
+					or past_foot < Balance.VOLCANO_BOMB_MIN_RANGE - 0.01:
+				in_range = false
+			angles.append(atan2(shot.target_pos.z - centre.z, shot.target_pos.x - centre.x))
+			if shot.tribe_id != 0 or shot._start.y < centre.y + VolcanoSpell.PEAK:
+				from_the_top = false
+	check(seen.size() == Balance.VOLCANO_BOMB_COUNT,
+		"the crater spat %d fireballs (got %d)" % [Balance.VOLCANO_BOMB_COUNT, seen.size()])
+	check(in_range, "every fireball lands 5..12 m past the foot of the mountain")
+	check(from_the_top, "they start at the summit centre and belong to the caster")
+	# One ball per sector of TAU / count: no side of the mountain stays empty.
+	var sectors: Dictionary = {}
+	for a in angles:
+		sectors[int(floor(fposmod(a, TAU) / (TAU / float(Balance.VOLCANO_BOMB_COUNT))))] = true
+	check(sectors.size() == Balance.VOLCANO_BOMB_COUNT,
+		"and fly in all directions, one per sector (got %d sectors)" % sectors.size())
+	_free_world(w)

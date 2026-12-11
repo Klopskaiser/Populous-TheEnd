@@ -1,4 +1,5 @@
-"""Luftschiffwerft (airship_wharf): hier bauen Arbeiter die Luftschiffe des Stammes.
+"""Luftschiffwerft (airship_wharf): hier bauen Techniker die Luftschiffe und, seit
+2026-12-11, auch die Bolzenwerfer des Stammes (AirshipWharf.product_kinds).
 
 Footprint 8 x 8 Meter (Balance.AIRSHIP_WHARF_FOOTPRINT), Eingang nach -Y.
 
@@ -7,8 +8,9 @@ Flechtbruestung, Rampe nach vorn), darauf ein halbfertiges Luftschiff nach dem V
 Spielfahrzeugs (flache Gondel mit Feuerschale, vier Streben, Huelle als flache Linse mit
 stumpfer Kuppe: schon mit Leinen bespannt, rechts vorn liegt noch das Flechtgerippe frei).
 Hinten rechts ein Kranmast mit Ausleger und drei Seilen, hinten links der Werftschuppen
-(Fachwerk, Strohdach), vorn links Tuchbahnen ueber einem Trockengestell, dazu ein
-Bretterstapel, eine Tuchrolle und zwei Faesser.
+(Fachwerk, Strohdach), vorn links ein Bolzenwerfer im Bau (Lafette, Schaft, Bogen,
+schwarzer Dampfkessel; noch ohne Raeder), hinter der Helling eine Tuchbahn ueber einem
+Trockengestell, dazu eine Tuchrolle und zwei Faesser.
 
 Aus dem Gebaeudeskript (airship_wharf.gd erbt workshop.gd, Basis building.gd):
   - Das fertige Luftschiff erscheint NICHT auf dem Gebaeude, sondern auf der Eingangszelle
@@ -22,6 +24,8 @@ Aus dem Gebaeudeskript (airship_wharf.gd erbt workshop.gd, Basis building.gd):
     beiden Schuppengiebeln und an beiden Schuppenwaenden; dazu Firstkappe (stamm_dach),
     bemalte Mastspitze und bemalte Kappen der beiden Torpfosten (stamm_pfosten).
     Kein Netz "Flag".
+  - Arbeitseffekte (effekt(), nur solange ein Fahrzeug gebaut wird): Flamme und Funken in
+    der Feuerschale der Gondel, weisser Dampf am Kessel, Saegestaub am Bogen.
 """
 from gebaeude_bauen import *
 import gebaeude_bauen as G
@@ -146,6 +150,8 @@ def werft():
     with trafo(b, Matrix.Translation((PX, PY, g0 + 0.10))):
         dreh(b, [(0.09, 0.0), (0.25, 0.34)], 'eisen', seg=5)
         dreh(b, [(0.23, 0.32)], 'glut', seg=5, deckel='oben')
+    effekt('airship_wharf', 'flamme', (PX, PY, g0 + 0.46), staerke=1.1)
+    effekt('airship_wharf', 'funken', (PX, PY, g0 + 0.60), staerke=0.9)
     # Huelle wie beim Fahrzeug: flache Linse mit stumpfer Kuppe, laenglich. Unten bleibt
     # der Mund ueber der Feuerschale offen (von oben nie zu sehen).
     huelle = [(0.72, 2.20), (1.17, 2.60), (1.24, 2.98), (0.95, 3.32)]
@@ -208,31 +214,48 @@ def werft():
     scheibe(b, (SX0 - 0.03, (SY0 + SY1) / 2, 1.18), 0.36, 'stamm_ballon', (-1, 0, 0), seg=10, uv_rund=True)
     scheibe(b, (SX1 + 0.03, 2.60, 1.18), 0.36, 'stamm_ballon', (1, 0, 0), seg=10, uv_rund=True)
 
-    # --- Trockengestell vorn links: zwei Tuchbahnen ueber einer Stange -----------------
-    tx, tz = -2.70, 1.40
-    rohr(b, [(tx, -3.55, tz), (tx, -0.45, tz)], 0.05, 'balken', seg=4, enden=True)
-    for y in (-3.42, -0.58):                              # Scherenboecke (flache Latten)
-        for s in (-1, 1):
-            poly(b, [(tx + s * 0.62, y, 0.0), (tx + s * 0.48, y, 0.0),
-                     (tx - s * 0.16, y, tz + 0.16), (tx - s * 0.06, y, tz + 0.20)], 'bretter', (0, -1, 0))
-    t = kachel('tuch')
-    for y0, y1, zl, zr in ((-3.20, -2.05, 0.20, 0.80), (-1.85, -0.80, 0.72, 0.16)):
-        for s, zu in ((-1, zl), (1, zr)):
+    # --- Bolzenwerfer im Bau, vorn links ------------------------------------------------
+    # Seit 2026-12-11 baut die Werft auch Bolzenwerfer; er steht dort, wo die Standardkamera
+    # ihn frei sieht (bis dahin hing hier das Trockengestell). Die Lafette liegt noch ohne
+    # Raeder auf dem Boden, darauf der Schaft, vorn (zur Kamera) der Bogen als flaches V,
+    # hinten der schwarze Dampfkessel. 1,2-fach: neben Schuppen und Helling sonst zu zierlich.
+    BX, BY, BS = -2.55, -1.80, 1.2
+    with trafo(b, Matrix.Translation((BX, BY, 0)) @ Matrix.Diagonal((BS, BS, BS, 1.0))):
+        rahmen = [(-0.42, -0.75), (0.42, -0.75), (0.42, 0.75), (-0.42, 0.75), (-0.42, -0.75)]
+        wand(b, rahmen, 0.0, 0.30, 'bretter')
+        poly(b, [(x, y, 0.30) for x, y in rahmen[:4]], 'bretter', (0, 0, 1))
+        schaft = [(-0.09, -0.98), (0.09, -0.98), (0.09, 0.20), (-0.09, 0.20), (-0.09, -0.98)]
+        wand(b, schaft, 0.30, 0.48, 'balken')
+        poly(b, [(x, y, 0.48) for x, y in schaft[:4]], 'balken', (0, 0, 1))
+        rohr(b, [(-0.80, -0.42, 0.50), (0.0, -0.84, 0.50), (0.80, -0.42, 0.50)], 0.075, 'balken',
+             seg=4, enden=True)
+        with trafo(b, Matrix.Translation((0, 0.42, 0))):
+            dreh(b, [(0.26, 0.30), (0.26, 0.86), (0.0, 1.06)], 'eisen', seg=5)
+    effekt('airship_wharf', 'rauch', (BX, BY + 0.42 * BS, 1.06 * BS), staerke=0.6,
+           farbe=(0.93, 0.93, 0.90))                       # weisser Dampf am Kessel
+    effekt('airship_wharf', 'staub', (BX, BY - 0.80 * BS, 0.55), staerke=0.9)
+
+    # --- Trockengestell hinter der Helling: eine Tuchbahn ueber einer Stange ------------
+    # (bis 2026-12-11 zwei Bahnen vorn links; dort steht jetzt der Bolzenwerfer.) Gebaut
+    # laengs Y und um 90 Grad gedreht: die Stange laeuft parallel zur Rueckseite der Helling.
+    tz = 1.40
+    with trafo(b, Matrix.Translation((0.15, 2.60, 0)) @ Matrix.Rotation(math.pi / 2, 4, 'Z')):
+        rohr(b, [(0.0, -0.85, tz), (0.0, 0.85, tz)], 0.05, 'balken', seg=4, enden=True)
+        for y in (-0.72, 0.72):                           # Scherenboecke (flache Latten)
+            for s in (-1, 1):
+                poly(b, [(s * 0.62, y, 0.0), (s * 0.48, y, 0.0),
+                         (-s * 0.16, y, tz + 0.16), (-s * 0.06, y, tz + 0.20)], 'bretter', (0, -1, 0))
+        t = kachel('tuch')
+        y0, y1 = -0.55, 0.55
+        for s, zu in ((-1, 0.22), (1, 0.74)):
             weit = 0.24 + 0.30 * (tz - zu)                # je laenger die Bahn, desto weiter haengt sie aus
             lang_m = math.hypot(weit, tz + 0.05 - zu)
-            P = [(tx, y0, tz + 0.05), (tx + s * weit, y0, zu), (tx + s * weit, y1, zu), (tx, y1, tz + 0.05)]
+            P = [(0.0, y0, tz + 0.05), (s * weit, y0, zu), (s * weit, y1, zu), (0.0, y1, tz + 0.05)]
             U = [(y0 / t, 0), (y0 / t, lang_m / t), (y1 / t, lang_m / t), (y1 / t, 0)]
             poly(b, P, 'tuch', (s, 0, 0.5), U)
 
-    # --- Hof hinten rechts: Bretterstapel, Tuchrolle; Faesser --------------------------
-    with trafo(b, Matrix.Translation((3.05, 2.55, 0)) @ Matrix.Rotation(math.radians(8), 4, 'Z')):
-        # zwei Lagen ohne Boeden: die obere steht auf dem Deckel der unteren
-        for (cx, cy), (lx, ly), z0, z1 in (((0.0, 0.0), (1.00, 1.90), 0.0, 0.34),
-                                           ((-0.08, 0.10), (0.66, 1.60), 0.34, 0.54)):
-            x0, x1, y0, y1 = cx - lx / 2, cx + lx / 2, cy - ly / 2, cy + ly / 2
-            wand(b, [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], z0, z1, 'bretter')
-            poly(b, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], 'bretter', (0, 0, 1))
-    rohr(b, [(0.50, 2.62, 0.18), (1.40, 3.30, 0.18)], 0.18, 'tuch', seg=5, enden=True)
+    # --- Hof hinten: Tuchrolle; Faesser -------------------------------------------------
+    rohr(b, [(1.20, 3.00, 0.18), (1.90, 3.38, 0.18)], 0.18, 'tuch', seg=5, enden=True)
     _fass(b, 3.42, -3.42)
     _fass(b, -1.80, -0.30, h=0.56, r=0.19)
 
@@ -245,7 +268,7 @@ def _skelett(gx, gy, g0, fy, spitze):
     Achteckecken, Ringbalken unter dem Deck und als Handlauf hinter der Bruestung, zwei
     Laengsbalken unter der Gondel), vier Streben bis zur Gondel, Kranmast mit Ausleger und
     der Schuppen wie ein kleines Fachwerkhaus (Riegel, Rahm, Tuerpfosten, Sparren, First).
-    Trockengestell, Stapel und Faesser bekommen keine Balken."""
+    Trockengestell, Bolzenwerfer und Faesser bekommen keine Balken."""
     sk = Skelett()
     E = 0.13
 

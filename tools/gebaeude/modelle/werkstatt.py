@@ -1,14 +1,17 @@
-"""Katapultwerkstatt (buildings/workshop.glb): baut die Katapulte des Stammes.
+"""Werkstatt (buildings/workshop.glb): baut die Katapulte und, seit 2026-12-11, auch die
+Feuerrammen des Stammes (Workshop.product_kinds).
 
 Footprint 7 x 4 (Balance.WORKSHOP_FOOTPRINT, breite Front), Eingang nach -Y.
 
 Aufbau: breite Fachwerkhalle auf Feldsteinsockel, Strohdach quer (First entlang der
 breiten Seite). Vor der Mitte des Footprints steht ein Torhaus mit Quergiebel, rechts
-neben der Halle der offene Werkhof mit einem halbfertigen Katapult (Kufen, Staender,
-aufgelegter Wurfarm), dahinter ein Stapel Kantholz (Hirnholz zum Hof), vor der Halle
-zwei Wagenraeder. Am Tor ein Sturzbalken und zwei aufgeklappte Fluegel.
-Verwandt mit der Feuerrammenwerkstatt (Sockel, Fachwerk, Brettergiebel, dunkles Tor),
-aber breit statt lang, ohne Apsis und ohne Esse.
+neben der Halle der offene Werkhof: vorn eine aufgebockte Feuerramme im Bau (Bohlenrumpf
+mit eisernem Wolfskopf, noch ohne Raeder), dahinter ein halbfertiges Katapult (Kufen,
+Staender, aufgelegter Wurfarm), vor der Halle ein Wagenrad. Hinten links ragt die
+Esse aus dem Dach (fuer das Eisen der Ramme; dunkler Schlund, keine Glut). Am Tor ein
+Sturzbalken und zwei aufgeklappte Fluegel.
+Verwandt mit der Feuerrammenwerkstatt (Sockel, Fachwerk, Brettergiebel, dunkles Tor,
+Esse), aber breit statt lang und ohne Apsis.
 
 Aus scripts/buildings/workshop.gd:
   - Das fertige Katapult erscheint auf der Eingangszelle VOR dem Footprint, mittig vor der
@@ -18,6 +21,8 @@ Aus scripts/buildings/workshop.gd:
     Gebaeude untergebracht: im Modell gibt es keine festen Plaetze fuer Besatzung,
     Effekte oder Vorrat.
   - Der Platzhalter zeigte: lange Halle, breites Tor, Wurfarm, Rad. Das sind die Merkmale.
+  - Arbeitseffekte (effekt(), nur solange ein Fahrzeug gebaut wird): Rauch aus der Esse,
+    Saegestaub am Katapult, Funken am Wolfskopf der Ramme.
 
 Farbmarker: Rundschild stamm_rad (Speichenrad) am Torgiebel, an beiden Hallengiebeln und
 am Zwerchgiebel hinten; stamm_dach am First der Halle und der beiden Quergiebel; bemalte
@@ -127,29 +132,13 @@ def fachwand(b, a, c, felder):
               [(0, 0), (felder, 0), (felder, 1), (0, 1)], 'fachwerk')
 
 
-def lage(b, x0, x1, y0, y1, z0, z1, n, stirn=False, hinten=True):
-    """Eine Lage aus n Kanthoelzern nebeneinander, laengs X. Die Bretterkachel liegt so,
-    dass jede Fuge zwischen zwei Hoelzern faellt; stirn: Hirnholz am Ende x1;
-    hinten=False laesst die Flaeche am Ende x0 weg (steht verdeckt am Zaun)."""
-    t = kachel('bretter')
-    u1 = n / 5.0
-    poly(b, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], 'bretter', (0, 0, 1),
-         [(0, x0 / t), (0, x1 / t), (u1, x1 / t), (u1, x0 / t)])
-    for y, r in ((y0, -1), (y1, 1)):
-        poly(b, [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], 'bretter', (0, r, 0),
-             [(0, x0 / t), (0, x1 / t), (0.2, x1 / t), (0.2, x0 / t)])
-    v1 = (z1 - z0) / t
-    if hinten:
-        poly(b, [(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], 'bretter', (-1, 0, 0),
-             [(0, 0), (u1, 0), (u1, v1), (0, v1)])
-    if not stirn:
-        poly(b, [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], 'bretter', (1, 0, 0),
-             [(0, 0), (u1, 0), (u1, v1), (0, v1)])
-        return
-    for i in range(n):
-        ya, yb = y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n
-        poly(b, [(x1, ya, z0), (x1, yb, z0), (x1, yb, z1), (x1, ya, z1)], 'hirnholz', (1, 0, 0),
-             [(0.24, 0.24), (0.76, 0.24), (0.76, 0.76), (0.24, 0.76)])
+def esse(b, x, y, z0, z1, halb=0.24):
+    """Gemauerte Esse, ragt aus dem Dach. Der Schlund ist dunkel und russig, ohne Glut
+    (Nutzervorgabe 2026-12-10: Glut im Schlot sah aus wie Lava)."""
+    ecken = [(x - halb, y - halb), (x + halb, y - halb), (x + halb, y + halb), (x - halb, y + halb),
+             (x - halb, y - halb)]
+    wand(b, ecken, z0, z1, 'stein')
+    poly(b, [(px, py, z1 - 0.05) for px, py in ecken[:4]], 'dunkel', (0, 0, 1))
 
 
 def giebelkreuz(b, xg, s):
@@ -249,16 +238,20 @@ def werkstatt():
         scheibe(b, (x + s * 0.03, Y0, 2.72), 0.38, 'stamm_rad', (s, 0, 0), seg=10, uv_rund=True)
     scheibe(b, (0, YH + 0.03, 2.56), 0.40, 'stamm_rad', (0, 1, 0), seg=10, uv_rund=True)   # wie vorn
 
-    # --- Vor der Halle: ein Rad lehnt an der Wand (links neben dem Torfluegel), eins liegt
-    # daneben. Das liegende hat einen Rand bis zum Boden, sonst schwebt die Scheibe.
+    # --- Esse hinten links im Dach (seit 2026-12-11: hier entstehen auch Feuerrammen, deren
+    # Eisen geschmiedet wird). Sie steht zwischen zwei Bindungen des Skeletts (x = -2,98 und
+    # -2,19) auf der hinteren Dachflaeche und endet unter der Infoleiste (4,4 m).
+    EX, EY, EZ = -2.60, 0.90, 4.30
+    esse(b, EX, EY, dach_z(EY + 0.24 - Y0) - 0.08, EZ)
+    effekt('workshop', 'rauch', (EX, EY, EZ), staerke=1.0)
+
+    # --- Vor der Halle: ein Rad lehnt an der Wand (links neben dem Torfluegel). Das zweite,
+    # liegende Rad ist 2026-12-11 der Ramme im Hof gewichen (Dreiecke).
     kipp = math.radians(18)
     scheibe(b, (-1.92, YV - 0.32 + 0.42 * math.sin(kipp), 0.42 * math.cos(kipp)), 0.42, 'werkstatt_rad',
             (0, -math.cos(kipp), math.sin(kipp)), seg=10, uv_rund=True)
-    with trafo(b, Matrix.Translation((-2.74, -1.58, 0))):
-        dreh(b, [(0.38, 0.0), (0.38, 0.08)], 'balken', seg=8)
-        scheibe(b, (0, 0, 0.08), 0.38, 'werkstatt_rad', (0, 0, 1), seg=8, uv_rund=True)
 
-    # --- Werkhof rechts: Spaene, Flechtzaun, Kantholzstapel, halbfertiges Katapult ---
+    # --- Werkhof rechts: Spaene, Flechtzaun, Feuerramme im Bau, halbfertiges Katapult ---
     hof = [(XR + 0.02, -1.80), (2.45, -1.97), (3.30, -1.78), (3.42, -0.70), (3.42, 1.92), (XR + 0.02, 1.92)]
     poly(b, [(x, y, 0.012) for x, y in hof], 'spaene', (0, 0, 1))
     wand(b, [(3.42, -0.70), (3.42, 1.92), (XR + 0.1, 1.92)], 0.0, 0.55, 'flechtwerk')
@@ -267,16 +260,28 @@ def werkstatt():
         poly(b, [(x - 0.045, y - 0.045, 0.60), (x + 0.045, y - 0.045, 0.60),
                  (x + 0.045, y + 0.045, 0.60), (x - 0.045, y + 0.045, 0.60)], 'balken', (0, 0, 1))
 
-    # Kantholzstapel am Zaun, laengs Y: das Hirnholz zeigt zum offenen Hof (-Y) und damit
-    # zur Standardkamera. lage() baut laengs X, deshalb gedreht (x -> -Y, y -> X).
-    with trafo(b, Matrix.Rotation(-math.pi / 2, 4, 'Z')):
-        lage(b, -1.87, -0.60, 2.60, 3.32, 0.0, 0.22, 3, stirn=True, hinten=False)
-        lage(b, -1.80, -0.74, 2.72, 3.20, 0.22, 0.44, 2, stirn=True)
+    # Feuerramme im Bau vorn im Hof (seit 2026-12-11; der Kantholzstapel ist dafuer
+    # entfallen, das Katapult steht jetzt dahinter: es ist hoch genug, die Ramme nicht).
+    # Aufgebockt auf zwei Kanthoelzern, noch ohne Raeder. Sie liegt quer (laengs X), damit
+    # die Standardkamera sie von der Seite sieht: Bohlenrumpf wie ein liegendes Fass, vorn
+    # (rechts) der eiserne Wolfskopf des Fahrzeugs als stumpfer Kegel mit zwei Ohren.
+    RY, RZ, RR = -1.15, 0.50, 0.28                 # Achse (y, z), Rumpfradius
+    RX0, RX1, RX2 = 1.72, 2.85, 3.36               # Heck, Hals, Schnauze
+    for x in (RX0 + 0.25, RX1 - 0.22):
+        kantholz(b, (x, RY - 0.42, 0.11), (x, RY + 0.42, 0.11), 0.22)
+    # dreh() baut um Z: gedreht, sodass die Achse laengs X liegt (eine Sechseckkante unten)
+    with trafo(b, Matrix.Translation((0, RY, RZ)) @ Matrix.Rotation(math.pi / 2, 4, 'Y')):
+        dreh(b, [(RR, RX0), (RR, RX1)], 'bretter', seg=6, deckel='unten')
+        dreh(b, [(RR + 0.02, RX1), (0.15, RX2)], 'eisen', seg=6, deckel='oben')
+    for sy in (-1, 1):                             # Ohren
+        with trafo(b, Matrix.Translation((RX1 + 0.13, RY + sy * 0.15, RZ + 0.17))):
+            dreh(b, [(0.085, 0.0), (0.0, 0.30)], 'eisen', seg=3, a0=math.pi / 6, a1=math.pi / 6 + 2 * math.pi)
+    effekt('workshop', 'funken', (RX1 + 0.2, RY - 0.25, RZ + 0.25), staerke=0.9)
 
     # Gestell schraeg im Hof, damit der Wurfarm aus jeder Kamerarichtung als Schraege zu
     # sehen ist; der Arm neigt sich von der Halle weg (das Hallendach steht 0,17 m ueber)
     YU = 0.20                      # Staender, im Gestell gemessen (Mitte = Ursprung)
-    with trafo(b, Matrix.Translation((2.50, -0.55, 0)) @ Matrix.Rotation(math.radians(-25), 4, 'Z')):
+    with trafo(b, Matrix.Translation((2.50, 0.75, 0)) @ Matrix.Rotation(math.radians(-25), 4, 'Z')):
         for sx in (-1, 1):
             x = sx * 0.46
             kantholz(b, (x, -0.85, 0.08), (x, 0.85, 0.08), 0.16)                 # Kufe
@@ -292,6 +297,7 @@ def werkstatt():
         d = (kopf - fuss).normalized()
         auf = Vector((0, -d.z, d.y)) * 0.10                                      # auf dem Arm
         kantholz(b, kopf - d * 0.32 + auf, kopf + d * 0.04 + auf, 0.36, 0.07, mat='bretter')   # Schale
+    effekt('workshop', 'staub', (2.50, 0.45, 0.30), staerke=1.0)       # Saegestaub am Katapult
 
     # --- Innenskelett (wie ramme()): Schwelle, Riegel und Rahm laufen knapp innerhalb der
     # Hallenwaende um, vorn offen zum Torhaus. Fuenf Bindungen quer zur Halle, jede mit einem
@@ -300,7 +306,7 @@ def werkstatt():
     # unter das Hallendach (ausser x = 0, wo deren First ansetzt). Torhaus und Zwerchgiebel
     # bekommen je ein Sparrenpaar mit Koenigspfosten am Giebel und einen First bis zum
     # Hallensparren.
-    # Werkhof, Raeder und Stapel haben keine Balken, sie zerfallen mit der Huelle.
+    # Werkhof, Rad, Ramme und Esse haben keine Balken, sie zerfallen mit der Huelle.
     sk = Skelett()
     E = 0.17                         # Wandbalken so weit innen (frei von den Eckpfosten)
     ED = 0.13 + SKELETT_D / 2        # Dachbalken so weit (senkrecht) unter dem Stroh

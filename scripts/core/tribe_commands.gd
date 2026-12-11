@@ -117,7 +117,11 @@ func place_building(tribe: Tribe, building_scene: PackedScene, cell: Vector2i,
 	if probe == null:
 		return null
 	var fp: Vector2i = probe.footprint
+	var kind: StringName = probe.asset_kind()
 	probe.free()
+	# Prerequisite buildings must stand (user spec 2026-12-11).
+	if not tribe.building_unlocked(kind):
+		return null
 	if orientation % 2 == 1:
 		fp = Vector2i(fp.y, fp.x)   # non-square footprints turn with the entrance
 	if not can_place_at(cell, fp, orientation, true):
@@ -998,8 +1002,8 @@ func order_attack_building(units: Array[Unit], building: Building) -> void:
 		unit.order_attack_building(building)
 
 
-## Assigns braves to a workshop's standing worker crew (max 3); non-braves
-## just walk there. The workshop ignores braves once its crew is full.
+## Assigns braves to a workshop's standing worker crew (max 3; the wharf takes
+## technicians only, Workshop.accepts_worker); everyone else just walks there. The workshop ignores braves once its crew is full.
 func order_workshop(units: Array[Unit], workshop: Workshop) -> void:
 	if workshop == null or not is_instance_valid(workshop) or not workshop.is_usable():
 		return
@@ -1007,7 +1011,8 @@ func order_workshop(units: Array[Unit], workshop: Workshop) -> void:
 	for unit in units:
 		if unit.state == Unit.State.DEAD or not _unit_active(unit):
 			continue
-		if unit is Brave and unit.tribe_id == workshop.tribe_id:
+		if unit is Brave and unit.tribe_id == workshop.tribe_id \
+				and workshop.accepts_worker(unit as Brave):
 			(unit as Brave).order_workshop(workshop)
 		else:
 			movers.append(unit)
@@ -1168,12 +1173,14 @@ func order_man_hut(units: Array[Unit], hut: Hut) -> void:
 func order_attack(units: Array[Unit], enemy: Unit) -> void:
 	if enemy == null or not is_instance_valid(enemy) or enemy.state == Unit.State.DEAD:
 		return
-	# Vehicles are not targetable directly — only their crew. Exception: an
-	# AIRSHIP may be ordered as a target (catapults intercept its hull); each
-	# unit's _begin_attack/_may_target_vehicle filters who actually engages.
-	# A NEUTRAL ship (nobody serving aboard) is no target for anyone (2026-09-06).
+	# Vehicles are not targetable directly — only their crew. Exception: any
+	# manned enemy VEHICLE may be ordered as a target (user spec 2026-12-11:
+	# catapults and fire rams aim at the vehicle itself — the catapult also at
+	# an airship hull —, the flak takes its crew); each unit's
+	# _begin_attack/_may_target_vehicle filters who actually engages.
+	# A NEUTRAL vehicle (nobody serving aboard) is no target for anyone (2026-09-06).
 	if not enemy.is_targetable() \
-			and not (enemy is Airship and enemy.auto_attackable()):
+			and not (enemy is CrewedVehicle and enemy.auto_attackable()):
 		return
 	for unit in units:
 		if unit == null or not is_instance_valid(unit) \
@@ -1189,10 +1196,28 @@ func order_attack(units: Array[Unit], enemy: Unit) -> void:
 				(unit as Golem).order_attack_airship(ship)
 				continue
 		var target: Unit = enemy
+		# Fire ram and flak cannot touch an airship at all — neither the hull nor
+		# its deck crew (user spec 2026-12-11).
+		if (unit is FireRam or unit is CrossbowFlak) \
+				and (enemy is Airship or enemy.rides_airborne()):
+			continue
+		# Ground vehicle target: vehicles that may aim at it keep it (catapult,
+		# fire ram); the flak takes it too and turns it into its crew itself
+		# (CrossbowFlak.order_attack, crew member after crew member). Everyone
+		# else goes for the nearest crew member — the machine takes no damage.
+		if enemy is CrewedVehicle and not (enemy is Airship):
+			if not unit._may_target_vehicle(enemy) and not (unit is CrossbowFlak):
+				if unit is CrewedVehicle:
+					continue   # e.g. an airship: its deck crew picks its own targets
+				var member: Unit = (enemy as CrewedVehicle).nearest_crew_target(
+					unit.position, unit.tribe_id)
+				if member == null:
+					continue
+				target = member
 		# Airship target: only units that may aim at the hull (catapults) keep
 		# it; everyone else is redirected onto the ship's boarded crew — the
 		# firewarrior shoots the passengers out one by one (user spec).
-		if enemy is Airship and not unit._may_target_vehicle(enemy):
+		elif enemy is Airship and not unit._may_target_vehicle(enemy):
 			var member: Unit = _nearest_airship_crew(enemy as Airship, unit)
 			if member == null:
 				continue   # nothing a non-catapult can do against an empty hull

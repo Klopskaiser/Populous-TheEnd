@@ -28,6 +28,9 @@ fällen Bäume bzw. holen Holzstapel ab und tragen das Holz zur Baustelle
   Elternbaum gezogen. Chance je Ziehung `0,004 × n^1,5` (n = Nachbarn im 17×17-Feld),
   höchstens 20 %, dann × Baumartfaktor und × Faktor des Zaubers Baumwachstum. Über der
   Dichtegrenze (6, Bambus 18) gibt es keinen Spross.
+- **Baumarten:** Tanne überall; Laubbaum auf Gras Wachstum × 1,5, sonst × 0,75; Bambus nur auf
+  Gras, höchstens 2 Holz, Vermehrung × 3; **Palme** (seit 2026-12-11) nur auf Sand, Wachstum
+  × 1,5, höchstens 3 Holz. Am Kartenstart sind 75 % der Bäume auf Sand Palmen.
 
 ### Mana
 Mana lädt **passiv** und skaliert allein mit der eigenen Bevölkerung — seit
@@ -82,6 +85,7 @@ Einkommen ohne Abnehmer (alles voll oder abgeschaltet) verfällt.
 | **Prediger** | 85 | 4,0 m/s | konvertiert statt zu kämpfen | **Bekehrt** Feinde (Reichweite 5 m, Dauer zufällig 4–9 s). Mehrere Prediger verteilen sich auf verschiedene Ziele; Einheiten **in Bekehrung sind kein gültiges Ziel** für Nah-/Fernkampf (Katapult ausgenommen). **Eine kämpfende feindliche Schamanin im Umkreis von 6 m unterbricht die Predigt** (Phase 10i): laufende Bekehrungen brechen ab und verlieren ihren Fortschritt, neue beginnen nicht — und das gilt für **alle** Prediger in ihrem Radius, nicht nur den, den sie angreift. „Kämpfend" heißt: sie schlägt zu oder wird im Nahkampf angegriffen; bloßes Herumstehen stört nicht. |
 | **Schamanin** | 240 (4× Brave) | 4,0 m/s | Nahkampf ×2,0; einzige Zauberwirkerin (Wind-up 0,5 s) | Genau eine pro Stamm. Stirbt sie, **respawnt** sie nach **20 s** am Reinkarnationsplatz; der Stamm des Tötenden erhält einmalig **15 %** seiner Ladungskapazität als Manaboost. |
 | **Katapult** | — (nicht direkt angreifbar) | 2,0 m/s | Schuss: Reichweite 3–16 m, Aggro 22 m; Einschlag 30 HP im 3,5-m-Radius (**Friendly Fire!**); Gebäude +1 Zerstörungsstufe; Raider im eigenen Gebäude: 30 HP + Rauswurf | Fahrzeug mit Crew (bis 6): Schuss-Cooldown 6 s bei 2 Crew → 2,5 s bei voller Crew. Dreht wie die Feuerramme mit 2 rad/s und schießt erst ausgerichtet; gegen laufende Einheiten **Vorhalt** (Zielgeschwindigkeit × Flugzeit, Stein fliegt fest 12 m/s — Techniker ändern nur die Nachladezeit). Bekämpft wird die **Crew**, nicht das Fahrzeug; ein unbemanntes Katapult kann jeder Stamm übernehmen. |
+| **Bolzenwerfer** (Werft, 6 Holz; bis 2026-12-11 „Armbrust-Flak“) | — (nicht direkt angreifbar) | 3,5 m/s | Angriff 14 m, fährt er ein Ziel an, rückt er auf 12 m heran; Aggro 16 m (Einheiten vor Gebäuden), Bolzen fliegt 14 m; 150 Schuss/min (unabhängig von der Besatzung), Magazin 30, Nachladen 4 s mit 4 Mann, 6 s mit 3, 8 s mit 2 (auch nach derselben Zeit ohne Schuss); Volltreffer 10 HP (≤ 0,3 m neben der Bahn), Streifschaden 3 HP (≤ 0,5 m); durchschlägt bis zu 6 Einheiten; Gebäude 5 HP; **Friendly Fire!** | Besatzung bis 4 (1 fahren, 2 feuern). Zum Feuern 0,5 s abstellen, zum Fahren 0,5 s aufnehmen (automatisch); abgestellt dreht er mit 8 rad/s. Vorhalt wie das Katapult. Bolzen gleitet 0,9 m über dem Boden, Wände stoppen ihn, in Gebäude fliegt er die halbe Schnittlänge; geschossen wird nur bei freier Linie. Trefferreaktion wie der Feuerkrieger-Feuerball, dazu 25 % keine Reaktion und Zufall in den Stärken. Techniker: der erste wie auf der Feuerramme (+33 % Tempo, Resistenzen), jeder weitere −20 % Nachladezeit und +15 % Feuerrate. Auf Befehl gegen ein Fahrzeug schießt er dessen Besatzung ab; Luftschiffe nie. |
 
 ---
 
@@ -133,7 +137,8 @@ Der Eingang liegt stets auf der Südseite; beim Platzieren kann gedreht werden
 | **Ausbildungshalle** | 4×4 | 10 | 450 | Bildet Braves in **7 s** zu **Technikern** aus. |
 | **Feuertempel** | 8×8 | 20 | 900 | Bildet Braves in **4 s** zu **Feuerkriegern** aus. |
 | **Förster** | 5×2 | 18 | 375 | Bis 4 Arbeiter pflanzen Setzlinge (60 Arbeiter-Sekunden je Baum → 4 Arbeiter = alle 15 s einer). **Unterhalt: 1,5 Mana/s je aktivem Arbeiter** — reicht das Mana nicht, pausieren Arbeiter. |
-| **Werkstatt** | 8×4 | 15 | 525 | Baut **Katapulte**: 60 Arbeiter-Sekunden (3 Arbeiter → 20 s) + 5 Holz je Stück. |
+| **Werkstatt** | 8×4 | 15 | 525 | Baut **Katapulte** (60 Arbeiter-Sekunden, 5 Holz) und **Feuerrammen** (40 Arbeiter-Sekunden, 3 Holz), je nach Fertigungsschalter im Wechsel (seit 2026-12-11; die Feuerrammenwerkstatt ist ausgemustert). |
+| **Luftschiffwerft** | 8×8 | 18 | 750 | Nur **Techniker** (4 Plätze; fällen dafür auch Holz). Baut **Luftschiffe** (80 Arbeiter-Sekunden, 7 Holz) und **Bolzenwerfer** (60 Arbeiter-Sekunden, 6 Holz) im Wechsel; Fertigungsschalter in der Werkstatt, gültig für alle. Baubar nur, solange eine fertige **Ausbildungshalle** steht. |
 | **Wachturm** | 2×2 | 4 | 300 | 2 Plätze für Kampfeinheiten/Schamanin (keine Braves); stationierte Fernkämpfer/Prediger erhalten **+3 m Reichweite**. Klein: max. 5 gleichzeitige Abreißer statt 15. **Zauberbann:** bemannt (egal mit wem) kann keine gegnerische Schamanin in **12 m** um den Turm zaubern (Zielpunkt bzw. Mittelpunkt bei Flächenzaubern; `WATCHTOWER_SPELL_WARD_RADIUS` = 9 + 3). |
 | **Holzstation** | 1×1 | 1 | 180 | Lager für **25 Holz** (5 Stapel à 5, der fünfte in der Mitte; bis 2026-12-06 20 Holz). Untätige Braves tragen das Holz eines Genesisgolems in 24 m Reichweite hinein (bis 4 je Station), aber erst nach Baustellen, Ausbauten und Werkstätten in seiner Nähe. |
 | **Reinkarnationsplatz** | 3×3 | — | 750 | Respawn-Ort der Schamanin; Braves beten hier (Mana-Bonus). Kann **nicht von Einheiten gestürmt** werden (nur Beschuss/Zauber). Erscheint die Schamanin, wird der Kreis auf mindestens 1 m über das Meer gehoben und der Umkreis von 7 m auf seine Höhe eingeebnet (Böschung 1 m je Meter, andere Gebäude bleiben). |
@@ -330,7 +335,7 @@ sonst vor angehobenen Gebäuden (Vulkan) stehen, statt zu zaubern.
 | 4 | **Landbrücke** | 150 | 4 | 9 m | Kein Schaden. Hebt Terrain in breiter Linie (Halbbreite 1,6 m) an: über Wasser auf Küstenniveau, sonst auf Zielpunkt-Niveau; bei Höhendifferenz entsteht eine begehbare Schräge. |
 | 5 | **Tornado** | 220 | 3 | 11 m | Windhose (10 s, r = 2,2 m), wandert zufällig; Gebäude **+1 Stufe alle 2 s**. Einheiten werden hochgewirbelt und weggeschleudert (Sturzschaden 30 HP + Rollschaden; ins Wasser = Tod). |
 | 6 | **Erdbeben** | 400 | 2 | 11 m | Hebt/senkt Terrain entlang einer zufälligen Verwerfung (r = 7 m); Gebäude **+2 Stufen**, Einheiten 15 HP, Lava in der Spalte. |
-| 7 | **Vulkan** | 1600 | 1 | 12 m | Teuerster Zauber: hebt einen Vulkankegel mit **echtem Krater** (r = 7 m, Rand bei 0,55 × R, Kratertiefe 1,5 m), **eine** Lavawelle (8 s), die den Krater zu einem Plateau **auffüllt**; aktive Zone 20 s. |
+| 7 | **Vulkan** | 1600 | 1 | 12 m | Teuerster Zauber: hebt einen Vulkankegel mit **echtem Krater** (r = 7 m, Rand bei 0,55 × R, Kratertiefe 1,5 m), **eine** Lavawelle (8 s), die den Krater zu einem Plateau **auffüllt**; dazu **9 Feuerbälle** (Katapultgeschosse, 5–12 m ab dem Bergfuß = 12–19 m ab der Mitte, alle 0,25–0,75 s); aktive Zone 20 s. |
 | 8 | **Feuerregen** | 775 | 2 | 12 m | **Verbotszone** über **20 s**: Bälle in zufälligen Abständen (Ø 0,3 s) auf Zufallspunkte im Gebiet (r = 7,2 m), je 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden je Ball**. **Trifft auch eigene Einheiten und Gebäude** (kennt keine Freunde). Wer außen herum zusieht (bis 11,5 m) und **Gegner** ist, gerät in **Panik**. |
 | 9 | **Ebene** | 300 | 3 | 10 m | Ebnet das Zielquadrat (9×9 m) exakt ein, harte Kanten. |
 | 0 | **Absinken** | 350 | 3 | 10 m | Senkt das Zielgebiet (r = 6 m) um bis zu 3 m ab — nie unter den Meeresboden. |
@@ -355,6 +360,7 @@ einsehbar und frei umbelegbar (persistent in `user://settings.cfg`). Defaults:
 |---|---|
 | **Linksklick / Ziehen** | Einheit wählen / Box-Selektion; Klick auf Boden deselektiert |
 | **Doppelklick** auf Einheit | Alle sichtbaren Einheiten desselben Typs wählen |
+| **Doppelklick** auf eigenes Gebäude | Alle sichtbaren Gebäude desselben Typs wählen (Hütten jeder Stufe); Rechtsklick setzt dann den Sammelpunkt für alle |
 | **Rechtsklick** | Kontextbefehl: Bewegen, Angreifen (Ziel blinkt rot), Baum hacken, Gebäude betreten/bemannen/reparieren; bei selektiertem Gebäude: Rally Point setzen |
 | **Shift + Rechtsklick** | Wegpunkt anhängen (Routen/Patrouillen) |
 | **W / A / S / D** | Kamera bewegen |

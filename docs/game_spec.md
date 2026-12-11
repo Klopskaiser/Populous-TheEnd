@@ -95,6 +95,39 @@
   Die Sheets rendert `tools/einheiten` (Blender); Aufruf, Animationen und Einbau stehen in
   `tools/einheiten/LIESMICH.md`. Der Techniker hat damit erstmals eigene Sheets
   (`assets/units/technician`, auch `attack`, `jump`, `carry`, `carry_walk`).
+  **Brave aus derselben Figur (Nutzervorgabe 2026-12-11):** auch der Brave wird gerendert
+  (Einheit `brave` in `tools/einheiten`), die Sheets aus dem Bildgenerator sind ersetzt. Er
+  trägt nur Haar und Lendenschurz, kein Werkzeug; alle 15 Animationen kommen jetzt aus
+  Sheets (`assets/units/brave`, neu: `kick`, `shove`, `attack`, `jump`, `carry`,
+  `carry_walk`, `drown`, echtes `stand` und `idle`, Masken für die Stammesfarbe). Leichen
+  und Flug folgen der Vorgabe vom selben Tag (Bauchlage schräg von der Seite, Flug wie im
+  Windkanal). Arbeiten (`attack`) ist ein „Lufthammer“: die Faust hämmert wie mit einem
+  unsichtbaren Hammer (Nutzervorgabe; die erste Fassung mit zwei nach unten schlagenden
+  Armen war abgelehnt). Beim Hüpfen (`jump`, Einebnen) sind die Knie hoch angezogen, und
+  **das Hüpfen läuft langsamer** (Nutzervorgabe): `UnitRenderer.HOP_RATE` 0,008 rad/ms =
+  393 ms je Sprung (vorher 0,012 = 262 ms), Höhe `HOP_HEIGHT` 0,35 m unverändert. Rein
+  optisch, die Einebnungsdauer (`Brave.FLATTEN_RATE`) ändert sich nicht.
+  **Feuerkrieger und Prediger aus derselben Figur (Nutzervorgabe 2026-12-11 abends):** beide
+  werden nach Vorlagenbildern des Nutzers gerendert (Einheiten `feuerkrieger` und `priester`
+  in `tools/einheiten`), ihre Sheets aus dem Bildgenerator sind ersetzt; damit kommt keine
+  Fußeinheit mehr aus dem Generator. Grundlage ist der Brave. Der **Feuerkrieger** trägt
+  einen offenen Helm mit Hörnern und den Lendenschurz in Stammesfarbe und **hat Feuerbälle
+  als Hände**. Der **Prediger** trägt Doktorhut, eine ärmellose graue Robe mit Schärpe und
+  ein rotes Buch in der Linken; die Robe verdeckt den Lendenschurz, bei ihm trägt die
+  **Mütze die Stammesfarbe**. Animationen nach Vorgabe: Prediger `cast` (Predigen): das Buch
+  aufgeschlagen in einer Hand, die andere gestikuliert, der Blick geht mit ein paar
+  Kopfbewegungen in die Menge; `punch`: er haut mit dem Buch zu; `idle`: er wirft das Buch
+  hoch und fängt es. Feuerkrieger `idle`: er steckt die Hände zusammen, daraus schießt eine
+  Flamme bis zum Kopf hoch; `throw` (Fernangriff): leicht gebückt, fester Stand, die Arme
+  angewinkelt und beide zusammen, daraus schießt der Feuerball. Weil das Spiel `throw` mit
+  dem Schuss startet (`Firewarrior._tick_attack` setzt `anim_start_ms`), ist Bild 1 der
+  Abschuss; über die restlichen 1,5 s (`Balance.FIREWARRIOR_FIRE_COOLDOWN`) wächst zwischen
+  den Händen der nächste Ball. Beide haben jetzt alle Animationen als Sheet (neu beim
+  Feuerkrieger: `kick`, `shove`, `punch`, `roll`, `drown`; beim Prediger: `walk`, `cast`,
+  `punch`, `shove`, `kick`, `sit`, `roll`, `drown`, echtes `idle`), Leichen und Flug wie
+  bei den anderen Einheiten (liegend schräg von der Seite). Die Leiche des Feuerkriegers
+  ist ohne Flammen. Am Spielcode ist nichts geändert. Standbilder aus dem Renderer des
+  Spiels: `tests/diag_unit_sprites_look.gd`.
 
 - **Wirbelsturm-Optik (2026-11-15):** der Trichter ist reine Shader-Arbeit
   (`TornadoVisual`, `shaders/tornado_funnel.gdshader`, `tornado_specks.gdshader`) —
@@ -184,6 +217,17 @@
   `TerrainRim.WATERFALL_TUCK` (0,25 m) innerhalb des Randes auf `SEA_LEVEL`, also unter der
   deckenden Meeresfläche. Das Wasser kommt so unter der Kante hervor.
 
+### Größere Schamanin (Nutzervorgabe 2026-12-11 abends)
+Die Schamanin wird 1,5-mal so groß gezeichnet wie die übrigen Fußeinheiten
+(`Balance.SHAMAN_SPRITE_SCALE`, `Unit.sprite_scale`), damit man sie in der Masse findet (zuerst 1,3,
+am selben Abend nach dem Bildvergleich auf 1,5 erhöht). Der Faktor
+reist als vierter Wert der Instanzdaten im gemeinsamen Einheiten-Zeichenaufruf mit
+(`UnitRenderer`, `INSTANCE_CUSTOM.w`); er kostet keine Leistung. Mit ihr wachsen der Rundschatten, die
+liegenden Posen (Flug, Leiche), die Klickfläche (`SelectionManager._unit_screen_rect`) und die Höhe von
+Sternen und Statussymbolen. Die Bilder bleiben 64×96 Pixel; eine höhere Auflösung nur für sie bräuchte
+einen eigenen Atlas und brächte erst in den nächsten Zoomstufen etwas (Untersuchung 2026-12-11). Ansicht
+und Vergleich der Faktoren 1,0/1,3/1,5: `tests/diag_shaman_scale_look.gd` (ohne `--headless`).
+
 ### Verbrannter Boden, Feuerprojektile, Kartenaussehen (Nutzervorgabe 2026-12-10)
 
 - **Verbrannter Boden** ist ein vierter Bodentyp über Sand, Gras und Fels. Er ist kein Höhenband, sondern eine
@@ -205,6 +249,8 @@
   weißglühendem Kopf und züngelndem Schweif (`FireballLook`, `shaders/fireball.gdshader`). Ein Streifen aus sechs
   Eckpunkten je Ball, ein gemeinsames Material ohne Textur, Licht und Partikel; nur `seed` ist je Ball verschieden.
   Der Streifen dreht sich um die Flugachse zur Kamera, der Kopf liegt in der Bildebene.
+  Kopfradius: Feuerkrieger 0,22 m (`Fireball.LOOK_RADIUS`, am 2026-12-11 von 0,3 m verkleinert, Nutzervorgabe),
+  Schamanin 0,5 m (`FireballBolt.LOOK_RADIUS`).
 - **Feuerregen**: die Geschosse sehen aus wie das des Katapults, ein brennender, sich überschlagender Stein mit
   Feuerschweif (`FireballBolt.stone_look`, Modell aus `SiegeShot.catapult_stone()`). Nur das Aussehen; Schaden,
   Brand und Streuung des Feuerregens sind unverändert, es entstehen keine Lavapfützen.
@@ -213,6 +259,31 @@
   einblenden (`nebula_tex`), der Wassershader seine Farbe aus einer Farbtextur nehmen (`tint_tex`). Das Ambient
   bleibt `AMBIENT_SOURCE_COLOR`.
 - Prüfung: `tests/test_scorched_ground.gd`, Optik `tests/diag_fire_look.gd`.
+
+### Bodendeko: Gras, Steine, Dünen (Nutzervorgabe 2026-12-11)
+
+Die Welten bekommen Deko, die nur zu sehen ist: keine Kollision, keine Navigation, nichts im
+Spielstand, keine Änderung am Terrain. Alles wird aus Zelle und Kartensaat gehasht (kein `randf()`),
+steht also bei jedem Start gleich.
+
+- **Gras** (`GroundDecor`, `scripts/core/ground_decor.gd`, `shaders/ground_grass.gdshader`): Büschel
+  aus sieben Halmen (je ein Dreieck), als MultiMesh je 32 × 32 Zellen. Sie stehen nur in Flecken
+  (`GRASS_PATCH_*`, bis 4 Büschel je Zelle) auf begehbarem Gras ab `GRASS_MIN_HEIGHT`, also erst
+  dort, wo der Boden nicht mehr nach Sand aussieht. Farbe aus dem Mittel der Grastextur. Der Shader
+  bewegt die Spitzen im Wind, zieht die Büschel auf verbranntem Boden ein (Brandkarte des Terrains,
+  sie wachsen mit der Erholung nach) und unter Gebäude-Footprints ebenso. Verformt sich das
+  Gelände, werden die betroffenen Abschnitte nach 0,35 s neu gesetzt, drei je Bild.
+- **Feldsteine**: drei Netze aus `assets/models/decor/stones.glb` (`tools/gebaeude`, `-- steine`),
+  je Karte fest verteilt (`STONE_SITE_DENSITY`, viele auf Fels und an Hängen, wenige auf Wiese und
+  Strand, einzeln oder mit ein bis zwei kleinen daneben). Höchstens rund 0,3 m hoch. Unter Wasser
+  und unter Footprints fehlen sie; nach einer Verformung werden sie neu aufgesetzt.
+- **Dünen**: nur Schattierung im Terrain-Shader (`dune_*` in `shaders/terrain_triplanar.gdshader`).
+  Ein gerechnetes Höhenfeld (lange Luvseite, kurze Leeseite, Kämme quer zum Sonnenstand, durch
+  Rauschen in einzelne Sicheln zerlegt) kippt die Normale und hellt Kamm bzw. dunkelt Lee ab. Nur
+  auf trockenem, flachem Sand und nur in Dünenfeldern. `dune_strength = 0` schaltet sie ab.
+- Headless (Tests, Benchmarks) legt `Main` keine Deko an. Gemessen auf der großen Insel (288):
+  28 518 Büschel, 557 Steine, kein messbarer Unterschied in der Bildzeit (integrierte Radeon).
+- Prüfung: `tests/test_ground_decor.gd`, Optik `tests/diag_ground_decor_look.gd -- <ordner> [karte]`.
 
 ## 4. Einheiten & Steuerung
 
@@ -368,6 +439,15 @@
   endete die Fahrt sofort am besetzten Ziel (`CrewedVehicle.blocked_goal_reached`). Das neue
   Fahrzeug blieb dann vor dem Tor stehen, `exit_blocked()` sperrte die Fertigung dauerhaft, und
   auch ein höheres Fahrzeuglimit half nicht.
+- **Doppelklick auf ein eigenes Gebäude wählt alle Gebäude desselben Typs im Bild** (Nutzervorgabe
+  2026-12-11, `SelectionManager._double_click_select_buildings` / `filter_buildings_of_type`), wie der
+  Doppelklick auf eine Einheit. Gleicher Typ heißt gleiche Klasse: Hütten zählen unabhängig von der
+  Ausbaustufe zusammen, Werkstatt, Feuerrammen-Werkstatt und Werft bleiben getrennt. Im Bild ist ein
+  Gebäude, sobald ein Teil seiner Klickbox (`Building.pick_world_points()`) im Kameraausschnitt liegt.
+  Das angeklickte Gebäude bleibt das Hauptgebäude für die Seitenleiste. Baustellen und fertige Gebäude
+  werden getrennt gewählt: der Doppelklick auf ein fertiges Gebäude lässt Baustellen aus, der auf eine
+  Baustelle wählt die Baustellen dieses Typs. Ein **Rechtsklick setzt danach den Sammelpunkt aller
+  angewählten Gebäude zugleich** (`_set_rally`, wie schon bei den Typ-Tasten).
 - **`Entf` reißt alle selektierten eigenen Gebäude ab** (Details in §5).
 - **Ein expliziter Befehl holt eine Einheit aus einem Gebäude zurück:** Wer gerade
   ein feindliches Gebäude von innen demoliert (`State.RAID`, aus der Welt entfernt,
@@ -506,6 +586,102 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
 - Bekannt: der Brandeffekt ist bei dieser Größe grob gepixelt; steht die Kamera in ihrem Körper, ist sie
   von innen nicht zu sehen. Die Brocken sind offene Schalen wie bei der Feuerramme. Verliert während der
   Sequenz ein Stamm seine letzte Einheit, gilt dieses Ergebnis vor dem Unentschieden.
+
+### Fahrzeuge als Angriffsziel (Nutzervorgabe 2026-12-11)
+- Ein Rechtsklick auf ein **bemanntes feindliches Bodenfahrzeug** ist ein Angriffsbefehl
+  (`SelectionManager._enemy_vehicle_under_cursor`, vorher nur Luftschiffe; `TribeCommands.order_attack`).
+- **Katapult und Feuerramme** nehmen das Fahrzeug selbst ins Ziel und halten drauf
+  (`_may_target_vehicle`); das Katapult wie bisher auch ein Luftschiff.
+- **Der Bolzenwerfer** kann das Fahrzeug nicht beschießen: Sie nimmt das nächste Besatzungsmitglied und danach
+  das nächste, bis niemand mehr an Bord ist (`CrossbowFlak.order_attack`, `_focus_next_crew`,
+  `CrewedVehicle.nearest_crew_target`).
+- **Fußeinheiten** gehen ebenfalls auf die nächste Besatzung, das Fahrzeug selbst bleibt unangreifbar.
+- **Luftschiffe** greifen weder Feuerramme noch Bolzenwerfer an, weder den Rumpf noch die Deckbesatzung.
+
+### Bolzenwerfer (Nutzervorgabe 2026-12-11)
+Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FLAK_*`). Hieß bis
+2026-12-11 abends „Armbrust-Flak“; die Code-Bezeichner bleiben `flak`.
+- **Bau:** in der Luftschiffwerft (Kombiwerft, §5), **6 Holz**, 60 Arbeiter-Sekunden, Limit je Stamm
+  `Tribe.max_flaks` (Standard 3).
+- Die Startmission stellt dem Spieler weiterhin einen voll besetzten Bolzenwerfer hin (dazu eine beim roten
+  Gegner), die Debug-Schlacht je Seite zwei.
+- **Modell und Animationen** (Nutzervorgabe 2026-12-11 nachts): eine dicke Armbrust mit
+  Dampfmaschine, deren Riemen das Spannrad für die Sehne antreibt; Holz wie bei Feuerramme und
+  Gebäuden. `assets/models/units/crossbow_flak.glb` aus `tools/fahrzeuge/bolzenwerfer_bauen.py`,
+  bewegt von `FlakRig` (`scripts/units/flak_rig.gd`, aufgerufen aus `CrossbowFlak._pose_rig`);
+  alles reine Optik, die Werte unten bleiben unberührt.
+  - **Fahren:** Räder rollen; die Dampfmaschine läuft, sobald jemand das Fahrzeug bedient
+    (Leerlauf `ENGINE_IDLE`, Fahrt `ENGINE_DRIVE`, Spannen `ENGINE_FIRE`), je Schwungradumdrehung
+    eine Dampfwolke aus dem Schlot. Unbemannt steht sie.
+  - **Verankern:** zwei Stützbeine vorn und ein Erdsporn hinten klappen mit `deploy_fraction()` aus.
+  - **Feuern:** das Spannrad dreht je Schuss einmal (Dauer = Schussintervall), der Schlitten
+    holt die Sehne zurück, bei 90 % liegt der nächste Bolzen in der Rinne.
+  - **Nachladen:** das Magazin klappt hoch, der Bolzenstapel füllt sich, es klappt zu. Die
+    Stapelhöhe zeigt sonst den Munitionsstand.
+  - Fehlt die Modelldatei, erscheint der alte Platzhalter aus Grundkörpern.
+- **Besatzung** bis 4, 1 zum Fahren, 2 zum Feuern. **Tempo 3,5 m/s**, langsamer als ein Brave (bis
+  2026-12-11 abends 4,0 m/s).
+- **Techniker:** Der erste gibt die Boni wie auf der Feuerramme, also +33 % Tempo und für die Techniker
+  an Bord Feuer-, Panik- und Bekehrungsresistenz. Jeder weitere verkürzt das Nachladen um 20 % und
+  erhöht die Feuerrate um 15 %, beides additiv (4 Techniker: Nachladen 1,6 s, Feuerrate +45 %). Der
+  Technikerabzug wirkt zusätzlich zum Besatzungsfaktor beim Nachladen.
+  Auf-/Abbau bleibt 0,5 s. Bis 2026-12-11 abends galten Nachladen 3 s und Auf-/Abbau 0,3 s ohne
+  Tempobonus.
+- **Abstellen/Aufnehmen:** Zum Feuern wird er abgestellt, zum Fahren aufgenommen (je 0,5 s), und
+  zwar von selbst: Ein Fahrbefehl baut erst ab, ein Ziel in Reichweite baut auf. Abgestellt dreht er
+  mit 8 rad/s (180° in 0,4 s), fahrend mit 2 rad/s wie die übrigen Fahrzeuge.
+- **Feuer:** 150 Schuss/min (bis 2026-12-11 abends 180), unabhängig von der Besatzung. Reichweite
+  **14 m** (bis 2026-12-11 abends 13 m). Vorhalt wie beim Katapult (gerader Flug mit 40 m/s).
+- **Magazin 30** (bis 2026-12-11 abends 40). Das Nachladen dauert mit voller Besatzung (4) 4 s, mit 2
+  doppelt so lange (8 s), mit 3 dann 6 s (`CrossbowFlak.crew_reload_factor`,
+  `FLAK_RELOAD_MULT_MIN_CREW`). Dieselbe Zeit ohne Schuss (Fahrt oder Stand) füllt das Magazin
+  ebenfalls auf.
+- **Heranrücken** (Nutzervorgabe 2026-12-11 abends, `CrossbowFlak._closing_in`, `_attack_reach`):
+  Muss er zu einem Ziel fahren, rückt er bis auf **12 m** heran (`FLAK_CLOSE_IN_RANGE`), bevor er
+  abstellt. Das gilt auch, wenn er auf der Fahrt ein Ziel aufnimmt. Steht er schon, schießt er bis
+  14 m. So baut er nicht ständig ab und auf, wenn ein Ziel am Rand der Reichweite steht (wie der
+  Krebsgang der Golemin, die bis tief in die Reichweite krabbelt).
+- **Aggro 16 m** (bis 2026-12-11 abends: nur Einheiten in Reichweite, Gebäude nur auf Befehl):
+  - Von selbst nimmt er Einheiten bis 16 m ins Ziel und fährt ihnen bis dorthin nach.
+  - Ohne Einheit greift er Gebäude bis 16 m an; eine Einheit hat immer Vorrang und löst ein
+    Gebäudeziel ab.
+  - Befohlene Ziele behält er. **Lufteinheiten trifft er nie** (Luftschiff samt Deck); ein Wachturm ist ein
+  Gebäude und fängt den Bolzen ab (5 HP), seine Besatzung auf der Plattform erreicht er nicht.
+- **Bolzen:** fliegt **14 m** weit (`FLAK_BOLT_RANGE`), so weit wie die Angriffsreichweite, und senkt
+  sich auf den letzten 1,5 m in den Boden. Auch dort trifft er noch auf Brusthöhe.
+  Wer bis 0,3 m neben der Bahn steht, nimmt einen **Volltreffer** (10 HP, Trefferreaktion, zählt);
+  nach **6** Volltreffern ist der Bolzen verbraucht. Bis 0,5 m gibt es **Streifschaden** (3 HP, keine
+  Reaktion, zählt nicht). **Friendly Fire** wie beim Katapult, nur die eigene Besatzung bleibt
+  verschont. Golems nehmen vollen Schaden ohne Rückstoß und halten den Bolzen auf. Feindliche Gebäude
+  nehmen 5 HP (halber Schaden wie beim Feuerkrieger). Der Bolzen hat eine leuchtende Spitze.
+- **Gleitflug** (Nutzervorgabe 2026-12-11 abends, `FlakBolt.glide_y`): Der Bolzen hält wie der Feuerball
+  0,9 m über dem Boden. Er steigt über Hügel und sinkt in Senken, beides höchstens 1,5 m je Meter
+  (`TerrainData.MAX_SLOPE`). Eine steilere Kante ist eine Wand und stoppt ihn. Vorher flog er auf der
+  geraden Linie zum Ziel und wurde nur angehoben. Nach jeder kleinen Kuppe blieb er oben und flog
+  über die Köpfe in der nächsten Senke hinweg.
+- **Gebäude** (Nutzervorgabe 2026-12-11 abends): Der Bolzen fliegt noch die halbe Schnittlänge seiner
+  Bahn durch die Grundfläche weiter (`FlakBolt.building_cut`), trifft dabei Einheiten und steckt dann
+  fest. Vorher hielt ihn die erste Zelle der Grundfläche auf, und Einheiten direkt an der Wand blieben
+  unversehrt.
+- **Schusslinie** (Nutzervorgabe 2026-12-11 abends, `FlakBolt.line_reaches`, `CrossbowFlak._line_clear`):
+  Der Bolzenwerfer schießt nur, wenn der Bolzen das Ziel nach denselben Regeln erreicht. Steht eine Wand oder
+  mehr als ein halbes Gebäude dazwischen, fährt er stattdessen heran. Bei der Wahl eines eigenen
+  Ziels bevorzugt er Einheiten in Reichweite mit freier Linie (höchstens 8 Prüfungen je Suche). Ein
+  automatisches Ziel ohne freie Linie gibt er für eines mit freier Linie auf.
+- **Trefferreaktion** wie beim Feuerkrieger-Feuerball (`FlakBolt._react`): 25 % gar keine, 4 %
+  Uppercut, 15 % Umwerfen (Rolle 0,35–0,65 s, reißt eng stehende Nachbarn mit), sonst Schubser
+  (Feuerball-Schubser mit Stapelzähler × 0,7–1,4). Trifft er eine schon rollende Einheit: 50 %
+  verlängern, sonst lenken und beschleunigen (+1,5–2,5 m/s, Deckel 12 m/s); Fliegende werden höher
+  gewirbelt.
+
+### Rollen mit Schwung (Bugfix 2026-12-11)
+Eine Rolle mit Anfangsschwung (`start_roll(..., initial_speed)`: Wurflandung, Golem-Treffer,
+Lenken/Beschleunigen) bremst über `ROLL_FRICTION` ab und **bleibt dann liegen**, bis die Mindestdauer um
+ist (`Unit._roll_floor_speed`, `_roll_momentum`). Vorher sprang sie nach dem Abbremsen wieder auf die
+Rollgeschwindigkeit 5,5 m/s: Der Golem-Treffer (1 s, 4 m/s) rollte 1,3 m aus und schoss dann noch
+1,8 m weiter, jetzt sind es 1,4 m. Eine gewöhnliche Rolle, die beschleunigt wird, fällt nie unter
+5,5 m/s (vorher bremste sie unter 5,5 und sprang dann zurück). Am steilen Hang rollt jede Rolle wie
+bisher mit 5,5 m/s die Falllinie hinab.
 
 ## 5. Gebäude & Wirtschaft
 
@@ -691,7 +867,9 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   Laubkrone unregelmäßig, aber ruhig (11 Ecken je Ring, leicht gewürfelt, gelappte Unterkante;
   Textur warmes Oliv mit dunklen Furchen wie die alten Bäume). Die alten Kacheln trugen bunte
   Markierungspixel in den Ecken, die als helle Punkte an den Modellkanten zu sehen waren.
-  Prüfbilder: `tests/diag_tree_models.gd`.
+  Prüfbilder: `tests/diag_tree_models.gd`. Seit 2026-12-11 kommt die Palme dazu
+  (`tree_palm.glb`, `-- palme`, 154 Dreiecke): schlanker gebogener Stamm mit Blattnarben, acht
+  gefaltete Wedel, drei Kokosnüsse.
 - **Luftschiff-Modell** (Nutzervorgabe 2026-12-07): `assets/models/units/airship.glb` baut
   `tools/fahrzeuge/fahrzeuge_bauen.py` (`-- luftschiff`) aus dem gelieferten Rohmodell
   (kantiger Ballon über offener Gondel, 32-px-Texturen). Der Ballon soll **in der Stammesfarbe**
@@ -795,6 +973,28 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   seine Baustelle wegnimmt (Landbrücke, Erdbeben, Absinken), legt sein Holz ab und
   beendet den Auftrag statt hängen zu bleiben.
 
+### Palme und größere Bäume (Nutzervorgabe 2026-12-11)
+
+- **Palme** (`TreeResource.TreeType.PALM`, `Balance.TREE_TYPE_PARAMS[3]`): wächst nur auf Sand
+  (`TerrainData.is_sand`: über dem Meer, unter dem Grasband), dort 1,5-mal so schnell wie die Tanne,
+  höchstens Stufe 3 = 3 Holz. Abseits vom Sand pausiert sie und sprosst nicht; Abstand, Dichtegrenze
+  und Vermehrung sind wie beim Standardbaum. Die Försterei pflanzt weiter nur Standardbäume.
+- Jede Art hat seitdem einen **Heimatboden** (`home`: `grass` oder `sand`); die Schlüssel heißen
+  `growth_home`/`repro_home`/`home_only` (vorher `*_grass`/`grass_only`), das Merkmal am Baum
+  `on_home` (vorher `on_grass`).
+- **Kartenstart**: auf Sandzellen ist ein wilder Baum zu 75 % eine Palme (`TREE_PALM_SHARE`), sonst
+  eine Tanne. Dazu je Standardkarte drei Palmengruppen am Strand mit 3–6 Palmen
+  (`TreeManager.spawn_palm_groves`, `TREE_PALM_GROVE_*`), skaliert wie die Haine.
+- **Baumgröße**: ausgewachsene Bäume sind doppelt so groß (`TREE_FULL_SCALE = 2,0`): Tanne 4,4 m,
+  Laubbaum 5,0 m, Palme 5,5 m, neben 1,44 m hohen Einheiten und 3–5 m hohen Hütten. Der Bambus
+  wächst nur auf das 1,5-Fache (`TREE_BAMBOO_FULL_SCALE`, 2,9 m; Nutzervorgabe 2026-12-11).
+  Vorher waren sie mit 2,0–2,5 m kaum größer als eine Einheit. Der Setzling bleibt klein, die
+  Zwischenstufen verteilen sich neu (`stage_scales`). Der Laubbaum wird dabei in der Breite auf 75 %
+  gestaucht (`girth`): doppelt so groß wäre er 5,1 m breit und ein Hain ein geschlossenes Dach, unter
+  dem keine Einheit zu sehen ist. Größere Kronen verdecken Einheiten trotzdem mehr als vorher.
+  Der Markierungsring rechnet jetzt mit `TREE_RING_PER_SCALE = 1,0` (ausgewachsen 2,0 m, vorher 1,6 m).
+- Prüfung: `tests/test_tree_types.gd`, Optik `tests/diag_tree_models.gd`.
+
 ### Bauen über Bäumen (Nutzervorgabe 2026-12-10)
 
 - Ein Bauplatz darf dort gesetzt werden, wo Bäume stehen (`TribeCommands.place_building` und der Geist im Baumenü
@@ -820,6 +1020,74 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   `Tribe.totem_sacrifices`. Nur eigene Braves.
 - Modell: prozedural (Pfahl aus drei Köpfen auf Steinsockel, Flügel und Kappe in Stammesfarbe, Hörner). Die Augen
   zeigen den Zustand: ruhig, Warnung in der letzten Minute, Zorn (`Totem.Mood`).
+
+### Kombiwerkstätten, Technikerwerft, Bauvoraussetzungen (Nutzervorgabe 2026-12-11)
+- **Werkstatt** (vorher Katapultwerkstatt): baut **Katapulte und Feuerrammen**.
+  **Luftschiffwerft**: baut **Luftschiffe und Bolzenwerfer** (`Workshop.product_kinds`).
+- **Fertigungsschalter je Fahrzeugtyp:**
+  - Sie gelten für den ganzen Stamm (`Tribe.produce_*`, `Tribe.produces`). Standard: alle an.
+  - Seit 2026-12-11 abends erreicht man sie über die Werkstatt selbst: Wählt man eine eigene Werkstatt
+    oder Werft aus, zeigt ihr Reiter je Produkt einen Schalter „<Typ> fertigen“
+    (`Sidebar._crew_produce_checks`). Ein Klick schaltet den Typ für alle Werkstätten bzw. Werften des
+    Stammes. Vorher standen die Schalter als Kästchen vor den Limit-Zeilen im Gefolge-Reiter; dort
+    bleiben nur die Limits.
+  - Eine Werkstatt wählt vor dem Holzholen das nächste Produkt (`Workshop.pick_product`). Sind
+    beide Typen an, wechselt sie ab; ein Typ am Stammeslimit wird übersprungen.
+  - Ist keiner frei, wartet sie. Das gewählte Produkt bleibt bis zur Fertigstellung (`current_product`).
+  - Der Besatzungsreiter zeigt das nächste Produkt und beide Zählstände.
+- **Feuerrammenwerkstatt ausgemustert:** Sie steht nicht mehr im Baumenü und wird von der KI nicht
+  mehr gebaut. Klasse, Szene und Modell bleiben; bestehende Werkstätten (Spielstände) bauen weiter
+  Feuerrammen, nach Schalter und Limit. In der Startmission steht an ihrer Stelle eine Ausbildungshalle.
+- **Werft nur mit Technikern:**
+  - Nur Techniker nehmen dort einen Arbeitsplatz (`Workshop.accepts_worker`, `AirshipWharf`).
+    Braves werden abgewiesen und laufen nur hin.
+  - Als Werftarbeiter fällen Techniker auch Bäume für den Vorrat (`Technician.can_gather_wood`);
+    sonst bleibt es dabei, dass sie kein Holz schlagen.
+  - Die Werkstatt bleibt Sache der Braves.
+- **Bauvoraussetzungen („muss stehen“, `Tribe.BUILDING_PREREQUISITES`, `Tribe.building_unlocked`):**
+  - Die Luftschiffwerft braucht eine fertige Ausbildungshalle, die Ritualkammer einen fertigen Tempel
+    oder Feuertempel.
+  - Fällt die Voraussetzung, ist der Bau wieder gesperrt; bereits stehende Gebäude arbeiten weiter.
+  - Das Baumenü graut den Knopf aus (Tooltip „Gesperrt — benötigt …“), `TribeCommands.place_building`
+    lehnt ab.
+- **KI:**
+  - Sie baut die Werkstatt und vor der ersten Werft eine Ausbildungshalle; die Werft erst, wenn diese
+    steht (`AIState.wharf_rung`).
+  - Für fehlende Werftarbeiter schickt sie untätige Braves zur Ausbildung (`_train_technicians`) und
+    besetzt die Werft mit untätigen Technikern.
+  - Sie setzt auch ein Bolzenwerfer-Limit (`vehicle_caps`).
+- **Spielstand:** Schalter, `max_flaks` und die Produktwahl jeder Werkstatt werden gespeichert.
+
+### Arbeitseffekte der Gebäude (Nutzervorgabe 2026-12-11)
+Ein Gebäude zeigt, dass es **besetzt ist und gerade arbeitet** (`Building.is_working()`, dazu
+benutzbar und nicht gestürmt). Die Effekte sind reine Optik und ändern keine Regel.
+
+| Gebäude | arbeitet, solange | Effekt |
+|---|---|---|
+| Hütte (alle fünf Stufen) | Besatzung drin ist und Braves entstehen (nicht pausiert, nicht am Bevölkerungs- oder Einheitenlimit) | Rauch aus Dachspitze, Rauchhaube, First oder Kamin |
+| Kaserne | ein Brave drin ausgebildet wird | Flamme und dünner Rauch am Feuerbecken, Staub am Übungspfahl |
+| Feuertempel | wie Kaserne | Flammen auf den fünf Feuerschalen, Funken aus der großen Schale |
+| Tempel | wie Kaserne | goldene Lichtpunkte aus den Laternenfenstern und am Knauf |
+| Ausbildungshalle | wie Kaserne | Rauch aus dem Schornstein, Funken am Amboss |
+| Ritualkammer | wie Kaserne | violette Lichtpunkte über dem Altar |
+| Försterei | bezahlte Arbeiter einen Setzling ziehen oder pflanzen (nicht, wenn das Gebiet voll ist) | Blätter und grüne Lichtpunkte über dem Beet |
+| Werkstatt | ein Fahrzeug im Bau ist und mindestens ein Arbeiter drin ist (nicht beim Holzholen) | Rauch aus der Esse, Sägestaub am Katapult, Funken an der Ramme |
+| Luftschiffwerft | wie Werkstatt | Flamme und Funken in der Feuerschale der Gondel, weißer Dampf am Kessel des Bolzenwerfers, Sägestaub am Bogen |
+
+- Wachturm, Holzstation und Reinkarnationsstätte haben keine Effekte (Nutzervorgabe). Die
+  ausgemusterte Feuerrammenwerkstatt raucht aus ihrer Esse.
+- Wo die Effekte sitzen, liefert das Modell mit: `assets/models/buildings/<kind>_effekte.json`
+  aus `tools/gebaeude` (`effekt()`). Ohne Datei, also auch bei jedem Platzhalter, gibt es keine.
+- `BuildingWorkFx` zeichnet je Effektart ein MultiMesh aus Billboards; die Bewegung rechnet
+  `shaders/building_work_fx.gdshaderinc` aus `TIME`, nichts tickt je Bild und nichts würfelt mit
+  `randf()`. Beim Start wächst die Säule über eine Partikellebensdauer aus ihrem Ursprung, beim
+  Ende zieht sie ab (`gate`). Nach dem letzten Arbeitstick laufen die Effekte noch 2 s weiter
+  (`BuildingWorkFx.LINGER`), damit zwischen zwei Auszubildenden nichts flackert.
+- Aussehen je Art in `BuildingWorkFx.KINDS` (Rauch, Staub, Blatt, Funken, Flamme, Licht); aller
+  Rauch der Karte neigt sich in dieselbe Richtung (`WIND`).
+- **Modelle dazu angepasst:** Die Werkstatt hat seit der Kombiwerkstatt eine Esse im Dach und im
+  Hof vorn eine Feuerramme im Bau (das Katapult steht dahinter). Die Werft hat vorn links einen
+  Bolzenwerfer im Bau mit Dampfkessel; das Trockengestell steht mit einer Tuchbahn hinter der Helling.
 
 ## 6. Magiesystem
 
@@ -903,7 +1171,7 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 | 4 | **Landbridge (Landbrücke)** | 150 | 4 | 9 m | Kein Schaden. Hebt Terrain in **breiter Linie** an: über Wasser auf Küstenniveau, sonst auf das Niveau des Zielpunkts; bei Höhendifferenz entsteht eine **begehbare Schräge** (→ Laufzeit-Terrainverformung, §3). |
 | 5 | **Tornado** | 220 | 3 | 11 m | Windhose (8 s), wandert zufällig; der Wirkbereich ist ein **Trichter**: am Boden 2,2 m, zur Spitze hin auf das **1,7-Fache** aufgeweitet (`TornadoVortex.TOP_WIDEN`, also 3,7 m Mündung) — fliegende Ziele und Luftschiffe fängt er also deutlich weiter außen als Fußtruppen, und die Hochgewirbelten kreisen oben auf dem breiteren Radius; über Gebäuden **+1 Zerstörungsstufe alle 2 s**. Einheiten im Weg werden zur Spitze **hochgewirbelt**, kurz mitgetragen und mit hoher Geschwindigkeit **weggeschleudert** (Sturzschaden ½ Brave-Leben + Rollschaden; ins Wasser = Sofort-Tod). |
 | 6 | **Erdbeben** | 400 | 2 | 11 m | Hebt/senkt das Terrain entlang einer zufälligen Verwerfung (Laufzeit-Verformung), beschädigt Gebäude. |
-| 7 | **Vulkan** | 1600 | 1 | 12 m | Hebt einen **Vulkan mit echtem Krater** (10k): Radius 7 m, höchster Ring ist der Kraterrand bei 0,55 × Radius, innen eine 1,5 m tiefe Mulde. Die Lava quillt in der Mulde hoch, tritt über den Rand und läuft außen hinunter — **ein** großer Schwall mit längerer Lebensdauer. Danach füllt sich die Mulde zum kleinen runden Gipfelplateau. Teuerster Zauber. |
+| 7 | **Vulkan** | 1600 | 1 | 12 m | Hebt einen **Vulkan mit echtem Krater** (10k): Radius 7 m, höchster Ring ist der Kraterrand bei 0,55 × Radius, innen eine 1,5 m tiefe Mulde. Die Lava quillt in der Mulde hoch, tritt über den Rand und läuft außen hinunter — **ein** großer Schwall mit längerer Lebensdauer. Danach füllt sich die Mulde zum kleinen runden Gipfelplateau. Ab dem Ausbruch spuckt der Krater zusätzlich **9 Feuerbälle** (Nutzervorgabe 2026-12-11, `VolcanoZone._spit_fireball`, `VOLCANO_BOMB_*`): echte Katapultgeschosse (`SiegeShot`, gleicher Einschlag mit Schockwelle, Lavapfütze und Gebäudeschaden, Look des Katapultsteins) aus der Gipfelmitte in zufällige Richtungen, alle 0,25–0,75 s einer. Die Weite zählt waagerecht **ab dem Bergfuß** (`VOLCANO_RADIUS`), der Hang beansprucht keine Reichweite: 5–12 m außerhalb des Hangs, also 12–19 m ab der Mitte, flächengleich verteilt; jeder Ball fliegt in seinen eigenen 40°-Sektor (Reihenfolge und Winkel darin zufällig), damit keine Seite leer bleibt; Landepunkte außerhalb der Scheibe werden neu gewürfelt. Ohne Schützen: eigene Gebäude des Zaubernden bleiben verschont (Katapultregel), die Schockwelle trifft alle Einheiten. Gilt auch für die herrenlosen Vulkane der Vulkanwelt. Teuerster Zauber. |
 | 8 | **Feuerregen** | 775 | 2 | 12 m | **Dauerregen statt Salve** (10k): 20 s lang fallen Bälle in zufälligen Abständen (Ø 0,3 s) auf zufällige Punkte im Umkreis von 7,2 m. Je Ball 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden** (= ein Kriegerschlag). **Kennt keine Freunde** (2026-09-06, `FireballBolt.friendly_fire`): Schaden, Brand, Rückstoß und Gebäudeschaden treffen **auch eigene Einheiten und Gebäude** — nur der **Panik-Ring** für Zuschauer außerhalb der Einschläge bleibt gegnerisch (Brennende panieren ohnehin). Die KI lässt die Salve aus, wenn eine eigene Einheit im Zielgebiet steht. Über ~100 Bälle fallen Gebäude — gewollt (waren ~67, bis die Gebäude-HP am 2026-09-08 um 50 % stiegen; der Ballschaden blieb bewusst fest). |
 | 9 | **Ebene** | 300 | 3 | 10 m | Ebnet das Zielquadrat exakt ein (harte Kanten). |
 | 10 | **Absinken** | 350 | 3 | 10 m | Senkt das Zielgebiet ab (nie unter den Meeresboden). |

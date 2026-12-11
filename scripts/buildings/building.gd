@@ -177,6 +177,9 @@ var _scaffold: Scaffold = null
 ## Inner skeleton (user spec 2026-12-07) for kinds that ship one: then it replaces
 ## scaffold, build/stage textures and damage chunks (BuildingSkeleton).
 var _skeleton: BuildingSkeleton = null
+## Smoke, sparks, flames ... while the building works (is_working()); null when the
+## model ships no <kind>_effekte.json (and for every placeholder).
+var _work_fx: BuildingWorkFx = null
 ## True when a user-provided .glb (assets/models/buildings/<asset_kind>.glb)
 ## was loaded in _create_visuals — subclasses then skip their placeholder meshes.
 var _has_custom_model: bool = false
@@ -293,6 +296,21 @@ func center_world() -> Vector3:
 	var wz: float = (float(cell.y) + float(footprint.y) * 0.5) * TerrainData.CELL_SIZE
 	var wy: float = terrain_data.get_height(wx, wz) if terrain_data != null else 0.0
 	return Vector3(wx, wy, wz)
+
+
+## Eight world-space corners of the click box (footprint x _click_body_height())
+## — the hull the screen checks project, like Unit.pick_world_points()
+## (double-click type selection: "is this building in the camera's view?").
+func pick_world_points() -> PackedVector3Array:
+	var x0: float = float(cell.x) * TerrainData.CELL_SIZE
+	var z0: float = float(cell.y) * TerrainData.CELL_SIZE
+	var x1: float = x0 + float(footprint.x) * TerrainData.CELL_SIZE
+	var z1: float = z0 + float(footprint.y) * TerrainData.CELL_SIZE
+	var y0: float = center_world().y
+	var y1: float = y0 + _click_body_height()
+	return PackedVector3Array([
+		Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x0, y0, z1),
+		Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1)])
 
 
 ## Cell just outside the footprint in the middle of the entrance side.
@@ -593,6 +611,8 @@ func tick(delta: float) -> void:
 		# gate also disables it once the demolition passes 30 %).
 		if is_usable() and raiders.is_empty():
 			_tick_active(delta)
+	if _work_fx != null:
+		_work_fx.set_working(is_usable() and raiders.is_empty() and is_working(), delta)
 	_update_overlay()
 	_update_crew_overlay()
 	_update_rally_marker()
@@ -1608,6 +1628,13 @@ func _tick_active(_delta: float) -> void:
 	pass
 
 
+## True while the building is manned AND actually producing (user spec 2026-12-11):
+## drives the work effects (BuildingWorkFx — chimney smoke, sparks, flames). The
+## caller adds is_usable() and "not being stormed". Purely visual, never gates logic.
+func is_working() -> bool:
+	return false
+
+
 # --- Worker management -----------------------------------------------------------
 
 func join(worker: Brave) -> bool:
@@ -2002,6 +2029,8 @@ func destroy() -> void:
 	if tribe != null:
 		tribe.remove_building(self)
 	set_selected(false)
+	if _work_fx != null:
+		_work_fx.set_working(false, BuildingWorkFx.LINGER)
 	destroyed.emit(self)
 	if is_inside_tree():
 		var events: Node = get_node_or_null("/root/Events")
@@ -2146,6 +2175,7 @@ func _rebuild_visuals() -> void:
 	_mesh_root = null
 	_has_custom_model = false
 	_skeleton = null
+	_work_fx = null   # freed with the model; the new one starts on the next tick
 	_model_surfaces.clear()
 	_damage_holes.clear()
 	_stage_tex_cache.clear()
@@ -2183,6 +2213,9 @@ func _try_load_custom_model() -> void:
 		_add_flag()
 	# After the emblem tint: the skeleton hands the decay grid to those materials too.
 	_skeleton = BuildingSkeleton.create(kind, model)
+	_work_fx = BuildingWorkFx.create(kind, cell.x * 7919 + cell.y * 104729 + tribe_id * 31)
+	if _work_fx != null:
+		model.add_child(_work_fx)
 
 
 ## Gathers the loaded model's texturable MeshInstance3D surfaces (excluding

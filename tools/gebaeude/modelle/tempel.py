@@ -137,8 +137,12 @@ def tempel():
                 poly(b, [(r * c + s * hx, r * s - c * hx, zm - hz), (r * c - s * hx, r * s + c * hx, zm - hz),
                          (r * c - s * hx, r * s + c * hx, zm + hz), (r * c + s * hx, r * s - c * hx, zm + hz)],
                      'glut', (c, s, 0))
+                # Arbeitseffekt: Lichtpunkte steigen aus den Laternenfenstern
+                effekt('temple', 'licht', ((r + 0.08) * c, CY + (r + 0.08) * s, zm), staerke=0.8,
+                       farbe=(1.0, 0.82, 0.42))
         # Knauf in Stammesfarbe
         dreh(b, [(0.10, 4.30), (0.21, 4.64), (0.0, 5.02)], 'stamm_pfosten', seg=6)
+    effekt('temple', 'licht', (0, CY, 4.70), staerke=1.2, farbe=(1.0, 0.82, 0.42))
 
     # Pfostenkranz unter der Traufe (vorn steht der Vorbau)
     r_pf = 2.45

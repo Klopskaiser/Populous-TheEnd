@@ -1,6 +1,7 @@
 class_name AirshipWharf extends Workshop
 
-## Luftschiffwerft: manufactures airships — the complete production machinery
+## Luftschiffwerft: manufactures airships and crossbow flaks (combination
+## wharf since 2026-12-11; manned by technicians only) — the complete production machinery
 ## (worker slots, stock fetching, worker-seconds, auto-crew, rally dispatch,
 ## exit blocking, per-tribe cap) is inherited from the catapult workshop; only
 ## the product, the dimensions and the worker count differ.
@@ -15,8 +16,6 @@ const WHARF_MAX_HEALTH: int = Balance.AIRSHIP_WHARF_HP
 const WHARF_SLOTS: int = Balance.WHARF_WORKER_SLOTS
 const WORK_PER_AIRSHIP: float = Balance.WHARF_WORK_PER_AIRSHIP
 const AIRSHIP_WOOD: int = Balance.WHARF_AIRSHIP_WOOD
-
-const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
 
 
 func _init() -> void:
@@ -37,24 +36,19 @@ func asset_kind() -> StringName:
 
 # --- Product hooks --------------------------------------------------------------------
 
-func product_scene() -> PackedScene:
-	return AIRSHIP_SCENE
-
-
-func product_wood() -> int:
-	return AIRSHIP_WOOD
-
-
-func work_per_product() -> float:
-	return WORK_PER_AIRSHIP
+## Combination wharf since 2026-12-11: airships and crossbow flaks.
+func product_kinds() -> Array[StringName]:
+	return [&"airship", &"flak"]
 
 
 func worker_slots() -> int:
 	return WHARF_SLOTS
 
 
-func product_cap_reached() -> bool:
-	return tribe == null or tribe.owned_airship_count() >= tribe.max_airships
+## Only technicians man the wharf (user spec 2026-12-11) — and here they also
+## fell trees for its stock (Technician.can_gather_wood).
+func accepts_worker(brave: Brave) -> bool:
+	return brave != null and brave.unit_kind() == &"technician"
 
 
 # --- Visuals (placeholder) -----------------------------------------------------------

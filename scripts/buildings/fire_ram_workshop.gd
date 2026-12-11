@@ -1,6 +1,6 @@
 class_name FireRamWorkshop extends Workshop
 
-## Feuerrammenwerkstatt: manufactures fire rams — the complete production
+## Feuerrammenwerkstatt (RETIRED 2026-12-11, see product_kinds): manufactures fire rams — the complete production
 ## machinery (worker slots, stock fetching, worker-seconds, auto-crew, rally
 ## dispatch, exit blocking, per-tribe cap) is inherited from the catapult
 ## workshop; only the product and the dimensions differ.
@@ -15,8 +15,6 @@ const RAM_MAX_HEALTH: int = Balance.FIRERAM_WORKSHOP_HP
 const RAM_WORKER_SLOTS: int = 3
 const WORK_PER_RAM: float = Balance.FIRERAM_WORK_PER_RAM
 const RAM_WOOD: int = Balance.FIRERAM_WOOD
-
-const FIRE_RAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
 
 
 func _init() -> void:
@@ -37,24 +35,15 @@ func asset_kind() -> StringName:
 
 # --- Product hooks --------------------------------------------------------------------
 
-func product_scene() -> PackedScene:
-	return FIRE_RAM_SCENE
-
-
-func product_wood() -> int:
-	return RAM_WOOD
-
-
-func work_per_product() -> float:
-	return WORK_PER_RAM
+## Retired 2026-12-11 (the Werkstatt builds catapults and fire rams now): no
+## longer in the build menu nor built by the AI; shops that already stand keep
+## building fire rams (the tribe's fire-ram switch and cap apply).
+func product_kinds() -> Array[StringName]:
+	return [&"fireram"]
 
 
 func worker_slots() -> int:
 	return RAM_WORKER_SLOTS
-
-
-func product_cap_reached() -> bool:
-	return tribe == null or tribe.owned_fire_ram_count() >= tribe.max_fire_rams
 
 
 # --- Visuals (placeholder) -----------------------------------------------------------

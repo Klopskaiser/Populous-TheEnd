@@ -15,14 +15,17 @@ class_name TreeResource extends Node3D
 ## (thin obstacles). Fire (spells, lava) IGNITES a tree: it burns down and is
 ## destroyed completely, yielding no wood.
 ##
-## Tree TYPES (Balance.TREE_TYPE_PARAMS, ground band via TerrainData.is_grass):
+## Tree TYPES (Balance.TREE_TYPE_PARAMS; every type has a HOME ground, the grass
+## band via TerrainData.is_grass or the beach via TerrainData.is_sand):
 ## STANDARD grows everywhere (the only type the forester plants); LEAF grows/
 ## reproduces faster on grass and slower off it; BAMBOO only lives on grass
 ## (pause/no sprouts elsewhere), reproduces 3x, stands denser and stops at
-## stage 2 (max. 2 wood). Each type has its own model slot with a procedural
-## fallback; the `on_grass` flag is cached and maintained by the TreeManager.
+## stage 2 (max. 2 wood); PALM only lives on sand, grows 1.5x there and stops at
+## stage 3 (max. 3 wood). Each type has its own model slot with a procedural
+## fallback; the `on_home` flag is cached and maintained by the TreeManager.
+## New types are appended: the save game stores the enum value.
 
-enum TreeType {STANDARD, LEAF, BAMBOO}
+enum TreeType {STANDARD, LEAF, BAMBOO, PALM}
 
 const MAX_STAGE: int = 4
 ## Remaining wood per stage: 0 = sapling (0), then 1/2/3/4.
@@ -41,17 +44,20 @@ const BURN_TIME: float = 1.8
 ## Balance dictionary lookups live here instead, refreshed only when type or
 ## ground change via the setters below).
 var _max_stage: int = 4
+## Width factor of the model (Balance.TREE_TYPE_PARAMS.girth, 1 = as built).
+var _girth: float = 1.0
 var _rate: float = 1.0 / Balance.TREE_GROWTH_TIME
 
 var type: TreeType = TreeType.STANDARD:
 	set(value):
 		type = value
 		_refresh_growth_cache()
-## Cached ground flag (grass band), set by the TreeManager on spawn/register
-## and refreshed when the terrain deforms under the tree.
-var on_grass: bool = true:
+## Cached ground flag: the tree stands on its type's home ground (grass band,
+## sand for the palm). Set by the TreeManager on spawn/register and refreshed
+## when the terrain deforms under the tree.
+var on_home: bool = true:
 	set(value):
-		on_grass = value
+		on_home = value
 		_refresh_growth_cache()
 
 ## Continuous growth progress in STAGES [0, max_stage]; the wood stage is its
@@ -87,10 +93,12 @@ func _params() -> Dictionary:
 func _refresh_growth_cache() -> void:
 	var p: Dictionary = Balance.TREE_TYPE_PARAMS[type]
 	_max_stage = int(p.max_stage)
-	_rate = float(p.growth_grass if on_grass else p.growth_off) / GROWTH_TIME
+	_girth = float(p.get("girth", 1.0))
+	_rate = float(p.growth_home if on_home else p.growth_off) / GROWTH_TIME
 
 
-## Highest growth stage this type reaches (bamboo stops at 2 = max. 2 wood).
+## Highest growth stage this type reaches (bamboo stops at 2 = max. 2 wood,
+## the palm at 3).
 func max_stage() -> int:
 	return _max_stage
 
@@ -159,7 +167,7 @@ func set_growth(g: float) -> void:
 
 ## Called by the TreeManager tick. Growth is CONTINUOUS: `growth` advances by
 ## growth_rate() stages per second (no randomness); the wood stage is its
-## floor. Rate 0 (bamboo off grass) is a clean pause; a terrain deformation
+## floor. Rate 0 (bamboo off grass, palm off sand) is a clean pause; a terrain deformation
 ## takes effect on the next tick. Saplings grow like any other tree — they
 ## just have one extra stage. The visual scale is applied in quantised steps
 ## (GROWTH_SCALE_QUANT) so a 30-Hz tick does not touch the transform.
@@ -192,7 +200,12 @@ func _apply_growth_scale(force: bool) -> void:
 	if not force and growth - _scaled_growth < GROWTH_SCALE_QUANT:
 		return
 	_scaled_growth = growth
-	scale = Vector3.ONE * _growth_scale()
+	scale = _scale_for(_growth_scale())
+
+
+## Node scale for the growth scale `s`: height `s`, width `s` times the type's girth.
+func _scale_for(s: float) -> Vector3:
+	return Vector3(s * _girth, s, s * _girth)
 
 
 ## Model scale at the current growth: linear blend between the neighbouring
@@ -255,7 +268,7 @@ func burn_tick(delta: float) -> bool:
 	_burn_time -= delta
 	# Shrink and flicker while burning down.
 	var t: float = clampf(_burn_time / BURN_TIME, 0.0, 1.0)
-	scale = Vector3.ONE * _growth_scale() * maxf(t, 0.05)
+	scale = _scale_for(_growth_scale() * maxf(t, 0.05))
 	if _crown_mat != null:
 		_crown_mat.emission_energy_multiplier = 1.5 + randf() * 1.5
 	if _burn_time <= 0.0:
@@ -271,9 +284,9 @@ func _ready() -> void:
 
 
 ## User-provided model per type (assets/models/trees/tree.glb / tree_leaf.glb /
-## tree_bamboo.glb) when present, otherwise a procedural fallback: STANDARD =
-## trunk + cone crown, LEAF = trunk + sphere crown (lighter green), BAMBOO =
-## thin tall stalk + small leaf tuft. Growth stages scale the whole node either
+## tree_bamboo.glb / tree_palm.glb) when present, otherwise a procedural fallback:
+## STANDARD = trunk + cone crown, LEAF = trunk + sphere crown (lighter green),
+## BAMBOO = thin tall stalk + small leaf tuft, PALM = slim tall trunk + flat crown. Growth stages scale the whole node either
 ## way; the burn flicker/crown-hiding only applies to the procedural crown (the
 ## glb still shrinks while burning — _crown/_crown_mat stay null-guarded).
 ## Fallback meshes/materials are shared statics per type (see _shared_visuals).
@@ -320,6 +333,22 @@ static func _fallback_visuals(t: TreeType) -> Dictionary:
 			tuft_mat.albedo_color = Color(0.35, 0.55, 0.2)
 			vis = { "trunk_mesh": stalk, "trunk_mat": stalk_mat, "trunk_y": 1.3,
 				"crown_mesh": tuft, "crown_mat": tuft_mat, "crown_y": 2.8 }
+		TreeType.PALM:
+			# Slim tall grey-brown trunk with a flat, wide frond crown on top.
+			var palm_trunk: CylinderMesh = CylinderMesh.new()
+			palm_trunk.top_radius = 0.07
+			palm_trunk.bottom_radius = 0.12
+			palm_trunk.height = 2.2
+			var palm_trunk_mat: StandardMaterial3D = StandardMaterial3D.new()
+			palm_trunk_mat.albedo_color = Color(0.5, 0.42, 0.3)
+			var fronds: CylinderMesh = CylinderMesh.new()
+			fronds.top_radius = 0.1
+			fronds.bottom_radius = 0.95
+			fronds.height = 0.4
+			var fronds_mat: StandardMaterial3D = StandardMaterial3D.new()
+			fronds_mat.albedo_color = Color(0.25, 0.5, 0.18)
+			vis = { "trunk_mesh": palm_trunk, "trunk_mat": palm_trunk_mat, "trunk_y": 1.1,
+				"crown_mesh": fronds, "crown_mat": fronds_mat, "crown_y": 2.3 }
 		TreeType.LEAF:
 			# Standard trunk with a round, lighter-green sphere crown.
 			var trunk: CylinderMesh = CylinderMesh.new()

@@ -1,0 +1,34 @@
+Bolzenwerfer
+Texturen geschrieben nach D:\game\Populous-TheEnd\tools\fahrzeuge\texturen_bolzenwerfer
+  Riemen: Laenge 2.619 m, 10 Kacheln, v je Umdrehung des Spannrads 6.9093
+  Knoten Anchor_FL      Eltern -         Ort Spiel (0.450 0.400 0.900) Dreiecke   78  holz_glatt, eisen
+  Knoten Anchor_FR      Eltern -         Ort Spiel (-0.450 0.400 0.900) Dreiecke   78  holz_glatt, eisen
+  Knoten Anchor_Rear    Eltern -         Ort Spiel (0.000 0.400 -1.030) Dreiecke   68  holz_glatt, eisen
+  Knoten Belt           Eltern -         Ort Spiel (0.000 0.000 -0.000) Dreiecke  176  riemen
+  Knoten Body           Eltern -         Ort Spiel (0.000 0.000 -0.000) Dreiecke 1310  holz_glatt, holz, eisen, eisenband, dunkel, kessel, messing, glut
+  Knoten Bolt           Eltern -         Ort Spiel (0.000 0.890 0.268) Dreiecke   16  bolzen
+  Knoten Chimney        (leer) Ort Spiel (-0.130 1.400 -0.700)
+  Knoten CockWheel      Eltern -         Ort Spiel (0.000 0.770 -0.039) Dreiecke  336  holz_glatt, eisen, messing
+  Knoten Flag           Eltern -         Ort Spiel (0.000 0.000 -0.000) Dreiecke    2  flag
+  Knoten Flywheel       Eltern -         Ort Spiel (0.000 0.740 -0.720) Dreiecke  248  eisen, messing
+  Knoten Limb_L         Eltern -         Ort Spiel (0.100 0.880 0.970) Dreiecke  108  holz_glatt, eisenband, eisen
+  Knoten Limb_R         Eltern -         Ort Spiel (-0.100 0.880 0.970) Dreiecke  108  holz_glatt, eisenband, eisen
+  Knoten Magazine       Eltern -         Ort Spiel (0.000 0.940 0.900) Dreiecke  146  holz, holz_glatt, eisen, dunkel
+  Knoten MagazineBolts  Eltern Magazine  Ort Spiel (0.000 0.948 0.600) Dreiecke   10  bolzenstapel, dunkel
+  Knoten Piston         Eltern -         Ort Spiel (0.000 0.740 -0.660) Dreiecke   32  eisen
+  Knoten Pulley         Eltern -         Ort Spiel (0.000 0.740 -0.720) Dreiecke  180  eisen, messing
+  Knoten Rod            Eltern -         Ort Spiel (0.000 0.713 -0.257) Dreiecke   84  eisen
+  Knoten Slider         Eltern -         Ort Spiel (0.000 0.870 0.343) Dreiecke   88  eisen, messing
+  Knoten String_L       Eltern Limb_L    Ort Spiel (0.916 0.890 0.578) Dreiecke    8  sehne
+  Knoten String_R       Eltern Limb_R    Ort Spiel (-0.916 0.890 0.578) Dreiecke    8  sehne
+  Knoten Wheel_FL       Eltern -         Ort Spiel (0.560 0.280 0.550) Dreiecke  236  eisenband, eisen, rad
+  Knoten Wheel_FR       Eltern -         Ort Spiel (-0.560 0.280 0.550) Dreiecke  236  eisenband, eisen, rad
+  Knoten Wheel_RL       Eltern -         Ort Spiel (0.560 0.280 -0.600) Dreiecke  236  eisenband, eisen, rad
+  Knoten Wheel_RR       Eltern -         Ort Spiel (-0.560 0.280 -0.600) Dreiecke  236  eisenband, eisen, rad
+  gesamt 4028 Dreiecke; 1.94 breit (x), 2.39 lang (z, -1.34..1.05), 1.60 hoch
+  Kurbeltrieb: Spannrad z -0.0391, Zapfen gespannt z 0.3431, Kerbe gespannt z 0.2631, Auszug 0.4569, vorderer Totpunkt bei Phase 0.5219
+  Sehne: halbe Laenge entspannt 0.9700, gespannt 0.9686 (Armspitze gespannt x 0.916 z 0.578)
+  Vertrag: ARM_FEDERWEG 0.168  ANKER_SCHWENK 2.200  RIEMEN_UEBERSETZUNG 3.00  MAGAZIN_KIPP 0.85  KOLBEN_HUB 0.060  RIEMEN_V_JE_UMDREHUNG 6.9093
+  geschrieben D:\game\Populous-TheEnd\assets\models\units\crossbow_flak.glb 603700 Bytes
+  Vorschau nach D:/game/Populous-TheEnd/tools/fahrzeuge/bilder_bolzenwerfer
+fertig

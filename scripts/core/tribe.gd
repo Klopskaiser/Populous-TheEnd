@@ -56,6 +56,19 @@ const MAX_AIRSHIPS_DEFAULT: int = 2
 const MAX_AIRSHIPS_LIMIT: int = 10
 var max_airships: int = MAX_AIRSHIPS_DEFAULT
 
+const MAX_FLAKS_DEFAULT: int = 3
+const MAX_FLAKS_LIMIT: int = 20
+var max_flaks: int = MAX_FLAKS_DEFAULT
+
+## Globale Fertigungsschalter je Fahrzeugtyp (Nutzervorgabe 2026-12-11): die
+## Kombiwerkstätten (Werkstatt: Katapult + Feuerramme, Werft: Luftschiff + Flak)
+## bauen nur eingeschaltete Typen; sind beide an, im Wechsel bzw. den, der sein
+## Limit noch nicht erreicht hat (Workshop.pick_product).
+var produce_catapults: bool = true
+var produce_fire_rams: bool = true
+var produce_airships: bool = true
+var produce_flaks: bool = true
+
 var id: int = 0
 var color: Color = Color.WHITE
 var mana: float = 0.0
@@ -207,6 +220,75 @@ func owned_airship_count() -> int:
 				and unit.state != Unit.State.DEAD:
 			count += 1
 	return count
+
+
+## Armbrust-Flaks des Stamms (Zählung wie owned_catapult_count).
+func owned_flak_count() -> int:
+	var count: int = 0
+	for unit in units:
+		if is_instance_valid(unit) and unit.unit_kind() == &"flak" \
+				and unit.state != Unit.State.DEAD:
+			count += 1
+	return count
+
+
+## Vehicle kinds by unit_kind(): &"siege", &"fireram", &"airship", &"flak".
+func owned_vehicle_count(kind: StringName) -> int:
+	match kind:
+		&"siege": return owned_catapult_count()
+		&"fireram": return owned_fire_ram_count()
+		&"airship": return owned_airship_count()
+		&"flak": return owned_flak_count()
+	return 0
+
+
+func vehicle_cap(kind: StringName) -> int:
+	match kind:
+		&"siege": return max_catapults
+		&"fireram": return max_fire_rams
+		&"airship": return max_airships
+		&"flak": return max_flaks
+	return 0
+
+
+## Whether the tribe's production switch for this vehicle kind is on.
+func produces(kind: StringName) -> bool:
+	match kind:
+		&"siege": return produce_catapults
+		&"fireram": return produce_fire_rams
+		&"airship": return produce_airships
+		&"flak": return produce_flaks
+	return false
+
+
+## Building prerequisites (user spec 2026-12-11, "muss stehen"): a kind may only
+## be PLACED while a finished building of one of the listed kinds stands. If it
+## falls, the kind is locked again; buildings already standing keep working.
+## Keys and values are Building.asset_kind() identifiers.
+const BUILDING_PREREQUISITES: Dictionary = {
+	&"airship_wharf": [&"training_hall"],
+	&"ritual_chamber": [&"temple", &"firewarrior_camp"],
+}
+
+
+## Whether this tribe may place a building of `kind` (asset_kind) right now.
+func building_unlocked(kind: StringName) -> bool:
+	var needs: Array = BUILDING_PREREQUISITES.get(kind, [])
+	if needs.is_empty():
+		return true
+	for b in buildings:
+		if is_instance_valid(b) and b.health > 0 and not b.under_construction \
+				and b.asset_kind() in needs:
+			return true
+	return false
+
+
+func set_produces(kind: StringName, on: bool) -> void:
+	match kind:
+		&"siege": produce_catapults = on
+		&"fireram": produce_fire_rams = on
+		&"airship": produce_airships = on
+		&"flak": produce_flaks = on
 
 
 ## Applies a new growth mode (sidebar slider): manual crew overrides on huts

@@ -611,6 +611,26 @@ func active_crew_count() -> int:
 	return count
 
 
+## Nearest crew member of this vehicle that a unit of `attacker_tribe` standing
+## at `from` can attack: alive, targetable, on the ground (not on a deck or
+## platform), boarded or still on its way. Used when an attack order on the
+## vehicle has to go to its crew instead (flak, foot units; 2026-12-11).
+func nearest_crew_target(from: Vector3, attacker_tribe: int) -> Unit:
+	var best: Unit = null
+	var best_d: float = INF
+	for m in crew:
+		if not is_instance_valid(m) or m.state == State.DEAD \
+				or m.tribe_id == attacker_tribe:
+			continue
+		if not m.is_targetable() or m.rides_airborne() or m.garrison_housed:
+			continue
+		var d: float = _flat_dist(from, m.position)
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
+
+
 ## Is this member at its post AND able to work the machine? The one place that
 ## answers it, so active_crew_count and technician_crew_count cannot drift.
 ##

@@ -74,6 +74,10 @@ class TickCache extends RefCounted:
 	var camp_lists: Dictionary = {}
 	var foresters: Array[Building] = []
 	var workshops: Array[Building] = []
+	## Usable training halls (technicians for the wharf, 2026-12-11).
+	var training_halls: Array[Building] = []
+	## Technicians on their way to or inside a training hall.
+	var technicians_in_training: int = 0
 	var towers: Array[Building] = []
 	var depots: Array[Building] = []
 	## Depots far enough from the base to count as forward racks (the crews
@@ -92,6 +96,8 @@ class TickCache extends RefCounted:
 	## Idle warriors (10g Teil 3): vehicle crews come from the military first, and
 	## there was no warrior pool at all before — only _idle_fw.
 	var _idle_warriors: Array[Unit] = []
+	## Idle technicians (2026-12-11): the wharf takes only them.
+	var _idle_technicians: Array[Unit] = []
 
 	static func _take(pool: Array[Unit], count: int) -> Array[Unit]:
 		var out: Array[Unit] = []
@@ -111,6 +117,9 @@ class TickCache extends RefCounted:
 	## Pops up to `count` braves that are STILL idle and marks them consumed.
 	func take_idle(count: int) -> Array[Unit]:
 		return _take(_idle_braves, count)
+
+	func take_idle_technicians(count: int) -> Array[Unit]:
+		return _take(_idle_technicians, count)
 
 	func idle_left() -> int:
 		return _left(_idle_braves)
@@ -183,6 +192,7 @@ const FIRERAM_WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/fire
 const AIRSHIP_WHARF_SCENE: PackedScene = preload("res://scenes/buildings/airship_wharf.tscn")
 const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const WOOD_DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
+const TRAINING_HALL_SCENE: PackedScene = preload("res://scenes/buildings/training_hall.tscn")
 
 ## Kind identifier (AIState.next_building_kind) -> scene. Keeps the build order
 ## itself scene-free and therefore testable without instantiating anything.
@@ -195,6 +205,7 @@ const BUILD_SCENES: Dictionary = {
 	&"workshop": WORKSHOP_SCENE,
 	&"fireram_workshop": FIRERAM_WORKSHOP_SCENE,
 	&"airship_wharf": AIRSHIP_WHARF_SCENE,
+	&"training_hall": TRAINING_HALL_SCENE,
 	&"watchtower": WATCHTOWER_SCENE,
 	&"wood_depot": WOOD_DEPOT_SCENE,
 	# Zweiter Schluessel auf dieselbe Szene: das Werkstatt-Regal IST eine
@@ -216,6 +227,7 @@ const BUILD_FOOTPRINTS: Dictionary = {
 	&"workshop": Balance.WORKSHOP_FOOTPRINT,
 	&"fireram_workshop": Balance.FIRERAM_WORKSHOP_FOOTPRINT,
 	&"airship_wharf": Balance.AIRSHIP_WHARF_FOOTPRINT,
+	&"training_hall": Balance.TRAINING_HALL_FOOTPRINT,
 	&"watchtower": Balance.WATCHTOWER_FOOTPRINT,
 	&"wood_depot": Balance.WOOD_DEPOT_FOOTPRINT,
 	&"shop_rack": Balance.WOOD_DEPOT_FOOTPRINT,
@@ -549,6 +561,7 @@ func tick_ai() -> void:
 	tribe.max_catapults = mini(int(caps[&"catapults"]), Tribe.MAX_CATAPULTS_LIMIT)
 	tribe.max_fire_rams = mini(int(caps[&"fire_rams"]), Tribe.MAX_FIRE_RAMS_LIMIT)
 	tribe.max_airships = mini(int(caps[&"airships"]), Tribe.MAX_AIRSHIPS_LIMIT)
+	tribe.max_flaks = mini(int(caps[&"flaks"]), Tribe.MAX_FLAKS_LIMIT)
 	# Economy and magic run in EVERY state: keep building toward the
 	# full base, cast spells whenever enemies are near the shaman.
 	# Zuerst tote Slots freigeben, DANN bauen — ein frei gewordener Slot wird noch
@@ -627,6 +640,9 @@ func build_tick_cache() -> TickCache:
 				# every AI job outranks carrying golem wood into a rack.
 				if Brave.is_free_worker(unit):
 					cache._idle_braves.append(unit)
+			&"technician":
+				if Brave.is_free_worker(unit) and unit.siege_engine == null:
+					cache._idle_technicians.append(unit)
 			&"warrior", &"firewarrior", &"preacher":
 				cache.army_count += 1
 				cache.kind_counts[kind] += 1
@@ -648,7 +664,7 @@ func build_tick_cache() -> TickCache:
 				cache.army_count += AIGolems.power_of(unit)
 				cache.army.append(unit)
 				cache.golems.append(unit)
-			&"siege", &"fireram", &"airship":
+			&"siege", &"fireram", &"airship", &"flak":
 				# Manned vehicles march/fly with the wave (7f) — manned by ACTIVE
 				# crew: a neutral one (crew pacified/fighting on foot) refuses the
 				# order anyway (2026-09-06).
@@ -668,6 +684,7 @@ func build_tick_cache() -> TickCache:
 		&"hut": 0, &"hut_sites": 0, &"warrior_camp": 0, &"firewarrior_camp": 0,
 		&"temple": 0, &"forester": 0, &"workshop": 0, &"fireram_workshop": 0,
 		&"airship_wharf": 0, &"watchtower": 0, &"wood_depot": 0,
+		&"training_hall": 0, &"training_hall_ready": 0,
 	}
 	for building in tribe.buildings:
 		if not is_instance_valid(building) or building.health <= 0:
@@ -727,6 +744,12 @@ func build_tick_cache() -> TickCache:
 		elif building is Temple:
 			cache.planned[&"temple"] += 1
 			_note_camp(cache, building, &"temple", usable)
+		elif building is TrainingHall:
+			cache.planned[&"training_hall"] += 1
+			if usable:
+				cache.planned[&"training_hall_ready"] += 1
+				cache.training_halls.append(building)
+				cache.technicians_in_training += (building as TrainingBuilding).queue_load()
 	return cache
 
 
@@ -3110,19 +3133,52 @@ func _staff_foresters(cache: TickCache) -> void:
 
 ## Keeps idle braves working in each usable production shop up to its own
 ## slot count (7f; never below the minimum economy crew) — the Workshop check
-## covers the fire-ram workshop and the airship wharf (subclasses). Fresh
+## covers the fire-ram workshop and the airship wharf (subclasses). The wharf
+## takes technicians only (2026-12-11): the missing ones are trained in a
+## training hall (_train_technicians). Fresh
 ## vehicles are auto-manned by their shop.
 func _staff_workshops(cache: TickCache) -> void:
 	if cache.workshops.is_empty():
 		return
 	if cache.brave_count <= _min_economy(cache):
 		return
+	# Technicians the wharfs still lack (2026-12-11: only they man a wharf).
+	var tech_short: int = 0
 	for ws in cache.workshops:
+		var techs_only: bool = ws is AirshipWharf
 		while ws.occupants.size() < ws.worker_slots() and ws.has_free_slot():
-			var brave: Array[Unit] = cache.take_idle(1)
-			if brave.is_empty():
+			var worker: Array[Unit] = cache.take_idle_technicians(1) if techs_only \
+				else cache.take_idle(1)
+			if worker.is_empty():
+				if techs_only:
+					tech_short += ws.worker_slots() - ws.occupants.size()
+					break
 				return
-			commands.order_workshop(brave, ws)
+			commands.order_workshop(worker, ws)
+	_train_technicians(cache, tech_short)
+
+
+## Sends idle braves into a training hall for the technicians the wharfs still
+## lack (minus those already in training); never below the economy minimum.
+func _train_technicians(cache: TickCache, missing: int) -> void:
+	var need: int = missing - cache.technicians_in_training
+	if need <= 0 or cache.training_halls.is_empty():
+		return
+	if cache.brave_count - need <= _min_economy(cache):
+		need = cache.brave_count - _min_economy(cache)
+	for i in range(need):
+		var hall: TrainingBuilding = null
+		for h in cache.training_halls:
+			var tb: TrainingBuilding = h as TrainingBuilding
+			if tb.has_queue_room() and (hall == null or tb.queue_load() < hall.queue_load()):
+				hall = tb
+		if hall == null:
+			return
+		var brave: Array[Unit] = cache.take_idle(1)
+		if brave.is_empty():
+			return
+		commands.order_train(hall, brave)
+		cache.technicians_in_training += 1
 
 
 ## Routes part of the brave stream into training AT THE SOURCE (10g): a hut whose

@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 			# pose), so its head is barely off the ground — the stars follow it
 			# down instead of circling a metre of empty air. Corpses never get
 			# stars, so this enum test covers every flat case.
-			var h: float = HEIGHT * (UnitRenderer.LIE_HEIGHT_FRAC \
+			var h: float = HEIGHT * unit._render_scale * (UnitRenderer.LIE_HEIGHT_FRAC \
 				if unit.state == Unit.State.THROWN else 1.0)
 			_multimesh.set_instance_transform(count, Transform3D(
 				Basis.IDENTITY, unit.position + up * h))

@@ -57,6 +57,23 @@ uniform float slope_rock_end = 0.75;
 // modulates the textures. 0 = pure texture, 1 = full vertex colour.
 uniform float vertex_color_mix = 0.35;
 
+// --- dunes (2026-12-11) ------------------------------------------------------
+// Sand dunes on the beach, as SHADING ONLY (user: "nur optisch, keine
+// Terrainaenderung"): a procedural height field bends the normal and tints the
+// sand, the mesh stays as it is. Units, buildings and the waterline are not
+// touched, and a deformed beach carries its dunes along because the field hangs
+// on the world position and the sand band alone.
+// 0 switches the dunes off.
+uniform float dune_strength : hint_range(0.0, 2.0) = 1.0;
+// Crest to crest, in metres.
+uniform float dune_wavelength : hint_range(2.0, 12.0) = 5.0;
+// Height the shading pretends, in metres.
+uniform float dune_height : hint_range(0.0, 1.5) = 0.8;
+// The wind blows along this direction (world xz); the crests lie across it. It
+// follows the sun's bearing in scenes/main.tscn, so the lee sides fall in shade.
+uniform vec2 dune_wind = vec2(0.574, -0.819);
+uniform float sea_level = 2.0;
+
 // --- anti-tiling -----------------------------------------------------------
 // Set from Terrain.TERRAIN_ANTI_TILE_MODE. A UNIFORM branch: every fragment of
 // every chunk takes the same path, so there is no wave divergence — only the
@@ -129,6 +146,22 @@ float vnoise(vec2 p) {
 	float c = hash12(i + vec2(0.0, 1.0));
 	float d = hash12(i + vec2(1.0, 1.0));
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Dune at a world position: x = height 0..1, y = how much of the slip face (the
+// short, steep lee side) the point lies on, 0..1. Along the wind every wavelength
+// is one dune: a long windward ramp, then the slip face. Noise bends the crest
+// lines and breaks them into separate crescents, so a beach carries a few dunes
+// and not a washboard.
+vec2 dune_field(vec2 p) {
+	vec2 w = normalize(dune_wind);
+	vec2 q = vec2(dot(p, w), dot(p, vec2(-w.y, w.x)));
+	float bend = (vnoise(q / 9.0) - 0.5) * 6.0 + (vnoise(q / 3.3 + vec2(7.1, 2.3)) - 0.5) * 1.4;
+	float f = fract((q.x + bend) / dune_wavelength);
+	float ramp = f < 0.74 ? smoothstep(0.0, 0.74, f) : 1.0 - smoothstep(0.74, 1.0, f);
+	float lee = smoothstep(0.73, 0.80, f) * (1.0 - smoothstep(0.84, 1.0, f));
+	float crescent = smoothstep(0.22, 0.50, vnoise(vec2(q.x / (dune_wavelength * 1.7), q.y / 4.5) + vec2(3.7, 9.2)));
+	return vec2(ramp, lee) * crescent;
 }
 
 // ONE texture fetch, plus the optional half-tile cross-fade.
@@ -353,6 +386,30 @@ void fragment() {
 				// The height tint (green, sand yellow) must not shine through ash.
 				tint_mix *= 1.0 - cover;
 			}
+		}
+	}
+
+	// Dunes: only on dry, flat sand, and only in dune fields (a slow noise) —
+	// "ein paar Sandduenen", not every beach from end to end.
+	if (dune_strength > 0.0 && w_sand > 0.25) {
+		float field = smoothstep(0.30, 0.46, vnoise(wpos.xz / 23.0 + vec2(11.0, 4.0)));
+		float dune_mask = field
+				* smoothstep(0.25, 0.9, w_sand)
+				* smoothstep(0.82, 0.94, wnormal.y)
+				* smoothstep(sea_level + 0.25, sea_level + 0.65, wpos.y);
+		if (dune_mask > 0.01) {
+			const float STEP = 0.22;
+			vec2 d0 = dune_field(wpos.xz);
+			float hx = dune_field(wpos.xz + vec2(STEP, 0.0)).x;
+			float hz = dune_field(wpos.xz + vec2(0.0, STEP)).x;
+			float amount = dune_mask * min(dune_strength, 1.0);
+			vec2 grad = vec2(hx - d0.x, hz - d0.x) / STEP * dune_height * dune_strength * dune_mask;
+			vec3 n = normalize(vec3(wnormal.x - grad.x, wnormal.y, wnormal.z - grad.y));
+			NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+			// The bent normal alone is too faint under a high sun, so the shape is
+			// also painted in: the ramp brightens towards the crest (bleached, dry
+			// sand), the slip face behind it lies in its own shade.
+			col *= 1.0 + amount * (0.24 * d0.x * d0.x - 0.05 * (1.0 - d0.x) - 0.24 * d0.y);
 		}
 	}
 

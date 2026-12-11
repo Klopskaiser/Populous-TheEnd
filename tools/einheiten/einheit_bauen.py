@@ -31,7 +31,8 @@ import bewegung  # noqa: E402
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 EINHEIT = ARGS[0] if ARGS else 'krieger'
 MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
-ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'grundfigur': 'grundfigur'}
+ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
+                   'feuerkrieger': 'firewarrior', 'priester': 'preacher'}
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
 _log = open(os.path.join(BASIS, 'bau_protokoll_%s_%s.txt' % (EINHEIT, MODUS)), 'w', encoding='utf-8')
 
@@ -68,7 +69,19 @@ FARBEN = {
     'stiel': '#B08A5C',         # Hammerstiel
     'stamm': '#8C6841',         # getragenes Holz
     'schnitt': '#DDBE8E',
+    'horn': '#D6CDB0',          # Feuerkrieger: Hoerner (nicht zu nah am Tuch, sonst faerbt die Maske sie mit)
+    'glut_rand': '#E9471C',     # Flammen: aussen, Mitte, Kern. Ohne Lichtstufen und ohne Linien gerendert
+    'glut': '#FB8E22',
+    'glut_kern': '#FFD84A',
+    'robe': '#8C8E96',          # Priester: Wickelrobe
+    'robe_rand': '#74767F',     # Kragenband
+    'schaerpe': '#6C6E77',      # Schaerpe, Quaste
+    'buch': '#7E2F2F',
+    'buch_dunkel': '#5E2222',   # Ruecken, Kanten
+    'seiten': '#E6E0D0',
 }
+GLUT = ('glut_rand', 'glut', 'glut_kern')
+GLUT_KONTUR = (0.62, 0.16, 0.05)   # Aussenlinie um Flammen statt der dunklen Kontur
 STAMMESFARBE = 'tuch'           # dieses Material nimmt im Spiel die Stammesfarbe an (Maske weiss)
 TUCH_HELL = 0.93                # im Farbsheet ist es fast weiss; das Spiel multipliziert die Farbe darauf
 
@@ -1088,6 +1101,379 @@ def stamm_bauen(skelett):
 
 
 # =============================================================================
+# Feuerkrieger: offener Helm mit Hoernern, Flammen statt Haenden
+# =============================================================================
+
+def feuerhelm_bauen(skelett):
+    """Offener Helm: Kuppel bis zur Stirn, Stirnreif, Nasenschutz, Buegel ueber den Scheitel,
+    grosse gebogene Hoerner."""
+    n_phi = 64
+    zs = [1.664 + 0.026 * i / 4 for i in range(5)] + [1.690 + 0.100 * math.sin(math.pi / 2 * i / 12) for i in range(1, 13)]
+
+    def psi_von(j):
+        return (2 * math.pi * j / n_phi + math.pi) % (2 * math.pi) - math.pi
+
+    bm = bmesh.new()
+    schale(bm, n_phi, len(zs), lambda i, j: helm_punkt(psi_von(j), zs[i]), lambda i, j: True)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    helm = objekt('Helm', bm, ['eisen'], innen=V(0, 0, 1.65))
+    dicke(helm, 0.008, gleich=False)
+
+    bm = bmesh.new()
+    # Stirnreif rundum
+    reif = [helm_punkt(2 * math.pi * i / 32, 1.676, 0.008) for i in range(33)]
+    glied(bm, reif, [(0.005, 0.014)] * len(reif), V(0, 0, 1), seg=8, exp=3.0, deckel=(False, False))
+    # Nasenschutz
+    nase = [helm_punkt(0.0, z, 0.009) + V(0, -0.004 * (1.676 - z) / 0.07, 0) for z in (1.682, 1.650, 1.622, 1.602)]
+    glied(bm, nase, [(0.015, 0.005), (0.013, 0.005), (0.011, 0.005), (0.008, 0.004)], V(0, -1, 0), seg=8, exp=3.0)
+    # Buegel von der Stirn ueber den Scheitel in den Nacken
+    pfad = []
+    for i in range(25):
+        t = i / 24
+        w = (t / 0.5) if t < 0.5 else ((1.0 - t) / 0.5)
+        z = 1.676 + (1.790 - 1.676) * math.sin(w * math.pi / 2)
+        psi = 0.0 if t < 0.5 else math.pi
+        pfad.append(helm_punkt(psi, z, 0.008) if z < 1.789 else kopf_s(V(0, HELM_CY, 1.798)))
+    glied(bm, pfad, [(0.013, 0.005)] * len(pfad), V(0, 0, 1), seg=8, exp=3.0)
+    for s in (1, -1):
+        for psi in (0.55, 1.15, 2.0):
+            kugel(bm, helm_punkt(psi * s, 1.676, 0.012), (0.008, 0.008, 0.008), seg=8)        # Nieten
+        # Sockel der Hoerner
+        fuss = helm_punkt(1.50 * s, 1.722, 0.002)
+        glied(bm, [fuss - V(0.012 * s, 0, 0), fuss + V(0.014 * s, 0, 0)], [(0.031, 0.031), (0.030, 0.030)], V(0, 1, 0), seg=12)
+    beschlag = objekt('Helm_Beschlag', bm, ['eisen_dunkel'])
+
+    bm = bmesh.new()
+    for s in (1, -1):
+        fuss = helm_punkt(1.50 * s, 1.722, 0.004)
+        # nach aussen, dann in weitem Bogen nach oben, die Spitze neigt sich wieder nach innen
+        weg = [(0.000, 0.000), (0.034, 0.010), (0.064, 0.040), (0.078, 0.082), (0.072, 0.120), (0.058, 0.150)]
+        rad = [0.026, 0.024, 0.020, 0.014, 0.008, 0.0015]
+        pkte = [fuss + V(dx * s * KOPF_MASS, 0, dz * KOPF_MASS) for dx, dz in weg]
+        glied(bm, pkte, [(r, r) for r in rad], V(0, 1, 0), seg=10)
+    hoerner = objekt('Hoerner', bm, ['horn'])
+    for ob in (helm, beschlag, hoerner):
+        starr(ob, skelett, 'head')
+    return [helm, beschlag, hoerner]
+
+
+FLAMME_R, FLAMME_H = 0.105, 0.205      # Handflamme: Radius des Balls, Hoehe der Spitze ueber der Mitte
+# Schalen einer Flamme: (Farbe, Radius, Hoehe, tiefer, Versatz zur Kamera, Dicke in Blickrichtung);
+# alles in Anteilen des Radius. Die inneren Schalen sind flach und liegen vor der aeusseren, damit
+# man sie wie in einer Zeichnung ineinander sieht.
+FLAMME_SCHALEN = (('glut_rand', 1.00, 1.00, 0.00, 0.00, 1.00),
+                  ('glut', 0.70, 0.72, 0.14, 0.80, 0.35),
+                  ('glut_kern', 0.42, 0.46, 0.30, 1.04, 0.35))
+
+
+def tropfen(bm, fuss, r, h, neig, form, seg=12, ringe=9, voll=1.0):
+    """Flammenzunge um die Hochachse: unten rund (der Ball), oben spitz. fuss = Mitte des Balls,
+    h = Hoehe der Spitze darueber, neig = Versatz der Spitze (x, y), form(p) -> p stellt den Punkt
+    in die Schale (stauchen, zur Kamera ruecken). voll > 1 haelt die Zunge nach oben laenger breit
+    (Flammensaeule)."""
+    alle = []
+    for i in range(ringe + 1):
+        u = i / ringe
+        rr = max(r * math.sin(math.pi * u ** 0.55) ** (0.9 / voll), 0.0012)
+        c = fuss + V(neig[0] * u * u, neig[1] * u * u, -r + (h + r) * u)
+        alle.append([form(c + V(rr * math.cos(2 * math.pi * j / seg), rr * math.sin(2 * math.pi * j / seg), 0.0))
+                     for j in range(seg)])
+    loft(bm, alle)
+
+
+class Flamme:
+    """Eine Flamme aus drei Schalen. Sie haengt an keinem Knochen: stellen() legt Ort und Groesse
+    fest (die Flamme brennt immer nach oben), richten() baut die Netze fuer eine Blickrichtung."""
+
+    def __init__(self, name):
+        self.name = name
+        self.obs = []
+        for farbe_n, *_ in FLAMME_SCHALEN:
+            bm = bmesh.new()
+            kugel(bm, V(0, 0, -5), (0.01, 0.01, 0.01), seg=6)
+            self.obs.append(objekt('%s_%s' % (name, farbe_n), bm, [farbe_n]))
+        self.ort, self.r, self.h, self.phase, self.funken = V(0, 0, 0), 0.0, 0.0, 0.0, True
+        self.weg = V(0, -1, 0)
+
+    def stellen(self, ort, r, h, phase, funken=True):
+        self.ort, self.r, self.h, self.phase, self.funken = ort.copy(), r, h, phase, funken
+        for ob in self.obs:
+            ob.hide_render = r < 0.012
+        self.richten(self.weg)
+
+    def richten(self, weg):
+        """weg: Richtung zur Kamera."""
+        self.weg = weg.copy()
+        if self.r < 0.012:
+            return
+        R, H, ph = self.r, self.h, self.phase
+        for ob, (farbe_n, kr, kh, tiefer, vor, dick) in zip(self.obs, FLAMME_SCHALEN):
+            mitte = self.ort + V(0, 0, -tiefer * R)
+
+            def form(p, mitte=mitte, vor=vor, dick=dick):
+                d = p - mitte
+                return mitte + d - weg * (d.dot(weg) * (1.0 - dick)) + weg * (vor * R)
+
+            bm = bmesh.new()
+            # Hauptzunge: die Spitze wandert und zuckt
+            voll = 1.0 + min(1.0, max(0.0, (H / R - 2.2) / 2.0))      # hohe Flammen sind Saeulen
+            tropfen(bm, mitte, R * kr, H * kh * (1.0 + 0.14 * math.sin(2 * ph + 0.6)),
+                    (0.32 * R * math.sin(ph + 0.3), 0.32 * R * math.cos(ph + 1.1)), form, ringe=12, voll=voll)
+            # zwei Nebenzungen, die um die Mitte wandern
+            for k in range(2):
+                a = math.pi * k + 0.9 + 0.7 * math.sin(ph + 2.1 * k)
+                aus = V(math.cos(a), math.sin(a), 0.0)
+                hk = H * kh * (0.50 + 0.22 * math.sin(ph * (1 + k) + 1.7 * k + 0.4))
+                tropfen(bm, mitte + aus * (0.42 * R * kr) + V(0, 0, 0.10 * R), R * kr * 0.62, hk,
+                        (aus.x * 0.45 * R, aus.y * 0.45 * R), form, seg=10, ringe=7)
+            if self.funken and farbe_n == 'glut':
+                # Funken steigen ueber der Spitze auf
+                for k in range(2):
+                    lauf = (ph / (2 * math.pi) * 2 + 0.5 * k + 0.15) % 1.0
+                    a = 2.4 * k + 1.0
+                    ort = self.ort + V(math.cos(a) * R * (0.5 + 0.5 * lauf), math.sin(a) * R * (0.5 + 0.5 * lauf),
+                                       min(H * (0.80 + 0.30 * lauf) + 0.04, H + 0.03))
+                    rf = 0.024 * (1.0 - 0.5 * lauf) * min(1.0, R / FLAMME_R)
+                    tropfen(bm, ort, rf, rf * 1.8, (0.0, 0.0), lambda p: p + weg * (vor * R), seg=6, ringe=4)
+            netz_tauschen(ob, bm)
+
+
+def netz_tauschen(ob, bm):
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    neu = bpy.data.meshes.new(ob.name)
+    bm.to_mesh(neu)
+    bm.free()
+    alt = ob.data
+    for m in alt.materials:
+        neu.materials.append(m)
+    neu.polygons.foreach_set('use_smooth', [True] * len(neu.polygons))
+    ob.data = neu
+    bpy.data.meshes.remove(alt)
+
+
+FLAMMEN = []        # alle Flammen der Figur; aufnehmen_comic richtet sie vor jedem Bild zur Kamera
+
+
+def flammen_bauen(figur_teile):
+    """Zwei Handflammen und eine zwischen den Haenden (Flammensaeule, Feuerball). Liefert die
+    Objekte und die Funktion, die sie nach jeder Haltung stellt."""
+    links, rechts, mitte = Flamme('Flamme.L'), Flamme('Flamme.R'), Flamme('Flamme.M')
+    FLAMMEN[:] = [links, rechts, mitte]
+
+    def nach(fig, p):
+        fx = dict(bewegung.FX)
+        fx.update(p.fx)
+        ph = fx['phase']
+        faust = {}
+        for fl, n, versatz in ((links, 'hand.L', 0.0), (rechts, 'hand.R', 2.3)):
+            faust[n] = fig.lage(n) @ V(0, 0.056, 0)
+            g = fx['flamme']
+            fl.stellen(faust[n], FLAMME_R * g, FLAMME_H * g, ph + versatz)
+        vorn = fig.G(p, 'chest') @ V(0, -1, 0)
+        vorn = V(vorn.x, vorn.y, 0).normalized()
+        ort = (faust['hand.L'] + faust['hand.R']) / 2 + vorn * fx['mitte_vor'] + V(0, 0, 0.6 * fx['mitte_r'])
+        mitte.stellen(ort, fx['mitte_r'], fx['mitte_h'], 2 * ph + 1.0)
+
+    return [o for fl in FLAMMEN for o in fl.obs], nach
+
+
+# =============================================================================
+# Priester: Doktorhut (Stammesfarbe), aermellose Wickelrobe mit Schaerpe, Buch
+# =============================================================================
+
+ROBE_SAUM = 0.425           # Hoehe des Saums ueber dem Boden (knapp unter dem Knie)
+SCHAERPE_Z = (0.952, 1.030)
+
+
+def robe_bauen(haut, skelett):
+    """Oberteil wie ein Leibchen (Armloecher, spitzer Ausschnitt), ein Kragenband schraeg ueber
+    Brust und Ruecken, Schaerpe, Rock bis unters Knie. Der Rock haengt an Becken und
+    Oberschenkeln, damit er beim Gehen mitgeht."""
+    plus = 0.009
+    n_phi, n_z = 96, 44
+    z0, z1 = 0.985, 1.452
+    zs = [z0 + (z1 - z0) * i / (n_z - 1) for i in range(n_z)]
+
+    def phi_von(j):
+        return 2 * math.pi * j / n_phi
+
+    def behalten(i, j):
+        p = rumpf_punkt(phi_von(j + 0.5), (zs[i] + zs[i + 1]) / 2, plus)
+        vorn = p.y < 0
+        if (V(abs(p.x), 0, p.z) - V(SCHULTER.x + 0.014, 0, SCHULTER.z - 0.016)).length < 0.078:      # Armloch
+            return False
+        if vorn and p.z > 1.335 + abs(p.x) * 1.55:                                                   # spitzer Ausschnitt
+            return False
+        if not vorn and (V(p.x, 0, p.z) - V(0, 0, 1.478)).length < 0.074:                            # Nacken
+            return False
+        return True
+
+    bm = bmesh.new()
+    schale(bm, n_phi, n_z, lambda i, j: haut.rumpf(phi_von(j), zs[i], plus), behalten)
+    rand_glaetten(bm, 3)
+    oben = objekt('Robe', bm, ['robe'], innen=V(0, 0, 1.25))
+    dicke(oben, 0.008, gleich=False)
+    haut.gewichte(oben, skelett, erlaubt=['hips', 'spine', 'chest'])
+
+    # Kragenband: von der rechten Schulter zur linken Huefte, rund um den Rumpf
+    bm = bmesh.new()
+    zr = [1.00 + 0.46 * i / 40 for i in range(41)]
+    schale(bm, 64, len(zr), lambda i, j: haut.rumpf(2 * math.pi * j / 64, zr[i], plus + 0.011), lambda i, j: True)
+    steigung = (1.440 - 1.060) / (0.105 + 0.150)
+    normale = V(steigung, 0, 1).normalized()
+    mitte = V(0.150, 0, 1.060)
+    for vorzeichen in (1, -1):
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=mitte + normale * 0.024 * vorzeichen,
+                               plane_no=normale * vorzeichen, clear_outer=True, clear_inner=False)
+    kragen = objekt('Robe_Kragen', bm, ['robe_rand'], innen=V(0, 0, 1.25))
+    dicke(kragen, 0.006)
+    haut.gewichte(kragen, skelett, erlaubt=['hips', 'spine', 'chest'])
+
+    # Schaerpe
+    n = 48
+    bm = bmesh.new()
+    zz = (SCHAERPE_Z[0], (SCHAERPE_Z[0] + SCHAERPE_Z[1]) / 2, SCHAERPE_Z[1])
+    schale(bm, n, 3, lambda i, j: haut.rumpf(2 * math.pi * j / n, zz[i], plus + (0.012, 0.016, 0.012)[i]), lambda i, j: True)
+    schaerpe = objekt('Schaerpe', bm, ['schaerpe'], innen=V(0, 0, 1.0))
+    dicke(schaerpe, 0.008)
+    haut.gewichte(schaerpe, skelett, erlaubt=['hips', 'spine'])
+
+    # Rock: oben am Rumpf, darunter eine Ellipse um beide Beine, zum Saum etwas weiter
+    n_phi, zeilen = 48, 16
+    z_oben = SCHAERPE_Z[0] + 0.020
+
+    def rock(i, j):
+        t = i / (zeilen - 1)
+        z = z_oben + (ROBE_SAUM - z_oben) * t
+        phi = 2 * math.pi * j / n_phi
+        am = haut.rumpf(phi, max(z, 0.905), plus + 0.004)
+        rx = 0.178 + 0.030 * t
+        ry = 0.128 + 0.024 * t
+        frei = V(rx * _hoch(math.cos(phi), 2.4), 0.018 + ry * _hoch(math.sin(phi), 2.4), z)
+        k = stufe(0.955, 0.860, z)
+        # leichte Falten zum Saum hin
+        falte = 1.0 + 0.030 * t * math.cos(phi * 9)
+        return V((am.x * (1 - k) + frei.x * k) * falte, (am.y * (1 - k) + frei.y * k - 0.018) * falte + 0.018, z)
+
+    bm = bmesh.new()
+    schale(bm, n_phi, zeilen, rock, lambda i, j: True)
+    rock_ob = objekt('Robe_Rock', bm, ['robe'], innen=V(0, 0.02, 0.7))
+    dicke(rock_ob, 0.008, nach_aussen=False)
+
+    def fest(co):
+        k = stufe(0.950, 0.830, co.z)
+        links = stufe(-0.085, 0.085, co.x)
+        w = {'hips': 1.0 - k, 'thigh.L': k * links, 'thigh.R': k * (1.0 - links)}
+        return {n: x for n, x in w.items() if x > 0.0}
+    haut.gewichte(rock_ob, skelett, fest=fest)
+
+    # Unterkleid: eng um Becken und Oberschenkel, in der Farbe der Robe. Klafft der Rock (Purzeln,
+    # Sitzen, Tritt), sieht man darunter Stoff statt Haut.
+    bm = bmesh.new()
+    zu = [0.842 + (0.990 - 0.842) * i / 9 for i in range(10)]
+    schale(bm, 40, len(zu), lambda i, j: haut.rumpf(2 * math.pi * j / 40, zu[i], 0.006), lambda i, j: True)
+    for s in (1, -1):
+        hu, kn = sp(HUEFTE, s), sp(KNIE, s)
+        glied(bm, [hu.lerp(kn, t) for t in (-0.04, 0.25, 0.55, 0.80)],
+              [(0.090, 0.100), (0.091, 0.102), (0.084, 0.092), (0.071, 0.076)], V(0, 1, 0), seg=16)
+    unter = objekt('Robe_Unter', bm, ['robe'])
+    haut.gewichte(unter, skelett, erlaubt=['hips', 'spine', 'thigh.L', 'thigh.R'])
+    return [oben, kragen, schaerpe, rock_ob, unter]
+
+
+def hut_bauen(skelett):
+    """Doktorhut: Kappe, quadratischer Deckel, Knopf und Quaste. Kappe und Deckel tragen die
+    Stammesfarbe."""
+    X, Y = V(1, 0, 0), V(0, 1, 0)
+    KM = KOPF_MASS
+    bm = bmesh.new()
+    kappe = [(1.704, 1.000), (1.734, 1.000), (1.758, 0.930), (1.774, 0.800)]
+    loft(bm, [ring(kopf_s(V(0, HELM_CY, z)), X, Y, (HELM_A - 0.004) * k * KM, (HELM_B - 0.006) * k * KM, 32)
+              for z, k in kappe])
+    kipp = Matrix.Rotation(math.radians(5), 3, 'X')          # vorn etwas tiefer
+    deckel = kopf_s(V(0, HELM_CY, 1.780))
+    quader(bm, deckel, (0.350, 0.350, 0.020), kipp)
+    hut = objekt('Hut', bm, [STAMMESFARBE], scharf=40)
+    bm = bmesh.new()
+    kugel(bm, deckel + kipp @ V(0, 0, 0.014), (0.020, 0.020, 0.012), seg=10)       # Knopf
+    # Kordel vom Knopf zur linken vorderen Kante, dort haengt die Quaste
+    kante = deckel + kipp @ V(0.168, -0.070, 0.012)
+    unten = kante + V(0.012, -0.004, -0.150)
+    glied(bm, [deckel + kipp @ V(0, 0, 0.016), kante, kante + V(0.010, 0, -0.020), unten],
+          [(0.006, 0.006)] * 4, V(0, 1, 0), seg=6)
+    glied(bm, [unten + V(0, 0, 0.012), unten, unten + V(0, 0, -0.060)],
+          [(0.012, 0.012), (0.019, 0.019), (0.023, 0.023)], V(0, 1, 0), seg=8)
+    quaste = objekt('Hut_Quaste', bm, ['schaerpe'])
+    for ob in (hut, quaste):
+        starr(ob, skelett, 'head')
+    return [hut, quaste]
+
+
+BUCH_L, BUCH_B, BUCH_D = 0.250, 0.185, 0.052       # Laenge am Ruecken, Breite, Dicke
+
+
+def buch_lage():
+    """Geschlossenes Buch in der linken Hand (Ruhehaltung): liegt an der Handflaeche, die Hand
+    fasst es unten, es ragt nach vorn oben. Liefert Mitte und Achsen (Breite, Dicke, Laenge)."""
+    schulter, ellbogen, hand, d, f = arm_punkte(1)
+    aussen = f.cross(V(0, -1, 0)).normalized()               # Handruecken
+    vorn = aussen.cross(f).normalized()                      # Daumenseite
+    a = math.radians(58)
+    lang = (-f * math.cos(a) + vorn * math.sin(a)).normalized()
+    breit = aussen.cross(lang).normalized()
+    faust = hand + f * 0.056
+    mitte = faust - aussen * (0.034 + BUCH_D / 2) + lang * 0.060 - breit * 0.020
+    return mitte, Matrix((breit, aussen, lang)).transposed()
+
+
+def buch_bauen():
+    """Geschlossenes Buch. Haengt an keinem Knochen: die Figur stellt es je Bild an die linke
+    Hand oder laesst es fliegen (fx buch_hoch, buch_dreh)."""
+    mitte, dreh = buch_lage()
+    bm = bmesh.new()
+    quader(bm, mitte, (BUCH_B, BUCH_D, BUCH_L), dreh, mat=0)                                        # Deckel
+    quader(bm, mitte + dreh @ V(0.012, 0, 0), (BUCH_B - 0.012, BUCH_D - 0.016, BUCH_L + 0.004), dreh, mat=1)   # Seiten an drei Kanten
+    quader(bm, mitte + dreh @ V(-BUCH_B / 2 + 0.010, 0, 0), (0.024, BUCH_D + 0.006, BUCH_L + 0.002), dreh, mat=2)   # Ruecken
+    ob = objekt('Buch', bm, ['buch', 'seiten', 'buch_dunkel'], glatt=False)
+    return ob, mitte
+
+
+def buch_offen_bauen():
+    """Aufgeschlagenes Buch, gebaut um den Ursprung: der Leser steht bei +y und schaut nach -y,
+    die Seiten liegen links und rechts des Rueckens leicht hochgeklappt. Nur beim Predigen zu sehen."""
+    bm = bmesh.new()
+    for s in (1, -1):
+        kipp = Matrix.Rotation(math.radians(-14 * s), 3, 'Y')
+        quader(bm, kipp @ V(s * BUCH_B / 2, 0, 0.000), (BUCH_B, BUCH_L, 0.010), kipp, mat=0)             # Deckel
+        quader(bm, kipp @ V(s * (BUCH_B / 2 - 0.004), 0, 0.016), (BUCH_B - 0.014, BUCH_L - 0.018, 0.024), kipp, mat=1)   # Seiten
+    quader(bm, V(0, 0, -0.004), (0.026, BUCH_L + 0.002, 0.012), mat=2)                                   # Ruecken
+    ob = objekt('Buch_offen', bm, ['buch', 'seiten', 'buch_dunkel'], glatt=False)
+    ob.hide_render = True
+    return ob
+
+
+def buch_stellen(buch, buch_mitte, offen):
+    """Liefert die Funktion, die beide Buecher nach jeder Haltung stellt."""
+    def nach(fig, p):
+        fx = dict(bewegung.FX)
+        fx.update(p.fx)
+        m = fig.starr('hand.L')
+        if fx['buch_hoch'] or fx['buch_dreh']:
+            c = m @ buch_mitte + V(0, 0, fx['buch_hoch'])
+            quer = fig.G(p, 'chest') @ V(1, 0, 0)
+            m = (Matrix.Translation(c) @ Matrix.Rotation(math.radians(-fx['buch_dreh']), 4, quer)
+                 @ Matrix.Translation(-(m @ buch_mitte)) @ m)
+        buch.matrix_world = m
+        # das offene Buch liegt auf der Hand, zum Leser geneigt, und folgt der Drehung der Brust
+        vorn = fig.G(p, 'chest') @ V(0, -1, 0)
+        faust = fig.lage('hand.L') @ V(0, 0.056, 0)
+        offen.matrix_world = (Matrix.Translation(faust + V(0, 0, 0.050)) @ Matrix.Rotation(math.atan2(vorn.x, -vorn.y), 4, 'Z')
+                              @ Matrix.Rotation(math.radians(-32), 4, 'X'))
+    return nach
+
+
+# =============================================================================
 # Bilder
 # =============================================================================
 
@@ -1176,7 +1562,7 @@ def flug_tief(figur, name, c):
     e = math.radians(FLUG_HOEHE)
     lo, hi, xlo, xhi = 1e9, -1e9, 1e9, -1e9
     for i in range(c['n']):
-        figur.setzen(c['fn'](figur, name, i, c['n']))
+        figur.setzen(bewegung.bild(figur, c, name, i))
         pk = figur.punkte()
         v = pk[:, 1] * math.sin(e) + pk[:, 2] * math.cos(e)          # Hoehe im Bild
         lo, hi = min(lo, float(v.min())), max(hi, float(v.max()))
@@ -1214,7 +1600,12 @@ def aufnehmen_comic(pfad, linie):
     """Comic-Bild aus zwei Durchgaengen: flache Materialfarben, dazu das Licht auf Weiss in
     Stufen (Schatten, Grundton, Glanz). Wo zwei Farben aneinanderstossen, eine dunkle Linie
     (linie = Breite in Bildpunkten, 0 = keine). Liefert das Bild (das Tuch fast weiss) und die
-    Maske der Stammesfarbe (1 = Tuch)."""
+    Maske der Stammesfarbe (1 = Tuch) und die Maske der Flammen. Flammen leuchten selbst: sie
+    bekommen keine Lichtstufen und keine Linien."""
+    if FLAMMEN:
+        weg = bpy.context.scene.camera.rotation_euler.to_matrix() @ V(0, 0, 1)
+        for fl in FLAMMEN:
+            fl.richten(weg)
     sh = bpy.context.scene.display.shading
     sh.light, sh.color_type, sh.show_cavity = 'FLAT', 'MATERIAL', False
     flach = aufnehmen(pfad)
@@ -1223,8 +1614,13 @@ def aufnehmen_comic(pfad, linie):
     licht = aufnehmen(pfad)[:, :, :3].mean(axis=2)
     drin = flach[:, :, 3] > 0.5
     maske = (np.abs(flach[:, :, :3] - _srgb(STAMMESFARBE)).max(axis=2) < 0.03) & drin
+    glut = np.zeros(drin.shape, dtype=bool)
+    if FLAMMEN:
+        for n in GLUT:
+            glut |= np.abs(flach[:, :, :3] - _srgb(n)).max(axis=2) < 0.03
+        glut &= drin
     if not drin.any():
-        return flach, maske.astype(np.float32)
+        return flach, maske.astype(np.float32), glut.astype(np.float32)
     if not _gemessen:
         _gemessen.append(1)
         log('  Licht (10/50/80/95 %%): %s' % ' '.join('%.2f' % v for v in np.percentile(licht[drin], (10, 50, 80, 95))))
@@ -1232,6 +1628,7 @@ def aufnehmen_comic(pfad, linie):
     stufen[licht < 0.80 * LICHT_BEZUG] = 0.76
     stufen[licht < 0.50 * LICHT_BEZUG] = 0.55
     stufen[licht > 1.10 * LICHT_BEZUG] = 1.07
+    stufen[glut] = 1.0
     aus = flach.copy()
     aus[maske, :3] = TUCH_HELL
     aus[:, :, :3] = np.clip(aus[:, :, :3] * stufen[:, :, None], 0.0, 1.0)
@@ -1242,8 +1639,10 @@ def aufnehmen_comic(pfad, linie):
         kante[:, 1:] |= dx
         kante[1:] |= dy
         kante = weiten(kante, linie - 1) & drin
+        if FLAMMEN:
+            kante &= ~weiten(glut, linie + 1)
         aus[kante, :3] = aus[kante, :3] * 0.30 + np.array(KONTUR, dtype=np.float32) * 0.70
-    return aus, maske.astype(np.float32)
+    return aus, maske.astype(np.float32), glut.astype(np.float32)
 
 
 # Helligkeit einer voll beleuchteten weissen Flaeche im Licht-Durchgang. Fest, damit alle
@@ -1291,13 +1690,15 @@ def weiten(maske, n):
     return maske
 
 
-def mit_kontur(bild, breite, grund=GRUND):
-    """Legt die Figur mit dunkler Aussenlinie auf den Grund."""
+def mit_kontur(bild, breite, grund=GRUND, glut=None):
+    """Legt die Figur mit dunkler Aussenlinie auf den Grund (um Flammen ist die Linie rot)."""
     alpha = bild[:, :, 3:4]
     aus = np.empty(bild.shape[:2] + (3,), dtype=np.float32)
     aus[:] = grund
     if breite:
         aus[weiten(bild[:, :, 3] > 0.5, breite)] = KONTUR
+        if glut is not None and glut.any():
+            aus[weiten(glut > 0.5, breite)] = GLUT_KONTUR
     return bild[:, :, :3] * alpha + aus * (1 - alpha)
 
 
@@ -1309,14 +1710,15 @@ def zelle_rendern(kam, drehung, hoehe, liegt=False, tief=LIEGE_TIEF, links=0.0):
         kamera_liegend(kam, hoehe, tief, links)
     else:
         kamera_zelle(kam, drehung, hoehe)
-    a, m = aufnehmen_comic(TMP, 3)
+    a, m, g = aufnehmen_comic(TMP, 3)
     alpha = a[:, :, 3]
     form = (ZELLE_B, FACH, ZELLE_H, FACH) if liegt else (ZELLE_H, FACH, ZELLE_B, FACH)
     al = alpha.reshape(form).mean(axis=(1, 3))
     farbe_k = (a[:, :, :3] * alpha[:, :, None]).reshape(form + (3,)).mean(axis=(1, 3))
     maske_k = (m * alpha).reshape(form).mean(axis=(1, 3))
+    glut_k = (g * alpha).reshape(form).mean(axis=(1, 3))
     if liegt:
-        al, farbe_k, maske_k = np.rot90(al), np.rot90(farbe_k), np.rot90(maske_k)
+        al, farbe_k, maske_k, glut_k = np.rot90(al), np.rot90(farbe_k), np.rot90(maske_k), np.rot90(glut_k)
     drin = al >= 0.5
     zelle = np.zeros((ZELLE_H, ZELLE_B, 4), dtype=np.uint8)
     maske = np.zeros((ZELLE_H, ZELLE_B), dtype=np.uint8)
@@ -1327,6 +1729,9 @@ def zelle_rendern(kam, drehung, hoehe, liegt=False, tief=LIEGE_TIEF, links=0.0):
     rand = weiten(drin, 1) & ~drin
     zelle[rand, :3] = (np.array(KONTUR) * 255).astype(np.uint8)
     zelle[rand, 3] = 255
+    if FLAMMEN:
+        heiss = rand & weiten(drin & (glut_k > 0.5 * teiler), 1)
+        zelle[heiss, :3] = (np.array(GLUT_KONTUR) * 255).astype(np.uint8)
     zeilen, spalten = np.nonzero(drin.any(axis=1))[0], np.nonzero(drin.any(axis=0))[0]
     if len(zeilen) == 0:
         return zelle, maske, None
@@ -1349,8 +1754,8 @@ def entwurf_bilder(name, kam, ton='blau'):
     teile = []
     for drehung in (35, 145, 90, 0):                 # schraeg vorn, schraeg hinten, Seite, vorn
         kamera_stellen(kam, drehung, 8, V(0, -0.05, 0.90), 2.10, (1400, 2000))
-        a, m = aufnehmen_comic(TMP, 4)
-        gross = mit_kontur(toenen(a, m, STAMM_FARBEN[ton]), 6)
+        a, m, g = aufnehmen_comic(TMP, 4)
+        gross = mit_kontur(toenen(a, m, STAMM_FARBEN[ton]), 6, glut=g)
         teile.append(gross.reshape(1000, 2, 700, 2, 3).mean(axis=(1, 3)))
     speichern(os.path.join(BILDER, name + '_entwurf.png'), np.concatenate(teile, axis=1))
     reihen = []
@@ -1391,7 +1796,7 @@ def sheets_rendern(name, figur, kam, auswahl):
                 c['name'], tief, links, breit_px, hoch_px, ZELLE_H, ZELLE_B))
         eng, hoehen, schub = [], [], []
         for i in range(n):
-            figur.setzen(c['fn'](figur, name, i, n))
+            figur.setzen(bewegung.bild(figur, c, name, i))
             schub.append('%d/%d' % (round(figur.schub.x * 100), round(figur.schub.y * 100)))
             if art:                             # 'liegt' (Leiche) oder 'flug'
                 sichten = [(0.0, FLUG_HOEHE if art == 'flug' else LIEGE_HOEHE)]
@@ -1439,8 +1844,24 @@ def figur_bauen(name):
     haut_binden(koerper, skelett)
     haut = Haut(koerper)
     teile = [koerper] + gesicht_bauen(haut, skelett)
-    teile += schurz_bauen(haut, skelett)
-    if name == 'krieger':
+    nach = []
+    if name != 'priester':              # unter der Robe waere der Lendenschurz nicht zu sehen
+        teile += schurz_bauen(haut, skelett)
+    if name == 'feuerkrieger':
+        teile.append(haar_bauen(skelett, unter_helm=True))
+        teile += feuerhelm_bauen(skelett)
+        flammen, stellen = flammen_bauen(teile)
+        teile += flammen
+        nach.append(stellen)
+    elif name == 'priester':
+        teile.append(haar_bauen(skelett, unter_helm=True))
+        teile += hut_bauen(skelett)
+        teile += robe_bauen(haut, skelett)
+        buch, buch_mitte = buch_bauen()
+        offen = buch_offen_bauen()
+        teile += [buch, offen]
+        nach.append(buch_stellen(buch, buch_mitte, offen))
+    elif name == 'krieger':
         teile.append(haar_bauen(skelett, unter_helm=True))
         teile += helm_bauen(skelett)
         teile += panzer_bauen(haut, skelett)
@@ -1454,11 +1875,16 @@ def figur_bauen(name):
         teile += tasche_bauen(haut, skelett)
         teile += hammer_bauen(skelett)
         teile += stamm_bauen(skelett)
+    elif name == 'brave':
+        # der Brave ist die Grundfigur: Haare und Lendenschurz, sonst nichts; der Stamm nur zum Tragen
+        teile.append(haar_bauen(skelett, unter_helm=False))
+        teile += stamm_bauen(skelett)
     else:
         teile.append(haar_bauen(skelett, unter_helm=False))
     log('  Teile:', ', '.join(o.name for o in teile))
     skelett.hide_render = True
     figur = bewegung.Figur(skelett, koerper, arm_punkte, HUEFTE, KNIE, KNOECHEL, {o.name: o for o in teile})
+    figur.nach = nach
     return figur
 
 
@@ -1469,8 +1895,8 @@ def main():
     if MODUS == 'entwurf':
         figur.setzen(bewegung.P({}))
         kamera_stellen(kam, 20, 8, V(0, 0, 0.9), 2.1, (900, 1000))
-        a, m = aufnehmen_comic(TMP, 2)
-        speichern(os.path.join(BILDER, EINHEIT + '_ruhe.png'), mit_kontur(toenen(a, m, STAMM_FARBEN['blau']), 2))
+        a, m, g = aufnehmen_comic(TMP, 2)
+        speichern(os.path.join(BILDER, EINHEIT + '_ruhe.png'), mit_kontur(toenen(a, m, STAMM_FARBEN['blau']), 2, glut=g))
         figur.setzen(bewegung.P(bewegung.stand(EINHEIT)))
         entwurf_bilder(EINHEIT, kam)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BASIS, 'werkbank', EINHEIT + '.blend'))

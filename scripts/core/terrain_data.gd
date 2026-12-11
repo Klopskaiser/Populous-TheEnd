@@ -442,6 +442,14 @@ func is_grass(cell: Vector2i) -> bool:
 	var h: float = cell_height(cell)
 	return h >= GRASS_MIN and h < GRASS_MAX
 
+## True when the cell's (average) height lies in the sand band: above the sea
+## line and below the grass band — the beach. The ground the palm lives on.
+func is_sand(cell: Vector2i) -> bool:
+	if not in_bounds(cell) or _disc_mask[cell.y * size + cell.x] == 0:
+		return false
+	var h: float = cell_height(cell)
+	return h > SEA_LEVEL and h < GRASS_MIN
+
 ## A cell is walkable if it lies inside the disc, sits above the sea line and is
 ## not too steep. The disc test is what makes the void unreachable everywhere:
 ## `NavGrid.update_region()` is the only solidity writer and it asks exactly this

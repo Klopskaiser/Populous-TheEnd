@@ -1,0 +1,9 @@
+{"effekte": [
+  {"art": "flamme", "ort": [0.0, 4.62, -0.45], "staerke": 2.0},
+  {"art": "funken", "ort": [0.0, 4.95, -0.45], "staerke": 1.6},
+  {"art": "flamme", "ort": [-3.4, 1.5, 3.4], "staerke": 1.0},
+  {"art": "flamme", "ort": [-3.4, 1.5, -3.4], "staerke": 1.0},
+  {"art": "flamme", "ort": [3.4, 1.5, 3.4], "staerke": 1.0},
+  {"art": "flamme", "ort": [3.4, 1.5, -3.4], "staerke": 1.0}
+ ]
+}

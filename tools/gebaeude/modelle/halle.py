@@ -229,6 +229,7 @@ def halle():
     # sah aus wie ein mit Lava gefuellter Schornstein)
     poly(b, [(x, y, Z_KRANZ - 0.10) for x, y in innen[:4]], 'dunkel', (0, 0, 1))
     wand(b, innen[::-1], Z_KRANZ - 0.10, Z_KRANZ, 'dunkel')
+    effekt('training_hall', 'rauch', (mx, my, Z_KRANZ), staerke=1.0)
     # Feuerloch vorn im Sockel
     lx0, lx1 = 1.35 - 0.27, 1.35 + 0.27
     loch = [(lx0, 0.36)] + bogen(lx0, lx1, 0.74, 0.24, 4) + [(lx1, 0.36)]
@@ -263,6 +264,7 @@ def halle():
             prisma(b, amboss, -0.095, 0.095, 'eisen', ohne=(0,))      # steht auf dem Klotz
             poly(b, [(-0.16, -0.03, 0.312), (0.10, -0.03, 0.312), (0.10, 0.03, 0.312),
                      (-0.16, 0.03, 0.312)], 'glut', (0, 0, 1))
+    effekt('training_hall', 'funken', (1.30, -1.02, 0.76), staerke=1.0)    # Hammerschlaege am Amboss
 
     # Werkbank vorn rechts, darauf ein kleines Zahnrad
     quader(b, (1.29, -1.60, 0.74), (1.06, 0.48, 0.08), 'bretter')

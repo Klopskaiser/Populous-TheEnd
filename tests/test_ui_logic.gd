@@ -676,3 +676,31 @@ func test_spell_area_rings_match_the_effect_radius() -> void:
 	check_near(float(SpellTargeting.area_rings(&"sink")[0][0]), Balance.SINK_RADIUS, "sink")
 	check_near(float(SpellTargeting.area_rings(&"tree_growth")[0][0]), 4.0, "tree growth: 8 m across")
 	check(SpellTargeting.area_rings(&"fireball").is_empty(), "no ring for the fireball")
+
+
+# --- Shaman drawn larger (user spec 2026-12-11 evening) -------------------------
+
+const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
+
+
+## Only the shaman is drawn larger; the renderer reads the factor once on
+## registration (Unit._render_scale -> instance custom data w). The custom data
+## itself is not readable headless (the dummy RenderingServer keeps none) — the
+## drawing is checked by tests/diag_shaman_scale_look.gd.
+func test_shaman_sprite_scale() -> void:
+	var shaman: Unit = SHAMAN_SCENE.instantiate() as Unit
+	var brave: Unit = BRAVE_SCENE.instantiate() as Unit
+	check(shaman.sprite_scale() > 1.0 and is_equal_approx(shaman.sprite_scale(),
+		Balance.SHAMAN_SPRITE_SCALE), "the shaman is drawn larger")
+	check(is_equal_approx(brave.sprite_scale(), 1.0), "a brave keeps the standard size")
+	var r: UnitRenderer = UnitRenderer.new()
+	r._ready()   # builds the atlas and the MultiMesh (no tree needed)
+	r.register_unit(shaman)
+	r.register_unit(brave)
+	check(is_equal_approx(shaman._render_scale, Balance.SHAMAN_SPRITE_SCALE)
+		and is_equal_approx(brave._render_scale, 1.0), "the renderer takes the factor over")
+	r.unregister_unit(shaman)
+	r.unregister_unit(brave)
+	r.free()
+	shaman.free()
+	brave.free()

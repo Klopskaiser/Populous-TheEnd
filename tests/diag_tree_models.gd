@@ -1,6 +1,6 @@
 extends SceneTree
 
-## TREE MODELS — renders the fir, the leaf tree and the bamboo from
+## TREE MODELS — renders the fir, the leaf tree, the bamboo and the palm from
 ## tools/gebaeude/gebaeude_bauen.py (assets/models/trees) to PNG stills (NOT part of
 ## the suite). After rebuilding the models run `--headless --import` once, then:
 ##   godot --path . -s res://tests/diag_tree_models.gd -- <output dir>
@@ -8,10 +8,10 @@ extends SceneTree
 ## land in user://tree_models/.
 ##
 ## Stills (camera like the game: pitch -55 degrees):
-##   1_baeume    one row per type (fir, leaf, bamboo) in every growth stage, left to
+##   1_baeume    one row per type (fir, leaf, bamboo, palm) in every growth stage, left to
 ##               right, plus a small grove of each at full size; 1.44 m posts (a unit
 ##               sprite) for scale
-##   2_tanne, 3_laub, 4_bambus   close-ups of a lone full-grown tree, from the side
+##   2_tanne, 3_laub, 4_bambus, 7_palme   close-ups of a lone full-grown tree, from the side
 ##   5_standard  the game's default zoom (CameraRig boom 45)
 ##   6_standard_ausschnitt  the groves cut out and blown up 3x (nearest)
 
@@ -60,39 +60,42 @@ func _run() -> void:
 	root.add_child(terrain)
 
 	var types: Array = [TreeResource.TreeType.STANDARD, TreeResource.TreeType.LEAF,
-		TreeResource.TreeType.BAMBOO]
+		TreeResource.TreeType.BAMBOO, TreeResource.TreeType.PALM]
 	var full: Array[Vector3] = []
 	for row in range(types.size()):
-		var z: float = 26.0 + 4.0 * float(row)
+		var z: float = 20.0 + 8.0 * float(row)
 		var t: TreeResource.TreeType = types[row]
 		var top: int = int(Balance.TREE_TYPE_PARAMS[t].max_stage)
 		for s in range(top + 1):
-			_tree(t, Vector3(30.0 + 2.6 * float(s), GROUND, z), s)
+			_tree(t, Vector3(30.0 + 3.4 * float(s), GROUND, z), s)
 		# grove: tightly packed like the map generator's groves
-		var step: float = 1.0 if t == TreeResource.TreeType.BAMBOO else 2.0
+		var step: float = 2.0 if t == TreeResource.TreeType.BAMBOO else 3.0
 		for i in range(3):
 			for j in range(2):
 				_tree(t, Vector3(46.0 + step * float(i) + 0.5 * float(j), GROUND,
 					z - 0.8 + step * 0.8 * float(j)), top)
 		_post(Vector3(28.5, GROUND, z))
+		# units standing in and right behind the grove (how much does it hide?)
+		_post(Vector3(46.0 + step * 1.5, GROUND, z - 0.2))
+		_post(Vector3(46.0 + step * 0.5, GROUND, z - 2.0))
 		# a lone full-grown tree for the close-up, far from the rest (nothing in the way)
-		var lone: Vector3 = Vector3(18.0, GROUND, 36.0 + 8.0 * float(row))
+		var lone: Vector3 = Vector3(14.0, GROUND, 30.0 + 10.0 * float(row))
 		_tree(t, lone, top)
 		_post(lone + Vector3(1.6, 0.0, 0.0))
 		full.append(lone)
 
-	_aim(Vector3(40.0, GROUND, 30.0), 26.0)
+	_aim(Vector3(42.0, GROUND, 34.0), 40.0)
 	await _wait(0.5)
 	await _shot("1_baeume")
-	var names: Array[String] = ["2_tanne", "3_laub", "4_bambus"]
-	for i in range(3):
-		var at: Vector3 = full[i] + Vector3(0.0, 1.1, 0.0)
-		_camera.look_at_from_position(at + Vector3(1.2, 1.4, 4.2), at, Vector3.UP)
+	var names: Array[String] = ["2_tanne", "3_laub", "4_bambus", "7_palme"]
+	for i in range(names.size()):
+		var at: Vector3 = full[i] + Vector3(0.0, 2.2, 0.0)
+		_camera.look_at_from_position(at + Vector3(2.4, 2.8, 8.4), at, Vector3.UP)
 		await _wait(0.15)
 		await _shot(names[i])
-	_aim(Vector3(40.0, GROUND, 30.0), 45.0)
+	_aim(Vector3(42.0, GROUND, 32.0), 45.0)
 	await _wait(0.15)
-	await _shot("5_standard", _camera.unproject_position(Vector3(48.0, GROUND, 30.0)))
+	await _shot("5_standard", _camera.unproject_position(Vector3(50.0, GROUND, 32.0)))
 	print("Stills in ", ProjectSettings.globalize_path(_out_dir))
 	quit()
 

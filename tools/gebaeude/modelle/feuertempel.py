@@ -184,6 +184,9 @@ def feuertempel():
         dreh(b, [(0.28, 4.18), (0.58, 4.52)], 'eisen', seg=8, **voll)
         dreh(b, [(0.58, 4.52)], 'dunkel', seg=8, deckel='oben', **voll)
         dreh(b, [(0.32, 4.52), (0.0, 4.95)], 'glut', seg=4)
+    # Arbeitseffekt: das Tempelfeuer lodert auf, Funken steigen aus der grossen Schale
+    effekt('firewarrior_camp', 'flamme', (0, CY, 4.62), staerke=2.0)
+    effekt('firewarrior_camp', 'funken', (0, CY, 4.95), staerke=1.6)
 
     # --- Torhaus vorn: Steingiebel mit dunklem Rundbogentor -------------------------
     YK = CY - AP                    # Wandlinie des Achtecks vorn
@@ -231,6 +234,7 @@ def feuertempel():
         for sy in (-1, 1):
             mauer(b, (sx * ECKE, sy * ECKE), (sx * d, CY + sy * d), 0.36, 0.56)
             feuerpfeiler(b, sx * ECKE, sy * ECKE)
+            effekt('firewarrior_camp', 'flamme', (sx * ECKE, sy * ECKE, 1.50), staerke=1.0)
 
     # --- Vorhof: Pflaster vom Tor bis an die Grenze ---------------------------------
     poly(b, [(-1.0, YG, 0.015), (1.0, YG, 0.015), (1.7, -3.95, 0.015), (-1.7, -3.95, 0.015)],

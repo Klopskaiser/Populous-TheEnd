@@ -133,7 +133,7 @@ static func icon(key: StringName) -> ImageTexture:
 			_draw_temple(img)
 		&"forester":
 			_draw_seedling(img)
-		&"workshop", &"siege":
+		&"workshop", &"siege", &"flak":
 			_draw_catapult(img)
 		&"fireram_workshop", &"fireram":
 			_draw_fire_ram(img)

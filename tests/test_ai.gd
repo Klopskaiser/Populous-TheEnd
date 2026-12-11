@@ -526,23 +526,22 @@ func test_endless_building_scaling() -> void:
 	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.WOOD_DEPOT_SCENE,
 		"nach der Werkstatt kommt ihr Holzregal (10g Teil 4)")
 	_place_rack_for(w, tribe, shop)
-	# The catapult workshop is followed by the fire-ram workshop (cheap
-	# pressure vehicle), then the two defensive watchtowers (phase 7h) and the
-	# expensive airship wharf — the full base includes all of them before the
-	# endless scaling kicks in.
-	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.FIRERAM_WORKSHOP_SCENE,
-		"after the workshop the AI builds a fire-ram workshop")
-	var ram: Building = w.building_manager.place(
-		preload("res://scenes/buildings/fire_ram_workshop.tscn"), tribe,
-		Vector2i(72, 50), 0, true)
-	_place_rack_for(w, tribe, ram)
+	# The workshop (catapults AND fire rams since 2026-12-11 — the fire-ram
+	# workshop is retired) is followed by the two defensive watchtowers (phase 7h),
+	# then the training hall the wharf needs (prerequisite) and the expensive
+	# airship wharf — the full base includes all of them before the endless
+	# scaling kicks in.
 	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.WATCHTOWER_SCENE,
-		"after the fire-ram workshop the AI builds a watchtower")
+		"after the workshop the AI builds a watchtower (no fire-ram workshop any more)")
 	for i in range(Balance.AI_TARGET_WATCHTOWERS):
 		w.building_manager.place(preload("res://scenes/buildings/watchtower.tscn"),
 			tribe, Vector2i(40 + 4 * i, 64), 0, true)
+	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.TRAINING_HALL_SCENE,
+		"after the towers the AI builds the training hall for the wharf")
+	w.building_manager.place(preload("res://scenes/buildings/training_hall.tscn"),
+		tribe, Vector2i(72, 50), 0, true)
 	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.AIRSHIP_WHARF_SCENE,
-		"after the towers the AI builds the airship wharf")
+		"then the airship wharf")
 	var wharf: Building = w.building_manager.place(
 		preload("res://scenes/buildings/airship_wharf.tscn"), tribe, Vector2i(72, 60), 0, true)
 	_place_rack_for(w, tribe, wharf)
@@ -1804,7 +1803,8 @@ func test_build_order_prioritises_housing_under_pressure() -> void:
 func test_build_order_scales_workshops_with_braves() -> void:
 	var full: Dictionary = _counts({
 		"hut": AIState.TARGET_HUTS, "warrior_camp": 1, "firewarrior_camp": 1,
-		"temple": 1, "wood_depot": 1, "workshop": 1, "fireram_workshop": 1,
+		"temple": 1, "wood_depot": 1, "workshop": 1, "training_hall": 1,
+		"training_hall_ready": 1,
 		"airship_wharf": 1, "watchtower": Balance.AI_TARGET_WATCHTOWERS,
 		"braves": 0,
 	})
@@ -1812,7 +1812,7 @@ func test_build_order_scales_workshops_with_braves() -> void:
 		"a small full base has nothing left to build")
 	full["braves"] = 120
 	check(AIState.next_building_kind(full) == &"workshop",
-		"a big tribe wants a second catapult workshop")
+		"a big tribe wants a second workshop")
 
 
 ## User report 2026-12-05 "the AI never builds airships": the wharf was the last rung
@@ -1821,7 +1821,8 @@ func test_build_order_scales_workshops_with_braves() -> void:
 func test_build_order_gets_a_wharf_once_established() -> void:
 	var growing: Dictionary = _counts({
 		"hut": AIState.TARGET_HUTS, "warrior_camp": 1, "firewarrior_camp": 1,
-		"temple": 1, "wood_depot": 1, "workshop": 1, "fireram_workshop": 1,
+		"temple": 1, "wood_depot": 1, "workshop": 1, "training_hall": 1,
+		"training_hall_ready": 1,
 		"population": Balance.AI_FIRST_SHOPS_POP, "housing_capacity": 1000,
 		"brave_stream": 200.0,   # the camps lag far behind: missing_camp_kind fires
 	})
