@@ -615,6 +615,20 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
 - **Fußeinheiten** gehen ebenfalls auf die nächste Besatzung, das Fahrzeug selbst bleibt unangreifbar.
 - **Luftschiffe** greifen weder Feuerramme noch Bolzenwerfer an, weder den Rumpf noch die Deckbesatzung.
 
+### Befohlenes Gebäude hat Vorrang (Bugfix 2026-12-11)
+- Ein **Angriffsbefehl auf ein Gebäude** wird von Katapult, Feuerramme und Bolzenwerfer befolgt, bis das
+  Gebäude fällt oder ein neuer Befehl kommt. Feindliche Einheiten in Reichweite lenken das Fahrzeug nicht
+  mehr ab. Vorher wechselte es bei jeder Zielsuche auf eine Einheit in der Nähe und beschoss die Einheiten
+  rund um das Gebäude statt das Gebäude selbst.
+- Ein **selbst gewähltes** Gebäude (Leerlauf, Angriffsmarsch) gibt wie bisher nach, sobald eine Einheit in
+  Reichweite kommt: Einheiten gehen vor Gebäuden.
+- Code: `CrewedVehicle._building_ordered` (gesetzt in `_set_building_target` ohne `keep_route`, also nur
+  über `order_attack_building`), abgefragt über `_building_yields_to_units()` im `_tick_attack` der drei
+  Fahrzeuge.
+- **Luftschiff:** Die Feuerkrieger an Deck beschießen das befohlene Gebäude schon vorher zuerst, solange es
+  in Reichweite ist, auch wenn Einheiten näher stehen (`Airship._tick_deck_firewarrior`). Getestet in
+  `test_airship.gd` (`test_deck_firewarriors_keep_to_the_ordered_building`).
+
 ### Bolzenwerfer (Nutzervorgabe 2026-12-11)
 Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FLAK_*`). Hieß bis
 2026-12-11 abends „Armbrust-Flak“; die Code-Bezeichner bleiben `flak`.
@@ -625,6 +639,10 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
 - **Zerstörung** (Nutzervorgabe 2026-12-11): explodiert sofort wie die Feuerramme, ohne vorher zu
   brennen, mit demselben Schaden (`CrossbowFlak.explodes_on_destruction()`, siehe „Feuerramme und
   Bolzenwerfer explodieren“ oben).
+- **Sounds** (Nutzervorgabe 2026-12-11): eigene Slots `flak_fire` (Schuss, `CrossbowFlak._fire`) und
+  `flak_hit` (ein Sound je Bolzen beim ersten Treffer, `FlakBolt._emit_hit`). Fehlt die Datei, klingen
+  wie bisher die Kampfsounds `throw` bzw. `punch`. Brand und Zerstörung teilt er mit Katapult und
+  Feuerramme (`siege_burning`, `siege_death_burn`, `siege_death_burst`). Liste: `assets/README.md`, Audio.
 - **Modell und Animationen** (Nutzervorgabe 2026-12-11 nachts): eine dicke Armbrust mit
   Dampfmaschine, deren Riemen das Spannrad für die Sehne antreibt; Holz wie bei Feuerramme und
   Gebäuden. `assets/models/units/crossbow_flak.glb` aus `tools/fahrzeuge/bolzenwerfer_bauen.py`,
@@ -1563,7 +1581,27 @@ Controller, verschiedene Prioritäten. Auswahl im Skirmish-Menü je KI („Zufä
 sind; `AIPersonality.resolve_ids`), headless `-- personalities=aggressive,economic,defensive` (Stammreihenfolge).
 Im Spiel zeigt der Tooltip der Stammesbalken in der Seitenleiste die Persönlichkeit (`Tribe.ai_personality_name`).
 Seit Phase 10n heißt die Persönlichkeit im Menü **„Wesen“**; daneben wählt man je KI die Schamanin (§4 „Drei
-Schamaninnen zur Wahl“). Das Umplanen der KI nach ihrer Schamanin folgt in Schritt 6 von `plans/10n_shaman_kinds.md`.
+Schamaninnen zur Wahl“).
+- **Schamaninnen-Schicht (Phase 10n Schritt 6, 2026-12-12):** erst entsteht das Wesen, dann legt
+  `AIPersonality.apply_shaman(kind)` die Schamanin darüber (einmal je Objekt; `AIController.apply_personality` beim
+  Start, nach `setup` und beim Laden, gespeichert wird weiter nur das Wesen). Die drei Wesen bleiben erkennbar.
+  - **Kasernenrechnung:** `AIState.camp_targets` teilt die Ausbildungszeit durch das Tempo des Stammes
+    (`counts["camp_speeds"]` aus `Tribe.building_speed`), sonst plant die Werwölfin doppelt so viele Kasernen und die
+    Lamia doppelt so viele Tempel wie nötig.
+  - **Werwölfin:** Armee-Mix +0,1 Krieger zulasten der Feuerkrieger (`AI_SHAMAN_SHARE_SHIFT`), eine Försterei mehr
+    (`extra_foresters`, auch über `AI_MAX_FORESTERS`).
+  - **Harpie:** erste Werkstatt, Ausbildungshalle und erste Werft direkt nach dem ersten Tempel statt ab
+    `AI_FIRST_SHOPS_POP` (`early_vehicles`), je Werkstattart eine mehr (`extra_shops`).
+  - **Fuchsmagierin:** Ritualkammer als Sprosse nach dem Tempel, sobald ein Tempel oder Feuertempel fertig steht
+    (`Tribe.building_unlocked`; die Sprosse blockiert die Bauordnung nicht), eine zweite ab `AI_RITUAL_SECOND_POP`
+    (120) Anhängern. Opfertakt `AIController._tick_ritual` nach dem Ausbilden: nur Braves über der
+    Wirtschaftsmannschaft, nie bei ernster Bedrohung, während eine Welle gesammelt wird (TRAIN) nur bei vollem
+    Wohnraum (höchstens `AI_RITUAL_HOUSING_FULL_HEADROOM` freie Plätze), höchstens `AI_RITUAL_BATCH` je Tick und
+    `AI_RITUAL_QUEUE_PER_CHAMBER` je Kammer in der Schlange (reine Regel `AIState.ritual_batch`). Die Belohnung wählt
+    die Kammer selbst (Kills für eine lebende Golemin, sonst Mana). Zauberziele: Golem und Dämonengolem vorn.
+  - **Lamia:** der Tempel direkt nach dem Feuertempel (`early_temple`), Armee-Mix je +0,1 Prediger und Feuerkrieger
+    zulasten der Krieger (keiner unter `AI_SHAMAN_SHARE_MIN` 0,1).
+  - Klassisch (Überleben, alte Spielstände) ändert nichts. Diagnose: `tests/diag_ai_match.gd -- shamans=…`.
 - **Aggressiv** = das bisherige Verhalten; seine Werte SIND die alten Konstanten, ein Controller ohne Wahl spielt so.
 - **Ökonom:** baut früh Verteidiger — eine **Hauswache** (6 + 12 % der Bevölkerung, `guard_size`), die auch im
   BUILD-Zustand ausgebildet wird —, aber **12 Hütten** vor dem Tempel, früherer Wohnungsdruck, 4 Hüttenbaustellen,

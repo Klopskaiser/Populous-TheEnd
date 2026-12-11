@@ -410,7 +410,7 @@ func _tick_attack(delta: float) -> void:
 			return
 		_end_attack()
 	if _building_target_valid():
-		if _due_to_scan(delta):
+		if _building_yields_to_units() and _due_to_scan(delta):
 			var u: Unit = _nearest_enemy_unit(aggro_radius())
 			if u != null:
 				_begin_attack(u)
@@ -540,6 +540,13 @@ func _fire(target_pos: Vector3) -> void:
 	var bolt: FlakBolt = FlakBolt.new()
 	bolt.setup(self, muzzle, target_pos, Balance.FLAK_BOLT_RANGE)
 	path_service.register_projectile(bolt)
+	# Own shot sound (2026-12-11, like the catapult's siege_fire): a flak_fire
+	# asset takes over, otherwise the shared "throw" whoosh plays as before.
+	if is_inside_tree():
+		var audio: Node = get_node_or_null("/root/AudioManager")
+		if audio != null and audio.has_sfx(&"flak_fire"):
+			audio.play_sfx(&"flak_fire", position)
+			return
 	_emit_combat_hit(&"throw")
 
 

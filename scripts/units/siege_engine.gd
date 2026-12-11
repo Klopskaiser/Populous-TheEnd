@@ -245,8 +245,9 @@ func _tick_attack(delta: float) -> void:
 		_end_attack()   # dead/converted unit target: drop it cleanly
 	if _building_target_valid():
 		# A unit stepping into the fire band interrupts the siege (throttled);
-		# the building focus stays as the fallback afterwards.
-		if _due_to_scan(delta):
+		# the building focus stays as the fallback afterwards. Only for an
+		# auto-picked building: an ORDERED one is bombarded until it falls.
+		if _building_yields_to_units() and _due_to_scan(delta):
 			var u: Unit = _nearest_enemy_unit(fire_range())
 			if u != null:
 				_begin_attack(u)

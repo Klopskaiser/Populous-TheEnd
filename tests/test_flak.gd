@@ -369,6 +369,32 @@ func test_aggro_units_before_buildings() -> void:
 	_free_world(w)
 
 
+## An ORDERED building is shot at even with an enemy unit inside aggro — the
+## counterpart to test_aggro_units_before_buildings (user bug 2026-12-11).
+func test_ordered_building_is_not_dropped_for_units_in_range() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1, Vector2i(53, 59), 0, true)
+	var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(55, 0, 63))
+	u.max_health = 1000
+	u.health = 1000
+	flak.order_attack_building(hut)
+	var hp0: int = hut.health
+	var switched: bool = false
+	var ticks: int = 0
+	while hut.health == hp0 and ticks < 600:
+		_tick_world(w)
+		switched = switched or flak.attack_target == u
+		ticks += 1
+	check(not switched, "the flak never swaps the ordered building for the warrior")
+	check(flak.attack_building == hut, "the ordered building stays the focus")
+	check(hut.health < hp0, "the ordered hut takes bolt damage")
+	_free_world(w)
+
+
 ## The first technician gives the fire ram's bonuses (speed, resistances); every
 ## further one -20 % reload and +15 % fire rate.
 func test_technician_bonuses() -> void:

@@ -607,16 +607,18 @@ sobald ein Platz frei wird; Fallback = stumm):
 > Auch Loops dürfen mehrere Varianten haben (`unit_burning_loop_0.ogg`,
 > `_1.ogg`, …) — jede Wiederholung würfelt neu, siehe Varianten-Hinweis oben.
 
-**Fahrzeuge** (Katapult, Feuerramme, Luftschiff) — `audio/sfx/` (Fallback siehe Tabelle):
+**Fahrzeuge** (Katapult, Feuerramme, Bolzenwerfer, Luftschiff) — `audio/sfx/` (Fallback siehe Tabelle):
 
 | Datei | Wird gespielt bei |
 |---|---|
 | `siege_fire.ogg` | Katapult schießt (Fallback = synthetisches Wurfgeräusch) |
 | `fireram_burst.ogg` | Feuerramme feuert einen Flammenstoß (Fallback = synthetisches Wurfgeräusch) |
+| `flak_fire.ogg` | Bolzenwerfer schießt einen Bolzen (Fallback = `throw_*` aus `combat/`, sonst synthetisches Wurfgeräusch) |
+| `flak_hit.ogg` | Bolzen trifft — **ein** Sound pro Bolzen, beim ersten getroffenen Ziel, auch wenn er mehrere durchschlägt (Fallback = `punch_*` aus `combat/`, sonst Synthese) |
 | `siege_impact.ogg` | Katapult-Kugel schlägt ein (Fallback = stumm) |
-| `siege_burning.ogg` | Katapult **oder** Feuerramme fängt durch eine externe Quelle Feuer (Zauber/Lava) — nicht der Angriff der Feuerramme selbst, siehe `fireram_burst.ogg` (Fallback = stumm) |
-| `siege_death_burn.ogg` | Katapult/Feuerramme brennt aus und versinkt (Fallback = stumm) |
-| `siege_death_burst.ogg` | Katapult/Feuerramme wird zerfetzt (Tornado, Terrainriss) (Fallback = stumm) |
+| `siege_burning.ogg` | Katapult, Feuerramme **oder** Bolzenwerfer fängt durch eine externe Quelle Feuer (Zauber/Lava) — nicht der Angriff der Feuerramme selbst, siehe `fireram_burst.ogg` (Fallback = stumm) |
+| `siege_death_burn.ogg` | Katapult/Feuerramme/Bolzenwerfer brennt aus und versinkt (Fallback = stumm) |
+| `siege_death_burst.ogg` | Katapult/Feuerramme/Bolzenwerfer wird zerfetzt (Tornado, Terrainriss) (Fallback = stumm) |
 | `airship_death.ogg` | Luftschiff explodiert (Fallback = stumm) |
 
 **Gebäude & Ereignisse** — `audio/sfx/` (Fallback = stumm):

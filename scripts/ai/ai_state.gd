@@ -202,8 +202,11 @@ static func train_batch(braves: int) -> int:
 		Balance.AI_TRAIN_BATCH_MIN, Balance.AI_TRAIN_BATCH_MAX)
 
 
-static func forester_target(braves: int) -> int:
-	return clampi(1 + braves / Balance.AI_BRAVES_PER_FORESTER, 1, Balance.AI_MAX_FORESTERS)
+## `extra` = foresters on top (AIPersonality.extra_foresters, the werewolf: +1, also
+## above AI_MAX_FORESTERS).
+static func forester_target(braves: int, extra: int = 0) -> int:
+	return clampi(1 + braves / Balance.AI_BRAVES_PER_FORESTER + extra, 1,
+		Balance.AI_MAX_FORESTERS + extra)
 
 
 ## Workers per forester; capped at Forester.WORKER_SLOTS (4).
@@ -212,9 +215,11 @@ static func forester_workers(braves: int) -> int:
 
 
 ## Target count PER workshop kind (catapult shop / fire-ram shop / wharf).
-static func workshop_target(braves: int) -> int:
-	return clampi(1 + braves / Balance.AI_BRAVES_PER_WORKSHOP, 1,
-		Balance.AI_MAX_SHOPS_PER_KIND)
+## `extra` = shops on top (AIPersonality.extra_shops, the harpy: +1, also above
+## AI_MAX_SHOPS_PER_KIND).
+static func workshop_target(braves: int, extra: int = 0) -> int:
+	return clampi(1 + braves / Balance.AI_BRAVES_PER_WORKSHOP + extra, 1,
+		Balance.AI_MAX_SHOPS_PER_KIND + extra)
 
 
 ## Per-tribe vehicle caps by brave count. Pure: reads only Balance and the Tribe
@@ -242,6 +247,9 @@ static func vehicle_caps(braves: int) -> Dictionary:
 ## "watchtower", "wood_depot",
 ## "forward_depot"; plus the situation: "braves", "population",
 ## "housing_capacity" (int) and "wood_thin", "grove_far" (bool).
+## Shaman layer (phase 10n, AIPersonality.apply_shaman): "early_temple",
+## "early_vehicles", "ritual_unlocked" (bool), "ritual_chamber", "ritual_target",
+## "extra_foresters", "extra_shops" (int), "camp_speeds" (kind -> float).
 ## Returns the kind identifier, or &"" for "nothing to build".
 static func next_building_kind(counts: Dictionary) -> StringName:
 	var braves: int = int(counts.get("braves", 0))
@@ -304,6 +312,10 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 		return &"hut"
 	if int(counts.get("firewarrior_camp", 0)) < 1:
 		return &"firewarrior_camp"
+	# Lamia (phase 10n): her temple trains twice as fast — right after the fire
+	# temple instead of behind the rest of the huts.
+	if bool(counts.get("early_temple", false)) and int(counts.get("temple", 0)) < 1:
+		return &"temple"
 	# The defender (2026-11-22): its first tower right after the firewarrior camp,
 	# its first catapult shop right after its huts — both long before the end of
 	# the ladder. (Two towers plus the shop BEFORE the huts starved its economy:
@@ -318,6 +330,21 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 		return &"workshop"
 	if int(counts.get("temple", 0)) < 1:
 		return &"temple"
+	# Harpy (phase 10n): her shops work twice as fast — the first workshop and the
+	# first wharf (hall first) right after the temple, not from AI_FIRST_SHOPS_POP.
+	if bool(counts.get("early_vehicles", false)):
+		if int(counts.get("workshop", 0)) < 1:
+			return &"workshop"
+		if int(counts.get("airship_wharf", 0)) < 1:
+			var early_wharf: StringName = wharf_rung(counts)
+			if early_wharf != &"":
+				return early_wharf
+	# Fox mage (phase 10n): ritual chambers right after the temple. Unlike the wharf
+	# this rung never blocks the ladder: while no temple or fire temple is finished
+	# (Tribe.BUILDING_PREREQUISITES) the AI builds on and comes back later.
+	if int(counts.get("ritual_chamber", 0)) < int(counts.get("ritual_target", 0)) \
+			and bool(counts.get("ritual_unlocked", false)):
+		return &"ritual_chamber"
 	# 10g: extra training camps moved from the very END of the ladder to HERE.
 	# They used to sit behind up to twelve workshops, and workshop_target grows
 	# with the braves while the hut count grows far more slowly — so the AI never
@@ -342,7 +369,8 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	# Scaling foresters (see the first-forester note above): behind housing, so
 	# they grow the wood supply without ever blocking population growth.
 	if bool(counts.get("wood_thin", false)) \
-			and int(counts.get("forester", 0)) < forester_target(braves):
+			and int(counts.get("forester", 0)) < forester_target(braves,
+				int(counts.get("extra_foresters", 0))):
 		return &"forester"
 	# A rack for a shop that has none: 1 wood, 1x1, and it turns the shop's fetch
 	# cycle into a standing feed — a rack inside the shop's ABSORB_RADIUS is counted
@@ -362,7 +390,7 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	# this is the actual fix for "the AI hardly ever fields vehicles". The FIRST
 	# shop of a kind is never gated — only the second and later, so a tribe that
 	# cannot keep its camps saturated still gets vehicles at all.
-	var shops: int = workshop_target(braves)
+	var shops: int = workshop_target(braves, int(counts.get("extra_shops", 0)))
 	if int(counts.get("workshop", 0)) < shops \
 			and _may_add_shop(counts, int(counts.get("workshop", 0))):
 		return &"workshop"
@@ -402,7 +430,7 @@ static func _may_add_shop(counts: Dictionary, have: int) -> bool:
 ## more barracks does not build one of each first.
 static func missing_camp_kind(counts: Dictionary) -> StringName:
 	var targets: Dictionary = camp_targets(float(counts.get("brave_stream", 0.0)),
-		counts.get("army_shares", []) as Array)
+		counts.get("army_shares", []) as Array, counts.get("camp_speeds", {}) as Dictionary)
 	# Lines full for a while (2026-11-23, "camp_backlog" from the controller): one
 	# camp more of that kind rather than ever longer queues.
 	var backlog: Dictionary = counts.get("camp_backlog", {}) as Dictionary
@@ -430,18 +458,24 @@ static func missing_camp_kind(counts: Dictionary) -> StringName:
 ## of constants: a balance change to WARRIOR_CAMP_TRAINING_TIME must not silently
 ## leave the AI planning for the old rate.
 ## `shares` = [warrior, firewarrior, preacher] of the personality; empty = Balance.
-static func camp_targets(brave_stream: float, shares: Array = []) -> Dictionary:
+## `speeds` = kind -> work speed of the tribe (Tribe.building_speed, phase 10n: the
+## werewolf's barracks, the lamia's temples train twice as fast, so half as many
+## camps carry the same stream); a missing kind = 1.
+static func camp_targets(brave_stream: float, shares: Array = [],
+		speeds: Dictionary = {}) -> Dictionary:
 	var ok: bool = shares.size() == 3
 	return {
 		&"warrior_camp": _camp_count(brave_stream,
 			float(shares[0]) if ok else Balance.AI_ARMY_SHARE_WARRIOR,
-			Balance.WARRIOR_CAMP_TRAINING_TIME),
+			Balance.WARRIOR_CAMP_TRAINING_TIME
+				/ float(speeds.get(&"warrior_camp", 1.0))),
 		&"firewarrior_camp": _camp_count(brave_stream,
 			float(shares[1]) if ok else Balance.AI_ARMY_SHARE_FIREWARRIOR,
-			Balance.FIREWARRIOR_CAMP_TRAINING_TIME),
+			Balance.FIREWARRIOR_CAMP_TRAINING_TIME
+				/ float(speeds.get(&"firewarrior_camp", 1.0))),
 		&"temple": _camp_count(brave_stream,
 			float(shares[2]) if ok else Balance.AI_ARMY_SHARE_PREACHER,
-			Balance.TEMPLE_TRAINING_TIME),
+			Balance.TEMPLE_TRAINING_TIME / float(speeds.get(&"temple", 1.0))),
 	}
 
 
@@ -470,6 +504,24 @@ static func training_hut_share(state: State, army: int, army_target: int,
 	var target: float = maxf(float(army_target), 1.0)
 	var lag: float = clampf(1.0 - float(army) / target, 0.0, 1.0)
 	return lerpf(share_build, share_army, lag)
+
+
+## Braves the fox mage's AI sends into its ritual chambers this tick (phase 10n,
+## AIController._tick_ritual). Only the SURPLUS over the economy crew, never under a
+## serious threat, and while an attack wave is being gathered (`gathering`) only when
+## the housing is full: then the huts grow the sacrificed braves back and the
+## sacrifice costs the tribe next to nothing. `room` = free places in the chambers'
+## queues (AI_RITUAL_QUEUE_PER_CHAMBER each, minus those already queued).
+static func ritual_batch(braves: int, min_economy: int, housing_full: bool,
+		gathering: bool, serious: bool, room: int) -> int:
+	if serious or room <= 0:
+		return 0
+	if gathering and not housing_full:
+		return 0
+	var spare: int = braves - min_economy
+	if spare <= 0:
+		return 0
+	return mini(mini(spare, room), Balance.AI_RITUAL_BATCH)
 
 
 ## fewest_camp_kind() was removed in 10g: missing_camp_kind() replaces it and picks

@@ -415,8 +415,15 @@ func _attacker():
 	return shooter if shooter != null and is_instance_valid(shooter) else null
 
 
+## One sound per bolt (the first person or golem it strikes). Own hit sound
+## since 2026-12-11: a flak_hit asset takes over, otherwise the shared "punch"
+## combat sound plays as before.
 func _emit_hit(at: Vector3) -> void:
 	if not is_inside_tree():
+		return
+	var audio: Node = get_node_or_null("/root/AudioManager")
+	if audio != null and audio.has_sfx(&"flak_hit"):
+		audio.play_sfx(&"flak_hit", at)
 		return
 	var events: Node = get_node_or_null("/root/Events")
 	if events != null:

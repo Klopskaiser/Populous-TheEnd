@@ -8,6 +8,7 @@ extends SceneTree
 ##
 ##   godot --headless -s res://tests/diag_ai_match.gd -- map=insel sim=1200 report=300
 ##   ... -- personalities=aggressive,economic,defensive,economic seed=7
+##   ... -- shamans=werewolf,harpy,fox_mage,lamia   (Phase 10n, sonst klassisch)
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
 ## 20 Braves, Baeume um den Anker), Zauber wie im Skirmish: voller Satz, leer.
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	var report: float = 300.0
 	var seed_value: int = 4242
 	var kinds: Array[String] = []
+	var shamans: Array[String] = []
 	var tribe_count: int = 4
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")
@@ -33,6 +35,9 @@ func _initialize() -> void:
 		elif a.begins_with("report="): report = float(a.trim_prefix("report="))
 		elif a.begins_with("seed="): seed_value = int(a.trim_prefix("seed="))
 		elif a.begins_with("tribes="): tribe_count = clampi(int(a.trim_prefix("tribes=")), 2, 4)
+		elif a.begins_with("shamans="):
+			for k in a.trim_prefix("shamans=").split(","):
+				shamans.append(String(k))
 		elif a.begins_with("personalities="):
 			for k in a.trim_prefix("personalities=").split(","):
 				kinds.append(String(k))
@@ -61,15 +66,18 @@ func _initialize() -> void:
 	var ais: Array[AIController] = []
 	for i in range(tribe_count):
 		tribes[i].set_spells(Spell.create_player_set())
+		if i < shamans.size():
+			tribes[i].shaman_kind = StringName(shamans[i])
 		_setup_base(tribes[i], anchors[i], tc, bm, um, tm, nav)
 		var ai: AIController = AIController.new()
 		ai.setup(tribes[i], tc, um, bm, tm, nav, anchors[i])
 		if i < kinds.size() and "personality" in ai:
-			ai.personality = AIPersonality.from_id(StringName(kinds[i]))
+			ai.apply_personality(AIPersonality.from_id(StringName(kinds[i])))
 		ais.append(ai)
 	print("Karte %s, %.0f s, %d KIs, Seed %d" % [map_id, sim, tribe_count, seed_value])
 	for ai in ais:
-		print("  KI %d: %s" % [ai.tribe.id, _personality_name(ai)])
+		print("  KI %d: %s, Schamanin %s" % [ai.tribe.id, _personality_name(ai),
+			ShamanKind.display_name(ai.tribe.shaman_kind)])
 	var frames: int = int(sim / TICK)
 	var report_frames: int = int(report / TICK)
 	var ai_accum: float = 0.0
@@ -156,6 +164,11 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 				warded.append("%s=%d" % [id, int(ai.dbg_ward_skips[id])])
 		if "dbg_ward_storms" in ai and int(ai.dbg_ward_storms) > 0:
 			warded.append("Sturm=%d" % int(ai.dbg_ward_storms))
+		# Shaman (phase 10n): ritual chambers and sacrifices (fox mage), golems alive.
+		print("        Schamanin %s | Kammern %d, Opfer %d (geschickt %d) | Golems %d | Foerster %d" % [
+			ShamanKind.display_name(tribe.shaman_kind), int(kinds.get("ritual_chamber", 0)),
+			tribe.ritual_sacrifices, int(ai.sacrifices_ordered), c.golems.size(),
+			int(kinds.get("forester", 0))])
 		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s | Bann: %s" % [
 			", ".join(casts) if not casts.is_empty() else "-",
 			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0),
