@@ -30,6 +30,7 @@ import bewegung  # noqa: E402
 import wolf  # noqa: E402
 import lamia  # noqa: E402
 import harpie  # noqa: E402
+import fuchs  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 EINHEIT = ARGS[0] if ARGS else 'krieger'
@@ -37,6 +38,7 @@ MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
                    'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia'}
 ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy'
+ORDNER_IM_SPIEL['fuchsmagierin'] = 'shaman_fox_mage'
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
 _log = open(os.path.join(BASIS, 'bau_protokoll_%s_%s.txt' % (EINHEIT, MODUS)), 'w', encoding='utf-8')
 
@@ -100,6 +102,7 @@ FARBEN = {
     'bauch_dunkel': '#DD8799',  # Querlinien der Bauchschilde
 }
 FARBEN.update(harpie.FARBEN)    # Harpie: ihre Farben (hp_...) stehen in harpie.py
+FARBEN.update(fuchs.FARBEN)     # Fuchsmagierin: ihre Farben (fx_...) stehen in fuchs.py
 GLUT = ('glut_rand', 'glut', 'glut_kern')
 GLUT_KONTUR = (0.62, 0.16, 0.05)   # Aussenlinie um Flammen statt der dunklen Kontur
 STAMMESFARBE = 'tuch'           # dieses Material nimmt im Spiel die Stammesfarbe an (Maske weiss)
@@ -108,6 +111,7 @@ PELZ = ('pelz_dunkel', 'pelz', 'pelz_hell')     # Felltoene einer Haut: zwischen
 # Lamia: das Muster der Schuppen und der Bauchschilde ist Zeichnung, keine Kante
 OHNE_GRENZEN = {'werwoelfin': (PELZ,), 'lamia': (('schuppe_dunkel', 'schuppe'), ('bauch_dunkel', 'bauch'))}
 OHNE_GRENZEN['harpie'] = harpie.OHNE_GRENZEN     # Harpie: Federn eines Tons, siehe harpie.py
+OHNE_GRENZEN['fuchsmagierin'] = fuchs.OHNE_GRENZEN   # Fuchsmagierin: ihre Felltoene, siehe fuchs.py
 
 
 def _linear(c):
@@ -1889,6 +1893,9 @@ def figur_bauen(name):
     if name == 'lamia':                 # ebenso, siehe lamia.py
         lamia.E = sys.modules[__name__]
         return lamia.figur_bauen()
+    if name == 'fuchsmagierin':         # Statur der Werwoelfin, eigener Kopf, Rute und Robe: fuchs.py
+        wolf.E = fuchs.E = sys.modules[__name__]
+        return fuchs.figur_bauen()
     koerper = koerper_bauen()
     skelett = skelett_bauen()
     haut_binden(koerper, skelett)
@@ -1955,6 +1962,8 @@ def main():
             lamia.kopf_bilder(EINHEIT, kam)
         elif EINHEIT == 'harpie':
             harpie.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'fuchsmagierin':
+            fuchs.kopf_bilder(EINHEIT, kam)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BASIS, 'werkbank', EINHEIT + '.blend'))
     elif MODUS == 'sheets':
         sheets_rendern(EINHEIT, figur, kam, ARGS[2].split(',') if len(ARGS) > 2 else None)

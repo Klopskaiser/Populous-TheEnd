@@ -14762,3 +14762,12 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   Fuchsmagierin noch klassisch); Ladecheck sauber, Suite 11013 grün. Standbilder
   (`diag_shaman_looks.gd -- <ordner> lamia`) angesehen: Haare in Stammesfarbe, alle Posen da.
   Offen: Abnahme der Animationen von Harpie und Lamia im laufenden Spiel.
+
+## 2026-12-11 nachts: Fuchsmagierin sichtbar (Phase 10n)
+- Fuchsmagierin-Sheets (13, wie die Werwölfin ohne `attack`/`jump`; Modell `tools\einheiten\fuchs.py`,
+  Clips `fuchs_clips.py`) aus `tools\einheiten\sheets\shaman_fox_mage` nach `assets\units\shaman_fox_mage`,
+  vom Nutzer zum Einbau freigegeben. Kein Spielcode geändert (Slot und Ordnername gab es schon).
+- `test_shaman_kinds` 79 Checks: der Atlas-Test prüft jetzt, dass die Fuchsmagierin aus ihren eigenen
+  Sheets zeichnet (vorher: klassisch ohne Sheets). Import und Ladecheck sauber, Suite 11147 grün.
+  Standbilder (`diag_shaman_looks.gd -- <ordner> fox_mage`) angesehen: Robe in Stammesfarbe (blau, rot),
+  alle Posen da. Damit haben alle vier wählbaren Schamaninnen eigene Sprites.

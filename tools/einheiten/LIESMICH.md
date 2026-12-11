@@ -14,6 +14,7 @@ Bewegungen und Sheets kommen aus Code (Blender), es wird keine fremde Grafik gel
 | `bewegung.py` | Haltungen und Clips (von `einheit_bauen.py` geladen), Tabelle `CLIPS` am Ende |
 | `wolf.py`, `wolf_clips.py`, `lamia.py`, `lamia_clips.py` | die Schamaninnen: eigene Figur je Modul (Abschnitte „Werwölfin“ und „Lamia“) |
 | `harpie.py`, `harpie_clips.py` | die Harpie (Abschnitt „Harpie“), Modell und 13 Sheets, im Spiel eingebaut |
+| `fuchs.py`, `fuchs_clips.py` | die Fuchsmagierin (Abschnitt „Fuchsmagierin“): Modell abgenommen, 13 Sheets im Spiel |
 | `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen |
 | `sheets\brave`, `sheets\warrior`, `sheets\technician`, `sheets\firewarrior`, `sheets\preacher` | gerenderte Sheets, Masken und `manifest.json` |
 | `bilder\` | Entwürfe, `bilder\vorschau\` die Vorschauen der Sheets |
@@ -597,6 +598,111 @@ Zelle, nur zum Ansehen) und `werkbank\harpie.blend`.
   einen schmalen Schlitz in der Haarschale (zu sehen in `bilder\grundfigur_entwurf.png`, zweite
   Ansicht; `haar_bauen`, `behalten` mittelt die Winkel über den Sprung π/−π und landet vorn). Bei
   der Harpie ist das behoben, an `einheit_bauen.py` ist es nicht angefasst.
+
+## Fuchsmagierin (`fuchs.py`, `fuchs_clips.py`, Einheit `fuchsmagierin`)
+
+Seit 2026-12-11. **Stand: Modell abgenommen (2026-12-11), 13 Sheets gerendert und vom
+Auftraggeber zum Einbau freigegeben („ja, sprites einbauen“); seit 2026-12-11 nachts im Spiel
+(`assets\units\shaman_fox_mage`, nur Aussehen).** Im Spiel ist sie die dritte wählbare Schamanin
+(`ShamanKind.FOX_MAGE`, `&"fox_mage"`); ihre Sheets gehören nach `assets\units\shaman_fox_mage`
+(`ORDNER_IM_SPIEL`, `Shaman.sprite_kind`).
+
+**Vorgaben des Auftraggebers (2026-12-11):** die **Statur der Werwölfin** übernehmen (die abgenommene
+zweite, kräftigere Fassung), aber eine **andere Felltextur**. Sie trägt eine **Robe, nicht zu lang:
+die Beine bleiben zu sehen**, mit **kurzen Ärmeln**. **Halsband und Armreife der Werwölfin nicht
+übernehmen.** Die **Stammesfarbe liegt auf der Robe**. Erst das Modell abnehmen lassen, dann
+animieren.
+
+**Rückmeldung zum ersten Entwurf (2026-12-11):** den Hals etwas kürzen. Umgesetzt am selben Tag:
+der Hals ist 3,5 cm kürzer (`HALS_KUERZER`, `hals_kuerzen`): der Rumpf wird zwischen 1,44 und
+1,55 m gestaucht, Kopf, Gesicht, Ohren und der Kopfknochen sitzen um denselben Betrag tiefer, die
+Schultern bleiben. Vorher (oben) und nachher (unten): `bilder\fuchsmagierin_hals_vergleich.png`.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- fuchsmagierin entwurf
+```
+
+`entwurf` schreibt (rund 2 min) `bilder\fuchsmagierin_entwurf.png`, `_kopf.png` (Kopf groß aus vier
+Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\fuchsmagierin.blend`.
+
+- **Nicht vorgegeben, meine Wahl (zur Abnahme):** Fuchsrot (`fx_pelz`) mit cremeweißer Kehle,
+  Backen, Schnauzenunterseite und Rutenspitze (`fx_hell`); dunkelbraune Hände bis zur Mitte des
+  Unterarms und dunkle „Strümpfe“ von der Pfote bis über das Sprunggelenk, dunkle Ohrspitzen
+  (`fx_dunkel`); helle Krallen, damit sie auf den dunklen Pfoten zu sehen sind. Kopf mit schmalerer,
+  spitzerer und etwas längerer Schnauze als die Wölfin, größere und breitere Ohren (Spitzen bei rund
+  1,84 m), ein breiter weißer Backenbart (der Kopf ist von vorn ein Dreieck), bernsteinfarbene Augen
+  mit Schlitzpupille. Rute dicker (Radius bis 10,6 statt 8,2 cm) und buschig, weiße Spitze. Die
+  **ganze Robe in der Stammesfarbe**: Kittel mit V-Ausschnitt, kurzen Ärmeln (13,5 cm ab der
+  Schulter) und Rock bis zur Mitte der Oberschenkel (Saum auf 0,665 m; das Knie liegt bei 0,59 m),
+  dunkelviolette Borten (`fx_borte`) an Ausschnitt, Ärmeln, Saum und Schlitz, ein breiter Gürtel
+  in derselben Farbe mit Knoten und zwei Enden vorn links. Kein Stab und kein anderes Zubehör.
+- **Aus `wolf.py` übernommen** (nicht kopiert): Rumpf, Arme und Beine (`rumpf_bauen`), Skelett
+  (`skelett_bauen`), Pranken (`hand_bauen`) und Pfoten (`pfote_bauen`; Material auf `fx_dunkel` und
+  `fx_kralle` getauscht), Kopfgröße (`KOPF_FUSS`, `KOPF_MASS`; der Hals ist 3,5 cm kürzer, siehe
+  oben), `buschel`, `netz`. Dafür hat
+  `wolf.py` Stellschrauben bekommen, deren Vorgaben die Werwölfin unverändert bauen:
+  `rumpf_bauen(mit_rute, ton, mats, brustfell)`, `skelett_bauen(rute)`, `toenen(..., mats)`.
+  Geprüft mit `werwoelfin entwurf` vorher und nachher: alle vier Bilder Bildpunkt für Bildpunkt
+  gleich, Protokoll gleich; in `werkbank\werwoelfin.blend` alle Punkte, Gewichte, Materialien und
+  Knochen gleich (bei `Gesicht` und `Marke` stehen dieselben Flächen in anderer Reihenfolge; das
+  wechselt auch zwischen zwei Läufen mit demselben Code).
+- **Eigen:** Kopf (`KOPF`), Ohren (`OHR`), Gesicht, Rute (`RUTE`), Felltöne (`ton_koerper`,
+  `ton_kopf`), Robe. Alle Farben heißen `fx_…` (`fuchs.FARBEN`, in `einheit_bauen.FARBEN`
+  eingehängt). Zwischen den drei Felltönen zieht der Renderer keine Linie (`fuchs.OHNE_GRENZEN`,
+  eingehängt in `einheit_bauen.OHNE_GRENZEN`); zwischen Fell und Robe bleibt sie.
+- **Rute:** eigenes Netz (Voxel 5 mm), nicht mit dem Rumpf verschmolzen; ihre Wurzel liegt unter
+  der Robe. Gewichte nach der Länge (`rute_gewichte`, wie bei der Lamia): jeder Punkt hängt an den
+  zwei Rutenknochen, zwischen deren Mitten er auf der Mittellinie liegt, an der Wurzel mit `hips`
+  gemischt. Beim Gewichten des Rumpfs (Bone Heat) sind die Rutenknochen ausgeschaltet. Knochen
+  `tail1`–`tail4` über dieselben Abschnitte wie bei der Werwölfin, `rute()` in `fuchs_clips.py`
+  stellt sie wie `wolf_clips.rute()`.
+- **Robe:** Oberteil und Ärmel sind aus der Haut geschnitten (`aus_haut`: die Flächen des
+  Körpers, Ränder gerundet, 4,5 mm nach außen), sie folgen der Haut also genau. Unter der Brust
+  spannt der Stoff gerade zum Gürtel (`spannen`), sonst läge er in der Falte. Der Rock ist eine
+  Glocke (`rock_bauen`): oben aus Strahlen auf den Körper (ohne Arme), unter der breitesten Stelle
+  der Hüfte zieht er nicht mehr ein und wird zum Saum 5 cm weiter. Hinten ein Schlitz (6,4 cm breit)
+  von der Rutenwurzel bis zum Saum und ein Loch um die Wurzel. Die Borten laufen als Wulst entlang
+  der Randschleifen (`randschleifen`, `borte`).
+- **Gewichte des Rocks** (`misch_gewichte`): wo er an Taille und Hüfte anliegt (über 1,00 m), die
+  der Haut darunter, wo er frei hängt (unter 0,90 m), feste: links und rechts der Mitte an
+  `thigh.L`/`thigh.R`, hinten nur zu 60 %, der Rest an `hips`. Mit festen Gewichten auch oben stieß
+  die Hüfte beim Heulen vorn durch den Rock.
+- **Probe in Haltungen der Werwölfin** (`wolf_clips`: Gehen, Tritt, Hieb, Stoß, Zaubern, Heulen,
+  Sitzen; nur angesehen, nichts gespeichert): der Rock geht beim Gehen und Treten mit den
+  Oberschenkeln und stößt nicht durch. Für die eigenen Clips bleibt zu beachten: die Hände der
+  Werwölfin-Haltungen streifen beim Gehen den Rock seitlich (die Arme müssen weiter ab); beim
+  Sitzen mit hochgezogenen Knien verschwindet der vordere Rock unter den Oberschenkeln (daher
+  sitzt sie in `fuchs_clips` im Fersensitz, siehe Clips).
+- **Ruhepose** (`fuchs_clips.stand`): Arme 19° ab, Ellbogen 20° gebeugt; die Rute schwingt wie bei
+  der Werwölfin zu ihrer Linken. In der Spielzelle 81–84 px hoch (von hinten 77), oben mindestens
+  9 px frei, seitlich mindestens 10 px.
+- **Stammesfarbe:** die ganze Robe (Oberteil, Ärmel, Rock) im Material `tuch`, viel mehr Fläche als
+  Halsband und Armreife der Werwölfin. Das Cremeweiß des Fells (`#F3EDE4`) und die hellen Krallen
+  (`#D9D0C2`) liegen weit genug vom Tuch (`#E9D7A8`).
+- **Clips** (`fuchs_clips.py`, nach denen der Werwölfin; `-- fuchsmagierin sheets`, rund 4 min,
+  einzelne mit `sheets walk,cast`):
+
+  | Clip | Bilder | Abweichung von der Werwölfin |
+  |---|---|---|
+  | `stand` | 1 | Arme 19° ab statt 17° |
+  | `idle` | 8 × 6 fps | statt Heulen: hebt die rechte Hand offen vor die Brust und betrachtet sie mit schräg gelegtem Kopf, die Rute schwingt |
+  | `walk` | 8 × 10 fps | Gehen statt Rennen: aufrecht (5° statt 14° vor), Schritt ±22° statt ±30°, Arme 24° ab, damit die Hände nicht am Rock streifen |
+  | `cast` | 8 × 8 fps, Schleife | statt Klauenstoß: Hände vor der Brust sammeln, geöffnet bis vor das Gesicht heben, die Rechte mit offener Hand vorstoßen, die Linke zur Hüfte |
+  | `punch`, `kick`, `shove` | 8 × 10 fps | wie bei der Werwölfin, Arme etwas weiter ab |
+  | `sit` | 1 | Fersensitz (kniet, sitzt auf den Unterschenkeln, Hände auf den Oberschenkeln) statt Wolfssitz mit hohen Knien: dabei stießen die Oberschenkel von unten durch den Rock |
+  | `roll`, `drown`, `airborne`, `dead_back`, `dead_front` | wie dort | unverändert übernommen |
+
+  Protokoll: nichts angeschnitten; eingepasst nur wenig (cast bis 4 cm, kick 2 cm), roll wie bei
+  der Werwölfin bis 15 cm. `sheets_pruefen.py` meldet nur zwei Hinweise, dieselben wie bei der
+  Werwölfin: `cast` beginnt nicht in der Ruhepose (Schleife), `walk` von hinten 4 % höher als
+  `stand`. Vorschau: `bilder\vorschau\shaman_fox_mage*.png`, `.gif`.
+- **Einbau:** die Sheets aus `sheets\shaman_fox_mage` nach `assets\units\shaman_fox_mage` kopiert,
+  `--headless --import`; sonst kein Spielcode (der Ordner war schon vorgesehen). In
+  `tests\test_shaman_kinds.gd` prüft der Atlas-Test seither, dass sie aus ihren eigenen Sheets zeichnet
+  (vorher: dass sie ohne Sheets die klassische zeigt). Bild aus dem Spiel-Renderer:
+  `tests\diag_shaman_looks.gd -- <ordner> fox_mage` (ohne `--headless`).
+- **Offen:** Ohren und Kiefer haben keine Knochen. Von hinten zeigt
+  der Rock beim Gehen am Schlitz kurz einen kleinen Spalt.
 
 ## Stolpersteine
 
