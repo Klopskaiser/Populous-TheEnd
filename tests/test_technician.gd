@@ -272,15 +272,15 @@ func test_catapult_fire_rate_bonus_is_additive() -> void:
 	for i in range(20):
 		_tick_world(w)
 	check(cat.technician_crew_count() == 1, "one technician serves")
-	check_near(cat.fire_cooldown_now(3), SiegeEngine.fire_cooldown_for_crew(3) / 1.20,
-		"the first technician gives +20 % fire rate (2026-11-21, before 33 %)")
+	check_near(cat.fire_cooldown_now(3), SiegeEngine.fire_cooldown_for_crew(3),
+		"the first technician gives no fire rate (2026-12-12, before +20 %)")
 	_board(w, cat, TECHNICIAN_SCENE)
 	_board(w, cat, TECHNICIAN_SCENE)
 	for i in range(20):
 		_tick_world(w)
 	check(cat.technician_crew_count() == 3, "three technicians serve")
-	check_near(cat.fire_cooldown_now(5), SiegeEngine.fire_cooldown_for_crew(5) / 1.50,
-		"every further one adds 15 %, additively (20 + 15 + 15; 2026-11-21)")
+	check_near(cat.fire_cooldown_now(5), SiegeEngine.fire_cooldown_for_crew(5) / 1.30,
+		"every further one adds 15 %, additively (0 + 15 + 15; 2026-12-12)")
 	_free_world(w)
 
 
@@ -424,20 +424,27 @@ func test_a_burning_brave_on_the_ram_still_drops_out() -> void:
 	_free_world(w)
 
 
-## Gegenprobe 2: derselbe Techniker auf einem KATAPULT faellt aus — dort gibt es
-## die Aura nicht, die Ausnahme haengt am Buff und nicht an der Einheitenart.
-func test_a_burning_technician_on_a_catapult_drops_out() -> void:
+## Seit 2026-12-12 (Nutzervorgabe) haertet auch das KATAPULT seine Techniker:
+## dieselben drei Resistenzen wie Feuerramme und Bolzenwerfer, nur fuer sie, und
+## ein brennender Techniker bleibt damit am Posten. Die Gegenprobe (ein Brave
+## faellt aus) steht oben bei der Ramme.
+func test_catapult_technicians_get_the_three_resistances() -> void:
 	var w: Dictionary = _make_world()
 	var cat: SiegeEngine = _spawn(w, SIEGE_SCENE, Vector2i(30, 30)) as SiegeEngine
 	var tech: Unit = _board(w, cat, TECHNICIAN_SCENE)
+	var brave: Unit = _board(w, cat, BRAVE_SCENE)
 	for i in range(10):
 		_tick_world(w)
-	check(not tech.has_buff(Unit.BUFF_FIRE_RESIST), "the catapult grants no aura")
-	tech.apply_buff(Unit.BUFF_PANIC_RESIST, 60.0)
+	check(tech.has_buff(Unit.BUFF_FIRE_RESIST), "fire resistance")
+	check(tech.has_buff(Unit.BUFF_PANIC_RESIST), "panic resistance")
+	check(tech.has_buff(Unit.BUFF_CONVERT_RESIST), "conversion resistance")
+	check(not brave.has_any_buff(), "the brave beside him gets nothing")
 	tech.scorch(tech.position + Vector3(1.0, 0, 0))
-	check(tech.state == Unit.State.CREW, "he stays put (panic-proof for the test)")
-	check(cat.active_crew_count() == 0,
-		"a burning technician without the ram's aura is out of service")
+	check(tech.is_burning(), "he is on fire")
+	check(tech.state == Unit.State.CREW, "fire resistance keeps him at his post")
+	check(cat.active_crew_count() == 2, "a burning technician still serves the catapult")
+	tech.leave_crew()
+	check(not tech.has_any_buff(), "leaving the crew ends the aura at once")
 	_free_world(w)
 
 

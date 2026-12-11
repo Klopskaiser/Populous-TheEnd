@@ -44,7 +44,8 @@ static func description(id: StringName) -> String:
 	match id:
 		WEREWOLF:
 			return "Selbst: +60 Leben, heilt immer 3 Leben/s (auch im Kampf), 10 % schneller, " \
-				+ "doppelte Nahkampfstärke.\nStamm: Krieger werden doppelt so schnell ausgebildet."
+				+ "doppelte Nahkampfstärke.\nStamm: Krieger werden doppelt so schnell ausgebildet, " \
+				+ "die Försterei arbeitet doppelt so schnell."
 		HARPY:
 			return "Stamm: Werkstatt und Werft arbeiten doppelt so schnell, Techniker in 3,5 s, " \
 				+ "ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt."

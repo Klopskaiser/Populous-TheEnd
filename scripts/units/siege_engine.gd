@@ -431,8 +431,8 @@ static func fire_cooldown_for_crew(count: int) -> float:
 
 
 ## Reload of THIS catapult: the static crew formula divided by the technician
-## surcharge (+20 % from the first, +15 % per further one, additive — a full
-## crew of six shoots 95 % faster). Only the RELOAD changes: the stone's flight
+## surcharge (nothing from the first since 2026-12-12, +15 % per further one,
+## additive — a full crew of six shoots 75 % faster). Only the RELOAD changes: the stone's flight
 ## speed (SiegeShot.SPEED) is fixed. The bonus sits here and not in the static
 ## formula because the tests and the planning code call that one without an
 ## instance.
@@ -674,6 +674,17 @@ static func arm_snap(time: float) -> float:
 	if time < ARM_WIND_TIME:
 		return 1.0 - smoothstep(0.0, 1.0, time / ARM_WIND_TIME)
 	return 0.0
+
+
+## Working the catapult hardens a technician like the fire ram does (user spec
+## 2026-12-12): while he serves here he is fire-, panic- and conversion-resistant.
+## Only the technicians themselves, as on the ram and the crossbow flak — the
+## first one pays in these instead of fire rate.
+func crew_aura_for(member) -> Vector2i:
+	if member == null or member.unit_kind() != &"technician":
+		return Vector2i.ZERO
+	return Vector2i(Unit.BUFF_FIRE_RESIST | Unit.BUFF_PANIC_RESIST
+		| Unit.BUFF_CONVERT_RESIST, 0)
 
 
 ## How far she fires right now: FIRE_RANGE, 1 m more with a technician aboard (user spec

@@ -738,6 +738,12 @@ var last_attacker: Unit = null
 ## unit dies (burn, fall, drowning after the blow). -1 = nobody yet. Read by
 ## TribeStats.record_death.
 var last_harm_tribe: int = -1
+
+## Measuring hook for tests/balance_lab.gd (2026-12-12, friendly-fire count):
+## when valid it is called as probe(victim, amount, source) at every
+## take_damage (source may be null: burn, fall, lava) and with amount 0 at every
+## ignite/scorch (marks who set the fire). Never set in the game.
+static var damage_probe: Callable = Callable()
 var last_harm_by_golem: bool = false
 var _attack_cooldown: float = 0.0
 var _target_search_timer: float = 0.0
@@ -1704,6 +1710,8 @@ func take_damage(amount: int, attacker = null) -> void:
 		return
 	_wake_idle_hold()   # settle the held regen clock before resetting it
 	var health_before: int = health
+	if damage_probe.is_valid():
+		damage_probe.call(self, amount, attacker)
 	health -= amount
 	_no_combat_timer = 0.0
 	if attacker != null and is_instance_valid(attacker):
@@ -2717,6 +2725,8 @@ func ignite(source_pos: Vector3, _source = null) -> void:
 	if state == State.DEAD:
 		return
 	note_harm(_source)
+	if damage_probe.is_valid():
+		damage_probe.call(self, 0, _source)
 	_clear_soa_hold()   # burn damage/panic re-assert need the object tick (C2)
 	var fresh: bool = not is_burning()
 	_burn_time = BURN_DURATION
@@ -2737,6 +2747,8 @@ func scorch(source_pos: Vector3, _source = null) -> void:
 	if state == State.DEAD:
 		return
 	note_harm(_source)
+	if damage_probe.is_valid():
+		damage_probe.call(self, 0, _source)
 	_clear_soa_hold()   # burn damage/panic re-assert need the object tick (C2)
 	if not is_burning():
 		_play_sfx(&"unit_burning", 200)

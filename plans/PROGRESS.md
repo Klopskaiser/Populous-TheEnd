@@ -14802,3 +14802,48 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   Sheets zeichnet (vorher: klassisch ohne Sheets). Import und Ladecheck sauber, Suite 11147 grün.
   Standbilder (`diag_shaman_looks.gd -- <ordner> fox_mage`) angesehen: Robe in Stammesfarbe (blau, rot),
   alle Posen da. Damit haben alle vier wählbaren Schamaninnen eigene Sprites.
+
+## 2026-12-12: KI je Schamanin (Phase 10n Schritt 6)
+- `AIPersonality.apply_shaman(kind)` legt die Schamanin über das Wesen (einmal je Objekt), gesetzt von
+  `AIController.apply_personality` (Start in `main.gd`, `setup`, `load_state`). Neue Felder `extra_foresters`,
+  `extra_shops`, `early_vehicles`, `early_temple`, `ritual_chambers`; Armee-Mix über `_shift_share`
+  (`AI_SHAMAN_SHARE_SHIFT` 0,1, Minimum `AI_SHAMAN_SHARE_MIN` 0,1).
+- `AIState.camp_targets` teilt die Ausbildungszeit durch das Stammestempo (`camp_speeds`); `forester_target`
+  und `workshop_target` mit Zuschlag; Bauleiter-Sprossen Lamia-Tempel, Harpie-Werkstatt/Halle/Werft,
+  Ritualkammer (nicht blockierend). Opfertakt `AIController._tick_ritual` mit `AIState.ritual_batch`.
+- Gefunden mit `diag_ai_match` (neu `shamans=`): `BUILD_FOOTPRINTS` fehlte die Ritualkammer, `_tick_build`
+  brach bei der Fuchsmagierin ab. Test prüft jetzt, dass Szenen- und Grundflächen-Tabelle dieselben Arten haben.
+- `tests/test_ai_shamans.gd` (neu). Ladecheck sauber, Suite 11285 grün; Rundlauf mit
+  `shamans=fox_mage,harpy,werewolf,lamia` und klassisch je IDENTISCH.
+- Messung (Insel, 2 Ökonomen, Seed 4242, 600 s): Platz 0 verliert auch klassisch. Fuchsmagierin auf Platz 1:
+  2 Kammern, 24 Opfer, 594 Anhänger (klassisch 797), noch keine Golemin; Harpie auf Platz 0: 86 statt 15
+  Anhänger bei 300 s. Zwölfer-Matrix Wesen × Schamanin steht aus.
+
+## 2026-12-12: Handbuch mit Bildern und Schamaninnen
+- Nutzervorgabe: neben Gebäuden, Einheiten und manchen Zaubern ein Bild in 3/4-Ansicht. Umsetzung mit
+  vorab gerenderten PNGs (`assets/handbook/`, 34 Stück) aus `tests/render_handbook_images.gd`: 3D-Motive in
+  einem quadratischen SubViewport (teilt die 3D-Welt der Wurzel) mit orthografischer Kamera, auf die
+  sichtbaren Meshes eingepasst (Gier 35°, Neigung 32°); Sprites aus dem idle-Sheet, Ansicht vorn rechts,
+  wie im Renderer getönt (rgb · mix(1, Stammesfarbe, Maske)).
+- Falle: zuerst aus dem Fensterbild gerendert. Das Fenster ist wegen des Projekt-Stretch nicht quadratisch,
+  das Verkleinern auf 256 × 256 stauchte jedes Motiv seitlich. Lösung: eigener SubViewport 768 × 768.
+- `Handbook._entry(..., image)`: zweispaltige BBCode-Tabelle, ohne Bild wie bisher. Neu
+  `shamans_section`, `shaman_text`, `shaman_speed_note`, Bolzenwerfer, Fenster 1080 × 780.
+  `ShamanKind.description` der Werwölfin nennt die Försterei.
+- `test_handbook.gd` um Bilder und Schamaninnen ergänzt; `diag_handbook_look.gd` nimmt auch den Reiter
+  Einheiten auf. Ladecheck sauber, Suite grün. Angesehen: Gebäude-, Einheiten- und Zauberreiter.
+
+## 2026-12-12: Fahrzeugstärke mit voller Technikerbesatzung (Balance-Labor)
+- Nutzerfrage: wie stark sind die Fahrzeuge, je 3 voll mit Technikern besetzt, gegen 100 Mann im KI-Mix
+  40/30/30 (Krieger/Feuerkrieger/Prediger) ohne Fahrzeuge. Luftschiff auf Wunsch ausgelassen.
+  `tests/balance_lab.gd`: neue Arten `bolzenwerfer_tech` und Paarungen `fz_*` (Startabstand 40).
+- Laborfehler gefunden: der Marschbefehl kam im ersten Tick, die Besatzung war noch nicht an Bord, und ein
+  Fahrzeug ohne Besatzung lehnt ihn ab. Alle Fahrzeuge des Labors blieben deshalb am Start stehen (erklärt
+  auch die alten "KEIN KONTAKT"-Zeilen Fahrzeug gegen Fahrzeug). Jetzt bekommen sie ihn nach 3 s erneut
+  (`VEHICLE_REORDER_TICKS`). Ältere Laborzahlen mit Fahrzeugen sind damit nicht mehr vergleichbar.
+- Messung (8 Wiederholungen, 150 s, flach), "übrig" in BÄ der Seite A:
+  Eichmaß Mix gegen Mix 6:1:1, A 19,4 übrig (Seite A ist trotz Reihenfolgewechsel im Vorteil).
+  Mix + 3 Katapulte 4:0:4, 13,5 übrig; Mix + 3 Feuerrammen 6:0:2, 41,9; Mix + 3 Bolzenwerfer 5:0:3, 9,3.
+  Nur 3 Katapulte: 8 Unentschieden, B nach 150 s auf 4,6 von 100, A verliert 4 von 18.
+  Nur 3 Feuerrammen: 0:8 nach 15 s, 60 % des feindlichen HP-Pools ausgeteilt, ~5 Kills.
+  Nur 3 Bolzenwerfer: 5:0:3, B auf 0,5, A verliert 4 von 12.

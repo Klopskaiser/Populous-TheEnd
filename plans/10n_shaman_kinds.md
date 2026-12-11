@@ -42,6 +42,8 @@ Abend: Heilung +3 HP/s außerhalb des Kampfes für ihren Stamm und Bekehrschutz 
 
 ## Stand
 
+- **2026-12-12:** Schritt 6 (KI) umgesetzt, siehe Umsetzungsnotiz bei Schritt 6; danach das Handbuch
+  (Schritt 7). Offen: Spielgefühl und KI-Verhalten im laufenden Spiel.
 - **2026-12-11:** Schritt 1 und 2 umgesetzt (Datenebene, Menü, Spielstand, Anzeige in Seitenleiste und
   Endbildschirm). F1, F2 und F8 wie vorgeschlagen; die übrigen Festlegungen gelten als Vorschlag, bis
   die Boni gebaut werden. Abweichungen vom Plan: die Balance-Konstanten und die Regel-Abfragen am
@@ -179,7 +181,24 @@ Abend: Heilung +3 HP/s außerhalb des Kampfes für ihren Stamm und Bekehrschutz 
   `tribe.convert_time_mult()` des Ziels (1,5). Alle Bekehrwege (Prediger zu Fuß, auf dem
   Wachturm, auf dem Luftschiff) laufen dort durch; der Zufall wird nicht neu gewürfelt.
 
-### Schritt 6 — KI
+### Schritt 6 — KI ✅ (2026-12-12)
+
+**Umgesetzt** wie unten geplant, mit diesen Abweichungen und Details (Spec §7 „Schamaninnen-Schicht“):
+`AIController.apply_personality` legt die Schicht beim Start, nach `setup` und beim Laden; gespeichert
+wird weiter nur das Wesen. Durchsatz über `counts["camp_speeds"]`. Werwölfin `extra_foresters` 1 statt
+eines kleineren `AI_BRAVES_PER_FORESTER`. Harpie `early_vehicles` (eigener Schalter, `early_workshops`
+des Verteidigers bleibt) und `extra_shops` 1; keine eigene Holzstation am Platz, die Braves holen den
+Stapel über die vorhandene Stapelsuche (im Spiel nicht eigens gemessen). Fuchsmagierin: Kammer-Sprosse
+nach dem Tempel, blockiert nicht, solange sie gesperrt ist; Opfertakt nach dem Ausbilden mit der reinen
+Regel `AIState.ritual_batch` — während einer Sammelphase (TRAIN) nur bei vollem Wohnraum statt nie.
+`ritual_feeds_golems` muss die KI nicht schalten: der Stammesschalter steht ab Werk auf Golemin, ohne
+lebende Golemin zahlt die Kammer von selbst Mana. Lamia `early_temple`, je +0,1 Prediger und
+Feuerkrieger zulasten der Krieger.
+Tests `tests/test_ai_shamans.gd`. Messung `diag_ai_match.gd -- shamans=…` (Insel, Ökonomen, Seed
+4242): Platz 0 verliert dort auch klassisch (Startposition); Fuchsmagierin auf Platz 1 gewinnt, zwei
+Kammern, 24 Opfer bis 600 s, 594 Anhänger (klassisch 797); Harpie auf Platz 0 hält länger (86 statt
+15 Anhänger bei 300 s), Werkstatt und Halle früh. Die Zwölfer-Matrix steht noch aus.
+
 
 **Grundsatz:** Erst entsteht das Wesen (`AIPersonality.from_id`), dann legt
 `AIPersonality.apply_shaman(kind)` die Schamaninnen-Schicht darüber. Die Schicht ändert nur
@@ -217,7 +236,7 @@ Werte, die es schon gibt, oder setzt neue Schalter. Die drei Wesen bleiben unter
   (Argument wie im Direktstart) und die zwölf Kombinationen Wesen × Schamanin auf derselben
   Karte laufen lassen: Bevölkerung, Mana, Fahrzeuge, Golem-Kills, Opfer nach 300/600/900 s.
 
-### Schritt 7 — Darstellung (Aussehen ✅ 2026-12-11 abends, Werwölfin, Harpie, Lamia; Fuchsmagierin und Handbuch offen)
+### Schritt 7 — Darstellung (Aussehen ✅ 2026-12-11 abends; Handbuch ✅ 2026-12-12 mit Bildern, Abschnitt „Schamaninnen im Skirmish“ und Gebäudehinweisen)
 
 - `Unit.sprite_kind()` (Standard `unit_kind()`), Schamanin liefert `&"shaman_werewolf"` usw.
   **`unit_kind()` bleibt `&"shaman"`**, weil die Spiellogik darauf prüft. Der Renderer fällt

@@ -434,6 +434,21 @@ Modells, `"huelle_zerfaellt": false`; die Steine müssen im GLB eigene Knoten se
   Alpha-Scissor (Schwellwert 0,5) und in einer neutralen Bauteilfarbe getönt gerendert.
   Fehlt die Datei, werden einfache getönte Box-Fragmente verwendet.
 
+## Handbuch-Bilder (`handbook/`)
+
+`handbook/<id>.png` (256 × 256, transparent) — die Bilder neben den Handbuch-Einträgen
+(Gebäude, Einheiten, einige Zauber, 2026-12-12). Werden nicht von Hand gemalt, sondern aus den
+Modellen und Sprites gerendert:
+
+```powershell
+& $GODOT --path D:\game\Populous-TheEnd -s res://tests/render_handbook_images.gd
+& $GODOT --path D:\game\Populous-TheEnd --headless --import
+```
+
+Ohne `--headless`, weil ein echter Renderer nötig ist. Nach jeder Änderung an einem Gebäude-,
+Fahrzeug- oder Golemmodell oder an einem Einheiten-Sprite neu laufen lassen. Fehlt eine Datei,
+zeigt das Handbuch den Eintrag ohne Bild.
+
 ## Status-Effekt-Icons (`textures/effects/`)
 
 Über Einheiten mit anhaltendem Zustand schwebt ein animiertes Icon: **Panik**
@@ -615,6 +630,8 @@ sobald ein Platz frei wird; Fallback = stumm):
 | `fireram_burst.ogg` | Feuerramme feuert einen Flammenstoß (Fallback = synthetisches Wurfgeräusch) |
 | `flak_fire.ogg` | Bolzenwerfer schießt einen Bolzen (Fallback = `throw_*` aus `combat/`, sonst synthetisches Wurfgeräusch) |
 | `flak_hit.ogg` | Bolzen trifft — **ein** Sound pro Bolzen, beim ersten getroffenen Ziel, auch wenn er mehrere durchschlägt (Fallback = `punch_*` aus `combat/`, sonst Synthese) |
+| `flak_reload.ogg` | Bolzenwerfer lädt nach: startet, wenn der letzte Bolzen des Magazins raus ist. Das Nachladen dauert je nach Besatzung und Technikern 1,6 bis 8 s (volle Besatzung 4 s), der Sound sollte also vor allem den Anfang tragen (Magazin klappt hoch). Das stille Auffüllen in einer Feuerpause hat keinen Sound (Fallback = stumm) |
+| `flak_reload_done.ogg` | Bolzenwerfer hat fertig nachgeladen, das Magazin ist wieder voll und er kann schießen (z. B. Magazin klappt zu). Nicht beim stillen Auffüllen in einer Feuerpause (Fallback = stumm) |
 | `siege_impact.ogg` | Katapult-Kugel schlägt ein (Fallback = stumm) |
 | `siege_burning.ogg` | Katapult, Feuerramme **oder** Bolzenwerfer fängt durch eine externe Quelle Feuer (Zauber/Lava) — nicht der Angriff der Feuerramme selbst, siehe `fireram_burst.ogg` (Fallback = stumm) |
 | `siege_death_burn.ogg` | Katapult/Feuerramme/Bolzenwerfer brennt aus und versinkt (Fallback = stumm) |
