@@ -610,6 +610,8 @@ func test_fireball_damage_and_throw() -> void:
 	check(spell.execute(w.tribe0, target, w.ctx), "fireball launches")
 	check(w.unit_manager.projectiles.size() == 1, "bolt registered as projectile")
 	var bolt: FireballBolt = w.unit_manager.projectiles[0]
+	check(is_equal_approx(bolt.speed, Balance.FIREBALL_BOLT_SPEED * 1.4),
+		"the shaman's fireball flies 40 % faster than the firestorm bolts (2026-12-12)")
 	var ticks: int = _run(w, [], func() -> bool: return bolt.done)
 	check(ticks < MAX_TICKS, "bolt reaches the target point")
 	# Since 10k the fireball is a DISRUPTION weapon, not a killer: 20/10 damage

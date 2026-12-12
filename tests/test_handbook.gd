@@ -136,3 +136,17 @@ func test_terrain_and_trees_page() -> void:
 	check(Handbook.page_text(Handbook.TAB_TITLES.find("Zauber")) == Handbook.spells_page(), "the other tabs moved along")
 	check(Handbook.page_text(Handbook.TAB_TITLES.size() - 1) == Handbook.controls_page(), "controls stay last")
 	check(t.contains("nur 0,75-mal"), "growth factors keep their two decimals")
+
+
+## User request 2026-12-12: the vehicles show their lives (fire ram 3, airship 2
+## and the lightning that destroys it at once), from Balance.
+func test_vehicles_show_their_lives() -> void:
+	var units: String = Handbook.units_page()
+	check(units.contains("1 Leben, Reichweite %s–" % Handbook._num(Balance.SIEGE_MIN_RANGE)),
+		"catapult: one life")
+	check(units.contains("%d Leben, Reichweite" % Balance.FIRERAM_FIRE_LIVES), "fire ram: three lives")
+	check(units.contains("%d Leben[/color]" % Balance.AIRSHIP_HULL_HITS), "airship: two lives")
+	check(units.contains("Ein Blitz zerstört es sofort"), "airship: lightning destroys it")
+	check(units.contains("1 Leben, Reichweite %s–" % Handbook._num(Balance.FLAK_MIN_RANGE)),
+		"crossbow flak: one life")
+	check(Handbook.vehicle_lives_intro().contains("Feuer"), "what costs a vehicle a life")

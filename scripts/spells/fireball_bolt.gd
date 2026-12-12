@@ -67,6 +67,9 @@ var building_manager: BuildingManager = null
 ## further away (or dead) it falls back to that fixed point. Untyped — the target
 ## may be freed mid-flight.
 var chase_target = null
+## Flight speed (m/s): SPEED for the firestorm, FIREBALL_SPELL_SPEED for the
+## shaman's fireball (FireballSpell sets it, user spec 2026-12-12).
+var speed: float = SPEED
 var _anchor: Vector3 = Vector3.ZERO
 
 
@@ -90,7 +93,7 @@ func tick(delta: float) -> void:
 	if done:
 		return
 	_update_chase()
-	_travelled += SPEED * delta
+	_travelled += speed * delta
 	var t: float = clampf(_travelled / _total, 0.0, 1.0)
 	position = _start.lerp(target_pos, t)
 	position.y += sin(t * PI) * ARC_HEIGHT   # simple ballistic arc

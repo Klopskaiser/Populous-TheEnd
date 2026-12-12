@@ -24,6 +24,7 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 	var bolt: FireballBolt = FireballBolt.new()
 	bolt.setup(tribe.id, from, target, caster, ctx.unit_manager, ctx.terrain_data,
 		height * Balance.SHAMAN_CAST_HEIGHT_FRAC)
+	bolt.speed = Balance.FIREBALL_SPELL_SPEED
 	bolt.chase_target = acquire_target(ctx.unit_manager, target, tribe.id)
 	ctx.unit_manager.register_projectile(bolt)
 	return true
