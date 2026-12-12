@@ -14,17 +14,24 @@ class_name Handbook extends Control
 ## Stammesfarbe. Die PNGs liegen in IMAGE_DIR und werden mit
 ## tests/render_handbook_images.gd erzeugt (nach Modell- oder Sprite-Aenderungen neu).
 ## Fehlt ein Bild, steht der Eintrag wie frueher ohne.
+##
+## Nutzervorgabe 2026-12-12: Bilder der Effekte von Vulkan, Blitz, Feuerregen und dem
+## gruenen Kreis des Baumwachstums (auf einer echten Karte gerendert), und ein eigener
+## Reiter "Gelaende" mit den Bodenarten, den vier Baumarten und der Bodendeko (Inhalt
+## nach docs/game_spec.md §3 "Bodendeko" und §5 "Palme und groessere Baeume").
 
 signal closed
 
-const TAB_TITLES: Array[String] = ["Spiel", "Gebäude", "Einheiten", "Zauber", "Steuerung"]
+const TAB_TITLES: Array[String] = ["Spiel", "Gelände", "Gebäude", "Einheiten", "Zauber", "Steuerung"]
 const IMAGE_DIR: String = "res://assets/handbook/"
 ## Shown size of an entry's picture (the files are 256 px).
 const IMAGE_SIZE: int = 140
 ## Picture per spell id where one exists (the golem spells show their golemin).
 const SPELL_IMAGES: Dictionary = {
 	&"fireball": &"spell_fireball", &"swarm": &"spell_swarm", &"tornado": &"spell_tornado",
-	&"supertornado": &"spell_supertornado", &"golem": &"golem",
+	&"supertornado": &"spell_supertornado", &"volcano": &"spell_volcano",
+	&"lightning": &"spell_lightning", &"firestorm": &"spell_firestorm",
+	&"tree_growth": &"spell_tree_growth", &"golem": &"golem",
 	&"demon_golem": &"demon_golem", &"genesis_golem": &"genesis_golem",
 }
 
@@ -124,12 +131,14 @@ static func page_text(index: int) -> String:
 		0:
 			return game_page()
 		1:
-			return buildings_page()
+			return terrain_page()
 		2:
-			return units_page()
+			return buildings_page()
 		3:
-			return spells_page()
+			return units_page()
 		4:
+			return spells_page()
+		5:
 			return controls_page()
 	return ""
 
@@ -189,12 +198,10 @@ static func game_page() -> String:
 	t += "Holz ist die einzige Ressource zum Anfassen. Braves fällen Bäume und tragen das Holz " \
 		+ "zur Baustelle, zur Werkstatt oder in eine Holzstation. Ein Baum wächst in %d Stufen " \
 		% Balance.TREE_YIELDS.size() \
-		+ "(etwa %s s je Stufe): der Setzling bringt nichts, jede weitere Stufe ein Holz mehr " \
+		+ "(etwa %s s je Stufe): der Setzling bringt nichts, jede weitere Stufe ein Holz mehr. " \
 		% _num(Balance.TREE_GROWTH_TIME) \
-		+ "(Bambus wächst nur bis zwei Holz, die Palme bis drei). Wälder vermehren sich von selbst: " \
-		+ "je dichter (aber nicht zu dicht), desto schneller. Laubbäume wachsen auf Gras schneller, " \
-		+ "Bambus nur auf Gras. Palmen wachsen nur auf Sand, dort aber um die Hälfte schneller " \
-		+ "als die Tanne. Die Försterei pflanzt neue Bäume.\n\n"
+		+ "Wälder vermehren sich von selbst: je dichter (aber nicht zu dicht), desto schneller. " \
+		+ "Die Försterei pflanzt neue Bäume. Welche Baumart wo wächst, steht im Reiter „Gelände“.\n\n"
 	t += _h("Mana und Zauber")
 	t += "Mana entsteht aus deiner Bevölkerung (bis 100 Anhänger zählt jeder voll, darüber weniger). " \
 		+ "Abzüglich Unterhalt (Försterei, Ausbildung, Ritualkammer, Goleminnen) lädt es gleichzeitig " \
@@ -221,6 +228,79 @@ static func game_page() -> String:
 	t += "F5 speichert schnell, F8 lädt den Schnellspielstand. Gespeicherte Partien lassen sich " \
 		+ "im Hauptmenü unter „Spielstand laden“ fortsetzen."
 	return t
+
+
+## Ground types, tree types and decoration (user spec 2026-12-12). Facts from
+## docs/game_spec.md §3 "Bodendeko" / §5 "Palme und groessere Baeume", values live from
+## TerrainData and Balance.
+static func terrain_page() -> String:
+	var sand_top: float = TerrainData.GRASS_MIN - TerrainData.SEA_LEVEL
+	var grass_top: float = TerrainData.GRASS_MAX - TerrainData.SEA_LEVEL
+	var t: String = _h("Die Welt")
+	t += "Die Welt ist eine runde Scheibe im All; dahinter ist Leere. Zauber heben und senken das Gelände " \
+		+ "(Landbrücke, Erdbeben, Vulkan, Einebnen, Absenken), machen die Scheibe aber nicht größer. " \
+		+ "Ob Sand, Gras oder Fels, ergibt sich aus der Höhe über dem Wasser.\n\n"
+	t += _h("Geländearten")
+	t += _entry("Wasser", "unter der Wasserlinie",
+		"Einheiten kommen nicht hinein: wer hineinfällt oder hineinrollt, ertrinkt. Luftschiffe fliegen " \
+		+ "darüber, Goleminnen waten ab %s m Größe hindurch." % _num(Balance.GOLEM_WATER_WALK_HEIGHT))
+	t += _entry("Sand", "bis %s m über dem Wasser" % _num(sand_top),
+		"Der Strand. Hier wachsen die Palmen: beim Kartenstart ist ein wilder Baum auf Sand zu %d %% eine " \
+		% roundi(Balance.TREE_PALM_SHARE * 100.0) \
+		+ "Palme, sonst eine Tanne, dazu stehen kleine Palmengruppen am Strand. Die Dünen sind nur Schattierung.",
+		&"terrain_sand")
+	t += _entry("Gras", "%s bis %s m über dem Wasser" % [_num(sand_top), _num(grass_top)],
+		"Die Wiese, der Heimatboden von Laubbaum und Bambus. Grasbüschel stehen in Flecken darauf.",
+		&"terrain_grass")
+	t += _entry("Fels", "ab %s m über dem Wasser" % _num(grass_top),
+		"Das Hochland über dem Grasband. Wilde Bäume sind hier beim Kartenstart immer Tannen; " \
+		+ "Feldsteine liegen hier und an Hängen besonders dicht.", &"terrain_rock")
+	t += _entry("Verbrannter Boden", "nach Lava",
+		("Wo Lava läuft — vom Vulkan, vom Erdbeben, aus den Lavapfützen des Katapults —, verbrennt der Boden. " \
+		+ "Etwa %d s lang wird dort nichts gebaut und nichts wächst, auch stehende Bäume nicht; nach %d s ist " \
+		+ "der Boden ganz erholt. Gebäude, die schon stehen, bleiben stehen.") % [
+			roundi(Balance.SCORCH_RECOVER_TIME * (1.0 - Balance.SCORCH_BLOCK_LEVEL)),
+			roundi(Balance.SCORCH_RECOVER_TIME)], &"terrain_scorched")
+	t += _entry("Hänge", "",
+		"Steigt der Boden auf einem Meter um mehr als %s m, ist er zu steil zum Gehen; die Wege führen " \
+		% _num(TerrainData.MAX_SLOPE) + "dann außen herum.")
+	t += _entry("Bodendeko", "nur zum Ansehen",
+		"Grasbüschel, Feldsteine und Dünen sind Schmuck: sie halten niemanden auf und verändern " \
+		+ "das Gelände nicht. Auf verbranntem Boden zieht sich das Gras zurück und " \
+		+ "wächst mit dem Boden wieder nach.")
+	t += _h("Bäume")
+	t += "Bäume liefern das Holz. Sie wachsen in Stufen (etwa %s s je Stufe): der Setzling bringt nichts, " \
+		% _num(Balance.TREE_GROWTH_TIME) \
+		+ "jede weitere Stufe ein Holz mehr. Jede Art hat einen Heimatboden; dort wächst und vermehrt sie " \
+		+ "sich am besten. Die Försterei pflanzt nur Tannen.\n\n"
+	t += _entry("Tanne", _tree_facts(TreeResource.TreeType.STANDARD),
+		"Der gewöhnliche Baum. Wächst auf jedem Boden gleich schnell.", &"tree_standard")
+	var leaf: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.LEAF]
+	t += _entry("Laubbaum", _tree_facts(TreeResource.TreeType.LEAF),
+		"Auf Gras wächst er %s-mal so schnell wie die Tanne und vermehrt sich schneller, abseits davon " \
+		% _factor(float(leaf.growth_home)) + "nur %s-mal so schnell." % _factor(float(leaf.growth_off)),
+		&"tree_leaf")
+	var bamboo: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.BAMBOO]
+	t += _entry("Bambus", _tree_facts(TreeResource.TreeType.BAMBOO),
+		"Wächst nur auf Gras. Er steht dichter als die anderen Bäume und vermehrt sich %s-mal so schnell; " \
+		% _factor(float(bamboo.repro_home)) + "ein dichter Bambushain verdrängt andere Bäume.",
+		&"tree_bamboo")
+	var palm: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.PALM]
+	t += _entry("Palme", _tree_facts(TreeResource.TreeType.PALM),
+		"Wächst nur auf Sand, dort %s-mal so schnell wie die Tanne. Abseits vom Sand wächst sie nicht " \
+		% _factor(float(palm.growth_home)) + "weiter und sprosst nicht.", &"tree_palm")
+	return t
+
+
+## A growth factor with up to two decimals (0,75), German comma.
+static func _factor(v: float) -> String:
+	return String.num(v, 2).replace(".", ",")
+
+
+## "bis 4 Holz" from the type's highest stage.
+static func _tree_facts(type: int) -> String:
+	var top: int = int(Balance.TREE_TYPE_PARAMS[type].max_stage)
+	return "bis %d Holz" % Balance.TREE_YIELDS[top]
 
 
 ## Hand-written descriptions per build-menu id (values come from Balance).
@@ -465,8 +545,9 @@ static func demon_start_hp() -> int:
 ## only by name in the golem texts (user spec 2026-12-12): [b]Gigantin[/b] and [b]gehärtet[/b].
 static func golems_intro() -> String:
 	return ("Beschworene Riesinnen (Zauber). Sie zählen nicht zur Bevölkerung, lassen sich weder bekehren " \
-		+ "noch hypnotisieren, geraten nicht in Panik und trampeln Gegner nieder, über die sie laufen. " \
-		+ "Blitze treffen sie doppelt, bis sie gehärtet sind.\n" \
+		+ "noch hypnotisieren und geraten nicht in Panik. Blitze treffen sie doppelt, bis sie gehärtet sind.\n" \
+		+ "[b]Durchmarschieren:[/b] Ab ihrer ersten Stufe (die Dämonengolemin schon beim Beschwören) " \
+		+ "laufen alle Goleminnen durch Einheiten hindurch und trampeln Gegner nieder, über die sie laufen.\n" \
 		+ "[b]Ab %s m[/b] waten sie durchs Wasser, ebnen den Boden unter sich ein und lassen sich mit %s " \
 		+ "hinsetzen und wieder aufrichten (im Sitzen kämpfen sie mit eigenen Angriffen).\n" \
 		+ "[b]Gigantin:[/b] Sie trampelt auch Gebäude und Fahrzeuge nieder und läuft gerade Wege — " \
@@ -484,7 +565,7 @@ static func golems_intro() -> String:
 static func golem_text() -> String:
 	var giant_kills: int = Golem.kills_for_level(Balance.GOLEM_MAX_LEVEL)
 	return ("Steigt durch Kills in %d Stufen auf (Stufe 1 nach %d, Stufe %d nach %d Kills; auch ein zerstörtes " \
-		+ "Gebäude zählt); ab Stufe 1 läuft sie durch Einheiten hindurch. Jeder Kill heilt %d Leben und " \
+		+ "Gebäude zählt). Jeder Kill heilt %d Leben und " \
 		+ "verlängert ihre Lebenszeit um %s s, jede Stufe um %s s. Ab Stufe %d lebt sie unbegrenzt und schlägt " \
 		+ "nach Luftschiffen. Auf Stufe %d (%s m) ist sie [b]Gigantin[/b] und wächst mit weiteren Kills bis " \
 		+ "%s m (nach %d Kills). Ausgewachsen ist sie [b]gehärtet[/b] und hat dazu %d Leben und %s Leben/s " \
@@ -503,8 +584,8 @@ static func demon_golem_text() -> String:
 	return ("Hat keine Stufen: sie wächst mit Kills um je %s m — anfangs alle %d Kills, bis %s m braucht " \
 		+ "jeder Schritt mehr, danach wieder weniger. Jeder Kill heilt sie um so viel, wie das Opfer Leben " \
 		+ "hatte (die Hälfte sofort, den Rest über %s s). Sie ist %d %% schneller als eine Golemin gleicher " \
-		+ "Größe. Ab %s m schlägt sie nach Luftschiffen, ab %s m ist sie [b]Gigantin[/b] und läuft durch " \
-		+ "Einheiten. Sie wird nie gehärtet. [b]Bei %s m zerfällt sie[/b] (nach %d Kills) — lebend wird sie " \
+		+ "Größe. Ab %s m schlägt sie nach Luftschiffen, ab %s m ist sie [b]Gigantin[/b]. " \
+		+ "Sie wird nie gehärtet. [b]Bei %s m zerfällt sie[/b] (nach %d Kills) — lebend wird sie " \
 		+ "höchstens %s m groß.") % [
 			_num(Balance.DEMON_GOLEM_GROWTH_HEIGHT), DemonGolem.kills_for_step(Balance.DEMON_GOLEM_START_STEPS + 1),
 			_num(Balance.DEMON_GOLEM_SLOW_HEIGHT), _num(Balance.DEMON_GOLEM_KILL_HEAL_DURATION),
@@ -516,13 +597,12 @@ static func demon_golem_text() -> String:
 static func genesis_golem_text() -> String:
 	var top: int = GenesisGolem.max_stage()
 	return ("Wächst nicht durch Kills. Jeder Brave, den deine Hütten erzeugen, geht an sie und heilt sie; " \
-		+ "nach %d Braves hat sie Stufe %d erreicht (%s m). Ab Stufe %d läuft sie durch Einheiten und schlägt " \
+		+ "nach %d Braves hat sie Stufe %d erreicht (%s m). Ab Stufe %d schlägt sie " \
 		+ "nach Luftschiffen, ab %s m ist sie [b]Gigantin[/b]. Sie fällt Bäume mit einem Schlag (%d %% mehr " \
 		+ "Holz) und trägt das Holz bei sich; Braves holen es ab und bringen es in Holzstationen. Bleibt es " \
 		+ "%s s liegen, isst sie es und wächst weiter bis %s m — dort ist sie [b]gehärtet[/b]. Ein zerstörtes " \
 		+ "Gebäude oder Fahrzeug bringt ihr die Hälfte seines Holzes. Sie bemerkt Gegner erst auf halbe " \
-		+ "Entfernung und lässt sich beim Fällen nicht von ihnen ablenken. Steht sie untätig, wehrt sie sich " \
-		+ "gegen jeden Angriff, den sie erreicht — auch gegen Katapulte und Luftschiffe.") % [
+		+ "Entfernung und lässt sich beim Fällen nicht von ihnen ablenken.") % [
 			GenesisGolem.braves_for_stage(top), top, _num(GenesisGolem.stage_height(top)),
 			Balance.GENESIS_GOLEM_GIANT_STAGE, _num(Balance.GENESIS_GOLEM_STRUCTURE_TRAMPLE_HEIGHT),
 			roundi(Balance.GENESIS_GOLEM_HARVEST_BONUS * 100.0), _num(Balance.GENESIS_GOLEM_WOOD_IDLE_TIME),

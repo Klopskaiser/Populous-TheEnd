@@ -463,17 +463,16 @@ func test_all_attacks_are_fifteen_percent_faster_than_a_golems_of_the_same_size(
 func test_airships_from_twenty_metres_the_giants_package_from_thirty() -> void:
 	var w: Dictionary = _make_world()
 	var d: DemonGolem = _demon(w, 0, Vector3(50, 5, 50))
-	check(not d.can_strike_air() and not d.is_giant()
-		and not d.ignores_unit_collision() and not d.walks_straight(), "5 m (summoned): none of it")
-	check(d.tramples(), "but he tramples from his first step (user spec 2026-11-23; before: from 30 m)")
+	check(not d.can_strike_air() and not d.is_giant() and not d.walks_straight(), "5 m (summoned): none of it")
+	check(d.tramples() and d.ignores_unit_collision(),
+		"but he tramples and walks through units from his first step (user spec 2026-11-23 / 2026-12-12)")
 	_grow_to(d, 17.0)
 	check(not d.can_strike_air(), "17 m: no airships yet")
 	_grow_to(d, 20.0)
 	check(d.can_strike_air(), "20 m: he strikes at airships")
-	check(not d.is_giant() and not d.ignores_unit_collision(),
-		"but the rest still waits")
+	check(not d.is_giant(), "but the rest still waits")
 	_grow_to(d, 29.0)
-	check(not d.is_giant() and not d.ignores_unit_collision() and not d.walks_straight(), "29 m: not yet")
+	check(not d.is_giant() and not d.walks_straight(), "29 m: not yet")
 	_grow_to(d, 30.0)
 	check(is_equal_approx(d.height_m(), 32.0) and d.is_giant(), "32 m (the step past 30): the giant's package")
 	check(d.ignores_unit_collision() and d.tramples(), "he walks through units and tramples")
@@ -631,3 +630,15 @@ func test_the_demon_golem_charge_costs_a_third_less_than_the_golem() -> void:
 	check_near(spell.charge_cost, 600.0, "600 (the golem: 800)", 0.001)
 	check_near(Balance.SPELL_GOLEM_CHARGE_COST, 800.0, "the golem spell costs 800")
 	check(spell.max_charges == Balance.SPELL_GOLEM_MAX_CHARGES, "charges as before")
+
+
+## Nutzervorgabe 2026-12-12: alle Golemins marschieren ab Stufe 1 durch Einheiten (vorher die
+## Daemonengolemin erst ab 30 m). Sie wird mit der ersten Wachstumsstufe beschworen, also gleich.
+func test_summoned_he_walks_through_units() -> void:
+	var w: Dictionary = _make_world()
+	var d: DemonGolem = _demon(w, 0, Vector3(50, 5, 50))
+	check(d.growth_steps >= Balance.GOLEM_TRAMPLE_STAGE and d.ignores_unit_collision() and d.tramples(),
+		"summoned (step %d): walks through units and tramples" % d.growth_steps)
+	check(w.um.soa_flags[d._idx] & UnitManager.FLAG_NO_COLLISION != 0,
+		"the manager knows about the collision switch from the start")
+	_free_world(w)

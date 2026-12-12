@@ -1,0 +1,44 @@
+Bolzenwerfer mit Drehturm
+Texturen geschrieben nach D:\game\Populous-TheEnd\tools\fahrzeuge\texturen_bolzenwerfer_turm
+  Riemen: Laenge 2.552 m, 10 Kacheln, v je Umdrehung der Turmscheibe 1.7975
+  Knoten Anchor_FL      Eltern -         Ort Spiel (0.450 0.400 0.900) Dreiecke   78  holz_glatt, eisen
+  Knoten Anchor_FR      Eltern -         Ort Spiel (-0.450 0.400 0.900) Dreiecke   78  holz_glatt, eisen
+  Knoten Anchor_Rear    Eltern -         Ort Spiel (0.000 0.400 -1.030) Dreiecke   68  holz_glatt, eisen
+  Knoten Belt           Eltern -         Ort Spiel (0.000 0.000 -0.000) Dreiecke  192  riemen
+  Knoten Body           Eltern -         Ort Spiel (0.000 0.000 -0.000) Dreiecke 1562  holz_glatt, holz, eisen, eisenband, kessel, messing, dunkel, glut
+  Knoten Bolt           Eltern Turret    Ort Spiel (0.000 0.890 0.475) Dreiecke   16  bolzen
+  Knoten Chimney        (leer) Eltern -       Ort Spiel (-0.130 1.400 -0.700)
+  Knoten Crank          Eltern Turret    Ort Spiel (0.000 0.710 0.620) Dreiecke  250  eisen, eisenband, messing
+  Knoten Flag           Eltern -         Ort Spiel (0.000 0.000 -0.000) Dreiecke    2  flag
+  Knoten Flywheel       Eltern -         Ort Spiel (0.000 0.740 -0.720) Dreiecke  248  eisen, messing
+  Knoten Limb_L         Eltern Turret    Ort Spiel (0.100 0.880 0.970) Dreiecke  108  holz_glatt, eisenband, eisen
+  Knoten Limb_R         Eltern Turret    Ort Spiel (-0.100 0.880 0.970) Dreiecke  108  holz_glatt, eisenband, eisen
+  Knoten Magazine       Eltern Turret    Ort Spiel (0.000 0.940 0.900) Dreiecke  146  holz, holz_glatt, eisen, dunkel
+  Knoten MagazineBolts  Eltern Magazine  Ort Spiel (0.000 0.948 0.702) Dreiecke   10  bolzenstapel, dunkel
+  Knoten Piston         Eltern -         Ort Spiel (0.000 0.740 -0.660) Dreiecke   32  eisen
+  Knoten Pulley         Eltern -         Ort Spiel (0.000 0.740 -0.720) Dreiecke  180  eisen, messing
+  Knoten Rod            Eltern Turret    Ort Spiel (0.000 0.678 0.741) Dreiecke   84  eisen
+  Knoten Slider         Eltern Turret    Ort Spiel (0.000 0.780 0.354) Dreiecke  128  eisen, messing
+  Knoten String_L       Eltern Limb_L    Ort Spiel (0.951 0.890 0.661) Dreiecke    8  sehne
+  Knoten String_R       Eltern Limb_R    Ort Spiel (-0.951 0.890 0.661) Dreiecke    8  sehne
+  Knoten TowerPulley    Eltern -         Ort Spiel (0.000 0.535 0.270) Dreiecke  180  eisen, messing
+  Knoten Turret         (leer) Eltern -       Ort Spiel (0.000 0.520 0.620)
+  Knoten TurretBody     Eltern Turret    Ort Spiel (0.000 0.520 0.620) Dreiecke  452  holz, eisenband, eisen, holz_glatt, dunkel
+  Knoten Wheel_FL       Eltern -         Ort Spiel (0.560 0.280 0.550) Dreiecke  236  eisenband, eisen, rad
+  Knoten Wheel_FR       Eltern -         Ort Spiel (-0.560 0.280 0.550) Dreiecke  236  eisenband, eisen, rad
+  Knoten Wheel_RL       Eltern -         Ort Spiel (0.560 0.280 -0.600) Dreiecke  236  eisenband, eisen, rad
+  Knoten Wheel_RR       Eltern -         Ort Spiel (-0.560 0.280 -0.600) Dreiecke  236  eisenband, eisen, rad
+  gesamt 4882 Dreiecke; 2.01 breit (x), 2.41 lang (z, -1.34..1.07), 1.60 hoch
+  Kurbeltrieb (schiebt): Kurbel y 0.710 z 0.620 Radius 0.125, Pleuel 0.400, Zapfen vorn z 0.3541 hinten z 0.0997, Hub 0.2544, Klaue 0.3909 vor dem Zapfen, Kerbe z 0.4696, Sehne in der Kerbe bei Phase 0.4803
+  Wurfarme: Federweg 0.0683 rad; Sehne halb entspannt 0.9700, gespannt 0.9700 (Spitze gespannt x 0.951 z 0.661)
+  Turm: Achse z 0.620, Schwenk +-100 Grad; Riemen v je Turmscheibenumdrehung 1.7975
+  Vertrag: ARM_FEDERWEG 0.0683  ANKER_SCHWENK 2.200  MAGAZIN_KIPP 0.85  KOLBEN_HUB 0.060  SCHWENK_GRAD 100  TURMSCHEIBE_UEBERSETZUNG 3.00  RIEMENSCHEIBE_ANTEIL 0.7386  RIEMEN_V_JE_UMDREHUNG 1.7975  TURM_Z 0.620
+  Freigang: kein Turmteil beruehrt ein festes Teil (+-100 Grad, elf Phasen, Stuetzen ein/aus)
+  Abstand Rod   zu TurretBody mindestens 16.2 mm (Phase 0.96)
+  Abstand Rod   zu Body       mindestens 30.1 mm (Phase 0.21)
+  Abstand Crank zu TurretBody mindestens 3.0 mm (Phase 0.00)
+  Abstand Crank zu Body       mindestens 26.0 mm (Phase 0.22)
+  Pleuelauge unten bei y 0.550 (Kranz 0.520, Trommel bis y 0.60 mit Radius 0.16); Scheibe y 0.557..0.863, Wange bis 0.860, Sehne ab 0.879
+  geschrieben D:\game\Populous-TheEnd\assets\models\units\crossbow_flak.glb 659084 Bytes
+  Vorschau nach D:/game/Populous-TheEnd/tools/fahrzeuge/bilder_bolzenwerfer_turm
+fertig

@@ -1321,6 +1321,26 @@ func toggle_golem_stationary() -> void:
 	_tribe_commands.set_golem_stationary(golems, not (golems[0] as Golem).sit_stationary)
 
 
+## Sidebar switch "Verankern" (user spec 2026-12-12): flips it for the selected own crossbow
+## flaks — all take the opposite of the first one's setting.
+func toggle_flak_anchor() -> void:
+	_prune_selection()
+	var flaks: Array[Unit] = []
+	for unit in selected:
+		if is_instance_valid(unit) and unit is CrossbowFlak and unit.tribe_id == player_tribe_id:
+			flaks.append(unit)
+	if flaks.is_empty() or _tribe_commands == null:
+		return
+	# All anchored → let them all go; otherwise (none or some) anchor them all.
+	var on: bool = false
+	for f in flaks:
+		if not (f as CrossbowFlak).anchor_held:
+			on = true
+			break
+	if _tribe_commands.set_flak_anchored(flaks, on) == 0 and on:
+		_play_blocked_sound()
+
+
 func _selection_has_golem() -> bool:
 	for unit in selected:
 		if is_instance_valid(unit) and unit is Golem:

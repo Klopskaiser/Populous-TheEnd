@@ -774,6 +774,12 @@ const GOLEM_FULL_SIZE_DAMAGE: Dictionary = {&"slam": 5, &"kick": 10, &"drum": 8,
 ## seinem Koerper nimmt den Trampelschaden (aus der Groesse, s. u.), solange der Golem
 ## sich schneller als GOLEM_TRAMPLE_MIN_SPEED bewegt — im Stehen nie. Dasselbe
 ## Opfer hoechstens alle GOLEM_TRAMPLE_INTERVAL Sekunden.
+## Nutzervorgabe 2026-12-12: ALLE Golemins marschieren ab ihrer ersten Stufe durch Einheiten hindurch
+## und trampeln (Golem.tramples(), Golem.ignores_unit_collision()): der Golem ab Stufe
+## GOLEM_TRAMPLE_STAGE, die Daemonengolemin ab der Wachstumsstufe GOLEM_TRAMPLE_STAGE (sie wird damit
+## beschworen), die Genesisgolemin ab der Stufe GOLEM_TRAMPLE_STAGE. Vorher liefen Daemonengolemin
+## (erst ab 30 m) und Genesisgolemin (erst ab Stufe 4) trotz Trampeln nicht durch Einheiten hindurch.
+const GOLEM_TRAMPLE_STAGE: int = 1
 ## Trampelschaden seit 2026-11-15 (Nutzer) aus der GROESSE: Koerperhoehe in
 ## Metern / GOLEM_TRAMPLE_HEIGHT_PER_DAMAGE, gerundet, mindestens 1. Seit
 ## 2026-11-17 25 bei 80 m (vorher 20 bei 100 m; zwischendurch 40): Stufe 1 mit
@@ -1185,8 +1191,9 @@ const GOLEM_SEPARATION: float = 1.0
 ##    entsprechend zurueck.
 ##  * Ab DEMON_GOLEM_AIR_HEIGHT (20 m) schlaegt er nach Luftschiffen; ab
 ##    DEMON_GOLEM_GIANT_HEIGHT (30 m) gilt das Riesenpaket des Golems: Boden
-##    einebnen, Kollision mit Einheiten ignorieren und trampeln, gerade Wege,
-##    Gebaeude niedertrampeln, Fahrzeuge treffen.
+##    einebnen, gerade Wege, Gebaeude niedertrampeln, Fahrzeuge treffen. Kollision
+##    mit Einheiten ignorieren und trampeln seit 2026-12-12 wie alle Golemins ab
+##    der ersten Stufe (GOLEM_TRAMPLE_STAGE), also schon beim Beschwoeren.
 ##  * Er wird NIE gehaertet (kein "ausgewachsen"): Feuer, doppelter Blitz und der
 ##    wachsende Katapultschaden bleiben seine Schwaechen bis zum Ende.
 ##  * Untergrenze, solange er klein ist (Annahme 2026-11-16): Aggro mindestens
@@ -1273,8 +1280,8 @@ const DEMON_GOLEM_GIANT_HEIGHT: float = 30.0
 ##    Schaden, Flaechen, Reichweite, Zielzahl und Trampelschaden wie beim
 ##    Daemonengolem JE METER (dessen Zuwachs je Stufe / DEMON_GOLEM_GROWTH_HEIGHT),
 ##    aber nur GENESIS_GOLEM_GROWTH_SHARE (2/3) so stark.
-##  * Ab Stufe GENESIS_GOLEM_GIANT_STAGE (4, vorher 5): Kollision mit Einheiten ignorieren (und
-##    trampeln), Boden einebnen, Luftschlag.
+##  * Ab Stufe GENESIS_GOLEM_GIANT_STAGE (4, vorher 5): Boden einebnen, Luftschlag. Kollision mit
+##    Einheiten ignorieren und trampeln seit 2026-12-12 wie alle Golemins ab Stufe GOLEM_TRAMPLE_STAGE (1).
 ##  * HOLZ: er faellt Baeume (Rechtsklick, B-Bereich) mit einem Schlag und bekommt
 ##    deren Holz plus GENESIS_GOLEM_HARVEST_BONUS (50 %, abgerundet); ab Stufe
 ##    GENESIS_GOLEM_TRAMPLE_WOOD_STAGE (7, vorher 8) auch beim Trampeln. Das Holz traegt er bei
@@ -1391,11 +1398,27 @@ const PREACHER_KICK_CHANCE: float = 0.0
 const SHAMAN_HP: int = 240              # 4 x Brave
 const SHAMAN_SPEED: float = 4.0
 const SHAMAN_MELEE_STRENGTH: float = 2.0   # 2 x Brave-Schaden
-## Die Schamanin wird so viel größer gezeichnet als die übrigen Fußeinheiten,
-## damit man sie in der Masse findet (Nutzervorgabe 2026-12-11 abends). Nur die
-## Darstellung: Sprite, Schatten, Klickfläche, Symbole über dem Kopf; dieselben
-## Bilder (64x96), also beim nahen Zoom etwas gröber.
-const SHAMAN_SPRITE_SCALE: float = 1.5
+## Körpergröße der Fußeinheiten (Nutzervorgabe 2026-12-12): ein Größenfaktor für
+## alle Sprite-Einheiten (Unit.sprite_scale). Er skaliert Sprite, Schatten,
+## Klickfläche, Symbole über dem Kopf, Flammen, Hüpfen und die Abschusshöhen
+## (Feuerball der Feuerkrieger, Feuerball-Zauber der Schamanin). Nur die
+## Darstellung: Laufwege, Abstände, Reichweiten und Treffer bleiben, wie sie sind.
+## Fahrzeuge und Golems zeichnen eigene Modelle und bleiben unverändert.
+## Figurenhöhe bei Faktor 1: im 96-px-Bild (1,44 m) ist die Figur ~82 px hoch.
+const UNIT_FIGURE_HEIGHT_AT_SCALE_1: float = 1.23
+## Gezeichnete Körpergröße einer normalen Fußeinheit (vorher 1,23 m).
+const UNIT_HEIGHT: float = 1.65
+const UNIT_SPRITE_SCALE: float = UNIT_HEIGHT / UNIT_FIGURE_HEIGHT_AT_SCALE_1
+## Die Schamanin wird größer gezeichnet als die übrigen Fußeinheiten, damit man
+## sie in der Masse findet (Nutzervorgabe 2026-12-11 abends: 1,5-fach, ~1,85 m;
+## seit 2026-12-12 2 m). Dieselben Bilder (64x96), also beim nahen Zoom gröber.
+const SHAMAN_HEIGHT: float = 2.0
+const SHAMAN_SPRITE_SCALE: float = SHAMAN_HEIGHT / UNIT_FIGURE_HEIGHT_AT_SCALE_1
+## Abschusshöhe als Anteil der Körpergröße: Feuerball der Feuerkrieger aus der
+## Hand (bisher 1,1 m bei 1,23 m) und Feuerball-Zauber der Schamanin (bisher
+## 1,2 m bei ~1,85 m).
+const FIREWARRIOR_THROW_HEIGHT_FRAC: float = 1.1 / 1.23
+const SHAMAN_CAST_HEIGHT_FRAC: float = 1.2 / 1.845
 ## Wind-up vor dem Zauber-Release: die Zeit, in der die Schamanin die
 ## Zauberformel spricht (Phase 10b). Für alle Zauber gleich.
 ## Dauer der Zauber-Animation (Wind-up). Phase 10k-Nachtrag: 1,0 -> 0,5 s
@@ -1629,7 +1652,7 @@ const VEHICLE_SCENARIO_ENEMY_DELAY: float = 8.0
 # --- Bolzenwerfer (bis 2026-12-11 "Armbrust-Flak"; Testeinheit, Nutzervorgabe 2026-12-11) ---
 ## Schnellfeuer-Armbrust mit Besatzung. Zum Feuern wird sie abgestellt
 ## (FLAK_DEPLOY_TIME), zum Fahren wieder aufgenommen (FLAK_PACK_TIME); im Stand
-## dreht sie fast sofort. Bolzen fliegen bis FLAK_BOLT_RANGE (= Angriffsreichweite),
+## schwenkt nur der Drehturm (FLAK_TURRET_*). Bolzen fliegen bis FLAK_BOLT_RANGE (= Angriffsreichweite),
 ## durchschlagen bis zu FLAK_BOLT_MAX_HITS Einheiten und landen dann im Boden;
 ## Gelände und Gebäude halten sie vorher auf. Friendly Fire wie das Katapult
 ## (nur die eigene Besatzung ist ausgenommen). Gebaut in der Luftschiffwerft
@@ -1645,18 +1668,20 @@ const FLAK_FIRE_RANGE: float = 14.0
 ## er nicht ständig zwischen Fahren und Abstellen, wenn das Ziel am Rand der
 ## Reichweite steht (Nutzervorgabe 2026-12-11 abends, wie der Krebsgang der Golemin).
 const FLAK_CLOSE_IN_RANGE: float = 12.0
-## Erst ab hier zielt sie (der Bolzen verlässt die Mündung ~1 m vor der Achse).
-const FLAK_MIN_RANGE: float = 1.5
+## Erst ab hier zielt er, gemessen ab der Turmachse: die Mündung liegt 0,38 m vor
+## der Achse, etwas Spielraum dazu (Nutzervorgabe 2026-12-12; vorher 1,5 m ab der
+## Wagenmitte, aus der Zeit ohne Turm).
+const FLAK_MIN_RANGE: float = 0.5
 ## Automatische Zielsuche: Einheiten, sonst Gebäude in diesem Radius (Einheiten
 ## haben Vorrang); auto Ziele werden nur bis hierhin verfolgt (2026-12-11: 16).
 const FLAK_AGGRO_RADIUS: float = 16.0
 ## So weit fliegt ein Bolzen, bevor er landet — so weit wie FLAK_FIRE_RANGE
 ## (2026-12-11 abends; vorher 1 m darüber hinaus).
 const FLAK_BOLT_RANGE: float = 14.0
-## 150 Schuss pro Minute (Nutzervorgabe 2026-12-11, vorher 180).
-const FLAK_SHOT_INTERVAL: float = 60.0 / 150.0
-## 20 Bolzen (Nutzervorgabe 2026-12-12; 30 seit 2026-12-11 abends, davor 40).
-const FLAK_MAGAZINE: int = 20   # 40 -> 30 (2026-12-11 abends) -> 20 (Nutzervorgabe 2026-12-12)
+## 160 Schuss pro Minute (Nutzervorgabe 2026-12-12; 150 seit 2026-12-11, davor 180).
+const FLAK_SHOT_INTERVAL: float = 60.0 / 160.0
+## 25 Bolzen (Nutzervorgabe 2026-12-12 abends; davor am selben Tag 20, 30 seit 2026-12-11 abends, davor 40).
+const FLAK_MAGAZINE: int = 25   # 40 -> 30 (2026-12-11 abends) -> 20 -> 25 (beide Nutzervorgabe 2026-12-12)
 ## Leeres Magazin: so lange wird mit voller Besatzung (4) nachgeladen. Dieselbe
 ## Zeit ohne Schuss (Fahrt oder Stand) füllt das Magazin ebenfalls auf.
 const FLAK_RELOAD_TIME: float = 4.0
@@ -1665,12 +1690,20 @@ const FLAK_RELOAD_TIME: float = 4.0
 ## Besatzung (Nutzervorgabe 2026-12-11 abends). Die Feuerrate hängt nicht an der
 ## Besatzung.
 const FLAK_RELOAD_MULT_MIN_CREW: float = 2.0
-const FLAK_DEPLOY_TIME: float = 0.5
+## Verankern 1 s (Nutzervorgabe 2026-12-12, vorher 0,5); Aufnehmen bleibt 0,5 s.
+const FLAK_DEPLOY_TIME: float = 1.0
 const FLAK_PACK_TIME: float = 0.5
-## Drehrate im Stand (rad/s) — "sehr schnell" (180° in 0,4 s); fahrend dreht
-## sie wie die übrigen Fahrzeuge.
-const FLAK_TURN_RATE_DEPLOYED: float = 8.0
+## Drehturm (Nutzervorgabe 2026-12-12, ersetzt FLAK_TURN_RATE_DEPLOYED 8,0): im Stand
+## bleibt der Wagen stehen, nur die Armbrust schwenkt, bis FLAK_TURRET_ARC nach jeder
+## Seite (200° nach vorn) mit FLAK_TURRET_TURN_RATE (rad/s). Liegt ein Ziel außerhalb,
+## nimmt er die Stützen auf, dreht den Wagen mit FLAK_TURN_RATE darauf und stellt
+## wieder ab. Fahrend dreht der Wagen wie die übrigen Fahrzeuge.
+const FLAK_TURRET_ARC: float = 1.7453293   # 100°
+## 5 rad/s, 180° in gut 0,6 s (Nutzervorgabe 2026-12-12; am selben Tag erst 3,0, dann 6,0).
+const FLAK_TURRET_TURN_RATE: float = 5.0
 const FLAK_TURN_RATE: float = 2.0
+## Winkel (rad), bis auf den der Wagen auf ein Ziel außerhalb des Turmbogens gedreht
+## wird, bevor er wieder abstellt. Fürs Feuern gilt seit 2026-12-12 FLAK_SWING_FIRE_OFFSET.
 const FLAK_AIM_TOLERANCE: float = 0.08
 ## Techniker an Bord (Nutzervorgabe 2026-12-11): der erste wie bei der Feuerramme
 ## (Tempobonus TECHNICIAN_VEHICLE_SPEED_BONUS, Feuer-/Panik-/Bekehrungsresistenz);
@@ -1678,12 +1711,16 @@ const FLAK_AIM_TOLERANCE: float = 0.08
 ## Feuerrate um 15 % (additiv).
 const FLAK_TECH_RELOAD_CUT_PER_EXTRA: float = 0.2
 const FLAK_TECH_FIRERATE_PER_EXTRA: float = 0.15
+## Der ERSTE Techniker an Bord: Angriffsreichweite und Bolzenflug +1 m (14 -> 15 m,
+## Nutzervorgabe 2026-12-12, wie TECHNICIAN_SIEGE_RANGE_BONUS beim Katapult; weitere
+## bringen keine). Das Heranfahren (FLAK_CLOSE_IN_RANGE, 12 m) bleibt.
+const FLAK_TECH_RANGE_BONUS: float = 1.0
 const FLAK_WOOD: int = 6
 
 # Bolzen
 const FLAK_BOLT_SPEED: float = 40.0
-## 10 -> 15 (Nutzervorgabe 2026-12-12).
-const FLAK_BOLT_DAMAGE: int = 15
+## 10 -> 15 -> 20 (beides Nutzervorgabe 2026-12-12).
+const FLAK_BOLT_DAMAGE: int = 20
 ## Gebäudeschaden: bis 2026-12-12 die Hälfte des Volltreffers, wie beim Feuerkrieger;
 ## beim Anheben des Volltreffers auf 15 nicht mitgenannt, bleibt also 5.
 const FLAK_BOLT_BUILDING_DAMAGE: int = 5
@@ -1696,10 +1733,19 @@ const FLAK_BOLT_MAX_HITS: int = 6
 const FLAK_BOLT_TREE_HEIGHT_PER_SCALE: float = 2.2
 ## Volltreffer: Einheitenmitte höchstens so weit (flach) neben der Flugbahn —
 ## Schaden, Trefferreaktion, zählt gegen FLAK_BOLT_MAX_HITS.
-const FLAK_BOLT_HIT_RADIUS: float = 0.3
+## 0,3 -> 0,4 (Nutzervorgabe 2026-12-12, größeres Projektil) -> 0,5 (Nutzervorgabe
+## 2026-12-12 abends, mit den größeren Einheiten von 1,65 m und dem 15 % größeren Bolzen).
+const FLAK_BOLT_HIT_RADIUS: float = 0.5
 ## Streifschaden bis hier: nur FLAK_BOLT_GRAZE_DAMAGE, keine Reaktion, zählt nicht.
-const FLAK_BOLT_GRAZE_RADIUS: float = 0.5
-const FLAK_BOLT_GRAZE_DAMAGE: int = 5   # 3 -> 5 (Nutzervorgabe 2026-12-12)
+## 0,5 -> 0,6 -> 0,7 (beides Nutzervorgabe 2026-12-12).
+const FLAK_BOLT_GRAZE_RADIUS: float = 0.7
+## Schwenkfeuer (Nutzervorgabe 2026-12-12): der Bolzen fliegt entlang der Armbrust;
+## gefeuert wird, sobald diese Bahn höchstens so weit (flach) am Zielpunkt vorbeigeht —
+## der Streifschussradius (Nutzervorgabe, zuerst der Volltrefferradius). Auf kurze
+## Entfernung schießt er so schon früher im Schwenk, auf weite erst genauer
+## ausgerichtet (14 m: ~2,5°, 5 m: ~6,9°).
+const FLAK_SWING_FIRE_OFFSET: float = FLAK_BOLT_GRAZE_RADIUS
+const FLAK_BOLT_GRAZE_DAMAGE: int = 10   # 3 -> 5 -> 10 (beide Nutzervorgabe 2026-12-12)
 ## Höhe über Grund, auf der der Bolzen fliegt (Mündung und Brusthöhe des Ziels);
 ## eine Einheit wird nur getroffen, wenn ihre Brust so nah an der Bahn liegt.
 const FLAK_BOLT_HEIGHT: float = 0.9
@@ -1711,11 +1757,14 @@ const FLAK_BOLT_DROP_LENGTH: float = 1.5
 # mit Stapelzähler, Umwerfen, Uppercut, Lenken/Beschleunigen einer laufenden
 # Rolle, Nachbarn mitreißen), dazu eine Chance auf gar keine Reaktion und
 # Zufall in den Stärken (Nutzervorgabe 2026-12-11).
-const FLAK_BOLT_NO_REACTION_CHANCE: float = 0.25
-const FLAK_BOLT_ROLL_CHANCE: float = 0.15
-const FLAK_BOLT_LIFT_CHANCE: float = 0.04
-const FLAK_BOLT_ROLL_CHANCE_ROLLING: float = 0.5
-const FLAK_BOLT_LIFT_CHANCE_ROLLING: float = 0.08
+# Chancen seit 2026-12-12 (Nutzervorgabe): keine 20 %, Hochschleudern 5 %, Umwerfen 25 %,
+# Schubser als Rest 50 % (vorher 25 / 4 / 15 / 56); rollt das Ziel schon: Hochschleudern
+# 10 %, Rollen 55 %, Schubser als Rest 15 % (vorher 8 / 50 / 17).
+const FLAK_BOLT_NO_REACTION_CHANCE: float = 0.20
+const FLAK_BOLT_ROLL_CHANCE: float = 0.25
+const FLAK_BOLT_LIFT_CHANCE: float = 0.05
+const FLAK_BOLT_ROLL_CHANCE_ROLLING: float = 0.55
+const FLAK_BOLT_LIFT_CHANCE_ROLLING: float = 0.10
 ## Schubser: Feuerball-Schubser (Unit.apply_knockback) mal Zufallsfaktor.
 const FLAK_BOLT_SHOVE_SCALE_MIN: float = 0.7
 const FLAK_BOLT_SHOVE_SCALE_MAX: float = 1.4

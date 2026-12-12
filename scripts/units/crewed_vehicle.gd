@@ -58,6 +58,8 @@ var min_fire_crew: int = Balance.SIEGE_MIN_FIRE_CREW
 ## Crew slot layout: 2 columns along the sides, this far out/apart.
 var crew_side_offset: float = 0.95
 var crew_rank_spacing: float = 0.85
+## All slots shifted this far along the heading (negative = back).
+var crew_rank_shift: float = 0.0
 var vehicle_ring_scale: float = 4.5
 ## Base speed WITHOUT the technician bonus. Every vehicle sets it next to
 ## `speed` in its _init: `speed` itself is recomputed at runtime
@@ -981,7 +983,7 @@ func crew_slot_position(unit) -> Vector3:
 		else Vector3(0, 0, 1)
 	var right: Vector3 = Vector3(-forward.z, 0.0, forward.x)
 	var slot: Vector3 = position + right * side * crew_side_offset \
-		+ forward * rank * crew_rank_spacing
+		+ forward * (rank * crew_rank_spacing + crew_rank_shift)
 	if terrain_data != null:
 		slot.y = terrain_data.get_height(slot.x, slot.z)
 	return slot

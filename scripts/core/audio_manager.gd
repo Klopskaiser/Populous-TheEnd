@@ -42,6 +42,10 @@ var _sfx_last_ms: Dictionary = {}      # sfx name -> last play (min-interval thr
 var _stream_cache: Dictionary = {}     # rel prefix -> Array[AudioStream] (all variants)
 ## Looping emitters: name -> {"active": [{owner, player}], "waiting": [owner]}.
 var _loops: Dictionary = {}
+## The battle behind the main menu is silent (user spec 2026-12-12): while true,
+## every world sound (one-shots and loops) is dropped; UI sounds and the
+## playlists keep going. MenuBattle sets it and clears it when it leaves the tree.
+var world_muted: bool = false
 
 
 func _enter_tree() -> void:
@@ -114,7 +118,7 @@ func _ready() -> void:
 ## sinks with her size, 2026-12-06). Set anew on every play like the volume.
 func play_sfx(name: StringName, pos: Vector3, min_interval_ms: int = 0,
 		priority: int = AudioSlots.PRIO_AUTO, volume: float = 1.0, pitch: float = 1.0) -> void:
-	if volume <= 0.0:
+	if volume <= 0.0 or world_muted:
 		return
 	# Resolve the file first: a missing sound must neither steal a slot nor burn
 	# the throttle window.
@@ -210,7 +214,7 @@ func _streams_for(rel: String) -> Array:
 ## Missing file = no-op. Callers pair every start with a stop; freed or
 ## world-removed owners are also cleaned up in _process.
 func start_loop(name: StringName, owner: Node3D) -> void:
-	if owner == null or not is_instance_valid(owner):
+	if owner == null or not is_instance_valid(owner) or world_muted:
 		return
 	var entry: Dictionary = _loops.get_or_add(name, {"active": [], "waiting": []})
 	for a in entry.active:

@@ -160,6 +160,9 @@ var _stress_match_marched: bool = false
 var _stress_match_timer: float = 0.0
 var _stress_cast_timer: float = 0.0
 var _stress_spell_index: int = 0
+## The main menu's background battle (MatchConfig.Mode.MENU_BATTLE, user spec
+## 2026-12-12): no HUD, no input, orbiting camera, silent; MenuBattle drives it.
+var _menu_mode: bool = false
 
 
 func _ready() -> void:
@@ -182,6 +185,9 @@ func _ready() -> void:
 		config = MatchConfig.start_mission()
 		GameState.match_config = config
 	GameState.stop_win_tracking()
+	_menu_mode = config.mode == MatchConfig.Mode.MENU_BATTLE
+	# Silent behind the menu, and every real match switches the world sound back on.
+	AudioManager.world_muted = _menu_mode
 	# Golem overdrive (optional, 2026-12-10): the menu switch (MatchConfig, saved with the match),
 	# or "overdrive" on the command line.
 	Golem.overdrive = config.golem_overdrive or OS.get_cmdline_user_args().has("overdrive")
@@ -303,25 +309,32 @@ func _ready() -> void:
 	tree_marks.name = "TreeMarkRenderer"
 	add_child(tree_marks)
 	_selection.tree_mark = tree_marks
-	var combat_audio: CombatAudio = CombatAudio.new()
-	combat_audio.name = "CombatAudio"
-	add_child(combat_audio)
-	# FPS counter (phase 8), toggled via the main-menu options (persisted).
-	var fps_overlay: FpsOverlay = FpsOverlay.new()
-	fps_overlay.name = "FpsOverlay"
-	$UI.add_child(fps_overlay)
-	# Selected-unit counter following the mouse cursor.
-	var cursor_count: CursorCountLabel = CursorCountLabel.new()
-	cursor_count.name = "CursorCountLabel"
-	$UI.add_child(cursor_count)
-	cursor_count.setup(_selection)
-	# The animated bolt cursor with the order badge (user spec 2026-12-12).
-	var cursor: GameCursor = GameCursor.new()
-	cursor.name = "GameCursor"
-	cursor.badge_source = func() -> int:
-		return _selection.cursor_badge(_selection.get_viewport().get_mouse_position()) \
-			if is_instance_valid(_selection) else GameCursor.Badge.NONE
-	add_child(cursor)
+	if _menu_mode:
+		# Behind the menu: no HUD, no cursor of its own (the menu has one), no
+		# combat sounds. The UI nodes are set up (Main relies on them) but neither
+		# drawn, processed nor fed with input.
+		$UI.visible = false
+		$UI.process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		var combat_audio: CombatAudio = CombatAudio.new()
+		combat_audio.name = "CombatAudio"
+		add_child(combat_audio)
+		# FPS counter (phase 8), toggled via the main-menu options (persisted).
+		var fps_overlay: FpsOverlay = FpsOverlay.new()
+		fps_overlay.name = "FpsOverlay"
+		$UI.add_child(fps_overlay)
+		# Selected-unit counter following the mouse cursor.
+		var cursor_count: CursorCountLabel = CursorCountLabel.new()
+		cursor_count.name = "CursorCountLabel"
+		$UI.add_child(cursor_count)
+		cursor_count.setup(_selection)
+		# The animated bolt cursor with the order badge (user spec 2026-12-12).
+		var cursor: GameCursor = GameCursor.new()
+		cursor.name = "GameCursor"
+		cursor.badge_source = func() -> int:
+			return _selection.cursor_badge(_selection.get_viewport().get_mouse_position()) \
+				if is_instance_valid(_selection) else GameCursor.Badge.NONE
+		add_child(cursor)
 
 	# Terrain deformations (foundation flattening, later Landbridge) rebuild
 	# the affected mesh chunks + collision here.
@@ -360,8 +373,9 @@ func _ready() -> void:
 		_check_roundtrip_after_load()
 		_setup_endscreen_shot()
 		return
-	_setup_roundtrip_hook()
-	_setup_endscreen_shot()
+	if not _menu_mode:
+		_setup_roundtrip_hook()
+		_setup_endscreen_shot()
 	_tree_manager.spawn_trees(tree_count, GameState.ISLAND_SEED)
 	# Pure leaf/bamboo groves on grass — same area scaling AND the same bonus, so the
 	# tree-type ratio does not shift; deterministic because spawn_groves reuses the
@@ -384,6 +398,9 @@ func _ready() -> void:
 		MatchConfig.Mode.VEHICLE_BATTLE:
 			# Sandbox: five technician-crewed vehicles of one kind against an army.
 			camera_anchor = _setup_vehicle_battle(config.vehicle_kind, nav)
+		MatchConfig.Mode.MENU_BATTLE:
+			# The main menu's background: an endless battle under an orbiting camera.
+			camera_anchor = _setup_menu_battle(nav, spell_ctx)
 		MatchConfig.Mode.START_MISSION:
 			camera_anchor = _setup_test_chamber(tribes, nav)
 			GameState.start_win_tracking()
@@ -1190,6 +1207,33 @@ func _setup_vehicle_battle(kind: StringName, nav: NavGrid) -> Vector2i:
 	return player_anchor
 
 
+# --- Menu background (user spec 2026-12-12) -----------------------------------------
+
+## Camera of the menu background: distance, pitch, turn rate (one lap in about
+## three minutes) and the sideways shift that puts the fight right of the
+## centred menu panel instead of behind it.
+const MENU_CAMERA_BOOM: float = 32.0
+const MENU_CAMERA_PITCH: float = -30.0
+const MENU_CAMERA_ORBIT: float = TAU / 180.0
+const MENU_CAMERA_SHIFT: float = -16.0
+
+
+## The endless battle behind the main menu (MenuBattle) around the island centre,
+## with the camera circling it. Returns the centre.
+func _setup_menu_battle(nav: NavGrid, ctx: SpellContext) -> Vector2i:
+	var battle: MenuBattle = MenuBattle.new()
+	battle.name = "MenuBattle"
+	add_child(battle)
+	# Camera in place first: reinforcements come in where it does not look.
+	_camera_rig.global_position = nav.cell_to_world(TerrainData.center_cell(nav.terrain))
+	_camera_rig.start_orbit(MENU_CAMERA_ORBIT, MENU_CAMERA_BOOM, MENU_CAMERA_PITCH,
+		MENU_CAMERA_SHIFT)
+	battle.setup(_unit_manager, _tribe_commands, nav, ctx,
+		_camera_rig.get_node("Pitch/Camera3D") as Camera3D)
+	print("Menühintergrund: %d Einheiten zum Start" % _unit_manager.units.size())
+	return TerrainData.center_cell(nav.terrain)
+
+
 # --- Stress-test match (main menu, phase 8.2 follow-up) ---------------------------
 
 ## Four armies on the compass points around the island centre: 1000 foot units
@@ -1632,6 +1676,8 @@ func _notify(text: String) -> String:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _menu_mode:
+		return   # the menu in front takes the input
 	if event.is_action_pressed("quicksave"):
 		save_game()
 		return

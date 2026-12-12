@@ -218,7 +218,7 @@ func _throw_fireball(target: Unit) -> void:
 	if path_service == null:
 		return
 	var ball: Fireball = Fireball.new()
-	ball.setup(self, target, position + Vector3(0.0, 1.1, 0.0))
+	ball.setup(self, target, throw_point())
 	ball.terrain_data = terrain_data
 	path_service.register_projectile(ball)
 	_emit_combat_hit(&"throw")
@@ -250,6 +250,13 @@ func _bombard_building(building, delta: float) -> void:
 		_throw_fireball_at_building(building)
 
 
+## Where a fireball leaves the hand when thrown from the ground: a share of the
+## drawn body height (Balance.FIREWARRIOR_THROW_HEIGHT_FRAC; 1.1 m before the
+## unit size became a factor, user spec 2026-12-12).
+func throw_point() -> Vector3:
+	return position + Vector3(0.0, figure_height() * Balance.FIREWARRIOR_THROW_HEIGHT_FRAC, 0.0)
+
+
 ## Fires a fireball from a fixed origin at `target` (phase 7h: while stationed in
 ## a watchtower the shot leaves the platform, not the firewarrior's own — stale —
 ## position). Reuses the normal projectile.
@@ -267,7 +274,7 @@ func _throw_fireball_at_building(building) -> void:
 	if path_service == null:
 		return
 	var ball: Fireball = Fireball.new()
-	ball.setup_building(self, building, position + Vector3(0.0, 1.1, 0.0))
+	ball.setup_building(self, building, throw_point())
 	ball.terrain_data = terrain_data
 	path_service.register_projectile(ball)
 	_emit_combat_hit(&"throw")

@@ -24,8 +24,8 @@ class_name GenesisGolem extends Golem
 ##    Meter, aber nur 2/3 so stark (combat_factor()). Was am KOERPER haengt — Modell,
 ##    Koerperkreis (Trampeln, Sprung), Tempo, Takt, Drehrate, Haltungswechsel —
 ##    folgt der echten Groesse wie bei den anderen Golems.
-##  * Ab Stufe 4: Kollision mit Einheiten ignorieren und trampeln, Boden einebnen,
-##    Luftschlag. Das uebrige Riesenpaket (gerade Wege, Gebaeude niedertrampeln,
+##  * Ab Stufe 1: Kollision mit Einheiten ignorieren und trampeln (wie alle Golemins,
+##    2026-12-12). Ab Stufe 4: Boden einebnen, Luftschlag. Das uebrige Riesenpaket (gerade Wege, Gebaeude niedertrampeln,
 ##    Fahrzeuge) bekommt er nicht.
 ##  * HOLZ: Baeume faellt er mit EINEM Schlag (Rechtsklick auf einen Baum, B-Bereich)
 ##    und bekommt ihr Holz plus 50 % (abgerundet); ab Stufe 7 auch alles, was er
@@ -171,7 +171,7 @@ func _stage_up() -> void:
 	_queue_stretch()
 	_apply_speed()
 	if ignores_unit_collision() != was_giant:
-		_sync_soa_flags()   # from his giant stage he walks through units
+		_sync_soa_flags()   # from stage 1 he walks through units
 
 
 ## Kills only count — he does not grow, heal or live longer by them.
@@ -325,16 +325,14 @@ func walks_straight() -> bool:
 	return height_m() >= Balance.GENESIS_GOLEM_STRAIGHT_HEIGHT - 0.0001
 
 
-## He tramples from stage 1 (user spec 2026-11-23: every golem from its first step; before: stage 4).
+## He tramples from stage 1 (user spec 2026-11-23: every golem from its first step; before: stage 4)
+## and, since 2026-12-12, walks through units from then on as well (Golem.ignores_unit_collision;
+## before: from GENESIS_GOLEM_GIANT_STAGE).
 func tramples() -> bool:
-	return stage >= 1
+	return stage >= Balance.GOLEM_TRAMPLE_STAGE
 
 
-## From his giant stage (GENESIS_GOLEM_GIANT_STAGE) on: walking through units and the swat.
-func ignores_unit_collision() -> bool:
-	return stage >= Balance.GENESIS_GOLEM_GIANT_STAGE
-
-
+## From his giant stage (GENESIS_GOLEM_GIANT_STAGE) on: the swat.
 func can_strike_air() -> bool:
 	return stage >= Balance.GENESIS_GOLEM_GIANT_STAGE
 

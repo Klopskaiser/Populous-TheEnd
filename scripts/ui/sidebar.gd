@@ -135,6 +135,7 @@ var _crew_pause_button: Button = null
 var _crew_produce_checks: Array[CheckButton] = []
 var _crew_unload_button: Button = null   # airship "Absetzen an…" (unload arm)
 var _crew_tech_button: Button = null   # vehicles: "Mit Technikern besetzen"
+var _flak_anchor_button: Button = null   # crossbow flak: "Verankern: an/aus"
 var _golem_sit_button: Button = null   # golem "Hinsetzen" / "Aufstehen" (key V)
 var _handbook: Handbook = null   # opened from the pause menu (2026-12-06)
 var _ritual_mode_button: Button = null   # ritual chamber: golemin kills / mana (tribe-wide, 2026-12-06)
@@ -142,6 +143,10 @@ var _golem_stationary_button: Button = null   # golem "Stationär: an / aus" (cr
 ## Edge detection for the crew tab's auto-switch: last polled target, the tab
 ## to return to on deselection, and the currently active tab index.
 var _crew_target_obj: Object = null
+const FLAK_ANCHOR_TIP: String = "An: er stellt sich ab und bleibt verankert, bis du es" \
+	+ " wieder ausschaltest — fährt nicht (Fahrbefehle werden ignoriert) und schießt nur auf" \
+	+ " Ziele im Schwenkbereich des Turms (±100°) und in Reichweite. Gilt nur, solange seine" \
+	+ " eigene Besatzung ihn bedient."
 var _crew_return_tab: int = 0
 var _active_tab: int = 0
 ## Shaman portrait (below the minimap, Populous style): full live-animated
@@ -1158,6 +1163,14 @@ func _build_crew_tab() -> Control:
 	_crew_tech_button.pressed.connect(_on_crew_technicians)
 	vb.add_child(_crew_tech_button)
 
+	# Crossbow flak only (user spec 2026-12-12): stays set down until switched off,
+	# like the golem's "stationary".
+	_flak_anchor_button = Button.new()
+	_flak_anchor_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_flak_anchor_button)
+	_flak_anchor_button.pressed.connect(_on_flak_anchor)
+	vb.add_child(_flak_anchor_button)
+
 	# Golem only (user spec 2026-11-17): sit down / get up — the same as key V.
 	_golem_sit_button = Button.new()
 	_golem_sit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1200,6 +1213,12 @@ func _on_golem_sit() -> void:
 		_selection.toggle_golem_sit()
 
 
+func _on_flak_anchor() -> void:
+	if _selection != null:
+		_selection.toggle_flak_anchor()
+		_refresh_crew_tab()
+
+
 func _on_golem_stationary() -> void:
 	if _selection != null:
 		_selection.toggle_golem_stationary()
@@ -1226,6 +1245,11 @@ func _selected_crew_target() -> Object:
 	if is_instance_valid(b) and not b.under_construction and b.health > 0 \
 			and not b.demolishing and b.tribe_id == _player_id:
 		return b
+	# Several own crossbow flaks (and nothing else) share the panel for their
+	# anchor switch (user request 2026-12-12); the first stands for the group.
+	var flaks: Array[CrossbowFlak] = flak_group(_selection.selected, _player_id)
+	if flaks.size() > 1:
+		return flaks[0]
 	if _selection.selected.size() == 1:
 		var u: Unit = _selection.selected[0]
 		if is_instance_valid(u) and u is CrewedVehicle and u.state != Unit.State.DEAD \
@@ -1237,6 +1261,32 @@ func _selected_crew_target() -> Object:
 				and u.tribe_id == _player_id:
 			return u
 	return null
+
+
+## The selection as a group of live own crossbow flaks — empty as soon as
+## anything else is in it (a mixed selection keeps its own panels).
+static func flak_group(selected: Array, player_id: int) -> Array[CrossbowFlak]:
+	var out: Array[CrossbowFlak] = []
+	for u in selected:
+		if not is_instance_valid(u) or not (u is CrossbowFlak) or u.state == Unit.State.DEAD \
+				or u.tribe_id != player_id:
+			return [] as Array[CrossbowFlak]
+		out.append(u as CrossbowFlak)
+	return out
+
+
+## Anchor switch of a flak group: "an" when every one is anchored (a click lets
+## them all go), else "aus" or "teils" (a click anchors all that may hold it).
+static func flak_anchor_label(flaks: Array[CrossbowFlak]) -> String:
+	var held: int = 0
+	for f in flaks:
+		if f.anchor_held:
+			held += 1
+	if held > 0 and held == flaks.size():
+		return "Verankern: an"
+	if held > 0:
+		return "Verankern: teils (%d/%d)" % [held, flaks.size()]
+	return "Verankern: aus"
 
 
 ## Normalised occupancy view of a crew target: occupants list, slot capacity
@@ -1358,9 +1408,9 @@ func _technician_hint(e: CrewedVehicle) -> String:
 		&"flak":
 			var flak_t: CrossbowFlak = e as CrossbowFlak
 			var f_rate: float = Balance.FLAK_TECH_FIRERATE_PER_EXTRA * float(n - 1)
-			return "  — %d Techniker: +%d %% Tempo, +%d %% Feuerrate, Nachladen %s s, resistent" % [
+			return "  — %d Techniker: +%d %% Tempo, +%d %% Feuerrate, Nachladen %s s, +%d m Reichweite, resistent" % [
 				n, speed_pct, int(round(f_rate * 100.0)),
-				String.num(flak_t.reload_time(), 1)]
+				String.num(flak_t.reload_time(), 1), int(round(Balance.FLAK_TECH_RANGE_BONUS))]
 		&"airship":
 			if n < 2:
 				return "  — 1 Techniker: +%d %% Tempo, Hüllenreparatur" % [speed_pct]
@@ -1391,6 +1441,10 @@ func _refresh_crew_tab() -> void:
 		_select_tab(_crew_return_tab)
 	_crew_target_obj = target
 	if target == null:
+		return
+	var group: Array[CrossbowFlak] = flak_group(_selection.selected, _player_id)
+	if group.size() > 1:
+		_refresh_flak_group(group)
 		return
 	var view: Dictionary = _crew_view(target)
 	_crew_title.text = target.display_name() if target.has_method("display_name") \
@@ -1438,6 +1492,13 @@ func _refresh_crew_tab() -> void:
 				_crew_tech_button.tooltip_text = ("Keine freien Techniker im Umkreis von %d m" 					+ " — oder die Besatzung besteht schon ganz aus Technikern") 					% int(Balance.VEHICLE_TECH_SWAP_RADIUS)
 			else:
 				_crew_tech_button.tooltip_text = ("%d Techniker aus %d m Umkreis tauschen mit" 					+ " der übrigen Besatzung den Platz und füllen freie Plätze auf") 					% [n, int(Balance.VEHICLE_TECH_SWAP_RADIUS)]
+	if _flak_anchor_button != null:
+		_flak_anchor_button.visible = target is CrossbowFlak
+		if target is CrossbowFlak:
+			var fl: CrossbowFlak = target as CrossbowFlak
+			_flak_anchor_button.text = "Verankern: an" if fl.anchor_held else "Verankern: aus"
+			_flak_anchor_button.disabled = not fl.anchor_held and not fl._may_hold_anchor()
+			_flak_anchor_button.tooltip_text = FLAK_ANCHOR_TIP
 	if _golem_sit_button != null:
 		_golem_sit_button.visible = target is Golem
 		if target is Golem:
@@ -1501,6 +1562,41 @@ func _on_crew_eject(index: int) -> void:
 
 ## The selected shop's product kinds as switches (own shops only); the state is
 ## the tribe's, so every shop shows the same.
+## Crew panel for several selected own crossbow flaks: only the shared anchor
+## switch — slots, eject and technician swap belong to one vehicle each.
+func _refresh_flak_group(group: Array[CrossbowFlak]) -> void:
+	var held: int = 0
+	var crewed: int = 0
+	for f in group:
+		if f.anchor_held:
+			held += 1
+		if f._may_hold_anchor():
+			crewed += 1
+	_crew_title.text = "%d Bolzenwerfer" % group.size()
+	_crew_info.text = "%d verankert, %d mit Besatzung" % [held, crewed]
+	_crew_info.visible = true
+	for btn in _crew_slot_buttons:
+		btn.visible = false
+	_crew_pause_button.visible = false
+	_refresh_crew_produce(null)
+	if _crew_unload_button != null:
+		_crew_unload_button.visible = false
+	if _crew_tech_button != null:
+		_crew_tech_button.visible = false
+	if _golem_sit_button != null:
+		_golem_sit_button.visible = false
+	if _ritual_mode_button != null:
+		_ritual_mode_button.visible = false
+	if _golem_stationary_button != null:
+		_golem_stationary_button.visible = false
+	if _flak_anchor_button != null:
+		_flak_anchor_button.visible = true
+		_flak_anchor_button.text = flak_anchor_label(group)
+		_flak_anchor_button.disabled = held < group.size() and crewed == 0
+		_flak_anchor_button.tooltip_text = FLAK_ANCHOR_TIP + " Bei mehreren: ein Klick verankert" \
+			+ " alle mit eigener Besatzung; sind schon alle verankert, löst er alle."
+
+
 func _refresh_crew_produce(target: Object) -> void:
 	var player: Tribe = _player_tribe()
 	var kinds: Array[StringName] = []

@@ -3,14 +3,14 @@ Mechanik vollstaendig: true; Raeder 4, Anker 3, Schornstein true, Riemen true, F
   Wheel_FR  Radius 0.280 m, Seite -0.560 m
   Wheel_RL  Radius 0.280 m, Seite +0.560 m
   Wheel_RR  Radius 0.280 m, Seite -0.560 m
-Kurbel: Radius 0.2250, Pleuel 0.6200, Zapfen hinten z 0.3431, vorn z 0.8000, vorderer Totpunkt Phase 0.5219
-Kerbe gespannt (0.0, 0.89, 0.26307) (erwartet x 0, y 0.89, z 0.263)
-Schlitten ueber eine Umdrehung: z 0.3431 .. 0.8000 (Ruhelage 0.3431 = hinten)
-  Limb_L: Spitze (0.815949, 0.01, -0.391954), Sehne lang 0.9686
-  Limb_R: Spitze (-0.815949, 0.01, -0.391954), Sehne lang 0.9686
+Turm: true bei (0.0, 0.52, 0.62); Kurbel: Radius 0.1250, Pleuel 0.4000, Zapfen vorn z -0.2659 (Ruhe), hinten z -0.5203, hinterer Totpunkt Phase 0.4803
+Kerbe gespannt (0.0, 0.37, -0.150371) (Turmraum, erwartet x 0, y 0.37, z -0.150); entspannt z 0.1000, Klaue 0.3699 vor dem Zapfen
+Schlitten ueber eine Umdrehung: z -0.5203 .. -0.2659 (Ruhelage -0.2659 = vorn)
+  Limb_L: Spitze (0.850899, 0.01, -0.308822), Sehne lang 0.9700
+  Limb_R: Spitze (-0.850899, 0.01, -0.308822), Sehne lang 0.9700
 Dampf: Wolken sichtbar 3 von 6
 Live: Besatzung 4 nach 0.1 s, Motor 1.8 rad/s (Leerlauf 2.5)
-Live: Feuer nach 1.70 s, Modus 2, Munition 26, Motor 14.0 rad/s, Geschosse 1
-Live: Nachladen nach 13.3 s, Rest 2.17 von 4.00 s, Stapel 0.47
-Live: Fahrt, Modus 0 (0 = aufgenommen), Tempo-Motor 9.0 rad/s, Rad -2.53 rad
+Live: Feuer nach 1.65 s, Modus 2, Munition 16, Motor 14.0 rad/s, Geschosse 1, Turm 91 Grad, Wagen (0.0, 0.0, 1.0)
+Live: Nachladen nach 16.1 s, Rest 2.13 von 4.00 s, Stapel 0.49
+Live: Fahrt, Modus 0 (0 = aufgenommen), Tempo-Motor 9.0 rad/s, Rad -0.36 rad
 Live: Wrack, Modell sichtbar false, Geschosse/Truemmer 1

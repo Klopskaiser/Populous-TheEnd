@@ -8,7 +8,7 @@ extends SceneTree
 ##   godot --path . -s res://tests/diag_flak_model.gd -- <output dir>
 ## Without an output dir the stills land in user://flak_model/.
 ##
-## The model comes from tools/fahrzeuge/bolzenwerfer_bauen.py (see LIESMICH.md
+## The model comes from tools/fahrzeuge/bolzenwerfer_turm_bauen.py (see LIESMICH.md
 ## there); after rebuilding run `--headless --import` once, then this script. It
 ## instantiates the REAL unit scene and sets the simulation state, so what moves
 ## here is what moves in the game (CrossbowFlak._tick_visual -> FlakRig).
@@ -18,17 +18,19 @@ extends SceneTree
 ##                  a 1.44 m post for scale (height of a unit sprite)
 ##   2_nah_vorn, 3_nah_hinten, 4_nah_rechts   close views, packed
 ##   5_verankern    setting down: deploy fraction 0 / 0.35 / 0.7 / 1
-##   6_schuss, 7_schuss_oben   one cocking cycle: phase 0.02 / 0.2 / 0.4 / 0.55 / 0.75 / 1
+##   6_schuss, 7_schuss_oben   one cocking cycle: phase 0.02 / 0.2 / 0.48 (in the notch) / 0.6 / 0.8 / 1
 ##   8_nachladen    reload progress 0.08 / 0.3 / 0.6 / 0.92, then full again
 ##   9_farben       the four tribe colours and neutral grey
 ##   10_standard    the game's default zoom (boom 45), packed and set down, with a
 ##                  threefold enlarged crop
 ##   11_dampf       engine running: steam puffs after 2.5 s of firing
+##   16_turm        set down, the turret swung -100 / -50 / 0 / +50 / +100 deg (game camera)
 ##   12_live_feuer, 13_live_nachladen, 14_live_fahrt, 15_live_wrack   a REAL crewed flak
 ##                  in a small simulated world (UnitManager ticking in the tree): firing
 ##                  at three tough enemies, reloading the empty magazine, driving off,
 ##                  0.3 s after its destruction
-## messwerte.txt: nodes found, crank geometry read from the model, slider travel.
+## messwerte.txt: nodes found, crank geometry read from the model, slider travel,
+## turret yaw and frame heading in the live run.
 
 const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
@@ -83,7 +85,7 @@ func _run() -> void:
 	await _wait(0.1)
 	await _shot("4_nah_rechts")
 
-	# 5: setting down (the left side with the cocking wheel faces the camera).
+	# 5: setting down (the left side with the crank faces the camera).
 	_reset_stage()
 	var fractions: Array[float] = [0.0, 0.35, 0.7, 1.0]
 	for i in range(fractions.size()):
@@ -96,8 +98,8 @@ func _run() -> void:
 	await _shot("5_verankern")
 
 	# 6 + 7: one cocking cycle.
-	var phases: Array[float] = [0.02, 0.2, 0.4, 0.55, 0.75, 1.0]
-	for view in [["6_schuss", 9.5, 12.0, Vector3(-1.0, 0.0, 0.0), 2.6],
+	var phases: Array[float] = [0.02, 0.2, 0.48, 0.6, 0.8, 1.0]
+	for view in [["6_schuss", 12.5, 12.0, Vector3(-1.0, 0.0, 0.0), 3.0],
 			["7_schuss_oben", 13.0, 80.0, Vector3(0.0, 0.0, 1.0), 2.9]]:
 		_reset_stage()
 		for i in range(phases.size()):
@@ -173,6 +175,19 @@ func _run() -> void:
 	await _wait(0.05)
 	await _shot("11_dampf")
 
+	# 16: the turret swung within its arc; the frame stays put.
+	_reset_stage()
+	var yaws: Array[float] = [-100.0, -50.0, 0.0, 50.0, 100.0]
+	for i in range(yaws.size()):
+		var flak: CrossbowFlak = _add(FLAK_SCENE, Vector3((float(i) - 2.0) * 3.2, 0.0, 0.0),
+			Vector3(0.0, 0.0, -1.0)) as CrossbowFlak
+		_deploy(flak, 1.0)
+		flak._turret_yaw = deg_to_rad(yaws[i])
+		flak._tick_visual(0.0)
+	_aim(Vector3(0.0, 0.6, 0.0), 13.0, 55.0)
+	await _wait(0.1)
+	await _shot("16_turm")
+
 	await _live()
 
 	var file: FileAccess = FileAccess.open(_out_dir.path_join("messwerte.txt"), FileAccess.WRITE)
@@ -231,8 +246,9 @@ func _live() -> void:
 	while flak.ammo > CrossbowFlak.MAGAZINE - 4 and waited < 6.0:
 		await _wait(0.05)
 		waited += 0.05
-	_report.append("Live: Feuer nach %.2f s, Modus %d, Munition %d, Motor %.1f rad/s, Geschosse %d" % [
-		waited, flak.mode, flak.ammo, flak._engine_speed, um.projectiles.size()])
+	_report.append("Live: Feuer nach %.2f s, Modus %d, Munition %d, Motor %.1f rad/s, Geschosse %d, Turm %.0f Grad, Wagen %s" % [
+		waited, flak.mode, flak.ammo, flak._engine_speed, um.projectiles.size(), rad_to_deg(flak.turret_yaw()),
+		str(flak._heading)])
 	_look_at_flak(flak)
 	await _shot("12_live_feuer")
 	waited = 0.0
@@ -267,7 +283,7 @@ func _live() -> void:
 	bm.free()
 
 
-## Camera on the flak's left side (the one with the cocking wheel), a little ahead.
+## Camera on the flak's left side (the one with the crank), a little ahead.
 func _look_at_flak(flak: CrossbowFlak) -> void:
 	var head: Vector3 = flak._model_heading().normalized()
 	var left: Vector3 = Vector3(head.z, 0.0, -head.x)
@@ -288,16 +304,18 @@ func _measure(flak: CrossbowFlak) -> void:
 			flak._wheels[i].name, flak._wheel_radius[i], flak._wheel_side[i]])
 	if not rig.has_mechanism():
 		return
-	_report.append("Kurbel: Radius %.4f, Pleuel %.4f, Zapfen hinten z %.4f, vorn z %.4f, vorderer Totpunkt Phase %.4f" % [
-		rig._pin0.length(), rig._rod_len, rig._z_rear, rig._z_front, rig._phase_front])
-	_report.append("Kerbe gespannt %s (erwartet x 0, y 0.89, z 0.263)" % str(rig._nock_rest))
+	_report.append("Turm: %s bei %s; Kurbel: Radius %.4f, Pleuel %.4f, Zapfen vorn z %.4f (Ruhe), hinten z %.4f, hinterer Totpunkt Phase %.4f" % [
+		str(rig.turret != null), str(rig.turret.position) if rig.turret != null else "-",
+		rig._pin0.length(), rig._rod_len, rig._z_front, rig._z_rear, rig._phase_rear])
+	_report.append("Kerbe gespannt %s (Turmraum, erwartet x 0, y 0.37, z -0.150); entspannt z %.4f, Klaue %.4f vor dem Zapfen" % [
+		str(rig._nock_rest), rig._relaxed_z, rig._claw_off])
 	var lo: float = INF
 	var hi: float = -INF
 	for i in range(101):
 		var z: float = rig.slider_z(float(i) / 100.0)
 		lo = minf(lo, z)
 		hi = maxf(hi, z)
-	_report.append("Schlitten ueber eine Umdrehung: z %.4f .. %.4f (Ruhelage %.4f = hinten)" % [lo, hi, rig._z_rear])
+	_report.append("Schlitten ueber eine Umdrehung: z %.4f .. %.4f (Ruhelage %.4f = vorn)" % [lo, hi, rig._z_front])
 	for i in range(2):
 		_report.append("  %s: Spitze %s, Sehne lang %.4f" % [rig.limbs[i].name, str(rig._string_tip[i]),
 			rig.strings[i].transform.basis.z.length()])

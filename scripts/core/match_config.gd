@@ -4,7 +4,9 @@ class_name MatchConfig extends RefCounted
 ## Main._ready(). Held in GameState.match_config; when absent (direct scene
 ## start, e.g. headless checks) Main falls back to the start mission.
 
-enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL, VEHICLE_BATTLE }
+## MENU_BATTLE (user spec 2026-12-12): the silent endless battle behind the main menu
+## (MenuBattle); appended last so the saved mode numbers of the others stay.
+enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL, VEHICLE_BATTLE, MENU_BATTLE }
 
 const MIN_AI: int = 1
 const MAX_AI: int = 3
@@ -150,6 +152,15 @@ static func vehicle_battle(p_kind: StringName) -> MatchConfig:
 	return config
 
 
+## The main menu's background (user spec 2026-12-12): two armies keep sending warriors,
+## firewarriors, preachers and the three ground vehicles into an endless fight while
+## their shamans cast; silent, no win tracking, never saved. Driven by MenuBattle.
+static func menu_battle() -> MatchConfig:
+	var config: MatchConfig = MatchConfig.new()
+	config.mode = Mode.MENU_BATTLE
+	return config
+
+
 ## German name of a vehicle kind (menu, mode label).
 static func vehicle_label(kind: StringName) -> String:
 	match kind:
@@ -216,6 +227,8 @@ func mode_label() -> String:
 			return "Stresstest"
 		Mode.VEHICLE_BATTLE:
 			return "Fahrzeugszenario (%s)" % vehicle_label(vehicle_kind)
+		Mode.MENU_BATTLE:
+			return "Menühintergrund"
 	return "Partie"
 
 

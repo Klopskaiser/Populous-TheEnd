@@ -7563,3 +7563,16 @@ func test_a_stage_up_heals_a_hundred_at_once() -> void:
 	check(g.growth_steps == 1 and g.health == 300 + Balance.GOLEM_HP_PER_KILL + 100,
 		"the growth step heals 15 + 100 as well (%d)" % g.health)
 	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-12: Durchmarschieren und Trampeln gehoeren zusammen und gelten fuer alle
+## Golemins ab der ersten Stufe (Balance.GOLEM_TRAMPLE_STAGE).
+func test_walking_through_units_goes_with_trampling_from_level_one() -> void:
+	var w: Dictionary = _make_world()
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	check(Balance.GOLEM_TRAMPLE_STAGE == 1, "the first level")
+	check(not g.tramples() and not g.ignores_unit_collision(), "level 0: neither")
+	for lvl in range(1, Balance.GOLEM_MAX_LEVEL + 1):
+		_level_to(g, lvl)
+		check(g.tramples() and g.ignores_unit_collision(), "level %d: both" % lvl)
+	_free_world(w)

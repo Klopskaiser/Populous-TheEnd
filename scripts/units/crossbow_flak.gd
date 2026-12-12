@@ -5,10 +5,18 @@ class_name CrossbowFlak extends CrewedVehicle
 ## 2 fire). Slower than a brave (FLAK_SPEED 3.5).
 ##
 ## - Two modes: PACKED (drives at brave speed, cannot fire) and DEPLOYED (set
-##   down, fires, turns almost instantly). Switching takes FLAK_DEPLOY_TIME /
-##   FLAK_PACK_TIME and happens on its own: a move order packs it up first, a
-##   target in range sets it down.
-## - Fires FlakBolts (150/min) that pierce up to 6 units on their way, fly to the
+##   down, fires). Switching takes FLAK_DEPLOY_TIME / FLAK_PACK_TIME and happens
+##   on its own: a move order packs it up first, a target in range sets it down.
+## - Turret (user spec 2026-12-12): set down, the frame stays put and only the
+##   crossbow swings, up to FLAK_TURRET_ARC (100 deg) to either side at
+##   FLAK_TURRET_TURN_RATE. A target beyond the arc packs it up; the frame turns
+##   onto it at FLAK_TURN_RATE and it sets down again. Bolts leave the muzzle in
+##   front of the turret (_muzzle_along) along the crossbow (swing fire): it fires
+##   once that line passes within FLAK_SWING_FIRE_OFFSET of the aim point.
+## - Switch "Verankern" (anchor_held, 2026-12-12): sets it down and keeps it set
+##   down until switched off, while its own crew serves it; move orders are
+##   ignored, only targets within the turret's arc and range are taken.
+## - Fires FlakBolts (160/min) that pierce up to 6 units on their way, fly to the
 ##   range limit and land in the ground (FlakBolt). Leads moving targets like the
 ##   catapult. Friendly fire like the catapult.
 ## - Magazine of FLAK_MAGAZINE (20) bolts; empty -> reload_time(): FLAK_RELOAD_TIME
@@ -44,8 +52,18 @@ const MIN_RANGE: float = Balance.FLAK_MIN_RANGE
 const MAGAZINE: int = Balance.FLAK_MAGAZINE
 const SHOT_INTERVAL: float = Balance.FLAK_SHOT_INTERVAL
 const AIM_TOLERANCE: float = Balance.FLAK_AIM_TOLERANCE
-## The muzzle sits this far ahead of the axle centre.
+## Swing fire: it fires once the crossbow's line passes this close to the aim point
+## (the graze radius: a graze is enough).
+const SWING_FIRE_OFFSET: float = Balance.FLAK_SWING_FIRE_OFFSET
+## The muzzle sits this far ahead of the axle centre (turret straight ahead).
 const MUZZLE_OFFSET: float = 1.0
+## The turret axis sits this far ahead of the axle centre (model: TURM_Z).
+const TURRET_PIVOT_OFFSET: float = 0.62
+const TURRET_ARC: float = Balance.FLAK_TURRET_ARC
+## Crew slots this far further back than on the other vehicles (turret, 2026-12-12).
+const CREW_RANK_SHIFT: float = -0.3
+## The limbs sweep this far about the turret axis (tip radius plus the arm).
+const LIMB_SWEEP_RADIUS: float = 1.05
 ## Line-of-fire checks are reused this long for the same target (seconds).
 const LINE_CHECK_INTERVAL: float = 0.2
 ## At most this many candidates get a line check per target scan.
@@ -80,8 +98,20 @@ var _reload_left: float = 0.0
 ## Seconds since the last shot (refill after reload_time()).
 var _since_shot: float = 0.0
 var _shot_cooldown: float = 0.0
-## Frame heading, slewed toward `facing` (fast when deployed).
+## Frame heading, slewed toward `facing` only while packed.
 var _heading: Vector3 = Vector3.ZERO
+## Turret yaw relative to the frame (rad, +- TURRET_ARC; positive = to the left).
+var _turret_yaw: float = 0.0
+## A target beyond the turret's arc: pack up, turn the frame onto it, set down.
+var _turn_hull: bool = false
+## Switch "Verankern" (user spec 2026-12-12, like the golem's "stationary"): it sets
+## down and stays set down until switched off. No driving (move orders are ignored),
+## only targets the turret reaches from where it stands. Cleared as soon as none of
+## its own crew serves it any more.
+var anchor_held: bool = false
+## The point the turret aims at (last _face_point; INF = none): it aims from its own
+## axis, which sits TURRET_PIVOT_OFFSET ahead of the centre that `facing` is taken from.
+var _turret_aim: Vector3 = Vector3.INF
 ## Lead tracking (same scheme as SiegeEngine).
 var _track_unit: Unit = null
 var _track_pos: Vector3 = Vector3.ZERO
@@ -125,6 +155,9 @@ func _init() -> void:
 	min_move_crew = MIN_MOVE_CREW
 	min_fire_crew = MIN_FIRE_CREW
 	vehicle_separation = Balance.FLAK_SEPARATION
+	# The front pair stands behind the sweep of the limbs (radius ~1 m about the
+	# turret axis, TURRET_PIVOT_OFFSET ahead): 1.3 m from the axis instead of 1.1.
+	crew_rank_shift = CREW_RANK_SHIFT
 
 
 ## Destroyed on the ground it explodes like the fire ram, with the same death blast
@@ -146,8 +179,20 @@ func build_wood() -> int:
 	return Balance.FLAK_WOOD
 
 
+## How far it fires right now: FIRE_RANGE, FLAK_TECH_RANGE_BONUS more with a
+## technician aboard (user spec 2026-12-12, like the catapult); the bolt flies as far
+## (bolt_range). CLOSE_IN_RANGE stays.
 func fire_range() -> float:
-	return FIRE_RANGE
+	return FIRE_RANGE + _tech_range_bonus()
+
+
+## How far a bolt flies before it lands: FLAK_BOLT_RANGE, plus the technician bonus.
+func bolt_range() -> float:
+	return Balance.FLAK_BOLT_RANGE + _tech_range_bonus()
+
+
+func _tech_range_bonus() -> float:
+	return Balance.FLAK_TECH_RANGE_BONUS if technician_crew_count() > 0 else 0.0
 
 
 func _model_heading() -> Vector3:
@@ -206,6 +251,11 @@ func tick(delta: float) -> void:
 
 
 func _tick_mode(delta: float) -> void:
+	if anchor_held:
+		if not _may_hold_anchor():
+			anchor_held = false
+		elif mode == Mode.PACKED or mode == Mode.PACKING:
+			_ready_to_fire()   # sets down (a pack in progress reverses)
 	if mode != Mode.DEPLOYING and mode != Mode.PACKING:
 		return
 	_mode_timer -= delta
@@ -229,8 +279,10 @@ func _tick_magazine(delta: float) -> void:
 		ammo = MAGAZINE   # a pause (driving or standing) refills the magazine
 
 
-## Rotates the frame toward `facing`: almost instantly when deployed, at the
-## usual vehicle rate while packed.
+## Packed, the frame turns toward `facing` at the vehicle rate and the turret
+## swings back to straight ahead. Setting down, set down and packing up the frame
+## stays put; the turret follows `facing` within its arc (back to straight ahead
+## while packing up).
 func _slew_heading(delta: float) -> void:
 	var target: Vector3 = Vector3(facing.x, 0.0, facing.z)
 	if target.length_squared() < 0.000001:
@@ -239,30 +291,107 @@ func _slew_heading(delta: float) -> void:
 	if _heading == Vector3.ZERO:
 		_heading = target
 		return
-	var rate: float = Balance.FLAK_TURN_RATE_DEPLOYED if mode == Mode.DEPLOYED \
-		else Balance.FLAK_TURN_RATE
-	var cur: float = atan2(_heading.x, _heading.z)
-	var want: float = atan2(target.x, target.z)
-	var diff: float = wrapf(want - cur, -PI, PI)
-	var step: float = rate * delta
-	if absf(diff) <= step:
-		_heading = target
-	else:
-		var a: float = cur + signf(diff) * step
-		_heading = Vector3(sin(a), 0.0, cos(a))
+	var turret_step: float = Balance.FLAK_TURRET_TURN_RATE * delta
+	if mode == Mode.PACKED:
+		_turret_aim = Vector3.INF
+		_turret_yaw = move_toward(_turret_yaw, 0.0, turret_step)
+		var cur: float = atan2(_heading.x, _heading.z)
+		var diff: float = wrapf(atan2(target.x, target.z) - cur, -PI, PI)
+		var step: float = Balance.FLAK_TURN_RATE * delta
+		if absf(diff) <= step:
+			_heading = target
+		else:
+			var a: float = cur + signf(diff) * step
+			_heading = Vector3(sin(a), 0.0, cos(a))
+		return
+	var want: float = 0.0
+	if mode != Mode.PACKING:
+		var dir: Vector3 = target
+		if _turret_aim != Vector3.INF:
+			var pivot: Vector3 = _turret_pivot()
+			var to: Vector3 = Vector3(_turret_aim.x - pivot.x, 0.0, _turret_aim.z - pivot.z)
+			if to.length_squared() > 0.000001:
+				dir = to.normalized()
+		want = clampf(_angle_off_frame(dir), -TURRET_ARC, TURRET_ARC)
+	_turret_yaw = move_toward(_turret_yaw, want, turret_step)
 
 
+## `facing` points from the centre; the turret remembers the point itself.
+func _face_point(point: Vector3) -> void:
+	super._face_point(point)
+	_turret_aim = point
+
+
+## Signed angle (rad) of the flat direction `dir` from the frame heading.
+func _angle_off_frame(dir: Vector3) -> float:
+	var head: Vector3 = _model_heading()
+	return wrapf(atan2(dir.x, dir.z) - atan2(head.x, head.z), -PI, PI)
+
+
+## Where the crossbow points: frame heading turned by the turret yaw.
+func turret_heading() -> Vector3:
+	var head: Vector3 = _model_heading()
+	var a: float = atan2(head.x, head.z) + _turret_yaw
+	return Vector3(sin(a), 0.0, cos(a))
+
+
+func turret_yaw() -> float:
+	return _turret_yaw
+
+
+## Swing fire (user spec 2026-12-12): the bolt flies along the crossbow, so it may
+## fire once that line (through the turret axis) passes within SWING_FIRE_OFFSET of
+## `point` ahead of the turret — early in the swing at close range, only well
+## aligned far out.
 func _aimed_at(point: Vector3) -> bool:
+	return swing_miss(point) <= SWING_FIRE_OFFSET
+
+
+## How far (flat, m) the crossbow's current line passes beside `point`; INF when
+## the point lies behind the turret axis.
+func swing_miss(point: Vector3) -> float:
+	var head: Vector3 = turret_heading()
+	var pivot: Vector3 = _turret_pivot()
+	var to: Vector3 = Vector3(point.x - pivot.x, 0.0, point.z - pivot.z)
+	if to.dot(head) <= 0.0:
+		return INF
+	return absf(to.x * head.z - to.z * head.x)
+
+
+## Can the turret reach `point` without turning the frame?
+func _turret_reaches(point: Vector3) -> bool:
 	var to: Vector3 = Vector3(point.x - position.x, 0.0, point.z - position.z)
 	if to.length_squared() < 0.000001:
 		return true
-	var head: Vector3 = _model_heading()
-	return absf(wrapf(atan2(to.x, to.z) - atan2(head.x, head.z), -PI, PI)) <= AIM_TOLERANCE
+	return absf(_angle_off_frame(to)) <= TURRET_ARC
+
+
+## True when the frame lets the turret take `point`. A point beyond the arc
+## packs the flak up; packed, the frame turns (_slew_heading) until it points
+## at it, then the flak may set down again.
+func _frame_allows(point: Vector3) -> bool:
+	if anchor_held:
+		_turn_hull = false
+		return _turret_reaches(point)   # held anchored: the frame never turns
+	if not _turret_reaches(point):
+		_turn_hull = true
+	if not _turn_hull:
+		return true
+	if not _ready_to_drive():
+		return false   # packing up first
+	var to: Vector3 = Vector3(point.x - position.x, 0.0, point.z - position.z)
+	if to.length_squared() > 0.000001 and absf(_angle_off_frame(to)) > AIM_TOLERANCE:
+		return false   # the frame is still turning
+	_turn_hull = false
+	return true
 
 
 ## True when the flak may drive now; otherwise starts packing up (a deploy in
-## progress reverses and takes only the time already spent setting down).
+## progress reverses and takes only the time already spent setting down). Held
+## anchored it never drives and stays set down.
 func _ready_to_drive() -> bool:
+	if anchor_held:
+		return false
 	match mode:
 		Mode.PACKED:
 			return true
@@ -306,6 +435,44 @@ func _tick_yield(delta: float) -> void:
 	if mode != Mode.PACKED:
 		return
 	super._tick_yield(delta)
+
+
+# --- Anchor switch -------------------------------------------------------------------
+
+## Only its own crew can hold it anchored: at least one active (serving) member and
+## not a neutral, abandoned vehicle.
+func _may_hold_anchor() -> bool:
+	return state != State.DEAD and not is_neutral() and active_crew_count() > 0
+
+
+## Switch "Verankern". On: it stops, sets down and stays set down; false when it may
+## not (nobody of its own crew serves it). Off: it stays where it is and packs up
+## with the next move order.
+func set_anchor_held(on: bool) -> bool:
+	if not on:
+		anchor_held = false
+		return true
+	if not _may_hold_anchor():
+		return false
+	anchor_held = true
+	_turn_hull = false
+	if state == State.MOVE:
+		_clear_path()
+		_set_state(State.IDLE)
+	_ready_to_fire()
+	return true
+
+
+## Held anchored it does not drive: move orders are ignored.
+func order_move(target: Vector3, queue_up: bool = false, aggressive: bool = false) -> void:
+	if anchor_held:
+		return
+	super.order_move(target, queue_up, aggressive)
+
+
+## Held anchored: can it fire at `point` from where it stands (arc and range)?
+func _reachable_while_held(point: Vector3) -> bool:
+	return _turret_reaches(point) and _flat_dist(position, point) <= fire_range()
 
 
 # --- Targeting -----------------------------------------------------------------------
@@ -375,6 +542,8 @@ func _auto_acquire(delta: float) -> bool:
 		_closing_in = driving
 		return true
 	var b = _scan_enemy_building(aggro_radius())
+	if b != null and anchor_held and not _reachable_while_held(b.center_world()):
+		b = null
 	if b != null:
 		_set_building_target(b, true)   # keep the move route (resume after)
 		_closing_in = driving
@@ -394,7 +563,7 @@ func _tick_idle(delta: float) -> void:
 ## How close a target must be before it stops and fires: the full FIRE_RANGE
 ## when it stands, CLOSE_IN_RANGE while it is driving up to the target.
 func _attack_reach() -> float:
-	return CLOSE_IN_RANGE if _closing_in else FIRE_RANGE
+	return CLOSE_IN_RANGE if _closing_in else fire_range()
 
 
 func _tick_attack(delta: float) -> void:
@@ -446,12 +615,17 @@ func _retarget_or_idle() -> void:
 
 func _shoot_unit(target: Unit, delta: float) -> void:
 	_track_target(target, delta)
+	if anchor_held and not _target_ordered and not _reachable_while_held(target.position):
+		# Held anchored it cannot follow an auto target that left its arc or range.
+		_end_attack()
+		_retarget_or_idle()
+		return
 	var dist: float = reach_dist_to(target)
 	if dist > _attack_reach():
 		# Whoever is already in range beats the chase of an AUTO target; an
 		# ordered target (or the ordered vehicle's crew) is kept.
 		if not _target_ordered and _due_to_scan(delta):
-			var near: Unit = _nearest_enemy_unit(FIRE_RANGE)
+			var near: Unit = _nearest_enemy_unit(fire_range())
 			if near != null and near != target:
 				_begin_attack(near)
 				return
@@ -469,7 +643,7 @@ func _shoot_unit(target: Unit, delta: float) -> void:
 		# A wall (or a building) is in the way: never fire into it, move up.
 		# An auto target gives way to one in range with a clear line.
 		if not _target_ordered and _due_to_scan(delta):
-			var other: Unit = _nearest_enemy_unit(FIRE_RANGE)
+			var other: Unit = _nearest_enemy_unit(fire_range())
 			if other != null and other != target and _line_clear_to_unit(other):
 				_begin_attack(other)
 				return
@@ -486,7 +660,7 @@ func _shoot_unit(target: Unit, delta: float) -> void:
 ## `building`: the target building (its own footprint is no obstacle).
 func _shoot_point(target_pos: Vector3, delta: float, approach: bool,
 		may_fire: bool = true, building = null) -> void:
-	if _flat_dist(position, target_pos) > FIRE_RANGE:
+	if _flat_dist(position, target_pos) > fire_range():
 		if not approach:
 			return
 		_in_melee = false
@@ -513,6 +687,8 @@ func _shoot_point(target_pos: Vector3, delta: float, approach: bool,
 	_in_melee = true
 	if active_crew_count() < MIN_FIRE_CREW:
 		return
+	if not _frame_allows(target_pos):
+		return   # beyond the turret's arc: the frame turns first
 	if not _ready_to_fire():
 		return   # setting down
 	if _reload_left > 0.0 or ammo <= 0 or _shot_cooldown > 0.0:
@@ -534,13 +710,12 @@ func _fire(target_pos: Vector3) -> void:
 	_cycle_len = _shot_cooldown
 	if path_service == null:
 		return
-	var head: Vector3 = _model_heading()
-	var muzzle: Vector3 = position + head * MUZZLE_OFFSET
-	var ground: float = terrain_data.get_height(muzzle.x, muzzle.z) \
-		if terrain_data != null else position.y
-	muzzle.y = ground + FlakBolt.FLY_HEIGHT
+	# Swing fire: the bolt leaves along the crossbow, not straight at the target
+	# (_aimed_at lets it fire only when that line passes close enough).
+	var head: Vector3 = turret_heading()
+	var muzzle: Vector3 = _muzzle_along(head)
 	var bolt: FlakBolt = FlakBolt.new()
-	bolt.setup(self, muzzle, target_pos, Balance.FLAK_BOLT_RANGE)
+	bolt.setup(self, muzzle, muzzle + head * maxf(_flat_dist(muzzle, target_pos), 1.0), bolt_range())
 	path_service.register_projectile(bolt)
 	# Own shot sound (2026-12-11, like the catapult's siege_fire): a flak_fire
 	# asset takes over, otherwise the shared "throw" whoosh plays as before.
@@ -564,12 +739,29 @@ func _play_reload_sound(key: StringName) -> void:
 		audio.play_sfx(key, position)
 
 
-## Muzzle point for a shot at `aim` (the frame turns to it before firing).
+## Muzzle point for a shot at `aim` (the turret turns to it before firing).
 func _muzzle_toward(aim: Vector3) -> Vector3:
-	var to: Vector3 = Vector3(aim.x - position.x, 0.0, aim.z - position.z)
-	var head: Vector3 = to.normalized() if to.length_squared() > 0.000001 \
-		else _model_heading()
-	var muzzle: Vector3 = position + head * MUZZLE_OFFSET
+	var pivot: Vector3 = _turret_pivot()
+	var to: Vector3 = Vector3(aim.x - pivot.x, 0.0, aim.z - pivot.z)
+	return _muzzle_along(to.normalized() if to.length_squared() > 0.000001 \
+		else turret_heading())
+
+
+## The turret axis on the ground (y = position.y).
+## True when `point` stands so close to the turret axis that it is not ahead of
+## the muzzle — a bolt could never reach it (MIN_RANGE, measured from the axis).
+func too_close(point: Vector3) -> bool:
+	return _flat_dist(_turret_pivot(), point) < MIN_RANGE
+
+
+func _turret_pivot() -> Vector3:
+	return position + _model_heading().normalized() * TURRET_PIVOT_OFFSET
+
+
+## Muzzle point with the crossbow pointing along the flat direction `head`, at
+## bolt height above the ground there.
+func _muzzle_along(head: Vector3) -> Vector3:
+	var muzzle: Vector3 = _turret_pivot() + head * (MUZZLE_OFFSET - TURRET_PIVOT_OFFSET)
 	var ground: float = terrain_data.get_height(muzzle.x, muzzle.z) \
 		if terrain_data != null else position.y
 	muzzle.y = ground + FlakBolt.FLY_HEIGHT
@@ -600,7 +792,8 @@ func _line_clear_to_unit(u: Unit) -> bool:
 
 ## Lead point at chest height (FlakBolt.FLY_HEIGHT above the ground there).
 func _lead_aim(target: Unit) -> Vector3:
-	var aim: Vector3 = lead_point(position, target.position, _track_vel)
+	# The bolt starts at the muzzle in front of the turret (swing fire).
+	var aim: Vector3 = lead_point(_muzzle_toward(target.position), target.position, _track_vel)
 	var ground: float = terrain_data.get_height(aim.x, aim.z) \
 		if terrain_data != null else target.position.y
 	aim.y = ground + FlakBolt.FLY_HEIGHT
@@ -659,7 +852,8 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 				cands.append(v)
 	var best: Unit = null
 	var best_d: float = INF
-	var in_range: Array = []   # [dist, unit] within FIRE_RANGE
+	var in_range: Array = []   # [dist, unit] within fire_range()
+	var reach: float = fire_range()
 	for u in cands:
 		if u == null or not is_instance_valid(u) or u == self:
 			continue
@@ -668,9 +862,11 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 		if not u.is_targetable() or u.rides_airborne() or u.garrison_housed:
 			continue
 		var d: float = reach_dist_to(u)
-		if d > max_range or _flat_dist(position, u.position) < MIN_RANGE:
+		if d > max_range or too_close(u.position):
 			continue
-		if d <= FIRE_RANGE:
+		if anchor_held and (d > reach or not _turret_reaches(u.position)):
+			continue   # held anchored: only what it can hit from where it stands
+		if d <= reach:
 			in_range.append([d, u])
 		if d < best_d:
 			best_d = d
@@ -692,7 +888,7 @@ func _create_model() -> void:
 	_model = root
 
 	# The real model (assets/models/units/crossbow_flak.glb, built by
-	# tools/fahrzeuge/bolzenwerfer_bauen.py) when present; FlakRig moves its parts.
+	# tools/fahrzeuge/bolzenwerfer_turm_bauen.py) when present; FlakRig moves its parts.
 	var custom: Node3D = AssetLibrary.instantiate_model("models/units/crossbow_flak.glb")
 	if custom != null:
 		root.add_child(custom)
@@ -816,11 +1012,13 @@ func _tick_visual(delta: float) -> void:
 	for hinge in _legs:
 		hinge.rotation.x = lerpf(-PI * 0.5, -0.35, down)
 	if _bow != null:
+		_bow.rotation.y = _turret_yaw
 		_bow.position.z = 0.1 - 0.12 * (1.0 - _recoil / RECOIL_TIME)
 
 
 ## Feeds the simulation state to the model's moving parts.
 func _pose_rig(delta: float) -> void:
+	_rig.pose_turret(_turret_yaw)
 	_rig.pose_anchors(deploy_fraction())
 	var phase: float = clampf(_cycle_time / maxf(_cycle_len, 0.001), 0.0, 1.0)
 	var reloading: bool = _reload_left > 0.0
