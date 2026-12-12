@@ -683,6 +683,14 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   von innen nicht zu sehen. Die Brocken sind offene Schalen wie bei der Feuerramme. Verliert während der
   Sequenz ein Stamm seine letzte Einheit, gilt dieses Ergebnis vor dem Unentschieden.
 
+### Kollisionsabstand der Fahrzeuge (Nutzervorgabe 2026-12-12)
+
+`Unit.vehicle_separation` ist der Mittenabstand, bei dem sich zwei Fahrzeuge berühren; Fußeinheiten weichen
+ab der Hälfte aus (`CrewedVehicle.body_radius`). Kleinere Kollisionsfläche für die Bodenfahrzeuge:
+Bolzenwerfer 3,0 → 2,0 m (`Balance.FLAK_SEPARATION`), Feuerramme 3,0 → 2,5 m (`FIRERAM_SEPARATION`), Katapult
+3,2 → 2,8 m (`SIEGE_SEPARATION`). Luftschiffe bleiben bei 2,0 m (`AIRSHIP_SEPARATION`). Klickfläche und
+Auswahlring sind unverändert. Prüfung: `tests/test_flak.gd`.
+
 ### Fahrzeuge als Angriffsziel (Nutzervorgabe 2026-12-11)
 - Ein Rechtsklick auf ein **bemanntes feindliches Bodenfahrzeug** ist ein Angriffsbefehl
   (`SelectionManager._enemy_vehicle_under_cursor`, vorher nur Luftschiffe; `TribeCommands.order_attack`).

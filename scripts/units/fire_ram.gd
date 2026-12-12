@@ -124,7 +124,7 @@ func _init() -> void:
 	crew_side_offset = 0.75
 	crew_rank_spacing = 0.85
 	vehicle_ring_scale = 3.4
-	vehicle_separation = 3.0
+	vehicle_separation = Balance.FIRERAM_SEPARATION
 	# Smaller footprint than the shared vehicle default (1.4 x 2.2).
 	chassis_half_width = 0.6
 	chassis_half_length = 0.9

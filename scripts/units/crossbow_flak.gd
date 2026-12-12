@@ -124,7 +124,7 @@ func _init() -> void:
 	max_crew = MAX_CREW
 	min_move_crew = MIN_MOVE_CREW
 	min_fire_crew = MIN_FIRE_CREW
-	vehicle_separation = 3.0
+	vehicle_separation = Balance.FLAK_SEPARATION
 
 
 ## Destroyed on the ground it explodes like the fire ram, with the same death blast

@@ -95,7 +95,7 @@ func _init() -> void:
 	# Vehicle-vs-vehicle spacing (phase 8.2): body ~1x2 m plus the crew slots
 	# (side offset 0.95, rank spacing 0.85) — engines parked/marching together
 	# used to overlap visually and their crews clipped into each other.
-	vehicle_separation = 3.2
+	vehicle_separation = Balance.SIEGE_SEPARATION
 
 
 func unit_kind() -> StringName:
