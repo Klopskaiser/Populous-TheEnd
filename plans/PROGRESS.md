@@ -15085,3 +15085,24 @@ Reaktion „schon rollend“); nur fliegende verfehlt er, wenn ihre Brust mehr a
   Maßstab Katapult (heute nicht geändert): früh 66 (12 Gefechte), jetzt 52,9 (36 Gefechte, 10624 HP,
   96,5 Tote). Der Abstand zum Katapult schrumpft von ~73 auf ~22 Gegner. Den Morgenstand selbst kann man
   nicht nachmessen (kein Git-Stand).
+
+## 2026-12-12: Baumwachstum mit Funken, ein Ring
+Nutzervorgabe: Doppelkreis unnötig, ein Ring mit subtilerem Rand, dazu grüne Partikel, die auftauchen und
+verglühen. `TreeManager._rebuild_zone_mesh` zeichnet je Zone einen Ring, der von außen (Alpha 0,45) über
+0,45 m nach innen ausläuft (`TerrainRing.add_band_fade`), und hängt je Zone ein `GrowthZoneLook` an:
+MultiMesh mit 36 Funken auf gehashten Punkten im Kreis (Bodenhöhe einmal abgetastet), Aufstieg, Anschwellen
+und Verglühen im Shader `growth_motes.gdshader` (additiv, je Zyklus leicht versetzt). Ein- und Ausblenden über
+`GrowthZoneLook.fade` in `_tick_growth_zones`. Partikelknoten gibt es im Projekt weiterhin keine. Optik-Diagnose
+`tests/diag_growth_zone_look.gd`; Standbilder angesehen (Funken zuerst zu klein, dann 0,3 m und heller).
+Entwurfsordner `tools/fahrzeuge/ausgang_turm` gelöscht (Nutzervorgabe).
+
+## 2026-12-12: Handbuch mit Fahrzeugleben, Feuerball schneller
+- Nutzervorgabe: im Handbuch das Leben der Fahrzeuge. `Handbook.vehicle_lives_intro` erklärt, was ein Leben
+  kostet (Feuer; Wasser, Erdspalten, Tornado, Gigantin zerstören sofort; Nahkampf und Geschosse treffen nur
+  die Besatzung), `lives_text` in der Faktenzeile: Katapult 1 (brennt `SIEGE_VEHICLE_BURN_TIME` 3 s),
+  Feuerramme `FIRERAM_FIRE_LIVES` 3 (mit Besatzung 1 je 30 s zurück, explodiert beim letzten), Luftschiff
+  `AIRSHIP_HULL_HITS` 2 (Feuerball-Zauber, Katapultstein, Golemschlag; mit Techniker 1 je 30 s; Blitz
+  zerstört es sofort), Bolzenwerfer 1 (explodiert sofort). Test `test_vehicles_show_their_lives`;
+  `diag_handbook_look.gd` nimmt die Fahrzeuge mit auf (Bild angesehen).
+- Nutzervorgabe: Feuerball-Zauber 40 % schneller, `Balance.FIREBALL_SPELL_SPEED` = 1,4 × `FIREBALL_BOLT_SPEED`
+  (22,4 m/s); der Feuerregen behält 16 m/s (`FireballBolt.speed`, von `FireballSpell` gesetzt).

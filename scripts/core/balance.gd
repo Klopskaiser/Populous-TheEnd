@@ -2234,8 +2234,11 @@ const FIREBALL_CHASE_MAX_DRIFT: float = 6.0
 const FIREBALL_ACQUIRE_RADIUS: float = 2.0
 const FIREBALL_DIRECT_RADIUS: float = 1.0   # 0,8 -> 1,0 (Nutzervorgabe 2026-12-11)
 const FIREBALL_SPLASH_RADIUS: float = 3.0   # 2,5 -> 3,0 (Nutzervorgabe 2026-12-11)
-## Fluggeschwindigkeit (m/s) des Schamanen-Feuerballs bzw. jedes Feuerregen-Bolts.
+## Fluggeschwindigkeit (m/s) jedes Feuerregen-Bolts (bis 2026-12-12 auch des Feuerballs).
 const FIREBALL_BOLT_SPEED: float = 16.0
+## Fluggeschwindigkeit (m/s) des Feuerball-Zaubers der Schamanin: 40 % schneller als
+## die Feuerregen-Bolts (Nutzervorgabe 2026-12-12, vorher 16).
+const FIREBALL_SPELL_SPEED: float = FIREBALL_BOLT_SPEED * 1.4
 
 # --- Blitz ---
 const LIGHTNING_UNIT_DAMAGE: int = 240     # 4 x Brave-Leben

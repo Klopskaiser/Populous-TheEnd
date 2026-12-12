@@ -48,6 +48,13 @@ func _run() -> void:
 	_hb._text.scroll_to_line(_hb._text.get_line_count() / 3)
 	await create_timer(0.3).timeout
 	await _shot("handbook_units_shamans")
+	# The vehicles with their lives (2026-12-12).
+	_hb._text.scroll_to_line(_hb._text.get_line_count() * 3 / 5)
+	await create_timer(0.3).timeout
+	await _shot("handbook_units_vehicles")
+	_hb._text.scroll_to_line(_hb._text.get_line_count() * 9 / 20)
+	await create_timer(0.3).timeout
+	await _shot("handbook_units_vehicles_b")
 	var icon: Image = load("res://scripts/ui/ui_theme.gd").icon(&"tree_growth").get_image()
 	icon.resize(96, 96, Image.INTERPOLATE_NEAREST)
 	icon.save_png(_out.path_join("icon_tree_growth.png"))

@@ -49,12 +49,16 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _repro_timer: float = REPRO_INTERVAL
 ## Active growth zones: {"pos": Vector2 (world x/z), "time_left": float}.
 var growth_zones: Array[Dictionary] = []
-## Green terrain rings marking the zones (rebuilt only when a zone opens/closes or
-## the ground moves; world-origin ImmediateMesh like the targeting rings).
+## Green terrain ring marking each zone (rebuilt only when a zone opens/closes or
+## the ground moves; world-origin ImmediateMesh like the targeting rings), plus
+## the floating green motes (GrowthZoneLook, one per zone, rebuilt with the ring).
+## User spec 2026-12-12: one ring instead of two, a softer rim, motes.
 var _zone_mesh: MeshInstance3D = null
+var _zone_looks: Array[GrowthZoneLook] = []
 var _zones_dirty: bool = false
-const C_ZONE_RING: Color = Color(0.35, 0.9, 0.35, 0.75)
-const C_ZONE_INNER: Color = Color(0.35, 0.9, 0.35, 0.35)
+## The rim fades from this colour at the edge to transparent ZONE_RIM_WIDTH inward.
+const C_ZONE_RING: Color = Color(0.4, 0.9, 0.4, 0.45)
+const ZONE_RIM_WIDTH: float = 0.45
 
 
 func setup(p_terrain_data: TerrainData, p_nav_grid: NavGrid) -> void:
@@ -636,6 +640,13 @@ func _tick_growth_zones(delta: float) -> void:
 		if float(growth_zones[i]["time_left"]) <= 0.0:
 			growth_zones.remove_at(i)
 			_zones_dirty = true
+	# Motes fade in after the cast and out before the zone closes (same order as
+	# growth_zones until the next rebuild; a closed zone triggers one).
+	if not _zones_dirty and _zone_looks.size() == growth_zones.size():
+		for i in range(growth_zones.size()):
+			var left: float = float(growth_zones[i]["time_left"])
+			_zone_looks[i].set_opacity(GrowthZoneLook.fade(
+				Balance.TREE_GROWTH_SPELL_DURATION - left, left))
 
 
 ## Marks restored zones (save game) for drawing on the next tick.
@@ -658,13 +669,21 @@ func _rebuild_zone_mesh() -> void:
 		add_child(_zone_mesh)
 	var im: ImmediateMesh = _zone_mesh.mesh as ImmediateMesh
 	im.clear_surfaces()
+	for look in _zone_looks:
+		look.queue_free()
+	_zone_looks.clear()
+	var rim_inner: Color = Color(C_ZONE_RING, 0.0)
 	for zone in growth_zones:
 		var p: Vector2 = zone["pos"] as Vector2
 		var c: Vector3 = Vector3(p.x, 0.0, p.y)
-		TerrainRing.add_band(im, c, Balance.TREE_GROWTH_SPELL_RADIUS, terrain_data,
-			C_ZONE_RING, 0.3)
-		TerrainRing.add_band(im, c, Balance.TREE_GROWTH_SPELL_RADIUS * 0.55, terrain_data,
-			C_ZONE_INNER, 0.15)
+		TerrainRing.add_band_fade(im, c, Balance.TREE_GROWTH_SPELL_RADIUS, terrain_data,
+			C_ZONE_RING, rim_inner, ZONE_RIM_WIDTH)
+		var look: GrowthZoneLook = GrowthZoneLook.create(p,
+			Balance.TREE_GROWTH_SPELL_RADIUS, terrain_data)
+		var left: float = float(zone["time_left"])
+		look.set_opacity(GrowthZoneLook.fade(Balance.TREE_GROWTH_SPELL_DURATION - left, left))
+		add_child(look)
+		_zone_looks.append(look)
 
 
 ## Counts ALL types (physical cell competition — a per-type index would buy no

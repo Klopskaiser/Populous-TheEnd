@@ -448,22 +448,32 @@ static func units_page() -> String:
 		+ "Der Knopf „Mit Technikern " \
 		+ "besetzen“ im Besatzungsreiter holt freie Techniker aus %s m Umkreis an Bord: sie tauschen mit " \
 		% _num(Balance.VEHICLE_TECH_SWAP_RADIUS) \
-		+ "der übrigen Besatzung den Platz und füllen freie Plätze auf — nicht während eines Kampfes.\n\n"
-	t += _entry("Katapult", "Reichweite %s–%s m" % [_num(Balance.SIEGE_MIN_RANGE), _num(Balance.SIEGE_FIRE_RANGE)],
+		+ "der übrigen Besatzung den Platz und füllen freie Plätze auf — nicht während eines Kampfes.\n" \
+		+ vehicle_lives_intro() + "\n\n"
+	t += _entry("Katapult", "%s, Reichweite %s–%s m" % [lives_text(1), _num(Balance.SIEGE_MIN_RANGE),
+			_num(Balance.SIEGE_FIRE_RANGE)],
 		"Schießt Steine mit Flächenschaden (auch auf eigene Leute!) und beschädigt Gebäude. " \
-		+ "Mehr Besatzung schießt schneller. Gebaut in der Werkstatt.", &"siege")
-	t += _entry("Feuerramme", "Reichweite %s m" % _num(Balance.FIRERAM_FIRE_RANGE),
-		"Langsamer Flammenwerfer: setzt alles vor sich in Brand — Einheiten, Gebäude, Bäume. " \
-		+ "Gebaut in der Werkstatt.", &"fireram")
-	t += _entry("Luftschiff", "",
-		"Fliegt geradeaus über Wasser und Berge und trägt bis zu sechs Passagiere, auch die Schamanin. " \
-		+ "Im Stand kämpfen Feuerkrieger und Prediger vom Deck mit Reichweitenbonus. Treffer können es abstürzen lassen. " \
-		+ "Gebaut in der Luftschiffwerft.", &"airship")
-	t += _entry("Bolzenwerfer", "Reichweite %s–%s m, %d Besatzung" % [_num(Balance.FLAK_MIN_RANGE),
-			_num(Balance.FLAK_FIRE_RANGE), Balance.FLAK_MAX_CREW],
+		+ "Mehr Besatzung schießt schneller. Ein Feuertreffer setzt es in Brand, nach %s s zerfällt es. " \
+		% _num(Balance.SIEGE_VEHICLE_BURN_TIME) + "Gebaut in der Werkstatt.", &"siege")
+	t += _entry("Feuerramme", "%s, Reichweite %s m" % [lives_text(Balance.FIRERAM_FIRE_LIVES),
+			_num(Balance.FIRERAM_FIRE_RANGE)],
+		("Langsamer Flammenwerfer: setzt alles vor sich in Brand — Einheiten, Gebäude, Bäume. " \
+		+ "Feuerfest: jeder Feuertreffer kostet nur ein Leben (je Quelle und Angriff höchstens eins), " \
+		+ "mit Besatzung kommt alle %s s eins zurück; beim letzten explodiert sie. Gebaut in der Werkstatt.") \
+		% _num(Balance.FIRERAM_LIFE_REGEN_TIME), &"fireram")
+	t += _entry("Luftschiff", lives_text(Balance.AIRSHIP_HULL_HITS),
+		("Fliegt geradeaus über Wasser und Berge und trägt bis zu sechs Passagiere, auch die Schamanin. " \
+		+ "Im Stand kämpfen Feuerkrieger und Prediger vom Deck mit Reichweitenbonus. Feuerball-Zauber, " \
+		+ "Katapultsteine und Schläge großer Goleminnen kosten je ein Leben; mit einem Techniker an Bord " \
+		+ "kommt alle %s s eins zurück. [b]Ein Blitz zerstört es sofort.[/b] Stürzt es ab, nehmen die " \
+		+ "Passagiere Schaden. Gebaut in der Luftschiffwerft.") % _num(Balance.AIRSHIP_HULL_REGEN_TIME),
+		&"airship")
+	t += _entry("Bolzenwerfer", "%s, Reichweite %s–%s m, %d Besatzung" % [lives_text(1),
+			_num(Balance.FLAK_MIN_RANGE), _num(Balance.FLAK_FIRE_RANGE), Balance.FLAK_MAX_CREW],
 		("Schnellfeuer-Armbrust auf Rädern. Zum Schießen wird sie abgestellt, zum Fahren wieder " \
 		+ "aufgenommen. Ein Bolzen macht %d Schaden und durchschlägt bis zu %d Einheiten oder Bäume " \
 		+ "(ein getroffener Baum verliert eine Stufe, gibt aber kein Holz); Gelände und Gebäude halten ihn auf, auch eigene Leute werden getroffen. Nach %d Schuss lädt sie nach. " \
+		+ "Ein Feuertreffer lässt sie sofort explodieren. " \
 		+ "Gebaut in der Luftschiffwerft.") % [Balance.FLAK_BOLT_DAMAGE, Balance.FLAK_BOLT_MAX_HITS,
 			Balance.FLAK_MAGAZINE], &"flak")
 	t += _h("Goleminnen")
@@ -543,6 +553,20 @@ static func demon_start_hp() -> int:
 
 ## What all three golems share (values from Balance). Two effects are named once here and then
 ## only by name in the golem texts (user spec 2026-12-12): [b]Gigantin[/b] and [b]gehärtet[/b].
+## How vehicles lose lives (user request 2026-12-12: the handbook shows the
+## vehicles' lives too). Vehicles have no hit points like units.
+static func vehicle_lives_intro() -> String:
+	return "[b]Leben:[/b] Fahrzeuge haben keine Lebenspunkte wie Einheiten — Nahkampf und Geschosse " \
+		+ "der Fußtruppen treffen nur die Besatzung. Ein Leben kostet Feuer: Feuerzauber, Lava, Vulkan, " \
+		+ "Blitz und der Flammenstoß einer Feuerramme. Wasser, Erdspalten, Tornados und eine Gigantin " \
+		+ "zerstören ein Bodenfahrzeug sofort."
+
+
+## "1 Leben" / "3 Leben" for the vehicle facts line.
+static func lives_text(n: int) -> String:
+	return "%d Leben" % n
+
+
 static func golems_intro() -> String:
 	return ("Beschworene Riesinnen (Zauber). Sie zählen nicht zur Bevölkerung, lassen sich weder bekehren " \
 		+ "noch hypnotisieren und geraten nicht in Panik. Blitze treffen sie doppelt, bis sie gehärtet sind.\n" \

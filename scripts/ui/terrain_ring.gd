@@ -39,6 +39,32 @@ static func add_band(im: ImmediateMesh, center: Vector3, radius: float,
 	im.surface_end()
 
 
+## Like add_band, but the colour fades from `color` at the outer edge to
+## `inner_color` at the inner one (a soft rim, e.g. the growth zone).
+static func add_band_fade(im: ImmediateMesh, center: Vector3, radius: float,
+		td: TerrainData, color: Color, inner_color: Color, thickness: float = THICKNESS,
+		y_offset: float = Y_OFFSET, segments: int = SEGMENTS) -> void:
+	if radius <= 0.0:
+		return
+	var r_in: float = maxf(radius - thickness, 0.02)
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in range(segments + 1):
+		var a: float = TAU * float(i) / float(segments)
+		var cx: float = cos(a)
+		var sz: float = sin(a)
+		var xo: float = center.x + cx * radius
+		var zo: float = center.z + sz * radius
+		var xi: float = center.x + cx * r_in
+		var zi: float = center.z + sz * r_in
+		var yo: float = (td.get_height(xo, zo) if td != null else center.y) + y_offset
+		var yi: float = (td.get_height(xi, zi) if td != null else center.y) + y_offset
+		im.surface_set_color(color)
+		im.surface_add_vertex(Vector3(xo, yo, zo))
+		im.surface_set_color(inner_color)
+		im.surface_add_vertex(Vector3(xi, yi, zi))
+	im.surface_end()
+
+
 ## Batched variant for drawing MANY rings into a single, already-open surface
 ## (Mesh.PRIMITIVE_TRIANGLES) — used by RangeRenderer so an army-sized range
 ## display never allocates one mesh surface per ring. add_band's own
