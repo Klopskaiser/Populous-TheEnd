@@ -315,6 +315,13 @@ func _ready() -> void:
 	cursor_count.name = "CursorCountLabel"
 	$UI.add_child(cursor_count)
 	cursor_count.setup(_selection)
+	# The animated bolt cursor with the order badge (user spec 2026-12-12).
+	var cursor: GameCursor = GameCursor.new()
+	cursor.name = "GameCursor"
+	cursor.badge_source = func() -> int:
+		return _selection.cursor_badge(_selection.get_viewport().get_mouse_position()) \
+			if is_instance_valid(_selection) else GameCursor.Badge.NONE
+	add_child(cursor)
 
 	# Terrain deformations (foundation flattening, later Landbridge) rebuild
 	# the affected mesh chunks + collision here.
@@ -364,6 +371,9 @@ func _ready() -> void:
 	# Palm groups on the beach (2026-12-11), scaled the same way.
 	_tree_manager.spawn_palm_groves(int(round(
 		float(Balance.TREE_PALM_GROVES_PER_STANDARD_MAP) * area_factor * wood_bonus)))
+	# Every shaman is one of the four (user spec 2026-12-12), in every mode: set
+	# BEFORE the setup, so she appears as what she is.
+	_assign_shamans(config, tribes)
 	match config.mode:
 		MatchConfig.Mode.DEBUG_BATTLE:
 			# Sandbox: two armies clashing, no bases and no win tracking.
@@ -371,6 +381,9 @@ func _ready() -> void:
 		MatchConfig.Mode.STRESS_TEST:
 			# Sandbox: four full armies + catapults + spell barrage.
 			camera_anchor = _setup_stress_match(nav)
+		MatchConfig.Mode.VEHICLE_BATTLE:
+			# Sandbox: five technician-crewed vehicles of one kind against an army.
+			camera_anchor = _setup_vehicle_battle(config.vehicle_kind, nav)
 		MatchConfig.Mode.START_MISSION:
 			camera_anchor = _setup_test_chamber(tribes, nav)
 			GameState.start_win_tracking()
@@ -454,13 +467,10 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 	# slots resolved here — different ones while any are left. `-- personalities=a,b,c`
 	# overrides it for headless runs (tribe order, the player tribe included with ai-player).
 	var personalities: Array[StringName] = _skirmish_personalities(tribes.size())
-	# Shamans (phase 10n): set BEFORE the base, so the shaman appears as what she is.
-	var shamans: Array[StringName] = _skirmish_shamans(tribes.size())
+	# The shamans were drawn before the setup (_assign_shamans).
 	var ai_ids: Array[int] = []
 	for tribe in tribes:
 		var anchor: Vector2i = anchors[tribe.id]
-		tribe.shaman_kind = shamans[tribe.id]
-		print("Stamm %d: Schamanin %s" % [tribe.id, ShamanKind.display_name(tribe.shaman_kind)])
 		_setup_skirmish_base(tribe, anchor, nav)
 		if tribe.id != GameState.PLAYER_TRIBE or ai_player:
 			ai_ids.append(tribe.id)
@@ -504,11 +514,25 @@ func _skirmish_personalities(count: int) -> Array[StringName]:
 	return out
 
 
+## Gives every tribe that has a shaman in this mode one of the four (user spec
+## 2026-12-12: there is no plain shaman any more; nothing chosen = random). Tribes
+## without a shaman keep ShamanKind.CLASSIC, i.e. no boons: the survival waves (their
+## tribe would otherwise heal like a lamia's) and the golem survival.
+func _assign_shamans(config: MatchConfig, tribes: Array[Tribe]) -> void:
+	var shamans: Array[StringName] = _match_shamans(tribes.size())
+	for tribe in tribes:
+		if config != null and not config.has_shaman(tribe.id):
+			continue
+		tribe.shaman_kind = shamans[tribe.id]
+		print("Stamm %d: Schamanin %s" % [tribe.id, ShamanKind.display_name(tribe.shaman_kind)])
+
+
 ## One resolved shaman id per tribe (index = tribe id, 0 = the player; phase 10n):
-## the menu choice, `-- shamans=werewolf,harpy,fox_mage,random` overrides it in tribe
-## order for headless runs. Like the personalities, the player's entry is resolved on
-## its own and the AI entries together (different shamans while any are left).
-func _skirmish_shamans(count: int) -> Array[StringName]:
+## the menu choice (skirmish; the other modes choose nothing, so random),
+## `-- shamans=werewolf,harpy,fox_mage,random` overrides it in tribe order for
+## headless runs. Like the personalities, the player's entry is resolved on its own
+## and the AI entries together (different shamans while any are left).
+func _match_shamans(count: int) -> Array[StringName]:
 	var choices: Array[StringName] = []
 	var config: MatchConfig = GameState.match_config
 	for id in range(count):
@@ -532,9 +556,11 @@ func _setup_skirmish_base(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 	var hut_cell: Vector2i = _find_plot(anchor + Vector2i(-8, -3), Hut.FOOTPRINT, nav)
 	if hut_cell.x >= 0:
 		_building_manager.place_start(HUT_SCENE, tribe, hut_cell)
-	# Volcano world (2026-12-10): every tribe starts with its totem.
+	# Volcano world (2026-12-10): every tribe starts with its totem, since 2026-12-12
+	# out at the edge of the restless middle (MapGenerator.volcano_totem_site).
 	if MapGenerator.has_totems(GameState.map_id):
-		var totem_cell: Vector2i = _find_plot(anchor + Balance.TOTEM_BASE_OFFSET, Totem.FOOTPRINT, nav)
+		var totem_cell: Vector2i = _find_plot(MapGenerator.volcano_totem_cell(
+			GameState.terrain_data, anchor, Totem.FOOTPRINT), Totem.FOOTPRINT, nav)
 		if totem_cell.x >= 0:
 			_building_manager.place_start(TOTEM_SCENE, tribe, totem_cell)
 		else:
@@ -1109,6 +1135,59 @@ func _spawn_debug_army(tribe_id: int, anchor: Vector2i, nav: NavGrid) -> void:
 	if spawned < DEBUG_ARMY_SIZE:
 		push_warning("Debugschlacht: nur %d von %d Einheiten für Stamm %d gespawnt"
 			% [spawned, DEBUG_ARMY_SIZE, tribe_id])
+
+
+# --- Vehicle scenarios (main menu "Szenarios", user spec 2026-12-12) ---------------
+
+## Player anchor offset from the island centre (cells, along -x) and the enemy's
+## (along +x): ~44 cells apart, so the vehicles get to fire before contact.
+const VEHICLE_SCENARIO_PLAYER_OFFSET: int = 16
+const VEHICLE_SCENARIO_ENEMY_OFFSET: int = 28
+## Vehicles stand in one row across the front (fire ram, bolt thrower) or behind
+## the army (catapult, long range), this many cells apart; the army (~8 cells
+## radius around the anchor) stays clear of the row.
+const VEHICLE_SCENARIO_ROW_SPACING: int = 6
+const VEHICLE_SCENARIO_FRONT: int = 12
+const VEHICLE_SCENARIO_REAR: int = 12
+
+
+## The player's army (tribe 0) with Balance.VEHICLE_SCENARIO_VEHICLES vehicles of
+## `kind`, every one fully crewed by technicians, west of the centre; the enemy
+## army (tribe 1) east of it attack-moves at the player after
+## Balance.VEHICLE_SCENARIO_ENEMY_DELAY seconds. Both armies are the warrior/
+## firewarrior/preacher mix. Returns the player anchor (camera start).
+func _setup_vehicle_battle(kind: StringName, nav: NavGrid) -> Vector2i:
+	var center: Vector2i = TerrainData.center_cell(nav.terrain if nav != null else null)
+	var player_anchor: Vector2i = center + Vector2i(-VEHICLE_SCENARIO_PLAYER_OFFSET, 0)
+	var enemy_anchor: Vector2i = center + Vector2i(VEHICLE_SCENARIO_ENEMY_OFFSET, 0)
+	var scene: PackedScene = SIEGE_SCENE
+	var row_x: int = -VEHICLE_SCENARIO_REAR
+	match kind:
+		MatchConfig.VEHICLE_FIRE_RAM:
+			scene = FIRE_RAM_SCENE
+			row_x = VEHICLE_SCENARIO_FRONT
+		MatchConfig.VEHICLE_FLAK:
+			scene = FLAK_SCENE
+			row_x = VEHICLE_SCENARIO_FRONT
+	var count: int = Balance.VEHICLE_SCENARIO_VEHICLES
+	for i in range(count):
+		var offset: Vector2i = Vector2i(row_x,
+			(i - (count - 1) / 2) * VEHICLE_SCENARIO_ROW_SPACING)
+		var cell: Vector2i = _find_walkable_near(player_anchor + offset, nav, 0)
+		if cell.x < 0:
+			continue
+		var vehicle: CrewedVehicle = _unit_manager.spawn_unit(
+			scene, 0, nav.cell_to_world(cell)) as CrewedVehicle
+		_crew_vehicle_with(vehicle, 0, _debug_technician_crew(vehicle.max_crew))
+	_spawn_chamber_army(0, player_anchor, Balance.VEHICLE_SCENARIO_ARMY, nav)
+	_spawn_chamber_army(1, enemy_anchor, Balance.VEHICLE_SCENARIO_ENEMIES, nav)
+	var target: Vector3 = nav.cell_to_world(player_anchor)
+	get_tree().create_timer(Balance.VEHICLE_SCENARIO_ENEMY_DELAY).timeout.connect(
+		func() -> void:
+			_tribe_commands.order_move(_orderable_units(1), target, false, true))
+	print("Fahrzeugszenario %s: %d Einheiten gesamt" % [
+		MatchConfig.vehicle_label(kind), _unit_manager.units.size()])
+	return player_anchor
 
 
 # --- Stress-test match (main menu, phase 8.2 follow-up) ---------------------------

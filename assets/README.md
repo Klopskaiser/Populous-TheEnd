@@ -459,7 +459,10 @@ dargestellt (nicht ersetzbar). Die Pixel-Icons lassen sich pro Effekt ersetzen:
 
 - `panic.png`, `burning.png`
 - **`burning.png` ist das spielweite Feuer:** brennende Einheiten und Bäume,
-  **und** der Flammenkegel der Feuerramme nutzen dieselben Frames.
+  **und** der Flammenkegel der Feuerramme nutzen dieselben Frames. Ohne die Datei
+  zeichnet `shaders/flame.gdshader` das Feuer prozedural (seit 2026-12-12); mit ihr
+  spielt derselbe Shader den Streifen ab, linear gefiltert — also in ausreichender
+  Auflösung liefern (große Golems und Bäume ziehen eine Flamme auf mehrere Meter).
 - `splash.png` — Spritzring auf der Wasseroberfläche über allem, was gerade im
   Meer versinkt (Einheiten, Fahrzeugwracks, geflutete Gebäude). Wird **flach
   liegend** von oben gesehen dargestellt, also von oben zeichnen.

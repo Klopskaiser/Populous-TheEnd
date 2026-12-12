@@ -1311,9 +1311,10 @@ func _crew_view(target: Object) -> Dictionary:
 			waiting, rc.tribe.ritual_sacrifices if rc.tribe != null else 0, effect]}
 	if target is Totem:
 		var totem: Totem = target as Totem
-		var coming: int = totem.incoming.size() + (1 if is_instance_valid(totem.trainee) else 0)
-		return {"members": [], "cap": 0, "info": "Wartend: %d   Opfer: %d   Unzerstörbar. Ein Opfer beruhigt die Welt für %s." % [
-			coming, totem.tribe.totem_sacrifices if totem.tribe != null else 0,
+		var inside: String = ("   Im Totem noch %s" % SurvivalHud.format_time(totem.sacrifice_time_left())) \
+			if is_instance_valid(totem.trainee) else ""
+		return {"members": [], "cap": 0, "info": "Wartend: %d   Opfer: %d%s   Unzerstörbar. Ein Opfer beruhigt die Welt für %s, sobald es hineingeht." % [
+			totem.incoming.size(), totem.tribe.totem_sacrifices if totem.tribe != null else 0, inside,
 			SurvivalHud.format_time(Balance.TOTEM_CALM_TIME)]}
 	if target is TrainingBuilding:
 		var tb: TrainingBuilding = target as TrainingBuilding

@@ -2,9 +2,11 @@ class_name ShamanKind extends RefCounted
 
 ## The four shamans a skirmish tribe can choose (phase 10n, user spec 2026-12-11):
 ## werewolf, harpy, fox mage and lamia, each with her own boons for herself and her tribe
-## (plans/10n_shaman_kinds.md). CLASSIC is the shaman without boons: every mode but
-## skirmish keeps her, so survival and the start mission stay as they were, and so
-## do save games from before 10n. RANDOM is only a menu choice; Main resolves it.
+## (plans/10n_shaman_kinds.md). Every shaman in a match is one of them (user spec
+## 2026-12-12), in every mode; nothing chosen = random (Main._assign_shamans).
+## CLASSIC is no shaman to choose any more: it marks a tribe WITHOUT a shaman (no
+## boons: the survival waves, the golem survival, bare test tribes), and her sprite
+## stays the fallback look. RANDOM is only a menu choice; Main resolves it.
 ##
 ## Static data only. The tribe stores the resolved id (Tribe.shaman_kind); the
 ## unit stays an ordinary Shaman with unit_kind() &"shaman".
@@ -58,6 +60,11 @@ static func description(id: StringName) -> String:
 		RANDOM:
 			return "Eine der vier Schamaninnen, zufällig gewählt."
 	return "Die Schamanin ohne besondere Gaben."
+
+
+## One of the four, drawn (old save games, see GameSnapshot).
+static func draw(rng: RandomNumberGenerator) -> StringName:
+	return SELECTABLE[rng.randi_range(0, SELECTABLE.size() - 1)]
 
 
 ## Resolves one choice per tribe: a selectable id stays, RANDOM (or anything

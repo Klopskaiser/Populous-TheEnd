@@ -1198,6 +1198,67 @@ func _command_move(screen_pos: Vector2, queue_up: bool, aggressive: bool = false
 	_play_move_sound()
 
 
+## The badge beside the mouse cursor (GameCursor.Badge, user spec 2026-12-12): what a
+## right-click at `screen_pos` would order the selected UNITS to do, in the same order
+## of checks as _command_move. NONE without a selected unit, over the sidebar, while
+## dragging, placing a building, targeting a spell or with an armed mode (those
+## draw their own marker); WALK where the click is a plain move.
+func cursor_badge(screen_pos: Vector2) -> int:
+	_prune_selection()
+	if selected.is_empty() or _dragging or attack_arm_active or harvest_arm_active \
+			or unload_arm_active:
+		return GameCursor.Badge.NONE
+	if (_build_menu != null and _build_menu.is_active()) \
+			or (_spell_targeting != null and _spell_targeting.is_active()):
+		return GameCursor.Badge.NONE
+	if Sidebar.is_mouse_over_ui() or _selection_all_sit_locked():
+		return GameCursor.Badge.NONE
+	var tribe: Tribe = GameState.get_tribe(player_tribe_id)
+	if tribe != null and tribe.eliminated:
+		return GameCursor.Badge.NONE
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or _unit_manager == null:
+		return GameCursor.Badge.NONE
+	# (A vehicle to man is no special case: boarding is a walk there.)
+	if _enemy_under_cursor(screen_pos, camera) != null:
+		return GameCursor.Badge.SWORD
+	if _enemy_vehicle_under_cursor(screen_pos, camera) != null:
+		return GameCursor.Badge.SWORD
+	var hit: Dictionary = _raycast(screen_pos, 0xFFFFFFFF)
+	if hit.is_empty() or _is_void(hit.position):
+		return GameCursor.Badge.NONE
+	if _tribe_commands != null and _tribe_commands.any_holds_wood_for_drop(selected):
+		return GameCursor.Badge.WALK   # the click drops the wood there
+	var braves: Array[Unit] = selected_braves()
+	var node: Node = hit.get("collider") as Node
+	if node == null:
+		return GameCursor.Badge.WALK
+	if node.has_meta("wood_pile"):
+		var pile: WoodPile = node.get_meta("wood_pile") as WoodPile
+		return GameCursor.Badge.AXE if pile != null and pile.amount > 0 and not braves.is_empty() \
+			else GameCursor.Badge.WALK
+	if node.has_meta("tree_resource"):
+		var tree: TreeResource = node.get_meta("tree_resource") as TreeResource
+		if tree == null or tree.felled_flag:
+			return GameCursor.Badge.WALK
+		for u in selected:
+			if _can_fell(u):
+				return GameCursor.Badge.AXE
+		return GameCursor.Badge.WALK
+	if node.has_meta("building"):
+		var building: Building = node.get_meta("building") as Building
+		if building == null or building.health <= 0:
+			return GameCursor.Badge.WALK
+		if building.tribe_id != player_tribe_id:
+			return GameCursor.Badge.SWORD if building.is_attackable() else GameCursor.Badge.WALK
+		if building.has_raiders():
+			for u in selected:
+				if u is CrewedVehicle:
+					return GameCursor.Badge.SWORD   # the engines bombard the raiders out
+		return GameCursor.building_badge(building, braves, _selection_has_garrison_capable())
+	return GameCursor.Badge.WALK
+
+
 ## An airship with the shaman ABOARD counts too (user spec 2026-11-26): selecting
 ## the ship and ordering it about answers in her voice, whoever else rides along.
 ## Only who is on deck (siege_boarded) — not a shaman still walking up to board.

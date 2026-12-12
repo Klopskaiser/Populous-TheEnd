@@ -13,6 +13,9 @@ const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 
 const ANCHORS: Array[Vector2i] = [Vector2i(36, 64), Vector2i(92, 64)]
+## Where the test world puts each totem (next to its base; on the real map it stands
+## at the plain's edge, MapGenerator.volcano_totem_site).
+const TOTEM_OFFSET: Vector2i = Vector2i(8, -3)
 
 
 func _flat_terrain(h: float = MapGenerator.VOLC_CENTER_HEIGHT) -> TerrainData:
@@ -50,7 +53,7 @@ func _make_world() -> Dictionary:
 	for tribe in tribes:
 		bm.place(HUT_SCENE, tribe, ANCHORS[tribe.id] + Vector2i(-8, -3), 0, true)
 		totems.append(bm.place(TOTEM_SCENE, tribe,
-			ANCHORS[tribe.id] + Balance.TOTEM_BASE_OFFSET, 0, true) as Totem)
+			ANCHORS[tribe.id] + TOTEM_OFFSET, 0, true) as Totem)
 	var world: TotemWorld = TotemWorld.new()
 	world.setup(tribes, um, bm, tc, ctx, ANCHORS, 4711)
 	return {"td": td, "nav": nav, "tribes": tribes, "unit_manager": um,
@@ -271,6 +274,15 @@ func test_sacrifice_takes_the_follower() -> void:
 		_tick_world(w)
 		ticks += 1
 	check(tribe.totem_sacrifices == 1, "the sacrifice was counted (after %d ticks)" % ticks)
+	# 2026-12-12: it counts as he walks in; he stays inside for the 3:50.
+	check(w.totems[0].trainee == braves[0], "counted the moment he is inside")
+	check_near(w.totems[0].sacrifice_time_left(), Balance.TOTEM_SACRIFICE_TIME, "his time inside begins", 0.5)
+	var inside: int = 0
+	while is_instance_valid(w.totems[0].trainee) and inside < MAX_TICKS:
+		_tick_world(w)
+		inside += 1
+	check_near(float(inside) * TICK, Balance.TOTEM_SACRIFICE_TIME, "he stays inside for 3:50", 0.5)
+	check(tribe.totem_sacrifices == 1, "and is not counted twice")
 	check(not is_instance_valid(braves[0]) or braves[0].is_queued_for_deletion(),
 		"the follower is gone")
 	check(not (braves[0] in tribe.units), "and no longer one of the tribe")
@@ -592,3 +604,95 @@ func test_hud_texts() -> void:
 	var unrest: String = TotemHud.status_text(0.0, true, 75.0)
 	check(unrest.contains("1:15"), "how long the unrest lasts")
 	check(unrest.contains("%d m" % int(round(TotemWorld.eruption_distance(75.0)))), "and how near the next volcano is")
+
+
+# --- 2026-12-12: the totem at the edge of the middle, 3:50 inside --------------------
+# (At the end of the file: these run units and TotemWorld for minutes.)
+
+func test_totem_stands_at_the_edge_of_the_middle() -> void:
+	var td: TerrainData = MapGenerator.create_terrain(MapGenerator.VOLCANO_WORLD, 1337)
+	var nav: NavGrid = NavGrid.new(td)
+	var c: Vector2 = MapGenerator.volcano_center(td)
+	var r: float = MapGenerator.volcano_center_radius(td)
+	var half_diag: float = Vector2(Balance.TOTEM_FOOTPRINT).length() * 0.5 * TerrainData.CELL_SIZE
+	# Farthest a cone of the middle may stand from the centre (TotemWorld._tick_center).
+	var reach: float = r - VolcanoSpell.RADIUS - 1.0
+	var anchors: Array[Vector2i] = MapGenerator.spawn_anchors(td, MapGenerator.VOLCANO_WORLD, 4)
+	for i in range(anchors.size()):
+		var site: Vector2 = MapGenerator.volcano_totem_site(td, anchors[i])
+		var d: float = site.distance_to(c)
+		check(d - half_diag > r, "totem %d stands outside the ash plain (%.1f m > %.1f m)" % [i, d - half_diag, r])
+		check(d < Vector2(anchors[i]).distance_to(c) * 0.5, "totem %d is far nearer the middle than its base" % i)
+		# The nearest cone the middle may throw up: no closer than the safe radius.
+		var nearest: float = maxf(d - reach, Balance.TOTEM_SAFE_RADIUS)
+		check(nearest <= VolcanoZone.BOMB_FAR - 3.0,
+			"lava bombs of the middle reach the line at totem %d (cone %.1f m away)" % [i, nearest])
+		check(nearest >= Balance.TOTEM_SAFE_RADIUS, "but no cone rises on the totem itself")
+		var cell: Vector2i = MapGenerator.volcano_totem_cell(td, anchors[i], Balance.TOTEM_FOOTPRINT)
+		var mid: Vector2 = (Vector2(cell) + Vector2(Balance.TOTEM_FOOTPRINT) * 0.5) * TerrainData.CELL_SIZE
+		check(mid.distance_to(site) < 1.0, "the footprint is centred on the site %d" % i)
+		var lo: float = INF
+		var hi: float = -INF
+		for dz in range(-4, 5):
+			for dx in range(-4, 5):
+				var h: float = td.cell_height(cell + Vector2i(1 + dx, 1 + dz))
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+		check(hi - lo < 0.3, "the totem's pad %d is level (%.2f)" % [i, hi - lo])
+		check(nav.is_cell_walkable(cell), "and dry, walkable ground")
+		check(not nav.find_path(nav.cell_to_world(anchors[i]), nav.cell_to_world(cell + Vector2i(-2, -2))).is_empty()
+			or not nav.find_path(nav.cell_to_world(anchors[i]), nav.cell_to_world(cell + Vector2i(4, 4))).is_empty(),
+			"the base reaches its totem on foot (%d)" % i)
+
+
+func test_numbers_of_the_long_sacrifice() -> void:
+	check_near(Balance.TOTEM_SACRIFICE_TIME, 230.0, "3 min 50 s inside the totem")
+	check(Balance.TOTEM_SACRIFICE_TIME < Balance.TOTEM_CALM_TIME,
+		"shorter than the calm, so a line keeps the world quiet")
+	var t: Totem = TOTEM_SCENE.instantiate() as Totem
+	check_near(t.training_time, Balance.TOTEM_SACRIFICE_TIME, "the totem's training time")
+	check_near(t.work_speed(), 1.0, "the shaman's building speed does not shorten it")
+	t.free()
+
+
+func test_a_line_at_the_totem_keeps_the_world_calm() -> void:
+	var w: Dictionary = _make_world()
+	# The small test map's middle lies right next to the line: its lava bombs would
+	# knock the waiting brave out of it (as they may on the real map, 2026-12-12).
+	w.world._center_timer = 1.0e9
+	var log: Array = _watch_eruptions(w)
+	var tribe: Tribe = w.tribes[0]
+	var braves: Array[Unit] = _spawn_braves(w, 0, 2)
+	w.commands.order_train(w.totems[0], braves)
+	var ticks: int = 0
+	while tribe.totem_sacrifices == 0 and ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+	check(tribe.totem_sacrifices == 1 and w.totems[0].trainee == braves[0], "the first walks in and counts")
+	check(w.totems[0].incoming.size() == 1, "the second waits in line")
+	var span: int = int((Balance.TOTEM_SACRIFICE_TIME + 5.0) / TICK)
+	for i in range(span):
+		_tick_world(w)
+	check(tribe.totem_sacrifices == 2 and w.totems[0].trainee == braves[1],
+		"when the first is gone the second walks in and counts (%d)" % tribe.totem_sacrifices)
+	check(w.world.calm_left(0) > Balance.TOTEM_CALM_TIME - 10.0, "the clock is wound up again")
+	check(not w.world.is_unrest(0) and _for_tribe(log, 0).is_empty(), "no unrest in between")
+	_free_world(w)
+
+
+func test_ai_queues_behind_the_one_inside() -> void:
+	var w: Dictionary = _make_world()
+	w.world.ai_tribes = [1] as Array[int]
+	w.world._center_timer = 1.0e9
+	var log: Array = _watch_eruptions(w)
+	_spawn_braves(w, 1, 4)
+	var ticks: int = int((Balance.TOTEM_CALM_TIME * 2.0 + 20.0) / TICK)
+	var max_queue: int = 0
+	for i in range(ticks):
+		_tick_world(w)
+		max_queue = maxi(max_queue, w.totems[1].incoming.size())
+	check(w.tribes[1].totem_sacrifices >= 2, "the AI sacrificed again while the first was inside (%d)"
+		% w.tribes[1].totem_sacrifices)
+	check(max_queue <= 1, "never more than one waiting at a time (%d)" % max_queue)
+	check(_for_tribe(log, 1).is_empty() and not w.world.is_unrest(1), "and its world stayed calm")
+	_free_world(w)

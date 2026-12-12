@@ -40,6 +40,10 @@ var _materials: Array[ShaderMaterial] = []
 var _shadow: MeshInstance3D = null
 var _from: Vector3 = Vector3.ZERO
 var _to: Vector3 = Vector3.ZERO
+## The swarm's velocity at the last two ticks: the insects' trail glides between
+## them like the position (a hop in `trail` shifts the whole cloud at once).
+var _trail_from: Vector3 = Vector3.ZERO
+var _trail_to: Vector3 = Vector3.ZERO
 var _placed: bool = false
 var _hover: float = 1.4
 
@@ -95,10 +99,18 @@ func step(now: Vector3, velocity: Vector3, age: float, life_left: float) -> void
 		_placed = true
 		_from = now
 		_to = now
+		_trail_from = velocity
+		_trail_to = velocity
 	else:
 		_from = _to
 		_to = now
+		_trail_from = _trail_to
+		_trail_to = velocity
 	set_opacity(clampf(age / FADE_IN, 0.0, 1.0) * clampf(life_left / FADE_OUT, 0.0, 1.0))
+	_set_trail(_trail_to)
+
+
+func _set_trail(velocity: Vector3) -> void:
 	for mat in _materials:
 		mat.set_shader_parameter("trail", velocity)
 
@@ -118,7 +130,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	global_position = _from.lerp(_to, Engine.get_physics_interpolation_fraction())
+	var f: float = Engine.get_physics_interpolation_fraction()
+	global_position = _from.lerp(_to, f)
+	_set_trail(_trail_from.lerp(_trail_to, f))
 
 
 static func _plane() -> PlaneMesh:

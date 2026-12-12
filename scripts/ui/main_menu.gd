@@ -1,8 +1,8 @@
 class_name MainMenu extends Control
 
-## Full-screen main menu (project main scene, phase 7). Three pages built in
-## code with the procedural UiTheme look: the root menu, the skirmish setup
-## (AI count + map) and the options (master volume). Starting a match stores a
+## Full-screen main menu (project main scene, phase 7). Pages built in code with
+## the procedural UiTheme look: the root menu, the skirmish setup (AI count + map),
+## the options, the sub-menus "Kampagne" and "Szenarios" (2026-12-12) and more. Starting a match stores a
 ## MatchConfig in GameState and switches to the game scene.
 
 const GAME_SCENE_PATH: String = "res://scenes/main.tscn"
@@ -12,6 +12,12 @@ var _pages: Array[Control] = []
 const SURVIVAL_PAGE: int = 4
 ## Index of the save-game page in _pages (2026-11-23).
 const LOAD_PAGE: int = 5
+## Sub-menus of the root page (user spec 2026-12-12): "Szenarios" holds the survival
+## scenarios, "Kampagne" the start mission; neither is on the root page any more.
+const SCENARIOS_PAGE: int = 6
+const CAMPAIGN_PAGE: int = 7
+## "Fahrzeugszenarien" under "Szenarios" (user spec 2026-12-12).
+const VEHICLES_PAGE: int = 8
 var _load_list: VBoxContainer = null
 var _load_status: Label = null
 var _center: CenterContainer = null
@@ -52,7 +58,7 @@ static func _map_description(map_id: String) -> String:
 		"kontinent": return "Dreifach groß. Hügelland mit See; zwei Gebirgszüge mit je zwei Pässen trennen deinen Süden vom Norden der KIs."
 		"inselreich": return "Dreifach groß. Jeder Stamm auf eigener Insel, dazu eine kleine Insel in der Mitte. Hinüber nur per Landbrücke."
 		"rampen": return "Dreifach groß. Jeder Stamm auf hohem Plateau; je eine lange, steile Rampe führt hinab zum ebenen Platz in der Mitte. Rundum Wasser."
-		MapGenerator.VOLCANO_WORLD: return "Doppelt groß. Blutrotes Meer unter einem Sternennebel. Jeder Stamm hat ein Totem, das alle vier Minuten ein Opfer verlangt, sonst brechen Vulkane um die Siedlung aus. In der Mitte brodelt es immer."
+		MapGenerator.VOLCANO_WORLD: return "Doppelt groß. Blutrotes Meer unter einem Sternennebel. Jeder Stamm hat am Rand der Mitte ein Totem, das alle vier Minuten ein Opfer verlangt, sonst brechen Vulkane um die Siedlung aus. In der Mitte brodelt es immer."
 	return ""
 
 
@@ -82,7 +88,15 @@ func _ready() -> void:
 	_pages.append(_build_controls_page())
 	_pages.append(_build_survival_page())   # index SURVIVAL_PAGE
 	_pages.append(_build_load_page())       # index LOAD_PAGE
+	_pages.append(_build_scenarios_page())  # index SCENARIOS_PAGE
+	_pages.append(_build_campaign_page())   # index CAMPAIGN_PAGE
+	_pages.append(_build_vehicles_page())   # index VEHICLES_PAGE
 	_show_page(0)
+	# The animated bolt cursor, here with its light (user spec 2026-12-12).
+	var cursor: GameCursor = GameCursor.new()
+	cursor.name = "GameCursor"
+	cursor.menu_mode = true
+	add_child(cursor)
 
 	# Headless verification hook: `godot ... -- skirmish=N [map=<id>]` skips the
 	# menu and starts a skirmish with N AIs right away (the menu needs mouse input).
@@ -124,6 +138,11 @@ func _ready() -> void:
 	if args.has("survival_golems"):
 		_launch.call_deferred(MatchConfig.survival_golems())
 		return
+	# `-- vehicles=catapult|fire_ram|flak`: a vehicle scenario directly (2026-12-12).
+	for arg in args:
+		if arg.begins_with("vehicles="):
+			_launch.call_deferred(MatchConfig.vehicle_battle(StringName(arg.get_slice("=", 1))))
+			return
 	var map_arg: String = MapGenerator.DEFAULT_MAP
 	for arg in args:
 		if arg.begins_with("map="):
@@ -184,9 +203,9 @@ func _add_button(vb: VBoxContainer, text: String, handler: Callable) -> Button:
 func _build_root_page() -> Control:
 	var vb: VBoxContainer = _make_page("Hauptmenü")
 	_add_button(vb, "Neues Skirmish", func() -> void: _show_page(1))
-	_add_button(vb, "Startmission", _start_mission)
+	_add_button(vb, "Kampagne", func() -> void: _show_page(CAMPAIGN_PAGE))
+	_add_button(vb, "Szenarios", func() -> void: _show_page(SCENARIOS_PAGE))
 	_add_button(vb, "Debugschlacht", _start_debug_battle)
-	_add_button(vb, "Survivalszenarien", func() -> void: _show_page(SURVIVAL_PAGE))
 	_add_button(vb, "Spielstand laden", _open_load_page)
 	_add_button(vb, "Stresstest", _start_stress_test)
 	_add_button(vb, "Handbuch", _open_handbook)
@@ -206,8 +225,49 @@ func _open_handbook() -> void:
 	_handbook.open()
 
 
+## "Szenarios" (user spec 2026-12-12): the way to the survival scenarios.
+func _build_scenarios_page() -> Control:
+	var vb: VBoxContainer = _make_page("Szenarios")
+	_add_button(vb, "Survivalszenarien", func() -> void: _show_page(SURVIVAL_PAGE))
+	_add_button(vb, "Fahrzeugszenarien", func() -> void: _show_page(VEHICLES_PAGE))
+	vb.add_child(HSeparator.new())
+	_add_button(vb, "Zurück", func() -> void: _show_page(0))
+	return vb.get_parent() as Control
+
+
+## Vehicle scenarios (user spec 2026-12-12): one per ground vehicle kind, to watch
+## the vehicles at work (MatchConfig.vehicle_battle).
+func _build_vehicles_page() -> Control:
+	var vb: VBoxContainer = _make_page("Fahrzeugszenarien")
+	for kind in MatchConfig.VEHICLE_KINDS:
+		_add_button(vb, MatchConfig.vehicle_label(kind),
+			func() -> void: _launch(MatchConfig.vehicle_battle(kind)))
+	var note: Label = Label.new()
+	note.text = ("Deine Armee aus %d Kriegern, Feuerkriegern und Predigern mit %d voll mit Technikern "
+		+ "besetzten Fahrzeugen der gewählten Art. Nach %.0f s greifen %d Gegner aus demselben Mix an.") % [
+		Balance.VEHICLE_SCENARIO_ARMY, Balance.VEHICLE_SCENARIO_VEHICLES,
+		Balance.VEHICLE_SCENARIO_ENEMY_DELAY, Balance.VEHICLE_SCENARIO_ENEMIES]
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(300, 0)
+	note.add_theme_color_override("font_color", UiTheme.GOLD)
+	vb.add_child(note)
+	vb.add_child(HSeparator.new())
+	_add_button(vb, "Zurück", func() -> void: _show_page(SCENARIOS_PAGE))
+	return vb.get_parent() as Control
+
+
+## "Kampagne" (user spec 2026-12-12): the start mission.
+func _build_campaign_page() -> Control:
+	var vb: VBoxContainer = _make_page("Kampagne")
+	_add_button(vb, "Startmission", _start_mission)
+	vb.add_child(HSeparator.new())
+	_add_button(vb, "Zurück", func() -> void: _show_page(0))
+	return vb.get_parent() as Control
+
+
 ## Survival scenarios (user spec 2026-11-16): the 20-wave survival and the
-## endless one, where the waves never stop and keep growing.
+## endless one, where the waves never stop and keep growing. Reached through
+## "Szenarios" since 2026-12-12, so "Zurück" leads there.
 func _build_survival_page() -> Control:
 	var vb: VBoxContainer = _make_page("Survivalszenarien")
 	_add_button(vb, "Überleben (%d Wellen)" % Balance.SURVIVAL_WAVE_COUNT, _start_survival)
@@ -226,7 +286,7 @@ func _build_survival_page() -> Control:
 	note.add_theme_color_override("font_color", UiTheme.GOLD)
 	vb.add_child(note)
 	vb.add_child(HSeparator.new())
-	_add_button(vb, "Zurück", func() -> void: _show_page(0))
+	_add_button(vb, "Zurück", func() -> void: _show_page(SCENARIOS_PAGE))
 	return vb.get_parent() as Control
 
 

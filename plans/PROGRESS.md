@@ -14846,6 +14846,24 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   Rundlauf IDENTISCH. `tests/diag_start_spawn.gd` im Spiel: Skirmish 8, Überleben 4, Startmission 25
   Startgebäude eben mit Zugang an der Tür; je Kreis genau eine Schamanin nach 2 s.
 
+## 2026-12-12: Jede Schamanin hat einen Typ
+- Nutzervorgabe: die Standardschamanin gibt es nicht mehr (ihr Sprite bleibt Rückfall); eine Schamanin ist
+  immer eine der vier, ohne Festlegung zufällig.
+- `Main._assign_shamans` lost vor dem Aufbau für jeden Stamm mit Schamanin (`MatchConfig.has_shaman`: im
+  Überleben nur der Spieler, im Golem-Überleben niemand), `_skirmish_shamans` heißt jetzt `_match_shamans`.
+  `CLASSIC` bleibt intern „keine Schamanin“ (Wellenstamm, nackte Teststämme). Alte Spielstände losen beim Laden
+  für Stämme mit Schamanin oder Kreis (`GameSnapshot._saved_tribe_has_shaman`, `ShamanKind.draw`).
+- Handbuch: Eintrag „Schamanin“ und Abschnitt „Die vier Schamaninnen“ ohne die Schamanin ohne Gaben.
+- Nebenfund im Rundlauf: Braves blieben 2 m vor der Tür der (jetzt eingeebneten) Starthütte stehen. Der
+  gerade Schritt von `Unit._approach` lief in die steile Nachbarzelle der Tür; der Rundlauf verlor ihren
+  Hüttenauftrag (`garrison_go`). Jetzt weicht die Einheit über den Pfad aus (`_approach_detour`).
+  `tests/diag_hut_walkers.gd` zeigt hängende Hüttengänger.
+- Prüfung: `test_shaman_kinds.gd` (alle Modi, Ziehung, alte Spielstände), `test_start_buildings.gd`
+  (Umweg um eine gesperrte Zelle). Suite 11639 grün. Rundläufe: feste Schamaninnen und dreimal Zufall IDENTISCH; ein
+  Zufallslauf wich ab (drei Einheiten im Kampf standen beim Speichern auf gesperrten Zellen und wurden beim
+  Laden auf die Zellmitte gesetzt), nicht weiter untersucht. Startdiagnose: Überleben und Startmission ziehen
+  ihre Schamaninnen.
+
 ## 2026-12-12: Fahrzeugstärke mit voller Technikerbesatzung (Balance-Labor)
 - Nutzerfrage: wie stark sind die Fahrzeuge, je 3 voll mit Technikern besetzt, gegen 100 Mann im KI-Mix
   40/30/30 (Krieger/Feuerkrieger/Prediger) ohne Fahrzeuge. Luftschiff auf Wunsch ausgelassen.

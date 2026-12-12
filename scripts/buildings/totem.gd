@@ -6,6 +6,11 @@ class_name Totem extends TrainingBuilding
 ## world for Balance.TOTEM_CALM_TIME; what happens without one is TotemWorld's
 ## business. The totem only counts (Tribe.totem_sacrifices).
 ##
+## Since 2026-12-12 (user spec) the "training" takes TOTEM_SACRIFICE_TIME (3:50):
+## the follower stays inside that long and is gone afterwards, but the sacrifice
+## COUNTS the moment he walks in. Meanwhile the next ones queue up outside, so a
+## line keeps the world calm without a gap (230 s inside < 240 s of calm).
+##
 ## It cannot be destroyed, damaged, stormed or torn down: like the reincarnation
 ## circle it takes no damage from anything and survives a broken or flooded
 ## foundation (SpellContext.check_terrain_integrity skips it). It goes down with
@@ -73,15 +78,29 @@ func training_mana_rate() -> float:
 	return 0.0
 
 
-## The follower is gone (the base frees it and, with `produces` null, spawns
-## nothing); the tribe's count goes up, TotemWorld reads it.
-func _finish_one() -> void:
-	var had_trainee: bool = is_instance_valid(trainee)
-	super._finish_one()
-	if had_trainee and tribe != null:
+## The 3:50 are the totem's own: the shaman's building speed does not shorten them.
+func work_speed() -> float:
+	return 1.0
+
+
+## The follower walks in: the sacrifice counts NOW (user spec 2026-12-12), the
+## tribe's count goes up and TotemWorld reads it.
+func _admit_front() -> void:
+	var before: Brave = trainee
+	super._admit_front()
+	if trainee != null and trainee != before and tribe != null:
 		tribe.totem_sacrifices += 1
 		if is_inside_tree():
 			_play_sfx(&"spell_cast")
+
+
+## Seconds the follower inside still has (0 = nobody inside).
+func sacrifice_time_left() -> float:
+	return maxf(_train_timer, 0.0) if is_instance_valid(trainee) else 0.0
+
+
+# _finish_one stays the base's: the follower is gone (freed, and with `produces`
+# null nothing comes out).
 
 
 ## Going down with the tribe: whoever stands in line just walks away.

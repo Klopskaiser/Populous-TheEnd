@@ -204,7 +204,8 @@ static func game_page() -> String:
 		+ "Stirbt sie, kehrt sie nach kurzer Zeit am Reinkarnationsplatz zurück — solange der Stamm noch " \
 		+ "Anhänger hat. Wer eine gegnerische Schamanin tötet, bekommt %d %% der Mana, die ihr Stamm in " \
 		% roundi(Balance.SHAMAN_KILL_MANA_MINUTE_SHARE * 100.0) + "einer Minute erzeugt.\n" \
-		+ "Im Skirmish wählt jeder Stamm eine von vier Schamaninnen mit eigenen Gaben (Reiter „Einheiten“).\n\n"
+		+ "Jede Schamanin ist eine von vier mit eigenen Gaben (Reiter „Einheiten“): im Skirmish gewählt, " \
+		+ "sonst und bei „Zufällig“ ausgelost.\n\n"
 	t += _h("Kampf")
 	t += "Nahkämpfer schlagen, treten und schubsen; Feuerkrieger und Katapulte schießen. " \
 		+ "Verletzte Einheiten heilen sich nach einer Weile ohne Kampf selbst. " \
@@ -309,10 +310,13 @@ static func _base_training_time(id: StringName) -> float:
 
 ## The totem of the volcano world: not in the build menu, so it has its own text.
 static func totem_text() -> String:
-	return ("Jeder Stamm hat von Beginn an eines; es ist unzerstörbar. Braves gehen hinein und kommen nicht " \
-		+ "wieder heraus. Ein Opfer hält die Welt %s lang ruhig. Läuft die Zeit ohne Opfer ab, brechen " \
+	return ("Jeder Stamm hat von Beginn an eines; es ist unzerstörbar und steht am Rand der unruhigen " \
+		+ "Mitte, wo Lavabomben auch die Wartenden treffen können. Braves gehen hinein, bleiben %s darin " \
+		+ "und kommen nicht wieder heraus; dahinter stellen sich die nächsten an. Das Opfer zählt, sobald " \
+		+ "einer hineingeht, und hält die Welt %s lang ruhig. Läuft die Zeit ohne Opfer ab, brechen " \
 		+ "alle %d s Vulkane um die eigene Siedlung aus, jeder näher als der vorige, bis wieder geopfert wird. " \
 		+ "In der Mitte der Karte brechen immer wieder Vulkane aus.") % [
+			SurvivalHud.format_time(Balance.TOTEM_SACRIFICE_TIME),
 			SurvivalHud.format_time(Balance.TOTEM_CALM_TIME), int(Balance.TOTEM_UNREST_INTERVAL)]
 
 
@@ -356,7 +360,7 @@ static func units_page() -> String:
 		+ "schneller und stärker. Ausbildung in der Ausbildungshalle.", &"technician")
 	t += _entry("Schamanin", "%d Leben" % Balance.SHAMAN_HP,
 		"Die Zauberin des Stammes, auch im Nahkampf kräftig. Immun gegen Panik und Hypnose. " \
-		+ "So spielt sie in den Überleben-Szenarien, ohne besondere Gaben.", &"shaman")
+		+ "Sie ist immer eine der vier Schamaninnen unten.", &"shaman")
 	t += shamans_section()
 	t += _h("Fahrzeuge")
 	t += "Fahrzeuge brauchen Besatzung (Rechtsklick mit Einheiten darauf). Ein leeres Fahrzeug kann " \
@@ -378,8 +382,8 @@ static func units_page() -> String:
 	t += _entry("Bolzenwerfer", "Reichweite %s–%s m, %d Besatzung" % [_num(Balance.FLAK_MIN_RANGE),
 			_num(Balance.FLAK_FIRE_RANGE), Balance.FLAK_MAX_CREW],
 		("Schnellfeuer-Armbrust auf Rädern. Zum Schießen wird sie abgestellt, zum Fahren wieder " \
-		+ "aufgenommen. Ein Bolzen macht %d Schaden und durchschlägt bis zu %d Einheiten; Gelände und " \
-		+ "Gebäude halten ihn auf, auch eigene Leute werden getroffen. Nach %d Schuss lädt sie nach. " \
+		+ "aufgenommen. Ein Bolzen macht %d Schaden und durchschlägt bis zu %d Einheiten oder Bäume " \
+		+ "(ein getroffener Baum verliert eine Stufe, gibt aber kein Holz); Gelände und Gebäude halten ihn auf, auch eigene Leute werden getroffen. Nach %d Schuss lädt sie nach. " \
 		+ "Gebaut in der Luftschiffwerft.") % [Balance.FLAK_BOLT_DAMAGE, Balance.FLAK_BOLT_MAX_HITS,
 			Balance.FLAK_MAGAZINE], &"flak")
 	t += _h("Goleminnen")
@@ -398,8 +402,9 @@ static func units_page() -> String:
 
 ## The four skirmish shamans (phase 10n): what each brings herself and her tribe.
 static func shamans_section() -> String:
-	var t: String = _h("Schamaninnen im Skirmish")
-	t += "Im Skirmish wählt jeder Stamm seine Schamanin (auch zufällig). Ihre Gaben für den Stamm gelten " \
+	var t: String = _h("Die vier Schamaninnen")
+	t += "Im Skirmish wählt jeder Stamm seine Schamanin; was nicht gewählt ist, entscheidet der Zufall, " \
+		+ "in allen anderen Modi immer. Ihre Gaben für den Stamm gelten " \
 		+ "auch, während sie tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt.\n\n"
 	for kind in ShamanKind.SELECTABLE:
 		t += _entry(ShamanKind.display_name(kind), shaman_facts(kind), shaman_text(kind),

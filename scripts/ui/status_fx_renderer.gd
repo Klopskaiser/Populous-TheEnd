@@ -10,7 +10,11 @@ class_name StatusFxRenderer extends Node3D
 ##
 ## The BURNING flame is the game-wide fire visual: burning trees join the same
 ## MultiMesh (via TreeManager), and units/vehicles size it per object through
-## burn_fx_scale()/burn_fx_height().
+## burn_fx_scale()/burn_fx_height(). It is drawn by shaders/flame.gdshader
+## (procedural, sharp at any size, every instance flickers on its own seed), and
+## a big fire is not one blown-up flame but a cluster of tongues spread over the
+## body (FLAME_TONGUES, 2026-12-12 — the scaled-up pixel flame looked coarse on
+## golems and vehicles).
 ##
 ## Icons are procedural placeholders, replaceable per effect via
 ## assets/textures/effects/<panic|burning|injured>.png — a single image or a
@@ -24,7 +28,27 @@ class_name StatusFxRenderer extends Node3D
 
 const MAX_PER_EFFECT: int = 256
 ## Flames additionally cover trees and vehicles (forest fires!) — bigger cap.
-const MAX_BURNING: int = 512
+## Big fires draw up to FLAME_TONGUES.size() instances each.
+const MAX_BURNING: int = 4096
+## Size of the flame quad at burn_fx_scale() 1 (a man-sized fire).
+const FLAME_SIZE: Vector2 = Vector2(1.1, 1.3)
+## Tongues of a big fire: [dx, dy, scale, forward], offsets in flame widths /
+## heights of the whole fire, laid out in the screen plane; `forward` pulls a
+## tongue toward the camera (in flame widths), so the smaller ones lick IN FRONT
+## of a golem's body while the big ones blaze behind it. All forwards differ, so
+## overlapping tongues never z-fight. The first entry is the core.
+const FLAME_TONGUES: Array = [
+	[0.0, 0.02, 0.82, 0.12],
+	[-0.24, -0.12, 0.64, 0.04],
+	[0.24, -0.08, 0.66, 0.08],
+	[-0.13, 0.2, 0.52, 0.3],
+	[0.15, 0.24, 0.48, 0.22],
+	[0.02, -0.26, 0.6, 0.38],
+]
+## From this burn_fx_scale() on a fire splits into 3 tongues, from the second
+## into all of FLAME_TONGUES.
+const FLAME_SPLIT_3: float = 1.6
+const FLAME_SPLIT_ALL: float = 3.2
 const FRAME_TIME: float = 0.15
 ## Index of the FX_BURNING entry in _effects.
 const BURNING_INDEX: int = 1
@@ -65,7 +89,7 @@ func _ready() -> void:
 	# unit's own billboard (same world position) cannot hide it while standing.
 	_effects = [
 		_make_effect(FX_PANIC, &"panic", 1.95, Vector2(0.45, 0.6)),
-		_make_effect(FX_BURNING, &"burning", 1.25, Vector2(1.1, 1.3), 0.35,
+		_make_effect(FX_BURNING, &"burning", 1.25, FLAME_SIZE, 0.35,
 			MAX_BURNING),
 		_make_effect(FX_INJURED, &"injured", 1.55, Vector2(0.8, 0.4)),
 		_make_effect(FX_HYPNOTIZED, &"hypnotized", 2.25, Vector2(0.6, 0.6)),
@@ -75,22 +99,33 @@ func _ready() -> void:
 
 func _make_effect(bit: int, fx_name: StringName, height: float, size: Vector2,
 		toward_cam: float = 0.0, cap: int = MAX_PER_EFFECT) -> Dictionary:
-	var textures: Array[Texture2D] = _load_textures(fx_name)
+	var is_fire: bool = fx_name == &"burning"
+	# The fire animates in its own shader (no frame swapping here).
+	var textures: Array[Texture2D] = []
+	if not is_fire:
+		textures = _load_textures(fx_name)
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = size
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	# Honour the per-instance basis scale (per-object flame size).
-	material.billboard_keep_scale = true
-	# Alpha scissor keeps the quads in the opaque pass (no sorting issues).
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	material.alpha_scissor_threshold = 0.5
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.albedo_texture = textures[0]
+	var material: Material = null
+	if is_fire:
+		material = flame_material()
+	else:
+		var sm: StandardMaterial3D = StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		# Honour the per-instance basis scale.
+		sm.billboard_keep_scale = true
+		# Alpha scissor keeps the quads in the opaque pass (no sorting issues).
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		sm.alpha_scissor_threshold = 0.5
+		sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sm.albedo_texture = textures[0]
+		material = sm
 	quad.material = material
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	# Fire: per-instance seed in custom data (flame.gdshader).
+	multimesh.use_custom_data = is_fire
 	multimesh.mesh = quad
 	multimesh.instance_count = cap
 	multimesh.visible_instance_count = 0
@@ -114,8 +149,6 @@ func _make_effect(bit: int, fx_name: StringName, height: float, size: Vector2,
 ## Asset texture (single image or horizontal strip of square frames) when
 ## present, otherwise the procedural placeholder frames.
 func _load_textures(fx_name: StringName) -> Array[Texture2D]:
-	if fx_name == &"burning":
-		return flame_textures()
 	var sheet: Array[Texture2D] = _sheet_frames(fx_name)
 	if not sheet.is_empty():
 		return sheet
@@ -131,18 +164,64 @@ func _load_textures(fx_name: StringName) -> Array[Texture2D]:
 			return [_injured_frame(0), _injured_frame(1)]
 
 
-## The game-wide fire frames, cached. Shared by units, burning trees AND the
+## The game-wide fire material, cached. Shared by units, burning trees AND the
 ## fire ram's flame cone, so every flame in the game looks the same and there is
-## exactly one asset override point (assets/textures/effects/burning.png).
-static var _flame_frames: Array[Texture2D] = []
+## exactly one asset override point (assets/textures/effects/burning.png, a
+## horizontal strip of square frames — played by the shader instead of the
+## procedural fire). Users must enable MultiMesh custom data: INSTANCE_CUSTOM.x
+## is the flame's seed (0..1).
+static var _flame_material: ShaderMaterial = null
 
 
-static func flame_textures() -> Array[Texture2D]:
-	if _flame_frames.is_empty():
-		_flame_frames = _sheet_frames(&"burning")
-		if _flame_frames.is_empty():
-			_flame_frames = [_burning_frame(0), _burning_frame(1), _burning_frame(2)]
-	return _flame_frames
+static func flame_material() -> ShaderMaterial:
+	if _flame_material == null:
+		_flame_material = ShaderMaterial.new()
+		_flame_material.shader = load("res://shaders/flame.gdshader") as Shader
+		var img: Image = AssetLibrary.image("textures/effects/burning.png")
+		if img != null:
+			if img.get_format() != Image.FORMAT_RGBA8:
+				img.convert(Image.FORMAT_RGBA8)
+			img.generate_mipmaps()
+			_flame_material.set_shader_parameter(&"use_sheet", true)
+			_flame_material.set_shader_parameter(&"sheet",
+				ImageTexture.create_from_image(img))
+			_flame_material.set_shader_parameter(&"sheet_frames",
+				float(maxi(img.get_width() / maxi(img.get_height(), 1), 1)))
+			_flame_material.set_shader_parameter(&"sheet_fps", 1.0 / FRAME_TIME)
+	return _flame_material
+
+
+## Stable per-object flicker seed in 0..1 (no randf: render paths stay out of
+## the RNG stream).
+static func flame_seed(obj: Object) -> float:
+	return float(hash(obj.get_instance_id()) % 1000) / 1000.0
+
+
+## Writes one fire of size `s` (burn_fx_scale) centred at `centre` into `mm`
+## starting at slot `idx`: one flame for a small fire, a cluster of tongues
+## (FLAME_TONGUES) spread in the screen plane for a big one, each with its own
+## seed and its own depth (FLAME_TONGUES forward). Returns the next free slot
+## (stops at `cap`).
+static func write_fire(mm: MultiMesh, idx: int, cap: int, centre: Vector3, s: float,
+		seed: float, up: Vector3, right: Vector3, toward: Vector3) -> int:
+	var n: int = 1
+	if s >= FLAME_SPLIT_ALL:
+		n = FLAME_TONGUES.size()
+	elif s >= FLAME_SPLIT_3:
+		n = 3
+	for i in range(n):
+		if idx >= cap:
+			break
+		var tongue: Array = FLAME_TONGUES[i]
+		var ts: float = s * (float(tongue[2]) if n > 1 else 1.0)
+		var at: Vector3 = centre \
+			+ right * (float(tongue[0]) * FLAME_SIZE.x * s) \
+			+ up * (float(tongue[1]) * FLAME_SIZE.y * s) \
+			+ toward * (float(tongue[3]) * FLAME_SIZE.x * s)
+		mm.set_instance_transform(idx, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * ts), at))
+		mm.set_instance_custom_data(idx, Color(fposmod(seed + 0.137 * float(i), 1.0), 0, 0, 0))
+		idx += 1
+	return idx
 
 
 ## Slices assets/textures/effects/<name>.png (single image or horizontal strip
@@ -185,6 +264,8 @@ func _process(delta: float) -> void:
 	# like the flame in front of the unit's own billboard.
 	var toward: Vector3 = camera.global_transform.basis.z if camera != null \
 		else Vector3.ZERO
+	var right: Vector3 = camera.global_transform.basis.x if camera != null \
+		else Vector3.RIGHT
 	var counts: Array[int] = [0, 0, 0, 0, 0]   # panic, burning, injured, hypnotized, buff
 	var panic: int = Unit.State.PANIC
 	for unit in _unit_manager.units:
@@ -220,13 +301,12 @@ func _process(delta: float) -> void:
 		for i in range(_effects.size()):
 			var e: Dictionary = _effects[i]
 			if visual_mask & int(e.bit) and counts[i] < int(e.cap):
-				var basis: Basis = Basis.IDENTITY
 				# A larger drawn sprite (shaman) carries its icons higher.
 				var height: float = float(e.height) * unit._render_scale
+				var s: float = 1.0
 				if int(e.bit) == FX_BURNING:
 					# Per-object flame size (vehicles burn bigger than braves).
-					basis = Basis.IDENTITY.scaled(
-						Vector3.ONE * unit.burn_fx_scale())
+					s = unit.burn_fx_scale()
 					var h: float = unit.burn_fx_height()
 					if h >= 0.0:
 						height = h
@@ -236,11 +316,19 @@ func _process(delta: float) -> void:
 				# be. Corpses carry no icons at all (mask 0 above).
 				if unit.state == Unit.State.THROWN:
 					height *= UnitRenderer.LIE_HEIGHT_FRAC
+				if int(e.bit) == FX_BURNING:
+					# A big body (golem, vehicle) would hide a fire sitting at
+					# its centre: the fire comes forward with its size.
+					counts[i] = write_fire(e.mm, counts[i], int(e.cap),
+						unit.position + up * height
+							+ toward * (float(e.toward_cam) * maxf(1.0, s * 0.6)),
+						s, flame_seed(unit), up, right, toward)
+					continue
 				(e.mm as MultiMesh).set_instance_transform(counts[i],
-					Transform3D(basis, unit.position
+					Transform3D(Basis.IDENTITY, unit.position
 						+ up * height + toward * float(e.toward_cam)))
 				counts[i] += 1
-	_append_tree_flames(counts, up, toward)
+	_append_tree_flames(counts, up, right, toward)
 	for i in range(_effects.size()):
 		(_effects[i].mm as MultiMesh).visible_instance_count = counts[i]
 	_cleanup_departed()
@@ -248,7 +336,8 @@ func _process(delta: float) -> void:
 
 ## Burning trees share the units' flame MultiMesh/frames (unified fire visual).
 ## Trees keep their own tint/shrink and play no per-object loop sound here.
-func _append_tree_flames(counts: Array[int], up: Vector3, toward: Vector3) -> void:
+func _append_tree_flames(counts: Array[int], up: Vector3, right: Vector3,
+		toward: Vector3) -> void:
 	if _tree_manager == null:
 		return
 	var e: Dictionary = _effects[BURNING_INDEX]
@@ -258,12 +347,9 @@ func _append_tree_flames(counts: Array[int], up: Vector3, toward: Vector3) -> vo
 			return
 		if not is_instance_valid(tree) or not tree.is_burning():
 			continue
-		var basis: Basis = Basis.IDENTITY.scaled(
-			Vector3.ONE * tree.burn_fx_scale())
-		mm.set_instance_transform(counts[BURNING_INDEX],
-			Transform3D(basis, tree.position + up * tree.burn_fx_height()
-				+ toward * float(e.toward_cam)))
-		counts[BURNING_INDEX] += 1
+		counts[BURNING_INDEX] = write_fire(mm, counts[BURNING_INDEX], int(e.cap),
+			tree.position + up * tree.burn_fx_height() + toward * float(e.toward_cam),
+			tree.burn_fx_scale(), flame_seed(tree), up, right, toward)
 
 
 ## Units that left the world (unregistered but kept alive, e.g. training or
@@ -359,8 +445,6 @@ func _sync_loops(unit: Unit, old_mask: int, new_mask: int) -> void:
 # --- Procedural placeholder icons ------------------------------------------------------
 
 const C_PANIC: Color = Color(0.95, 0.15, 0.1)
-const C_FLAME: Color = Color(1.0, 0.45, 0.05)
-const C_FLAME_CORE: Color = Color(1.0, 0.85, 0.25)
 ## Hypnose-Spirale (Phase 10k).
 const C_HYPNO: Color = Color(0.72, 0.45, 0.95)
 const C_HYPNO_DIM: Color = Color(0.42, 0.24, 0.62)
@@ -376,22 +460,6 @@ static func _panic_frame(phase: int) -> ImageTexture:
 	img.fill_rect(Rect2i(x - 1, 1, 3, 9), C_PANIC)
 	img.fill_rect(Rect2i(x - 1, 12, 3, 3), C_PANIC)
 	img.fill_rect(Rect2i(x, 2, 1, 7), Color(1.0, 0.5, 0.4))
-	return ImageTexture.create_from_image(img)
-
-
-## Small flame: orange body, yellow core, tip flickering per frame.
-static func _burning_frame(phase: int) -> ImageTexture:
-	var img: Image = Image.create_empty(14, 18, false, Image.FORMAT_RGBA8)
-	# Body: stacked, narrowing rows.
-	img.fill_rect(Rect2i(3, 10, 8, 6), C_FLAME)
-	img.fill_rect(Rect2i(4, 6, 6, 4), C_FLAME)
-	img.fill_rect(Rect2i(5, 3, 4, 3), C_FLAME)
-	# Flickering tip wanders with the phase.
-	var tip_x: int = [6, 4, 8][phase % 3]
-	img.fill_rect(Rect2i(tip_x, 1, 2, 2), C_FLAME)
-	# Hot core.
-	img.fill_rect(Rect2i(5, 11, 4, 4), C_FLAME_CORE)
-	img.fill_rect(Rect2i(6, 8, 2, 3), C_FLAME_CORE)
 	return ImageTexture.create_from_image(img)
 
 

@@ -349,11 +349,21 @@ static func apply(data: Dictionary, ctx: SnapshotContext) -> Dictionary:
 		buildings.append(_restore_building(d, ctx))
 	# The tribes' shamans first (phase 10n): a shaman takes her look from her
 	# tribe the moment she is spawned below.
+	var rng: RandomNumberGenerator = null
 	for td in data.get("tribes", []):
 		var tid: int = int(td.get("id", -1))
 		if tid >= 0 and tid < ctx.tribes.size():
-			ctx.tribes[tid].shaman_kind = StringName(String(
+			var kind: StringName = StringName(String(
 				td.get("shaman_kind", String(ShamanKind.CLASSIC))))
+			# A save from before 2026-12-12 may hold the plain shaman: she is drawn
+			# as one of the four now (user spec: there is no plain shaman any more).
+			# Tribes without a shaman (survival waves) keep CLASSIC.
+			if not ShamanKind.is_selectable(kind) and _saved_tribe_has_shaman(data, tid):
+				if rng == null:
+					rng = RandomNumberGenerator.new()
+					rng.randomize()
+				kind = ShamanKind.draw(rng)
+			ctx.tribes[tid].shaman_kind = kind
 	var unit_data: Array = data.get("units", [])
 	var units: Array = []
 	for d in unit_data:
@@ -403,6 +413,18 @@ static func _restore_piles(list: Array, ctx: SnapshotContext) -> Array:
 		ctx.wood_pile_manager.add_to_pile(pile, int(d.get("amount", 0)))
 		out.append(pile)
 	return out
+
+
+## True when the save holds a shaman or a reincarnation circle of tribe `tid`.
+static func _saved_tribe_has_shaman(data: Dictionary, tid: int) -> bool:
+	for key: String in ["units", "buildings"]:
+		for d in data.get(key, []):
+			if int(d.get("tribe", -1)) != tid:
+				continue
+			var file: String = String(d.get("scene", "")).get_file()
+			if file == "shaman.tscn" or file == "reincarnation_site.tscn":
+				return true
+	return false
 
 
 static func _restore_building(d: Dictionary, ctx: SnapshotContext) -> Building:

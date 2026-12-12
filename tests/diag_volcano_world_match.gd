@@ -10,7 +10,9 @@ extends SceneTree
 ## Without an output dir the stills land in user://volcano_world_match/.
 ##
 ## Stills:
-##   partie_1_start      the base at the start: totem, clock "Opfer in 4:00"
+##   partie_1_start      the base at the start, clock "Opfer in 4:00"
+##   partie_1b_totem     the player's totem at the edge of the ash plain (2026-12-12)
+##   partie_1c_mitte     the same spot shortly after the middle's first eruption
 ##   partie_2_warnung    the last minute before the time is up
 ##   partie_3_unruhe     the unrest: the display, and a volcano near the base
 
@@ -37,8 +39,27 @@ func _initialize() -> void:
 func _run(game_state: Node) -> void:
 	await _wait_game(game_state, 2.0)
 	await _shot("partie_1_start")
+	# Since 2026-12-12 the totem stands at the edge of the restless middle: look at it,
+	# at the start and when the middle breaks out for the first time.
+	var rig0: Node3D = current_scene.get_node_or_null("CameraRig") as Node3D
+	var home: Vector3 = rig0.global_position if rig0 != null else Vector3.ZERO
+	var totem = null
+	for b in current_scene.get("_building_manager").buildings:
+		if b is Totem and b.tribe_id == 0:
+			totem = b
+	if totem != null and rig0 != null:
+		var at: Vector3 = totem.center_world()
+		rig0.global_position = Vector3(at.x, rig0.global_position.y, at.z)
+		await process_frame
+		await _shot("partie_1b_totem")
 	Engine.time_scale = TIME_LAPSE
 	Engine.max_physics_steps_per_frame = 40
+	if totem != null and rig0 != null:
+		await _wait_game(game_state, Balance.TOTEM_CENTER_FIRST_DELAY + 5.0)
+		Engine.time_scale = 1.0
+		await _shot("partie_1c_mitte")
+		rig0.global_position = home
+		Engine.time_scale = TIME_LAPSE
 	await _wait_game(game_state, Balance.TOTEM_CALM_TIME - 20.0)
 	Engine.time_scale = 1.0
 	await _shot("partie_2_warnung")

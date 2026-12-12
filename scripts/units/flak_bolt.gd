@@ -22,6 +22,12 @@ class_name FlakBolt extends Node3D
 ## close to a wall were never hit, the footprint swallowed the bolt first); an
 ## enemy building takes FLAK_BOLT_BUILDING_DAMAGE once.
 ##
+## Trees (user spec 2026-12-12): a tree whose trunk lies within HIT_RADIUS of
+## the flight line (a full hit; grazes do nothing) loses one growth stage
+## without giving wood (TreeManager.damage_tree) — on its last stage it is
+## felled. Each struck tree uses up one of MAX_HITS like a unit; the bolt flies
+## on. Hits are taken in flight order, trees and units mixed.
+##
 ## Shooter references are untyped — the flak may be destroyed mid-flight.
 
 const SPEED: float = Balance.FLAK_BOLT_SPEED
@@ -33,6 +39,8 @@ const GRAZE_RADIUS: float = Balance.FLAK_BOLT_GRAZE_RADIUS
 const GRAZE_DAMAGE: int = Balance.FLAK_BOLT_GRAZE_DAMAGE
 const FLY_HEIGHT: float = Balance.FLAK_BOLT_HEIGHT
 const HIT_HEIGHT: float = Balance.FLAK_BOLT_HIT_HEIGHT
+## Tree height per unit of model scale (trees are struck up to their top).
+const TREE_HEIGHT_PER_SCALE: float = Balance.FLAK_BOLT_TREE_HEIGHT_PER_SCALE
 const DROP_LENGTH: float = Balance.FLAK_BOLT_DROP_LENGTH
 ## Terrain is sampled this often along the flight (metres) — finer than a cell,
 ## so a one-cell wall or a building corner is never skipped.
@@ -247,6 +255,7 @@ func _enters_building() -> bool:
 
 
 ## Hits along the flown piece a->b, nearest first, until MAX_HITS or a golem.
+## Trees on the line count as hits too (see the class comment).
 func _hit_units(a: Vector3, b: Vector3) -> void:
 	if path_service == null:
 		return
@@ -259,17 +268,32 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 		if u is CrewedVehicle or u is Golem:
 			continue   # vehicles: their crew is hit; golems: below
 		_consider(u, a, seg, seg_len, 0.0, found)
+	var trees: TreeManager = null
 	if path_service is UnitManager:
 		for v in (path_service as UnitManager).vehicles:
 			if is_instance_valid(v) and v is Golem:
 				_consider(v, a, seg, seg_len, v.target_radius(), found)
+		trees = (path_service as UnitManager).tree_manager
+	if trees != null:
+		for tree in trees.trees_along(a, b, HIT_RADIUS):
+			_consider_tree(tree, a, b, seg, seg_len, found)
 	if found.is_empty():
 		return
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	var sounded: bool = false
 	for entry in found:
 		var u = entry[1]
-		if not is_instance_valid(u) or u.state == Unit.State.DEAD:
+		if not is_instance_valid(u):
+			continue
+		if u is TreeResource:
+			_touched[u.get_instance_id()] = true
+			if trees.damage_tree(u):   # one stage, no wood; may free the tree
+				hits += 1
+				if hits >= MAX_HITS:
+					done = true
+					return
+			continue
+		if u.state == Unit.State.DEAD:
 			continue
 		_touched[u.get_instance_id()] = true
 		var own: bool = u.tribe_id == shooter_tribe   # friendly fire: half (2026-12-12)
@@ -329,6 +353,32 @@ func _consider(u, a: Vector3, seg: Vector2, seg_len: float, radius: float,
 		if absf(chest - bolt_y) > HIT_HEIGHT:
 			return
 	found.append([t, u, dist])
+
+
+## Adds `tree` to `found` when its trunk lies within HIT_RADIUS of the flown
+## piece a->b (only full hits count for trees) and the bolt passes below its top.
+func _consider_tree(tree: TreeResource, a: Vector3, b: Vector3, seg: Vector2,
+		seg_len: float, found: Array) -> void:
+	if tree.felled_flag or tree.is_burning() or _touched.has(tree.get_instance_id()):
+		return
+	if seg_len <= 0.0001:
+		return
+	var rel: Vector2 = Vector2(tree.position.x - a.x, tree.position.z - a.z)
+	var t: float = rel.dot(seg) / (seg_len * seg_len)
+	if t < 0.0 or t >= 1.0:
+		return   # only once the bolt passes the trunk (as for units)
+	var dist: float = (rel - seg * t).length()
+	if dist > HIT_RADIUS:
+		return
+	# Height: from the ground up to the tree top — but at least the unit chest
+	# band, so a sapling or a small tree in the bolt's path is struck as well.
+	var ground: float = terrain_data.get_height(tree.position.x, tree.position.z) \
+		if terrain_data != null else tree.position.y
+	var above: float = lerpf(a.y, b.y, t) - ground
+	var top: float = maxf(tree.scale.y * TREE_HEIGHT_PER_SCALE, FLY_HEIGHT + HIT_HEIGHT)
+	if above < -0.05 or above > top:
+		return
+	found.append([t, tree, dist])
 
 
 ## The firewarrior fireball's hit reaction (Fireball._impact), with a chance
