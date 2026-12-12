@@ -683,7 +683,8 @@ func test_spell_area_rings_match_the_effect_radius() -> void:
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
 
 
-## Only the shaman is drawn larger; the renderer reads the factor once on
+## All foot units share one size factor (body height Balance.UNIT_HEIGHT), the
+## shaman is drawn larger (SHAMAN_HEIGHT); the renderer reads the factor once on
 ## registration (Unit._render_scale -> instance custom data w). The custom data
 ## itself is not readable headless (the dummy RenderingServer keeps none) — the
 ## drawing is checked by tests/diag_shaman_scale_look.gd.
@@ -692,15 +693,35 @@ func test_shaman_sprite_scale() -> void:
 	var brave: Unit = BRAVE_SCENE.instantiate() as Unit
 	check(shaman.sprite_scale() > 1.0 and is_equal_approx(shaman.sprite_scale(),
 		Balance.SHAMAN_SPRITE_SCALE), "the shaman is drawn larger")
-	check(is_equal_approx(brave.sprite_scale(), 1.0), "a brave keeps the standard size")
+	check(is_equal_approx(brave.sprite_scale(), Balance.UNIT_SPRITE_SCALE),
+		"a brave has the common unit size")
+	check(is_equal_approx(brave.figure_height(), Balance.UNIT_HEIGHT)
+		and is_equal_approx(shaman.figure_height(), Balance.SHAMAN_HEIGHT),
+		"drawn heights: unit 1.65 m, shaman 2 m")
 	var r: UnitRenderer = UnitRenderer.new()
 	r._ready()   # builds the atlas and the MultiMesh (no tree needed)
 	r.register_unit(shaman)
 	r.register_unit(brave)
 	check(is_equal_approx(shaman._render_scale, Balance.SHAMAN_SPRITE_SCALE)
-		and is_equal_approx(brave._render_scale, 1.0), "the renderer takes the factor over")
+		and is_equal_approx(brave._render_scale, Balance.UNIT_SPRITE_SCALE),
+		"the renderer takes the factor over")
 	r.unregister_unit(shaman)
 	r.unregister_unit(brave)
 	r.free()
 	shaman.free()
 	brave.free()
+
+
+## User spec 2026-12-12: launch heights grow with the drawn body — the
+## firewarrior's fireball leaves the hand at the same share of the body as
+## before (1.1 m of 1.23 m), the shaman's fireball spell likewise (1.2 m of ~1.85 m).
+func test_launch_heights_follow_the_unit_size() -> void:
+	var fw: Firewarrior = (load("res://scenes/units/firewarrior.tscn") as PackedScene).instantiate() as Firewarrior
+	fw.position = Vector3(3, 2, 4)
+	var hand: Vector3 = fw.throw_point()
+	check_near(hand.y - fw.position.y, Balance.UNIT_HEIGHT * 1.1 / 1.23,
+		"the fireball leaves the hand at 1.1 m scaled to the body", 0.001)
+	check(hand.y - fw.position.y > 1.4, "higher than the old 1.1 m")
+	fw.free()
+	check_near(Balance.SHAMAN_HEIGHT * Balance.SHAMAN_CAST_HEIGHT_FRAC, 1.3,
+		"the shaman casts from ~1.3 m of her 2 m", 0.01)

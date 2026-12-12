@@ -250,6 +250,8 @@ static func _capture_unit(u: Unit, unit_index: Dictionary, building_index: Dicti
 		d["fire_hits"] = (u as FireRam)._fire_hits
 	elif u is Airship:
 		d["hull_hits"] = (u as Airship)._hull_hits
+	elif u is CrossbowFlak and (u as CrossbowFlak).anchor_held:
+		d["anchor_held"] = true
 	# A walking route (the one that is not part of a binding above).
 	if u.state == Unit.State.MOVE and not u.waypoint_queue.is_empty() \
 			and not d.has("crew_of") and not d.has("garrison_go") and not d.has("job"):
@@ -522,6 +524,10 @@ static func _restore_unit(d: Dictionary, ctx: SnapshotContext) -> Unit:
 		(u as FireRam)._fire_hits = int(d.get("fire_hits", 0))
 	elif u is Airship:
 		(u as Airship)._hull_hits = int(d.get("hull_hits", 0))
+	elif u is CrossbowFlak:
+		# The crew boards after the units are restored; the flak checks its crew in its
+		# tick (_tick_mode) and sets down from there.
+		(u as CrossbowFlak).anchor_held = bool(d.get("anchor_held", false))
 	if d.has("hypnosis"):
 		var hyp: Array = d["hypnosis"]
 		var origin: int = int(hyp[0])

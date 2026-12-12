@@ -6,9 +6,15 @@ extends SceneTree
 ## (front-right view, tinted in the first tribe colour, scaled to fill the height). NOT part of the suite.
 ##
 ## Needs a real renderer, so run it WITHOUT --headless (a window opens and closes):
-##   godot --path . -s res://tests/render_handbook_images.gd [-- <output dir>]
+##   godot --path . -s res://tests/render_handbook_images.gd [-- <output dir> [<groups>]]
 ## Without an output dir the images go to res://assets/handbook/ (overwritten). Then
 ## run `--headless --import` once. Rerun this after a model or sprite changed.
+## <groups> (comma list, default all): sprites, buildings, models, spells, trees, world.
+##
+## Since 2026-12-12 also the four tree types (tree_*.png) and shots from a real map
+## (group "world", camera like the game at 55 degrees, opaque): the effects of volcano,
+## firestorm, lightning and the green circle of tree growth (spell_*.png), cast with the
+## real spells, and the ground types for the handbook's terrain page (terrain_*.png).
 ##
 ## Every image is OUT_SIZE x OUT_SIZE with a transparent background; the 3D subjects
 ## are framed by an orthographic camera fitted to their visible meshes, so big and
@@ -46,6 +52,13 @@ const MODELS: Dictionary = {
 	&"airship": "res://scenes/units/airship.tscn",
 	&"flak": "res://scenes/units/crossbow_flak.tscn",
 }
+const TREES: Dictionary = {
+	&"tree_standard": TreeResource.TreeType.STANDARD, &"tree_leaf": TreeResource.TreeType.LEAF,
+	&"tree_bamboo": TreeResource.TreeType.BAMBOO, &"tree_palm": TreeResource.TreeType.PALM,
+}
+## The world shots: map, its seed, the game's camera pitch.
+const WORLD_SEED: int = 7
+const WORLD_PITCH_DEG: float = 55.0
 const SPRITES: Array[StringName] = [
 	&"brave", &"warrior", &"firewarrior", &"preacher", &"technician", &"shaman",
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage", &"shaman_lamia",
@@ -59,12 +72,15 @@ var _view: SubViewport = null
 var _stage: Node3D = null
 var _keep: Array = []
 var _written: PackedStringArray = PackedStringArray()
+var _groups: PackedStringArray = PackedStringArray(["sprites", "buildings", "models", "spells", "trees", "world"])
 
 
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_out_dir = args[0]
+	if args.size() > 1:
+		_groups = args[1].split(",")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	_view = SubViewport.new()
 	_view.size = Vector2i(RENDER_SIZE, RENDER_SIZE)
@@ -98,12 +114,20 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	for kind in SPRITES:
-		_sprite(kind)
-	await _buildings()
-	for id in MODELS.keys():
-		await _model(id)
-	await _spells()
+	if _groups.has("sprites"):
+		for kind in SPRITES:
+			_sprite(kind)
+	if _groups.has("buildings"):
+		await _buildings()
+	if _groups.has("models"):
+		for id in MODELS.keys():
+			await _model(id)
+	if _groups.has("spells"):
+		await _spells()
+	if _groups.has("trees"):
+		await _trees()
+	if _groups.has("world"):
+		await _world()   # last: its terrain would stand behind the framed subjects
 	print("Handbuch-Bilder (%d) in %s:\n  %s" % [_written.size(),
 		ProjectSettings.globalize_path(_out_dir), "\n  ".join(_written)])
 	quit()
@@ -254,6 +278,203 @@ func _spells() -> void:
 	_stage.add_child(ball)
 	await _wait(0.6)
 	await _shoot(ball, &"spell_fireball")
+
+
+# --- Trees (2026-12-12) ------------------------------------------------------------
+
+## Every tree type fully grown, framed like the buildings.
+func _trees() -> void:
+	for id in TREES.keys():
+		_clear_stage()
+		var tree: TreeResource = TreeManager.TREE_SCENE.instantiate() as TreeResource
+		tree.type = TREES[id]
+		tree.set_stage(Balance.TREE_TYPE_PARAMS[TREES[id]].max_stage)
+		_stage.add_child(tree)
+		await _wait(0.2)
+		await _shoot(tree, id)
+	_clear_stage()
+
+
+# --- World shots (2026-12-12) --------------------------------------------------------
+
+## A real map (terrain, decoration, trees) with the spells cast on it through their own
+## execute(); the unit manager is not processed, its projectiles are ticked here.
+func _world() -> void:
+	# The rock band: the plateau has plenty of it (the island hardly any).
+	var w: Dictionary = await _build_world("plateau")
+	var td: TerrainData = w.td
+	var rock: Vector3 = _find_ground(td, func(c: Vector2i) -> bool:
+		return td.cell_height(c) >= TerrainData.GRASS_MAX and td.is_walkable(c), 12)
+	await _shoot_world(rock, 18.0, &"terrain_rock")
+	_end_world(w)
+
+	w = await _build_world(MapGenerator.DEFAULT_MAP)
+	td = w.td
+	var trees: TreeManager = w.trees
+	var um: UnitManager = w.um
+	var tribe: Tribe = w.tribe
+	var ctx: SpellContext = w.ctx
+	var beach: Vector3 = _find_ground(td, func(c: Vector2i) -> bool: return td.is_sand(c), 5)
+	var meadow: Vector3 = _find_ground(td, func(c: Vector2i) -> bool:
+		return td.is_grass(c) and td.is_walkable(c) and GroundDecor.grass_count(td, c, WORLD_SEED) >= 2, 7)
+	var forest: Vector3 = _find_trees(td, trees, 6)
+	await _shoot_world(beach, 26.0, &"terrain_sand")
+	await _shoot_world(meadow, 22.0, &"terrain_grass")
+
+	# Tree growth: the green circle among trees.
+	trees.add_growth_zone(forest)
+	trees._rebuild_zone_mesh()
+	await _shoot_world(forest, 20.0, &"spell_tree_growth")
+	trees.growth_zones.clear()
+	trees._rebuild_zone_mesh()
+
+	# Lightning: the bolt into the meadow (the beam lives as long as we need it here).
+	var beam: LightningSpell.LightningBeam = LightningSpell.LightningBeam.new()
+	beam.position = meadow
+	_stage.add_child(beam)
+	await _shoot_world(meadow + Vector3(0.0, 9.0, 0.0), 34.0, &"spell_lightning")
+	beam.queue_free()
+
+	# Firestorm: the real shower; a single stone is in the air for a fraction of a second,
+	# so a handful of its own launches shortly one after the other fill the still.
+	var storm_at: Vector3 = _find_ground(td, func(c: Vector2i) -> bool:
+		return td.is_grass(c) and td.is_walkable(c), 9)
+	(FirestormSpell.new() as Spell).execute(tribe, storm_at, ctx)
+	await _tick_world(um, trees, td, 1.5)
+	var shower: FirestormSpell.FirestormShower = null
+	for p in um.projectiles:
+		if p is FirestormSpell.FirestormShower:
+			shower = p
+	for k in range(30):
+		if shower != null:
+			shower._launch_bolt()
+		await _tick_world(um, trees, td, 0.016)
+	await _shoot_world(storm_at + Vector3(0.0, 7.0, 0.0), 24.0, &"spell_firestorm")
+	await _tick_world(um, trees, td, FirestormSpell.DURATION)
+
+	# Volcano: the mountain risen, the lava welling over the rim.
+	var volcano_at: Vector3 = _find_ground(td, func(c: Vector2i) -> bool:
+		return td.is_grass(c) and td.is_walkable(c) \
+			and Vector2(c.x - storm_at.x, c.y - storm_at.z).length() > 35.0, 10)
+	volcano_at.y = td.get_height(volcano_at.x, volcano_at.z)
+	(VolcanoSpell.new() as Spell).execute(tribe, volcano_at, ctx)
+	await _tick_world(um, trees, td, VolcanoSpell.DURATION + 1.7)
+	volcano_at.y = td.get_height(volcano_at.x, volcano_at.z)
+	await _shoot_world(volcano_at, 34.0, &"spell_volcano")
+
+	# Scorched ground: what the lava left behind, around the volcano.
+	await _tick_world(um, trees, td, 10.0)
+	await _shoot_world(volcano_at, 40.0, &"terrain_scorched")
+	_end_world(w)
+
+
+## Terrain, trees (all grown), decoration and an unprocessed unit manager for `map_id`.
+func _build_world(map_id: String) -> Dictionary:
+	_clear_stage()
+	var td: TerrainData = MapGenerator.create_terrain(map_id, WORLD_SEED)
+	var terrain: Terrain = Terrain.new()
+	terrain.build(td)
+	_stage.add_child(terrain)
+	var bus: Node = root.get_node_or_null("/root/Events")
+	if bus != null:
+		bus.terrain_deformed.connect(terrain.apply_deformation)
+	var nav: NavGrid = NavGrid.new(td)
+	var trees: TreeManager = TreeManager.new()
+	trees.set_physics_process(false)
+	_stage.add_child(trees)
+	trees.setup(td, nav)
+	var area: float = float(td.size * td.size) / float(MapGenerator.STANDARD_SIZE * MapGenerator.STANDARD_SIZE)
+	trees.spawn_trees(int(72.0 * area), WORLD_SEED)
+	trees.spawn_groves(int(round(float(Balance.TREE_GROVES_PER_STANDARD_MAP) * area)))
+	trees.spawn_palm_groves(int(round(float(Balance.TREE_PALM_GROVES_PER_STANDARD_MAP) * area)))
+	for tree: TreeResource in trees.trees:
+		tree.set_stage(tree.max_stage())
+	var decor: GroundDecor = GroundDecor.new()
+	_stage.add_child(decor)
+	decor.setup(td, terrain, null, WORLD_SEED)
+	decor.build_all_now()
+	var tribe: Tribe = Tribe.new(0)
+	var wpm: WoodPileManager = WoodPileManager.new()
+	wpm.setup(td)
+	var um: UnitManager = UnitManager.new()
+	um.setup(td, nav, [tribe] as Array[Tribe], null, wpm)
+	um.set_physics_process(false)
+	um.set_process(false)
+	_stage.add_child(um)
+	_keep.append_array([td, nav, tribe, wpm])
+	var ctx: SpellContext = SpellContext.new()
+	ctx.terrain_data = td
+	ctx.nav_grid = nav
+	ctx.unit_manager = um
+	ctx.tree_manager = trees
+	ctx.wood_pile_manager = wpm
+	await _wait(0.5)
+	return {"td": td, "terrain": terrain, "bus": bus, "trees": trees, "um": um, "tribe": tribe, "ctx": ctx}
+
+
+func _end_world(w: Dictionary) -> void:
+	if w.bus != null:
+		(w.bus as Node).terrain_deformed.disconnect((w.terrain as Terrain).apply_deformation)
+	_clear_stage()
+
+
+## Ticks projectiles, trees and the scorch layer like a running match would.
+func _tick_world(um: UnitManager, trees: TreeManager, td: TerrainData, seconds: float) -> void:
+	var dt: float = 1.0 / 60.0
+	var t: float = 0.0
+	while t < seconds:
+		um._tick_projectiles(dt)
+		trees.tick(dt)
+		td.tick_scorch(dt)
+		t += dt
+		await process_frame
+
+
+## Perspective shot from the game's camera angle, `boom` metres from `pivot`; square
+## and opaque (the ground fills it).
+func _shoot_world(pivot: Vector3, boom: float, name: StringName) -> void:
+	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_camera.fov = 45.0
+	var pitch: float = deg_to_rad(WORLD_PITCH_DEG)
+	_camera.look_at_from_position(pivot + Vector3(0.0, sin(pitch), cos(pitch)) * boom, pivot, Vector3.UP)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var img: Image = _view.get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	img.resize(OUT_SIZE, OUT_SIZE, Image.INTERPOLATE_LANCZOS)
+	_save(img, name)
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+
+
+## Centre of the cell with the most matching cells within `radius` around it (coarse scan).
+func _find_ground(td: TerrainData, wanted: Callable, radius: int) -> Vector3:
+	var best: Vector2i = TerrainData.center_cell(td)
+	var best_score: int = -1
+	for z in range(radius, td.size - radius, 3):
+		for x in range(radius, td.size - radius, 3):
+			var score: int = 0
+			for dz in range(-radius, radius + 1, 2):
+				for dx in range(-radius, radius + 1, 2):
+					if wanted.call(Vector2i(x + dx, z + dz)):
+						score += 1
+			if score > best_score:
+				best_score = score
+				best = Vector2i(x, z)
+	var wx: float = float(best.x) + 0.5
+	var wz: float = float(best.y) + 0.5
+	return Vector3(wx, td.get_height(wx, wz), wz)
+
+
+## Meadow spot with the most firs and leaf trees around it.
+func _find_trees(td: TerrainData, trees: TreeManager, radius: int) -> Vector3:
+	var cells: Dictionary = {}
+	for tree: TreeResource in trees.trees:
+		if tree.type == TreeResource.TreeType.STANDARD or tree.type == TreeResource.TreeType.LEAF:
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					cells[Vector2i(int(floor(tree.position.x)) + dx, int(floor(tree.position.z)) + dz)] = true
+	return _find_ground(td, func(c: Vector2i) -> bool:
+		return cells.has(c) and GroundDecor.grass_count(td, c, WORLD_SEED) >= 1, radius)
 
 
 # --- Camera and output --------------------------------------------------------------

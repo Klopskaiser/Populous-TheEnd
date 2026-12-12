@@ -17,10 +17,13 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 		return false
 	var caster: Unit = tribe.shaman
 	var from: Vector3 = target
+	var height: float = Balance.SHAMAN_HEIGHT
 	if caster != null and is_instance_valid(caster):
 		from = caster.position
+		height = caster.figure_height()
 	var bolt: FireballBolt = FireballBolt.new()
-	bolt.setup(tribe.id, from, target, caster, ctx.unit_manager, ctx.terrain_data)
+	bolt.setup(tribe.id, from, target, caster, ctx.unit_manager, ctx.terrain_data,
+		height * Balance.SHAMAN_CAST_HEIGHT_FRAC)
 	bolt.chase_target = acquire_target(ctx.unit_manager, target, tribe.id)
 	ctx.unit_manager.register_projectile(bolt)
 	return true

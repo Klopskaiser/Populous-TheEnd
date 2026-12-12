@@ -28,6 +28,10 @@ class_name CameraRig extends Node3D
 const PAN_RIM_OVERSHOOT: float = 12.0
 
 var _boom: float = 45.0
+## Main menu background (user spec 2026-12-12): with an orbit speed other than 0
+## the rig ignores every input and only turns about itself at this many radians
+## per second (start_orbit); the camera circles the battle at the rig's position.
+var orbit_speed: float = 0.0
 
 @onready var _pitch: Node3D = $Pitch
 @onready var _camera: Camera3D = $Pitch/Camera3D
@@ -39,12 +43,33 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if orbit_speed != 0.0:
+		rotation.y = wrapf(rotation.y + orbit_speed * delta, -PI, PI)
+		_clamp_to_terrain()
+		return
 	_handle_rotation(delta)
 	_handle_pan(delta)
 	_clamp_to_terrain()
 
 
+## Turns the rig into the menu's orbit camera: no input any more, `boom` metres
+## out at `pitch` degrees, turning by `speed` radians per second. `side_shift`
+## moves the picture sideways (Camera3D.h_offset, metres; negative = the rig's
+## point appears right of the screen centre, beside a centred menu panel).
+func start_orbit(speed: float, boom: float, pitch: float, side_shift: float = 0.0) -> void:
+	orbit_speed = speed
+	edge_scroll_enabled = false
+	_boom = boom
+	pitch_degrees = pitch
+	if is_node_ready():
+		_pitch.rotation_degrees.x = pitch_degrees
+		_camera.h_offset = side_shift
+		_apply_boom()
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if orbit_speed != 0.0:
+		return
 	if event.is_action_pressed("camera_zoom_in"):
 		_zoom(-1)
 	elif event.is_action_pressed("camera_zoom_out"):

@@ -88,9 +88,14 @@ static var _shared_mat: StandardMaterial3D = null
 static var _tip_mesh: SphereMesh = null
 static var _tip_mat: StandardMaterial3D = null
 
-## Glowing tip (user spec 2026-12-11: the dark shaft alone was hard to see).
+## Glowing tip (user spec 2026-12-11: the dark shaft alone was hard to see;
+## 2026-12-12 larger, 0.07 -> 0.12 m, so the flight path reads better).
 const TIP_COLOR: Color = Color(1.0, 0.82, 0.35)
-const TIP_RADIUS: float = 0.07
+## Whole flying bolt (shaft and tip) 15 % larger (user spec 2026-12-12, with the
+## larger units and hit zones). Only the flying projectile, not the model's bolts.
+const VISUAL_SCALE: float = 1.15
+const TIP_RADIUS: float = 0.12 * VISUAL_SCALE
+const SHAFT_SIZE: Vector3 = Vector3(0.05, 0.05, 0.7) * VISUAL_SCALE
 
 
 ## `from` is the muzzle (world, at FLY_HEIGHT), `aim` the lead point. The bolt
@@ -486,7 +491,7 @@ func _emit_hit(at: Vector3) -> void:
 func _ready() -> void:
 	if _shared_mesh == null:
 		_shared_mesh = BoxMesh.new()
-		_shared_mesh.size = Vector3(0.05, 0.05, 0.7)
+		_shared_mesh.size = SHAFT_SIZE
 		_shared_mat = StandardMaterial3D.new()
 		_shared_mat.albedo_color = Color(0.25, 0.18, 0.1)
 		_shared_mat.roughness = 1.0

@@ -1,9 +1,11 @@
-"""Baut das Spielmodell des Bolzenwerfers komplett aus Code (Formen und Texturen).
+"""ALTES Modell des Bolzenwerfers (ohne Drehturm, bis 2026-12-12 das Spielmodell): baut es
+komplett aus Code (Formen und Texturen). Seit 2026-12-12 baut bolzenwerfer_turm_bauen.py
+das Spielmodell; dieses Skript schreibt nur noch nach ausgang_alt/ (von Godot ignoriert).
 
 Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
     blender --background --factory-startup --python bolzenwerfer_bauen.py -- [<vorschau-ordner>]
 
-Ausgang:   ../../assets/models/units/crossbow_flak.glb
+Ausgang:   ausgang_alt/crossbow_flak_alt.glb (mit .gdignore: Godot importiert es nicht)
 Texturen:  texturen_bolzenwerfer/*.png (dieselben Bytes stecken im GLB)
 Protokoll: bau_protokoll_bolzenwerfer.txt neben diesem Skript (der Store-Starter gibt nichts aus).
 
@@ -42,7 +44,7 @@ import numpy as np
 from mathutils import Vector, Matrix
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-ZIEL = os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models', 'units'))
+ZIEL = os.path.join(HIER, 'ausgang_alt')
 TEX = os.path.join(HIER, 'texturen_bolzenwerfer')
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 VORSCHAU = ARGS[0] if ARGS and ARGS[0] not in ('', '-') else None
@@ -232,17 +234,18 @@ def tex_messing(rng):
 
 
 def tex_riemen(rng):
-    """Lederriemen entlang v: Naehte an beiden Kanten, viermal je Kachel eine helle
-    Querfuge (daran sieht man ihn laufen)."""
-    col = np.ones((N, N, 3)) * farbe(92, 58, 36)
-    col = col * (1 + 0.10 * fbm(rng, 7, 3) + 0.06 * rausch(rng, 30, 90))[..., None]
+    """Heller Rohhautriemen entlang v (Nutzervorgabe 2026-12-12: hebt sich vom Holz ab):
+    dunkle Naehte an beiden Kanten, viermal je Kachel eine dunkle Querfuge (daran sieht
+    man ihn laufen)."""
+    col = np.ones((N, N, 3)) * farbe(218, 208, 186)
+    col = col * (1 + 0.06 * fbm(rng, 7, 3) + 0.04 * rausch(rng, 30, 90))[..., None]
     rand = np.minimum(XX, 1 - XX)
-    col = mische(col, farbe(40, 24, 15), glatt(0.10, 0.02, rand) * 0.7)
+    col = mische(col, farbe(150, 130, 100), glatt(0.10, 0.02, rand) * 0.7)
     stich = (np.abs(rand - 0.17) < 0.035) & (((YY * 16) % 1.0) < 0.55)
-    col = mische(col, farbe(196, 168, 118), stich.astype(float) * 0.85)
+    col = mische(col, farbe(92, 66, 42), stich.astype(float) * 0.85)
     t = (YY * 4) % 1.0
-    col = mische(col, farbe(168, 128, 84), glatt(0.16, 0.06, np.abs(t - 0.5)) * 0.8)
-    return mische(col, farbe(30, 18, 12), glatt(0.035, 0.015, np.abs(t - 0.5 - 0.19)))
+    col = mische(col, farbe(160, 138, 106), glatt(0.16, 0.06, np.abs(t - 0.5)) * 0.8)
+    return mische(col, farbe(70, 50, 34), glatt(0.035, 0.015, np.abs(t - 0.5 - 0.19)))
 
 
 def tex_sehne(rng):
@@ -1253,7 +1256,10 @@ def protokoll(teile, je_umdrehung):
 
 
 def ausgeben():
-    pfad = os.path.join(ZIEL, 'crossbow_flak.glb')
+    os.makedirs(ZIEL, exist_ok=True)
+    with open(os.path.join(ZIEL, '.gdignore'), 'w') as f:
+        f.write('')
+    pfad = os.path.join(ZIEL, 'crossbow_flak_alt.glb')
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', export_yup=True,
                               export_apply=True, export_animations=False,
                               export_image_format='AUTO', export_cameras=False, export_lights=False)

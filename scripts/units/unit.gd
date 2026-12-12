@@ -1049,11 +1049,18 @@ func sprite_kind(_owner: Tribe = null) -> StringName:
 	return unit_kind()
 
 
-## Drawing size of the billboard sprite relative to the standard 0.96 x 1.44 m
-## (UnitRenderer). Scales the sprite, its blob shadow, the sprite pick rect and
-## the icons over the head; pure presentation, no effect on reach or collision.
+## Drawing size of the billboard sprite relative to the 0.96 x 1.44 m cell
+## (UnitRenderer). Scales the sprite, its blob shadow, the sprite pick rect, the
+## icons over the head, flames, hopping and the launch heights of thrown shots;
+## pure presentation, no effect on reach or collision. All foot units share
+## Balance.UNIT_SPRITE_SCALE (body height UNIT_HEIGHT, user spec 2026-12-12).
 func sprite_scale() -> float:
-	return 1.0
+	return Balance.UNIT_SPRITE_SCALE
+
+
+## Drawn body height in metres (feet to head of the standing figure).
+func figure_height() -> float:
+	return sprite_scale() * Balance.UNIT_FIGURE_HEIGHT_AT_SCALE_1
 
 
 ## Optional world-space points whose screen projection bounds the pick rect —
@@ -2713,7 +2720,7 @@ func lightning_damage(base: int) -> int:
 
 ## Size multiplier for the shared StatusFxRenderer flame (vehicles override).
 func burn_fx_scale() -> float:
-	return 1.0
+	return sprite_scale()   # foot units: the flame grows with the drawn body
 
 
 ## Flame anchor height; < 0 means "use the renderer's default".

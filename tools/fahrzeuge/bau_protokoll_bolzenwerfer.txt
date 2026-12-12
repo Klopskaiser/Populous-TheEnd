@@ -29,6 +29,6 @@ Texturen geschrieben nach D:\game\Populous-TheEnd\tools\fahrzeuge\texturen_bolze
   Kurbeltrieb: Spannrad z -0.0391, Zapfen gespannt z 0.3431, Kerbe gespannt z 0.2631, Auszug 0.4569, vorderer Totpunkt bei Phase 0.5219
   Sehne: halbe Laenge entspannt 0.9700, gespannt 0.9686 (Armspitze gespannt x 0.916 z 0.578)
   Vertrag: ARM_FEDERWEG 0.168  ANKER_SCHWENK 2.200  RIEMEN_UEBERSETZUNG 3.00  MAGAZIN_KIPP 0.85  KOLBEN_HUB 0.060  RIEMEN_V_JE_UMDREHUNG 6.9093
-  geschrieben D:\game\Populous-TheEnd\assets\models\units\crossbow_flak.glb 603700 Bytes
+  geschrieben D:\game\Populous-TheEnd\assets\models\units\crossbow_flak.glb 605244 Bytes
   Vorschau nach D:/game/Populous-TheEnd/tools/fahrzeuge/bilder_bolzenwerfer
 fertig

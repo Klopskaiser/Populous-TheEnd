@@ -4,8 +4,16 @@ class_name MainMenu extends Control
 ## the procedural UiTheme look: the root menu, the skirmish setup (AI count + map),
 ## the options, the sub-menus "Kampagne" and "Szenarios" (2026-12-12) and more. Starting a match stores a
 ## MatchConfig in GameState and switches to the game scene.
+## Behind the pages runs a silent endless battle (user spec 2026-12-12): a Main
+## of its own in MatchConfig.Mode.MENU_BATTLE (MenuBattle), freed with the menu.
 
 const GAME_SCENE_PATH: String = "res://scenes/main.tscn"
+## How dark the veil over the background battle ends up (alpha): the panels stay
+## readable, the battle stays visible. It starts opaque and fades over BATTLE_FADE_IN.
+const BATTLE_VEIL_ALPHA: float = 0.3
+const BATTLE_FADE_IN: float = 1.5
+## `-- nomenubattle`: the plain menu without the battle (diagnoses, slow machines).
+const NO_BATTLE_ARG: String = "nomenubattle"
 
 var _pages: Array[Control] = []
 ## Index of the survival scenario page in _pages.
@@ -21,6 +29,9 @@ const VEHICLES_PAGE: int = 8
 var _load_list: VBoxContainer = null
 var _load_status: Label = null
 var _center: CenterContainer = null
+## The veil over the background battle and the battle's Main (null until it runs).
+var _background: ColorRect = null
+var _battle: Node = null
 var _ai_count_option: OptionButton = null
 ## One personality choice per AI slot (2026-11-22); rows beyond the AI count hide.
 var _personality_rows: Array[HBoxContainer] = []
@@ -71,10 +82,12 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var background: ColorRect = ColorRect.new()
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.color = Color(0.09, 0.06, 0.04)
-	add_child(background)
+	_background = ColorRect.new()
+	_background.name = "BattleVeil"
+	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_background.color = Color(0.09, 0.06, 0.04)
+	_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_background)
 
 	# The pages live in a CenterContainer: panels stay centred at any window
 	# size (an anchor preset alone lets the growing panel expand down-right).
@@ -151,6 +164,28 @@ func _ready() -> void:
 		if arg.begins_with("skirmish="):
 			_launch.call_deferred(MatchConfig.skirmish(int(arg.get_slice("=", 1)), map_arg))
 			return
+	# The battle behind the menu, one frame later so the menu shows first. Only in
+	# the tree: the suite builds the menu outside of it.
+	if is_inside_tree() and not args.has(NO_BATTLE_ARG):
+		_start_background_battle.call_deferred()
+
+
+## Builds the background battle (user spec 2026-12-12) behind the pages and lets
+## the veil fade from opaque to BATTLE_VEIL_ALPHA. The battle is a child of the
+## menu: changing the scene frees it with everything it runs.
+func _start_background_battle() -> void:
+	if not is_inside_tree() or _battle != null:
+		return
+	var previous: MatchConfig = GameState.match_config
+	GameState.match_config = MatchConfig.menu_battle()
+	_battle = (load(GAME_SCENE_PATH) as PackedScene).instantiate()
+	_battle.name = "MenuBattleWorld"
+	add_child(_battle)
+	move_child(_battle, 0)   # behind the veil and the pages
+	# Main read the configuration in _ready; the menu's own stays as it was.
+	GameState.match_config = previous
+	var fade: Tween = create_tween()
+	fade.tween_property(_background, "color:a", BATTLE_VEIL_ALPHA, BATTLE_FADE_IN)
 
 
 # --- Page framework -----------------------------------------------------------

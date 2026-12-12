@@ -128,17 +128,21 @@ func test_bolt_pierces_six() -> void:
 	_free_world(w)
 
 
-## Graze band: 3 HP, no hit counted; farther out nothing.
+## Graze band (between HIT_RADIUS and GRAZE_RADIUS): graze damage, no hit counted;
+## farther out nothing.
 func test_bolt_grazes_and_misses() -> void:
 	var w: Dictionary = _make_world()
 	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
 		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
-	var graze: Unit = _tough(w, 1, Vector3(45.0, 0.0, 60.4))
-	var clear: Unit = _tough(w, 1, Vector3(47.0, 0.0, 60.8))
+	var graze_off: float = (FlakBolt.HIT_RADIUS + FlakBolt.GRAZE_RADIUS) * 0.5
+	var graze: Unit = _tough(w, 1, Vector3(45.0, 0.0, 60.0 + graze_off))
+	var clear: Unit = _tough(w, 1, Vector3(47.0, 0.0, 60.0 + FlakBolt.GRAZE_RADIUS + 0.1))
 	var bolt: FlakBolt = _bolt(flak)
 	_fly(bolt)
-	check(graze.health == 1000 - FlakBolt.GRAZE_DAMAGE, "0.4 m off the line: graze damage")
-	check(clear.health == 1000, "0.8 m off the line: untouched")
+	check(graze.health == 1000 - FlakBolt.GRAZE_DAMAGE, "in the graze band: graze damage")
+	check(clear.health == 1000, "beyond the graze radius: untouched")
+	check(is_equal_approx(FlakBolt.HIT_RADIUS, 0.5) and is_equal_approx(FlakBolt.GRAZE_RADIUS, 0.7),
+		"zones 0.5 m full hit, 0.7 m graze (user spec 2026-12-12)")
 	check(bolt.hits == 0, "grazes do not use up the bolt")
 	bolt.free()
 	_free_world(w)
@@ -157,8 +161,8 @@ func test_bolt_range_and_friendly_fire() -> void:
 	var bolt: FlakBolt = _bolt(flak)
 	_fly(bolt)
 	check(bolt.done, "the bolt has landed")
-	check(own.health == 1000 - 8,
-		"friendly fire: an own unit in the line takes half the hit, rounded up (8 of 15, 2026-12-12)")
+	check(own.health == 1000 - Unit.projectile_damage(FlakBolt.DAMAGE, true),
+		"friendly fire: an own unit in the line takes half the hit, rounded up (2026-12-12)")
 	check(crew.health == 1000, "the flak's own crew is spared")
 	check(at_edge.health < 1000, "the sinking bolt still hits at the edge of the 14 m range")
 	check(far.health == 1000, "nothing beyond the 14 m bolt range is hit")
@@ -191,8 +195,8 @@ func test_magazine_and_refill() -> void:
 		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
 	for i in range(CrossbowFlak.MAGAZINE):
 		flak._fire(Vector3(50, 6, 60))
-	check(flak.ammo == 0 and flak.is_reloading(), "empty after 40 bolts, reloading")
-	check(CrossbowFlak.MAGAZINE == 20, "magazine of 20 (2026-12-12, before 30)")
+	check(flak.ammo == 0 and flak.is_reloading(), "empty after the whole magazine, reloading")
+	check(CrossbowFlak.MAGAZINE == 25, "magazine of 25 (2026-12-12 evening, before 20)")
 	flak._tick_magazine(flak.reload_time() - 0.2)
 	check(flak.ammo == 0, "still reloading shortly before the end")
 	flak._tick_magazine(0.3)
@@ -235,6 +239,193 @@ func test_deploy_fire_and_pack() -> void:
 		_tick_world(w)
 	check(flak.mode == CrossbowFlak.Mode.PACKED, "packed")
 	check(flak.position.x < at.x - 1.0, "then it drives off")
+	_free_world(w)
+
+
+## Turret (user spec 2026-12-12): set down, the frame stays put and only the
+## crossbow swings onto a target within its arc; packed, it swings back.
+func test_turret_swings_within_its_arc_and_the_frame_stays() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	flak._heading = Vector3(0, 0, 1)
+	flak.facing = Vector3(0, 0, 1)
+	var enemy: Unit = _tough(w, 1, Vector3(48, 0, 60))   # 90 deg to the side
+	flak.order_attack(enemy)
+	for i in range(15):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED, "deployed")
+	check(flak._heading.is_equal_approx(Vector3(0, 0, 1)), "the frame did not turn")
+	check(absf(flak.turret_yaw() - PI * 0.5) < Balance.FLAK_AIM_TOLERANCE, "the turret swung onto the target")
+	check(flak.ammo < CrossbowFlak.MAGAZINE and enemy.health < 1000, "and it fired")
+	var muzzle: Vector3 = flak._muzzle_along(flak.turret_heading())
+	var pivot: Vector3 = flak.position + Vector3(0, 0, CrossbowFlak.TURRET_PIVOT_OFFSET)
+	check(absf(muzzle.x - pivot.x - (CrossbowFlak.MUZZLE_OFFSET - CrossbowFlak.TURRET_PIVOT_OFFSET)) < 0.05
+		and absf(muzzle.z - pivot.z) < 0.05, "the bolt leaves the muzzle in front of the turned turret")
+	enemy.position = Vector3(40, 0, 70)
+	for i in range(10):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED, "still set down for a target ahead")
+	var bearing: float = atan2(enemy.position.x - flak.position.x, enemy.position.z - flak.position.z)
+	check(absf(bearing) < 0.4 and absf(flak.turret_yaw() - bearing) < Balance.FLAK_AIM_TOLERANCE,
+		"the turret swung back towards the front, onto the target (bolt hits shove it a little)")
+	enemy.position = Vector3(30, 0, 60)   # the other side
+	var before: float = flak.turret_yaw()
+	_tick_world(w)   # takes the new aim (facing follows after the turret step)
+	_tick_world(w)
+	var swung: float = before - flak.turret_yaw()
+	check(swung > 0.2 and swung <= Balance.FLAK_TURRET_TURN_RATE * 2.0 * TICK + 0.001,
+		"it swings at its own rate, not at once")
+	flak.order_move(Vector3(40, 0, 80))
+	for i in range(12):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.PACKED, "packed for the drive")
+	check(absf(flak.turret_yaw()) < 0.001, "the turret is straight ahead again")
+	_free_world(w)
+
+
+## Swing fire (user spec 2026-12-12): the bolt leaves along the crossbow; it fires once
+## that line passes within the graze radius of the aim point, so earlier in the swing at
+## close range than far out.
+func test_flak_swing_fire_follows_the_crossbow() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	flak._heading = Vector3(0, 0, 1)
+	flak._turret_yaw = 0.0
+	var pivot: Vector3 = flak.position + Vector3(0, 0, CrossbowFlak.TURRET_PIVOT_OFFSET)
+	var off: float = 0.06   # ~3.4 deg beside the crossbow (graze radius 0.7 m)
+	check(flak._aimed_at(pivot + Vector3(sin(off), 0, cos(off)) * 5.0), "3.4 deg off at 5 m: it fires")
+	check(not flak._aimed_at(pivot + Vector3(sin(off), 0, cos(off)) * 14.0), "3.4 deg off at 14 m: not yet")
+	check(flak._aimed_at(pivot + Vector3(0, 0, 14)), "straight ahead at 14 m")
+	check(not flak._aimed_at(pivot + Vector3(0, 0, -3)), "never behind the turret")
+	check(is_equal_approx(CrossbowFlak.SWING_FIRE_OFFSET, Balance.FLAK_BOLT_GRAZE_RADIUS),
+		"the tolerance is the graze radius: a graze is enough to fire")
+	flak._turret_yaw = 0.3
+	var before: int = w.unit_manager.projectiles.size()
+	flak._fire(pivot + Vector3(0, 0, 10))   # aim straight ahead, crossbow turned
+	check(w.unit_manager.projectiles.size() == before + 1, "a bolt was launched")
+	var bolt: FlakBolt = w.unit_manager.projectiles[-1] as FlakBolt
+	check(bolt != null and bolt._dir.dot(flak.turret_heading()) > 0.9999,
+		"the bolt flies along the crossbow, not at the aim point")
+	_free_world(w)
+
+
+## A target beyond the turret's arc: it packs up, turns the frame onto the
+## target, sets down again and fires.
+func test_target_beyond_the_arc_turns_the_frame() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	flak._heading = Vector3(0, 0, 1)
+	flak.facing = Vector3(0, 0, 1)
+	var enemy: Unit = _tough(w, 1, Vector3(40, 0, 68))   # straight ahead
+	flak.order_attack(enemy)
+	for i in range(15):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED, "deployed against the target ahead")
+	enemy.position = Vector3(41, 0, 52)   # behind, beyond the arc
+	var fired: int = flak.ammo
+	_tick_world(w)
+	_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.PACKING, "it packs up to turn")
+	check(flak._heading.is_equal_approx(Vector3(0, 0, 1)), "the frame does not turn while packing")
+	var turned: bool = false
+	for i in range(60):
+		_tick_world(w)
+		if flak.mode == CrossbowFlak.Mode.PACKED and not flak._heading.is_equal_approx(Vector3(0, 0, 1)):
+			turned = true
+		if flak.mode == CrossbowFlak.Mode.DEPLOYED and flak.ammo < fired:
+			break
+	check(turned, "packed, the frame turns")
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED, "set down again")
+	var to: Vector3 = (enemy.position - flak.position).normalized()
+	check(flak._heading.dot(Vector3(to.x, 0, to.z).normalized()) > 0.99, "the frame points at the target")
+	check(flak.ammo < fired, "and it fires again")
+	_free_world(w)
+
+
+## Switch "Verankern" (user spec 2026-12-12): it sets down and stays set down, ignores
+## move orders, takes only targets within its arc and range, and lets go once none of
+## its own crew serves it any more.
+func test_flak_anchor_switch_holds_it_set_down() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	check(not flak.set_anchor_held(true) and not flak.anchor_held, "no crew: it cannot be anchored")
+	var a: Brave = _board_crew(w, flak)
+	var b: Brave = _board_crew(w, flak)
+	flak._heading = Vector3(0, 0, 1)
+	flak.facing = Vector3(0, 0, 1)
+	check(flak.set_anchor_held(true) and flak.anchor_held, "with its crew it anchors")
+	for i in range(int(ceil(Balance.FLAK_DEPLOY_TIME / TICK)) + 1):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED, "set down without a target")
+	var at: Vector3 = flak.position
+	flak.order_move(Vector3(20, 0, 60))
+	for i in range(10):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED and flak.position.distance_to(at) < 0.01,
+		"a move order does not pack it up")
+	# An enemy behind it (beyond the arc) is not taken; one ahead is.
+	var behind: Unit = _tough(w, 1, Vector3(40, 0, 52))
+	for i in range(10):
+		_tick_world(w)
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED and flak._heading.is_equal_approx(Vector3(0, 0, 1)),
+		"the frame does not turn to a target behind it")
+	check(flak.ammo == CrossbowFlak.MAGAZINE and behind.health == 1000, "nothing fired backwards")
+	var ahead: Unit = _tough(w, 1, Vector3(44, 0, 68))
+	for i in range(15):
+		_tick_world(w)
+	check(ahead.health < 1000, "it fires at the target within its arc")
+	# Switched off it packs up with the next move order.
+	flak.set_anchor_held(false)
+	ahead.position = Vector3(90, 0, 90)
+	behind.position = Vector3(90, 0, 92)
+	flak.order_move(Vector3(20, 0, 60))
+	for i in range(15):
+		_tick_world(w)
+	check(flak.position.x < at.x - 0.5, "switched off it drives again")
+	# Without its own crew the switch lets go.
+	flak.set_anchor_held(true)
+	check(flak.anchor_held, "anchored again")
+	a.leave_crew()
+	b.leave_crew()
+	_tick_world(w)
+	check(not flak.anchor_held, "no crew serving: the anchor lets go")
+	_free_world(w)
+
+
+## The switch survives a save game.
+func test_flak_anchor_switch_is_saved() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	flak.set_anchor_held(true)
+	var d: Dictionary = GameSnapshot._capture_unit(flak, {}, {})
+	check(bool(d.get("anchor_held", false)), "the snapshot keeps the switch")
+	_free_world(w)
+
+
+## The crew stands clear of the limbs' sweep about the turret axis.
+func test_flak_crew_slots_clear_of_the_limb_sweep() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	flak._heading = Vector3(0, 0, 1)
+	for i in range(CrossbowFlak.MAX_CREW):
+		_board_crew(w, flak)
+	check(flak.crew.size() == CrossbowFlak.MAX_CREW, "full crew")
+	var pivot: Vector3 = flak.position + Vector3(0, 0, CrossbowFlak.TURRET_PIVOT_OFFSET)
+	for m in flak.crew:
+		var slot: Vector3 = flak.crew_slot_position(m)
+		var d: float = Vector2(slot.x - pivot.x, slot.z - pivot.z).length()
+		check(d >= CrossbowFlak.LIMB_SWEEP_RADIUS + 0.2, "crew slot %.2f m from the turret axis" % d)
 	_free_world(w)
 
 
@@ -414,6 +605,11 @@ func test_technician_bonuses() -> void:
 		"one technician (alone aboard): only the crew factor")
 	check(is_equal_approx(flak.shot_interval(), CrossbowFlak.SHOT_INTERVAL),
 		"one technician: normal fire rate")
+	check(is_equal_approx(flak.fire_range(), CrossbowFlak.FIRE_RANGE + Balance.FLAK_TECH_RANGE_BONUS)
+		and is_equal_approx(flak.bolt_range(), Balance.FLAK_BOLT_RANGE + Balance.FLAK_TECH_RANGE_BONUS),
+		"the first technician: fires and the bolt flies 1 m farther (2026-12-12)")
+	check(not flak._closing_in and is_equal_approx(flak._attack_reach(), flak.fire_range()),
+		"standing it fires out to the longer range")
 	_board_crew(w, flak, TECHNICIAN_SCENE)
 	_board_crew(w, flak, TECHNICIAN_SCENE)
 	check(flak.technician_crew_count() == 3, "three technicians aboard")
@@ -424,6 +620,10 @@ func test_technician_bonuses() -> void:
 		"two more: fire rate +30 %")
 	check(is_equal_approx(flak.deploy_time(), Balance.FLAK_DEPLOY_TIME),
 		"deploy time stays")
+	check(is_equal_approx(flak.fire_range(), CrossbowFlak.FIRE_RANGE + Balance.FLAK_TECH_RANGE_BONUS),
+		"more technicians add no more range")
+	check(is_equal_approx(CrossbowFlak.CLOSE_IN_RANGE, Balance.FLAK_CLOSE_IN_RANGE),
+		"closing in stays at 12 m")
 	_free_world(w)
 
 
@@ -576,16 +776,23 @@ func test_flak_model_carries_the_cocking_mechanism() -> void:
 	if model == null:
 		return   # no model file: the placeholder is shown (see CrossbowFlak._create_model)
 	var rig: FlakRig = FlakRig.new()
-	check(rig.setup(model), "the model has cocking wheel, rod, slider, limbs and strings")
+	check(rig.setup(model), "the model has crank, rod, slider, limbs and strings")
+	check(rig.turret != null, "the crossbow sits on a turret")
+	for part: Node3D in [rig.crank, rig.rod, rig.slider, rig.limbs[0], rig.limbs[1], rig.bolt, rig.magazine]:
+		check(part.get_parent() == rig.turret, "%s turns with the turret" % part.name)
 	check(rig.anchors.size() == 3, "two support legs and the rear spade")
 	check(rig.bolt != null and rig.magazine != null and rig.magazine_bolts != null,
 		"bolt, magazine and bolt stack")
-	check(rig.pulley != null and rig.belt != null and rig.flywheel != null
+	check(rig.pulley != null and rig.tower_pulley != null and rig.belt != null and rig.flywheel != null
 		and rig.piston != null and rig.chimney != null, "the steam engine's parts")
+	check(rig.tower_pulley.get_parent() != rig.turret and rig.belt.get_parent() != rig.turret,
+		"belt and tower pulley stay on the frame")
 	check(model.find_children("Wheel*", "Node3D", true, false).size() == 4,
-		"exactly four road wheels match \"Wheel*\" (cocking wheel and flywheel do not)")
+		"exactly four road wheels match \"Wheel*\" (pulleys and flywheel do not)")
 	check(model.find_child("Flag", true, false) is MeshInstance3D, "the pennant takes the tribe colour")
-	check(is_equal_approx(rig.slider_z(0.0), rig._z_rear) and is_equal_approx(rig.slider_z(1.0), rig._z_rear),
+	check(absf(rig.turret.position.z - CrossbowFlak.TURRET_PIVOT_OFFSET) < 0.005,
+		"the turret axis sits where the game puts it")
+	check(is_equal_approx(rig.slider_z(0.0), rig._z_front) and is_equal_approx(rig.slider_z(1.0), rig._z_front),
 		"phase 0 and 1 are the rest pose")
 	var lo: float = INF
 	var hi: float = -INF
@@ -593,29 +800,44 @@ func test_flak_model_carries_the_cocking_mechanism() -> void:
 		var z: float = rig.slider_z(float(i) / 200.0)
 		lo = minf(lo, z)
 		hi = maxf(hi, z)
-	check(absf(lo - rig._z_rear) < 0.0005, "the rest pose is the rear dead centre (cocked)")
-	check(absf(hi - rig._z_front) < 0.0005 and absf(rig.slider_z(rig._phase_front) - rig._z_front) < 0.0005,
-		"the slider reaches the front dead centre at _phase_front")
-	check(rig._z_front - rig._z_rear > 0.3, "a draw of more than 30 cm")
-	check(absf(rig._nock_rest.x) < 0.001 and rig._nock_rest.z < rig._z_rear,
-		"both string halves meet in the middle, behind the slider pin")
-	# The string: cocked at rest, free right after the shot, caught at the front
-	# dead centre and drawn back with the slider.
+	check(absf(hi - rig._z_front) < 0.0005, "the rest pose is the front dead centre (the rod pushes)")
+	check(absf(lo - rig._z_rear) < 0.0005 and absf(rig.slider_z(rig._phase_rear) - rig._z_rear) < 0.0005,
+		"the slider reaches the rear dead centre at _phase_rear")
+	check(rig._phase_rear > 0.3 and rig._phase_rear < 0.7, "about half a turn to push the string back")
+	check(rig._z_front - rig._z_rear > 0.2, "a draw of more than 20 cm")
+	check(absf(rig._nock_rest.x) < 0.001 and rig._nock_rest.z > rig._z_rear,
+		"both string halves meet in the middle, ahead of the slider pin (the claw pushes)")
+	check(rig._relaxed_z > rig._nock_rest.z + 0.2, "the relaxed string lies well ahead of the notch")
+	check(rig.slider_z(0.0) + rig._claw_off > rig._relaxed_z,
+		"at rest the claw lies just ahead of the relaxed string")
+	# The string: cocked at rest, free right after the shot, pushed back by the
+	# claw into the notch, held there while the slider runs forward again.
 	check(is_equal_approx(rig.draw_at(1.0, 5.0), 1.0), "cocked at rest")
-	check(is_equal_approx(rig.draw_at(0.2, 0.08), 0.0), "relaxed while the slider runs forward")
-	check(rig.draw_at(rig._phase_front, 0.2) < 0.001, "caught at the front dead centre")
-	var half: float = rig.draw_at((rig._phase_front + 1.0) * 0.5, 0.3)
+	check(rig.draw_at(0.01, 0.1) < 0.05, "relaxed right after the shot")
+	var half: float = rig.draw_at(rig._phase_rear * 0.5, 0.2)
 	check(half > 0.2 and half < 0.8, "half drawn on the way back")
+	check(is_equal_approx(rig.draw_at(rig._phase_rear, 0.3), 1.0), "in the notch at the rear dead centre")
+	check(is_equal_approx(rig.draw_at((rig._phase_rear + 1.0) * 0.5, 0.4), 1.0),
+		"held in the notch while the slider runs forward")
 	# Posing it moves the parts and returns exactly to the rest pose.
 	var rest_slider: Vector3 = rig.slider.position
 	var rest_string: Transform3D = rig.strings[0].transform
-	rig.pose_cycle(rig._phase_front, 0.2, true)
-	check(absf(rig.slider.position.z - rig._z_front) < 0.0005, "posed at the front dead centre")
+	rig.pose_cycle(rig._phase_rear, 0.2, true)
+	check(absf(rig.slider.position.z - rig._z_rear) < 0.0005, "posed at the rear dead centre")
 	check(not rig.bolt.visible, "no bolt in the groove before it is cocked")
+	rig.pose_cycle(0.1, 0.06, true)
+	var nock: Vector3 = rig.limbs[0].transform * (rig.strings[0].position + rig.strings[0].transform.basis.z)
+	check(nock.z <= rig.slider.position.z + rig._claw_off + 0.0005, "the string never passes the claw")
 	rig.pose_cycle(1.0, 0.4, true)
 	check(rig.slider.position.is_equal_approx(rest_slider), "back in the rest pose")
 	check(rig.strings[0].transform.is_equal_approx(rest_string), "the string is back where the model has it")
 	check(rig.bolt.visible, "the next bolt lies in the groove")
+	var rest_turret: Transform3D = rig.turret.transform
+	rig.pose_turret(1.0)
+	check(absf(rig.turret.rotation.y - 1.0) < 0.0001 and rig.turret.position.is_equal_approx(rest_turret.origin),
+		"the turret turns about its own axis")
+	rig.pose_turret(0.0)
+	check(rig.turret.transform.is_equal_approx(rest_turret), "and back")
 	model.free()
 
 
@@ -761,3 +983,60 @@ func test_small_vehicles_have_smaller_collision_distance() -> void:
 	flak.free()
 	ram.free()
 	cat.free()
+
+
+## Bug (user report 2026-12-12): with several flaks selected the crew panel —
+## and with it the anchor switch — could not be opened. A selection of own
+## flaks only now forms a group; one click anchors them all.
+func test_flak_group_shares_the_anchor_switch() -> void:
+	var w: Dictionary = _make_world()
+	var f1: CrossbowFlak = w.unit_manager.spawn_unit(FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	var f2: CrossbowFlak = w.unit_manager.spawn_unit(FLAK_SCENE, 0, Vector3(50, 0, 60)) as CrossbowFlak
+	var f3: CrossbowFlak = w.unit_manager.spawn_unit(FLAK_SCENE, 0, Vector3(60, 0, 60)) as CrossbowFlak
+	var brave: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, Vector3(45, 0, 70))
+	_board_crew(w, f1)
+	_board_crew(w, f2)
+	check(Sidebar.flak_group([f1, f2, f3], 0).size() == 3, "three own flaks form a group")
+	check(Sidebar.flak_group([f1, brave], 0).is_empty(), "a mixed selection is no flak group")
+	check(Sidebar.flak_group([f1, f2], 1).is_empty(), "foreign flaks are no group")
+	var group: Array[CrossbowFlak] = [f1, f2, f3]
+	check(Sidebar.flak_anchor_label(group) == "Verankern: aus", "none anchored: aus")
+	var sel: SelectionManager = SelectionManager.new()
+	sel.player_tribe_id = 0
+	sel.setup(w.unit_manager, w.commands)
+	sel.selected = [f1, f2, f3] as Array[Unit]
+	sel.toggle_flak_anchor()
+	check(f1.anchor_held and f2.anchor_held, "one click anchors every crewed flak")
+	check(not f3.anchor_held, "the one without crew stays loose")
+	check(Sidebar.flak_anchor_label(group) == "Verankern: teils (2/3)", "mixed: teils")
+	# Mixed → the click anchors (again) instead of letting go.
+	sel.toggle_flak_anchor()
+	check(f1.anchor_held and f2.anchor_held, "a mixed group is anchored, not released")
+	sel.selected = [f1, f2] as Array[Unit]
+	check(Sidebar.flak_anchor_label([f1, f2] as Array[CrossbowFlak]) == "Verankern: an",
+		"all anchored: an")
+	sel.toggle_flak_anchor()
+	check(not f1.anchor_held and not f2.anchor_held, "all anchored → one click lets all go")
+	sel.free()
+	_free_world(w)
+
+
+## User request 2026-12-12: the minimum range dates from the model without a
+## turret (1.5 m from the axle centre). Now it is 0.5 m from the turret axis —
+## an enemy right beside the wagon is taken.
+func test_flak_takes_an_enemy_right_beside_it() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	flak._heading = Vector3(0, 0, 1)
+	flak.facing = Vector3(0, 0, 1)
+	check(flak.too_close(Vector3(40, 0, 60.8)), "a point on the turret is too close")
+	check(not flak.too_close(Vector3(41.2, 0, 60)), "1.2 m beside the axle is not too close")
+	var foe: Unit = _tough(w, 1, Vector3(41.2, 0, 60.4))
+	for i in range(60):
+		_tick_world(w)
+		foe.position = Vector3(41.2, 0, 60.4)
+	check(foe.health < 1000, "it fires at an enemy right beside the wagon")
+	_free_world(w)

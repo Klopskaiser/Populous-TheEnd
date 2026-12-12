@@ -22,8 +22,8 @@ class_name DemonGolem extends Golem
 ##    (Handschlag +2,25, Tritt +2,4, Trommeln +3,6) auf den halben Startschaden.
 ##  * alles 15 % schneller als beim Golem gleicher Groesse: Angriffe, Animationen,
 ##    Haltungswechsel und Lauftempo.
-##  * ab 20 m Luftschiffe, ab 30 m das Riesenpaket (is_giant) samt Trampeln und
-##    Kollision. Nie gehaertet (is_full_size ist immer falsch).
+##  * ab 20 m Luftschiffe, ab 30 m das Riesenpaket (is_giant). Trampeln und durch
+##    Einheiten laufen ab der ersten Wachstumsstufe, also ab dem Beschwoeren (2026-12-12). Nie gehaertet (is_full_size ist immer falsch).
 ##  * Kill: die Lebensobergrenze des Opfers, halb sofort, halb ueber 5 s, stapelbar
 ##    (ohne Lebenspunkte: 10 sofort und 15 ueber 5 s).
 ##  * Wachstumsstufe: 90 Leben sofort und 135 ueber 5 s, dazu.
@@ -135,20 +135,17 @@ func has_lifetime() -> bool:
 	return false
 
 
-## The giant's package — and with it trampling and walking through units — from
-## DEMON_GOLEM_GIANT_HEIGHT on.
+## The giant's package from DEMON_GOLEM_GIANT_HEIGHT on (trampling and walking through units come
+## earlier, see tramples()).
 func is_giant() -> bool:
 	return height_m() >= Balance.DEMON_GOLEM_GIANT_HEIGHT - 0.0001
 
 
 ## Every golem tramples from its first step on (user spec 2026-11-23; before: from 30 m) — he is
-## summoned with it. Walking through units stays with the giant (ignores_unit_collision).
+## summoned with it. Since 2026-12-12 he also walks through units from then on (Golem.ignores_unit_collision;
+## before: from 30 m).
 func tramples() -> bool:
-	return growth_steps >= 1
-
-
-func ignores_unit_collision() -> bool:
-	return is_giant()
+	return growth_steps >= Balance.GOLEM_TRAMPLE_STAGE
 
 
 func can_strike_air() -> bool:
@@ -310,14 +307,14 @@ func _credit_kill(victim_hp: int = -1) -> void:
 	kills += 1
 	var steps: int = steps_for_kills(kills)
 	if steps != growth_steps:
-		var was_giant: bool = is_giant()
+		var was_through: bool = ignores_unit_collision()
 		var gained: int = steps - growth_steps
 		growth_steps = steps
 		max_health = max_health_cap()
 		_apply_speed()
 		_queue_stretch()
-		if is_giant() != was_giant:
-			_sync_soa_flags()   # from 30 m he walks through units
+		if ignores_unit_collision() != was_through:
+			_sync_soa_flags()   # walking through units switched
 		# Growing heals as well (user spec 2026-11-16): at once and over time.
 		for i in range(gained):
 			health = mini(health + Balance.DEMON_GOLEM_GROWTH_HEAL, max_health)

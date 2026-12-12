@@ -45,7 +45,7 @@ class_name Golem extends Unit
 ## Dauerheilung (bis zur Lebensobergrenze), +5 Schaden und 20 % groesser als davor
 ## (aufgezinst, size_factor()). Reichweite und Wirkflaechen wachsen langsamer —
 ## 10 % je Stufe (reach_factor()) —, das Tempo mit der Wurzel der Groesse. Ab
-## Stufe 1 laeuft er durch Einheiten hindurch (ignores_unit_collision) und
+## Stufe 1 (Balance.GOLEM_TRAMPLE_STAGE, wie alle Golemins) laeuft er durch Einheiten hindurch (ignores_unit_collision) und
 ## TRAMPELT Feinde unter seinem Koerper, solange er sich bewegt (_tick_trample).
 ## Auf der hoechsten Stufe laeuft die Lebenszeit nicht mehr ab, und er schlaegt
 ## auch nach Luftschiffen in Reichweite (ATTACK_SWAT, ein Huellentreffer je
@@ -3671,19 +3671,19 @@ func current_speed() -> float:
 	return speed_for_size(size_factor())
 
 
-## From level 1 the golem walks straight through other units (and tramples the
-## enemies among them).
+## Every golem walks straight through other units exactly while she tramples the enemies among
+## them: from her first level / growth step / stage (user spec 2026-12-12, Balance.GOLEM_TRAMPLE_STAGE).
 func ignores_unit_collision() -> bool:
-	return level >= 1
+	return tramples()
 
 
 ## SWITCHES of the level system (2026-11-16). The base golem answers them from
 ## its level; the demon golem (DemonGolem) has no levels and answers them from
 ## its height. Everything that used to ask `level` directly for one of these
 ## asks here.
-## Does she trample what stands under her while she walks? (From level 1.)
+## Does she trample what stands under her while she walks? (From level GOLEM_TRAMPLE_STAGE = 1.)
 func tramples() -> bool:
-	return level >= 1
+	return level >= Balance.GOLEM_TRAMPLE_STAGE
 
 
 ## The giant's package (level 7): levels the ground, walks straight, tramples

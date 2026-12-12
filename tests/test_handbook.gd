@@ -97,3 +97,42 @@ func test_giant_and_hardened_are_explained_once() -> void:
 		"golem and genesis golem get hardened")
 	check(Handbook.demon_golem_text().contains("nie gehärtet"), "the demon never does")
 	check(not Handbook.units_page().contains("nicht zur Schamanin"), "no word about the shaman not being trained")
+
+
+## Nutzervorgabe 2026-12-12: Durchmarschieren steht einmal als Eigenschaft aller Goleminnen in der
+## Einleitung, nicht bei einer einzelnen; dass sich die Genesisgolemin wehrt, steht nicht extra da.
+func test_walking_through_units_is_a_trait_of_all_golemins() -> void:
+	var intro: String = Handbook.golems_intro()
+	check(intro.contains("[b]Durchmarschieren:[/b]") and intro.contains("alle Goleminnen durch Einheiten"),
+		"the intro names it for all golemins")
+	for text in [Handbook.golem_text(), Handbook.demon_golem_text(), Handbook.genesis_golem_text()]:
+		check(not text.contains("durch Einheiten"), "no golem text repeats it")
+	check(not Handbook.genesis_golem_text().contains("wehrt sie sich"), "the genesis golem's self-defence is not singled out")
+
+
+## Nutzervorgabe 2026-12-12: Bilder der Effekte von Vulkan, Blitz, Feuerregen und Baumwachstum.
+func test_more_spell_effect_pictures() -> void:
+	var spells: String = Handbook.spells_page()
+	for id in [&"volcano", &"lightning", &"firestorm", &"tree_growth"]:
+		check(Handbook.SPELL_IMAGES.has(id), "spell %s has a picture id" % id)
+		var path: String = Handbook.image_path(Handbook.SPELL_IMAGES.get(id, &""))
+		check(path != "" and spells.contains(path), "spell %s shows its picture" % id)
+
+
+## Nutzervorgabe 2026-12-12: eigener Reiter fuer Gelaende und Baeume.
+func test_terrain_and_trees_page() -> void:
+	var idx: int = Handbook.TAB_TITLES.find("Gelände")
+	check(idx >= 0 and Handbook.page_text(idx) == Handbook.terrain_page(), "the tab shows the terrain page")
+	var t: String = Handbook.terrain_page()
+	for name in ["Wasser", "Sand", "Gras", "Fels", "Verbrannter Boden", "Hänge", "Bodendeko",
+			"Tanne", "Laubbaum", "Bambus", "Palme"]:
+		check(t.contains(name), "%s on the terrain page" % name)
+	for id in [&"terrain_sand", &"terrain_grass", &"terrain_rock", &"terrain_scorched",
+			&"tree_standard", &"tree_leaf", &"tree_bamboo", &"tree_palm"]:
+		check(Handbook.image_path(id) != "" and t.contains(Handbook.image_path(id)), "%s pictured" % id)
+	check(t.contains("Wächst nur auf Sand") and t.contains("nur zum Ansehen"), "palm on sand only, decoration only to look at")
+	check(t.contains("bis 2 Holz") and t.contains("bis 3 Holz") and t.contains("bis 4 Holz"), "wood per type from Balance")
+	check(t.contains("75 %"), "palm share at the start from Balance")
+	check(Handbook.page_text(Handbook.TAB_TITLES.find("Zauber")) == Handbook.spells_page(), "the other tabs moved along")
+	check(Handbook.page_text(Handbook.TAB_TITLES.size() - 1) == Handbook.controls_page(), "controls stay last")
+	check(t.contains("nur 0,75-mal"), "growth factors keep their two decimals")

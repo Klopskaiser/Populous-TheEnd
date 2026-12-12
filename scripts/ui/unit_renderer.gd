@@ -454,7 +454,7 @@ func _process(_delta: float) -> void:
 		var unit: Unit = _units[i]
 		var pos: Vector3 = unit.position
 		if unit.hop_visual:
-			pos.y += hop_offset
+			pos.y += hop_offset * unit._render_scale
 		if unit.state == Unit.State.DEAD:
 			pos.y -= unit.corpse_sink_depth()
 		if pos != unit._render_pos:

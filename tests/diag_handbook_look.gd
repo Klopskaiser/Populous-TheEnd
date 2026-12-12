@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Optik-Diagnose (2026-12-06): oeffnet das Handbuch in einem Fenster und speichert Bilder
 ## der Reiter Zauber, Gebaeude und Einheiten sowie das Icon von Baumwachstum nach SHOT_DIR (Standard
-## user://). Ohne --headless starten.
+## user://). Ohne --headless starten. Seit 2026-12-12 auch der Reiter Gelaende (oben und
+## Baeume) und die Zauberseite weiter unten (Vulkan, Blitz, Feuerregen, Baumwachstum).
 
 ## Untyped and loaded at runtime: in -s mode the autoloads (GameState, used by the
 ## Sidebar the handbook reads) do not exist yet when this script compiles.
@@ -25,14 +26,23 @@ func _run() -> void:
 	root.add_child(host)
 	_hb = load("res://scripts/ui/handbook.gd").new()
 	host.add_child(_hb)
-	_hb.open(3)
+	_hb.open(_tab("Zauber"))
 	await create_timer(0.5).timeout
 	await _shot("handbook_spells")
-	_hb.show_tab(1)
+	_hb._text.scroll_to_line(_hb._text.get_line_count() / 3)
+	await create_timer(0.3).timeout
+	await _shot("handbook_spells_effects")
+	_hb.show_tab(_tab("Gelände"))
+	await create_timer(0.3).timeout
+	await _shot("handbook_terrain")
+	_hb._text.scroll_to_line(_hb._text.get_line_count() * 3 / 5)
+	await create_timer(0.3).timeout
+	await _shot("handbook_terrain_trees")
+	_hb.show_tab(_tab("Gebäude"))
 	await create_timer(0.3).timeout
 	await _shot("handbook_buildings")
 	# Pictures next to the entries (2026-12-12): the units page, scrolled to the shamans.
-	_hb.show_tab(2)
+	_hb.show_tab(_tab("Einheiten"))
 	await create_timer(0.3).timeout
 	await _shot("handbook_units")
 	_hb._text.scroll_to_line(_hb._text.get_line_count() / 3)
@@ -42,6 +52,10 @@ func _run() -> void:
 	icon.resize(96, 96, Image.INTERPOLATE_NEAREST)
 	icon.save_png(_out.path_join("icon_tree_growth.png"))
 	quit()
+
+
+func _tab(title: String) -> int:
+	return (_hb.TAB_TITLES as Array).find(title)
 
 
 func _shot(shot_name: String) -> void:

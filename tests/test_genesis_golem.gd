@@ -291,9 +291,10 @@ func test_from_stage_four_collision_levelling_and_air_strike() -> void:
 	var w: Dictionary = _make_world()
 	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
 	_to_stage(g, 3)
-	check(not g.ignores_unit_collision() and not g.flattens() and not g.can_strike_air()
+	check(not g.flattens() and not g.can_strike_air()
 		and not g.tramples_structures(), "stage 3: none of it")
-	check(g.tramples(), "but he tramples from stage 1 (user spec 2026-11-23)")
+	check(g.tramples() and g.ignores_unit_collision(),
+		"but he tramples and walks through units from stage 1 (user spec 2026-11-23 / 2026-12-12)")
 	_to_stage(g, 4)
 	check(g.tramples() and g.ignores_unit_collision() and g.can_strike_air(),
 		"stage 4: walks through units, tramples, strikes airships")
@@ -631,8 +632,8 @@ func test_he_tramples_from_stage_one_and_buildings_and_vehicles_from_thirty_metr
 	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
 	check(not g.tramples(), "fresh (stage 0): no trampling yet")
 	_to_stage(g, 1)
-	check(g.tramples() and not g.tramples_structures() and not g.ignores_unit_collision(),
-		"stage 1: he tramples units, not yet buildings or vehicles, and does not walk through units")
+	check(g.tramples() and not g.tramples_structures() and g.ignores_unit_collision(),
+		"stage 1: he tramples units and walks through them, not yet buildings or vehicles (2026-12-12)")
 	_to_stage(g, 7)
 	check(not g.tramples_structures(), "stage 7 (%.1f m): not yet" % g.height_m())
 	_to_stage(g, 8)
@@ -802,4 +803,19 @@ func test_no_walk_home_when_shift_orders_wait() -> void:
 		if other_ref.get_ref() == null or other_ref.get_ref().felled_flag:
 			break
 	check(g.trees_felled == 2, "both trees are felled one after the other (%d)" % g.trees_felled)
+	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-12: alle Golemins marschieren ab Stufe 1 durch Einheiten (vorher die
+## Genesisgolemin erst ab Stufe 4) — der Schalter steht auch im Einheitenmanager.
+func test_from_stage_one_he_walks_through_units() -> void:
+	var w: Dictionary = _make_world()
+	var g: GenesisGolem = _genesis(w, 0, Vector3(50, 5, 50))
+	check(not g.ignores_unit_collision()
+		and w.um.soa_flags[g._idx] & UnitManager.FLAG_NO_COLLISION == 0,
+		"stage 0 still collides")
+	_to_stage(g, Balance.GOLEM_TRAMPLE_STAGE)
+	check(g.ignores_unit_collision() and g.tramples()
+		and w.um.soa_flags[g._idx] & UnitManager.FLAG_NO_COLLISION != 0,
+		"stage 1 walks through units and tramples (flag mirrored to the manager)")
 	_free_world(w)

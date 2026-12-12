@@ -70,10 +70,13 @@ var chase_target = null
 var _anchor: Vector3 = Vector3.ZERO
 
 
+## `launch_height`: how far above `from` the bolt starts (the shaman's hand, see
+## FireballSpell; the firestorm keeps the old 1.2 m).
 func setup(p_tribe_id: int, from: Vector3, to: Vector3, p_shooter,
-		p_unit_manager: UnitManager, p_terrain_data: TerrainData) -> void:
+		p_unit_manager: UnitManager, p_terrain_data: TerrainData,
+		launch_height: float = 1.2) -> void:
 	tribe_id = p_tribe_id
-	_start = from + Vector3(0.0, 1.2, 0.0)
+	_start = from + Vector3(0.0, launch_height, 0.0)
 	target_pos = to
 	shooter = p_shooter
 	unit_manager = p_unit_manager

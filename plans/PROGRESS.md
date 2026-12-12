@@ -14890,3 +14890,198 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   (vorher 32 / 67; 7:0:1, 54,4 übrig), Bolzenwerfer 11,8 / 39,9 (vorher 24 / 49,5; 6:1:1, 15,4 übrig).
   Eichmaß diesmal 3:3:2, A 9,0 übrig: die Streuung zwischen Läufen ist groß, Werte nur grob vergleichen.
   Suite 11365 grün.
+
+## 2026-12-12: Fahrzeugszenario des Hauptmenüs im Labor (Bolzenwerfer zu schwach?)
+- Nutzerbefund: im Fahrzeugszenario (100er-Mix + 5 Fahrzeuge gegen 200) gewinnt man mit Katapulten, mit
+  Feuerrammen etwa unentschieden, mit Bolzenwerfern nie. Neues Messskript `tests/diag_vehicle_scenario.gd`
+  stellt `Main._setup_vehicle_battle` nach (flach, eigene Armee ohne Befehl oder `player=attack`, `row=`,
+  `capture=0` schaltet die Übernahme leerer Fahrzeuge durch den Gegner ab) und schlüsselt beim Bolzenwerfer
+  die Zeit mit Ziel nach dem Grund auf, warum er gerade nicht schießt.
+- Messung, 6 Gefechte, eigene Armee steht, Gegner übrig von 200: ohne Fahrzeuge 187, Katapult 77–87,
+  Bolzenwerfer 118–139, Feuerramme 140. Kein Lauf gewonnen (im Spiel steuert der Nutzer), die Reihenfolge passt.
+- Befund Bolzenwerfer: in der vorderen Reihe sterben die 4 Techniker (70 HP) kurz nach dem Kontakt; danach
+  besetzen gegnerische Feuerkrieger den leeren Bolzenwerfer automatisch (`auto_recrew_vehicles`) und
+  schießen auf die eigene Armee (~1300 HP, ~16 Tote je Gefecht). Für die eigene Seite feuert jeder nur ~14
+  Bolzen (je ~57 HP), etwa 6 s Feuerzeit. Bekehrung spielt keine Rolle (unbekehrbare Besatzung: gleiches Ergebnis).
+- Probeweise Werte (nur gemessen, nicht übernommen), Gegner übrig: Schaden 20 → 94, Schaden 25 → 83,
+  Reichweite 18 (Aggro 20, Heranfahren 16) → 103, Bolzenwerfer hinter der Armee → 154.
+- Nachfrage Nutzer: liegt es an ständigen Zielwechseln? Nein. Gemessen nur solange der Bolzenwerfer der
+  eigenen Seite gehört (die ersten Zahlen oben zählten die Zeit nach dem Überlaufen mit): ~3 Zielwechsel je
+  Stück, die meisten Ziele bekommen 4–9 Bolzen, Zielwechsel kosten zusammen ~0,6 s (Vorhalt, Drehen). Er hat nur
+  ~6,6 s mit Ziel, davon ~3,9 s Feuern, ~14 Bolzen je Gefecht. Vorne töten ihn die Feuerkrieger (~24 Techniker
+  je Gefecht); doppeltes Technikerleben (140) ändert nichts (137 statt 139 übrig).
+- 12 Gefechte je Zeile, Gegner übrig: wie im Szenario (12 Zellen vor der Armee) 139, Aufstellung 6 Zellen vor
+  der Armee 98 (8 Zellen: 126), Reichweite 16 (Aggro 18, Heranfahren 14) 112, Reichweite 18 102, Schaden 20 108,
+  Katapult 66. Nichts übernommen.
+- Übernommen (Nutzervorgabe 2026-12-12): Grundfeuerrate 160/min (`FLAK_SHOT_INTERVAL`, vorher 150);
+  Trefferreaktion stehend 20 % keine / 5 % Uppercut / 25 % Umwerfen / 50 % Schubser, rollend 20 / 10 / 55 / 15 %;
+  größeres Projektil: Volltreffer bis 0,4 m (20 HP), Streifschuss bis 0,6 m (5 HP; vorher 0,3 / 0,5 m, 15 HP);
+  der erste Techniker +1 m Reichweite (`FLAK_TECH_RANGE_BONUS`, `CrossbowFlak.fire_range()` / `bolt_range()`,
+  Reichweitenring, Technikerhinweis der Seitenleiste; Heranrücken bleibt 12 m). `test_flak` 157 grün.
+- Nachmessung Fahrzeugszenario, 12 Gefechte: Gegner übrig 78 (vorher 139, Katapult 66), Schaden der
+  Bolzenwerfer am Gegner 8542 HP (vorher ~3900), übergelaufene Bolzenwerfer töten ~29 eigene (vorher ~15).
+
+## 2026-12-12: Kampfszene hinter dem Hauptmenü
+- Nutzervorgabe: Hintergrund des Hauptmenüs ist eine laufende, stumme Schlacht. Zwei Armeen schicken immer neue
+  Krieger, Feuerkrieger, Prediger, Katapulte, Feuerrammen und Bolzenwerfer, die Kamera kreist, zufällige Zauber,
+  Geländeschäden werden bald wieder planiert. Spezifikation: `docs/game_spec.md` §3 „Kampfszene hinter dem Hauptmenü“.
+- Umsetzung: neuer Modus `MatchConfig.Mode.MENU_BATTLE` (als letzter Eintrag, gespeicherte Modusnummern bleiben).
+  `MainMenu._start_background_battle` baut ein Bild nach dem Menü ein eigenes `main.tscn` als Kind des Menüs.
+  `Main` blendet dort HUD, eigenen Mauszeiger, `CombatAudio`, Rundlauf- und Endbild-Haken aus und nimmt keine Tasten.
+  `Main._setup_menu_battle` hängt `MenuBattle` an und lässt die Kamera kreisen (`CameraRig.start_orbit`, mit
+  `h_offset` neben das Menüfeld versetzt). `AudioManager.world_muted` schaltet die Welt-Geräusche stumm.
+- `MenuBattle` (`scripts/core/menu_battle.gd`): Nachschub je Seite bis 70 Einheiten und 3 Fahrzeuge, Fahrzeuge voll
+  mit Technikern. Alle 3 s laufen untätige Einheiten zum gegnerischen Tor. Alle 6 s zaubert abwechselnd eine Seite,
+  eine gefallene Schamanin kommt nach 12 s wieder. Alles läuft im eigenen `_physics_process`, ohne
+  SceneTreeTimer. Beim Verlassen schaltet `_exit_tree` den Ton wieder an und leert `GameState`, aber nur, wenn es
+  noch die eigene Welt hält.
+- Planieren: Die erste Fassung fasste veränderte Bereiche zu einem Rechteck zusammen. Jeder neue Zauber verschob
+  dessen Reparatur, Schäden blieben bis zu 5 min liegen. Jetzt wird die Karte in Kacheln von 8 × 8 Zellen
+  überwacht. Eine Kachel, die 8 s ruhig war und an der keine Lava und kein fremder Morph mehr wirkt, geht per
+  `TerrainMorph` in 4 s auf die gespeicherten Ursprungshöhen zurück. Falle: der fertige Morph wird von der
+  UnitManager-Projektilliste freigegeben. Ihn in eine typisierte Variable zu legen ergibt „previously freed
+  instance“, deshalb sind die Prüfungen untypisiert (`_repair_running`).
+- Prüfung: `tests/test_menu_battle.gd` (Konfiguration, Obergrenze, `repair_plan`, Zauberliste), Suite 11739 grün,
+  Ladecheck sauber. `tests/diag_menu_battle.gd` headless, 400 s bei 4×: höchstens 112 lebende Einheiten (Grenze 140),
+  105 Einheitenknoten, 28 Projektile. Das veränderte Gelände ging immer wieder auf 0 zurück (66 Reparaturen,
+  43 Zauber), 0 Skriptfehler. Danach Skirmish aus dem Menü: Schlacht freigegeben, Ton an, nur die 40 Einheiten des
+  Skirmish, eigene Welt in `GameState`.
+- Optik ohne `--headless` (65 s, 1920 × 1080): Gefecht rechts neben dem Menüfeld gut sichtbar (Feuerregen, Lava,
+  Fahrzeuge, verbrannter Boden), Menü lesbar. Bildrate im Mittel 56 (VSync 60), Minimum 29 bei Zauberspitzen.
+  Ausstehende Nutzerprüfung: Gesamteindruck, Kamerawinkel und -versatz, Dichte des Gefechts, Bildrate auf dem
+  Zielrechner.
+- Nachtrag (Nutzerrückmeldung): Bei manchen Blickwinkeln erschien Nachschub mitten im Bild, weil die Tore fest im
+  Westen und Osten lagen. Jetzt hat die Schlacht eine Kampfachse. Jeder Spawn (Trupp, Fahrzeug, wiederkehrende
+  Schamanin) sucht auf Ringen 18–64 Zellen um die Mitte, höchstens 80° neben dem eigenen Achsenende und auf der
+  Insel der Mitte, die dem eigenen Tor nächste Zelle, die die Kamera nicht sieht (`MenuBattle._search_spawn`,
+  `_hidden`: 3 m Umkreis, bis 3 m Höhe, 48 px Rand, über `Camera3D.unproject_position`, also mit dem seitlichen
+  Versatz). Neue Trupps laufen sofort zum gegnerischen Tor. Findet eine Seite keine verdeckte Zelle mehr, dreht die
+  Achse quer zur Blickrichtung (± 25°, höchstens alle 8 s, `_turn_axis`). Die Kamera wird dafür in
+  `Main._setup_menu_battle` vor `MenuBattle.setup` gesetzt und übergeben.
+- Prüfung des Nachtrags: Ladecheck sauber, Suite 11743 grün. Optikläufe ohne `--headless`, 1 ×, je 200 s (eine
+  Kamerarunde): 0 Spawns im Bild, 0 ausgelassen, 5 Achsendrehungen, über 700 Einheiten gespawnt. 360 s bei 3 ×:
+  0 im Bild, 9 von rund 150 Spawns ausgelassen (früh, Achse 2× gedreht), 11 Drehungen. Standbilder: Trupps laufen
+  von unten ins Bild. Die Suche dauerte erst bis 18 ms, mit dem gröberen Raster (3 Zellen, 8°) bis 12 ms. Die
+  Bildrate liegt im Mittel bei 57. Einzelne Sekunden mit rund 25 FPS fallen nicht mit Achsendrehungen zusammen,
+  eine davon mit dem Start mehrerer Geländereparaturen. Die Seiten wechseln sich in der Stärke ab (zeitweise
+  65/15), die Grenze gleicht sie über den Nachschub wieder aus. Die mittleren Spawnabstände sind ungleich (rund 41
+  zu 24 Zellen, wegen des seitlichen Versatzes). Ausstehende Nutzerprüfung: ob irgendwo doch noch Nachschub im
+  Bild auftaucht und ob die Laufwege zu lang wirken.
+
+## 2026-12-12: Bolzenwerfer: heller Riemen, Entwurf mit Drehturm
+
+Nutzervorgabe: Der Wagen dreht sich im Stand zu schnell und unruhig, das passt nicht zum
+Verankern. Künftig soll nur die Armbrust auf einem Turm schwenken (200° nach vorn), das Pleuel aus
+dem Turm kommen und die Sehne zurückschieben statt ziehen. Der Riemen soll heller sein.
+
+- Altes Modell: nur der Riemen ist neu (Rohhaut statt Leder, `tex_riemen`), neu gebaut mit
+  `bauen_und_zeigen.sh`; Vertragszahlen unverändert, `test_flak.gd` 157/0.
+- Entwurf als eigenes Skript `tools/fahrzeuge/bolzenwerfer_turm_bauen.py` (`turm_bauen.sh`),
+  Ausgang `ausgang_turm/crossbow_flak_turm.glb` (Godot ignoriert den Ordner), Bilder in
+  `bilder_bolzenwerfer_turm/`. 4 882 Dreiecke.
+- Zwänge, die die Form bestimmt haben: Die Sehne liegt auf 0,89 m und streicht beim Spannen über
+  die Schaftseiten, zwischen Rahmen (0,46) und Schaft (0,70) ist kaum Platz. Ein schiebendes
+  Pleuel braucht die Kurbel vor der gespannten Sehne. Deshalb sitzt der Drehpunkt vorn (z 0,62), die
+  Kurbel in einer Wange neben dem Schaft unter der Sehne (Radius 0,13), und der Spannweg schrumpft
+  auf 0,27 m. Die Klaue liegt in der Ruhelage vorn, der Bolzen läuft zwischen ihren zwei Fingern durch.
+- Freigangsprüfung im Bauskript (BVH, 8 mm Abstand, ±100° in 5°-Schritten, fünf Phasen, Stützen
+  ein/aus): keine Berührung. Dafür fällt das Dampfrohr jetzt hinten am Zylinder herab.
+- Offen bis zur Abnahme des Standmodells: Animationen, Einbau ins Spiel (Turm- und Wagenrichtung
+  getrennt, Schwenktempo, Ziel außerhalb des Bogens, Schützen nach hinten, weil die Wurfarme sonst
+  durch die seitlichen Besatzungsplätze schwenken), danach erneute Labormessung im Fahrzeugszenario.
+- Nachtrag (Nutzerhinweis): Die Kurbelscheibe ragte unten in die Trommel, das Pleuelauge kam am
+  tiefsten Kurbelstand bis 3 mm an den Kranz. Die Prüfung hatte das nicht gefunden (Turmteile nicht
+  gegeneinander geprüft, tiefster Stand zwischen den Phasen). Behoben: Kurbel y 0,71, Radius 0,125,
+  Scheibe 3 mm vor der Wange, Trommel Radius 0,16, Wangenkappe außen bündig; Spannweg jetzt 0,25 m.
+  Neue Prüfung misst echte Abstände über eine Umdrehung: Pleuel ≥ 16 mm zum Turm, ≥ 30 mm zum
+  Wagen, Kurbel 3 mm zur Wange, 26 mm zum Kranz.
+
+## 2026-12-12: Bolzenwerfer mit Drehturm im Spiel
+- Nutzerfreigabe des Standmodells, dann Einbau. `bolzenwerfer_turm_bauen.py` schreibt jetzt
+  `assets/models/units/crossbow_flak.glb` (`bauen_und_zeigen.sh` baut es); das alte `bolzenwerfer_bauen.py`
+  schreibt nach `tools/fahrzeuge/ausgang_alt/` (`.gdignore`). Neue Protokollzeile „Vertrag“ im Turmskript.
+- `FlakRig` neu für den Turm: Knoten `Turret` (`pose_turret`), `Crank` statt `CockWheel`, Schiebekurbel
+  (Ruhelage vorderer Totpunkt, `_phase_rear` 0,480), die Klaue schiebt die Sehne in die Kerbe, das Zittern nach
+  dem Schuss geht nie durch die Klaue (`_claw_z`); `TowerPulley` dreht 3× je Schuss, `Pulley` 0,7386× davon,
+  Riementextur 1,7975 je Turmscheibenumdrehung; `LIMB_RELAX` 0,0683. Alle Maße aus der Ruhelage der Knoten.
+- `CrossbowFlak`: `_heading` ist nur noch der Wagen und dreht nur aufgenommen (`FLAK_TURN_RATE`);
+  `_turret_yaw` schwenkt beim Abstellen und abgestellt mit `FLAK_TURRET_TURN_RATE` 3 rad/s bis
+  `FLAK_TURRET_ARC` ±100°, beim Aufnehmen und aufgenommen zurück auf 0. `_aimed_at` nutzt `turret_heading()`,
+  Mündung über `_muzzle_along` (Turmachse `TURRET_PIVOT_OFFSET` 0,62 m). Ziel außerhalb des Bogens:
+  `_frame_allows` nimmt auf, dreht den Wagen bis auf `FLAK_AIM_TOLERANCE` und stellt wieder ab.
+  `FLAK_TURN_RATE_DEPLOYED` (8 rad/s) entfällt. Besatzung 0,3 m weiter hinten (`CrewedVehicle.crew_rank_shift`,
+  in `CrossbowFlak` `CREW_RANK_SHIFT`), mindestens 1,3 m von der Turmachse.
+- Tests: `test_flak_model_carries_the_cocking_mechanism` neu (Turmkinder, vorderer Totpunkt, Klaue);
+  neu `test_turret_swings_within_its_arc_and_the_frame_stays`, `test_target_beyond_the_arc_turns_the_frame`,
+  `test_flak_crew_slots_clear_of_the_limb_sweep`. `test_flak` 196/0, Suite 11782/0, Ladecheck sauber.
+  Falle beim ersten Testlauf: Bolzentreffer schieben das Ziel zur Seite, erwartete Winkel daher am echten
+  Peilwinkel messen.
+- `diag_flak_model.gd` (Spiel-Renderer): neues Bild `16_turm` (−100 … +100°); Messwerte gleich wie in Blender
+  (Kerbe im Turmraum z −0,150, Hub 0,254); live feuert er mit Turm 85°, Wagen unverändert.
+- Fahrzeugszenario, 12 Gefechte, Gegner übrig: mit Turm 3 rad/s 90 (vorher, ganzer Wagen 8 rad/s, 78);
+  probeweise Turm 8 rad/s 81 (nicht übernommen). Das langsamere Schwenken kostet also etwa 9 Gegner, der Umbau
+  selbst kaum etwas. Ausstehende Nutzerprüfung: Aussehen des Schwenkens und des Spannens im Spiel, Schwenktempo.
+- Nachtrag (Nutzervorgabe „schneller schwenken“): `FLAK_TURRET_TURN_RATE` 3 → 6 rad/s. Fahrzeugszenario,
+  12 Gefechte: Gegner übrig 73 (mit 3 rad/s 90, ganzer Wagen 8 rad/s vor dem Umbau 78). Der Schwenktest misst
+  jetzt über zwei Ticks (die neue Zielrichtung kommt erst nach dem Turmschritt an). `test_flak` 196/0.
+- Nachtrag (Nutzervorgaben abends): Turm 5 rad/s, Streifschaden 10 HP (eigene 5), Abstellen 1 s
+  (`FLAK_DEPLOY_TIME`, Aufnehmen bleibt 0,5 s), Magazin 25. Neuer Schalter „Verankern“ wie „Stationär“ der Golemin:
+  `CrossbowFlak.anchor_held` / `set_anchor_held`, `TribeCommands.set_flak_anchored`,
+  `SelectionManager.toggle_flak_anchor`, Knopf im Besatzungsreiter der Seitenleiste, im Spielstand
+  (`GameSnapshot`, Schlüssel `anchor_held`). An: stellt ab und bleibt abgestellt, ignoriert Fahrbefehle, dreht
+  den Wagen nicht, nimmt nur Ziele im Schwenkbereich und in Reichweite (`_reachable_while_held`); geht aus, sobald
+  keine eigene Besatzung mehr dient (`_may_hold_anchor`). Neue Tests `test_flak_anchor_switch_holds_it_set_down`,
+  `test_flak_anchor_switch_is_saved`; `test_flak` 207/0. Fahrzeugszenario, 12 Gefechte (ohne Schalter): Gegner
+  übrig 86 (mit 6 rad/s und 0,5 s Abstellen 73); das längere Abstellen kostet Feuerzeit (3,2 s statt 4,9 s je
+  Stück). Ausstehende Nutzerprüfung: Knopf in der Seitenleiste (nur über den Ladecheck geprüft).
+- Nachtrag Schwenkfeuer (Nutzervorgabe): der Bolzen fliegt entlang der Armbrust (`_fire`), gefeuert wird, sobald
+  diese Linie den Ziel- bzw. Vorhaltepunkt höchstens um `FLAK_SWING_FIRE_OFFSET` (= `FLAK_BOLT_HIT_RADIUS` 0,4 m)
+  verfehlt (`_aimed_at`, `swing_miss`); vorher feste 0,08 rad und Flug genau aufs Ziel. Falle: der Turm zielte
+  über `facing` von der Wagenmitte, seine Linie geht aber durch die Turmachse 0,62 m weiter vorn; bei seitlichen
+  Zielen lag sie 0,6 m daneben und er schoss nie. Jetzt merkt er sich den Zielpunkt (`_turret_aim` in
+  `_face_point`) und zielt von der Achse; der Vorhalt rechnet ab der Mündung. Test
+  `test_flak_swing_fire_follows_the_crossbow`; `test_flak` 214/0. Fahrzeugszenario, 12 Gefechte: Gegner übrig 84
+  (vorher 86), je Bolzen 98,5 HP am Gegner (vorher ~87).
+- Nachtrag (Nutzervorgabe): Schwenkfeuer schon für einen Streifschuss, `FLAK_SWING_FIRE_OFFSET` =
+  `FLAK_BOLT_GRAZE_RADIUS` 0,6 m (vorher Volltrefferradius 0,4 m). `test_flak` 214/0. Fahrzeugszenario, 12 Gefechte:
+  Gegner übrig 83 (vorher 84), je Bolzen 101 HP am Gegner, Drehen je Stück 0,1 s statt 0,3 s.
+- Nachtrag (Nutzermeldung): mit mehreren angewählten Bolzenwerfern ließ sich der Besatzungsreiter und damit
+  „Verankern“ nicht öffnen (`_selected_crew_target` nahm nur Einzelauswahl). Jetzt bilden eigene Bolzenwerfer ohne
+  andere Einheiten eine Gruppe (`Sidebar.flak_group`, `_refresh_flak_group`): Titel „N Bolzenwerfer“, nur der
+  Schalter, Beschriftung über `Sidebar.flak_anchor_label` (an / aus / teils k/N). `toggle_flak_anchor` verankert
+  bei gemischtem Stand alle und löst nur, wenn alle verankert sind. Test `test_flak_group_shares_the_anchor_switch`;
+  `test_flak` 224/0. Die Gruppenansicht selbst ist nur über den Ladecheck geprüft.
+- Nachtrag (Nutzervorgabe): Mindestabstand `FLAK_MIN_RANGE` 1,5 m ab der Wagenmitte → 0,5 m ab der Turmachse
+  (`CrossbowFlak.too_close`; die Mündung liegt 0,38 m vor der Achse). Die alte Grenze stammte aus der Zeit ohne Turm
+  und ließ Gegner direkt am Wagen links liegen. Test `test_flak_takes_an_enemy_right_beside_it`; `test_flak` 227/0,
+  Suite 11813/0. Fahrzeugszenario, je 36 Gefechte (12 streuen zu stark: 83 → 92 war Rauschen): neu Gegner übrig
+  85,7, 6976 HP und 35,6 Tote durch Fahrzeuge, 95,7 HP je Bolzen; alte Grenze 82,6, 7038 HP, 33,7 Tote, 100,8 HP.
+  Kein messbarer Unterschied: „zu nah“ kam schon vorher nur 0,3-mal je Stück vor.
+
+## 2026-12-12: Größenfaktor der Fußeinheiten (1,65 m, Schamanin 2 m)
+Auftrag: Einheiten auf 1,65 m, alles über einen Größenfaktor, Abschusshöhen der Einheiten mit; Fahrzeuge
+bleiben. `Balance.UNIT_HEIGHT` 1,65, `UNIT_FIGURE_HEIGHT_AT_SCALE_1` 1,23 (Figur ~82 px in der 96-px-Zelle,
+gemessen an allen Sheets: 80–87 px), `UNIT_SPRITE_SCALE`, `SHAMAN_HEIGHT` 2,0 → `SHAMAN_SPRITE_SCALE`;
+`Unit.sprite_scale()` liefert den Faktor für alle Sprite-Einheiten, neu `Unit.figure_height()`.
+Mitgezogen: Flammengröße (`burn_fx_scale` = Faktor), Hüpfhöhe (`UnitRenderer`), Feuerball der
+Feuerkrieger (`Firewarrior.throw_point`, 1,1/1,23 der Körpergröße), Feuerball-Zauber
+(`FireballBolt.setup(..., launch_height)`, 1,2/1,845 der Größe der Schamanin; der Feuersturm behält 1,2 m).
+Unverändert: Trefferprüfung (Kreis um den Standpunkt), Einschlaghöhen, Fahrzeuge, Golems, Feuerkrieger auf
+Turm und Luftschiff (werfen vom Standplatz). Tests: `test_shaman_sprite_scale` angepasst,
+`test_launch_heights_follow_the_unit_size` neu; Suite 11817/0. Standbilder aus
+`diag_shaman_scale_look.gd` und `diag_burn_look.gd` angesehen. Ausstehend: Blick im Spiel (Gedränge,
+Verhältnis zu Fahrzeugen und Gebäuden).
+Nebenbei geklärt: der Bolzen trifft rollende Ziele wie stehende (Trefferkreis um den Standpunkt, eigene
+Reaktion „schon rollend“); nur fliegende verfehlt er, wenn ihre Brust mehr als 1 m neben der Bahn liegt.
+- Nachtrag (Nutzervorgabe): fliegender Bolzen 15 % größer (`FlakBolt.VISUAL_SCALE`, Spitze 0,138 m, Schaft
+  0,805 m; die Bolzen im Modell bleiben), Zonen 0,5 m Volltreffer / 0,7 m Streifschuss (vorher 0,4 / 0,6);
+  das Schwenkfeuer folgt dem Streifschussradius. `test_bolt_grazes_and_misses` rechnet jetzt mit den Radien, der
+  Schwenkwinkeltest mit 3,4° statt 3°; `test_flak` 228/0, Suite 11818/0. Fahrzeugszenario, je 36 Gefechte auf
+  demselben Stand (mit 1,65-m-Einheiten): neu Gegner übrig 75,3, 7587 HP und 42,0 Tote durch Fahrzeuge,
+  0,549 Tote je Bolzen; alte Zonen 82,8, 7218 HP, 36,0 Tote, 0,486 Tote je Bolzen. Eigene Verluste durch
+  Fahrzeuge gleich (0,5 Tote).
+- Vergleich mit dem Morgen (Nutzerfrage): Bolzenwerfer im Fahrzeugszenario heute früh 139 Gegner übrig (12
+  Gefechte, vor allen heutigen Änderungen, Schaden am Gegner ~3900 HP), jetzt 75,3 (36 Gefechte, 7587 HP).
+  Maßstab Katapult (heute nicht geändert): früh 66 (12 Gefechte), jetzt 52,9 (36 Gefechte, 10624 HP,
+  96,5 Tote). Der Abstand zum Katapult schrumpft von ~73 auf ~22 Gegner. Den Morgenstand selbst kann man
+  nicht nachmessen (kein Git-Stand).

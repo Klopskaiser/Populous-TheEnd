@@ -95,6 +95,17 @@ func set_golem_stationary(units: Array[Unit], on: bool) -> int:
 	return n
 
 
+## Switch "Verankern" (sidebar, user spec 2026-12-12): sets it for every crossbow flak in
+## `units`. Returns how many took it (switching on needs its own crew serving).
+func set_flak_anchored(units: Array[Unit], on: bool) -> int:
+	var n: int = 0
+	for u in units:
+		if is_instance_valid(u) and u is CrossbowFlak and u.state != Unit.State.DEAD \
+				and (u as CrossbowFlak).set_anchor_held(on):
+			n += 1
+	return n
+
+
 ## Key V: when one of the golems in `units` sits or is sitting down, all of those get
 ## up; otherwise every golem that can sits down. Returns how many answered.
 func toggle_golem_sit(units: Array[Unit]) -> int:
