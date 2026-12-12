@@ -59,6 +59,11 @@ func _ready() -> void:
 	multimesh = _multimesh
 
 
+## Physics frame and camera up axis of the last pass (see _process).
+var _placed_physics_frame: int = -1
+var _placed_up: Vector3 = Vector3.ZERO
+
+
 func _process(delta: float) -> void:
 	if _unit_manager == null or _multimesh == null:
 		return
@@ -72,6 +77,13 @@ func _process(delta: float) -> void:
 	# sprite's head at every pitch/zoom (see HEIGHT).
 	var up: Vector3 = camera.global_transform.basis.y if camera != null \
 		else Vector3.UP
+	# Perf 2026-12-12: the stars follow the units (30 Hz simulation step) and the camera's
+	# up axis; render frames with neither changed keep last frame's stars.
+	var physics_frame: int = Engine.get_physics_frames()
+	if physics_frame == _placed_physics_frame and up == _placed_up:
+		return
+	_placed_physics_frame = physics_frame
+	_placed_up = up
 	var count: int = 0
 	for unit in _unit_manager.units:
 		if count >= MAX_STARS:

@@ -62,6 +62,11 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Physics frame and animation frame of the last pass (see _process).
+var _placed_physics_frame: int = -1
+var _placed_frame: int = -1
+
+
 func _process(delta: float) -> void:
 	if multimesh == null:
 		return
@@ -71,6 +76,13 @@ func _process(delta: float) -> void:
 		_frame += 1
 		if _textures.size() > 1:
 			_material.albedo_texture = _textures[_frame % _textures.size()]
+	# Perf 2026-12-12: the rings follow the units (30 Hz simulation step) and wobble with
+	# _frame; render frames with neither changed keep last frame's rings.
+	var physics_frame: int = Engine.get_physics_frames()
+	if physics_frame == _placed_physics_frame and _frame == _placed_frame:
+		return
+	_placed_physics_frame = physics_frame
+	_placed_frame = _frame
 	var y: float = TerrainData.SEA_LEVEL + SURFACE_LIFT
 	var count: int = 0
 	if _unit_manager != null:

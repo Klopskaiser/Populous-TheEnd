@@ -876,7 +876,9 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
   `SelectionManager.toggle_flak_anchor`, Knopf „Verankern: an/aus“ im Besatzungsreiter): An stellt
   er sich ab, auch ohne Ziel, und bleibt verankert, bis man den Schalter ausschaltet. Er fährt dann
   nicht, Fahrbefehle werden ignoriert, und der Wagen dreht nicht; er nimmt nur Ziele, die der Turm
-  von seinem Platz aus erreicht (±100° und Reichweite). Ein automatisches Ziel, das den Bereich
+  von seinem Platz aus erreicht (±100° und Reichweite), auch beim Nachzielen nach einem verlorenen
+  Ziel (`_accepts_scanned_building`; bis 2026-12-12 prüfte nur die automatische Suche Gebäude, sodass
+  er sich danach ein unerreichbares Gebäude nehmen konnte). Ein automatisches Ziel, das den Bereich
   verlässt, gibt er auf; ein befohlenes behält er, schießt aber erst, wenn es wieder erreichbar ist.
   Der Schalter gilt nur, solange seine eigene Besatzung ihn bedient (mindestens ein aktives Mitglied,
   nicht neutral); ohne sie geht er von selbst aus und lässt sich nicht einschalten. Ausgeschaltet

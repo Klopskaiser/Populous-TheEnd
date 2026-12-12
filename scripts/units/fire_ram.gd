@@ -1,4 +1,4 @@
-class_name FireRam extends CrewedVehicle
+class_name FireRam extends GroundVehicle
 
 ## Feuerramme: a pushable flame-thrower vehicle built by the fire-ram
 ## workshop.
@@ -224,18 +224,6 @@ func _tick_fire_regen(delta: float) -> void:
 		_life_regen_frac = 0.0
 
 
-## Working the ram's flame gear hardens a technician: while he serves here he is
-## fire-, panic- and conversion-resistant. Only the technicians themselves get
-## it, not the rest of the crew (user spec 2026-09-09) — and only they, because
-## a first technician grants this ram no fire-rate bonus at all: the resistances
-## ARE his first-man contribution.
-func crew_aura_for(member) -> Vector2i:
-	if member == null or member.unit_kind() != &"technician":
-		return Vector2i.ZERO
-	return Vector2i(Unit.BUFF_FIRE_RESIST | Unit.BUFF_PANIC_RESIST
-		| Unit.BUFF_CONVERT_RESIST, 0)
-
-
 # --- Fire resistance (3 lives) --------------------------------------------------------
 
 ## Fire resistance: instead of the one-hit burn-and-sink of a plain vehicle, the
@@ -343,88 +331,30 @@ func _aimed_at(point: Vector3) -> bool:
 	return absf(wrapf(want - cur, -PI, PI)) <= AIM_TOLERANCE
 
 
-## Auto target acquisition (idle + aggressive move): burn whatever is already
-## inside the flame range (units first), otherwise roll toward the nearest
-## enemy building within aggro. Once engaged, _burn_unit prefers in-range
-## enemies and only chases (leashed to RAM_AGGRO for auto targets) when the
+## Combat loop: GroundVehicle. Units before buildings across the WHOLE aggro radius
+## (not just flame range): a nearer enemy unit wins over a farther building — the ram
+## rolls toward it and burns once inside FIRE_RANGE. Once engaged, _burn_unit prefers
+## in-range enemies and only chases (leashed to RAM_AGGRO for auto targets) when the
 ## target was practically the only foe around.
-func _auto_acquire(delta: float) -> bool:
-	if active_crew_count() < MIN_FIRE_CREW:
-		return false
-	if not _due_to_scan(delta):
-		return false
-	# Units before buildings across the WHOLE aggro radius (not just flame
-	# range): a nearer enemy unit must win over a farther building — the ram
-	# rolls toward it and burns once inside FIRE_RANGE. Auto target, so the
-	# chase stays leashed to RAM_AGGRO in _burn_unit.
-	var u: Unit = _nearest_enemy_unit(RAM_AGGRO)
-	if u != null:
-		_begin_attack(u)   # auto: _target_ordered stays false (leashed chase)
-		return true
-	var b = _scan_enemy_building(RAM_AGGRO)
-	if b != null:
-		_set_building_target(b, true)   # keep the move route (resume after)
-		return true
-	return false
+func _min_fire_crew() -> int:
+	return MIN_FIRE_CREW
 
 
-func _engage_on_sight(delta: float) -> bool:
-	return _auto_acquire(delta)
+func _min_move_crew() -> int:
+	return MIN_MOVE_CREW
 
 
-func _tick_idle(delta: float) -> void:
-	_auto_acquire(delta)
+func _unit_scan_radius() -> float:
+	return RAM_AGGRO
 
 
-## Flame combat. A live unit target takes precedence over the building focus;
-## a dead/gone target falls back to the building, then to re-acquisition.
-func _tick_attack(delta: float) -> void:
-	if active_crew_count() < MIN_MOVE_CREW:
-		attack_building = null
-		_end_attack()
-		_set_state(State.IDLE)
-		return
-	if _unit_target_attackable(attack_target) and attack_target.tribe_id != tribe_id:
-		_burn_unit(attack_target, delta)
-		return
-	if attack_target != null:
-		_end_attack()
-	if _building_target_valid():
-		if _building_yields_to_units() and _due_to_scan(delta):
-			# Divert from the building to any enemy unit within aggro (units
-			# before buildings), preferring fresh over already-burning ones.
-			# Only off an auto-picked building: an ORDERED one is kept.
-			var u: Unit = _nearest_enemy_unit(RAM_AGGRO)
-			if u != null:
-				_begin_attack(u)
-				return
-		_burn_point(attack_building.center_world(), delta, true,
-			attack_building.footprint_distance_to(
-				Vector2(position.x, position.z)))
-		return
-	attack_building = null
-	_retarget_or_idle()
+func _fire_at_unit(target: Unit, delta: float) -> void:
+	_burn_unit(target, delta)
 
 
-## Re-acquisition after a lost target — same rule as _auto_acquire.
-func _retarget_or_idle() -> void:
-	_end_attack()
-	if active_crew_count() >= MIN_FIRE_CREW:
-		# Units before buildings across the aggro radius (fresh before burning).
-		var u: Unit = _nearest_enemy_unit(RAM_AGGRO)
-		if u != null:
-			_begin_attack(u)
-			return
-		var b = _scan_enemy_building(RAM_AGGRO)
-		if b != null:
-			_set_building_target(b, true)
-			return
-	if not waypoint_queue.is_empty():
-		attack_building = null
-		_start_path_to(waypoint_queue[0])
-		return
-	attack_building = null
-	_set_state(State.IDLE)
+func _fire_at_building(building, delta: float) -> void:
+	_burn_point(building.center_world(), delta, true,
+		building.footprint_distance_to(Vector2(position.x, position.z)))
 
 
 ## Unit target: burn it while in the [MIN_RANGE, FIRE_RANGE] band, firing ON
