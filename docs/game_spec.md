@@ -996,6 +996,13 @@ vier wie die bisherige Schamanin.
   Stamm mit Schamanin oder Kreis beim Laden eine der vier (`GameSnapshot._saved_tribe_has_shaman`,
   `ShamanKind.draw`). `CLASSIC` bleibt intern der Wert „keine Schamanin“, ihr Sprite der Rückfall für fehlende
   Bilder. Das Handbuch nennt keine Schamanin ohne Gaben mehr.
+- **Drachenmaid und Feenkönigin (Nutzervorgabe 2026-12-12):** angelegt, aber noch nicht wählbar
+  (`ShamanKind.DRAGON_MAID` `&"dragon_maid"`, `FAIRY_QUEEN` `&"fairy_queen"`, Liste `ShamanKind.UNRELEASED`,
+  `is_known`). Weder das Menü noch der Zufall nimmt sie, und das Handbuch nennt sie nicht; nur
+  `-- shamans=dragon_maid,fairy_queen,…` setzt sie, und ein Spielstand behält sie (`GameSnapshot.apply` lost nur
+  unbekannte Kennungen neu aus). Noch ohne Gaben und ohne eigene Sheets: sie spielen sich wie eine Schamanin
+  ohne Gaben und haben je einen Platz im Einheiten-Atlas (`shaman_dragon_maid`, `shaman_fairy_queen`), der auf
+  die klassische Schamanin zurückfällt; die KI plant für sie nicht um.
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner

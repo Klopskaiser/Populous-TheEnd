@@ -360,7 +360,7 @@ static func apply(data: Dictionary, ctx: SnapshotContext) -> Dictionary:
 			# A save from before 2026-12-12 may hold the plain shaman: she is drawn
 			# as one of the four now (user spec: there is no plain shaman any more).
 			# Tribes without a shaman (survival waves) keep CLASSIC.
-			if not ShamanKind.is_selectable(kind) and _saved_tribe_has_shaman(data, tid):
+			if not ShamanKind.is_known(kind) and _saved_tribe_has_shaman(data, tid):
 				if rng == null:
 					rng = RandomNumberGenerator.new()
 					rng.randomize()

@@ -37,7 +37,9 @@ const KINDS: Array[StringName] = [&"brave", &"warrior", &"firewarrior", &"preach
 	# Looks of the four shamans (phase 10n), after their base "shaman": what a
 	# look brings no sheet for is drawn as the classic shaman (UnitSpriteLibrary).
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage",
-	&"shaman_lamia"]
+	&"shaman_lamia",
+	# Set up, not yet selectable (ShamanKind.UNRELEASED); no sheets yet.
+	&"shaman_dragon_maid", &"shaman_fairy_queen"]
 ## Sprite Y offset while airborne selects the arms-up jump frame.
 const HOP_FRAME_THRESHOLD: float = 0.12
 ## Flatten hop (Brave.hop_visual): peak height in metres and phase speed in rad/ms.
