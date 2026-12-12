@@ -89,6 +89,11 @@ func glow_on() -> bool:
 
 func _exit_tree() -> void:
 	_shown_key = -1
+	# The DisplayServer keeps a reference to the custom cursor texture and outlives the
+	# RenderingServer at shutdown: without this the last frame's ImageTexture is freed
+	# too late ("RID allocations ... leaked at exit", ~ImageTexture with no RenderingServer).
+	if DisplayServer.get_name() != "headless":
+		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
 
 
 # --- Which badge (pure, tested) -----------------------------------------------------------

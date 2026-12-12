@@ -1750,6 +1750,12 @@ const AIRSHIP_VERTICAL_RATE: float = 3.0
 const AIRSHIP_SEPARATION: float = 2.0
 ## Push-Tempo-Faktor: Luftschiffe schieben sich viel schneller frei als Bodeneinheiten.
 const AIRSHIP_SEPARATION_SPEED_MULT: float = 4.0
+## Kollisionsabstand der Bodenfahrzeuge (Mittenabstand, bei dem sich zwei
+## Fahrzeuge berühren; Fußeinheiten weichen ab der Hälfte aus). Nutzervorgabe
+## 2026-12-12: Bolzenwerfer 3,0 -> 2,0, Feuerramme 3,0 -> 2,5, Katapult 3,2 -> 2,8.
+const SIEGE_SEPARATION: float = 2.8
+const FLAK_SEPARATION: float = 2.0
+const FIRERAM_SEPARATION: float = 2.5
 ## Formations-Spreizung für Luftschiffe: skaliert die (engen) Member-/Gruppen-
 ## Offsets, sodass die Zielpunkte mehrerer Luftschiffe außerhalb der
 ## Separationsblase (~2 m) liegen und leicht erreichbar sind (0,55 m × 5 ≈ 2,75 m).
