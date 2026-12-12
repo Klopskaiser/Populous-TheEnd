@@ -254,6 +254,16 @@ und Vergleich der Faktoren 1,0/1,3/1,5: `tests/diag_shaman_scale_look.gd` (ohne 
 - **Feuerregen**: die Geschosse sehen aus wie das des Katapults, ein brennender, sich überschlagender Stein mit
   Feuerschweif (`FireballBolt.stone_look`, Modell aus `SiegeShot.catapult_stone()`). Nur das Aussehen; Schaden,
   Brand und Streuung des Feuerregens sind unverändert, es entstehen keine Lavapfützen.
+- **Brennen** (Nutzervorgabe 2026-12-12: „sieht noch sehr grob aus, gerade wenn es größer skaliert"): die
+  spielweite Flamme auf Einheiten, Golems, Fahrzeugen, brennenden Bäumen und im Kegel der Feuerramme bleibt ein
+  2D-Billboard, wird aber von `shaders/flame.gdshader` gezeichnet statt aus dem 14 × 18 Pixel großen Platzhalter:
+  Tropfenform, von aufsteigendem Rauschen zerfressen, scharfe Kante in jeder Größe, fließendes Flackern; jede Flamme
+  hat ihren eigenen `seed` (MultiMesh-Custom-Data, `StatusFxRenderer.flame_seed`). Ein großes Feuer ist nicht mehr
+  eine aufgeblasene Flamme, sondern ein Bündel aus Zungen (`StatusFxRenderer.FLAME_TONGUES`, `write_fire`): ab
+  `burn_fx_scale()` 1,6 drei (Fahrzeuge, kleiner Golem), ab 3,2 sechs (große Golems, Bäume). Die kleineren Zungen
+  stehen vor dem Körper, die großen dahinter, und das ganze Feuer rückt mit seiner Größe zur Kamera. Gemeinsames
+  Material `StatusFxRenderer.flame_material()`; `assets/textures/effects/burning.png` ersetzt es weiterhin (der
+  Shader spielt dann den Streifen ab). Standbilder: `tests/diag_burn_look.gd`.
 - **Kartenaussehen** (`WorldLook.for_map`): eine Karte kann Meer, Wasserfall, Minimap-Wasser und Himmel selbst
   festlegen. Alle Karten außer der Vulkanwelt nutzen die Vorgaben. Der Himmelshader kann dazu ein Nebelpanorama
   einblenden (`nebula_tex`), der Wassershader seine Farbe aus einer Farbtextur nehmen (`tint_tex`). Das Ambient
@@ -284,6 +294,67 @@ steht also bei jedem Start gleich.
 - Headless (Tests, Benchmarks) legt `Main` keine Deko an. Gemessen auf der großen Insel (288):
   28 518 Büschel, 557 Steine, kein messbarer Unterschied in der Bildzeit (integrierte Radeon).
 - Prüfung: `tests/test_ground_decor.gd`, Optik `tests/diag_ground_decor_look.gd -- <ordner> [karte]`.
+
+### Hauptmenü: Kampagne und Szenarios (Nutzervorgabe 2026-12-12)
+
+- Zwei neue Untermenüs im Hauptmenü (`MainMenu._build_campaign_page`, `_build_scenarios_page`,
+  Seiten `CAMPAIGN_PAGE`, `SCENARIOS_PAGE`): **„Kampagne“** enthält die Startmission, **„Szenarios“** den Eintrag
+  „Survivalszenarien“, der weiter zur bisherigen Seite mit den Überleben-Szenarien führt. Beide Einträge stehen
+  nicht mehr im Hauptmenü. „Zurück“ auf der Überleben-Seite führt nach „Szenarios“.
+- Hauptmenü jetzt: Neues Skirmish, Kampagne, Szenarios, Debugschlacht, Spielstand laden, Stresstest, Handbuch,
+  Optionen, Beenden. Die Direktstarts (`-- startmission`, `-- survival` …) bleiben.
+- Prüfung: `tests/test_main_menu.gd`.
+
+### Fahrzeugszenarien (Nutzervorgabe 2026-12-12)
+
+- „Szenarios“ → **„Fahrzeugszenarien“** (`MainMenu._build_vehicles_page`, Seite `VEHICLES_PAGE`): je ein
+  Szenario für **Katapult, Feuerramme und Bolzenwerfer** (kein Luftschiff), Modus `MatchConfig.Mode.VEHICLE_BATTLE`
+  mit `vehicle_kind`, aufgebaut von `Main._setup_vehicle_battle`. Direktstart `-- vehicles=catapult|fire_ram|flak`.
+- Eigene Seite: **100** Krieger, Feuerkrieger und Prediger im Wechsel (`Balance.VEHICLE_SCENARIO_ARMY`) und
+  **5** Fahrzeuge der gewählten Art (`VEHICLE_SCENARIO_VEHICLES`), jedes **voll mit Technikern** besetzt.
+  Feuerramme und Bolzenwerfer stehen in einer Reihe vor der Armee, Katapulte dahinter.
+- Gegner: **200** aus demselben Mix (`VEHICLE_SCENARIO_ENEMIES`) östlich der Mitte, rund 44 Zellen entfernt; sie
+  marschieren nach **8 s** (`VEHICLE_SCENARIO_ENEMY_DELAY`) mit Angriffsbewegung auf die eigene Armee los.
+- Spielwiese wie die Debugschlacht: keine Basen, keine Schamaninnen (`MatchConfig.has_shaman`), keine
+  Siegprüfung, nicht speicherbar.
+- Prüfung: `tests/test_vehicle_scenario.gd`; der Aufbau per Headless-Start mit `-- vehicles=<art>`.
+
+### Animierter Mauszeiger (Nutzervorgabe 2026-12-12)
+
+- Statt des Systempfeils ein **Blitz mit heller Spitze** (`scripts/ui/game_cursor.gd`, `GameCursor`). Die Spitze ist
+  der Klickpunkt (`HOTSPOT`). Alles wird im Code gezeichnet, keine fremden Bilder: Polygon des Blitzes
+  (`bolt_polygon`), Kantenglättung über Abstandsfelder. 48 × 48 px, 8 Animationsbilder im Abstand von 0,09 s
+  (`FRAMES`, `FRAME_TIME`): die Spitze flackert, ein heller Puls läuft den Blitz entlang zur Spitze.
+- **In Menüs mit Lichteffekt:** pulsierender Schein um den Blitz und ein Lichtpunkt an der Spitze. Gilt im Hauptmenü
+  (`menu_mode`) und in der Partie, solange das Spiel angehalten ist (Pausenmenü, Handbuch aus der Pause,
+  Endbildschirm; `GameCursor.glow_on`). **Im Spiel** derselbe Blitz ohne Licht.
+- **Zusatzsymbol** rechts neben dem Blitz, nur wenn **Einheiten** angewählt sind (bei angewählten Gebäuden nie). Es
+  zeigt, was ein Rechtsklick an dieser Stelle befehlen würde (`SelectionManager.cursor_badge`, dieselbe Reihenfolge
+  der Prüfungen wie `_command_move`; für eigene Gebäude `GameCursor.building_badge`, das
+  `_apply_building_command` nachbildet):
+  - **Laufen** über der Karte (auch wo der Rechtsklick nur hinläuft, z. B. eine Werft für Braves, ein volles Haus,
+    ein Holzlager, eine Wolkenkante zum Abwerfen getragenen Holzes).
+  - **Schwert** über angreifbaren Gegnern: Einheiten, Fahrzeuge, angreifbare feindliche Gebäude; über einem eigenen
+    Gebäude mit Plünderern, wenn Fahrzeuge dabei sind.
+  - **Bei Braves zusätzlich:** **Hammer** über einer Baustelle (auch Ausbau und Abriss) und einem beschädigten,
+    reparierbaren Gebäude; **Axt** über einem Baum oder Holzstapel (beim Baum auch für die Genesisgolemin, die ihn
+    fällt); **Schild** über einem heilen Ausbildungsgebäude (auch Totem und Ritualkammer) und über Werkstatt,
+    Wohnhaus oder Förster, solange dort Platz ist (`Hut.has_crew_room`, `Forester.has_free_slot`,
+    `Workshop.has_free_slot_for`).
+  - Ergänzung ohne eigene Vorgabe: **Schild** auch über einem eigenen Wachturm mit Platz, wenn Einheiten angewählt
+    sind, die ihn besetzen können.
+  - Maßgeblich ist, was der Strahl unter dem Zeiger zuerst trifft, wie beim Rechtsklick: steht ein Baum vor einer
+    Baustelle, zeigt der Zeiger die Axt.
+  - Kein Symbol über der Seitenleiste, beim Ziehen eines Rahmens, beim Platzieren, beim Zielen eines Zaubers und in
+    den scharf geschalteten Modi (Angriffsmarsch, Ernte, Abwurf), die eigene Marken zeichnen.
+- Technik: Hardware-Mauszeiger (`Input.set_custom_mouse_cursor`), damit er nie hinter der Maus herläuft. Jedes Bild
+  wird einmal gerechnet und zwischengespeichert, gewechselt wird nur, wenn sich Bild, Licht oder Symbol ändern. Das
+  Symbol fragt höchstens alle 0,1 s nach (`BADGE_INTERVAL`), weil die Auswahl unter dem Zeiger alle Einheiten
+  durchgeht. Headless passiert nichts. Der Zähler der Auswahl am Zeiger (`CursorCountLabel.OFFSET`) rückt unter das
+  Symbol (26, 24 statt 18, 14).
+- Prüfung: `tests/test_game_cursor.gd` (Bilder, Symbolwahl); Optik `tests/diag_cursor_look.gd -- <bild.png>`
+  (Bogen aller Bilder, läuft headless); in einer echten Partie `tests/diag_cursor_badge.gd` (Symbol über Baum,
+  Ausbildungslager, Baustelle, Haus, Gegner, Boden).
 
 ## 4. Einheiten & Steuerung
 
@@ -703,6 +774,13 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
   Reaktion, zählt nicht). **Friendly Fire** wie beim Katapult (seit 2026-12-12 halber Schaden, siehe „Eigenbeschuss halbiert“), nur die eigene Besatzung bleibt
   verschont. Golems nehmen vollen Schaden ohne Rückstoß und halten den Bolzen auf. Feindliche Gebäude
   nehmen 5 HP (bis 2026-12-12 der halbe Volltreffer wie beim Feuerkrieger; beim Anheben nicht mitgeändert). Der Bolzen hat eine leuchtende Spitze.
+- **Bäume** (Nutzervorgabe 2026-12-12, `FlakBolt._consider_tree`, `TreeManager.damage_tree`): Steht ein
+  Stamm bis 0,3 m neben der Bahn (Volltreffer; Streifen zählt bei Bäumen nicht), verliert der Baum eine
+  Wachstumsstufe. Holz gibt es dafür keines, das verlorene Holz ist weg; die übrigen Stufen lassen sich normal
+  fällen. Auf der letzten Stufe (1 Holz) und als Setzling wird der Baum ganz gefällt. Jeder getroffene Baum
+  zählt wie eine Einheit gegen die 6 Volltreffer, der Bolzen fliegt weiter. Getroffen wird vom Boden bis zur
+  Krone (Modellmaßstab × `FLAK_BOLT_TREE_HEIGHT_PER_SCALE`, mindestens das Brustband), ein brennender Baum
+  nicht. Bäume versperren die Schusslinie weiterhin nicht.
 - **Gleitflug** (Nutzervorgabe 2026-12-11 abends, `FlakBolt.glide_y`): Der Bolzen hält wie der Feuerball
   0,9 m über dem Boden. Er steigt über Hügel und sinkt in Senken, beides höchstens 1,5 m je Meter
   (`TerrainData.MAX_SLOPE`). Eine steilere Kante ist eine Wand und stoppt ihn. Vorher flog er auf der
@@ -761,13 +839,20 @@ vier wie die bisherige Schamanin.
     ihr Stamm heilt außerhalb des Kampfes 3 HP/s mehr (5 → 8; Golems und Fahrzeuge ausgenommen);
     feindliche Prediger brauchen an ihren Einheiten 1,5-mal so lang (Bekehrschutz).
 - **Wahl:** im Skirmish-Menü „Deine Schamanin“ und je KI neben dem Wesen eine Schamanin, jeweils auch
-  „Zufällig“. Zufall löst `Main._skirmish_shamans` auf: die KIs gemeinsam (verschiedene, solange welche
+  „Zufällig“. Zufall löst `Main._match_shamans` auf: die KIs gemeinsam (verschiedene, solange welche
   übrig sind, `ShamanKind.resolve_ids`), der Spieler für sich. Headless
   `-- shamans=werewolf,harpy,fox_mage,random` in Stammreihenfolge (der Spieler zuerst).
 - Die Partie-Konfiguration speichert die **Wahl** (`MatchConfig.shaman_choices`, Index = Stamm), der
   Stamm das **Ergebnis**.
-- **Alle anderen Modi** (Überleben, Startmission, Debugschlacht, Stresstest) und Spielstände von vor 10n
-  haben die **klassische Schamanin** ohne Boni (`ShamanKind.CLASSIC`).
+- **Immer eine der vier (Nutzervorgabe 2026-12-12):** Eine Schamanin ohne Typ gibt es nicht mehr. In jedem
+  Modus bekommt jeder Stamm, der eine Schamanin hat, eine der vier; was nicht festgelegt ist, wird gelost
+  (`Main._assign_shamans` vor dem Aufbau, `MatchConfig.has_shaman`). Das sind Skirmish, Startmission (blau und
+  rot), Debugschlacht, Stresstest und im Überleben der Spieler. Die Wellen im Überleben und das
+  Golem-Überleben haben keine Schamanin und behalten `ShamanKind.CLASSIC` (keine Gaben; sonst heilten etwa die
+  Wellen wie bei der Lamia). Spielstände von vor dem 2026-12-12 mit der klassischen Schamanin losen für jeden
+  Stamm mit Schamanin oder Kreis beim Laden eine der vier (`GameSnapshot._saved_tribe_has_shaman`,
+  `ShamanKind.draw`). `CLASSIC` bleibt intern der Wert „keine Schamanin“, ihr Sprite der Rückfall für fehlende
+  Bilder. Das Handbuch nennt keine Schamanin ohne Gaben mehr.
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner
@@ -1192,6 +1277,11 @@ vier wie die bisherige Schamanin.
   hohen Stufe.
 - Kosten: Die Suche bricht Zweige ab, die sich nicht begehbar einebnen lassen. Gemessen auf einer erzeugten Karte
   (3000 zufällige Plätze): im Mittel 20 µs (4 × 4) bzw. 54 µs (8 × 8), höchstens 1,2 ms.
+- **Hängende Braves vor der Tür (2026-12-12):** Ab `Unit.COMBAT_DIRECT_RANGE` (2,5 m) gehen Einheiten gerade
+  auf ihren Punkt zu (`Unit._approach`). Neben einer eingeebneten Tür ist die Nachbarzelle oft zu steil; Braves
+  auf dem Weg in eine Hütte blieben dort stehen (im Spielstand-Rundlauf als verlorener Hüttenauftrag sichtbar).
+  Ist der gerade Schritt blockiert, nimmt die Einheit jetzt den Pfad und folgt ihm bis zum Ende
+  (`_approach_detour`).
 - **Startgebäude (Nutzervorgabe 2026-12-12):** Alle Gebäude, die eine Karte beim Start fertig mitbringt
   (Reinkarnationsplatz, Hütte, Totem, die Hütten im Überleben, Startmission samt Wachtürmen), stehen auf
   ebenem Fundament mit erreichbarer Tür, als hätte ein Bautrupp sie gebaut: `BuildingManager.place_start`
@@ -1204,13 +1294,33 @@ vier wie die bisherige Schamanin.
 ### Totem (Vulkanwelt, Nutzervorgabe 2026-12-10)
 
 - Eigenes Gebäude `Totem` (`scenes/buildings/totem.tscn`, 3 × 3), nur auf der Karte Vulkanwelt: jeder Stamm hat von
-  Beginn an genau eines neben seiner Basis (`Balance.TOTEM_BASE_OFFSET`). Es steht nicht im Baumenü, niemand baut es.
+  Beginn an genau eines. Es steht nicht im Baumenü, niemand baut es. Bis 2026-12-11 stand es neben der Basis
+  (`TOTEM_BASE_OFFSET`, entfallen); Lage seit 2026-12-12 siehe unten.
 - **Unzerstörbar** wie der Reinkarnationsplatz: kein Angriffsziel (`is_attackable()` falsch), kein Schaden durch
   Einheiten, Zauber, Lava oder Geländeverformung (`SpellContext.check_terrain_integrity` überspringt es), kein Abriss
   (`TribeCommands.demolish_building`). Es geht nur mit seinem Stamm unter (`Tribe.eliminate`).
 - Gefolgsleute werden hineingeschickt wie in die Ritualkammer (Rechtsklick, sie stellen sich an, einer geht hinein)
-  und **verschwinden** nach `TOTEM_SACRIFICE_TIME` (2 s). Das Opfer kostet kein Mana; gezählt wird in
+  und **verschwinden** nach `TOTEM_SACRIFICE_TIME`. Das Opfer kostet kein Mana; gezählt wird in
   `Tribe.totem_sacrifices`. Nur eigene Braves.
+- **Nachtrag 2026-12-12 (Nutzervorgabe):**
+  - **Lage:** Das Totem rückt an die Mitte. Es steht auf der Linie von der Kartenmitte zur eigenen Basis,
+    sein Mittelpunkt `Balance.TOTEM_PLAIN_GAP` (4 m) außerhalb des Randes der Ascheebene
+    (`MapGenerator.volcano_totem_site` / `volcano_totem_cell`, gesetzt in `Main._setup_skirmish_base`). Die
+    Grundfläche liegt ganz außerhalb der Ebene, der Generator legt darunter eine ebene Fläche auf Ebenenhöhe
+    (`VOLC_TOTEM_PAD_R` = 6 Zellen). Die Ausbrüche der Mitte halten weiter `TOTEM_SAFE_RADIUS` (13 m) Abstand,
+    ihre Lavabomben (12–19 m um den Kegel) erreichen aber das Totem und die Wartenden: dort kann man Schaden
+    nehmen. Wer getroffen und umgeworfen wird, verlässt die Schlange und muss neu geschickt werden.
+  - **„Ausbildungszeit“ 3:50:** `TOTEM_SACRIFICE_TIME` = 230 s (vorher 2 s). So lange bleibt der Gefolgsmann im
+    Totem, dann ist er fort. Das Gebäudetempo der Schamanin verkürzt sie nicht (`Totem.work_speed` = 1).
+  - **Das Opfer zählt beim Eintritt:** `Totem._admit_front` zählt `Tribe.totem_sacrifices` hoch, sobald einer
+    hineingeht, nicht erst am Ende. Während er drin ist, stellen sich die nächsten an; weil 230 s < 240 s Ruhe,
+    hält eine Schlange die Welt ohne Lücke ruhig.
+  - **KI:** `TotemWorld._tick_ai_duty` schickt ab `TOTEM_AI_LEAD` Restzeit den nächsten Brave, sobald niemand
+    *wartet*; der eine im Totem zählt nicht mehr als „unterwegs“. So steht der Nachfolger bereit, wenn der
+    Vorgänger fertig ist.
+  - Anzeige: der Besatzungsreiter zeigt „Wartend“, „Opfer“ und „Im Totem noch m:ss“ (`Totem.sacrifice_time_left`).
+  - Prüfung: `tests/test_totem_world.gd` (`test_totem_stands_at_the_edge_of_the_middle`,
+    `test_a_line_at_the_totem_keeps_the_world_calm`, `test_ai_queues_behind_the_one_inside` u. a.).
 - Modell: prozedural (Pfahl aus drei Köpfen auf Steinsockel, Flügel und Kappe in Stammesfarbe, Hörner). Die Augen
   zeigen den Zustand: ruhig, Warnung in der letzten Minute, Zorn (`Totem.Mood`).
 
@@ -1542,7 +1652,9 @@ geglättet, je ein See auf den Diagonalen, ringsum Küste und Wasserfall. In der
 (Radius 0,10 · size ≈ 29 m, Höhe `VOLC_CENTER_HEIGHT`).
 Eigene Regeln (`TotemWorld`, Werte `Balance.TOTEM_*`):
 - **Je Stamm eine Uhr.** Sie startet mit `TOTEM_CALM_TIME` (240 s). Jedes Opfer im eigenen Totem stellt sie wieder auf
-  die volle Zeit; mehrere Opfer auf einmal bringen nicht mehr.
+  die volle Zeit; mehrere Opfer auf einmal bringen nicht mehr. Seit 2026-12-12 zählt das Opfer, sobald der
+  Gefolgsmann hineingeht; er bleibt dann 3:50 darin (§5 „Totem“). Das Totem steht seitdem 4 m außerhalb der
+  Ascheebene, auf der Linie zur Basis, in Reichweite der Lavabomben der Mitte.
 - **Läuft sie ab, beginnt die Unruhe:** nach `TOTEM_UNREST_FIRST_DELAY` (15 s) bricht der erste Vulkan aus, danach
   alle `TOTEM_UNREST_INTERVAL` (40 s) ein weiterer. Sie stehen auf einem Ring um die Siedlungsmitte (Mittel der
   Gebäude des Stammes ohne Totem, `TotemWorld.settlement_center`), der mit der Dauer der Unruhe schrumpft: von
@@ -1749,7 +1861,7 @@ Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor
   **und** KI), produziert nichts und zaubert nicht. Das ist **irreversibel**; der Stamm
   bleibt nur als Datenobjekt für Siegauswertung und Statistik erhalten.
 
-**Spielmodus „Überleben“ (2026-11-15):** Hauptmenü-Eintrag „Survivalszenarien“ → „Überleben (20 Wellen)“
+**Spielmodus „Überleben“ (2026-11-15):** Hauptmenü „Szenarios“ (seit 2026-12-12) → „Survivalszenarien“ → „Überleben (20 Wellen)“
 (`MatchConfig.survival()`, Direktstart `-- survival`) — Testgelände für Zauber und Golem auf der Standardinsel. Der Spieler
 hat eine kleine Basis auf der Kartenmitte (Reinkarnationsplatz, Schamanin, 3 voll bemannte
 Hütten, 12 Braves, **alle Zauber voll geladen — und mit jeder neuen Welle wieder**,

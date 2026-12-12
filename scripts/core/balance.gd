@@ -1616,6 +1616,16 @@ const FIRERAM_DEATH_BLAST_FRONT: float = 2.0
 const FIRERAM_DEATH_BLAST_BACK: float = 4.0
 const FIRERAM_DEATH_BLAST_HALF_WIDTH: float = 1.5
 
+# --- Fahrzeugszenarien (Nutzervorgabe 2026-12-12) ---
+## Je ein Szenario für Katapult, Feuerramme und Bolzenwerfer (MatchConfig.vehicle_battle):
+## eigene Armee aus Kriegern, Feuerkriegern und Predigern plus fünf voll mit Technikern
+## besetzte Fahrzeuge der gewählten Art gegen eine angreifende Armee aus demselben Mix.
+## Keine Basen, keine Schamaninnen; der Gegner marschiert nach VEHICLE_SCENARIO_ENEMY_DELAY los.
+const VEHICLE_SCENARIO_ARMY: int = 100
+const VEHICLE_SCENARIO_VEHICLES: int = 5
+const VEHICLE_SCENARIO_ENEMIES: int = 200
+const VEHICLE_SCENARIO_ENEMY_DELAY: float = 8.0
+
 # --- Bolzenwerfer (bis 2026-12-11 "Armbrust-Flak"; Testeinheit, Nutzervorgabe 2026-12-11) ---
 ## Schnellfeuer-Armbrust mit Besatzung. Zum Feuern wird sie abgestellt
 ## (FLAK_DEPLOY_TIME), zum Fahren wieder aufgenommen (FLAK_PACK_TIME); im Stand
@@ -1678,6 +1688,12 @@ const FLAK_BOLT_DAMAGE: int = 15
 ## beim Anheben des Volltreffers auf 15 nicht mitgenannt, bleibt also 5.
 const FLAK_BOLT_BUILDING_DAMAGE: int = 5
 const FLAK_BOLT_MAX_HITS: int = 6
+## Bäume (Nutzervorgabe 2026-12-12): ein Volltreffer (Stamm ≤ FLAK_BOLT_HIT_RADIUS
+## neben der Bahn) kostet den Baum eine Wachstumsstufe ohne Holz, auf der letzten
+## Stufe wird er gefällt; jeder getroffene Baum zählt gegen FLAK_BOLT_MAX_HITS.
+## Getroffen wird bis zur Baumkrone: Höhe = Modellmaßstab × diesem Wert (Tanne bei
+## TREE_FULL_SCALE 2,0 → 4,4 m), mindestens das Brustband der Einheiten.
+const FLAK_BOLT_TREE_HEIGHT_PER_SCALE: float = 2.2
 ## Volltreffer: Einheitenmitte höchstens so weit (flach) neben der Flugbahn —
 ## Schaden, Trefferreaktion, zählt gegen FLAK_BOLT_MAX_HITS.
 const FLAK_BOLT_HIT_RADIUS: float = 0.3
@@ -3177,8 +3193,11 @@ const GOLEM_SURVIVAL_SPREAD: int = 10
 const TOTEM_FOOTPRINT: Vector2i = Vector2i(3, 3)
 ## Nur fuer Anzeigen: das Totem nimmt keinen Schaden.
 const TOTEM_HP: int = 1000
-## Sekunden, die ein Gefolgsmann im Totem ist, bevor das Opfer zaehlt.
-const TOTEM_SACRIFICE_TIME: float = 2.0
+## "Ausbildungszeit" des Totems (Nutzervorgabe 2026-12-12: 3 min 50 s, vorher 2 s): so
+## lange bleibt ein Gefolgsmann im Totem, dann ist er fort. Das Opfer ZAEHLT schon, wenn
+## er hineingeht (Totem._admit_front); waehrenddessen stellen sich die naechsten an.
+## Laeuft nicht schneller mit dem Gebaeudetempo der Schamanin (Totem.work_speed).
+const TOTEM_SACRIFICE_TIME: float = 230.0
 ## Ruhe nach einem Opfer und zu Spielbeginn (s): "so etwa 4 min".
 const TOTEM_CALM_TIME: float = 240.0
 ## Ab dieser Restzeit warnt die Anzeige, und die Augen des Totems gluehen staerker.
@@ -3204,5 +3223,9 @@ const TOTEM_CENTER_SMOOTH_DELAY: float = 30.0
 const TOTEM_CENTER_SMOOTH_DURATION: float = 8.0
 ## Die KI schickt ihr Opfer, sobald die Restzeit hierunter faellt.
 const TOTEM_AI_LEAD: float = 60.0
-## Abstand des Totems vom Basisanker (Zellen) beim Spielstart.
-const TOTEM_BASE_OFFSET: Vector2i = Vector2i(8, -3)
+## Lage des Totems (Nutzervorgabe 2026-12-12, vorher neben der Basis): auf der Linie
+## von der Kartenmitte zur Basis, sein Mittelpunkt so viele Meter ausserhalb des Randes
+## der Ascheebene (MapGenerator.volcano_totem_site). Nicht in der Ebene, aber nah genug,
+## dass die Lavabomben der Ausbrueche in der Mitte (bis VolcanoZone.BOMB_FAR = 19 m um
+## den Kegel) die Wartenden treffen koennen.
+const TOTEM_PLAIN_GAP: float = 4.0

@@ -69,7 +69,6 @@ const FLAME_LIFT: float = 0.35
 const FLAME_QUADS: int = 7
 const FLAME_QUAD_MIN: float = 0.9
 const FLAME_QUAD_MAX: float = 1.7
-const FLAME_FRAME_TIME: float = 0.09
 ## Placeholder-model shrink factor (footprint 1.2 x 1.8 instead of the shared
 ## vehicle chassis 1.4 x 2.2).
 const MODEL_SCALE: float = 0.85
@@ -112,10 +111,6 @@ var _heading: Vector3 = Vector3(0, 0, 1)
 ## Flame billboard chain (in-game only, lazily built).
 var _flame_cone: MultiMeshInstance3D = null
 var _flame_mm: MultiMesh = null
-var _flame_mat: StandardMaterial3D = null
-var _flame_frames: Array[Texture2D] = []
-var _flame_frame: int = 0
-var _flame_frame_t: float = 0.0
 
 
 func _init() -> void:
@@ -798,8 +793,8 @@ func _create_model() -> void:
 ## Lazily built flame overlay: a chain of upright 2D fire billboards marching
 ## along the beam centreline (phase 10a — the old three emissive boxes read as
 ## a solid 3D wedge). One MultiMesh = one draw call, alpha-scissored so it stays
-## in the opaque pass, and it shares its frames with every other flame in the
-## game via StatusFxRenderer.flame_textures().
+## in the opaque pass, and it shares its material with every other flame in the
+## game via StatusFxRenderer.flame_material() (each quad its own flicker seed).
 func _show_flame_cone(show: bool) -> void:
 	if not is_inside_tree():
 		return
@@ -810,20 +805,16 @@ func _show_flame_cone(show: bool) -> void:
 		quad.size = Vector2(1.0, 1.0)
 		# Anchor at the bottom edge so the flame rises out of the ground.
 		quad.center_offset = Vector3(0.0, 0.5, 0.0)
-		_flame_mat = StandardMaterial3D.new()
-		_flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_flame_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		_flame_mat.billboard_keep_scale = true
-		_flame_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		_flame_mat.alpha_scissor_threshold = 0.5
-		_flame_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		_flame_frames = StatusFxRenderer.flame_textures()
-		_flame_mat.albedo_texture = _flame_frames[0]
-		quad.material = _flame_mat
+		quad.material = StatusFxRenderer.flame_material()
 		_flame_mm = MultiMesh.new()
 		_flame_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_flame_mm.use_custom_data = true
 		_flame_mm.mesh = quad
 		_flame_mm.instance_count = FLAME_QUADS
+		var seed: float = StatusFxRenderer.flame_seed(self)
+		for i in range(FLAME_QUADS):
+			_flame_mm.set_instance_custom_data(i,
+				Color(fposmod(seed + 0.29 * float(i), 1.0), 0, 0, 0))
 		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		mmi.name = "FlameCone"
 		mmi.multimesh = _flame_mm
@@ -846,12 +837,6 @@ func _tick_visual(delta: float) -> void:
 	if _flame_cone == null or not _flame_cone.visible or terrain_data == null:
 		return
 	var now_ms: int = Time.get_ticks_msec()
-	if _flame_frames.size() > 1:
-		_flame_frame_t += delta
-		if _flame_frame_t >= FLAME_FRAME_TIME:
-			_flame_frame_t = 0.0
-			_flame_frame = (_flame_frame + 1) % _flame_frames.size()
-			_flame_mat.albedo_texture = _flame_frames[_flame_frame]
 	var s: float = 0.85 + 0.3 * absf(sin(float(now_ms) * 0.02))
 	var fwd: Vector3 = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 	for i in range(FLAME_QUADS):

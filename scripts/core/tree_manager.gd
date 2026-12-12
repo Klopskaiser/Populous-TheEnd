@@ -972,6 +972,42 @@ func fell_tree(tree: TreeResource) -> int:
 	return wood
 
 
+## A flak bolt strikes the tree (user spec 2026-12-12): it drops one growth
+## stage WITHOUT yielding wood; on its last stage (1 wood, or a sapling) it is
+## felled and removed. Burning or already felled trees are ignored. Returns true
+## when the tree was hit (callers must re-validate their reference afterwards).
+func damage_tree(tree: TreeResource) -> bool:
+	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_burning():
+		return false
+	if is_inside_tree():
+		var audio: Node = get_node_or_null("/root/AudioManager")
+		if audio != null:
+			audio.play_sfx(&"wood_chop", tree.position, 250)
+	if tree.stage > 1:
+		tree.set_stage(tree.stage - 1)
+	else:
+		tree.felled_flag = true
+		_remove_tree(tree)
+	return true
+
+
+## Standing trees whose cell lies in the flat box around a->b grown by `margin`
+## (the flak bolt's line test, 2026-12-12). Cell-indexed: a short bolt step
+## touches only a handful of cells instead of whole position buckets.
+func trees_along(a: Vector3, b: Vector3, margin: float) -> Array[TreeResource]:
+	var out: Array[TreeResource] = []
+	var x0: int = int(floorf((minf(a.x, b.x) - margin) / TerrainData.CELL_SIZE))
+	var x1: int = int(floorf((maxf(a.x, b.x) + margin) / TerrainData.CELL_SIZE))
+	var z0: int = int(floorf((minf(a.z, b.z) - margin) / TerrainData.CELL_SIZE))
+	var z1: int = int(floorf((maxf(a.z, b.z) + margin) / TerrainData.CELL_SIZE))
+	for cz in range(z0, z1 + 1):
+		for cx in range(x0, x1 + 1):
+			var tree: TreeResource = _occupied.get(Vector2i(cx, cz), null)
+			if tree != null and is_instance_valid(tree) and not tree.felled_flag:
+				out.append(tree)
+	return out
+
+
 ## Deregisters a tree (registry, cell index) and frees the node. Used by
 ## harvesting, burning down and the tornado.
 func _remove_tree(tree: TreeResource) -> void:

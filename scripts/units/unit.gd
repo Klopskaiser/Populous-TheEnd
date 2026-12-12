@@ -79,6 +79,8 @@ const UNREACHABLE_CACHE_MAX: int = 32
 ## for this long. Together with the unreachable cache this caps the failing-A*
 ## rate of units trapped under a cliff (Ebene-Klippen lag, user bug report).
 const COMBAT_PATH_FAIL_COOLDOWN_MS: int = 800
+## _approach: closer than this to its point a unit that does not move is there.
+const DIRECT_STEP_DONE: float = 0.05
 ## Radius at which idle / attack-moving combatants notice an enemy BUILDING to
 ## assault (phase 7g). Larger than the melee aggro so buildings (stationary, big
 ## targets) are reliably picked up — but still LOWEST priority: an enemy unit in
@@ -765,6 +767,9 @@ var _convert_claim = null
 var _combat_goal: Vector3 = Vector3.INF
 ## No combat path planning before this tick (set after a failed A*).
 var _combat_path_fail_until_ms: int = 0
+## _approach: the straight line to the point was blocked, the unit walks its path
+## around (2026-12-12).
+var _approach_detour: bool = false
 ## Corpse decay: seconds since death; corpse_expired fires once at the end.
 var _corpse_timer: float = 0.0
 var _corpse_done: bool = false
@@ -4834,7 +4839,32 @@ func _approach(dest: Vector3, delta: float) -> bool:
 		if _advance_path(delta):
 			_clear_path()
 		return true
+	# Once the straight line was blocked, the path is followed to its end (the
+	# direct step would win again one cell further and undo it — a standstill).
+	if _approach_detour and _has_path() and _flat_dist(_combat_goal, dest) <= 1.0:
+		if _advance_path(delta):
+			_clear_path()
+			_approach_detour = false
+		return true
+	_approach_detour = false
+	var before: Vector3 = position
 	_step_toward(dest, delta)
+	if position != before or nav_grid == null or _flat_dist(position, dest) < DIRECT_STEP_DONE:
+		return true
+	# The straight line runs into an unwalkable cell (2026-12-12): beside a graded
+	# doorway the neighbour cell is often too steep, and braves walking to man a
+	# hut stood 2 m before its door for good. Walk the path around it instead.
+	_approach_detour = true
+	if not _has_path() or _flat_dist(_combat_goal, dest) > 1.0:
+		var now: int = UnitManager.game_ms
+		if now < _combat_path_fail_until_ms:
+			return false
+		_combat_goal = dest
+		if not _plan_path_to(dest):
+			_combat_path_fail_until_ms = now + COMBAT_PATH_FAIL_COOLDOWN_MS
+			return false
+	if _advance_path(delta):
+		_clear_path()
 	return true
 
 

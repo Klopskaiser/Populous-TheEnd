@@ -137,3 +137,23 @@ func test_shaman_comes_out_of_the_circle_at_the_start() -> void:
 		w.building_manager.tick(TICK)
 	check(_living_shamans(w) == 1, "and never a second one")
 	_free_world(w)
+
+
+## The stuck walkers of 2026-12-12: within 2.5 m units step straight at their
+## point, and beside a graded doorway that line often crosses a cell too steep to
+## enter. They stood there for good; now they walk the path around it.
+func test_short_approach_walks_around_a_blocked_cell() -> void:
+	var w: Dictionary = _make_world()
+	var nav: NavGrid = w.nav
+	nav.fill_solid_region(Rect2i(Vector2i(60, 61), Vector2i.ONE), true)
+	var brave: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, nav.cell_to_world(Vector2i(60, 62)))
+	var dest: Vector3 = nav.cell_to_world(Vector2i(60, 60))
+	check(brave.position.distance_to(dest) < Unit.COMBAT_DIRECT_RANGE,
+		"the point lies within the direct range")
+	for i in range(100):
+		brave._approach(dest, TICK)
+		UnitManager.game_ms += int(TICK * 1000.0)
+	var d: float = Vector2(brave.position.x - dest.x, brave.position.z - dest.z).length()
+	check(d < 0.3, "the brave got round the blocked cell (%.2f m left)" % d)
+	check(nav.is_cell_walkable(nav.world_to_cell(brave.position)), "and stands on walkable ground")
+	_free_world(w)

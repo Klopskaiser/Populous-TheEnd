@@ -2441,3 +2441,24 @@ func test_swarm_heads_for_a_crowd_and_stays_over_it() -> void:
 			panicked += 1
 	check(panicked >= 4, "and gets into it (%d of 8 panicked or stung)" % panicked)
 	_free_world(w)
+
+func test_swarm_flies_smoothly_without_hops() -> void:
+	# User report 2026-12-12: the swarm jumped in short hops. The flight turns at
+	# most TURN_RATE per second at constant speed, never snaps to a new course.
+	var w: Dictionary = _make_world()
+	var cloud: SwarmCloud = SwarmCloud.new()
+	cloud.setup(0, Vector3(40, 0, 30), w.unit_manager, w.td)
+	cloud.tick(TICK)
+	var prev: Vector3 = cloud._drift
+	var worst_turn: float = 0.0
+	var worst_speed: float = 0.0
+	for i in range(240):   # 8 s, several course changes
+		cloud.tick(TICK)
+		worst_turn = maxf(worst_turn, absf(prev.signed_angle_to(cloud._drift, Vector3.UP)))
+		worst_speed = maxf(worst_speed, absf(cloud._drift.length() - Balance.SWARM_SPEED))
+		prev = cloud._drift
+	check(worst_turn <= SwarmCloud.TURN_RATE * TICK + 0.0001,
+		"turns at most TURN_RATE per tick (worst %.3f rad)" % worst_turn)
+	check(worst_speed < 0.001, "keeps its speed while turning (off by %.4f)" % worst_speed)
+	cloud.free()
+	_free_world(w)

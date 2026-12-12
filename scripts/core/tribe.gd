@@ -121,8 +121,8 @@ var ritual_feeds_golems: bool = true
 ## Main in skirmish; empty for the player) — shown in the sidebar's tribe bars.
 var ai_personality_name: String = ""
 ## Which shaman this tribe has (ShamanKind id, phase 10n): chosen in the skirmish
-## menu and resolved by Main before the shaman appears; CLASSIC (no boons) in every
-## other mode and in save games from before 10n.
+## menu or drawn, resolved by Main before the shaman appears (every mode, user spec
+## 2026-12-12). CLASSIC (no boons) only for a tribe without a shaman.
 var shaman_kind: StringName = ShamanKind.CLASSIC
 ## Tribe this AI's attack waves and spell raids currently go for (-1: none / not an
 ## AI; 2026-12-05). Public so the OTHER AIs can avoid ganging up on one victim
@@ -316,7 +316,7 @@ func mana_rate() -> float:
 
 # --- Shaman boons (phase 10n) -----------------------------------------------------
 # Each rule is one query here, so the buildings and units ask once instead of
-# matching shaman kinds themselves. CLASSIC (every mode but skirmish) gets the
+# matching shaman kinds themselves. CLASSIC (a tribe without a shaman) gets the
 # plain values everywhere.
 
 ## Work speed of one building kind (asset_kind) for this tribe: 1.0 normally,

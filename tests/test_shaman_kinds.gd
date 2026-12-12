@@ -22,7 +22,46 @@ func test_ids_and_names() -> void:
 
 func test_a_tribe_starts_with_the_classic_shaman() -> void:
 	check(Tribe.new(0).shaman_kind == ShamanKind.CLASSIC,
-		"without a choice (every mode but skirmish) the shaman has no boons")
+		"a bare tribe has no shaman kind until Main draws one (CLASSIC = no shaman)")
+
+
+## User spec 2026-12-12: there is no plain shaman any more. Every tribe that has a
+## shaman in its mode gets one of the four; only tribes without one keep CLASSIC.
+func test_every_mode_gives_its_shamans_a_kind() -> void:
+	for config: MatchConfig in [MatchConfig.skirmish(3), MatchConfig.start_mission(),
+			MatchConfig.debug_battle(), MatchConfig.stress_test()]:
+		for id in range(4):
+			check(config.has_shaman(id), "mode %d: tribe %d has a shaman" % [config.mode, id])
+	for config: MatchConfig in [MatchConfig.survival(), MatchConfig.survival_endless(),
+			MatchConfig.survival_large()]:
+		check(config.has_shaman(0), "survival: the player has a shaman")
+		check(not config.has_shaman(1), "survival: the wave tribe has none (no lamia healing)")
+	check(not MatchConfig.survival_golems().has_shaman(0), "golem survival: nobody has a shaman")
+	check(MatchConfig.survival().shaman_choice(0) == ShamanKind.RANDOM,
+		"nothing chosen = random")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 3
+	var seen: Dictionary = {}
+	for i in range(40):
+		var kind: StringName = ShamanKind.draw(rng)
+		check(ShamanKind.is_selectable(kind), "draw gives one of the four (%s)" % kind)
+		seen[kind] = true
+	check(seen.size() == ShamanKind.SELECTABLE.size(), "and every one of them comes up")
+
+
+## A save from before 2026-12-12 may hold the plain shaman: a tribe with a shaman or
+## a circle in the save draws one of the four on loading, the others keep CLASSIC.
+func test_old_save_knows_which_tribes_have_a_shaman() -> void:
+	var data: Dictionary = {
+		"units": [{"scene": "res://scenes/units/shaman.tscn", "tribe": 0},
+			{"scene": "res://scenes/units/brave.tscn", "tribe": 1}],
+		"buildings": [{"scene": "res://scenes/buildings/reincarnation_site.tscn", "tribe": 2},
+			{"scene": "res://scenes/buildings/hut.tscn", "tribe": 3}],
+	}
+	check(GameSnapshot._saved_tribe_has_shaman(data, 0), "her unit counts")
+	check(not GameSnapshot._saved_tribe_has_shaman(data, 1), "a brave alone does not")
+	check(GameSnapshot._saved_tribe_has_shaman(data, 2), "a circle counts (she may be dead)")
+	check(not GameSnapshot._saved_tribe_has_shaman(data, 3), "a hut alone does not")
 
 
 func test_random_choices_resolve_to_different_shamans() -> void:
@@ -76,7 +115,8 @@ func test_the_tribe_snapshot_keeps_its_shaman() -> void:
 	d.erase("shaman_kind")
 	var old: Tribe = Tribe.new(1)
 	GameSnapshot._restore_tribe(old, d)
-	check(old.shaman_kind == ShamanKind.CLASSIC, "a save from before 10n loads the classic shaman")
+	check(old.shaman_kind == ShamanKind.CLASSIC,
+		"a save from before 10n reads CLASSIC (GameSnapshot.apply then draws one for her tribe)")
 
 
 func test_menu_entries_map_to_shamans() -> void:

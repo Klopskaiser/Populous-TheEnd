@@ -4,7 +4,7 @@ class_name MatchConfig extends RefCounted
 ## Main._ready(). Held in GameState.match_config; when absent (direct scene
 ## start, e.g. headless checks) Main falls back to the start mission.
 
-enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL }
+enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL, VEHICLE_BATTLE }
 
 const MIN_AI: int = 1
 const MAX_AI: int = 3
@@ -29,13 +29,20 @@ var map_id: String = MapGenerator.DEFAULT_MAP
 ## are random; Main resolves them (AIPersonality.resolve_ids).
 const PERSONALITY_RANDOM: StringName = &"random"
 var ai_personalities: Array[StringName] = []
-## SKIRMISH only (phase 10n, 2026-12-11): the shaman choice per TRIBE (index = tribe
-## id, 0 = the player) — a ShamanKind id or ShamanKind.RANDOM. Missing entries are
-## random; Main resolves them. The other modes ignore it (ShamanKind.CLASSIC).
+## The shaman choice per TRIBE (phase 10n, 2026-12-11; index = tribe id, 0 = the
+## player) — a ShamanKind id or ShamanKind.RANDOM. Only the skirmish menu fills it;
+## missing entries are random, in every mode (user spec 2026-12-12). Main resolves them.
 var shaman_choices: Array[StringName] = []
 ## Golem overdrive (optional, user spec 2026-12-10): taken from the options switch when the
 ## menu starts a match and saved with it, so a loaded match keeps its rules.
 var golem_overdrive: bool = false
+## VEHICLE_BATTLE only (user spec 2026-12-12): which vehicle the player's five
+## technician-crewed vehicles are — one of VEHICLE_KINDS.
+const VEHICLE_CATAPULT: StringName = &"catapult"
+const VEHICLE_FIRE_RAM: StringName = &"fire_ram"
+const VEHICLE_FLAK: StringName = &"flak"
+const VEHICLE_KINDS: Array[StringName] = [VEHICLE_CATAPULT, VEHICLE_FIRE_RAM, VEHICLE_FLAK]
+var vehicle_kind: StringName = VEHICLE_CATAPULT
 
 
 static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MAP,
@@ -62,6 +69,18 @@ func shaman_choice(tribe_id: int) -> StringName:
 	if tribe_id >= 0 and tribe_id < shaman_choices.size():
 		return shaman_choices[tribe_id]
 	return ShamanKind.RANDOM
+
+
+## Whether tribe `tribe_id` has a shaman in this mode (2026-12-12): in survival
+## only the player (tribe 0), and nobody in the golem survival or the vehicle
+## scenarios; everywhere else every tribe. Main draws a shaman kind exactly for
+## these tribes.
+func has_shaman(tribe_id: int) -> bool:
+	if mode == Mode.VEHICLE_BATTLE:
+		return false
+	if mode == Mode.SURVIVAL:
+		return tribe_id == 0 and variant != VARIANT_GOLEMS
+	return true
 
 
 static func start_mission() -> MatchConfig:
@@ -119,6 +138,28 @@ static func survival_golems() -> MatchConfig:
 	return config
 
 
+## Vehicle scenario (user spec 2026-12-12): the player's army of
+## Balance.VEHICLE_SCENARIO_ARMY fighters and Balance.VEHICLE_SCENARIO_VEHICLES
+## technician-crewed vehicles of one kind (VEHICLE_KINDS) against an attacking
+## army of Balance.VEHICLE_SCENARIO_ENEMIES. A sandbox like the debug battle: no
+## bases, no shamans, no win tracking. An unknown kind falls back to the catapult.
+static func vehicle_battle(p_kind: StringName) -> MatchConfig:
+	var config: MatchConfig = MatchConfig.new()
+	config.mode = Mode.VEHICLE_BATTLE
+	config.vehicle_kind = p_kind if p_kind in VEHICLE_KINDS else VEHICLE_CATAPULT
+	return config
+
+
+## German name of a vehicle kind (menu, mode label).
+static func vehicle_label(kind: StringName) -> String:
+	match kind:
+		VEHICLE_FIRE_RAM:
+			return "Feuerramme"
+		VEHICLE_FLAK:
+			return "Bolzenwerfer"
+	return "Katapult"
+
+
 ## Plain-data copy for the save game (GameSnapshot).
 func to_dict() -> Dictionary:
 	return {
@@ -173,6 +214,8 @@ func mode_label() -> String:
 			return "Debugschlacht"
 		Mode.STRESS_TEST:
 			return "Stresstest"
+		Mode.VEHICLE_BATTLE:
+			return "Fahrzeugszenario (%s)" % vehicle_label(vehicle_kind)
 	return "Partie"
 
 

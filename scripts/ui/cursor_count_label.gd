@@ -4,7 +4,8 @@ class_name CursorCountLabel extends Label
 ## selected units (hidden when nothing is selected). Polls the selection like
 ## the sidebar does — there is no selection-changed signal.
 
-const OFFSET: Vector2 = Vector2(18.0, 14.0)
+## Below the order badge of the bolt cursor (GameCursor, 2026-12-12; was 18, 14).
+const OFFSET: Vector2 = Vector2(26.0, 24.0)
 
 var _selection: SelectionManager = null
 

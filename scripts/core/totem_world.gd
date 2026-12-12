@@ -3,7 +3,8 @@ class_name TotemWorld extends Node
 ## The rules of the volcano world (map "Vulkanwelt", user spec 2026-12-10).
 ##
 ## EVERY TRIBE has a Totem and a clock of its own. A follower sent into the totem
-## is gone, and the world is calm for that tribe for Balance.TOTEM_CALM_TIME
+## is gone (after TOTEM_SACRIFICE_TIME inside; the sacrifice counts as he walks in,
+## 2026-12-12), and the world is calm for that tribe for Balance.TOTEM_CALM_TIME
 ## (4 min, also the time it gets at the start). When the clock runs out without a
 ## sacrifice the UNREST begins: volcanoes break out around the tribe's settlement,
 ## slowly (one every TOTEM_UNREST_INTERVAL), and each one nearer than the last. The
@@ -350,14 +351,15 @@ static func center_plan(td: TerrainData) -> Dictionary:
 ## An AI tribe keeps its totem quiet like a careful player: once the clock is down
 ## to TOTEM_AI_LEAD (or the unrest is on) and nobody is on the way, the brave
 ## nearest to the totem is sent in. No brave at hand, no sacrifice: then the
-## volcanoes come for the AI too.
+## volcanoes come for the AI too. The one INSIDE (3:50, 2026-12-12) does not count
+## as on the way: the next one queues behind him and walks in when he is done.
 func _tick_ai_duty(tribe: Tribe) -> void:
 	if not _counts(tribe) or tribe_commands == null:
 		return
 	if _calm_left[tribe.id] > Balance.TOTEM_AI_LEAD:
 		return
 	var totem: Totem = totem_of(tribe)
-	if totem == null or not totem.is_usable() or totem.queue_load() > 0:
+	if totem == null or not totem.is_usable() or not totem.incoming.is_empty():
 		return
 	var at: Vector3 = totem.center_world()
 	var best: Brave = null

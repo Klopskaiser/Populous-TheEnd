@@ -296,3 +296,9 @@ Werte, die es schon gibt, oder setzt neue Schalter. Die drei Wesen bleiben unter
 - Die KI baut und nutzt mit der Fuchsmagierin die Ritualkammer und setzt mit der Harpie
   sichtbar auf Werkstätten, Fahrzeuge und Techniker.
 - Ladecheck sauber, Testsuite grün, Spielstand-Rundlauf identisch, KI-Matrix in PROGRESS.md.
+
+## Nachtrag 2026-12-12: keine Schamanin ohne Typ
+
+Nutzervorgabe: Jede Schamanin ist eine der vier, ohne Festlegung zufällig, in allen Modi (`Main._assign_shamans`,
+`MatchConfig.has_shaman`). `ShamanKind.CLASSIC` heißt nur noch „keine Schamanin“ (Überleben-Wellen,
+Golem-Überleben); ihr Sprite bleibt der Rückfall. Details in `docs/game_spec.md` §7 „Schamaninnen“.

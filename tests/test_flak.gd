@@ -685,3 +685,66 @@ func test_friendly_projectile_damage_is_halved_and_rounded_up() -> void:
 	check(Unit.projectile_damage(5, true) == 3, "a graze on an own unit: 3 of 5")
 	check(Unit.projectile_damage(30, true) == 15, "the catapult shock on an own unit: 15 of 30")
 	check(Unit.projectile_damage(15, false) == 15, "an enemy takes the full hit")
+
+
+## A bolt along the cell centres z = 60.5 (trees stand on cell centres).
+func _tree_bolt(flak: CrossbowFlak) -> FlakBolt:
+	var bolt: FlakBolt = FlakBolt.new()
+	bolt.setup(flak, Vector3(41.0, 5.0 + FlakBolt.FLY_HEIGHT, 60.5),
+		Vector3(50.0, 5.0 + FlakBolt.FLY_HEIGHT, 60.5), Balance.FLAK_BOLT_RANGE)
+	return bolt
+
+
+## User spec 2026-12-12: a full hit costs a tree one growth stage (no wood);
+## on its last stage it is felled. Every struck tree counts as a hit, the bolt
+## flies on; a tree beside the line is spared.
+func test_bolt_cuts_trees_down_a_stage() -> void:
+	var w: Dictionary = _make_world()
+	var tm: TreeManager = w.tree_manager
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60.5)) as CrossbowFlak
+	var big: TreeResource = tm.spawn_tree(Vector2i(44, 60), 4)
+	var small: TreeResource = tm.spawn_tree(Vector2i(46, 60), 1)
+	var sapling: TreeResource = tm.spawn_tree(Vector2i(48, 60), 0)
+	var beside: TreeResource = tm.spawn_tree(Vector2i(50, 61), 4)
+	var behind: Unit = _tough(w, 1, Vector3(52.5, 0.0, 60.5))
+	var bolt: FlakBolt = _tree_bolt(flak)
+	_fly(bolt)
+	check(is_instance_valid(big) and big.stage == 3 and big.wood_yield() == 3,
+		"a big tree loses one stage (4 -> 3)")
+	check(not tm.has_tree_at(Vector2i(46, 60)), "a tree on its last stage is felled")
+	check(not tm.has_tree_at(Vector2i(48, 60)), "a sapling in the line is felled too")
+	check(is_instance_valid(beside) and beside.stage == 4, "a tree 1 m beside the line is spared")
+	check(bolt.hits == 4, "three trees and the unit behind count as hits (got %d)" % bolt.hits)
+	check(behind.health == 1000 - FlakBolt.DAMAGE, "the bolt flies on through the trees")
+	check(w.wood_pile_manager.total_wood() == 0, "a struck tree yields no wood (no pile)")
+	check(small == null or not is_instance_valid(small) or small.felled_flag,
+		"the felled tree is gone")
+	check(sapling == null or not is_instance_valid(sapling) or sapling.felled_flag,
+		"the felled sapling is gone")
+	bolt.free()
+	_free_world(w)
+
+
+## Trees and units share the six hits of a bolt, in flight order.
+func test_trees_count_toward_six_hits() -> void:
+	var w: Dictionary = _make_world()
+	var tm: TreeManager = w.tree_manager
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60.5)) as CrossbowFlak
+	var trees: Array[TreeResource] = []
+	for x in [43, 45, 47]:
+		trees.append(tm.spawn_tree(Vector2i(x, 60), 4))
+	var row: Array[Unit] = []
+	for x in [44.5, 46.5, 48.5, 49.5]:
+		row.append(_tough(w, 1, Vector3(x, 0.0, 60.5)))
+	var bolt: FlakBolt = _tree_bolt(flak)
+	_fly(bolt)
+	check(bolt.done and bolt.hits == FlakBolt.MAX_HITS, "the bolt stops after six hits")
+	for tree in trees:
+		check(tree.stage == 3, "every tree in front was struck once")
+	for i in range(3):
+		check(row[i].health == 1000 - FlakBolt.DAMAGE, "unit %d between the trees is hit" % i)
+	check(row[3].health == 1000, "the unit behind the sixth hit stays untouched")
+	bolt.free()
+	_free_world(w)

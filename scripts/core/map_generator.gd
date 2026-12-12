@@ -101,6 +101,7 @@ const VOLC_COAST_R_F: float = 0.43               # * size, coastline from the ma
 const VOLC_LAKE_D_F: float = 0.26                # * size, the four lakes on the diagonals
 const VOLC_LAKE_R_F: float = 0.055               # * size, lake radius (16)
 const VOLC_FLAT_R: float = 24.0                  # flattened build area around an anchor (cells)
+const VOLC_TOTEM_PAD_R: float = 6.0              # level pad under each totem at the plain's edge (cells)
 
 const PLATEAU_HEIGHT: float = 12.0             # above LAND (hard-edged)
 const PLATEAU_HALF: int = 16                    # half side of the flat top (cells)
@@ -527,6 +528,24 @@ static func volcano_center_radius(td: TerrainData) -> float:
 	return float(td.size) * VOLC_CENTER_R_F * TerrainData.CELL_SIZE
 
 
+## Where the totem of the tribe based at `anchor` stands (world x/z, its centre; user
+## spec 2026-12-12): on the line from the map's centre to the base,
+## Balance.TOTEM_PLAIN_GAP metres outside the ash plain. Close enough to the restless
+## middle that its lava bombs can hit whoever waits there, but not on the plain itself.
+static func volcano_totem_site(td: TerrainData, anchor: Vector2i) -> Vector2:
+	var c: Vector2 = volcano_center(td)
+	var a: Vector2 = (Vector2(anchor) + Vector2(0.5, 0.5)) * TerrainData.CELL_SIZE
+	var dir: Vector2 = (a - c).normalized() if a.distance_to(c) > 0.01 else Vector2.DOWN
+	return c + dir * (volcano_center_radius(td) + Balance.TOTEM_PLAIN_GAP)
+
+
+## The cell the totem's footprint starts at so that it stands on volcano_totem_site.
+static func volcano_totem_cell(td: TerrainData, anchor: Vector2i, footprint: Vector2i) -> Vector2i:
+	var site: Vector2 = volcano_totem_site(td, anchor) / TerrainData.CELL_SIZE
+	return Vector2i(int(round(site.x - float(footprint.x) * 0.5)),
+		int(round(site.y - float(footprint.y) * 0.5)))
+
+
 ## Vulkanwelt (2026-12-10, user spec "eine neue Welt, doppelt so gross"): one round
 ## continent in a blood-red sea. Gentle hills, a base for each player on the cross
 ## axes (flattened), a lake on each diagonal between them and, in the very middle, a
@@ -543,6 +562,11 @@ static func _gen_vulkanwelt(td: TerrainData, p_seed: int) -> void:
 	var center_r: float = float(s) * VOLC_CENTER_R_F
 	var coast_r: float = float(s) * VOLC_COAST_R_F
 	var lake_r: float = float(s) * VOLC_LAKE_R_F
+	# A level pad at the plain's height under each totem (2026-12-12): the totems
+	# stand just outside the plain, on its bank.
+	var pads: Array[Vector2] = []
+	for a in anchors:
+		pads.append(volcano_totem_site(td, a) / TerrainData.CELL_SIZE)
 	var lakes: Array[Vector2] = []
 	for a in [PI * 0.25, PI * 0.75, PI * 1.25, PI * 1.75]:
 		lakes.append(c + Vector2(cos(a), sin(a)) * float(s) * VOLC_LAKE_D_F)
@@ -562,6 +586,11 @@ static func _gen_vulkanwelt(td: TerrainData, p_seed: int) -> void:
 			if cd < center_r + 10.0:
 				land = lerpf(land, VOLC_CENTER_HEIGHT,
 					1.0 - smoothstep(center_r, center_r + 10.0, cd))
+			for pad in pads:
+				var pd: float = p.distance_to(pad)
+				if pd < VOLC_TOTEM_PAD_R + 6.0:
+					land = lerpf(land, VOLC_CENTER_HEIGHT,
+						1.0 - smoothstep(VOLC_TOTEM_PAD_R, VOLC_TOTEM_PAD_R + 6.0, pd))
 			# Lakes on the diagonals.
 			for lake in lakes:
 				var ld: float = p.distance_to(lake)
