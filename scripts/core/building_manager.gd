@@ -59,7 +59,7 @@ func tick(delta: float) -> void:
 ## Validation happens in TribeCommands — this only executes the placement.
 ## pre_built skips the flatten/wood phases (used for the start sites).
 func place(scene: PackedScene, tribe: Tribe, cell: Vector2i,
-		orientation: int = 0, pre_built: bool = false) -> Building:
+		orientation: int = 0, pre_built: bool = false, level_ground: bool = false) -> Building:
 	var building: Building = scene.instantiate() as Building
 	if building == null:
 		return null
@@ -84,6 +84,11 @@ func place(scene: PackedScene, tribe: Tribe, cell: Vector2i,
 		nav_grid.fill_solid_region(building.footprint_rect(), true)
 	building.rally_point = _default_rally_point(building)
 	if pre_built:
+		if level_ground:
+			# place_start: grade the plot and the way to the door first; the
+			# rally point follows the levelled ground.
+			building.level_foundation_now()
+			building.rally_point = _default_rally_point(building)
 		building.finish_construction()
 	else:
 		building.init_construction()
@@ -92,6 +97,15 @@ func place(scene: PackedScene, tribe: Tribe, cell: Vector2i,
 			if audio != null:
 				audio.play_sfx(&"build_place", building.position)
 	return building
+
+
+## A start building of a map (user spec 2026-12-12): finished at once, but on a
+## level foundation with a graded path from the door to open ground — the
+## ground a worker crew would have left. place(..., pre_built) alone keeps the
+## terrain as it is (save games restore the graded ground themselves).
+func place_start(scene: PackedScene, tribe: Tribe, cell: Vector2i,
+		orientation: int = 0) -> Building:
+	return place(scene, tribe, cell, orientation, true, true)
 
 
 func register(building: Building, tribe: Tribe) -> void:

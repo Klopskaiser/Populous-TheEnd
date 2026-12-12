@@ -395,16 +395,20 @@ func _place_site_near(tribe: Tribe, anchor: Vector2i) -> Building:
 	for radius in range(0, GameState.terrain_data.size / 2):
 		for cell in _ring_cells(anchor, radius):
 			if _tribe_commands.can_place_at(cell, fp):
-				return _building_manager.place(SITE_SCENE, tribe, cell, 0, true)
+				return _building_manager.place_start(SITE_SCENE, tribe, cell)
 	push_warning("No valid spot for a reincarnation site near %s found" % anchor)
 	return null
 
 
-## Spawns the tribe's shaman at the site's edge (fallback: walkable cell near
-## the anchor).
+## The tribe's shaman comes out of her reincarnation circle shortly after the
+## start (user spec 2026-12-12: levelling included, like every respawn); without
+## a circle she stands on a walkable cell near the anchor at once.
 func _spawn_shaman_near(tribe: Tribe, site: Building, anchor: Vector2i, nav: NavGrid) -> void:
 	var pos: Vector3
-	if site != null:
+	if site is ReincarnationSite:
+		(site as ReincarnationSite).summon_shaman()
+		return
+	elif site != null:
 		pos = site.edge_spawn_position()
 	else:
 		var cell: Vector2i = _find_walkable_near(anchor, nav, 0)
@@ -527,12 +531,12 @@ func _setup_skirmish_base(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 	_spawn_shaman_near(tribe, site, anchor, nav)
 	var hut_cell: Vector2i = _find_plot(anchor + Vector2i(-8, -3), Hut.FOOTPRINT, nav)
 	if hut_cell.x >= 0:
-		_building_manager.place(HUT_SCENE, tribe, hut_cell, 0, true)
+		_building_manager.place_start(HUT_SCENE, tribe, hut_cell)
 	# Volcano world (2026-12-10): every tribe starts with its totem.
 	if MapGenerator.has_totems(GameState.map_id):
 		var totem_cell: Vector2i = _find_plot(anchor + Balance.TOTEM_BASE_OFFSET, Totem.FOOTPRINT, nav)
 		if totem_cell.x >= 0:
-			_building_manager.place(TOTEM_SCENE, tribe, totem_cell, 0, true)
+			_building_manager.place_start(TOTEM_SCENE, tribe, totem_cell)
 		else:
 			push_warning("No plot for the totem of tribe %d" % tribe.id)
 	_spawn_braves_near(tribe.id, anchor + Vector2i(0, 6), START_BRAVES, nav)
@@ -804,6 +808,13 @@ func _chain_rally_points(tribe: Tribe) -> void:
 			_tribe_commands.set_rally_point(tribe, b, camp.center_world())
 	if tribe.shaman != null and is_instance_valid(tribe.shaman):
 		_tribe_commands.set_rally_point(tribe, camp, tribe.shaman.position)
+	else:
+		# At the start she is still on her way out of the circle (2026-12-12):
+		# her spot is the circle's edge, where she will appear.
+		for b in tribe.buildings:
+			if is_instance_valid(b) and b is ReincarnationSite:
+				_tribe_commands.set_rally_point(tribe, camp, b.edge_spawn_position())
+				break
 
 
 func _setup_chamber_red(red: Tribe, center: Vector2i, nav: NavGrid) -> void:
@@ -839,8 +850,8 @@ func _setup_chamber_red(red: Tribe, center: Vector2i, nav: NavGrid) -> void:
 		var cell: Vector2i = _find_plot(banchor + entry[0], Watchtower.FOOTPRINT, nav)
 		if cell.x < 0:
 			continue
-		var tower: Watchtower = _building_manager.place(
-			WATCHTOWER_SCENE, red, cell, 0, true) as Watchtower
+		var tower: Watchtower = _building_manager.place_start(
+			WATCHTOWER_SCENE, red, cell) as Watchtower
 		if tower == null:
 			continue
 		for crew_scene in entry[1]:
@@ -897,7 +908,7 @@ func _place_chamber_buildings(tribe: Tribe, plan: Array, nav: NavGrid) -> void:
 		probe.free()
 		var c: Vector2i = _find_plot(entry[1], fp, nav)
 		if c.x >= 0:
-			_building_manager.place(scene, tribe, c, 0, true)
+			_building_manager.place_start(scene, tribe, c)
 
 
 ## Spawns and INSTANTLY boards a full firewarrior/preacher crew onto a

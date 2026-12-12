@@ -14833,6 +14833,19 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
 - `test_handbook.gd` um Bilder und Schamaninnen ergänzt; `diag_handbook_look.gd` nimmt auch den Reiter
   Einheiten auf. Ladecheck sauber, Suite grün. Angesehen: Gebäude-, Einheiten- und Zauberreiter.
 
+## 2026-12-12: Kartenstart: Schamanin aus dem Kreis, ebene Startgebäude
+- Nutzervorgabe: die Schamanin soll zum Start wirklich aus dem Reinkarnationskreis erscheinen (mit Einebnen),
+  und alle Startgebäude einer Karte stehen auf ebenem Fundament mit erreichbarem Eingang.
+- `ReincarnationSite.summon_shaman(delay)` startet den normalen Respawn-Countdown mit
+  `Balance.SHAMAN_START_SPAWN_DELAY` = 2 s; `Main._spawn_shaman_near` ruft es, sobald es einen Kreis gibt.
+  `_chain_rally_points` nimmt den Kreisrand als Sammelpunkt, solange sie noch nicht da ist.
+- `BuildingManager.place_start` = `place(..., pre_built = true, level_ground = true)`: `Building.level_foundation_now`
+  nutzt die Baustellenplanung (`init_construction` mit `EntrancePath`) und ebnet jede Zelle in einem Schritt.
+  Alle Startplatzierungen in `main.gd` laufen darüber, der Spielstand bleibt bei `place(..., pre_built)`.
+- Prüfung: `tests/test_start_buildings.gd` (Hang, Rampe zur Tür, Schamanin nach 2 s), Suite 11388 grün,
+  Rundlauf IDENTISCH. `tests/diag_start_spawn.gd` im Spiel: Skirmish 8, Überleben 4, Startmission 25
+  Startgebäude eben mit Zugang an der Tür; je Kreis genau eine Schamanin nach 2 s.
+
 ## 2026-12-12: Fahrzeugstärke mit voller Technikerbesatzung (Balance-Labor)
 - Nutzerfrage: wie stark sind die Fahrzeuge, je 3 voll mit Technikern besetzt, gegen 100 Mann im KI-Mix
   40/30/30 (Krieger/Feuerkrieger/Prediger) ohne Fahrzeuge. Luftschiff auf Wunsch ausgelassen.
@@ -14847,3 +14860,15 @@ am Strand Sanddünen (nur optisch); Baumgröße gegen die Einheiten prüfen und 
   Nur 3 Katapulte: 8 Unentschieden, B nach 150 s auf 4,6 von 100, A verliert 4 von 18.
   Nur 3 Feuerrammen: 0:8 nach 15 s, 60 % des feindlichen HP-Pools ausgeteilt, ~5 Kills.
   Nur 3 Bolzenwerfer: 5:0:3, B auf 0,5, A verliert 4 von 12.
+- Eigenbeschuss gemessen (nach Magazin 20, 8 Wiederholungen): `Unit.damage_probe` (nur Labor) ordnet jeden
+  Treffer seiner Quelle zu, Brandschaden dem, der das Feuer gelegt hat. Je Gefecht, eigene Seite / Gegner:
+  Katapult in der Armee 5769 HP, 43,5 Tote / 49,1 Tote (A 3:3:2, 6,6 von 118 übrig, schlechter als ohne);
+  Feuerramme 5106 HP, 32 Tote / 67 Tote (8:0, 45,8 von 112 übrig); Bolzenwerfer 2908 HP, 24 Tote / 49,5 Tote
+  (6:0:2, 9,4 von 112). Fußtruppen allein zeigen keinen Eigenbeschuss. Allein (ohne eigene Armee) fast keiner.
+  Magazin 20 schwächt die Bolzenwerfer allein deutlich: 1:3:4, Gegner 41 von 100 übrig (mit 30: 5:0:3, 0,5).
+- Eigenbeschuss halbiert (Nutzervorgabe 2026-12-12, `FRIENDLY_PROJECTILE_DAMAGE_MULT` 0,5, `Unit.projectile_damage`;
+  Feuerramme ohne Flachschaden bei eigenen Leuten, Brand voll). Neu gemessen, 8 Wiederholungen, eigene Tote /
+  Gegner je Gefecht: Katapult 26,4 / 54,6 (vorher 43,5 / 49,1; 5:0:3, 13,5 übrig), Feuerramme 27,1 / 67,9
+  (vorher 32 / 67; 7:0:1, 54,4 übrig), Bolzenwerfer 11,8 / 39,9 (vorher 24 / 49,5; 6:1:1, 15,4 übrig).
+  Eichmaß diesmal 3:3:2, A 9,0 übrig: die Streuung zwischen Läufen ist groß, Werte nur grob vergleichen.
+  Suite 11365 grün.

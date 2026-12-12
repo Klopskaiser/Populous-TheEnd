@@ -1915,6 +1915,20 @@ func work_flatten(c: Vector2i, amount: float) -> bool:
 	return done
 
 
+## Grades the whole foundation at once, doorway and path to open ground
+## included (user spec 2026-12-12): the start buildings of a map stand level
+## with a reachable entrance, exactly as if their workers had built them. Called
+## by BuildingManager.place_start before finish_construction.
+func level_foundation_now() -> void:
+	init_construction()
+	for c: Vector2i in _flatten_remaining.keys():
+		work_flatten(c, LEVEL_NOW_STEP)
+	_flush_deformation()
+
+## Grading step for level_foundation_now: larger than any height difference.
+const LEVEL_NOW_STEP: float = 1000.0
+
+
 func _mark_dirty(c: Vector2i) -> void:
 	var r: Rect2i = Rect2i(c, Vector2i(1, 1))
 	_dirty = r if _dirty.size == Vector2i.ZERO else _dirty.merge(r)

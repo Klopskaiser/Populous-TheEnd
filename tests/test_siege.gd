@@ -1109,8 +1109,8 @@ func test_shockwave_damages_all_units() -> void:
 		shot.tick(TICK)
 	check(foe.health == foe.max_health - SiegeShot.SHOCK_DAMAGE,
 		"enemies in the 3-m radius take the shock damage (30)")
-	check(friend.health == friend.max_health - SiegeShot.SHOCK_DAMAGE,
-		"friendly fire: own units in the radius are hit too")
+	check(friend.health == friend.max_health - 15,
+		"friendly fire: own units in the radius take half the shock (15 of 30, 2026-12-12)")
 	check(far.health == far.max_health, "units outside the radius are untouched")
 	check(w.unit_manager.projectiles.size() == 1,
 		"a small lava puddle was spilled at the impact")

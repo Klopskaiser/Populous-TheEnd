@@ -241,6 +241,7 @@ func aggro_radius() -> float:
 # walk to the next tree was an attack-move, hits were answered, airships swatted and
 # chased) and he went back afterwards. A felling order is now a worker job like the
 # braves': he only fights again when the player or the AI gives him another order.
+# Standing idle he answers every hit he can (2026-12-12), vehicles included.
 
 func _engage_on_sight(delta: float) -> bool:
 	if is_harvesting():
@@ -252,6 +253,40 @@ func _maybe_retaliate(attacker) -> void:
 	if is_harvesting():
 		return
 	super._maybe_retaliate(attacker)
+	if state == State.IDLE:
+		_retaliate_against_vehicle(attacker)
+
+
+## Standing idle and hit by a vehicle (user spec 2026-12-12) — a catapult's stone, a shot from an
+## airship's deck — he fights back where he can, however far off it stands: a ground vehicle through
+## its crew (the engine itself is no target), an airship from his air strike on (can_strike_air).
+## Before that an airship is out of his reach and he stays where he is.
+func _retaliate_against_vehicle(attacker) -> void:
+	if attacker == null or not is_instance_valid(attacker) or attacker.tribe_id == tribe_id:
+		return
+	if is_sit_locked() or (attack_target != null and is_instance_valid(attack_target)):
+		return
+	var vehicle = null
+	if attacker is CrewedVehicle:
+		vehicle = attacker
+	elif attacker is Unit and attacker.is_crew_seated():
+		vehicle = attacker.siege_engine
+	if vehicle == null or not is_instance_valid(vehicle):
+		return
+	if vehicle is Airship:
+		order_attack_airship(vehicle)
+		return
+	var best: Unit = null
+	var best_d: float = INF
+	for c in vehicle.crew:
+		if not is_instance_valid(c) or c.state == State.DEAD or not c.is_targetable() or c.is_airborne():
+			continue
+		var d: float = _flat_dist(position, c.position)
+		if d < best_d:
+			best_d = d
+			best = c
+	if best != null:
+		_begin_attack(best)
 
 
 func _tick_air_strike(delta: float) -> void:

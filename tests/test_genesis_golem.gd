@@ -17,6 +17,9 @@ const DEMON_SCENE: PackedScene = preload("res://scenes/units/demon_golem.tscn")
 const GENESIS_SCENE: PackedScene = preload("res://scenes/units/genesis_golem.tscn")
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
+const FIREWARRIOR_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
+const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
+const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
 
 const TICK: float = 0.1
 
@@ -687,6 +690,73 @@ func test_attacked_while_felling_he_keeps_felling() -> void:
 	check(g.state == Unit.State.IDLE and g.is_harvesting(), "the setup: he stands felling")
 	g._maybe_retaliate(foe)
 	check(g.state != Unit.State.ATTACK and g.is_harvesting(), "a hit is not answered")
+	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-12: untaetig wehrt sie sich, wenn moeglich, auch gegen einen Gegner weit
+## ausserhalb ihrer (halben) Aggroreichweite.
+func test_a_hit_from_beyond_his_aggro_radius_is_answered() -> void:
+	var w: Dictionary = _make_world()
+	var g: GenesisGolem = _genesis(w, 0, Vector3(40.5, 5, 40.5))
+	var fw: Unit = w.um.spawn_unit(FIREWARRIOR_SCENE, 1, Vector3(50.5, 5, 40.5))
+	check(g.position.distance_to(fw.position) > 2.0 * g.aggro_radius(), "the shooter stands far out")
+	fw.order_attack(g)
+	var hp: int = g.health
+	for i in range(200):
+		_tick_world(w)
+		if g.health < hp:
+			break
+	check(g.health < hp, "the setup: he is hit")
+	check(g.state == Unit.State.ATTACK and g.attack_target == fw, "and turns on the shooter")
+	_free_world(w)
+
+
+## Spawns `scene` units of `tribe_id` beside `vehicle` and boards them (ticks until aboard).
+func _crew_up(w: Dictionary, vehicle, scene: PackedScene, tribe_id: int, count: int) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for i in range(count):
+		var u: Unit = w.um.spawn_unit(scene, tribe_id,
+			Vector3(vehicle.position.x - 1.0, 5.0, vehicle.position.z + float(i)))
+		u.order_crew(vehicle)
+		out.append(u)
+	for t in range(300):
+		var all_in: bool = true
+		for u in out:
+			all_in = all_in and u.siege_boarded
+		if all_in:
+			break
+		_tick_world(w)
+	return out
+
+
+## Nutzervorgabe 2026-12-12 (Anlass: er stand da und wurde von Katapulten weit ausserhalb seiner
+## Aggroreichweite beschossen): untaetig getroffen geht er auf die Besatzung des Katapults los.
+func test_idle_hit_by_a_catapult_he_goes_for_its_crew() -> void:
+	var w: Dictionary = _make_world()
+	var g: GenesisGolem = _genesis(w, 0, Vector3(40.5, 5, 40.5))
+	var engine: Unit = w.um.spawn_unit(SIEGE_SCENE, 1, Vector3(54.5, 5, 40.5))
+	var crew: Array[Unit] = _crew_up(w, engine, BRAVE_SCENE, 1, 2)
+	check(crew[0].siege_boarded and crew[1].siege_boarded, "the setup: a crewed catapult")
+	check(g.state == Unit.State.IDLE, "the setup: he stands idle")
+	g._maybe_retaliate(engine)
+	check(g.state == Unit.State.ATTACK and crew.has(g.attack_target), "he turns on the crew")
+	_free_world(w)
+
+
+## Ebenso gegen ein Luftschiff, von dessen Deck auf ihn geschossen wird — sobald er
+## Luftschiffe schlagen kann (Stufe 4); vorher bleibt er stehen.
+func test_idle_hit_from_an_airship_he_goes_for_it_once_he_can() -> void:
+	var w: Dictionary = _make_world()
+	var g: GenesisGolem = _genesis(w, 0, Vector3(40.5, 5, 40.5))
+	var ship: Airship = w.um.spawn_unit(AIRSHIP_SCENE, 1, Vector3(52.5, 5, 40.5)) as Airship
+	var fw: Unit = _crew_up(w, ship, FIREWARRIOR_SCENE, 1, 1)[0]
+	check(fw.siege_boarded and fw.rides_airborne(), "the setup: a firewarrior on deck")
+	g._maybe_retaliate(fw)
+	check(g.state == Unit.State.IDLE and g._ordered_ship == null, "too small: he cannot reach it")
+	_to_stage(g, Balance.GENESIS_GOLEM_GIANT_STAGE)
+	check(g.can_strike_air(), "the setup: stage %d strikes the air" % Balance.GENESIS_GOLEM_GIANT_STAGE)
+	g._maybe_retaliate(fw)
+	check(g._ordered_ship == ship, "now he goes for the airship")
 	_free_world(w)
 
 

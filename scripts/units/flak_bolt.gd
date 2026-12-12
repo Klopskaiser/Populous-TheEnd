@@ -272,16 +272,17 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 		if not is_instance_valid(u) or u.state == Unit.State.DEAD:
 			continue
 		_touched[u.get_instance_id()] = true
+		var own: bool = u.tribe_id == shooter_tribe   # friendly fire: half (2026-12-12)
 		if u is Golem:
-			u.take_damage(DAMAGE, _attacker())
+			u.take_damage(Unit.projectile_damage(DAMAGE, own), _attacker())
 			hits += 1
 			done = true   # a golem stops the bolt
 			_emit_hit(u.position)
 			return
 		if float(entry[2]) > HIT_RADIUS:
-			u.take_damage(GRAZE_DAMAGE, _attacker())
+			u.take_damage(Unit.projectile_damage(GRAZE_DAMAGE, own), _attacker())
 			continue
-		u.take_damage(DAMAGE, _attacker())
+		u.take_damage(Unit.projectile_damage(DAMAGE, own), _attacker())
 		hits += 1
 		if not sounded:
 			sounded = true

@@ -131,6 +131,16 @@ func _tick_active(delta: float) -> void:
 		unit_manager.spawn_unit(SHAMAN_SCENE, tribe_id, edge_spawn_position())
 
 
+## The shaman's arrival at match start (user spec 2026-12-12): she does not
+## stand there from frame one but comes out of the circle like after a death —
+## the respawn countdown is started with `delay` seconds, the ground is levelled
+## over its last REINCARNATION_LEVEL_DURATION seconds and she appears at the edge.
+func summon_shaman(delay: float = Balance.SHAMAN_START_SPAWN_DELAY) -> void:
+	respawn_pending = true
+	respawn_timer = maxf(delay, 0.0)
+	_level_started = false
+
+
 ## The harpy's gift (10n): from minute 3 on, HARPY_WOOD_AMOUNT wood every
 ## HARPY_WOOD_INTERVAL seconds as a ground pile at the circle, only while she
 ## lives — the time she is dead does not count towards the next drop.

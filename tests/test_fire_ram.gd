@@ -933,3 +933,21 @@ func test_ordered_building_is_not_dropped_for_units_in_range() -> void:
 	check(not switched, "the ram never swaps the ordered building for the warrior")
 	check(hut.destruction_stage() >= 1, "the ordered hut burns")
 	_free_world(w)
+
+
+## User spec 2026-12-12: an own unit in the jet takes no flat burst damage, only the burn.
+func test_own_units_take_no_flat_burst_damage_only_the_burn() -> void:
+	var w: Dictionary = _make_world()
+	var ram: FireRam = _armed_ram(w)   # heading +z, tribe 0
+	var p: Vector3 = ram.position
+	var foe: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, p + Vector3(-0.6, 0, 3.0))
+	var friend: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, p + Vector3(0.6, 0, 3.0))
+	var foe_full: int = foe.health
+	var friend_full: int = friend.health
+	ram._reload = 0.0
+	ram._burn_point(foe.position, TICK, false, 3.0)
+	ram._apply_flames()
+	check(foe.health == foe_full - Balance.FIRERAM_BURST_DAMAGE, "the enemy takes the flat 5")
+	check(friend.health == friend_full, "the own warrior takes no flat damage (%d)" % friend.health)
+	check(friend.is_burning(), "but he burns like before")
+	_free_world(w)

@@ -37,7 +37,9 @@ func test_golem_sizes_upkeep_and_decay() -> void:
 	check(units.contains("Bei 120 m zerfällt sie") and units.contains("478 Kills") and units.contains("119 m"),
 		"demon golem decays at 120 m")
 	check(units.contains("8 % des Mana-Einkommens") and units.contains("die Genesisgolemin 5 %"), "upkeep")
-	check(units.contains("15 % ihrer Körpergröße"), "straight-line step rule")
+	check(Balance.GOLEM_SIT_MIN_HEIGHT == Balance.GOLEM_WATER_WALK_HEIGHT
+		and Balance.GOLEM_FLATTEN_MIN_HEIGHT == Balance.GOLEM_WATER_WALK_HEIGHT,
+		"sitting, levelling and wading start at the same height (one sentence in the handbook)")
 	check(Handbook.demon_start_height() > Balance.DEMON_GOLEM_START_HEIGHT, "the demon is summoned above 2 m")
 	check(Handbook._spell_text(&"demon_golem").contains("120 m zerfällt"), "spell text names the decay")
 
@@ -80,3 +82,18 @@ func test_shamans_and_their_buildings() -> void:
 	check(Handbook.shaman_speed_note(&"hut") == "", "no note for the hut")
 	check(Handbook.buildings_page().contains("Mit der Fuchsmagierin doppelt so schnell (0,5 s)."),
 		"ritual chamber note on the page")
+
+
+## Nutzervorgabe 2026-12-12 (Handbuch entschlackt): „Gigantin“ und „gehärtet“ sind einmal in der
+## Einleitung erklärt; die drei Goleminnen nennen nur noch den Begriff.
+func test_giant_and_hardened_are_explained_once() -> void:
+	var intro: String = Handbook.golems_intro()
+	check(intro.contains("[b]Gigantin:[/b]") and intro.contains("[b]Gehärtet:[/b]"), "both explained in the intro")
+	check(intro.contains("Blitze treffen sie doppelt"), "lightning hits twice until hardened")
+	for text in [Handbook.golem_text(), Handbook.demon_golem_text(), Handbook.genesis_golem_text()]:
+		check(text.contains("[b]Gigantin[/b]"), "the golem text names the giant")
+		check(not text.contains("gerade Wege") and not text.contains("Gebäude nieder"), "without repeating it")
+	check(Handbook.golem_text().contains("[b]gehärtet[/b]") and Handbook.genesis_golem_text().contains("[b]gehärtet[/b]"),
+		"golem and genesis golem get hardened")
+	check(Handbook.demon_golem_text().contains("nie gehärtet"), "the demon never does")
+	check(not Handbook.units_page().contains("nicht zur Schamanin"), "no word about the shaman not being trained")
