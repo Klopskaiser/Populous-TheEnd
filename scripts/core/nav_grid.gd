@@ -52,6 +52,11 @@ var _hazard: PackedInt32Array = PackedInt32Array()
 ## it against the version they last checked their route at (Unit._advance_path)
 ## and only then look ahead for lava — no per-step cost while nothing changes.
 var hazard_version: int = 0
+## Swim grid (user spec 2026-12-12, the lamia swims): like the unit grid, but open
+## water is passable too — only cliffs, building footprints and the void stay
+## closed. Built on the first swimmer's request (most games have none) and from
+## then on kept in step by update_region, the single solidity writer.
+var _swim_astar: AStarGrid2D = null
 
 
 func _init(p_terrain: TerrainData) -> void:
@@ -342,6 +347,8 @@ func update_region(rect: Rect2i) -> void:
 				delta_cells.append(z * terrain.size + x)
 				delta_solids.append(1 if solid else 0)
 	_refresh_vehicle_region(r)
+	if _swim_astar != null:
+		_refresh_swim_region(r)
 	_islands_dirty = true
 	# Mirror the unit-grid change to the worker AFTER the local grid is updated,
 	# so the worker's clone converges to the same state (FIFO-ordered vs. later
@@ -360,6 +367,75 @@ func solid_snapshot() -> PackedByteArray:
 		for x in range(terrain.size):
 			snap[z * terrain.size + x] = 1 if _astar.is_point_solid(Vector2i(x, z)) else 0
 	return snap
+
+
+# --- Swimmers (the lamia, user spec 2026-12-12) -----------------------------------
+
+## A swimmer may enter the cell: walkable ground or open water, no footprint.
+func is_cell_swimmable(cell: Vector2i) -> bool:
+	_ensure_swim_grid()
+	return terrain.in_bounds(cell) and not _swim_astar.is_point_solid(cell)
+
+
+## find_path for swimmers: same contract, on the swim grid (water is passable).
+## Start and target snap to the nearest swimmable cell; there are no islands to a
+## swimmer, so only cliffs and buildings can make a target unreachable.
+func find_swim_path(from: Vector3, to: Vector3, allow_partial: bool = false) -> PackedVector3Array:
+	_ensure_swim_grid()
+	var result: PackedVector3Array = PackedVector3Array()
+	var from_cell: Vector2i = _nearest_swim_cell(world_to_cell(from))
+	var target_cell: Vector2i = world_to_cell(to)
+	var to_cell: Vector2i = _nearest_swim_cell(target_cell)
+	if from_cell.x < 0 or to_cell.x < 0:
+		return result
+	var id_path: Array[Vector2i] = _swim_astar.get_id_path(from_cell, to_cell, allow_partial)
+	if id_path.is_empty():
+		return result
+	for cell in id_path:
+		result.append(cell_to_world(cell))
+	if to_cell == target_cell and id_path[id_path.size() - 1] == to_cell:
+		result[result.size() - 1] = Vector3(to.x, terrain.get_height(to.x, to.z), to.z)
+	return result
+
+
+func _ensure_swim_grid() -> void:
+	if _swim_astar != null:
+		return
+	_swim_astar = AStarGrid2D.new()
+	_swim_astar.region = _astar.region
+	_swim_astar.cell_size = _astar.cell_size
+	_swim_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_swim_astar.update()
+	_refresh_swim_region(Rect2i(0, 0, terrain.size, terrain.size))
+
+
+func _refresh_swim_region(r: Rect2i) -> void:
+	for z in range(r.position.y, r.position.y + r.size.y):
+		for x in range(r.position.x, r.position.x + r.size.x):
+			var cell: Vector2i = Vector2i(x, z)
+			var solid: bool = _astar.is_point_solid(cell)
+			if solid and not (_building_cells.has(cell) and not _open_plot_cells.has(cell)):
+				solid = not terrain.is_swimmable_cell(cell)
+			_swim_astar.set_point_solid(cell, solid)
+
+
+func _nearest_swim_cell(cell: Vector2i) -> Vector2i:
+	cell = TerrainData.clamp_cell_into_disc(cell, terrain.size)
+	if not _swim_astar.is_point_solid(cell):
+		return cell
+	for radius in range(1, MAX_SNAP_RADIUS + 1):
+		var best: Vector2i = Vector2i(-1, -1)
+		var best_dist: float = INF
+		for candidate in _ring_cells(cell, radius):
+			if not terrain.in_bounds(candidate) or _swim_astar.is_point_solid(candidate):
+				continue
+			var d: float = Vector2(candidate - cell).length_squared()
+			if d < best_dist:
+				best_dist = d
+				best = candidate
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
 
 
 # --- Vehicle navigation (siege engine, phase 7f) ----------------------------------

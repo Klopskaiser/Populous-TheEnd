@@ -372,15 +372,26 @@ func order_move(units: Array[Unit], target: Vector3, queue_up: bool = false,
 	var alive: Array[Unit] = []
 	for unit in units:
 		if unit.state != Unit.State.DEAD and _unit_active(unit):
-			if land == Vector3.INF and not unit.flies and not _wades(unit):
+			if land == Vector3.INF and not unit.flies and not _wades(unit) \
+					and not unit.swims():
 				continue   # (golems from 30 m on walk into the water, 2026-11-18)
 			alive.append(unit)
 	if alive.is_empty():
 		return 0
+	# The swimming lamia (2026-12-12) goes to the clicked point itself, water or
+	# not — no formation slot, no shore snap.
+	var sent_swimmers: int = 0
+	for unit in alive.duplicate():
+		if unit.swims():
+			unit.order_move(target, queue_up, aggressive)
+			alive.erase(unit)
+			sent_swimmers += 1
+	if alive.is_empty():
+		return sent_swimmers
 	# Golems get slots of their own, spaced by their real body size (Bugfix
 	# 2026-11-16: the fixed pack offsets put two golems' goals inside each other,
 	# and they ran into each other's way). The rest marches in packs as before.
-	var sent: int = alive.size()
+	var sent: int = alive.size() + sent_swimmers
 	var golems: Array[Unit] = []
 	for unit in alive:
 		if unit is Golem:

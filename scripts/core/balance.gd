@@ -1481,12 +1481,30 @@ const WEREWOLF_REGEN: float = 3.0
 ## (die gewürfelte Dauer wird skaliert, nicht neu gewürfelt).
 const LAMIA_REGEN_BONUS: float = 3.0
 const LAMIA_CONVERT_TIME_MULT: float = 1.5
+## Lamia selbst schwimmt (Nutzervorgabe 2026-12-12): sie ertrinkt nicht, schwimmt an
+## der Wasseroberfläche und nimmt übers Wasser den geraden Weg. Im Wasser wird ihr
+## Bild um diesen Anteil ihrer Körpergröße tiefer gezeichnet (2 m x 0,25 = 0,5 m),
+## der Rest verschwindet unter der Wasserfläche (Unit.set_can_swim, _swim_drop).
+const LAMIA_SWIM_SINK_FRAC: float = 0.25
 ## Harpie: ab HARPY_WOOD_START Sekunden (Uhr des Reinkarnationsplatzes, also ab Partiebeginn)
 ## alle HARPY_WOOD_INTERVAL Sekunden HARPY_WOOD_AMOUNT Holz als Bodenstapel am
 ## Reinkarnationsplatz, nur solange sie lebt (die Zeit, in der sie tot ist, zählt nicht).
 const HARPY_WOOD_START: float = 180.0
 const HARPY_WOOD_INTERVAL: float = 30.0
 const HARPY_WOOD_AMOUNT: int = 2
+## Harpie selbst fliegt über Klippen (Nutzervorgabe 2026-12-12): kreuzt die gerade Linie
+## zum Ziel eine Klippe (aber kein Wasser, kein Gebäude, nicht den Rand der Scheibe) und
+## ist der Fußweg mindestens HARPY_FLIGHT_DETOUR-mal so lang oder fehlt, nimmt sie die
+## gerade Linie: sie läuft bis an die Klippe, fliegt nur über die Klippe (mit ihrem
+## Lauftempo entlang der Flugbahn) und läuft dahinter weiter. Die Flugbahn ist die obere
+## Hülle des Geländes (schräg die Klippe hinauf bzw. hinab), unterwegs bis zu
+## HARPY_FLIGHT_LIFT Meter darüber. Im Flug gilt sie als in der Luft (Unit.is_airborne):
+## Nahkampf erreicht sie nicht, Fernkampf und Zauber schon (Unit._plan_flight).
+const HARPY_FLIGHT_DETOUR: float = 1.5
+const HARPY_FLIGHT_LIFT: float = 0.6
+## Klippenstrecken auf der Flugroute, die weniger als so viele Meter Boden trennen, fliegt
+## die Harpie in einem Zug, statt dazwischen kurz zu landen (Nutzervorgabe 2026-12-12).
+const HARPY_FLIGHT_MERGE_GAP: float = 1.0
 ## Fuchsmagierin: Mana je Sekunde zusätzlich, solange sie lebt (brutto, zählt also auch
 ## für den Golem-Unterhalt), und kürzere Wiederbelebung. Ihr Tod bringt dem Töter keinen
 ## Bonus (Shaman._grant_kill_bonus, Tribe.shaman_kill_bonus_allowed).

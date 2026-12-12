@@ -15169,3 +15169,69 @@ abdecken (sie führen keinen UI-/Render-Code aus): `tests/benchmark_cursor_badge
 Geprüft: Ladecheck, Suite 11831 grün, `diag_burn_look` (Flammen und Symbole wie vorher). Nicht im laufenden
 Spiel gemessen (FPS-Anzeige im Stresstest steht aus). Größter verbleibender Posten der Darstellung ist der
 gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einheiten).
+
+## 2026-12-12: Harpie ohne Fallschaden, Lamia schwimmt
+
+- **Harpie:** `Unit.takes_fall_damage()` (Standard true), `Shaman` liefert false bei
+  `ShamanKind.HARPY`; `_land_from_throw` setzt den Fallschaden dann auf 0. Wurf, Purzeln und
+  Klippensturz laufen unverändert, nur die Landung schadet ihr nicht.
+- **Lamia:** `Unit._can_swim` (über `set_can_swim` aus `Shaman.apply_kind`). `drown()` schickt sie
+  stattdessen in `_start_swimming` (Schwung weg, Feuer aus, THROWN/ROLL → IDLE bzw. Stolper-Fortsetzung).
+  `_snap_to_ground` hebt sie über Wasser auf `SEA_LEVEL` und pflegt `_swim_drop` (0,5 m), das der
+  `UnitRenderer` vom Bild und vom Schatten abzieht; `_slope_ahead` rechnet über Wasser mit der
+  Oberfläche (kein Stolpern am Unterwasserhang). Wege: `_plan_swim_path` nimmt die gerade Linie,
+  wenn alle Zellen schwimmbar sind (Stichprobe alle 0,25 m), sonst `NavGrid.find_swim_path` auf
+  einem dritten AStarGrid2D (`_swim_astar`, lazy, von `update_region` nachgeführt; schwimmbar =
+  begehbar oder `TerrainData.is_swimmable_cell`: Wasser oder Uferzelle, die nicht mehr als
+  `MAX_SLOPE` über den Wasserspiegel reicht). Ohne PathWorker, keine Kernel-Holds
+  (`Shaman._has_pending_buff_work`), `_step_toward` lässt sie auf schwimmbare Zellen.
+  `TribeCommands.order_move` schickt sie zum Klickpunkt, auch auf offenes Wasser;
+  `GameSnapshot._restore_unit` setzt sie wieder auf die Oberfläche; `water_splash_active` gibt ihr
+  einen Ring.
+- Erste Fassung kannte nur Zellen mit Mittelhöhe unter dem Wasserspiegel als Wasser: an einer steilen
+  Küste (Stufe 5 m → 0,5 m) blieb dann jede Uferzelle zu. Die flache Uferzelle zählt seitdem mit.
+- Prüfung: `tests/test_shaman_movement.gd` (35 Checks: Fallschaden je Schamanin, Braves der Harpie
+  weiter mit Fallschaden, nur die Lamia schwimmt, Wurf ins Wasser, gerader Weg zur anderen Insel,
+  Klick aufs Wasser, Umweg um eine Klippe, Spielstand), Suite 12077/0. Standbilder
+  `tests/diag_lamia_swim_look.gd`. Im Spiel nicht angespielt.
+
+## 2026-12-12: Harpie fliegt über Klippen
+
+- Clip `fly` (`harpie_clips.c_fly`, 8 Bilder, 10 fps) nach Abnahme in `assets\units\shaman_harpy`;
+  `PlaceholderSprites._anims_for` nimmt `fly` für alle Schamaninnen ins Atlas (Varianten ohne
+  eigenes Sheet nehmen die Bilder der Grundart).
+- `Unit._can_fly` (über `set_can_fly` aus `Shaman.apply_kind`). `_start_path_to` und
+  `_plan_path_to` fragen zuerst `_plan_flight`: Gerade quert eine Klippe (`_flight_line` == 1,
+  -1 bei Wasser/Gebäude/kein Boden) und der Fußweg fehlt oder ist ≥ `HARPY_FLIGHT_DETOUR` × Gerade
+  (`_walk_is_fine`). Ist sie schon im Flug, reicht eine fliegbare Linie (forced). Der Flug ist ein
+  Ein-Wegpunkt-Pfad; `_snap_to_ground` hebt sie auf `_flight_height` (obere monotone Hülle über
+  Stichproben alle 0,5 m plus `HARPY_FLIGHT_LIFT`, an den Enden auslaufend). `_slope_ahead` und
+  `_avoid_hazard_ahead` ruhen im Flug.
+- Ende: am Ziel landet sie direkt; `_clear_path`, `set_path`, ein Zustand außer MOVE/ATTACK/CAST
+  setzen `_flight_drop`, und `Shaman._tick_state` lässt sie über `_drop_after_flight` als Wurf
+  fallen (kein Fallschaden). Tödlicher Treffer im Flug: Schrei, Wurf mit Tod bei der Landung.
+  `_tick_attack` gibt Nahkampfziele im Flug auf; `_tick_cast` wartet mit dem Zaubern, bis sie
+  gelandet ist. Spielstand: kein Flugzustand, `_restore_unit` setzt sie auf begehbaren Boden.
+- Keine Kernel-Holds im Flug (`_has_pending_buff_work`).
+- Erste Testfassung brach vor dem Absturz-Tick ab; Lebenstest nach Halt im Flug erlaubt 5 HP,
+  weil das Purzeln (`ROLL_DPS`) nach der Landung wie bei allen Schaden macht.
+- Prüfung: `tests/test_shaman_movement.gd` 65/0 (Plateau hinauf und hinunter, Flugzeit = Lauftempo,
+  nur die Harpie, auf ebenem Boden läuft sie, nicht über Wasser, Nahkampf erreicht sie nicht, Halt
+  im Flug, Tod im Flug, Spielstand im Flug), Suite 12111/0. Standbilder
+  `tests/diag_harpy_flight_look.gd`. Im Spiel nicht angespielt.
+- **Zweite Fassung (Nutzerrückmeldung 2026-12-12: „fliegt schon los, bevor sie die Klippe erreicht
+  hat“):** Die Route ist jetzt eine Folge gerader Abschnitte, `_path_fly` sagt je Wegpunkt, ob der
+  Abschnitt dorthin geflogen wird. `_flight_bands` liefert die Klippenstrecken der Geraden
+  (vom letzten begehbaren Stichpunkt davor bis zum ersten danach, Lücken unter
+  `HARPY_FLIGHT_MERGE_GAP` zusammengelegt); `_advance_path` landet am Ende eines Flugabschnitts
+  (Position genau auf den Wegpunkt, damit sie nicht 3 cm im Hang steht) und startet am Beginn des
+  nächsten (`_begin_flight_leg`). Gültig nur, solange `_path` noch `_fly_route` ist. Im Flug
+  zählt das Tempo entlang der Bahn (`_flight_pace`), sonst wäre die Wand in 0,3 s erklommen. Die
+  Schamanin verweigert den Kernel-Hold auf der ganzen Route, weil der Kernel die Abflugpunkte nicht
+  kennt. Gleiche Zielzelle beim Neuplanen (Angriff auf bewegtes Ziel) behält die Route, statt
+  jeden Tick einen A* für die Umwegprüfung zu rechnen.
+- Dabei gefunden: Ein Angriff auf einen Gegner auf dem Plateau startete gar keinen Flug, weil
+  `_melee_reachable` andere Inseln vorher als unerreichbar verwarf. Für die Harpie entscheidet
+  jetzt `_plan_flight`.
+- Prüfung: `test_shaman_movement.gd` 78/0 (zusätzlich: Abflug erst am Klippenfuß, Landung an der
+  Kante, Plateau mit zwei kurzen Flügen, Angriff aufs Plateau fliegt nur die Klippe).

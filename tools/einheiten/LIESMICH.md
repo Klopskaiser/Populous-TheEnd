@@ -564,6 +564,7 @@ Zelle, nur zum Ansehen) und `werkbank\harpie.blend`.
   | `roll` | 8, 8 | Kugel mit gefalteten Flügeln |
   | `drown` | 4, 6 | rudert mit den gebreiteten Flügeln abwechselnd vor und zurück, Kopf im Nacken |
   | `airborne` | 8, 8 | Bauchlage, Flügel flach und halb offen, Beine angewinkelt |
+  | `fly` | 8, 10 (Schleife) | **Abgenommen 2026-12-12, im Spiel** (`assets\units\shaman_harpy`, Flug über Klippen): Fliegen. Körper 26° nach vorn geneigt, Kopf schaut nach vorn, Beine halb nach hinten angezogen; ein Flügelschlag je Durchlauf (oben halb gefaltet und steil, Abschlag durch die volle Breite, unten vor dem Körper, gefaltet wieder hoch). Die Spitzen des offenen Flügels und die Krallen reichen in einigen Zellen bis an den Zellrand (`ANGESCHNITTEN`, um die Körperachse passen nur 0,65 m). Vorschau `bilder\vorschau\shaman_harpy_fly.gif` |
   | `dead_back`, `dead_front` | 1 | Bauchlage; der Flügel auf der Kameraseite gefaltet am Körper, der andere halb offen am Boden, die Knie seitlich angewinkelt |
 
 - **Flügel in der Zelle** (um die Körperachse passen 0,65 m, nach oben rund 1,98 m; ein offener

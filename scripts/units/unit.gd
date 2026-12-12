@@ -405,7 +405,7 @@ func ignores_unit_collision() -> bool:
 
 func _compute_soa_flags() -> int:
 	var f: int = 0
-	if flies:
+	if flies or _flight_len > 0.0:
 		f |= UnitManager.FLAG_FLIES
 	if push_immune:
 		f |= UnitManager.FLAG_PUSH_IMMUNE
@@ -417,7 +417,7 @@ func _compute_soa_flags() -> int:
 		f |= UnitManager.FLAG_TARGETABLE
 	if unit_kind() == &"preacher":
 		f |= UnitManager.FLAG_PREACHER
-	if rides_airborne():
+	if rides_airborne() or _flight_len > 0.0:
 		f |= UnitManager.FLAG_AIRBORNE
 	return f
 
@@ -778,6 +778,35 @@ var _corpse_done: bool = false
 ## than a State of its own — every "is this unit gone?" check in the codebase
 ## already tests State.DEAD, and drowning wants exactly those semantics.
 var _drowning: bool = false
+## Swims instead of drowning (the lamia, user spec 2026-12-12; set_can_swim): water
+## does not kill, she floats at the surface, plans on the swim grid and takes the
+## straight line across the water.
+var _can_swim: bool = false
+## How much lower the sprite is drawn while she swims (metres, 0 on land). Kept
+## by _snap_to_ground so the renderer reads one field instead of asking the terrain.
+var _swim_drop: float = 0.0
+## Flies over cliffs (the harpy, user spec 2026-12-12; set_can_fly): a route whose
+## straight line crosses a cliff is flown instead of walked (_plan_flight).
+var _can_fly: bool = false
+## The running flight: start point, unit direction and length of the straight line
+## (_flight_len > 0 = in flight) and its height profile — the upper hull of the
+## terrain along the line as (distance, height) points.
+var _flight_from: Vector3 = Vector3.ZERO
+var _flight_dir: Vector2 = Vector2.ZERO
+var _flight_len: float = 0.0
+var _flight_hull: PackedVector2Array = PackedVector2Array()
+## A flight that ended in mid-air (stop, panic, a re-plan that cannot be flown):
+## the next tick lets her fall from there (Shaman._tick_state).
+var _flight_drop: bool = false
+## Last "walk, not fly" verdict (goal cell, game ms): a chase re-plans every tick and
+## must not run the comparison A* each time.
+var _flight_no_cell: Vector2i = Vector2i(-1, -1)
+## A cliff route (user spec 2026-12-12, second pass): straight waypoints, and per
+## waypoint whether the leg ending there is flown (1) or walked (0). She walks to the
+## cliff, flies over it and walks on. Valid only while _path is still _fly_route.
+var _path_fly: PackedByteArray = PackedByteArray()
+var _fly_route: PackedVector3Array = PackedVector3Array()
+var _flight_no_ms: int = -100000
 ## Went over the world rim (phase 10j). Cut exactly like `_drowning`: a flag on
 ## DEAD rather than a State of its own, because every "is this unit gone?" check in
 ## the codebase already tests State.DEAD, and a body falling through space wants
@@ -1010,7 +1039,7 @@ func cast_locked() -> bool:
 ## deck. Melee can never engage such targets, preachers cannot convert them,
 ## and firewarrior fireballs deal double damage against them.
 func is_airborne() -> bool:
-	return state == State.THROWN or rides_airborne()
+	return state == State.THROWN or rides_airborne() or _flight_len > 0.0
 
 
 ## Scale of the selection ring (SelectionRingRenderer). The siege engine uses
@@ -1278,13 +1307,23 @@ func _advance_path(delta: float) -> bool:
 		# Harmless downhill stumble: orders survive (resumed after the tumble).
 		start_roll(Vector3(to_target.x, 0.0, to_target.y), MINI_ROLL_DURATION, 0.0, true)
 		return false
-	var next: Vector2 = flat_pos.move_toward(flat_target, _slope_speed(slope) * delta)
+	var step_speed: float = _slope_speed(slope)
+	if _flight_len > 0.0:
+		step_speed *= _flight_pace(flat_pos)   # her speed along the climb, not over the map
+	var next: Vector2 = flat_pos.move_toward(flat_target, step_speed * delta)
 	position = Vector3(next.x, position.y, next.y)   # one set (hot path)
 	_snap_to_ground()
 	if next.distance_to(flat_target) <= arrive_eps():
 		_path_index += 1
 		if _hazard_replan_wait > 0:
 			_hazard_replan_wait -= 1
+		if _flight_len > 0.0:
+			_end_flight()   # landed: past the cliff, or at the goal
+			position = Vector3(flat_target.x, position.y, flat_target.y)   # on walkable ground
+			_snap_to_ground()
+		if _path_index < _path.size() and _on_flight_route() \
+				and _path_fly[_path_index] == 1:
+			_begin_flight_leg()   # at the foot or the edge of a cliff: take off
 	return _path_index >= _path.size()
 
 
@@ -1299,7 +1338,7 @@ func _avoid_hazard_ahead() -> void:
 	if _hazard_replan_wait > 0:
 		return   # _hazard_seen stays stale: looked at again at a later waypoint
 	_hazard_seen = nav_grid.hazard_version
-	if flies or not _hazard_on_route_ahead(Balance.LAVA_AVOID_LOOKAHEAD):
+	if flies or _flight_len > 0.0 or not _hazard_on_route_ahead(Balance.LAVA_AVOID_LOOKAHEAD):
 		return
 	_hazard_replan_wait = Balance.LAVA_REPLAN_WAYPOINTS
 	_plan_path_to(_path[_path.size() - 1], move_aggressive)
@@ -1334,13 +1373,18 @@ func _hazard_on_route_ahead(max_dist: float) -> bool:
 ## Terrain slope (rise per metre) a short step ahead along move_dir; negative
 ## = downhill. 0 without terrain (tests) or when standing still.
 func _slope_ahead(move_dir: Vector2) -> float:
-	if terrain_data == null or move_dir.length_squared() < 0.000001:
+	if terrain_data == null or move_dir.length_squared() < 0.000001 or _flight_len > 0.0:
 		return 0.0
 	var d: Vector2 = move_dir.normalized()
 	var ahead: float = 0.6
 	var h0: float = terrain_data.get_height(position.x, position.z)
 	var h1: float = terrain_data.get_height(
 		position.x + d.x * ahead, position.z + d.y * ahead)
+	if _can_swim:
+		# A swimmer moves on the water surface, not on the sea bed: no stumble
+		# roll down the underwater slope, no climb out of it.
+		h0 = maxf(h0, TerrainData.SEA_LEVEL)
+		h1 = maxf(h1, TerrainData.SEA_LEVEL)
 	return (h1 - h0) / ahead
 
 
@@ -1359,12 +1403,18 @@ func _has_path() -> bool:
 func _clear_path() -> void:
 	_path = PackedVector3Array()
 	_path_index = 0
+	_path_fly = PackedByteArray()
+	if _flight_len > 0.0:
+		_end_flight()
+		_flight_drop = true
 
 
 ## Ground moved under the unit (TerrainMorph): it rests on the new height `h`.
 ## The sitting golem overrides this (it never sinks below its seat level).
 func settle_on_ground(h: float) -> void:
 	position.y = h
+	if _can_swim:
+		_snap_to_ground()
 
 
 func _snap_to_ground() -> void:
@@ -1390,6 +1440,10 @@ func _snap_to_ground() -> void:
 			fall_into_void()
 			return
 		p.y = terrain_data.get_height(p.x, p.z)
+		if _flight_len > 0.0:
+			p.y = maxf(p.y, _flight_height(p))
+		elif _can_swim:
+			p.y = _swim_surface(p)
 		position = p
 	# SoA double-write, inlined (hot path: every mover, every tick). Covers all
 	# movement writers that end here (_advance_path, _step_toward, knockback,
@@ -1551,8 +1605,17 @@ func _start_path_to(target: Vector3) -> void:
 	# MOVE -> new MOVE: _set_state's clear does not fire) — without this the
 	# kernel would keep walking the OLD waypoint until its next drop.
 	_clear_soa_hold()
-	if path_service != null:
-		# Defer to the manager's path queue (spread over frames).
+	if _can_fly and nav_grid != null:
+		if _plan_flight(target, _flight_len > 0.0 or _flight_drop):
+			_pending_target = Vector3.INF
+			_set_state(State.MOVE)
+			return
+		if _flight_len > 0.0:
+			_end_flight()
+			_flight_drop = true
+	if path_service != null and not _can_swim:
+		# Defer to the manager's path queue (spread over frames). Swimmers plan
+		# right here: the worker only knows the walking grid.
 		_pending_target = target
 		_clear_path()
 		if not _path_queued:
@@ -1651,6 +1714,14 @@ static var dbg_island_skips: int = 0
 ## (attack-move routes) accepts a path to the closest REACHABLE point toward
 ## an unreachable target instead of failing (phase 8.2).
 func _plan_path_to(target: Vector3, allow_partial: bool = false) -> bool:
+	if _can_fly and nav_grid != null:
+		if _plan_flight(target, _flight_len > 0.0 or _flight_drop):
+			return true
+		if _flight_len > 0.0:
+			_end_flight()
+			_flight_drop = true
+	if _can_swim and nav_grid != null:
+		return _plan_swim_path(target, allow_partial)
 	var path: PackedVector3Array
 	var t0: int = Time.get_ticks_usec()
 	if nav_grid != null and not allow_partial and not nav_grid.same_island(position, target):
@@ -1693,6 +1764,10 @@ func _trim_own_cell_waypoint(path: PackedVector3Array) -> PackedVector3Array:
 func set_path(path: PackedVector3Array) -> void:
 	_clear_soa_hold()   # a replaced path invalidates a running walk hold
 	_pending_target = Vector3.INF  # cancel any queued request
+	if _flight_len > 0.0:
+		_end_flight()
+		_flight_drop = true
+	_path_fly = PackedByteArray()
 	_path = path
 	_path_index = 0
 	if _path.is_empty():
@@ -1754,6 +1829,14 @@ func take_damage(amount: int, attacker = null) -> void:
 		# roll scales with the drop like a cliff fall (min ~1 s): with the ship
 		# hovering low the plain mini roll read as "spawns dead on the ground"
 		# instead of a visible crash-tumble (user report).
+		if _flight_len > 0.0:
+			# Struck dead in flight (the harpy): she falls from where she is and
+			# dies where she lands, like a body whirled through the air.
+			_cry_air_death()
+			_end_flight()
+			throw_airborne(Vector3(_flight_dir.x, 0.0, _flight_dir.y) * speed * 0.5
+				+ Vector3.UP * 1.0, 0, true)
+			return
 		if rides_airborne():
 			# Same cry as a thrown body: he is hit at deck altitude and falls
 			# from there (user decision), so it plays before he leaves the crew.
@@ -2508,7 +2591,9 @@ func fling_from_carry(velocity: Vector3) -> void:
 ## (which sink via corpse_sink_depth) and burnt-out vehicle wrecks (which push
 ## their own Y down). Presentation only — headless-safe, no renderer needed.
 func water_splash_active() -> bool:
-	if state != State.DEAD or _corpse_done or terrain_data == null:
+	if state != State.DEAD:
+		return _swim_drop > 0.0   # a swimmer rings the water around her
+	if _corpse_done or terrain_data == null:
 		return false
 	# Cheap float gate first: only a body at or below the waterline (and not yet
 	# deep) can splash. A battlefield full of land corpses never reaches the
@@ -2554,6 +2639,9 @@ func is_flooded_on(td: TerrainData) -> bool:
 func drown() -> void:
 	if state == State.DEAD:
 		return
+	if _can_swim and health > 0:
+		_start_swimming()
+		return
 	# Water kills all momentum: no knockback play-out, no throw arc, no rolling
 	# slide. Whatever carried the unit in ends the moment it touches the sea.
 	_knockback_remaining = Vector3.ZERO
@@ -2576,6 +2664,337 @@ func drown() -> void:
 	health = 0
 	# The splash itself rides on death_sfx_key() (one death sound, not two).
 	_die()
+
+
+## Does a hard landing hurt? The harpy shaman takes no fall damage (user spec
+## 2026-12-12, Shaman override); the fall itself, the tumble and the roll stay.
+func takes_fall_damage() -> bool:
+	return true
+
+
+## True for a unit that swims instead of drowning (the lamia).
+func swims() -> bool:
+	return _can_swim
+
+
+## Turns swimming on or off (Shaman.apply_kind) and puts the unit back on the
+## right height at once — on the water surface when she stands in the sea.
+func set_can_swim(on: bool) -> void:
+	_can_swim = on
+	if not on:
+		_swim_drop = 0.0
+	if terrain_data != null and state != State.DEAD:
+		_snap_to_ground()
+
+
+## Height a swimmer stands at over `p`: the ground on land, the water surface over
+## the sea (and then her sprite is drawn lower, _swim_drop). Only swimmers call it.
+func _swim_surface(p: Vector3) -> float:
+	if p.y < TerrainData.SEA_LEVEL:
+		_swim_drop = figure_height() * Balance.LAMIA_SWIM_SINK_FRAC
+		return TerrainData.SEA_LEVEL
+	_swim_drop = 0.0
+	return p.y
+
+
+## What drown() does to a swimmer: the water ends the shove, the throw or the roll
+## like for anyone else, but she comes up and swims. Fire goes out.
+func _start_swimming() -> void:
+	_knockback_remaining = Vector3.ZERO
+	_throw_velocity = Vector3.ZERO
+	_roll_init_speed = 0.0
+	throw_carrier = null
+	_burn_time = 0.0
+	_snap_to_ground()
+	if state == State.THROWN or state == State.ROLL:
+		if _stumble_resume >= 0:
+			var resume: int = _stumble_resume
+			_stumble_resume = -1
+			_resume_after_stumble(resume)
+		else:
+			_set_state(State.IDLE)
+
+
+## Route for a swimmer: the straight line when nothing but walkable ground and
+## water lies on it (the direct way across a lake), else A* on the swim grid.
+func _plan_swim_path(target: Vector3, allow_partial: bool = false) -> bool:
+	dbg_plan_calls += 1
+	if _swim_line_clear(position, target):
+		_path = PackedVector3Array([target])
+		_path_index = 0
+		return true
+	var path: PackedVector3Array = nav_grid.find_swim_path(position, target, allow_partial)
+	if path.is_empty():
+		dbg_plan_fails += 1
+		return false
+	_path = _trim_own_cell_waypoint(path)
+	_path_index = 0
+	return true
+
+
+## Every cell on the straight line from `a` to `b` is swimmable (sampled every
+## quarter metre, so a footprint corner cannot be cut).
+func _swim_line_clear(a: Vector3, b: Vector3) -> bool:
+	const STEP: float = 0.25
+	var from: Vector2 = Vector2(a.x, a.z)
+	var to: Vector2 = Vector2(b.x, b.z)
+	var n: int = maxi(1, ceili(from.distance_to(to) / STEP))
+	for k in range(n + 1):
+		var p: Vector2 = from.lerp(to, float(k) / float(n))
+		if not nav_grid.is_cell_swimmable(nav_grid.world_to_cell(Vector3(p.x, 0.0, p.y))):
+			return false
+	return true
+
+
+## True for a unit that flies over cliffs (the harpy).
+func flies_over_cliffs() -> bool:
+	return _can_fly
+
+
+## True while she is in the air on a cliff flight.
+func in_flight() -> bool:
+	return _flight_len > 0.0
+
+
+## Turns cliff flight on or off (Shaman.apply_kind).
+func set_can_fly(on: bool) -> void:
+	_can_fly = on
+	if not on and _flight_len > 0.0:
+		_end_flight()
+
+
+## Routes to `target` over the cliffs if that is the better way (user spec 2026-12-12):
+## the straight line crosses a cliff, but no water, building or rim, and the walk is at
+## least HARPY_FLIGHT_DETOUR times as long or impossible. She walks the line up to each
+## cliff and flies only over it (_flight_bands). `forced` (a re-plan in mid-air) only
+## asks whether the line can be flown at all. A goal on unwalkable ground moves to the
+## nearest walkable cell, so she never lands on a cliff face.
+func _plan_flight(target: Vector3, forced: bool) -> bool:
+	if terrain_data == null:
+		return false
+	var goal: Vector3 = target
+	var gcell: Vector2i = nav_grid.world_to_cell(goal)
+	if not nav_grid.is_cell_walkable(gcell):
+		var near: Vector2i = nav_grid.nearest_walkable_cell(gcell)
+		if near.x < 0:
+			return false
+		goal = nav_grid.cell_to_world(near)
+		gcell = near
+	if _on_flight_route() and _path_index < _path.size() \
+			and nav_grid.world_to_cell(_fly_route[_fly_route.size() - 1]) == gcell:
+		return true   # same goal cell (an attack re-plans every tick): keep the route
+	var straight: float = Vector2(goal.x - position.x, goal.z - position.z).length()
+	if straight < 0.5:
+		return false
+	var bands: PackedVector2Array
+	if not forced:
+		var now: int = UnitManager.game_ms
+		if gcell == _flight_no_cell and now - _flight_no_ms < 1000:
+			return false
+		bands = _flight_bands(position, goal, false)
+		if bands.is_empty() or bands[0].x < 0.0 or (nav_grid.same_island(position, goal)
+				and _walk_is_fine(goal, straight)):
+			_flight_no_cell = gcell
+			_flight_no_ms = now
+			return false
+	else:
+		bands = _flight_bands(position, goal, true)
+		if bands[0].x < 0.0:
+			return false
+	_start_flight_route(goal, bands)
+	return true
+
+
+## The stretches of the line a→b she has to fly, as (take-off, landing) distances
+## along it: from the last walkable sample before a run of cliff cells to the first
+## walkable one after it. Runs less than HARPY_FLIGHT_MERGE_GAP apart become one
+## flight. Empty: nothing to fly over. [(-1, -1)]: the line cannot be flown (water, a
+## building, off the disc). `from_air` (she is still up) always starts with a flown
+## stretch, at least the first metre, so she comes down.
+func _flight_bands(a: Vector3, b: Vector3, from_air: bool) -> PackedVector2Array:
+	const STEP: float = 0.25
+	var from: Vector2 = Vector2(a.x, a.z)
+	var to: Vector2 = Vector2(b.x, b.z)
+	var length: float = from.distance_to(to)
+	var n: int = maxi(1, ceili(length / STEP))
+	var raw: PackedVector2Array = PackedVector2Array()
+	var in_cliff: bool = false
+	var band_start: float = 0.0
+	var prev_d: float = 0.0
+	for k in range(n + 1):
+		var d: float = length * float(k) / float(n)
+		var p: Vector2 = from.lerp(to, float(k) / float(n))
+		if not terrain_data.has_ground(p.x, p.y) \
+				or terrain_data.get_height(p.x, p.y) <= TerrainData.SEA_LEVEL + WATER_EPS:
+			return PackedVector2Array([Vector2(-1.0, -1.0)])
+		var cell: Vector2i = nav_grid.world_to_cell(Vector3(p.x, 0.0, p.y))
+		if not nav_grid.is_cell_walkable(cell):
+			if nav_grid.is_cell_blocked_by_building(cell):
+				return PackedVector2Array([Vector2(-1.0, -1.0)])
+			if not in_cliff:
+				in_cliff = true
+				band_start = prev_d
+		elif in_cliff:
+			in_cliff = false
+			raw.append(Vector2(band_start, d))
+		prev_d = d
+	if in_cliff:
+		raw.append(Vector2(band_start, length))
+	if from_air and (raw.is_empty() or raw[0].x > 0.0):
+		raw.insert(0, Vector2(0.0, minf(1.0, length)))
+	var bands: PackedVector2Array = PackedVector2Array()
+	for band in raw:
+		if not bands.is_empty() and band.x - bands[bands.size() - 1].y \
+				< Balance.HARPY_FLIGHT_MERGE_GAP:
+			bands[bands.size() - 1] = Vector2(bands[bands.size() - 1].x, maxf(band.y,
+				bands[bands.size() - 1].y))
+		else:
+			bands.append(band)
+	return bands
+
+
+## Is there a walking path to `goal` shorter than HARPY_FLIGHT_DETOUR times the line?
+func _walk_is_fine(goal: Vector3, straight: float) -> bool:
+	var walk: PackedVector3Array = nav_grid.find_path(position, goal)
+	if walk.is_empty():
+		return false
+	var length: float = 0.0
+	var prev: Vector2 = Vector2(position.x, position.z)
+	for w in walk:
+		var c: Vector2 = Vector2(w.x, w.z)
+		length += prev.distance_to(c)
+		prev = c
+	return length < straight * Balance.HARPY_FLIGHT_DETOUR
+
+
+## Lays the route along the straight line: a walked leg to each take-off point, a
+## flown leg to its landing point, a walked leg to the goal. Takes off at once if the
+## first stretch starts where she stands.
+func _start_flight_route(goal: Vector3, bands: PackedVector2Array) -> void:
+	var from: Vector2 = Vector2(position.x, position.z)
+	var length: float = from.distance_to(Vector2(goal.x, goal.z))
+	var dir: Vector2 = (Vector2(goal.x, goal.z) - from) / length
+	var path: PackedVector3Array = PackedVector3Array()
+	var fly: PackedByteArray = PackedByteArray()
+	for band in bands:
+		if band.x > 0.01:
+			path.append(_route_point(from + dir * band.x))
+			fly.append(0)
+		path.append(_route_point(from + dir * band.y))
+		fly.append(1)
+	if bands[bands.size() - 1].y < length - 0.01:
+		path.append(goal)
+		fly.append(0)
+	else:
+		path[path.size() - 1] = goal
+	if _flight_len > 0.0:
+		_end_flight()
+	_flight_drop = false
+	_path = path
+	_path_index = 0
+	_path_fly = fly
+	_fly_route = path
+	if fly[0] == 1:
+		_begin_flight_leg()
+
+
+func _route_point(p: Vector2) -> Vector3:
+	return Vector3(p.x, terrain_data.get_height(p.x, p.y), p.y)
+
+
+## True while _path is the cliff route _start_flight_route laid (nothing replaced it).
+func _on_flight_route() -> bool:
+	return not _path_fly.is_empty() and _path_fly.size() == _path.size() \
+		and _path == _fly_route
+
+
+## Takes off for the flown leg to the current waypoint: from where she is (on the
+## ground, or still up after a re-plan) along the hull of the terrain below.
+func _begin_flight_leg() -> void:
+	var to3: Vector3 = _path[_path_index]
+	var from: Vector2 = Vector2(position.x, position.z)
+	var to: Vector2 = Vector2(to3.x, to3.z)
+	var length: float = from.distance_to(to)
+	if length < 0.01:
+		return
+	_flight_from = position
+	_flight_len = length
+	_flight_dir = (to - from) / length
+	_flight_hull = _flight_profile(from, position.y, to, to3.y)
+	_sync_soa_flags()
+
+
+## Share of her speed that goes over the map while climbing or diving the hull at
+## `flat_pos`: she flies at walking speed along the slope, so a cliff face takes as
+## long as its height.
+func _flight_pace(flat_pos: Vector2) -> float:
+	var d: float = (flat_pos - Vector2(_flight_from.x, _flight_from.z)).dot(_flight_dir)
+	for k in range(1, _flight_hull.size()):
+		var b: Vector2 = _flight_hull[k]
+		if d < b.x or k == _flight_hull.size() - 1:
+			var a: Vector2 = _flight_hull[k - 1]
+			var g: float = (b.y - a.y) / maxf(b.x - a.x, 0.0001)
+			return maxf(1.0 / sqrt(1.0 + g * g), 0.05)
+	return 1.0
+
+
+## Upper hull of the terrain along the line (and of the start and end heights):
+## the straight segments she flies — diagonally up a cliff, along a plateau, down.
+func _flight_profile(from: Vector2, y0: float, to: Vector2, y1: float) -> PackedVector2Array:
+	const STEP: float = 0.5
+	var length: float = from.distance_to(to)
+	var pts: Array[Vector2] = [Vector2(0.0, y0)]
+	var n: int = maxi(1, ceili(length / STEP))
+	for k in range(1, n):
+		var d: float = length * float(k) / float(n)
+		var p: Vector2 = from.lerp(to, float(k) / float(n))
+		pts.append(Vector2(d, terrain_data.get_height(p.x, p.y)))
+	pts.append(Vector2(length, y1))
+	var hull: PackedVector2Array = PackedVector2Array()
+	for p in pts:
+		while hull.size() >= 2:
+			var a: Vector2 = hull[hull.size() - 2]
+			var b: Vector2 = hull[hull.size() - 1]
+			if (b - a).cross(p - a) >= 0.0:
+				hull.remove_at(hull.size() - 1)   # b lies below the line a-p
+			else:
+				break
+		hull.append(p)
+	return hull
+
+
+## Flight height over `p`: the hull at the distance travelled, lifted by up to
+## HARPY_FLIGHT_LIFT in the middle of the flight (none at take-off and landing).
+func _flight_height(p: Vector3) -> float:
+	var d: float = clampf(Vector2(p.x - _flight_from.x, p.z - _flight_from.z).dot(_flight_dir),
+		0.0, _flight_len)
+	var h: float = _flight_hull[_flight_hull.size() - 1].y
+	for k in range(1, _flight_hull.size()):
+		var b: Vector2 = _flight_hull[k]
+		if d <= b.x:
+			var a: Vector2 = _flight_hull[k - 1]
+			h = lerpf(a.y, b.y, (d - a.x) / maxf(b.x - a.x, 0.0001))
+			break
+	return h + minf(Balance.HARPY_FLIGHT_LIFT, minf(d, _flight_len - d) * 0.5)
+
+
+func _end_flight() -> void:
+	_flight_len = 0.0
+	_flight_hull = PackedVector2Array()
+	_sync_soa_flags()
+
+
+## A flight that ended in mid-air: she falls from where she is (the harpy takes no
+## fall damage) and the throw's roll lands her. On the ground nothing happens.
+func _drop_after_flight() -> void:
+	_flight_drop = false
+	if state == State.THROWN or state == State.DEAD or state == State.ROLL \
+			or terrain_data == null:
+		return
+	if position.y > terrain_data.get_height(position.x, position.z) + 0.2:
+		throw_airborne(Vector3(_flight_dir.x, 0.0, _flight_dir.y) * 1.0, 0, true)
+	else:
+		_snap_to_ground()
 
 
 ## True when this world XZ has no CELL — the next step would leave the disc.
@@ -2792,7 +3211,7 @@ func _tick_burning(delta: float) -> void:
 ## Landing: water kills instantly; building footprints are snapped out of;
 ## fall damage applies, then the momentum roll takes over.
 func _land_from_throw(ground: float) -> void:
-	var fall_damage: int = _throw_fall_damage
+	var fall_damage: int = _throw_fall_damage if takes_fall_damage() else 0
 	_throw_fall_damage = 0
 	var momentum: Vector3 = Vector3(_throw_velocity.x, 0.0, _throw_velocity.z)
 	_throw_velocity = Vector3.ZERO
@@ -3737,6 +4156,10 @@ func _tick_attack(delta: float) -> void:
 		_tick_no_unit_target(delta)
 		return
 	if _breaks_off_vs_sitting(attack_target):
+		return
+	if attack_target._flight_len > 0.0 and not _is_ranged():
+		# The harpy in flight (2026-12-12): out of reach for melee.
+		_retarget_or_idle()
 		return
 	var target: Unit = attack_target
 	var g = combat_group
@@ -4706,8 +5129,8 @@ func _dissolve_own_group() -> void:
 ## diag_building_stuck_village). Permissive without navigation, for big targets
 ## (a golem's reach is its radius) and when the attacker itself stands off-grid.
 func _melee_reachable(target: Unit) -> bool:
-	if nav_grid == null or target.target_radius() >= 1.0:
-		return true
+	if nav_grid == null or target.target_radius() >= 1.0 or _can_fly:
+		return true   # (the harpy flies to other islands; _plan_flight decides)
 	var mine: int = nav_grid.island_at(nav_grid.world_to_cell(position))
 	if mine < 0:
 		return true
@@ -4925,9 +5348,11 @@ func _step_toward(point: Vector3, delta: float) -> void:
 	if to_target.length_squared() > 0.000001:
 		facing = Vector3(to_target.x, 0.0, to_target.y).normalized()
 	var next: Vector2 = flat.move_toward(flat_target, _slope_speed(_slope_ahead(to_target)) * delta)
-	if nav_grid != null and not nav_grid.is_cell_walkable(
-			nav_grid.world_to_cell(Vector3(next.x, 0.0, next.y))):
-		return
+	if nav_grid != null:
+		var cell: Vector2i = nav_grid.world_to_cell(Vector3(next.x, 0.0, next.y))
+		if not nav_grid.is_cell_walkable(cell) \
+				and not (_can_swim and nav_grid.is_cell_swimmable(cell)):
+			return
 	position = Vector3(next.x, position.y, next.y)   # one set (hot path)
 	_snap_to_ground()
 
@@ -4974,6 +5399,10 @@ func _due_to_scan(delta: float) -> bool:
 func _set_state(new_state: State) -> void:
 	if new_state == state:
 		return
+	if _flight_len > 0.0 and new_state != State.MOVE and new_state != State.ATTACK \
+			and new_state != State.CAST:
+		_end_flight()
+		_flight_drop = new_state != State.THROWN and new_state != State.DEAD
 	_clear_soa_hold()   # a held unit leaving ATTACK ticks itself again (C2)
 	state = new_state
 	if _idx >= 0:

@@ -118,6 +118,16 @@ func apply_kind(kind: StringName) -> void:
 	max_health = cap
 	health = cap if was_full else mini(health, cap)
 	set_walk_speed(Balance.SHAMAN_SPEED * (Balance.WEREWOLF_SPEED_MULT if werewolf else 1.0))
+	# The lamia swims (user spec 2026-12-12): Unit.drown/_snap_to_ground/_plan_path_to.
+	set_can_swim(kind == ShamanKind.LAMIA)
+	# The harpy flies over cliffs (user spec 2026-12-12): Unit._plan_flight.
+	set_can_fly(kind == ShamanKind.HARPY)
+
+
+## The harpy takes no fall damage (user spec 2026-12-12): thrown, blown off a cliff
+## or dropped by a tornado she still tumbles, but the landing does not hurt.
+func takes_fall_damage() -> bool:
+	return tribe == null or tribe.shaman_kind != ShamanKind.HARPY
 
 
 ## The werewolf heals ALWAYS, even in a fight, on top of the normal out-of-combat
@@ -141,6 +151,10 @@ func _tick_regen(delta: float) -> void:
 func _has_pending_buff_work() -> bool:
 	if super._has_pending_buff_work():
 		return true
+	# The swimming lamia keeps her object tick: the kernels walk on the sea bed
+	# and know nothing of the swim grid or the water surface.
+	if _can_swim or _flight_len > 0.0 or _flight_drop or _on_flight_route():
+		return true   # (the flying harpy too: the kernels walk on the ground)
 	return health < max_health and tribe != null and tribe.shaman_always_regen() > 0.0
 
 
@@ -250,6 +264,8 @@ func _on_combat_interrupt() -> void:
 
 
 func _tick_state(delta: float) -> void:
+	if _flight_drop:
+		_drop_after_flight()
 	if state == State.CAST:
 		_tick_cast(delta)
 		return
@@ -287,6 +303,9 @@ func _tick_cast(delta: float) -> void:
 	# (CAST_STALL_RANGE_SLACK) goes on; it is not reset every tick.
 	var in_reach: bool = dist <= pending_spell.cast_range \
 		or (_casting and dist <= pending_spell.cast_range + CAST_STALL_RANGE_SLACK)
+	if _flight_len > 0.0:
+		in_reach = false     # the harpy lands first, then casts
+		_cast_stall = 0.0
 	if not in_reach:
 		_casting = false
 		_cast_timer = CAST_TIME
@@ -369,6 +388,8 @@ func _reachable_spot_in_range(stand_off: Vector3, reach: float) -> Vector3:
 	var so_cell: Vector2i = nav_grid.world_to_cell(stand_off)
 	if nav_grid.is_cell_walkable(so_cell) and nav_grid.island_at(so_cell) == home:
 		return stand_off
+	if _can_swim and nav_grid.is_cell_swimmable(so_cell):
+		return stand_off   # the lamia casts from the water just as well
 	var centre: Vector2i = nav_grid.world_to_cell(pending_target)
 	var r: int = int(ceil(reach / TerrainData.CELL_SIZE))
 	var best: Vector3 = stand_off
@@ -435,6 +456,8 @@ func _emit_spell_voice(spell: Spell) -> void:
 ## Walk frames while moving into range; the cast animation only during the
 ## wind-up.
 func _anim_base() -> StringName:
+	if _flight_len > 0.0:
+		return &"fly"   # the harpy's cliff flight
 	if state == State.CAST and not _casting:
 		return &"walk"
 	return super._anim_base()

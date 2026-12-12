@@ -234,6 +234,30 @@ def c_airborne(fig, e, i, n):
                   bein(-1, vor=-4 + 5 * b, ab=19 - 6 * a, knie=54 + 10 * b, fuss_rel=-10), mitte=False)
 
 
+def c_fly(fig, e, i, n):
+    """Fliegen (Schleife, Entwurf 2026-12-12): der ganze Koerper nach vorn geneigt, der Kopf
+    schaut nach vorn. Die Beine sind halb nach hinten angezogen, die Krallen zeigen nach hinten
+    unten (ganz nach hinten gestreckt ragen sie von der Seite aus der Zelle).
+    Ein Fluegelschlag je Durchlauf: oben (Fluegel halb gefaltet steil ueber den Schultern),
+    Abschlag durch die weiteste Breite, die die Zelle zulaesst, unten vor dem Koerper
+    ausschwingen, gefaltet wieder hoch. Der Koerper hebt sich im Abschlag ein wenig."""
+    koerper = pose(rumpf(becken_vor=26, vor=-4, kopf_nick=-24), hals(-10),
+                   bein(1, vor=14, ab=5, knie=62, fuss_rel=-30), bein(-1, vor=22, ab=5, knie=54, fuss_rel=-26))
+    z = -0.34
+    oben = pose(koerper, fl(1, zu=0.85, rund=0.3, ab=170, dreh=-90, beuge=18, udreh=0, hand_kipp=-120),
+                fl(-1, zu=0.85, rund=0.3, ab=170, dreh=-90, beuge=18, udreh=0, hand_kipp=-120),
+                boden=False, ort=(0.0, 0.0, z - 0.04))
+    breit_ = pose(koerper, breit(1, zu=0.0, ab=50, beuge=50), breit(-1, zu=0.0, ab=50, beuge=50),
+                  boden=False, ort=(0.0, 0.0, z + 0.02))
+    unten = pose(koerper, fl(1, zu=0.2, rund=0.0, ab=24, vor=34, dreh=-55, beuge=28, udreh=0, hand_kipp=-35),
+                 fl(-1, zu=0.2, rund=0.0, ab=24, vor=34, dreh=-55, beuge=28, udreh=0, hand_kipp=-35),
+                 boden=False, ort=(0.0, 0.0, z + 0.04))
+    hoch = pose(koerper, fl(1, zu=0.95, rund=0.5, ab=62, dreh=-90, beuge=120, udreh=0, hand_kipp=-130),
+                fl(-1, zu=0.95, rund=0.5, ab=62, dreh=-90, beuge=120, udreh=0, hand_kipp=-130),
+                boden=False, ort=(0.0, 0.0, z))
+    return fig.folge([(0.0, oben), (2.0, breit_, 'an'), (3.4, unten, 'aus'), (5.6, hoch), (8.0, oben)], i * 8.0 / n)
+
+
 def c_dead_back(fig, e, i, n):
     """Leiche 1: auf dem Bauch, Kopf links und naeher an der Kamera. Der Fluegel auf der
     Kameraseite liegt gefaltet am Koerper, der andere halb offen flach am Boden."""
@@ -263,6 +287,7 @@ CLIPS = [
     clip('roll', c_roll, 8, 8),
     clip('drown', c_drown, 4, 6),
     clip('airborne', c_airborne, 8, 8, art='flug'),
+    clip('fly', c_fly, 8, 10),
     clip('dead_back', c_dead_back, art='liegt'),
     clip('dead_front', c_dead_front, art='liegt'),
 ]
