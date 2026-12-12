@@ -514,6 +514,17 @@ static func _restore_unit(d: Dictionary, ctx: SnapshotContext) -> Unit:
 		return null   # hard unit cap
 	if u.flies:
 		u.position.y = pos.y
+	elif u.swims():
+		u._snap_to_ground()   # the swimming lamia back on the water surface
+	elif u.flies_over_cliffs() and ctx.nav_grid != null:
+		# Saved in flight (the harpy): she comes back on the ground, on the nearest
+		# walkable cell rather than on a cliff face.
+		var fcell: Vector2i = ctx.nav_grid.world_to_cell(u.position)
+		if not ctx.nav_grid.is_cell_walkable(fcell):
+			var fnear: Vector2i = ctx.nav_grid.nearest_walkable_cell(fcell)
+			if fnear.x >= 0:
+				u.position = ctx.nav_grid.cell_to_world(fnear)
+		u._snap_to_ground()
 	u.facing = d.get("facing", u.facing)
 	if u is Golem:
 		_restore_golem(u as Golem, d.get("golem", {}), ctx)

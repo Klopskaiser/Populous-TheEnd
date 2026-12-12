@@ -62,7 +62,7 @@ def main():
         auf_grund(blatt, 3).save(os.path.join(ziel, '%s_%s.png' % (einheit, anim)))
     # GIF: 20 Bilder je Sekunde, 6 Sekunden
     reihenfolge = ['stand', 'idle', 'walk', 'cast', 'punch', 'kick', 'shove', 'attack', 'jump', 'carry', 'carry_walk', 'sit', 'roll',
-                   'drown', 'airborne', 'dead_back', 'dead_front']
+                   'drown', 'airborne', 'fly', 'dead_back', 'dead_front']
     anims = [a for a in reihenfolge if a in alle]
     fach = 2
     sheets = {(a, t): laden(ordner, a, TON[t]) for a in anims for t in TON}

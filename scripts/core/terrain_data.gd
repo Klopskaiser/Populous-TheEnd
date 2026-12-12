@@ -426,6 +426,23 @@ func raise_line(from: Vector2, to: Vector2, half_width: float,
 func in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.x < size and cell.y >= 0 and cell.y < size
 
+## Can a swimmer be in this cell (NavGrid.is_cell_swimmable opens these on top of the
+## walkable ones)? Inside the disc and either open water (average height at or below
+## the waterline) or a shore cell that dips into the water and rises no more than a
+## walkable slope above it — so she climbs out on a steep beach, but not up a cliff.
+func is_swimmable_cell(cell: Vector2i) -> bool:
+	if not in_bounds(cell) or _disc_mask[cell.y * size + cell.x] == 0:
+		return false
+	var h00: float = heights[cell.y * verts + cell.x]
+	var h10: float = heights[cell.y * verts + cell.x + 1]
+	var h01: float = heights[(cell.y + 1) * verts + cell.x]
+	var h11: float = heights[(cell.y + 1) * verts + cell.x + 1]
+	if (h00 + h10 + h01 + h11) * 0.25 <= SEA_LEVEL:
+		return true
+	var lo: float = minf(minf(h00, h10), minf(h01, h11))
+	var hi: float = maxf(maxf(h00, h10), maxf(h01, h11))
+	return lo <= SEA_LEVEL and hi - SEA_LEVEL <= MAX_SLOPE
+
 ## Average height of a cell's four corner vertices.
 func cell_height(cell: Vector2i) -> float:
 	var h00: float = heights[cell.y * verts + cell.x]

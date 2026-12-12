@@ -972,6 +972,39 @@ vier wie die bisherige Schamanin.
     Techniker in 3,5 s statt 7 s, ab Minute 3 (3:00, 3:30 …) alle 30 s 2 Holz als Bodenstapel am
     Reinkarnationsplatz, solange sie lebt; die Zeit, in der sie tot ist, zählt nicht
     (`ReincarnationSite._tick_harpy_wood`, `HARPY_WOOD_*`; Uhr und Zähler im Spielstand).
+    Seit 2026-12-12 nimmt sie selbst **keinen Fallschaden** (Wurf, Klippensturz, Tornado, Anheben): sie
+    fliegt, landet und purzelt wie alle, die Landung verletzt sie nicht (`Unit.takes_fall_damage`,
+    `Shaman.takes_fall_damage`, ausgewertet in `Unit._land_from_throw`). Ihre Einheiten nehmen weiter
+    Fallschaden.
+    **Sie fliegt über Klippen (Nutzervorgabe 2026-12-12):** Bei jedem Weg (Bewegungsbefehl, Anlauf zum
+    Angriff, Anlauf zum Zaubern, damit auch die KI) prüft sie die gerade Linie zum Ziel. Sie fliegt nur,
+    wenn diese Linie eine unbegehbare Zelle (Klippe) quert **und** der Fußweg fehlt oder mindestens
+    `HARPY_FLIGHT_DETOUR` (1,5) mal so lang ist wie die Gerade; sonst läuft sie. Über Wasser, Gebäude
+    und den Scheibenrand fliegt sie nicht (Stichprobe alle 0,25 m, `Unit._flight_bands`). Liegt das Ziel
+    auf einer unbegehbaren Zelle, nimmt sie die nächste begehbare.
+    **Geflogen wird nur über die Klippe (Nutzervorgabe 2026-12-12, zweite Fassung):** Sie läuft die
+    Gerade bis an den Klippenfuß bzw. die Kante, fliegt nur über die unbegehbaren Zellen, landet an
+    der ersten begehbaren Stelle dahinter und läuft weiter. Ein Plateau überquert sie also mit zwei
+    kurzen Flügen (hinauf, hinunter); Klippenstrecken, die weniger als `HARPY_FLIGHT_MERGE_GAP`
+    (1 m) Boden trennen, fliegt sie in einem Zug (`_start_flight_route`, `_path_fly`,
+    `_begin_flight_leg`). Sie fliegt mit ihrem Lauftempo (4 m/s) **entlang der Flugbahn**, eine
+    7-m-Wand dauert also so lange wie 7 m Weg (`_flight_pace`). Die Bahn ist die obere Hülle des
+    Geländeprofils plus bis zu `HARPY_FLIGHT_LIFT` (0,6 m) Abstand, der zu Start und Landung hin
+    auf 0 ausläuft (`_flight_profile`, `_flight_height`). Ein Angriff auf einen Gegner auf einem
+    Plateau gilt für sie nicht als unerreichbar (`_melee_reachable`); greift sie ein sich bewegendes
+    Ziel an, bleibt die Route, solange die Zielzelle gleich bleibt. Im Flug gilt sie als in der Luft (`is_airborne`, `FLAG_AIRBORNE`/`FLAG_FLIES`):
+    Nahkampf erreicht sie nicht (Angreifer suchen sich ein anderes Ziel), Fernkampf und Zauber
+    treffen sie, Feuerbälle wie bei allen Fliegern doppelt, Prediger bekehren sie nicht, Golems und
+    Lava übergehen sie. Bild ist der Clip `fly` (8 Bilder, 10 fps, `assets\units\shaman_harpy`).
+    Sonderfälle: Halt, neuer Befehl, der nicht fliegbar ist, Hypnose oder Panik mitten im Flug
+    beenden den Flug, sie fällt von der aktuellen Höhe (Wurf ohne Fallschaden, das Purzeln danach
+    kostet wie bei allen ein paar HP, `_drop_after_flight`); der nicht fliegbare Befehl verfällt
+    dabei. Zwischen zwei Flügen läuft sie am Boden und ist normal angreifbar. Tödlich getroffen
+    fällt sie und stirbt am Boden. Ein Spielstand speichert den Flug nicht:
+    beim Laden steht sie auf der nächsten begehbaren Zelle (`GameSnapshot._restore_unit`). Ein
+    „lieber laufen“-Urteil wird je Zielzelle 1 s gemerkt (`_flight_no_cell`), damit die Prüfung nicht
+    jeden Tick einen A*-Weg rechnet. Prüfung `tests/test_shaman_movement.gd`, Standbilder
+    `tests/diag_harpy_flight_look.gd`.
   - *Fuchsmagierin:* +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer (Mana nach Zeit wie
     bei allen, also 0,6 statt 1,2 je Opfer); ihr Tod bringt dem Gegner keinen Kill-Bonus;
     Wiederbelebung nach 10 s statt 20 s (`FOX_MAGE_MANA_RATE`, `FOX_MAGE_RESPAWN_TIME`,
@@ -981,6 +1014,20 @@ vier wie die bisherige Schamanin.
     `LAMIA_*`, `Unit._out_of_combat_regen_rate`, `Unit.begin_conversion`): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);
     ihr Stamm heilt außerhalb des Kampfes 3 HP/s mehr (5 → 8; Golems und Fahrzeuge ausgenommen);
     feindliche Prediger brauchen an ihren Einheiten 1,5-mal so lang (Bekehrschutz).
+    **Sie schwimmt (Nutzervorgabe 2026-12-12):** Wasser tötet sie nicht. Was andere ertränkt (Wurf,
+    Stoß, Purzeln ins Wasser, überflutender Boden), beendet nur den Schwung; sie taucht auf und
+    schwimmt (`Unit.drown` → `_start_swimming`, Feuer geht aus). Im Wasser steht sie auf der
+    Wasseroberfläche (`_snap_to_ground` → `_swim_surface`), ihr Bild wird um ein Viertel ihrer Größe
+    tiefer gezeichnet (0,5 m, `LAMIA_SWIM_SINK_FRAC`, `Unit._swim_drop`), der Rest verschwindet unter der
+    Wasserfläche; ein Wasserring zeigt sie (`water_splash_active`). Wege: die gerade Linie, wenn auf ihr
+    nur begehbarer Boden oder Wasser liegt (der Direktweg über einen See, auch zu einer anderen Insel),
+    sonst A* auf einem eigenen Schwimmnetz (`NavGrid.find_swim_path`, `is_cell_swimmable`): begehbare
+    Zellen plus Wasserzellen und flache Uferzellen (`TerrainData.is_swimmable_cell`); Klippen und
+    Gebäude bleiben zu. Das Netz entsteht erst bei der ersten Lamia und wird von `update_region`
+    mitgeführt; sie plant ohne den PathWorker und verweigert die Kernel-Holds. Ein Klick aufs offene
+    Wasser schickt sie genau dorthin (`TribeCommands.order_move`, `Unit.swims`), Fußeinheiten bleiben
+    wie bisher stehen. Ein Spielstand stellt sie auf die Wasseroberfläche zurück. Standbilder:
+    `tests\diag_lamia_swim_look.gd`.
 - **Wahl:** im Skirmish-Menü „Deine Schamanin“ und je KI neben dem Wesen eine Schamanin, jeweils auch
   „Zufällig“. Zufall löst `Main._match_shamans` auf: die KIs gemeinsam (verschiedene, solange welche
   übrig sind, `ShamanKind.resolve_ids`), der Spieler für sich. Headless

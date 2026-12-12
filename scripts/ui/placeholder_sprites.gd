@@ -160,6 +160,8 @@ static func _anims_for(kind: StringName) -> Array[StringName]:
 		&"airborne", &"drown", &"stand"]
 	if kind in CASTER_KINDS:
 		anims.append(&"cast")
+	if kind == &"shaman":
+		anims.append(&"fly")   # the harpy's cliff flight (her own sheet; others share this)
 	if kind == &"firewarrior":
 		anims.append(&"throw")
 	return anims

@@ -29,6 +29,9 @@
     "airborne": {
       "fps": 8
     },
+    "fly": {
+      "fps": 10
+    },
     "dead": {
       "fps": 1
     },

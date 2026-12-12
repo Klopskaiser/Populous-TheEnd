@@ -483,15 +483,19 @@ func _place(unit: Unit, hop_offset: float) -> void:
 		pos.y += hop_offset * unit._render_scale
 	if unit.state == Unit.State.DEAD:
 		pos.y -= unit.corpse_sink_depth()
+	else:
+		pos.y -= unit._swim_drop   # the swimming lamia, half under water
 	if pos != unit._render_pos:
 		unit._render_pos = pos
 		_multimesh.set_instance_transform(unit._render_index,
 			Transform3D(Basis.IDENTITY, pos))
 		if unit.state != Unit.State.DEAD:
+			# The blob drops with her: under the water plane it is hidden.
 			var bs: float = unit._render_scale
 			_blob_multimesh.set_instance_transform(unit._render_index,
 				Transform3D(Basis.IDENTITY.scaled(Vector3(bs, 1.0, bs)), Vector3(
-					unit.position.x, unit.position.y + BLOB_Y, unit.position.z)))
+					unit.position.x, unit.position.y - unit._swim_drop + BLOB_Y,
+					unit.position.z)))
 
 
 func _update_frame(unit: Unit, cam_forward: Vector3, cam_right: Vector3,
