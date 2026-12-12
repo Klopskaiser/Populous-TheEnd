@@ -8,6 +8,11 @@ class_name ShamanKind extends RefCounted
 ## boons: the survival waves, the golem survival, bare test tribes), and her sprite
 ## stays the fallback look. RANDOM is only a menu choice; Main resolves it.
 ##
+## Two more are set up but not offered yet (user spec 2026-12-12): the dragon maid and
+## the fairy queen (UNRELEASED). Neither the menu nor the random draw picks them; only
+## `-- shamans=dragon_maid,fairy_queen,...` does, and a save game keeps them. Until they get
+## boons and sprites they play and look like a shaman without gifts.
+##
 ## Static data only. The tribe stores the resolved id (Tribe.shaman_kind); the
 ## unit stays an ordinary Shaman with unit_kind() &"shaman".
 
@@ -15,6 +20,8 @@ const WEREWOLF: StringName = &"werewolf"
 const HARPY: StringName = &"harpy"
 const FOX_MAGE: StringName = &"fox_mage"
 const LAMIA: StringName = &"lamia"
+const DRAGON_MAID: StringName = &"dragon_maid"
+const FAIRY_QUEEN: StringName = &"fairy_queen"
 const CLASSIC: StringName = &"classic"
 const RANDOM: StringName = &"random"
 
@@ -22,8 +29,17 @@ const RANDOM: StringName = &"random"
 const SELECTABLE: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA]
 
 
+## Set up, not yet offered (no menu entry, never drawn at random).
+const UNRELEASED: Array[StringName] = [DRAGON_MAID, FAIRY_QUEEN]
+
+
 static func is_selectable(id: StringName) -> bool:
 	return SELECTABLE.has(id)
+
+
+## Any real shaman, offered or not (CLASSIC and RANDOM are none).
+static func is_known(id: StringName) -> bool:
+	return SELECTABLE.has(id) or UNRELEASED.has(id)
 
 
 static func display_name(id: StringName) -> String:
@@ -36,6 +52,10 @@ static func display_name(id: StringName) -> String:
 			return "Fuchsmagierin"
 		LAMIA:
 			return "Lamia"
+		DRAGON_MAID:
+			return "Drachenmaid"
+		FAIRY_QUEEN:
+			return "Feenkönigin"
 		RANDOM:
 			return "Zufällig"
 	return "Schamanin"
@@ -57,6 +77,8 @@ static func description(id: StringName) -> String:
 		LAMIA:
 			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus, Heilung außerhalb " \
 				+ "des Kampfes +3 Leben/s.\nFeindliche Prediger brauchen an ihren Leuten 1,5-mal so lang."
+		DRAGON_MAID, FAIRY_QUEEN:
+			return "Noch nicht wählbar; ihre Gaben folgen."
 		RANDOM:
 			return "Eine der vier Schamaninnen, zufällig gewählt."
 	return "Die Schamanin ohne besondere Gaben."
@@ -67,8 +89,8 @@ static func draw(rng: RandomNumberGenerator) -> StringName:
 	return SELECTABLE[rng.randi_range(0, SELECTABLE.size() - 1)]
 
 
-## Resolves one choice per tribe: a selectable id stays, RANDOM (or anything
-## unknown) draws one, and the drawn entries get DIFFERENT shamans as long as any
+## Resolves one choice per tribe: a known id stays (an unreleased one too: only the
+## direct-start argument can name it), RANDOM (or anything unknown) draws a selectable one, and the drawn entries get DIFFERENT shamans as long as any
 ## are left (pattern AIPersonality.resolve_ids).
 static func resolve_ids(choices: Array[StringName], rng: RandomNumberGenerator) -> Array[StringName]:
 	var pool: Array[StringName] = []
@@ -77,7 +99,7 @@ static func resolve_ids(choices: Array[StringName], rng: RandomNumberGenerator) 
 			pool.append(id)
 	var out: Array[StringName] = []
 	for choice in choices:
-		if is_selectable(choice):
+		if is_known(choice):
 			out.append(choice)
 			continue
 		if pool.is_empty():

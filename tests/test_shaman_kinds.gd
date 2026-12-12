@@ -20,6 +20,41 @@ func test_ids_and_names() -> void:
 			"%s explains her boons" % id)
 
 
+## Drachenmaid und Feenkoenigin (Nutzervorgabe 2026-12-12): angelegt, aber nicht waehlbar.
+## Weder das Menue noch der Zufall nimmt sie; nur das Direktstart-Argument (resolve_ids mit
+## ihrer Kennung) und ein Spielstand behalten sie. Ohne eigene Sheets wie die klassische.
+func test_dragon_maid_and_fairy_queen_are_set_up_but_not_selectable() -> void:
+	for id in [ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN]:
+		check(ShamanKind.is_known(id) and not ShamanKind.is_selectable(id),
+			"%s is known but not offered" % id)
+		check(not ShamanKind.SELECTABLE.has(id), "%s has no menu entry" % id)
+		check(UnitRenderer.KINDS.has(Shaman.look_for(id))
+			and UnitSpriteLibrary.base_kind(Shaman.look_for(id)) == &"shaman",
+			"%s has a look slot that falls back on the classic shaman" % id)
+	check(ShamanKind.display_name(ShamanKind.DRAGON_MAID) == "Drachenmaid"
+		and ShamanKind.display_name(ShamanKind.FAIRY_QUEEN) == "Feenkönigin", "German names")
+	check(not ShamanKind.is_known(ShamanKind.CLASSIC) and not ShamanKind.is_known(ShamanKind.RANDOM),
+		"classic and random are still no shamans")
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in range(40):
+		var drawn: Array[StringName] = ShamanKind.resolve_ids(
+			[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM,
+			ShamanKind.RANDOM] as Array[StringName], rng)
+		for id in drawn:
+			check(ShamanKind.is_selectable(id), "random never draws an unreleased one (%s)" % id)
+	var named: Array[StringName] = ShamanKind.resolve_ids(
+		[ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN, ShamanKind.RANDOM] as Array[StringName], rng)
+	check(named[0] == ShamanKind.DRAGON_MAID and named[1] == ShamanKind.FAIRY_QUEEN
+		and ShamanKind.is_selectable(named[2]), "named on the command line they stay (%s)" % [named])
+	var t: Tribe = Tribe.new(1)
+	t.shaman_kind = ShamanKind.FAIRY_QUEEN
+	var back: Tribe = Tribe.new(1)
+	GameSnapshot._restore_tribe(back, GameSnapshot._capture_tribe(t))
+	check(back.shaman_kind == ShamanKind.FAIRY_QUEEN, "the save game keeps her")
+	check(is_equal_approx(back.building_speed(&"temple"), 1.0), "no boons yet")
+
+
 func test_a_tribe_starts_with_the_classic_shaman() -> void:
 	check(Tribe.new(0).shaman_kind == ShamanKind.CLASSIC,
 		"a bare tribe has no shaman kind until Main draws one (CLASSIC = no shaman)")
