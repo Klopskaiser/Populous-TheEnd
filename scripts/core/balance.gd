@@ -1415,6 +1415,10 @@ const SPELL_EFFECT_DELAY_LATE: float = 1.0
 const SHAMAN_KILL_MANA_MINUTE_SHARE: float = 0.10
 ## Wartezeit bis zum Respawn am Reinkarnationsplatz.
 const SHAMAN_RESPAWN_TIME: float = 20.0
+## Zum Kartenstart erscheint die Schamanin aus dem Reinkarnationskreis (Nutzervorgabe
+## 2026-12-12): nach dieser Wartezeit, in deren letzter REINCARNATION_LEVEL_DURATION-Sekunde
+## der Boden um den Kreis eingeebnet wird (ReincarnationSite.summon_shaman).
+const SHAMAN_START_SPAWN_DELAY: float = 2.0
 
 # --- SCHAMANINNEN (Phase 10n, Nutzervorgabe 2026-12-11) ---
 ## Arbeitstempo je Gebäudeart (asset_kind) für den Stamm einer Schamanin, Schlüssel wie
@@ -1573,6 +1577,14 @@ const FIRERAM_FLAME_DURATION: float = 1.1
 ## 2026-11-21) — auch wer aus dem Strahl laeuft und wieder hinein, erst der naechste Stoss trifft erneut.
 ## Der Brand kommt unveraendert dazu.
 const FIRERAM_BURST_DAMAGE: int = 5
+## Eigene Leute nehmen vom Flammenstoss keinen Flachschaden, nur den Brand
+## (Nutzervorgabe 2026-12-12, siehe FRIENDLY_PROJECTILE_DAMAGE_MULT).
+const FIRERAM_FRIENDLY_BURST_DAMAGE: int = 0
+## Eigenbeschuss (Nutzervorgabe 2026-12-12): Geschosse von Katapult (Druckwelle) und
+## Bolzenwerfer (Volltreffer, Streifschuss) machen Einheiten des eigenen Stammes nur
+## diesen Anteil, aufgerundet. Feuer und Brand bleiben voll. Im Labor (Mix + 3
+## Fahrzeuge) toeteten 3 Katapulte vorher 43 eigene Leute je Gefecht, 3 Bolzenwerfer 24.
+const FRIENDLY_PROJECTILE_DAMAGE_MULT: float = 0.5
 const FIRERAM_COOLDOWN_MIN_CREW: float = 3.0
 const FIRERAM_COOLDOWN_FULL_CREW: float = 1.4
 const FIRERAM_AGGRO_RADIUS: float = 12.0

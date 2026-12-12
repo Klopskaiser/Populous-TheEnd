@@ -157,7 +157,8 @@ func test_bolt_range_and_friendly_fire() -> void:
 	var bolt: FlakBolt = _bolt(flak)
 	_fly(bolt)
 	check(bolt.done, "the bolt has landed")
-	check(own.health == 1000 - FlakBolt.DAMAGE, "friendly fire: an own unit in the line is hit")
+	check(own.health == 1000 - 8,
+		"friendly fire: an own unit in the line takes half the hit, rounded up (8 of 15, 2026-12-12)")
 	check(crew.health == 1000, "the flak's own crew is spared")
 	check(at_edge.health < 1000, "the sinking bolt still hits at the edge of the 14 m range")
 	check(far.health == 1000, "nothing beyond the 14 m bolt range is hit")
@@ -675,3 +676,12 @@ func test_flak_explodes_on_destruction_like_the_fire_ram() -> void:
 			and bystander.state != Unit.State.THROWN,
 		"drowning triggers no blast")
 	_free_world(w)
+
+
+## User spec 2026-12-12: projectiles of catapult and crossbow flak deal own units half,
+## rounded up; enemies take the full value.
+func test_friendly_projectile_damage_is_halved_and_rounded_up() -> void:
+	check(Unit.projectile_damage(15, true) == 8, "a bolt hit on an own unit: 8 of 15")
+	check(Unit.projectile_damage(5, true) == 3, "a graze on an own unit: 3 of 5")
+	check(Unit.projectile_damage(30, true) == 15, "the catapult shock on an own unit: 15 of 30")
+	check(Unit.projectile_damage(15, false) == 15, "an enemy takes the full hit")

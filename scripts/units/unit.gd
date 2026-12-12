@@ -3330,6 +3330,15 @@ func buff_remaining(bit: int) -> float:
 
 
 ## Slot index of a buff bit (1 -> 0, 2 -> 1, 4 -> 2 ...); -1 for a non-bit.
+## Projectile damage after the friendly-fire cut (user spec 2026-12-12): a
+## catapult or crossbow-flak hit on a unit of the shooter's own tribe deals
+## FRIENDLY_PROJECTILE_DAMAGE_MULT of it, rounded up. `own` = same tribe.
+static func projectile_damage(amount: int, own: bool) -> int:
+	if not own:
+		return amount
+	return ceili(float(amount) * Balance.FRIENDLY_PROJECTILE_DAMAGE_MULT)
+
+
 static func buff_slot(bit: int) -> int:
 	match bit:
 		BUFF_FIRE_RESIST: return 0

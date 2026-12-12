@@ -282,7 +282,8 @@ func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 		if dist > radius + u.body_hit_radius():
 			continue
 		var attacker = shooter if (shooter != null and is_instance_valid(shooter)) else null
-		u.take_damage(u.siege_shock_damage(SHOCK_DAMAGE, dist), attacker)
+		u.take_damage(Unit.projectile_damage(u.siege_shock_damage(SHOCK_DAMAGE, dist),
+			u.tribe_id == tribe_id), attacker)
 		if u.state == Unit.State.DEAD:
 			continue
 		if u.tribe_id == tribe_id:

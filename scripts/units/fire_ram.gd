@@ -660,13 +660,17 @@ func _apply_flames() -> void:
 			var side: float = rel.x * right.x + rel.z * right.z
 			if along < 0.0 or along > FIRE_RANGE or absf(side) > _flame_half_width(along):
 				continue
-			# The burst's flat damage, once per unit and burst (2026-11-21).
+			# The burst's flat damage, once per unit and burst (2026-11-21); own
+			# units take none of it, only the burn (user spec 2026-12-12).
 			var id: int = u.get_instance_id()
 			if not _burst_struck.has(id):
 				_burst_struck[id] = true
-				u.take_damage(BURST_DAMAGE, self)
-				if u.state == State.DEAD:
-					continue
+				var flat: int = Balance.FIRERAM_FRIENDLY_BURST_DAMAGE \
+					if u.tribe_id == tribe_id else BURST_DAMAGE
+				if flat > 0:
+					u.take_damage(flat, self)
+					if u.state == State.DEAD:
+						continue
 			u.scorch(origin, self)
 	# Buildings: sample the rectangle's centreline; one lava-contact credit
 	# per building per check (FLAME_CONTACT_FACTOR beats the grace window).
