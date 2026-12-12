@@ -740,13 +740,23 @@ func _pick_unit_at(screen_pos: Vector2, camera: Camera3D, tribe_id: int) -> Unit
 		return null
 	var best: Unit = null
 	var best_dist: float = INF
+	var focal: float = _pick_focal_px(camera)
+	var t: Transform3D = camera.global_transform
+	# The cursor as a view direction: x/y offset per metre of depth (pinhole camera).
+	var axis: Vector2 = Vector2.ZERO
+	if focal > 0.0:
+		axis = (screen_pos - camera.unproject_position(t.origin - t.basis.z * 10.0)) / focal
 	for unit in _unit_manager.units:
 		if unit.state == Unit.State.DEAD or unit.garrison_housed:
 			continue   # garrisoned tower crew are not individually pickable
 		if tribe_id >= 0:
 			if unit.tribe_id != tribe_id:
 				continue
-		elif unit.tribe_id == player_tribe_id or not unit.is_targetable():
+		elif unit.tribe_id == player_tribe_id:
+			continue
+		if _sprite_surely_missed(unit, t, axis, camera.near, focal):
+			continue
+		if tribe_id < 0 and not unit.is_targetable():
 			continue   # enemy pick: siege engines cannot be attacked directly
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)
 		if sprite.size.y <= 0.0:
@@ -760,6 +770,51 @@ func _pick_unit_at(screen_pos: Vector2, camera: Camera3D, tribe_id: int) -> Unit
 	if best != null and tribe_id >= 0:
 		best = _crew_to_engine(best)
 	return best
+
+
+## Off switch for the pick prefilter below (benchmark_cursor_badge compares both ways).
+var pick_prefilter: bool = true
+
+
+## Focal length of `camera` in pixels (screen offset of a point 1 m off the view axis
+## at 1 m depth), measured through unproject_position so the viewport's aspect mode is
+## whatever the camera uses. 0.0 disables the prefilter: orthographic camera or switch off.
+func _pick_focal_px(camera: Camera3D) -> float:
+	if not pick_prefilter or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return 0.0
+	var t: Transform3D = camera.global_transform
+	var at: Vector3 = t.origin - t.basis.z * 10.0
+	return absf(camera.unproject_position(at + t.basis.y).y
+		- camera.unproject_position(at).y) * 10.0
+
+
+## Cheap EXACT reject before the full sprite rect (_unit_screen_rect): true when the
+## sprite unit cannot be under `screen_pos`. The cursor badge asks this for every enemy
+## ten times a second (2026-12-12: 2.7 ms per call with 3000 enemies before,
+## tests/benchmark_cursor_badge.gd). A sprite is a camera-facing billboard: its pick rect
+## lies in the plane through its ground point perpendicular to the view axis, so every
+## rect point is at most (1.2 x body height + lie drop) x focal / depth pixels from the
+## projected ground point, plus the minimum rect size and the margin. Units with a hull
+## (vehicles, golems: pick_size_m / pick_world_points) always take the full path.
+## The projection is done by hand (pinhole: screen offset = focal x lateral / depth):
+## `cam` is the camera transform, `axis` the cursor's lateral offset per metre of depth
+## (screen x right, y down), so no engine call per unit.
+func _sprite_surely_missed(unit: Unit, cam: Transform3D, axis: Vector2, near: float,
+		focal: float) -> bool:
+	if focal <= 0.0 or unit is CrewedVehicle or unit is Golem:
+		return false
+	# position, not global_position: units hang under the UnitManager, a plain Node, so
+	# both are the same and position skips the transform lookup.
+	var v: Vector3 = unit.position - cam.origin
+	var depth: float = -v.dot(cam.basis.z)
+	if depth <= near:
+		return false   # behind or at the camera: the full path decides
+	var dx: float = v.dot(cam.basis.x) - axis.x * depth
+	var dy: float = -v.dot(cam.basis.y) - axis.y * depth
+	# Compare in metres at the unit's depth (the pixel bound divided by focal / depth).
+	var reach: float = (1.2 * SPRITE_HEIGHT_M + UnitRenderer.LIE_DROP_M) * unit.sprite_scale() \
+		+ (MIN_PICK_SIZE_PX + PICK_MARGIN_PX) * depth / focal
+	return dx * dx + dy * dy > reach * reach
 
 
 ## Own crew members map to their catapult (selection-wise the crew IS the
@@ -1428,9 +1483,9 @@ func enemy_device_at(screen_pos: Vector2, camera: Camera3D = null) -> Unit:
 		return null
 	var best: Unit = null
 	var best_dist: float = INF
-	for unit in _unit_manager.units:
-		if not (unit is CrewedVehicle) or unit.state == Unit.State.DEAD \
-				or unit.tribe_id == player_tribe_id:
+	for unit in _unit_manager.vehicles:   # every CrewedVehicle is in this short list
+		if not (unit is CrewedVehicle) or not is_instance_valid(unit) \
+				or unit.state == Unit.State.DEAD or unit.tribe_id == player_tribe_id:
 			continue
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)
 		if sprite.size.y <= 0.0 or not sprite.grow(PICK_MARGIN_PX).has_point(screen_pos):
@@ -1474,9 +1529,9 @@ func enemy_golem_at(screen_pos: Vector2, camera: Camera3D = null) -> Unit:
 func _enemy_vehicle_under_cursor(screen_pos: Vector2, camera: Camera3D) -> Unit:
 	var best: Unit = null
 	var best_dist: float = INF
-	for unit in _unit_manager.units:
-		if not (unit is CrewedVehicle) or unit.state == Unit.State.DEAD \
-				or unit.tribe_id == player_tribe_id \
+	for unit in _unit_manager.vehicles:   # every CrewedVehicle is in this short list
+		if not (unit is CrewedVehicle) or not is_instance_valid(unit) \
+				or unit.state == Unit.State.DEAD or unit.tribe_id == player_tribe_id \
 				or not (unit as CrewedVehicle).auto_attackable():
 			continue
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)

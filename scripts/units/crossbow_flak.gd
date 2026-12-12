@@ -1,4 +1,4 @@
-class_name CrossbowFlak extends CrewedVehicle
+class_name CrossbowFlak extends GroundVehicle
 
 ## Bolzenwerfer (named "Armbrust-Flak" until 2026-12-11; test unit, user spec
 ## 2026-12-11): a rapid-fire crossbow on wheels with a crew of up to 4 (1 drives,
@@ -226,15 +226,6 @@ func deploy_time() -> float:
 
 func pack_time() -> float:
 	return Balance.FLAK_PACK_TIME
-
-
-## The first technician gets the fire ram's resistances (only the technicians
-## themselves, as on the ram).
-func crew_aura_for(member) -> Vector2i:
-	if member == null or member.unit_kind() != &"technician":
-		return Vector2i.ZERO
-	return Vector2i(Unit.BUFF_FIRE_RESIST | Unit.BUFF_PANIC_RESIST
-		| Unit.BUFF_CONVERT_RESIST, 0)
 
 
 func is_reloading() -> bool:
@@ -527,90 +518,52 @@ func _focus_next_crew() -> bool:
 	return true
 
 
-## Units within aggro first (chase leashed to the aggro radius), otherwise an
-## enemy building within aggro.
-func _auto_acquire(delta: float) -> bool:
-	if active_crew_count() < MIN_FIRE_CREW:
-		return false
-	if not _due_to_scan(delta):
-		return false
-	# Picked up on the move: it is driving anyway, so it closes in (CLOSE_IN_RANGE).
-	var driving: bool = state == State.MOVE
-	var u: Unit = _nearest_enemy_unit(aggro_radius())
-	if u != null:
-		_begin_attack(u)   # auto: _target_ordered stays false (leashed chase)
-		_closing_in = driving
-		return true
-	var b = _scan_enemy_building(aggro_radius())
-	if b != null and anchor_held and not _reachable_while_held(b.center_world()):
-		b = null
-	if b != null:
-		_set_building_target(b, true)   # keep the move route (resume after)
-		_closing_in = driving
-		return true
-	return false
+## Combat loop: GroundVehicle. Units within aggro first (chase leashed to the aggro
+## radius), otherwise an enemy building within aggro.
+func _min_fire_crew() -> int:
+	return MIN_FIRE_CREW
 
 
-func _engage_on_sight(delta: float) -> bool:
-	return _auto_acquire(delta)
+func _min_move_crew() -> int:
+	return MIN_MOVE_CREW
+
+
+func _unit_scan_radius() -> float:
+	return aggro_radius()
+
+
+func _fire_at_unit(target: Unit, delta: float) -> void:
+	_shoot_unit(target, delta)
+
+
+func _fire_at_building(building, delta: float) -> void:
+	_shoot_point(building.center_world(), delta, true, true, building)
+
+
+## Anchored it only takes a building it reaches from where it stands — in the auto scan
+## AND in the re-acquisition (the latter was missing before the 2026-12-12 refactor).
+func _accepts_scanned_building(building) -> bool:
+	return not anchor_held or _reachable_while_held(building.center_world())
+
+
+## Picked up on the move: it is driving anyway, so it closes in (CLOSE_IN_RANGE).
+func _on_auto_engaged(driving: bool) -> void:
+	_closing_in = driving
+
+
+func _replace_ordered_target() -> bool:
+	return _focus_next_crew()
 
 
 func _tick_idle(delta: float) -> void:
 	_closing_in = false
-	_auto_acquire(delta)
+	super._tick_idle(delta)
 
 
 ## How close a target must be before it stops and fires: the full FIRE_RANGE
 ## when it stands, CLOSE_IN_RANGE while it is driving up to the target.
 func _attack_reach() -> float:
 	return CLOSE_IN_RANGE if _closing_in else fire_range()
-
-
-func _tick_attack(delta: float) -> void:
-	if active_crew_count() < MIN_MOVE_CREW:
-		attack_building = null
-		_end_attack()
-		_set_state(State.IDLE)
-		return
-	if _unit_target_attackable(attack_target) and attack_target.tribe_id != tribe_id:
-		_shoot_unit(attack_target, delta)
-		return
-	if attack_target != null:
-		if _target_ordered and _focus_next_crew():
-			return
-		_end_attack()
-	if _building_target_valid():
-		if _building_yields_to_units() and _due_to_scan(delta):
-			var u: Unit = _nearest_enemy_unit(aggro_radius())
-			if u != null:
-				_begin_attack(u)
-				return
-		_shoot_point(attack_building.center_world(), delta, true, true,
-			attack_building)
-		return
-	attack_building = null
-	_retarget_or_idle()
-
-
-func _retarget_or_idle() -> void:
-	if _target_ordered and _focus_next_crew():
-		return
-	_end_attack()
-	if active_crew_count() >= MIN_FIRE_CREW:
-		var u: Unit = _nearest_enemy_unit(aggro_radius())
-		if u != null:
-			_begin_attack(u)
-			return
-		var b = _scan_enemy_building(aggro_radius())
-		if b != null:
-			_set_building_target(b, true)
-			return
-	if not waypoint_queue.is_empty():
-		attack_building = null
-		_start_path_to(waypoint_queue[0])
-		return
-	attack_building = null
-	_set_state(State.IDLE)
 
 
 func _shoot_unit(target: Unit, delta: float) -> void:

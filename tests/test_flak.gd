@@ -561,6 +561,34 @@ func test_aggro_units_before_buildings() -> void:
 	_free_world(w)
 
 
+## Anchored, a building it cannot reach from where it stands (behind its turret arc) is
+## not picked up — neither by the auto scan nor by the re-acquisition after a lost
+## target (refactor 2026-12-12: before, only _auto_acquire checked it, so after a kill
+## the anchored flak could lock onto a building it would never hit).
+func test_anchored_flak_skips_unreachable_building_on_retarget() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	flak._heading = Vector3(0, 0, 1)
+	flak.facing = Vector3(0, 0, 1)
+	check(flak.set_anchor_held(true), "anchored")
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1, Vector2i(39, 49), 0, true)
+	check(hut != null and flak._flat_dist(flak.position, hut.center_world()) < flak.aggro_radius(),
+		"the hut stands within aggro")
+	check(not flak._reachable_while_held(hut.center_world()), "but behind the turret arc")
+	flak._target_search_timer = 0.0
+	check(not flak._auto_acquire(0.1) and flak.attack_building == null,
+		"the auto scan leaves it alone")
+	flak._retarget_or_idle()
+	check(flak.attack_building == null, "the re-acquisition leaves it alone too")
+	flak.set_anchor_held(false)
+	flak._retarget_or_idle()
+	check(flak.attack_building == hut, "not anchored it drives over and takes it")
+	_free_world(w)
+
+
 ## An ORDERED building is shot at even with an enemy unit inside aggro — the
 ## counterpart to test_aggro_units_before_buildings (user bug 2026-12-11).
 func test_ordered_building_is_not_dropped_for_units_in_range() -> void:

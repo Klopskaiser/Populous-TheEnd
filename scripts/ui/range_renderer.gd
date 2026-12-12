@@ -6,8 +6,9 @@ class_name RangeRenderer extends MeshInstance3D
 ## convert coverage of the army is easy to read at a glance. Shown kinds:
 ## firewarrior (fire range), preacher (convert range), catapult (fire range +
 ## a dim inner minimum-range ring). Siege CREW have no range of their own —
-## they belong to the vehicle — and are skipped. Rebuilt each frame while
-## enabled (few units of these kinds, cheap).
+## they belong to the vehicle — and are skipped. Rebuilt once per simulation step
+## while enabled (perf 2026-12-12: the rings follow units and terrain, which only change
+## in the 30 Hz step; rebuilding every render frame redid the same mesh).
 
 const C_FIREWARRIOR: Color = Color(1.0, 0.55, 0.15, 0.8)
 const C_PREACHER: Color = Color(0.65, 0.45, 1.0, 0.8)
@@ -33,6 +34,8 @@ var _im: ImmediateMesh = null
 ## open — lazily opened on the first ring so a frame with nothing to draw
 ## still ends up with 0 surfaces (matches TerrainRing.add_band's contract).
 var _batch_open: bool = false
+## Physics frame of the last rebuild; -1 forces one (toggle).
+var _built_physics_frame: int = -1
 
 
 func setup(p_unit_manager: UnitManager, p_player_id: int,
@@ -71,6 +74,7 @@ func _ready() -> void:
 
 func toggle() -> void:
 	enabled = not enabled
+	_built_physics_frame = -1
 	if not enabled and _im != null:
 		_im.clear_surfaces()
 
@@ -84,6 +88,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if not enabled or _unit_manager == null or _im == null:
 		return
+	var physics_frame: int = Engine.get_physics_frames()
+	if physics_frame == _built_physics_frame:
+		return
+	_built_physics_frame = physics_frame
 	_im.clear_surfaces()
 	_batch_open = false
 	for unit in _unit_manager.units:

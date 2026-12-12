@@ -176,6 +176,12 @@ var _table: Dictionary = {}
 ## kind -> PackedInt32Array of the resting frame per view slot (see rest_frames).
 var _rest: Dictionary = {}
 var _visual_phase: int = 0
+## Physics frame of the last full transform pass, and the slots that hopped then (perf
+## 2026-12-12): positions only change in the 30 Hz simulation step, so render frames in
+## between redo only the hopping units (their hop runs on the clock). -1 forces a full
+## pass (register/unregister outside the step).
+var _placed_physics_frame: int = -1
+var _hop_slots: PackedInt32Array = PackedInt32Array()
 ## Blob-shadow MultiMesh, slot-synchronous with _multimesh (same indices).
 var _blob_multimesh: MultiMesh = null
 
@@ -371,6 +377,7 @@ func register_unit(unit: Unit, owner: Tribe = null) -> void:
 	unit._render_pos = Vector3.INF
 	unit._render_frame = -1
 	unit._blob_hidden = false
+	_placed_physics_frame = -1
 	# Idle pacing, read ONCE here: _update_frame runs for a third of all units
 	# every frame, and a virtual call plus get_instance_id() per unit per frame
 	# would eat exactly what the VISUAL_SLICES stagger saves.
@@ -404,6 +411,7 @@ func unregister_unit(unit: Unit) -> void:
 	_units[index] = moved
 	_units.remove_at(last)
 	unit._render_index = -1
+	_placed_physics_frame = -1
 	if moved != unit:
 		moved._render_index = index
 		moved._render_pos = Vector3.INF
@@ -450,22 +458,38 @@ func _process(_delta: float) -> void:
 	# Transforms every frame, but only for units that actually moved. The blob
 	# shadow follows on the ground point (no hop offset); corpses hide theirs
 	# in the frame pass.
+	# Between two simulation steps nothing moved but the hop (see _placed_physics_frame).
+	var physics_frame: int = Engine.get_physics_frames()
+	if physics_frame == _placed_physics_frame:
+		for i in _hop_slots:
+			if i < _units.size():
+				_place(_units[i], hop_offset)
+		return
+	_placed_physics_frame = physics_frame
+	_hop_slots.clear()
 	for i in range(_units.size()):
 		var unit: Unit = _units[i]
-		var pos: Vector3 = unit.position
 		if unit.hop_visual:
-			pos.y += hop_offset * unit._render_scale
-		if unit.state == Unit.State.DEAD:
-			pos.y -= unit.corpse_sink_depth()
-		if pos != unit._render_pos:
-			unit._render_pos = pos
-			_multimesh.set_instance_transform(unit._render_index,
-				Transform3D(Basis.IDENTITY, pos))
-			if unit.state != Unit.State.DEAD:
-				var bs: float = unit._render_scale
-				_blob_multimesh.set_instance_transform(unit._render_index,
-					Transform3D(Basis.IDENTITY.scaled(Vector3(bs, 1.0, bs)), Vector3(
-						unit.position.x, unit.position.y + BLOB_Y, unit.position.z)))
+			_hop_slots.append(i)
+		_place(unit, hop_offset)
+
+
+## Writes the unit's sprite and blob transform when its drawn position changed.
+func _place(unit: Unit, hop_offset: float) -> void:
+	var pos: Vector3 = unit.position
+	if unit.hop_visual:
+		pos.y += hop_offset * unit._render_scale
+	if unit.state == Unit.State.DEAD:
+		pos.y -= unit.corpse_sink_depth()
+	if pos != unit._render_pos:
+		unit._render_pos = pos
+		_multimesh.set_instance_transform(unit._render_index,
+			Transform3D(Basis.IDENTITY, pos))
+		if unit.state != Unit.State.DEAD:
+			var bs: float = unit._render_scale
+			_blob_multimesh.set_instance_transform(unit._render_index,
+				Transform3D(Basis.IDENTITY.scaled(Vector3(bs, 1.0, bs)), Vector3(
+					unit.position.x, unit.position.y + BLOB_Y, unit.position.z)))
 
 
 func _update_frame(unit: Unit, cam_forward: Vector3, cam_right: Vector3,

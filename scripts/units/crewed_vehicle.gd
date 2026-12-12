@@ -911,7 +911,7 @@ func technician_speed_per_extra() -> float:
 
 
 ## Buff bits (x) and strength stacks (y) this vehicle currently grants `member`.
-## Base: none — the fire ram and the airship override it.
+## Base: none — GroundVehicle and the airship override it.
 func crew_aura_for(_member) -> Vector2i:
 	return Vector2i.ZERO
 

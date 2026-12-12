@@ -1,4 +1,4 @@
-class_name SiegeEngine extends CrewedVehicle
+class_name SiegeEngine extends GroundVehicle
 
 ## Belagerungswaffe (Katapult, phase 7f): a crewed VEHICLE, not a believer.
 ##
@@ -190,95 +190,44 @@ func _hull_for(u: Unit) -> Unit:
 	return u
 
 
-## Auto target acquisition (idle + aggressive move — NO explicit order). The
-## siege weapon FIRES at whatever is already in the fire band (units first,
-## then buildings) and, finding nothing to shoot, creeps toward the nearest
-## enemy BUILDING within aggro (stationary → catchable). It never auto-chases
-## a unit: as the slowest thing on the field it would just trundle after a
-## fleeing target forever without ever firing. Returns true when it engaged.
-func _auto_acquire(delta: float) -> bool:
-	if active_crew_count() < MIN_FIRE_CREW:
-		return false
-	if not _due_to_scan(delta):
-		return false
-	var u: Unit = _nearest_enemy_unit(fire_range())
-	if u != null:
-		_begin_attack(u)   # auto: _target_ordered stays false (no chase)
-		return true
-	var b = _scan_enemy_building(SIEGE_AGGRO)
-	if b != null:
-		_set_building_target(b, true)   # keep the move route (resume after)
-		return true
-	return false
+## Combat loop: GroundVehicle. The catapult FIRES at whatever is already in the fire
+## band (units first) and, finding nothing to shoot, creeps toward the nearest enemy
+## BUILDING within aggro (stationary → catchable). It never auto-chases a unit: as the
+## slowest thing on the field it would just trundle after a fleeing target forever
+## without ever firing.
+func _min_fire_crew() -> int:
+	return MIN_FIRE_CREW
 
 
-## Aggressive-move auto-engage (Unit._tick_move) and idle both use the same
-## acquisition, so a catapult sent into a base stops and bombards reliably.
-func _engage_on_sight(delta: float) -> bool:
-	return _auto_acquire(delta)
+func _min_move_crew() -> int:
+	return MIN_MOVE_CREW
 
 
-func _tick_idle(delta: float) -> void:
-	_auto_acquire(delta)
+func _unit_scan_radius() -> float:
+	return fire_range()
 
 
-## Bombardment. A live unit target takes precedence over the building focus;
-## a dead/gone target falls back to the building, then to re-acquisition.
-func _tick_attack(delta: float) -> void:
-	if active_crew_count() < MIN_MOVE_CREW:
-		attack_building = null
-		_end_attack()
-		_set_state(State.IDLE)
-		return
-	# The target boarded an airship after it was picked: switch to the hull and keep an
-	# explicit order explicit (_hull_for).
+func _building_scan_radius() -> float:
+	return SIEGE_AGGRO
+
+
+func _fire_at_unit(target: Unit, delta: float) -> void:
+	_bombard_unit(target, delta)
+
+
+func _fire_at_building(building, delta: float) -> void:
+	_bombard_point(building.center_world(), delta, true)
+
+
+## The target boarded an airship after it was picked: switch to the hull and keep an
+## explicit order explicit (_hull_for).
+func _refresh_attack_target() -> void:
 	var hull: Unit = _hull_for(attack_target)
 	if hull != attack_target:
 		var ordered: bool = _target_ordered
 		_begin_attack(hull)
 		if attack_target == hull:
 			_target_ordered = ordered
-	if _unit_target_attackable(attack_target) and attack_target.tribe_id != tribe_id:
-		_bombard_unit(attack_target, delta)
-		return
-	if attack_target != null:
-		_end_attack()   # dead/converted unit target: drop it cleanly
-	if _building_target_valid():
-		# A unit stepping into the fire band interrupts the siege (throttled);
-		# the building focus stays as the fallback afterwards. Only for an
-		# auto-picked building: an ORDERED one is bombarded until it falls.
-		if _building_yields_to_units() and _due_to_scan(delta):
-			var u: Unit = _nearest_enemy_unit(fire_range())
-			if u != null:
-				_begin_attack(u)
-				return
-		_bombard_point(attack_building.center_world(), delta, true)
-		return
-	attack_building = null
-	_retarget_or_idle()
-
-
-## Re-acquisition after a target is lost — same "fire, don't chase" rule as
-## _auto_acquire (the inherited version would lock the nearest enemy UNIT at
-## any range and the catapult would trundle after it instead of sieging).
-func _retarget_or_idle() -> void:
-	_end_attack()
-	if active_crew_count() >= MIN_FIRE_CREW:
-		var u: Unit = _nearest_enemy_unit(fire_range())
-		if u != null:
-			_begin_attack(u)
-			return
-		var b = _scan_enemy_building(SIEGE_AGGRO)
-		if b != null:
-			_set_building_target(b, true)   # keep the move route
-			return
-	# Nothing left to shoot: carry on to the pending (attack-)move destination.
-	if not waypoint_queue.is_empty():
-		attack_building = null
-		_start_path_to(waypoint_queue[0])
-		return
-	attack_building = null
-	_set_state(State.IDLE)
 
 
 ## Unit target: fire while it is in the band. Only an ORDERED target is chased
@@ -674,17 +623,6 @@ static func arm_snap(time: float) -> float:
 	if time < ARM_WIND_TIME:
 		return 1.0 - smoothstep(0.0, 1.0, time / ARM_WIND_TIME)
 	return 0.0
-
-
-## Working the catapult hardens a technician like the fire ram does (user spec
-## 2026-12-12): while he serves here he is fire-, panic- and conversion-resistant.
-## Only the technicians themselves, as on the ram and the crossbow flak — the
-## first one pays in these instead of fire rate.
-func crew_aura_for(member) -> Vector2i:
-	if member == null or member.unit_kind() != &"technician":
-		return Vector2i.ZERO
-	return Vector2i(Unit.BUFF_FIRE_RESIST | Unit.BUFF_PANIC_RESIST
-		| Unit.BUFF_CONVERT_RESIST, 0)
 
 
 ## How far she fires right now: FIRE_RANGE, 1 m more with a technician aboard (user spec

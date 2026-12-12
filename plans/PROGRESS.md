@@ -15106,3 +15106,66 @@ Entwurfsordner `tools/fahrzeuge/ausgang_turm` gelöscht (Nutzervorgabe).
   `diag_handbook_look.gd` nimmt die Fahrzeuge mit auf (Bild angesehen).
 - Nutzervorgabe: Feuerball-Zauber 40 % schneller, `Balance.FIREBALL_SPELL_SPEED` = 1,4 × `FIREBALL_BOLT_SPEED`
   (22,4 m/s); der Feuerregen behält 16 m/s (`FireballBolt.speed`, von `FireballSpell` gesetzt).
+
+## 2026-12-12: Refactor-Bewertung, gemeinsame Kampfschleife der Bodenfahrzeuge
+Nutzerauftrag: das Repo auf sinnvolle Refactors und Leistungsgewinne prüfen, nichts umstellen um des
+Umstellens willen. Ergebnis: kein großer Umbau. `golem.gd`, `unit.gd` und `sidebar.gd` sind groß, aber in
+sich stimmig; die Zauber haben eine saubere Basis. Messung am selben Tag: `benchmark_stress` Ø 25,7 ms,
+teuerstes Fenster 59,3 ms, schlimmster Tick 219 ms; `benchmark_mass` combat 2000/4000 13,2/24,2 ms;
+`benchmark_earlygame` je Bereich < 1,5 ms. Suite 115,6 s.
+
+Umgesetzt (Nutzerwahl „Fahrzeuge zuerst“): Katapult, Feuerramme und Bolzenwerfer trugen dieselben fünf
+Funktionen der Kampfschleife (`_auto_acquire`, `_engage_on_sight`, `_tick_idle`, `_tick_attack`,
+`_retarget_or_idle`) und dieselbe Technikeraura `crew_aura_for`. Neue Zwischenklasse `GroundVehicle`
+(`scripts/units/ground_vehicle.gd`, zwischen `CrewedVehicle` und den drei Fahrzeugen; das Luftschiff behält
+die Einheiten-Schleife) mit Haken: `_unit_scan_radius`, `_building_scan_radius`, `_fire_at_unit`,
+`_fire_at_building`, `_accepts_scanned_building`, `_on_auto_engaged`, `_replace_ordered_target`,
+`_refresh_attack_target`, `_min_fire_crew`, `_min_move_crew`, `_nearest_enemy_unit`. Dabei behoben: die Kopien
+waren auseinandergelaufen, der verankerte Bolzenwerfer prüfte die Erreichbarkeit eines Gebäudes nur in der
+automatischen Suche, nicht beim Nachzielen nach einem verlorenen Ziel. Test
+`test_anchored_flak_skips_unreachable_building_on_retarget` (schlug vorher fehl). Nach dem Umbau: Klassen-Cache
+einmal neu importieren (`--headless --import`).
+
+Gegenprobe im Labor (`diag_vehicle_scenario reps=36`, letzter Commit in einem eigenen Worktree gegen den
+Umbau): Feuerramme 127,4 gegen 140,8 übrige Gegner, Bolzenwerfer 70,0 gegen 76,7, Katapult 64,7 gegen 63,1.
+Jeder Stand wiederholt seine Werte exakt, der Unterschied kommt aber nicht vom Verhalten: die Simulation
+staffelt Suchzeitpunkte, Ausweichwinkel und Kampfgruppen nach `get_instance_id()` (`Unit._due_to_scan`,
+`UnitManager` Kampfgruppen), und eine neue Klasse verschiebt die IDs. Der alte Stand allein mit ein bis zwei
+zusätzlich angelegten Objekten je Gefecht ergab 135,5 und 134,4. **Folge für Labormessungen:** Unterschiede
+bis etwa 10 übrige Gegner sind Rauschen, auch wenn ein Lauf exakt reproduzierbar ist; für A/B mehrere
+ID-Verschiebungen mitteln.
+
+Offen aus der Bewertung (nicht umgesetzt): Leistung auf der Darstellungsseite (Cursor-Symbol prüft 10-mal je
+Sekunde jede Einheit per Projektion, Renderer-Schleifen laufen in jedem Bild statt je Simulationsschritt,
+Minimap zeichnet je Punkt, Feuerbälle der Feuerkrieger als Nodes ohne Pool), gemeinsame Prüfung für feindliche
+Zielgebäude, Kopien von `_ring_cells`/Fang auf begehbare Zellen/`_hash`, 15 nie aufgerufene Funktionen und
+3 unbenutzte Balance-Konstanten.
+
+## 2026-12-12: Kleine Leistungspunkte auf der Darstellungsseite
+Nutzerwahl aus der Refactor-Bewertung. Gemessen mit zwei neuen Harnischen, die die Headless-Benchmarks nicht
+abdecken (sie führen keinen UI-/Render-Code aus): `tests/benchmark_cursor_badge.gd`, `tests/benchmark_render_loops.gd`.
+
+- **Cursor-Symbol** (`SelectionManager.cursor_badge`, 10-mal je Sekunde, solange etwas angewählt ist): bei
+  3000 Gegnern 2,9–4,0 ms je Abfrage, jetzt ~0,9–1,0 ms. Neue exakte Vorprüfung `_sprite_surely_missed` in
+  `_pick_unit_at` (gilt auch für Klicks): eine Billboard-Figur liegt ganz in der Ebene durch ihren Fußpunkt
+  senkrecht zur Blickachse, ihr Klickrechteck also höchstens (1,2 × Körperhöhe + Liegeabsenkung) × Brennweite
+  / Tiefe Pixel plus Mindestgröße und Rand vom projizierten Fußpunkt entfernt. Projektion von Hand (Brennweite
+  einmal je Abfrage über `unproject_position` gemessen, `_pick_focal_px`), nur für perspektivische Kameras;
+  Fahrzeuge und Golems (Rumpf über `pick_size_m`/`pick_world_points`) nehmen immer den vollen Weg.
+  `position` statt `global_position`, weil die Einheiten unter dem `UnitManager` (ein `Node`) hängen. Der
+  Harnisch prüft die Gleichheit: 0 von 180 Punkten wählen anders, 35 925 von 36 036 Einheitenprüfungen fallen
+  früh heraus, keine zu Unrecht (Schalter `pick_prefilter` für den Vergleich). Fahrzeugsuche unter dem Cursor
+  (`_enemy_vehicle_under_cursor`, `enemy_device_at`) läuft über `UnitManager.vehicles` statt über alle Einheiten.
+- **Renderer-Schleifen** laufen nur nach einem neuen Simulationsschritt (`Engine.get_physics_frames()`, 30 Hz):
+  `UnitRenderer` (Transformationsdurchlauf; dazwischen nur die hüpfenden Einheiten, `_hop_slots`; An- und
+  Abmelden erzwingt einen vollen Durchlauf), `StatusFxRenderer` und `StarsRenderer` (zusätzlich bei gedrehter
+  Kamera), `WaterFxRenderer` (zusätzlich beim Animationsbild). Je Durchlauf bei 3000 Einheiten: UnitRenderer
+  6,5 ms (davon 3,2 ms gestaffelter Animationsdurchlauf, der weiter jedes Bild läuft), StatusFx 2,9 ms, Stars
+  0,7 ms, WaterFx 1,1 ms; ein übersprungenes Bild kostet je < 0,01 ms. Bei 60 FPS ist jedes zweite Bild ein
+  übersprungenes.
+- **Reichweitenanzeige** (`RangeRenderer`, Taste G) baut ihre Ringe einmal je Simulationsschritt statt in
+  jedem Bild.
+
+Geprüft: Ladecheck, Suite 11831 grün, `diag_burn_look` (Flammen und Symbole wie vorher). Nicht im laufenden
+Spiel gemessen (FPS-Anzeige im Stresstest steht aus). Größter verbleibender Posten der Darstellung ist der
+gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einheiten).

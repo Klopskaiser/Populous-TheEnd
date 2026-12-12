@@ -76,6 +76,9 @@ var _tracked: Dictionary = {}
 var _frame_timer: float = 0.0
 var _frame: int = 0
 var _tick: int = 0
+## Physics frame and camera orientation of the last icon pass (see _process).
+var _placed_physics_frame: int = -1
+var _placed_basis: Basis = Basis()
 
 
 func setup(p_unit_manager: UnitManager, p_tree_manager: TreeManager = null) -> void:
@@ -245,7 +248,6 @@ static func _sheet_frames(fx_name: StringName) -> Array[Texture2D]:
 func _process(delta: float) -> void:
 	if _unit_manager == null or _effects.is_empty():
 		return
-	_tick += 1
 	_frame_timer += delta
 	if _frame_timer >= FRAME_TIME:
 		_frame_timer = 0.0
@@ -256,6 +258,15 @@ func _process(delta: float) -> void:
 				(e.material as StandardMaterial3D).albedo_texture = \
 					textures[_frame % textures.size()]
 	var camera: Camera3D = get_viewport().get_camera_3d()
+	# Perf 2026-12-12: icon positions follow the units (30 Hz simulation step) and the
+	# camera's orientation; render frames with neither changed keep last frame's icons.
+	var cam_basis: Basis = camera.global_transform.basis if camera != null else Basis.IDENTITY
+	var physics_frame: int = Engine.get_physics_frames()
+	if physics_frame == _placed_physics_frame and cam_basis == _placed_basis:
+		return
+	_placed_physics_frame = physics_frame
+	_placed_basis = cam_basis
+	_tick += 1
 	# Along the camera's up axis the icons sit above the billboard sprite's
 	# head at every pitch (same reasoning as the StarsRenderer).
 	var up: Vector3 = camera.global_transform.basis.y if camera != null \
