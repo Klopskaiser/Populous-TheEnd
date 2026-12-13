@@ -615,6 +615,34 @@ func test_ordered_building_is_not_dropped_for_units_in_range() -> void:
 	_free_world(w)
 
 
+## Right-click on a building beyond its range (user bug 2026-12-13): it drives up,
+## sets down and fires. Before, it was sent to exactly CLOSE_IN_RANGE, stopped a hair
+## outside it and then "drove" to where it already stood for good — never firing.
+## A hut and a watchtower, each from three directions.
+func test_ordered_building_from_afar_is_reached_and_shot() -> void:
+	const TOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
+	for scene in [HUT_SCENE, TOWER_SCENE]:
+		for start in [Vector3(30, 0, 60), Vector3(32, 0, 45), Vector3(66, 0, 82)]:
+			var w: Dictionary = _make_world()
+			var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+				FLAK_SCENE, 0, start) as CrossbowFlak
+			_board_crew(w, flak)
+			_board_crew(w, flak)
+			var b: Building = w.building_manager.place(scene, w.tribe1, Vector2i(55, 59), 0, true)
+			check(flak._flat_dist(flak.position, b.center_world()) > flak.fire_range(),
+				"the building stands beyond its range")
+			w.commands.order_attack_building([flak] as Array[Unit], b)
+			var hp0: int = b.health
+			var ticks: int = 0
+			while b.health == hp0 and ticks < 400:
+				_tick_world(w)
+				ticks += 1
+			check(b.health < hp0, "%s from %s: driven up and fired (%.2f m, mode %d)" % [
+				b.display_name(), start, flak._flat_dist(flak.position, b.center_world()),
+				flak.mode])
+			_free_world(w)
+
+
 ## The first technician gives the fire ram's bonuses (speed, resistances); every
 ## further one -20 % reload and +15 % fire rate.
 func test_technician_bonuses() -> void:

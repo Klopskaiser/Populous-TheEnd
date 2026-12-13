@@ -15235,3 +15235,19 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
   jetzt `_plan_flight`.
 - Prüfung: `test_shaman_movement.gd` 78/0 (zusätzlich: Abflug erst am Klippenfuß, Landung an der
   Kante, Plateau mit zwei kurzen Flügen, Angriff aufs Plateau fliegt nur die Klippe).
+
+## 2026-12-13: Bolzenwerfer schoss nach Rechtsklick auf ein Gebäude nicht
+
+- Nutzerbericht: Rechtsklick auf ein gegnerisches Gebäude (Wachturm, Wohnhaus), der Bolzenwerfer
+  greift nicht an; erst nach einem Bewegungsbefehl nimmt er es selbst auf.
+- Ursache: `CrossbowFlak._shoot_point` schickte ihn auf `stand_off_point(..., CLOSE_IN_RANGE)`,
+  also auf genau 12 m. Er kam mit der Ankunftstoleranz knapp außerhalb an (12,00x m); die Prüfung
+  „weiter als `CLOSE_IN_RANGE`“ schickte ihn dann jeden Tick an seinen eigenen Standort. Er blieb
+  zusammengeklappt und schoss nie, ein neuer Befehl lief in dieselbe Falle. Das Katapult fährt
+  seit langem auf 85 % der Reichweite (`APPROACH_RANGE_FRACTION`) und hat das Problem nicht.
+- Behoben: Fahrziel `CLOSE_IN_RANGE - CLOSE_IN_MARGIN` (1 m), Abstellen weiter ab 12 m.
+- Erst falsch gedeutet: Mit Feuerkriegern im Turm verliert er Besatzung (2 Mann zum Feuern), das
+  ist Regel, nicht dieser Fehler.
+- Prüfung: `test_flak.gd` `test_ordered_building_from_afar_is_reached_and_shot` (Hütte und
+  Wachturm, je drei Richtungen; ohne Korrektur 4 Fehlschläge bei 12,00 m), Suite 12136/0. Im Spiel
+  nicht angespielt.
