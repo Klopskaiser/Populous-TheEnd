@@ -15251,3 +15251,26 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
 - Prüfung: `test_flak.gd` `test_ordered_building_from_afar_is_reached_and_shot` (Hütte und
   Wachturm, je drei Richtungen; ohne Korrektur 4 Fehlschläge bei 12,00 m), Suite 12136/0. Im Spiel
   nicht angespielt.
+
+## 2026-12-13: Bolzenwerfer hält die Stellung und nimmt, was er treffen kann
+
+- Nutzerberichte: (1) abgestellt auf ein Gebäude, eine Einheit marschiert in 12–14 m vorbei: er baut
+  ab, fährt 1 m heran, stellt wieder ab. (2) Er schoss gar nicht, weil seine Einheit für Bolzen
+  unerreichbar war, und ließ Gebäude in Reichweite liegen. Vorgabe: Solange er von seiner Stelle
+  aus etwas treffen kann, gibt er die Stellung nicht auf.
+- Ursachen: `_attack_reach` war mit `_closing_in` (Ziel auf der Fahrt aufgenommen) auch abgestellt
+  12 m; ein Bolzentreffer schob die Einheit über 14 m, dann fuhr er ihr nach statt zum Gebäude
+  zurückzukehren; die Zielwahl (`GroundVehicle._engage_nearest`) nahm die nächste Einheit bis 16 m,
+  auch ohne Schusslinie, und Gebäude nur ohne jede Einheit.
+- Umbau in `CrossbowFlak`: `_attack_reach` 14 m, sobald er nicht zusammengeklappt ist;
+  `_engage_nearest` zuerst `_unit_hittable_here`, dann `_building_hittable_in_range` (bis 8
+  Gebäude mit Linienprüfung), dann die alte Regel; `_hold_position_for` vor jedem Nachrücken eines
+  selbst gewählten Einheitenziels (außer Reichweite oder Linie zu); neuer Haken
+  `GroundVehicle._unit_to_leave_building_for`, beim Bolzenwerfer nur eine Einheit, die er trifft.
+  Befohlene Ziele verfolgt er weiter.
+- `test_aggro_units_before_buildings` umgestellt: eine Einheit außerhalb der Reichweite löst das
+  Gebäude nicht mehr ab, eine in Reichweite schon.
+- Prüfung: neue Tests `test_set_down_flak_holds_its_position_for_a_passing_unit`,
+  `test_set_down_flak_fires_out_to_full_range`, `test_set_down_flak_closes_in_when_nothing_is_in_range`,
+  `test_unreachable_unit_does_not_block_a_hittable_building` (mit dem alten Stand rot), Suite
+  12153/0. Im Spiel nicht angespielt.

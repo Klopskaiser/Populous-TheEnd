@@ -554,10 +554,18 @@ func test_aggro_units_before_buildings() -> void:
 	var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(55, 0, 63))
 	u.max_health = 1000
 	u.health = 1000
-	check(flak.reach_dist_to(u) > CrossbowFlak.FIRE_RANGE, "the unit stands beyond 13 m")
+	check(flak.reach_dist_to(u) > CrossbowFlak.FIRE_RANGE, "the unit stands beyond 14 m")
 	for i in range(10):
 		_tick_world(w)
-	check(flak.attack_target == u, "a unit within aggro takes priority over the building")
+	# User spec 2026-12-13: what it can hit from here first — a unit beyond its range no
+	# longer pulls it off a building in range (before: any unit within aggro did).
+	check(flak.attack_building == hut and flak.attack_target != u,
+		"a unit beyond its range does not pull it off the hut it can hit")
+	u.position = Vector3(50, u.position.y, 66)
+	u._sync_soa_pos()
+	for i in range(10):
+		_tick_world(w)
+	check(flak.attack_target == u, "a unit within its range takes priority over the building")
 	_free_world(w)
 
 
@@ -1095,4 +1103,141 @@ func test_flak_takes_an_enemy_right_beside_it() -> void:
 		_tick_world(w)
 		foe.position = Vector3(41.2, 0, 60.4)
 	check(foe.health < 1000, "it fires at an enemy right beside the wagon")
+	_free_world(w)
+
+
+
+func _deployed_on_hut(w: Dictionary) -> Array:
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1, Vector2i(52, 59), 0, true)
+	flak._target_search_timer = 0.0
+	flak._auto_acquire(0.1)
+	for i in range(60):
+		_tick_world(w)
+	return [flak, hut]
+
+
+## Set down on an auto-picked building, an enemy marching past at the edge of its range
+## (user spec 2026-12-13): it swings over and fires while it can hit him, and when he
+## is out of range (walked on, or shoved by a bolt) it goes back to the building. It
+## never packs up or moves while it has something to hit.
+func test_set_down_flak_holds_its_position_for_a_passing_unit() -> void:
+	var w: Dictionary = _make_world()
+	var pair: Array = _deployed_on_hut(w)
+	var flak: CrossbowFlak = pair[0]
+	var hut: Building = pair[1]
+	check(flak.mode == CrossbowFlak.Mode.DEPLOYED and hut.health < hut.max_health,
+		"set down and firing at the hut")
+	var stand: Vector3 = flak.position
+	var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(36, 0, 73))
+	u.max_health = 5000
+	u.health = 5000
+	u.order_move(Vector3(56, 0, 73))
+	var swung: bool = false
+	var packed: bool = false
+	var ammo0: int = flak.ammo
+	var fired_at_unit: bool = false
+	for i in range(120):
+		_tick_world(w)
+		if flak.attack_target == u:
+			swung = true
+			if flak.ammo < ammo0:
+				fired_at_unit = true
+		ammo0 = flak.ammo
+		packed = packed or flak.mode == CrossbowFlak.Mode.PACKING \
+			or flak.mode == CrossbowFlak.Mode.PACKED
+	check(swung and fired_at_unit, "it swung over to the marcher and fired")
+	check(not packed, "it never packed up")
+	check(flak.position.distance_to(stand) < 0.01, "and never moved (%s)" % [flak.position])
+	check(flak.attack_building == hut and flak.attack_target == null,
+		"with him out of range it is back on the hut")
+	_free_world(w)
+
+
+## Set down, a target 13 m away is shot from where it stands even when it was picked up
+## while driving (_closing_in): no pack-up to drive the last metre to 12 m.
+func test_set_down_flak_fires_out_to_full_range() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	flak.mode = CrossbowFlak.Mode.DEPLOYED
+	var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(53.3, 0, 60))
+	u.max_health = 5000
+	u.health = 5000
+	var stand: Vector3 = flak.position
+	flak._begin_attack(u)
+	flak._closing_in = true
+	var ammo0: int = flak.ammo
+	var steady: bool = true
+	for i in range(30):
+		_tick_world(w)
+		steady = steady and flak.mode == CrossbowFlak.Mode.DEPLOYED \
+			and flak.position.distance_to(stand) < 0.01
+		if flak.ammo < ammo0:
+			break   # (a bolt may shove him beyond 14 m; what follows is another case)
+	check(flak.ammo < ammo0, "it fires at 13 m")
+	check(steady, "without packing up or moving first")
+	_free_world(w)
+
+
+## A unit in range that no bolt can reach (behind an earth wall) and a hut in range with
+## a clear line (user bug 2026-12-13): it shoots the hut, both when scanning and when the
+## blocked unit already was its target — instead of not firing at all.
+func test_unreachable_unit_does_not_block_a_hittable_building() -> void:
+	for already_on_unit in [false, true]:
+		var w: Dictionary = _make_world()
+		for z in range(62, 74):
+			for x in range(45, 48):
+				w.td.set_vertex_height(x, z, 9.0)   # a 4 m wall north-east of the flak
+		w.nav.update_region(Rect2i(40, 58, 12, 20))
+		var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+			FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+		_board_crew(w, flak)
+		_board_crew(w, flak)
+		var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(49.5, 0, 68))
+		u.max_health = 5000
+		u.health = 5000
+		var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe1, Vector2i(51, 57), 0, true)
+		check(flak.reach_dist_to(u) <= flak.fire_range() and not flak._line_clear_to_unit(u),
+			"the warrior stands in range, but behind the wall")
+		check(flak._building_hittable_here(hut), "the hut is in range with a clear line (%.2f m, %s, line %s)" % [
+			flak._flat_dist(flak.position, hut.center_world()), hut.center_world(),
+			flak._line_clear(hut.center_world(), hut)])
+		if already_on_unit:
+			flak._begin_attack(u)
+		else:
+			flak._target_search_timer = 0.0
+			check(flak._auto_acquire(0.1) and flak.attack_building == hut,
+				"the scan takes the hut, not the warrior it cannot hit")
+		var hp0: int = hut.health
+		for i in range(80):
+			_tick_world(w)
+		check(hut.health < hp0, "it fires at the hut (%s)" % ("target was the warrior"
+			if already_on_unit else "scan"))
+		_free_world(w)
+
+
+## With nothing it can hit from where it stands it still closes in on a unit in aggro.
+func test_set_down_flak_closes_in_when_nothing_is_in_range() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	flak.mode = CrossbowFlak.Mode.DEPLOYED
+	var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(55.5, 0, 60))
+	u.max_health = 5000
+	u.health = 5000
+	var stand: Vector3 = flak.position
+	flak._target_search_timer = 0.0
+	flak._auto_acquire(0.1)
+	check(flak.attack_target == u, "the unit at 15 m is picked up")
+	for i in range(60):
+		_tick_world(w)
+	check(flak.position.distance_to(stand) > 0.5, "and it drives up to it (%s)" % [flak.position])
 	_free_world(w)
