@@ -566,9 +566,105 @@ func _tick_idle(delta: float) -> void:
 
 
 ## How close a target must be before it stops and fires: the full FIRE_RANGE
-## when it stands, CLOSE_IN_RANGE while it is driving up to the target.
+## when it stands, CLOSE_IN_RANGE while it is driving up to the target. Set down
+## (or setting down / packing) it always fires out to FIRE_RANGE (user spec
+## 2026-12-13: a unit 13 m away made it pack up and drive one metre closer).
 func _attack_reach() -> float:
-	return CLOSE_IN_RANGE if _closing_in else fire_range()
+	return CLOSE_IN_RANGE if _closing_in and mode == Mode.PACKED else fire_range()
+
+
+## True while it stands on its legs or is setting down / packing up.
+func _set_down() -> bool:
+	return mode != Mode.PACKED
+
+
+# --- Holding the position (user spec 2026-12-13) -----------------------------------
+# It shoots what it can hit from where it stands before it moves for anything: an AUTO
+# unit target that walks (or is shoved) out of range or behind cover hands over to
+# another unit it can hit, else to a building it can hit; only with nothing left to hit
+# from here does it pack up and close in. The auto scan picks in the same order (a unit
+# no bolt could reach no longer blocks a building in range). Ordered targets are still
+# followed.
+
+## The nearest enemy unit (not `exclude`) it can hit from where it stands: within
+## FIRE_RANGE and with a clear line.
+func _unit_hittable_here(exclude: Unit) -> Unit:
+	var u: Unit = _nearest_enemy_unit(fire_range())
+	if u == null or u == exclude or reach_dist_to(u) > fire_range() \
+			or not _line_clear_to_unit(u):
+		return null
+	return u
+
+
+func _building_hittable_here(building) -> bool:
+	var c: Vector3 = building.center_world()
+	return _flat_dist(position, c) <= fire_range() and _line_clear(c, building)
+
+
+## Nearest enemy building within FIRE_RANGE that a bolt reaches from here (and, held
+## anchored, within the turret arc); null when there is none.
+func _building_hittable_in_range():
+	if building_manager == null:
+		return null
+	var cands: Array = []   # [dist, building]
+	for b in building_manager.buildings:
+		if not is_instance_valid(b) or b.tribe_id == tribe_id or b.health <= 0 \
+				or not b.is_attackable():
+			continue
+		var d: float = _flat_dist(position, b.center_world())
+		if d <= fire_range() and _accepts_scanned_building(b):
+			cands.append([d, b])
+	cands.sort_custom(func(x, y): return x[0] < y[0])
+	for k in range(mini(cands.size(), LINE_CHECK_MAX_CANDIDATES)):
+		var b = cands[k][1]
+		var c: Vector3 = b.center_world()
+		if FlakBolt.line_reaches(terrain_data, nav_grid, _muzzle_toward(c), c, b):
+			return b
+	return null
+
+
+## Auto unit `target` cannot be hit from here: swap to what can. False when there is
+## nothing (it may move then).
+func _hold_position_for(target: Unit) -> bool:
+	if _target_ordered:
+		return false
+	var other: Unit = _unit_hittable_here(target)
+	if other != null:
+		_begin_attack(other)
+		return true
+	if _building_target_valid() and _building_hittable_here(attack_building):
+		_end_attack()   # GroundVehicle._tick_attack fires at the building again
+		return true
+	var b = _building_hittable_in_range()
+	if b != null:
+		_end_attack()
+		_set_building_target(b, true)   # an auto target: keeps the move route
+		return true
+	return false
+
+
+## Auto scan and re-acquisition: what it can hit from here first (unit, then building),
+## only then the GroundVehicle rule (nearest unit in aggro, to move up to, then a
+## building in aggro).
+func _engage_nearest() -> bool:
+	var u: Unit = _unit_hittable_here(null)
+	if u != null:
+		_begin_attack(u)
+		return true
+	var b = _building_hittable_in_range()
+	if b != null:
+		_set_building_target(b, true)
+		return true
+	return super._engage_nearest()
+
+
+## An auto-picked building it can hit (or any, once set down) yields only to a unit it
+## can hit from here (before: any unit within aggro, and it packed up to drive at one
+## 15 m away).
+func _unit_to_leave_building_for() -> Unit:
+	if _set_down() or _building_hittable_here(attack_building):
+		return _unit_hittable_here(null)
+	return super._unit_to_leave_building_for()
 
 
 func _shoot_unit(target: Unit, delta: float) -> void:
@@ -580,6 +676,8 @@ func _shoot_unit(target: Unit, delta: float) -> void:
 		return
 	var dist: float = reach_dist_to(target)
 	if dist > _attack_reach():
+		if _hold_position_for(target):
+			return
 		# Whoever is already in range beats the chase of an AUTO target; an
 		# ordered target (or the ordered vehicle's crew) is kept.
 		if not _target_ordered and _due_to_scan(delta):
@@ -598,6 +696,8 @@ func _shoot_unit(target: Unit, delta: float) -> void:
 		return
 	var aim: Vector3 = _lead_aim(target)
 	if not _line_clear(aim, target):
+		if _hold_position_for(target):
+			return
 		# A wall (or a building) is in the way: never fire into it, move up.
 		# An auto target gives way to one in range with a clear line.
 		if not _target_ordered and _due_to_scan(delta):

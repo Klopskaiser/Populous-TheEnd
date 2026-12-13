@@ -73,6 +73,12 @@ func _refresh_attack_target() -> void:
 	pass
 
 
+## The enemy unit that pulls the vehicle off an AUTO-picked building (Bolzenwerfer set
+## down: only one it can hit from where it stands).
+func _unit_to_leave_building_for() -> Unit:
+	return _nearest_enemy_unit(_unit_scan_radius())
+
+
 # --- Shared loop ---------------------------------------------------------------------
 
 ## Buff bits (x) and strength stacks (y) for `member`: working a ground vehicle hardens
@@ -144,7 +150,7 @@ func _tick_attack(delta: float) -> void:
 		# A unit stepping into the scan radius interrupts the siege (throttled); the
 		# building stays as the fallback. Only off an AUTO-picked building.
 		if _building_yields_to_units() and _due_to_scan(delta):
-			var u: Unit = _nearest_enemy_unit(_unit_scan_radius())
+			var u: Unit = _unit_to_leave_building_for()
 			if u != null:
 				_begin_attack(u)
 				return

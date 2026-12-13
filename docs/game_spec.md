@@ -905,9 +905,19 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
   ab, sobald er die 12 m unterschreitet (Fehlerbehebung 2026-12-13: Mit genau 12 m als Fahrziel
   blieb er bei einem Angriffsbefehl auf ein Gebäude knapp außerhalb stehen und schoss nie).
 - **Aggro 16 m** (bis 2026-12-11 abends: nur Einheiten in Reichweite, Gebäude nur auf Befehl):
-  - Von selbst nimmt er Einheiten bis 16 m ins Ziel und fährt ihnen bis dorthin nach.
-  - Ohne Einheit greift er Gebäude bis 16 m an; eine Einheit hat immer Vorrang und löst ein
-    Gebäudeziel ab.
+  - **Was er von hier treffen kann, zuerst (Nutzervorgabe 2026-12-13,
+    `CrossbowFlak._engage_nearest`, `_hold_position_for`):** Er wählt in dieser Reihenfolge eine
+    Einheit in Reichweite mit freier Schusslinie, ein Gebäude in Reichweite mit freier Linie, erst
+    dann eine Einheit bis 16 m, der er nachfährt, und zuletzt ein Gebäude bis 16 m. Eine Einheit,
+    die kein Bolzen erreicht (hinter einem Wall), blockiert also kein Gebäude, das er treffen
+    könnte.
+  - **Stellung halten:** Abgestellt schießt er immer bis zur vollen Reichweite (14 m), auch wenn er
+    das Ziel auf der Fahrt aufgenommen hat (`_attack_reach`). Läuft ein selbst gewähltes Ziel aus
+    der Reichweite oder hinter Deckung (oder schiebt ein Bolzen es hinaus), wechselt er auf eine
+    andere Einheit oder ein Gebäude, das er von hier trifft; nur wenn es nichts mehr zu treffen
+    gibt, baut er ab und rückt nach. Ein Gebäudeziel löst nur eine Einheit ab, die er von hier
+    trifft (`_unit_to_leave_building_for`; vorher jede Einheit bis 16 m, und er baute für eine
+    Einheit in 15 m ab, um 1 m heranzufahren).
   - Befohlene Ziele behält er. **Lufteinheiten trifft er nie** (Luftschiff samt Deck); ein Wachturm ist ein
   Gebäude und fängt den Bolzen ab (5 HP), seine Besatzung auf der Plattform erreicht er nicht.
 - **Bolzen:** fliegt **14 m** weit (`FLAK_BOLT_RANGE`), so weit wie die Angriffsreichweite, und senkt
