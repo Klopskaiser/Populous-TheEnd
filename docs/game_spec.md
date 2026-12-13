@@ -901,6 +901,9 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
   abstellt. Das gilt auch, wenn er auf der Fahrt ein Ziel aufnimmt. Steht er schon, schießt er bis
   14 m. So baut er nicht ständig ab und auf, wenn ein Ziel am Rand der Reichweite steht (wie der
   Krebsgang der Golemin, die bis tief in die Reichweite krabbelt).
+  Zu einem Gebäude fährt er einen Punkt `CLOSE_IN_MARGIN` (1 m) innerhalb der 12 m an und stellt
+  ab, sobald er die 12 m unterschreitet (Fehlerbehebung 2026-12-13: Mit genau 12 m als Fahrziel
+  blieb er bei einem Angriffsbefehl auf ein Gebäude knapp außerhalb stehen und schoss nie).
 - **Aggro 16 m** (bis 2026-12-11 abends: nur Einheiten in Reichweite, Gebäude nur auf Befehl):
   - Von selbst nimmt er Einheiten bis 16 m ins Ziel und fährt ihnen bis dorthin nach.
   - Ohne Einheit greift er Gebäude bis 16 m an; eine Einheit hat immer Vorrang und löst ein

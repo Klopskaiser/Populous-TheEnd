@@ -70,6 +70,11 @@ const LINE_CHECK_INTERVAL: float = 0.2
 const LINE_CHECK_MAX_CANDIDATES: int = 8
 ## Blocked building target: close in to this distance of the footprint centre.
 const BLOCKED_BUILDING_APPROACH: float = 4.0
+## Driving up to a building it heads for a point this far INSIDE CLOSE_IN_RANGE. Aimed
+## at exactly CLOSE_IN_RANGE it stopped a hair outside (path arrival tolerance), the
+## "still beyond close-in range" check then sent it to where it already stood, every
+## tick, and it never set down or fired (user bug 2026-12-13: right-click on a building).
+const CLOSE_IN_MARGIN: float = 1.0
 ## Recoil of the crossbow (visual only, placeholder model).
 const RECOIL_TIME: float = 0.12
 ## Steam engine of the model (visual only): flywheel speed in rad/s while it
@@ -618,13 +623,13 @@ func _shoot_point(target_pos: Vector3, delta: float, approach: bool,
 			return
 		_in_melee = false
 		_closing_in = true
-		_approach(stand_off_point(position, target_pos, CLOSE_IN_RANGE), delta)
+		_approach(stand_off_point(position, target_pos, CLOSE_IN_RANGE - CLOSE_IN_MARGIN), delta)
 		_face_point(target_pos)
 		return
 	if approach and _closing_in and _flat_dist(position, target_pos) > CLOSE_IN_RANGE:
 		# Driving up: on to CLOSE_IN_RANGE before it sets down.
 		_in_melee = false
-		_approach(stand_off_point(position, target_pos, CLOSE_IN_RANGE), delta)
+		_approach(stand_off_point(position, target_pos, CLOSE_IN_RANGE - CLOSE_IN_MARGIN), delta)
 		_face_point(target_pos)
 		return
 	if building != null and not _line_clear(target_pos, building):
