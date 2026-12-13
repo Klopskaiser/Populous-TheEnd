@@ -497,9 +497,31 @@ func order_attack(enemy: Unit) -> void:
 	super.order_attack(enemy)
 
 
+## Never at an own building (the catapult's anti-raider shot): a bolt stops at our own
+## walls and hurts nobody inside (user report 2026-12-13).
 func order_attack_building(building) -> void:
+	if building != null and is_instance_valid(building) and building.tribe_id == tribe_id:
+		return
 	_ordered_vehicle = null
 	super.order_attack_building(building)
+
+
+## Distance to an own building's footprint within which a melee attacker counts as
+## storming it.
+const STORM_MARGIN: float = 1.5
+
+
+## An enemy melee unit storming one of OUR buildings (assaulting it from up to
+## STORM_MARGIN off the footprint) or standing on a building cell: no target for the
+## flak — the bolts would fly into our own walls (user spec 2026-12-13). Raiders inside
+## are out of the world anyway (State.RAID).
+func _storms_own_building(u: Unit) -> bool:
+	if nav_grid != null and nav_grid.is_cell_blocked_by_building(nav_grid.world_to_cell(u.position)):
+		return true
+	var b = u.attack_building
+	if b == null or not is_instance_valid(b) or b.tribe_id != tribe_id or u._is_ranged():
+		return false
+	return b.footprint_distance_to(Vector2(u.position.x, u.position.z)) <= STORM_MARGIN
 
 
 ## The ordered vehicle's next crew member becomes the (ordered) target; false
@@ -668,6 +690,10 @@ func _unit_to_leave_building_for() -> Unit:
 
 
 func _shoot_unit(target: Unit, delta: float) -> void:
+	if _storms_own_building(target):
+		_end_attack()   # now at our own walls: no longer a target (2026-12-13)
+		_retarget_or_idle()
+		return
 	_track_target(target, delta)
 	if anchor_held and not _target_ordered and not _reachable_while_held(target.position):
 		# Held anchored it cannot follow an auto target that left its arc or range.
@@ -919,6 +945,8 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 			continue
 		if not u.is_targetable() or u.rides_airborne() or u.garrison_housed:
 			continue
+		if _storms_own_building(u):
+			continue   # its bolts would only stick in our own walls (2026-12-13)
 		var d: float = reach_dist_to(u)
 		if d > max_range or too_close(u.position):
 			continue

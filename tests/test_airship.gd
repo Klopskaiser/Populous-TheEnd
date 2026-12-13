@@ -146,6 +146,40 @@ func test_wharf_produces_an_airship() -> void:
 	_free_world(w)
 
 
+## Dense forest right around the wharf, on the entrance and the rollout spot (user
+## question 2026-12-13: "could a tree block the entrance or exit?"): trees are no
+## obstacles here, the technicians walk in, fell the wood themselves and the airship
+## rolls out.
+func test_wharf_in_a_forest_still_produces() -> void:
+	var w: Dictionary = _make_world()
+	var ws: AirshipWharf = w.building_manager.place(
+		WHARF_SCENE, w.tribe, Vector2i(60, 60), 0, true) as AirshipWharf
+	var rect: Rect2i = ws.footprint_rect().grow(6)
+	var planted: int = 0
+	for z in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c: Vector2i = Vector2i(x, z)
+			if ws.footprint_rect().has_point(c) or not w.nav.is_cell_walkable(c) \
+					or w.tree_manager.has_tree_at(c):
+				continue
+			w.tree_manager.spawn_tree(c, 3)
+			planted += 1
+	var door: Vector2i = w.nav.world_to_cell(ws.entrance_world())
+	check(w.tree_manager.has_tree_at(door), "a tree stands right on the entrance (%d planted)" % planted)
+	var techs: Array[Unit] = []
+	for k in range(4):
+		techs.append(w.unit_manager.spawn_unit(TECHNICIAN_SCENE, 0,
+			ws.entrance_world() + Vector3(float(k) - 1.5, 0.0, 3.0)))
+	w.commands.order_workshop(techs, ws)
+	var ticks: int = 0
+	while w.tribe.owned_airship_count() == 0 and ticks < 3000:
+		_tick_world(w)
+		ticks += 1
+	check(w.tribe.owned_airship_count() == 1,
+		"the airship rolled out in the forest (%.0f s, stock %d)" % [ticks * 0.1, ws.stock_wood()])
+	_free_world(w)
+
+
 # --- Boarding & ownership ----------------------------------------------------------------
 
 func test_everyone_boards_including_the_shaman() -> void:
