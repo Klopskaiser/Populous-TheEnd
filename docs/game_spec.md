@@ -753,6 +753,11 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
 - **Kamera:** nur mit Overdrive zoomt sie über die ferne Stufe hinaus in Schritten von ×1,4 bis 2500 m
   Abstand, die Sichtweite wächst mit (`CameraRig.enable_overdrive_zoom`, `Main.OVERDRIVE_CAMERA_MAX_BOOM`);
   ohne Overdrive bleibt es bei 117 m.
+- **Startmission, blaue Luftschiffwerft:** steht seit 2026-12-13 im Westen der blauen Basis
+  (`Main._setup_chamber_blue`, Anker −14/+14). Vorher stand ihr Eingang etwa 11 m vor dem südlichen
+  roten Wachturm (Feuerkrieger und Prediger, 12 m Reichweite): Die Techniker brannten an der Tür,
+  ließen die Arbeit fallen, starben, und die Werft baute praktisch nichts (Nutzerbericht).
+  Ein fertiges Fahrzeug wartet weiter am Ausgang auf Besatzung, bevor das nächste beginnt.
 - **Startmission:** seit 2026-12-10 abends ohne Golems (Nutzerwunsch; vorher standen dort zwei, mit Overdrive die
   große einen Schritt vor 1 km). Den Overdrive probiert man an einer selbst beschworenen Golemin.
 - Bekannt: der Brandeffekt ist bei dieser Größe grob gepixelt; steht die Kamera in ihrem Körper, ist sie
@@ -918,6 +923,14 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
     gibt, baut er ab und rückt nach. Ein Gebäudeziel löst nur eine Einheit ab, die er von hier
     trifft (`_unit_to_leave_building_for`; vorher jede Einheit bis 16 m, und er baute für eine
     Einheit in 15 m ab, um 1 m heranzufahren).
+  - **Keine Ziele an eigenen Gebäuden (Nutzervorgabe 2026-12-13, `CrossbowFlak._storms_own_building`):**
+    Gegnerische Nahkämpfer, die ein eigenes Gebäude stürmen (bis 1,5 m am Grundriss,
+    `STORM_MARGIN`) oder auf einer Gebäudezelle stehen, nimmt er nicht ins Ziel und lässt sie
+    fallen, sobald sie dort ankommen; die Bolzen blieben nur in den eigenen Wänden stecken.
+    Plünderer im Gebäude sind ohnehin aus der Welt. Fernkämpfer, die das Gebäude beschießen,
+    bleiben Ziele. Einen Befehl auf ein eigenes Gebäude (Anti-Plünderer-Schuss des Katapults)
+    nimmt er nicht an; beim Rechtsklick auf das eigene geplünderte Gebäude stellt er sich mit den
+    übrigen Einheiten am Rand auf.
   - Befohlene Ziele behält er. **Lufteinheiten trifft er nie** (Luftschiff samt Deck); ein Wachturm ist ein
   Gebäude und fängt den Bolzen ab (5 HP), seine Besatzung auf der Plattform erreicht er nicht.
 - **Bolzen:** fliegt **14 m** weit (`FLAK_BOLT_RANGE`), so weit wie die Angriffsreichweite, und senkt

@@ -1241,3 +1241,39 @@ func test_set_down_flak_closes_in_when_nothing_is_in_range() -> void:
 		_tick_world(w)
 	check(flak.position.distance_to(stand) > 0.5, "and it drives up to it (%s)" % [flak.position])
 	_free_world(w)
+
+
+
+## Enemies storming one of our own buildings in melee (or standing in its footprint) are
+## no targets: the bolts would only stick in our own walls (user report 2026-12-13). A
+## ranged foe bombarding it from afar still is, and so is a melee foe further off. An
+## order on the own raided building (the catapult's anti-raider shot) is ignored.
+func test_flak_ignores_foes_storming_own_buildings() -> void:
+	const FIRE_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = w.unit_manager.spawn_unit(
+		FLAK_SCENE, 0, Vector3(40, 0, 60)) as CrossbowFlak
+	_board_crew(w, flak)
+	_board_crew(w, flak)
+	var hut: Building = w.building_manager.place(HUT_SCENE, w.tribe, Vector2i(46, 58), 0, true)
+	var rect: Rect2i = hut.footprint_rect()
+	var at_wall: Vector3 = Vector3(float(rect.end.x) + 0.8, 0.0, float(rect.position.y) + 1.0)
+	var u: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, at_wall)
+	u.attack_building = hut
+	check(flak._storms_own_building(u), "a warrior at the wall of our hut storms it")
+	check(flak._nearest_enemy_unit(flak.aggro_radius()) == null, "and is no target")
+	flak._begin_attack(u)
+	flak._tick_attack(TICK)
+	check(flak.attack_target != u, "one already targeted is dropped")
+	u.position = at_wall + Vector3(4.0, 0.0, 0.0)
+	check(not flak._storms_own_building(u) and flak._nearest_enemy_unit(flak.aggro_radius()) == u,
+		"4 m off the wall he is a target again")
+	u.position = at_wall
+	var fw: Unit = w.unit_manager.spawn_unit(FIRE_SCENE, 1, at_wall + Vector3(0.0, 0.0, 1.0))
+	fw.attack_building = hut
+	check(not flak._storms_own_building(fw), "a firewarrior bombarding it is no stormer")
+	var hp0: int = hut.health
+	flak.order_attack_building(hut)
+	check(flak.attack_building != hut, "an order on its own hut is ignored")
+	check(hut.health == hp0, "and the hut is untouched")
+	_free_world(w)

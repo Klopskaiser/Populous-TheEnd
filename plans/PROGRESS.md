@@ -15274,3 +15274,39 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
   `test_set_down_flak_fires_out_to_full_range`, `test_set_down_flak_closes_in_when_nothing_is_in_range`,
   `test_unreachable_unit_does_not_block_a_hittable_building` (mit dem alten Stand rot), Suite
   12153/0. Im Spiel nicht angespielt.
+- Nachtrag am selben Tag (Nutzerbericht: „der hat auf mein eigenes Gebäude geballert“): Gegner, die
+  ein eigenes Gebäude im Nahkampf stürmen oder auf einer Gebäudezelle stehen, sind keine Ziele mehr
+  (`_storms_own_building`, in `_nearest_enemy_unit` und `_shoot_unit`); Befehl auf ein eigenes
+  Gebäude ignoriert er, `SelectionManager._dispatch_own_raided_building` zählt ihn nicht zu den
+  Katapulten. Im Test liefen die Stürmer so schnell hinein, dass das Fehlbild nicht nachzustellen
+  war; geprüft wird die Regel direkt (`test_flak_ignores_foes_storming_own_buildings`). Suite
+  12160/0.
+
+## 2026-12-13: Startmission – blaue Luftschiffwerft baute nichts
+
+- Nutzerbericht: Besetzt man die Werft in der Startmission, bauen die Techniker keine Fahrzeuge,
+  auch nach Tausch der Besatzung nicht.
+- Diagnose `tests/diag_wharf_start_mission.gd` (Startmission ohne Fenster, 4 Techniker, Zustand
+  alle paar Sekunden): Der Eingang lag etwa 11 m vor dem südlichen roten Wachturm (Feuerkrieger und
+  Prediger, 9 + 3 m). Techniker an der Tür brannten, fielen aus dem Auftrag und starben; nach 40 s
+  war nur noch einer übrig, das erste Luftschiff erst nach rund 140 s fertig.
+- Behoben: Werft nach `anchor + (-14, 14)` (Westen, vom Gegner abgewandt). Danach alle vier am
+  Leben, Luftschiff nach rund 60 s. `diag_start_spawn.gd chamber`: Fundament eben, Tür erreichbar.
+- Danach wartet die Werft, bis das fertige Luftschiff bemannt den Ausgang räumt (`exit_blocked`,
+  Auto-Besatzung nur aus untätigen Braves im Umkreis) – gewollt, nicht geändert.
+- Nutzerfrage: Können die vielen Bäume an der Werft Ein- oder Ausgang blockiert haben? Nein: Bäume
+  sind keine Hindernisse (weder für Fußgänger noch für Fahrzeuge), auf Grundrissen wachsen keine.
+  Geprüft mit `test_airship.gd` `test_wharf_in_a_forest_still_produces` (Wald 6 Zellen rund um die
+  Werft, ein Baum auf dem Eingang, Techniker fällen selbst): Das Luftschiff rollt aus. Suite 12162/0.
+
+## 2026-12-13: Katapult – erster Schuss dauert lange (Diagnose, keine Änderung)
+
+- Nutzerbericht: Für den ersten Schuss braucht das Katapult ewig, danach geht es schneller.
+- Code: keine eigene Wartezeit vor Schuss 1 (`SiegeEngine._fire_cooldown` startet bei 0). Vor dem
+  ersten Schuss gelten nur: 2 Mann an Bord (`MIN_FIRE_CREW`, mit 1 Mann fährt es schon), Ausrichtung
+  mit `SIEGE_TURN_RATE` 2 rad/s (bis 1,6 s), 0,2 s Beobachtung eines bewegten Ziels
+  (`SIEGE_LEAD_MIN_TRACK`), Ziel innerhalb 16 m.
+- Gemessen (`tests/diag_catapult_first_shot.gd`, Startmission, Hütte in 24 m): Schuss 1 fällt sofort
+  beim Erreichen von 15,9 m. In der Testwelt Schuss 1 nach 0,8–1,6 s bei Zielen in Reichweite; nur
+  ein befohlener, weglaufender Krieger kostete 23 s (das Katapult fährt mit 2 m/s hinterher).
+- Offen: welche Lage der Nutzer im Spiel hatte (Einheit oder Gebäude als Ziel).

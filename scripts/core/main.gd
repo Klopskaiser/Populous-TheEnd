@@ -804,7 +804,7 @@ func _setup_chamber_blue(tribe: Tribe, anchor: Vector2i, nav: NavGrid) -> void:
 		[FORESTER_SCENE, anchor + Vector2i(-17, -3)],
 		[WORKSHOP_SCENE, anchor + Vector2i(5, -12)],
 		[TRAINING_HALL_SCENE, anchor + Vector2i(13, -4)],
-		[AIRSHIP_WHARF_SCENE, anchor + Vector2i(15, 6)],
+		[AIRSHIP_WHARF_SCENE, anchor + Vector2i(-14, 14)],
 		[WATCHTOWER_SCENE, anchor + Vector2i(0, -7)],
 	], nav)
 	# One unmanned vehicle of each kind next to the base (crew via right-click).

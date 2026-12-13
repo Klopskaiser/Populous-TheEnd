@@ -1632,8 +1632,8 @@ func _dispatch_own_raided_building(building: Building) -> bool:
 	var engines: Array[Unit] = []
 	var rest: Array[Unit] = []
 	for u in selected:
-		if u is CrewedVehicle:
-			engines.append(u)
+		if u is CrewedVehicle and not u is CrossbowFlak:
+			engines.append(u)   # (the flak's bolts stop at own walls: it lines up instead)
 		else:
 			rest.append(u)
 	if engines.is_empty():
