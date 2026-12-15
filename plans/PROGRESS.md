@@ -15310,3 +15310,32 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
   beim Erreichen von 15,9 m. In der Testwelt Schuss 1 nach 0,8–1,6 s bei Zielen in Reichweite; nur
   ein befohlener, weglaufender Krieger kostete 23 s (das Katapult fährt mit 2 m/s hinterher).
 - Offen: welche Lage der Nutzer im Spiel hatte (Einheit oder Gebäude als Ziel).
+
+## 2026-12-13: Testsuite ausgedünnt
+
+- Anlass (Nutzer): Die Suite war auf 88 Dateien, 1866 Tests, 12.162 Checks und rund 48.300 Zeilen
+  gewachsen. Vier Durchsichten nach Themen (Golems; Fahrzeuge und Kampf; KI und Welt; Wirtschaft,
+  Zauber, Einheiten, Gebäude), jeder Kandidat am Spielcode gegengeprüft.
+- Gelöscht (34 Tests, nur sichere Fälle): echte Doppel, bei denen die Regel in der gemeinsamen
+  Fahrzeug-Basisklasse sitzt (Wiedergeburtsstätte als Ziel, Besatzung ignoriert Fernbeschuss,
+  Techniker-Resistenzen der Ramme, Techniker-Nahkampfanteile), Doppel in Wirtschaft und Bau (Holz
+  fällen, Hüttenrate, arbeitende Baustelle, Feuerballwurf, Manaformel), Tests, die nur Konstanten
+  abfragen oder im Test selbst nachrechnen (z. B. Katapult-Aggro, Szenariowerte, Kartengrößen,
+  Baumfaktor, Feuersturm, Hypnose, Trainingshalle, Kollisionsabstände), ein Test, der seinen
+  Rückfallpfad nie erreichte (`_base_island`), und die beiden rechnerabhängigen
+  2000-Einheiten-Zeitbudgets in `test_perf.gd` (Messung bleibt in `benchmark_mass.gd`).
+- Einzigartige Prüfungen der gelöschten Gegenstücke wurden in den verbleibenden Test übernommen
+  (Kollisionsschalter der Dämonengolemin im Manager, Plateau/Kontinent beim Kleinkartenzuschlag,
+  „Baum ganz geerntet“). Behalten, obwohl vorgeschlagen: Genesis-Durchlauf ab Stufe 1 (einziger Test
+  des Manager-Schalters nach Genesis-Stufenaufstieg) und Rammen-Gebäudeziel (Ende-zu-Ende-Fall aus
+  einem Nutzerbericht, eigene Einheitensuche der Ramme).
+- `test_ranged_harassment_never_costs_the_catapult_its_crew` hing am Zufallsstrom: ein Feuerball warf
+  ein Crewmitglied in eine Rolle, `active_crew_count` sank kurz. Jetzt prüft der Test, dass niemand
+  den Schützen verfolgt und kein Lebender aus der Crew fällt; mit abgeschaltetem
+  `crew_defends_melee_only` wird er rot.
+- Zusammengelegt (keine Tests verloren, doppelte Helfer entfernt, abweichende umbenannt):
+  `test_trees.gd` (aus tree_types, tree_priority, tree_growth_spell, build_over_trees), `test_hut.gd`
+  (hut_crew, hut_upgrades), `test_building_visuals.gd` (building_emblem, building_skeleton, work_fx),
+  `test_preachers.gd` (preach_disturb, conversion_targeting), construction_decay in
+  `test_construction_stuck.gd`, genesis_depot_haul in `test_wood_depot.gd`.
+- Ergebnis: 78 Dateien, 1832 Tests, 12.057 Checks, rund 47.800 Zeilen; Suite grün, 115 s.

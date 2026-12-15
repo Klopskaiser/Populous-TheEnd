@@ -1319,9 +1319,10 @@ func test_attack_clips_alternate_legs_and_follow_the_airships_height() -> void:
 	_free_world(w)
 
 
-## Ab Stufe 7 trampelt der Gigant auch Gebaeude nieder: eine Zerstoerungsstufe
-## alle 2 s je feindlichem Gebaeude unter seinem Koerper, solange er laeuft.
-func test_giant_tramples_buildings_one_stage_every_two_seconds() -> void:
+## Ab Stufe 7 trampelt der Gigant auch Gebaeude nieder: seit 2026-11-18 je
+## GOLEM_TRAMPLE_BUILDING_INTERVAL die Haelfte des Trampelschadens in Lebenspunkten
+## je feindlichem Gebaeude unter seinem Koerper, solange er laeuft.
+func test_giant_tramples_buildings_every_interval() -> void:
 	var w: Dictionary = _make_world()
 	var hut: Building = w.bm.place(HUT_SCENE, w.t1, Vector2i(48, 48), 0, true)
 	var own_hut: Building = w.bm.place(HUT_SCENE, w.t0, Vector2i(48, 56), 0, true)
@@ -3021,35 +3022,6 @@ func test_stomp_opens_the_assault_and_the_slams_follow_without_a_switch() -> voi
 	check(saw_stomp, "she opens with the stomp")
 	check(hurt_by_stomp, "its landing hurts all ten")
 	check(saw_ground and not saw_switch, "then she strikes from the crouch — no stance switch at all")
-	_free_world(w)
-
-
-## Trampeln auf Gebaeude (seit 2026-11-18 ueber Lebenspunkte): je Sekunde die Haelfte des Trampelschadens;
-## Fahrzeuge behalten ihre 2 s.
-func test_trampling_takes_hit_points_off_a_building_every_second() -> void:
-	check_near(Balance.GOLEM_TRAMPLE_BUILDING_INTERVAL, 1.0, "buildings every second, like units")
-	check_near(Balance.GOLEM_TRAMPLE_VEHICLE_INTERVAL, 2.0, "vehicles keep their 2 s")
-	var w: Dictionary = _make_world()
-	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
-	_level_to(g, 7)
-	var hut: Building = w.bm.place(HUT_SCENE, w.t1, Vector2i(49, 49), 0, true)
-	var step: Vector3 = Vector3(0.4, 0, 0)
-	var td: int = Golem.building_damage_for(g.trample_damage())
-	var hits_at: Array = []
-	var last: int = hut.health
-	var t: float = 0.0
-	for i in range(85):
-		g._tick_pos = g.position - step
-		g._tick_trample(TICK)
-		t += TICK
-		if hut.health < last:
-			check(last - hut.health == td, "each time half the trampling damage (%d)" % (last - hut.health))
-			last = hut.health
-			hits_at.append(t)
-	check(hits_at.size() >= 8, "8,5 s of walking over it: about once a second (%d)" % hits_at.size())
-	if hits_at.size() >= 3:
-		check_near(hits_at[1] - hits_at[0], 1.0, "one second apart (%.1f)" % (hits_at[1] - hits_at[0]), TICK * 1.5)
-		check_near(hits_at[2] - hits_at[1], 1.0, "and again", TICK * 1.5)
 	_free_world(w)
 
 

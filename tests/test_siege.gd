@@ -2011,16 +2011,6 @@ func test_catapult_auto_scan_skips_the_reincarnation_site() -> void:
 	_free_world(w)
 
 
-func test_fire_ram_refuses_an_order_on_the_reincarnation_site() -> void:
-	var w: Dictionary = _make_world()
-	var site: Building = w.building_manager.place(SITE_SCENE_10G, w.tribe1,
-		Vector2i(50, 50), 0, true)
-	var ram = w.unit_manager.spawn_unit(FIRE_RAM_SCENE, 0, Vector3(40, 0, 40))
-	ram.order_attack_building(site)
-	check(ram.attack_building == null, "Feuerramme nimmt den Kreis nicht als Ziel")
-	_free_world(w)
-
-
 func test_airship_refuses_an_order_on_the_reincarnation_site() -> void:
 	var w: Dictionary = _make_world()
 	var site: Building = w.building_manager.place(SITE_SCENE_10G, w.tribe1,
@@ -2437,11 +2427,6 @@ func test_catapult_hits_a_target_walking_across() -> void:
 		check(foe.health < foe.max_health or foe.state == Unit.State.DEAD,
 			"the stone lands on the brave (health %d)" % foe.health)
 	_free_world(w)
-
-
-## User spec 2026-12-06: aggro radius 22 m.
-func test_catapult_aggro_radius() -> void:
-	check_near(SiegeEngine.SIEGE_AGGRO, 22.0, "the catapult scans 22 m around itself")
 
 
 ## Bug 2026-12-10 (user report: cap raised, no further catapult until one died):

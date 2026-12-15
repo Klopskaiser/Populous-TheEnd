@@ -26,7 +26,7 @@ func _flat_terrain(h: float = 5.0) -> TerrainData:
 	return td
 
 
-## Plateau world from test_tree_priority: high level (9 m) for x <= 40, low
+## Plateau world from the tree-priority tests in test_trees.gd: high level (9 m) for x <= 40, low
 ## level (3 m) for x >= 46, hard cliff between them — except a walkable ramp at
 ## z 60..70. Both levels are ONE island, connected only by that ramp.
 func _plateau_terrain() -> TerrainData:
@@ -241,25 +241,6 @@ func test_area_job_fills_carry_capacity_before_delivering() -> void:
 			break
 	check(delivered_at == Brave.CARRY_CAPACITY,
 		"delivery starts only with a FULL load (%d), not after one piece" % delivered_at)
-	brave._interrupt_tasks()
-	_free_world(w)
-
-
-func test_single_tree_order_still_delivers_one_piece_per_trip() -> void:
-	# Regression guard for the unchanged path: order_chop keeps its one-piece
-	# behaviour, only the AREA order fills the load.
-	var w: Dictionary = _make_world()
-	w.bm.place(HUT_SCENE, w.tribe, Vector2i(10, 10), 0, true)
-	var tree: TreeResource = w.tm.spawn_tree(Vector2i(20, 20), 4)
-	var brave: Brave = _brave_at(w, Vector2i(20, 21))
-	check(brave.order_chop(tree), "order_chop reports acceptance")
-	var carried: int = -1
-	for i in range(2000):
-		brave.tick(TICK)
-		if brave.task == Brave.Task.DELIVER:
-			carried = brave.carried_wood
-			break
-	check(carried == 1, "the single-tree order still carries ONE piece per trip")
 	brave._interrupt_tasks()
 	_free_world(w)
 

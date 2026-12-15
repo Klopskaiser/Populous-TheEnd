@@ -24,9 +24,3 @@ func test_labels() -> void:
 	check(MatchConfig.vehicle_label(MatchConfig.VEHICLE_FLAK) == "Bolzenwerfer", "bolt thrower label")
 	check(MatchConfig.vehicle_battle(MatchConfig.VEHICLE_FLAK).mode_label()
 		== "Fahrzeugszenario (Bolzenwerfer)", "mode label names the vehicle")
-
-
-func test_scenario_values() -> void:
-	check(Balance.VEHICLE_SCENARIO_ARMY == 100, "own army of 100")
-	check(Balance.VEHICLE_SCENARIO_ENEMIES == 200, "200 enemies")
-	check(Balance.VEHICLE_SCENARIO_VEHICLES == 5, "five vehicles")

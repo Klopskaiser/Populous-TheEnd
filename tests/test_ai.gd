@@ -1701,14 +1701,6 @@ func test_army_mix_order_is_deterministic() -> void:
 			"a tied deficit resolves the same way every time")
 
 
-func test_attack_wave_scales_to_late_game() -> void:
-	var wave: int = AIState.ARMY_ATTACK_SIZE
-	for i in range(50):
-		wave = mini(wave + AIState.ATTACK_WAVE_GROWTH, AIState.ATTACK_WAVE_MAX)
-	check(wave == AIState.ATTACK_WAVE_MAX, "the wave grows into the cap")
-	check(AIState.ATTACK_WAVE_MAX >= 100, "late-game waves are three digits")
-
-
 func test_first_attack_comes_later() -> void:
 	var snap: Dictionary = AIState.make_snapshot(30, 15,
 		AIState.ARMY_ATTACK_SIZE - 1, 3, 3, true)
@@ -2134,15 +2126,6 @@ func test_camp_targets_are_capped_per_kind() -> void:
 	for kind in [&"warrior_camp", &"firewarrior_camp", &"temple"]:
 		check(int(huge[kind]) == Balance.AI_MAX_CAMPS_PER_KIND,
 			"%s auf AI_MAX_CAMPS_PER_KIND gedeckelt" % kind)
-
-
-func test_camp_targets_derive_from_the_training_times() -> void:
-	# Nicht aus eigenen Konstanten: eine Balance-Aenderung an der Trainingszeit darf
-	# die KI nicht auf die alte Rate planen lassen.
-	var slowest: float = maxf(maxf(Balance.WARRIOR_CAMP_TRAINING_TIME,
-		Balance.FIREWARRIOR_CAMP_TRAINING_TIME), Balance.TEMPLE_TRAINING_TIME)
-	check(is_equal_approx(Balance.TEMPLE_TRAINING_TIME, slowest),
-		"der Tempel ist das langsamste Lager - Grundlage der Erwartung oben")
 
 
 func test_training_hut_share_stays_below_one() -> void:
@@ -2682,32 +2665,12 @@ func test_approach_cell_for_reports_none_when_the_plot_is_enclosed() -> void:
 	_free_world(w)
 
 
-func test_relax_pass_uses_one_ring_of_spacing() -> void:
-	# Der Anti-Aushunger-Durchgang liess den Abstand vorher GANZ fallen und durfte
-	# damit die Tuerschwelle eines Nachbarn zubauen.
-	check(Balance.AI_PLOT_SPACING_RELAXED >= 1,
-		"der Relax-Durchgang laesst einen Ring Luft, nicht null")
-	check(Balance.AI_PLOT_SPACING_RELAXED < Balance.AI_PLOT_SPACING,
-		"aber weniger als der normale Abstand")
-
-
 func test_home_islands_include_the_base() -> void:
 	var w: Dictionary = _make_world()
 	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(40, 40))
 	var homes: Dictionary = ai._home_islands()
 	check(not homes.is_empty(), "die Basisinsel ist dabei")
 	check(homes.has(w.nav.island_at(Vector2i(40, 40))), "und zwar genau sie")
-	ai.free()
-	_free_world(w)
-
-
-func test_base_island_falls_back_to_the_reincarnation_site() -> void:
-	var w: Dictionary = _make_world()
-	var tribe: Tribe = w.tribes[1]
-	var ai: AIController = _make_ai(w, tribe, Vector2i(40, 40))
-	w.building_manager.place(SITE_SCENE, tribe, Vector2i(40, 40), 0, true)
-	check(ai._base_island() >= 0,
-		"mit Reinkarnationsplatz auf dem Anker gibt es eine Basisinsel")
 	ai.free()
 	_free_world(w)
 
@@ -3003,12 +2966,6 @@ func test_starved_hut_rack_becomes_a_supply_target() -> void:
 	_free_world(w)
 
 
-func test_hut_rack_stock_is_exactly_one_upgrade() -> void:
-	check(Balance.AI_HUT_RACK_STOCK == Balance.HUT_UPGRADE_WOOD_COST,
-		"der Mindestbestand ist genau eine Ausbaustufe - aus Balance abgeleitet, "
-			+ "nicht als Zahl gepflegt")
-
-
 # --- Bauplatz ohne Baeume in Reichweite (10h, statt "breitere Expansion") -------------
 # Nutzervorgabe: "die Expansion ist nicht zwingend, es ist okay wenn sie nahe dran
 # Gebaeude bauen. Es soll nur verhindert werden, dass die KI keine weiteren Gebaeude
@@ -3055,23 +3012,6 @@ func test_trees_near_the_plot_stay_the_preferred_choice() -> void:
 		"und er hat Baeume in Reichweite - die Praeferenz gilt weiter")
 	ai.free()
 	_free_world(w)
-
-
-func test_small_map_wood_bonus_is_a_real_bonus() -> void:
-	# Nutzervorgabe: "auf kleinen Karten muss am Anfang 20 % mehr Holz spawnen."
-	check(Balance.SMALL_MAP_WOOD_BONUS > 1.0, "der Zuschlag ist einer")
-	check(is_equal_approx(Balance.SMALL_MAP_WOOD_BONUS, 1.2), "und zwar 20 %")
-	check(Balance.SMALL_MAP_MAX_SIZE == MapGenerator.STANDARD_SIZE,
-		"klein heisst bis zur Standard-Kantenlaenge (Insel/Plateau 144, "
-			+ "Seenland 288)")
-	check(MapGenerator.map_size("island") <= Balance.SMALL_MAP_MAX_SIZE,
-		"Insel gilt als klein")
-	check(MapGenerator.map_size("plateau") <= Balance.SMALL_MAP_MAX_SIZE,
-		"Plateau gilt als klein")
-	check(MapGenerator.map_size("seenland") > Balance.SMALL_MAP_MAX_SIZE,
-		"Seenland nicht")
-	check(MapGenerator.map_size("kontinent") > Balance.SMALL_MAP_MAX_SIZE,
-		"Kontinent nicht")
 
 
 # --- Building assault: the refresh must not cancel it (Nutzerreport 2026-08-05) ------

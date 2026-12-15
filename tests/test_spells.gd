@@ -1528,13 +1528,6 @@ func test_lift_at_the_ceiling_pushes_sideways() -> void:
 	_free_world(w)
 
 
-func test_lightning_lift_stronger_than_fireball() -> void:
-	check(Balance.LIGHTNING_PUSH_SPEED > Balance.FIREBALL_PUSH_SPEED,
-		"the bolt shoves harder than a fireball")
-	check(Balance.LIGHTNING_LIFT_SPEED > Balance.FIREBALL_LIFT_SPEED,
-		"...and lifts higher")
-
-
 ## Exhaustive on the pure decision function plus the balance decisions behind
 ## the three outcomes.
 ##
@@ -2067,13 +2060,6 @@ func test_fireball_bolt_drops_a_dead_target() -> void:
 ## 20/15 Schaden (Splash 10 -> 15 seit 2026-12-11), dafuer 4 m bzw. 2 m Wirbel mit Sturzschaden nach der
 ## spielweiten Regel je Meter — der Wirbel hat KEIN eigenes Schadensmodell.
 func test_fireball_whirls_instead_of_only_shoving() -> void:
-	check(Balance.FIREBALL_DIRECT_DAMAGE == 20, "direct damage is 20")
-	check(Balance.FIREBALL_SPLASH_DAMAGE == 15, "splash damage is 15 (2026-12-11, was 10)")
-	check_near(Balance.FIREBALL_DIRECT_RADIUS, 1.0, "direct hit up to 1 m (2026-12-11, was 0.8)")
-	check_near(Balance.FIREBALL_SPLASH_RADIUS, 3.0, "splash up to 3 m (2026-12-11, was 2.5)")
-	check_near(Balance.FIREBALL_PUSH_RADIUS, 3.5, "rim up to 3.5 m (2026-12-11, was 3.2)")
-	check_near(Balance.FIREBALL_WHIRL_DIRECT, 4.0, "a direct hit whirls 4 m up")
-	check_near(Balance.FIREBALL_WHIRL_SPLASH, 2.0, "a splash victim 2 m")
 	check(FireballBolt.fall_damage_for_height(4.0)
 		== int(round(4.0 * Balance.CLIFF_FALL_DAMAGE_PER_M)),
 		"the fall damage follows the game-wide per-metre rule")
@@ -2083,21 +2069,6 @@ func test_fireball_whirls_instead_of_only_shoving() -> void:
 	# A brave survives a direct hit now (60 damage used to be exactly one life).
 	var total: int = Balance.FIREBALL_DIRECT_DAMAGE + FireballBolt.fall_damage_for_height(4.0)
 	check(total < 60, "direct hit + fall no longer kills a brave outright (%d)" % total)
-
-
-func test_fireball_direct_hit_throws_the_victim_into_the_air() -> void:
-	var w: Dictionary = _make_world_with_buildings()
-	var at: Vector3 = Vector3(40, 5, 40)
-	var victim: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE_T, 1, at)
-	victim.max_health = 10000
-	victim.health = 10000
-	var bolt: FireballBolt = FireballBolt.new()
-	bolt.setup(0, Vector3(36, 5, 40), at, null, w.unit_manager, w.td)
-	bolt._explode()
-	check(victim.state == Unit.State.THROWN, "the direct hit throws it airborne")
-	check(victim._throw_velocity.y > 0.0, "upward")
-	check(victim.health < 10000, "and it took the (reduced) damage")
-	_free_world_with_buildings(w)
 
 
 ## Der Feuerregen wirbelt NICHT — 67 Baelle wuerden das Gebiet sonst dauerhaft
@@ -2181,22 +2152,6 @@ func test_plain_fireball_bolt_leaves_buildings_alone() -> void:
 	bolt._explode()
 	check(hut.health == before, "the fireball spell does no building damage")
 	_free_world_with_buildings(w)
-
-
-func test_firestorm_is_a_denial_zone_now() -> void:
-	check_near(Balance.FIRESTORM_DURATION, 20.0, "it lasts 20 s")
-	check(Balance.FIRESTORM_SPREAD_RADIUS > 5.5 * 1.25,
-		"the area grew by about 30 %% (%.1f m)" % Balance.FIRESTORM_SPREAD_RADIUS)
-	var mean: float = (Balance.FIRESTORM_INTERVAL_MIN
-		+ Balance.FIRESTORM_INTERVAL_MAX) * 0.5
-	check_near(mean, 0.3, "the mean interval between balls is 0,3 s", 0.01)
-	check(Balance.FIRESTORM_INTERVAL_MIN < 0.1,
-		"and bursts are possible (balls can follow each other closely)")
-	var expected: float = Balance.FIRESTORM_DURATION / mean
-	check(float(Balance.FIRESTORM_BOLT_COUNT) > expected,
-		"BOLT_COUNT is only the safety cap, above the ~%d expected balls" % int(expected))
-	check(Balance.FIRESTORM_PANIC_RADIUS > Balance.FIRESTORM_SPREAD_RADIUS,
-		"the panic ring lies OUTSIDE the impacts")
 
 
 ## Waechter gegen den gemeldeten Absturz "Invalid call: nonexistent function

@@ -25,13 +25,6 @@ func test_reinforcements_stop_at_the_cap() -> void:
 	check(MenuBattle.room_for(MenuBattle.MAX_UNITS + 5, 7) == 0, "above it (conversions) nothing either")
 
 
-func test_spawn_search_stays_on_the_own_side() -> void:
-	check(MenuBattle.SPAWN_MIN_RADIUS < MenuBattle.SPAWN_MAX_RADIUS, "the search has rings to run over")
-	check(MenuBattle.SPAWN_HALF_ANGLE < 90.0, "a side never spawns on the enemy's half")
-	check(MenuBattle.SPAWN_CHECK_REACH >= 2.0, "a whole squad stays hidden, not just its anchor")
-	check(MenuBattle.AXIS_JITTER < 45.0, "a turned axis stays roughly square to the view")
-
-
 func test_repair_plan_returns_the_original_heights() -> void:
 	var td: TerrainData = TerrainData.new()
 	for i in range(td.heights.size()):

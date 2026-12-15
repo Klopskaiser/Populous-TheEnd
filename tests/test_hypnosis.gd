@@ -258,13 +258,6 @@ func test_mana_income_follows_the_controller() -> void:
 
 # --- Wirkfläche ---------------------------------------------------------------
 
-func test_area_is_four_by_four_metres() -> void:
-	check_near(Balance.HYPNOSIS_AREA_SIZE, 4.0, "the square is 4 m per side")
-	check_near(Balance.HYPNOSIS_DURATION, 30.0, "control lasts 30 s")
-	check_near(Balance.SPELL_HYPNOSIS_CHARGE_COST, 220.0, "220 mana per charge (2026-12-11, was 210)")
-	check(Balance.SPELL_HYPNOSIS_MAX_CHARGES == 3, "three charges")
-	check_near(Balance.SPELL_HYPNOSIS_CAST_RANGE, 10.0, "10 m cast range")
-
 
 func test_units_inside_the_square_are_taken_and_outside_are_not() -> void:
 	var w: Dictionary = _make_world()

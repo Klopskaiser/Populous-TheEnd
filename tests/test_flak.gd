@@ -1036,19 +1036,6 @@ func test_trees_count_toward_six_hits() -> void:
 	_free_world(w)
 
 
-## User spec 2026-12-12: smaller collision distances for the ground vehicles.
-func test_small_vehicles_have_smaller_collision_distance() -> void:
-	var flak: CrossbowFlak = CrossbowFlak.new()
-	var ram: FireRam = FireRam.new()
-	var cat: SiegeEngine = SiegeEngine.new()
-	check(is_equal_approx(flak.vehicle_separation, 2.0), "crossbow flak: 2 m")
-	check(is_equal_approx(ram.vehicle_separation, 2.5), "fire ram: 2.5 m")
-	check(is_equal_approx(cat.vehicle_separation, 2.8), "catapult: 2.8 m")
-	flak.free()
-	ram.free()
-	cat.free()
-
-
 ## Bug (user report 2026-12-12): with several flaks selected the crew panel —
 ## and with it the anchor switch — could not be opened. A selection of own
 ## flaks only now forms a group; one click anchors them all.
