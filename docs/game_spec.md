@@ -1456,7 +1456,7 @@ vier wie die bisherige Schamanin.
   gestaucht (`girth`): doppelt so groß wäre er 5,1 m breit und ein Hain ein geschlossenes Dach, unter
   dem keine Einheit zu sehen ist. Größere Kronen verdecken Einheiten trotzdem mehr als vorher.
   Der Markierungsring rechnet jetzt mit `TREE_RING_PER_SCALE = 1,0` (ausgewachsen 2,0 m, vorher 1,6 m).
-- Prüfung: `tests/test_tree_types.gd`, Optik `tests/diag_tree_models.gd`.
+- Prüfung: `tests/test_trees.gd`, Optik `tests/diag_tree_models.gd`.
 
 ### Bauen über Bäumen (Nutzervorgabe 2026-12-10)
 
@@ -1469,7 +1469,7 @@ vier wie die bisherige Schamanin.
   fällen auch dann, wenn die Baustelle kein Holz mehr braucht.
 - Ein brennender Baum wird nicht gefällt, blockiert das Einebnen aber, bis er abgebrannt ist. Solange Arbeiter an den
   Bäumen sind, läuft die Verfallsuhr der Baustelle nicht.
-- Prüfung: `tests/test_build_over_trees.gd`.
+- Prüfung: `tests/test_trees.gd` (Teil „Aus test_build_over_trees.gd“).
 
 ### Offener Bauplatz beim Einebnen (Nutzerbericht 2026-12-11)
 

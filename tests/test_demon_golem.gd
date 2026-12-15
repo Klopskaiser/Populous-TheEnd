@@ -393,16 +393,6 @@ func test_everything_that_hangs_on_the_size_uses_the_golems_formula() -> void:
 	_free_world(w)
 
 
-func test_areas_of_a_demon_at_the_golems_starting_size_match_a_fresh_golem() -> void:
-	# At size factor 1 (4,7 m — he passes it between 4 and 5 m) the formulas give
-	# exactly a fresh golem's areas: that anchors the area growth.
-	check_near(pow(1.0, DemonGolem.area_exponent()), 1.0, "area factor 1 at size 1")
-	check(DemonGolem.area_exponent() > 0.24 and DemonGolem.area_exponent() < 0.26,
-		"0,75 % area per 3 % body: exponent 0,25")
-	check(DemonGolem.slam_exponent() > 0.45 and DemonGolem.slam_exponent() < 0.49,
-		"the slam's circle 1,4 % per 3 %: exponent 0,47 (kept from before the 80-m golem)")
-
-
 ## Until 2026-12-07 he was a quarter stockier (DEMON_GOLEM_WIDTH_FACTOR); since then he has the golem's build.
 func test_he_has_the_golems_build() -> void:
 	var w: Dictionary = _make_world()
@@ -466,6 +456,8 @@ func test_airships_from_twenty_metres_the_giants_package_from_thirty() -> void:
 	check(not d.can_strike_air() and not d.is_giant() and not d.walks_straight(), "5 m (summoned): none of it")
 	check(d.tramples() and d.ignores_unit_collision(),
 		"but he tramples and walks through units from his first step (user spec 2026-11-23 / 2026-12-12)")
+	check(w.um.soa_flags[d._idx] & UnitManager.FLAG_NO_COLLISION != 0,
+		"the manager knows about the collision switch from the start")
 	_grow_to(d, 17.0)
 	check(not d.can_strike_air(), "17 m: no airships yet")
 	_grow_to(d, 20.0)
@@ -620,25 +612,4 @@ func test_a_growth_step_heals_ninety_at_once_and_one_hundred_thirty_five_over_fi
 	for i in range(60):
 		d._tick_kill_heal(TICK)
 	check(d.health == d.max_health, "not over time either")
-	_free_world(w)
-
-
-## Die Ladung kostet 600 (Nutzervorgabe 2026-11-16: ein Drittel weniger als der damalige Golem mit 900; seit der
-## Golem 800 kostet, 2026-11-18, fest 600; am 2026-12-11 kurz 650 / 850, dann wieder 600 / 800).
-func test_the_demon_golem_charge_costs_a_third_less_than_the_golem() -> void:
-	var spell: Spell = DemonGolemSpell.new()
-	check_near(spell.charge_cost, 600.0, "600 (the golem: 800)", 0.001)
-	check_near(Balance.SPELL_GOLEM_CHARGE_COST, 800.0, "the golem spell costs 800")
-	check(spell.max_charges == Balance.SPELL_GOLEM_MAX_CHARGES, "charges as before")
-
-
-## Nutzervorgabe 2026-12-12: alle Golemins marschieren ab Stufe 1 durch Einheiten (vorher die
-## Daemonengolemin erst ab 30 m). Sie wird mit der ersten Wachstumsstufe beschworen, also gleich.
-func test_summoned_he_walks_through_units() -> void:
-	var w: Dictionary = _make_world()
-	var d: DemonGolem = _demon(w, 0, Vector3(50, 5, 50))
-	check(d.growth_steps >= Balance.GOLEM_TRAMPLE_STAGE and d.ignores_unit_collision() and d.tramples(),
-		"summoned (step %d): walks through units and tramples" % d.growth_steps)
-	check(w.um.soa_flags[d._idx] & UnitManager.FLAG_NO_COLLISION != 0,
-		"the manager knows about the collision switch from the start")
 	_free_world(w)

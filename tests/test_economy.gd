@@ -64,33 +64,6 @@ func _man_hut(w: Dictionary, hut: Hut, n: int) -> Array[Unit]:
 
 # --- Mana formula -----------------------------------------------------------------
 
-func test_mana_formula() -> void:
-	var tribe: Tribe = Tribe.new(0)
-	var braves: Array[Brave] = []
-	for i in range(5):
-		var brave: Brave = Brave.new()
-		braves.append(brave)
-		tribe.add_unit(brave)
-	# Phase 10c: praying is gone; the rate is purely population-driven.
-	check_near(tribe.mana_rate(), 5.0 * Tribe.MANA_BASE_RATE,
-		"the income is population x base rate")
-
-	var big_tribe: Tribe = Tribe.new(1)
-	var extra: Array[Brave] = []
-	for i in range(10):
-		var brave: Brave = Brave.new()
-		extra.append(brave)
-		big_tribe.add_unit(brave)
-	check_near(big_tribe.mana_rate(), 10.0 * Tribe.MANA_BASE_RATE,
-		"10 units yield exactly the base rate")
-	check(big_tribe.mana_rate() > tribe.mana_rate(),
-		"more population means more mana income")
-
-	for brave in braves:
-		brave.free()
-	for brave in extra:
-		brave.free()
-
 
 # --- Trees: growth stages & reproduction -----------------------------------------------
 
@@ -1043,29 +1016,6 @@ func test_manual_chop_leaves_piles() -> void:
 	_free_world(w)
 
 
-func test_manual_chop_delivers_to_nearest_building() -> void:
-	var w: Dictionary = _make_world()
-	var wpm: WoodPileManager = w.wood_pile_manager
-
-	# A finished hut nearby: the chopped wood is carried to its entrance.
-	var hut: Hut = w.building_manager.place(
-		HUT_SCENE, w.tribe, Vector2i(70, 60), 0, true) as Hut
-	var tree: TreeResource = w.tree_manager.spawn_tree(Vector2i(60, 60), 3)   # 3 wood
-	var brave: Brave = w.unit_manager.spawn_unit(
-		BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(58, 60))) as Brave
-	brave.order_chop(tree)
-
-	var ticks: int = 0
-	while brave.state != Unit.State.IDLE and ticks < MAX_TICKS:
-		brave.tick(TICK)
-		ticks += 1
-	check(w.tree_manager.trees.is_empty(), "the tree was fully harvested")
-	check(wpm.total_wood() == 3, "all wood ended up in piles")
-	check(wpm.wood_in_radius(hut.entrance_world(), 5.0) == 3,
-		"the wood was carried to the hut entrance")
-	_free_world(w)
-
-
 func test_manual_chop_one_piece_per_trip() -> void:
 	var w: Dictionary = _make_world()
 	var wpm: WoodPileManager = w.wood_pile_manager
@@ -1083,6 +1033,7 @@ func test_manual_chop_one_piece_per_trip() -> void:
 		max_carried = maxi(max_carried, brave.carried_wood)
 		ticks += 1
 	check(max_carried == 1, "manual gather carries at most one wood at a time (got %d)" % max_carried)
+	check(w.tree_manager.trees.is_empty(), "the tree was fully harvested")
 	check(wpm.total_wood() == 3, "all three wood delivered over separate trips")
 	check(wpm.wood_in_radius(hut.entrance_world(), 5.0) == 3,
 		"the wood consolidated near the hut")

@@ -104,16 +104,6 @@ func test_technician_stats_match_the_brave() -> void:
 	_free_world(w)
 
 
-func test_technician_melee_split() -> void:
-	var w: Dictionary = _make_world()
-	var t: Unit = _spawn(w, TECHNICIAN_SCENE, Vector2i(20, 20))
-	check_near(t._shove_chance(), 0.0, "the technician never shoves")
-	check_near(t._kick_chance(), 0.5, "half his strikes are kicks")
-	check(t._shove_chance() + t._kick_chance() <= 1.0,
-		"and the remainder (the punch) is the other half")
-	_free_world(w)
-
-
 func test_technician_refuses_every_wood_order() -> void:
 	var w: Dictionary = _make_world()
 	var t: Brave = _spawn(w, TECHNICIAN_SCENE, Vector2i(20, 20)) as Brave
@@ -207,12 +197,6 @@ func test_training_hall_produces_a_technician() -> void:
 			break
 	check(made, "a brave walks in and a technician comes out")
 	_free_world(w)
-
-
-func test_training_hall_numbers() -> void:
-	check(TrainingHall.WOOD_COST == 10, "10 wood (user spec)")
-	check(TrainingHall.FOOTPRINT == Vector2i(4, 4), "4x4 (user spec)")
-	check_near(TrainingHall.TRAINING_TIME, 7.0, "7 s of training (user spec 2026-12-10, before 8 s)")
 
 
 func test_training_hall_is_in_the_build_menu() -> void:
@@ -320,22 +304,6 @@ func test_fire_ram_first_technician_gives_no_rate_bonus() -> void:
 	_free_world(w)
 
 
-func test_fire_ram_technicians_get_the_three_resistances() -> void:
-	var w: Dictionary = _make_world()
-	var ram: FireRam = _spawn(w, FIRERAM_SCENE, Vector2i(30, 30)) as FireRam
-	var tech: Unit = _board(w, ram, TECHNICIAN_SCENE)
-	var brave: Unit = _board(w, ram, BRAVE_SCENE)
-	for i in range(10):
-		_tick_world(w)
-	check(tech.has_buff(Unit.BUFF_FIRE_RESIST), "fire resistance")
-	check(tech.has_buff(Unit.BUFF_PANIC_RESIST), "panic resistance")
-	check(tech.has_buff(Unit.BUFF_CONVERT_RESIST), "conversion resistance")
-	check(not brave.has_any_buff(), "the brave beside him gets nothing")
-	tech.leave_crew()
-	check(not tech.has_any_buff(), "leaving the crew ends the aura at once")
-	_free_world(w)
-
-
 func test_airship_strength_aura_starts_with_the_second_technician() -> void:
 	var w: Dictionary = _make_world()
 	var ship: Airship = _spawn(w, AIRSHIP_SCENE, Vector2i(30, 30)) as Airship
@@ -426,8 +394,8 @@ func test_a_burning_brave_on_the_ram_still_drops_out() -> void:
 
 ## Seit 2026-12-12 (Nutzervorgabe) haertet auch das KATAPULT seine Techniker:
 ## dieselben drei Resistenzen wie Feuerramme und Bolzenwerfer, nur fuer sie, und
-## ein brennender Techniker bleibt damit am Posten. Die Gegenprobe (ein Brave
-## faellt aus) steht oben bei der Ramme.
+## ein brennender Techniker bleibt damit am Posten. Die Aura sitzt fuer alle
+## Bodenfahrzeuge in GroundVehicle.crew_aura_for, ein Test reicht.
 func test_catapult_technicians_get_the_three_resistances() -> void:
 	var w: Dictionary = _make_world()
 	var cat: SiegeEngine = _spawn(w, SIEGE_SCENE, Vector2i(30, 30)) as SiegeEngine

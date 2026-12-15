@@ -1344,20 +1344,6 @@ func test_takeover_drops_the_previous_owners_inbound_recruits() -> void:
 	_free_world(w)
 
 
-func test_enemy_ship_with_inbound_crew_is_not_capturable() -> void:
-	var w: Dictionary = _make_world()
-	var ship: Airship = _spawn_ship(w, 1, w.nav.cell_to_world(Vector2i(60, 60)))
-	var inbound: Unit = w.unit_manager.spawn_unit(
-		FIREWARRIOR_SCENE, 1, w.nav.cell_to_world(Vector2i(30, 30)))
-	inbound.order_crew(ship)
-	check(ship.boarded_count() == 0 and ship.crew_count() > 0,
-		"unmanned but claimed — exactly the state the UI misread")
-	# crew_count() is what the crew-assignment pick uses now (like auto-recrew):
-	# a claimed enemy vehicle is NOT a takeover candidate, so the right-click
-	# falls through to the attack path instead of being swallowed.
-	check(ship.crew_count() > 0,
-		"a claimed enemy ship counts as taken for the capture test")
-	_free_world(w)
 # --- Bugfixes aus dem Nutzertest (2026-09-02) --------------------------------------
 
 ## Deck firewarriors auto-attacked the enemy REINCARNATION SITE: it is

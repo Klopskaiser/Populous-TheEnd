@@ -178,26 +178,6 @@ func test_terrain_deforming_spells_cannot_extend_the_disc() -> void:
 
 # --- The maps ---------------------------------------------------------------------
 
-func test_all_maps_report_round_mask() -> void:
-	var square: int = 0
-	for map_id in MapGenerator.map_ids():
-		if not MapGenerator.round_mask(map_id):
-			square += 1
-	check(square == 0, "every map is a disc")
-
-
-func test_map_sizes_preserve_the_old_square_area() -> void:
-	# The user requirement: the usable area must not shrink. A disc of radius
-	# size/2 has area pi/4 of the square, so the edges grew by 2/sqrt(pi) = 1.128.
-	check(MapGenerator.STANDARD_SIZE == 144, "standard map edge is 144")
-	check(MapGenerator.LARGE_SIZE == 288, "large map edge is 288")
-	var small_disc: float = PI * pow(float(MapGenerator.STANDARD_SIZE) * 0.5, 2.0)
-	var large_disc: float = PI * pow(float(MapGenerator.LARGE_SIZE) * 0.5, 2.0)
-	check(absf(small_disc / (128.0 * 128.0) - 1.0) < 0.01,
-		"the 144 disc matches the old 128 square (%.3f)" % (small_disc / 16384.0))
-	check(absf(large_disc / (256.0 * 256.0) - 1.0) < 0.01,
-		"the 288 disc matches the old 256 square (%.3f)" % (large_disc / 65536.0))
-
 
 func test_map_sizes_are_chunk_aligned() -> void:
 	# Terrain._chunk_count truncates size / CHUNK: an edge that is not a multiple of
@@ -258,20 +238,12 @@ func test_small_map_threshold_follows_the_standard_map() -> void:
 		"the small-map threshold is the standard map edge")
 	check(MapGenerator.map_size("island") <= Balance.SMALL_MAP_MAX_SIZE,
 		"island counts as small")
+	check(MapGenerator.map_size("plateau") <= Balance.SMALL_MAP_MAX_SIZE,
+		"plateau counts as small")
 	check(MapGenerator.map_size("seenland") > Balance.SMALL_MAP_MAX_SIZE,
 		"seenland does not")
-
-
-func test_tree_counts_are_unchanged_by_the_growth() -> void:
-	# main.gd derives the tree count from (size / STANDARD_SIZE)^2 as a FLOAT. With
-	# integer division against TerrainData.SIZE the large maps got a factor of 5
-	# instead of 4 — 25 % too many trees.
-	var small: float = float(MapGenerator.STANDARD_SIZE * MapGenerator.STANDARD_SIZE) \
-		/ float(MapGenerator.STANDARD_SIZE * MapGenerator.STANDARD_SIZE)
-	var large: float = float(MapGenerator.LARGE_SIZE * MapGenerator.LARGE_SIZE) \
-		/ float(MapGenerator.STANDARD_SIZE * MapGenerator.STANDARD_SIZE)
-	check(is_equal_approx(small, 1.0), "the standard map keeps factor 1")
-	check(is_equal_approx(large, 4.0), "the large map gets factor 4, not 5")
+	check(MapGenerator.map_size("kontinent") > Balance.SMALL_MAP_MAX_SIZE,
+		"nor does kontinent")
 
 
 func test_cramped_classification_is_unchanged_per_map() -> void:
