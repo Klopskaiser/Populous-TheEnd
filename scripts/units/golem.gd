@@ -470,9 +470,11 @@ func display_name() -> String:
 ## The radius she picks her fights in grows with her body (user report
 ## 2026-11-15: the grown golem hardly attacked anything on her own any more —
 ## the plain 8 m lay INSIDE her own reach by then). Capped, or the 100-m giant
-## would see the whole map.
+## would see the whole map. Never below GOLEM_AGGRO_MIN_REACH_SHARE of her reach (user spec 2026-12-15,
+## the overdrive: 500 m reach, 60 m aggro).
 func aggro_radius() -> float:
-	return minf(AGGRO_RADIUS * size_factor(), Balance.GOLEM_AGGRO_MAX)
+	return maxf(minf(AGGRO_RADIUS * size_factor(), Balance.GOLEM_AGGRO_MAX),
+		reach() * Balance.GOLEM_AGGRO_MIN_REACH_SHARE)
 
 
 ## The golem's vital numbers for the sidebar panel (shown while it is selected):
@@ -485,6 +487,11 @@ func status_text() -> String:
 		var base: int = kills_for_level(Balance.GOLEM_MAX_LEVEL)
 		next = "   noch %d Kills bis zum nächsten Wachstum" % [
 			base + kills_for_growth_steps(growth_steps + 1) - kills]
+	elif overdrive_active() and not overdrive_complete():
+		# Overdrive (user spec 2026-12-15): when the next growth spurt comes. Without it nothing grows past 80 m.
+		var step: int = overdrive_steps() + 1
+		next = "   noch %d Kills bis zum Wachstumsschub (Overdrive %d/%d)" % [
+			kills_for_overdrive_steps(step) - kills, step, max_overdrive_steps()]
 	var life: String = "unbegrenzt" if level >= Balance.GOLEM_FINAL_BONUS_LEVEL \
 		else "%d s" % int(ceil(maxf(life_left, 0.0)))
 	return status_lines("Golemin   Stufe %d/%d%s" % [level, Balance.GOLEM_MAX_LEVEL, next], "Lebenszeit: %s" % life)
@@ -1034,15 +1041,15 @@ func size_factor() -> float:
 	return f
 
 
-# --- Overdrive (optional, user spec 2026-12-10; Balance.GOLEM_OVERDRIVE_*) ---------------
-## Match-wide switch, set by Main from MatchConfig.golem_overdrive (tests switch it themselves).
-static var overdrive: bool = false
+# --- Overdrive (user spec 2026-12-10; Balance.GOLEM_OVERDRIVE_*) -----------------------------
+## Since 2026-12-15 no options switch any more: the fox mage's boon, for the golems of her tribe
+## (Tribe.golem_overdrive, overdrive_active).
 
 
-## Overdrive steps `p_kills` kills are worth (0 with the switch off): from GOLEM_OVERDRIVE_START_KILLS
-## one per further GOLEM_OVERDRIVE_KILLS, until GOLEM_OVERDRIVE_MAX_HEIGHT.
+## Overdrive steps `p_kills` kills are worth for a golem with the overdrive: from
+## GOLEM_OVERDRIVE_START_KILLS one per further GOLEM_OVERDRIVE_KILLS, until GOLEM_OVERDRIVE_MAX_HEIGHT.
 static func overdrive_steps_for_kills(p_kills: int) -> int:
-	if not overdrive or p_kills < Balance.GOLEM_OVERDRIVE_START_KILLS:
+	if p_kills < Balance.GOLEM_OVERDRIVE_START_KILLS:
 		return 0
 	return mini((p_kills - Balance.GOLEM_OVERDRIVE_START_KILLS) / Balance.GOLEM_OVERDRIVE_KILLS,
 		max_overdrive_steps())
@@ -1064,12 +1071,30 @@ func overdrive_capable() -> bool:
 	return true
 
 
-## Overdrive steps this golem has taken (0 when it does not apply). 3000 kills lie far beyond the
+## Does the overdrive apply to her in this match? A normal golem of a fox mage's tribe.
+func overdrive_active() -> bool:
+	return overdrive_capable() and tribe != null and tribe.golem_overdrive()
+
+
+## Overdrive steps this golem has taken (0 when it does not apply). 2000 kills lie far beyond the
 ## 912 of full size, so a golem in the overdrive is always full-grown.
 func overdrive_steps() -> int:
-	if not overdrive or not overdrive_capable():
+	if not overdrive_active():
 		return 0
 	return overdrive_steps_for_kills(kills)
+
+
+## Is one of `units` a living golem the overdrive has made taller than 80 m (any tribe)? Only then
+## the camera offers its extra zoom (Main._tick_overdrive_zoom, user spec 2026-12-15).
+static func overdrive_giant_in(units: Array) -> bool:
+	for u in units:
+		if not is_instance_valid(u) or not (u is Golem):
+			continue
+		var g: Golem = u as Golem
+		if g.state != Unit.State.DEAD and g.overdrive_steps() > 0 \
+				and g.height_m() > Balance.GOLEM_MAX_HEIGHT + 0.0001:
+			return true
+	return false
 
 
 ## Has the overdrive brought her to 1 km (the world breaks)?
@@ -1320,7 +1345,17 @@ func drum_hit_damage(hit: int) -> int:
 ## Trample damage comes from the SIZE (user spec 2026-11-15): body height in
 ## metres / GOLEM_TRAMPLE_HEIGHT_PER_DAMAGE, rounded, at least 1.
 func trample_damage() -> int:
-	return maxi(1, int(round(height_m() / Balance.GOLEM_TRAMPLE_HEIGHT_PER_DAMAGE)))
+	return trample_damage_for_height(height_m())
+
+
+## The same for a body of `h` metres: beyond GOLEM_TRAMPLE_SLOW_HEIGHT (only the overdrive gets there)
+## each further metre counts GOLEM_TRAMPLE_SLOW_SHARE (user spec 2026-12-15).
+static func trample_damage_for_height(h: float) -> int:
+	var eff: float = h
+	if h > Balance.GOLEM_TRAMPLE_SLOW_HEIGHT:
+		eff = Balance.GOLEM_TRAMPLE_SLOW_HEIGHT \
+			+ (h - Balance.GOLEM_TRAMPLE_SLOW_HEIGHT) * Balance.GOLEM_TRAMPLE_SLOW_SHARE
+	return maxi(1, int(round(eff / Balance.GOLEM_TRAMPLE_HEIGHT_PER_DAMAGE)))
 
 
 ## Body height in metres right now.
@@ -3732,7 +3767,7 @@ func _credit_kill(_victim_hp: int = -1) -> void:
 		growth_steps = steps
 		_apply_speed()
 		_queue_stretch()
-	elif overdrive and overdrive_capable() \
+	elif overdrive_active() \
 			and overdrive_steps_for_kills(kills) != overdrive_steps_for_kills(kills - 1):
 		_apply_speed()   # overdrive: the body grows on beyond 80 m
 		_queue_stretch()

@@ -78,8 +78,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Golem overdrive (user trial 2026-12-10): beyond the far stage the wheel zooms on by
 ## OVERDRIVE_ZOOM_FACTOR per tick up to overdrive_max_boom (0 = off), so a 1-km golem fits
-## on screen; the far plane is pushed out with it.
+## on screen; the far plane is pushed out with it. Since 2026-12-15 only while a golem in the
+## overdrive stands taller than 80 m (Main._tick_overdrive_zoom switches it on and off).
 const OVERDRIVE_ZOOM_FACTOR: float = 1.4
+## Seconds the view takes back to the far stage when the extra zoom goes away.
+const OVERDRIVE_ZOOM_BACK_TIME: float = 0.6
 var overdrive_max_boom: float = 0.0
 
 
@@ -87,6 +90,23 @@ func enable_overdrive_zoom(p_max_boom: float) -> void:
 	overdrive_max_boom = p_max_boom
 	if _camera != null:
 		_camera.far = maxf(_camera.far, p_max_boom * 3.0)
+
+
+## Takes the extra zoom away again; a view beyond the far stage glides back to it.
+func disable_overdrive_zoom() -> void:
+	if overdrive_max_boom <= 0.0:
+		return
+	overdrive_max_boom = 0.0
+	var far_boom: float = maxf(max_boom, max_boom * far_boom_factor)
+	if _boom <= far_boom + 0.001:
+		return
+	if _glide != null:
+		_glide.kill()
+	var from_boom: float = _boom
+	_glide = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_glide.tween_method(func(t: float) -> void:
+		_boom = lerpf(from_boom, far_boom, t)
+		_apply_boom(), 0.0, 1.0, OVERDRIVE_ZOOM_BACK_TIME)
 
 
 ## Golem overdrive, the end (WorldBreak): glides the view to `pos` and `boom` over `time`

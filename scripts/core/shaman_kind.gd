@@ -65,7 +65,7 @@ static func display_name(id: StringName) -> String:
 static func description(id: StringName) -> String:
 	match id:
 		WEREWOLF:
-			return "Selbst: +60 Leben, heilt immer 3 Leben/s (auch im Kampf), 10 % schneller, " \
+			return "Selbst: +60 Leben, heilt immer 3 Leben/s (auch im Kampf), 15 % schneller, " \
 				+ "doppelte Nahkampfstärke.\nStamm: Krieger werden doppelt so schnell ausgebildet, " \
 				+ "die Försterei arbeitet doppelt so schnell."
 		HARPY:
@@ -73,7 +73,8 @@ static func description(id: StringName) -> String:
 				+ "ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt."
 		FOX_MAGE:
 			return "Selbst: kehrt doppelt so schnell zurück, ihr Tod bringt dem Gegner kein Mana." \
-				+ "\nStamm: +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer."
+				+ "\nStamm: +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer; " \
+				+ "Golem-Overdrive: die Golemin wächst ab 2000 Kills weiter, bis 1 km."
 		LAMIA:
 			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus, Heilung außerhalb " \
 				+ "des Kampfes +3 Leben/s.\nFeindliche Prediger brauchen an ihren Leuten 1,5-mal so lang."

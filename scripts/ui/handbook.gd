@@ -528,9 +528,14 @@ static func shaman_text(kind: StringName) -> String:
 		ShamanKind.FOX_MAGE:
 			return ("[b]Selbst:[/b] Sie kehrt nach %s s statt %s s zurück, und wer sie tötet, bekommt " \
 				+ "kein Mana. [b]Stamm:[/b] +%s Mana/s, solange sie lebt; die Ritualkammer braucht " \
-				+ "%s s je Opfer.") % [
+				+ "%s s je Opfer. [b]Golem-Overdrive:[/b] Ihre Golemin wächst ab %d Kills alle %d Kills " \
+				+ "um %d %% weiter, bis %d m; dort explodiert sie, die Welt zerbricht und die Partie endet " \
+				+ "unentschieden. Ist sie größer als %d m, zoomt die Kamera weiter hinaus.") % [
 					_num(Balance.FOX_MAGE_RESPAWN_TIME), _num(Balance.SHAMAN_RESPAWN_TIME),
-					_num(Balance.FOX_MAGE_MANA_RATE), _num(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0)]
+					_num(Balance.FOX_MAGE_MANA_RATE), _num(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0),
+					Balance.GOLEM_OVERDRIVE_START_KILLS, Balance.GOLEM_OVERDRIVE_KILLS,
+					roundi(Balance.GOLEM_OVERDRIVE_GROWTH * 100.0), int(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT),
+					int(Balance.GOLEM_MAX_HEIGHT)]
 		ShamanKind.LAMIA:
 			return ("[b]Stamm:[/b] Tempel und Feuertempel bilden doppelt so schnell aus (Prediger %s s, " \
 				+ "Feuerkrieger %s s). Ihre Leute heilen außerhalb des Kampfes %s statt %s Leben/s. " \

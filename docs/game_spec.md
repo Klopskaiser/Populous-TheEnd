@@ -705,24 +705,36 @@ steht also bei jedem Start gleich.
   (`test_walking_through_units_goes_with_trampling_from_level_one`, `test_summoned_he_walks_through_units`,
   `test_from_stage_one_he_walks_through_units`), `tests/test_handbook.gd`.
 
-### Golem-Overdrive (optional, Nutzervorgabe 2026-12-10)
+### Golem-Overdrive (Nutzervorgabe 2026-12-10; seit 2026-12-15 Gabe der Fuchsmagierin)
 
-Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_overdrive`, Abschnitt
-`gameplay` in `user://settings.cfg`, Standard aus). Der Menüstart übernimmt ihn in die Partie
-(`MatchConfig.golem_overdrive`, mit dem Spielstand gespeichert); `Main` setzt daraus `Golem.overdrive`
-(Direktstart auch mit `-- overdrive`). Ohne Schalter ändert sich nichts.
+Seit 2026-12-15 (Nutzervorgabe) **kein Schalter mehr**, sondern eine Gabe der **Fuchsmagierin**: Der
+Overdrive gilt für die Golems ihres Stammes (`Tribe.golem_overdrive`, `Golem.overdrive_active`), auch
+während sie tot ist; die Golems anderer Stämme bleiben bei 80 m. Entfallen sind der Schalter in den
+Optionen (`GameSettings.golem_overdrive`; der alte Schlüssel in `user://settings.cfg` wird beim nächsten
+Speichern gelöscht), `MatchConfig.golem_overdrive` (alte Spielstände laden, der Eintrag wird übergangen)
+und der Direktstart `-- overdrive` (stattdessen `-- shamans=fox_mage,…`). Vorher galt der Schalter für
+alle Stämme einer Partie.
 
 - **Nur die normale Golemin** (`Golem.overdrive_capable()`; Dämon und Genesis `false`).
-- **Wachstum:** ab `GOLEM_OVERDRIVE_START_KILLS` (3000) Kills alle weiteren `GOLEM_OVERDRIVE_KILLS` (150)
-  ein Overdrive-Schritt (`Golem.overdrive_steps_for_kills`; erster Schritt bei 3150), der Körper je
+- **Wachstum:** ab `GOLEM_OVERDRIVE_START_KILLS` (2000) Kills alle weiteren `GOLEM_OVERDRIVE_KILLS` (250)
+  ein Overdrive-Schritt (`Golem.overdrive_steps_for_kills`; erster Schritt bei 2250; bis 2026-12-15 ab
+  3000 alle 150), der Körper je
   Schritt `GOLEM_OVERDRIVE_GROWTH` (8 %, aufgezinst ab 80 m) größer, bis `GOLEM_OVERDRIVE_MAX_HEIGHT`
-  (1 km) nach 33 Schritten = **7950 Kills**. Die Schritte folgen aus den Kills; zwischen 912 Kills (80 m)
-  und 3150 wächst sie nicht.
+  (1 km) nach 33 Schritten = **10250 Kills** (vorher 7950). Die Schritte folgen aus den Kills; zwischen
+  912 Kills (80 m) und 2250 wächst sie nicht. Das Panel der Golemin zeigt ab 80 m, wie viele Kills bis
+  zum nächsten Wachstumsschub fehlen („noch N Kills bis zum Wachstumsschub (Overdrive k/33)“,
+  `Golem.status_text`, seit 2026-12-15); ohne Overdrive steht dort ab 80 m nichts mehr.
 - **Je Schritt flach:** +`GOLEM_OVERDRIVE_DAMAGE` (1) Schaden für jeden Angriff außer dem Trampeln,
   stehend wie sitzend (`overdrive_damage_bonus`; Trommeln +1 für alle drei Schläge zusammen; der
-  Trampelschaden wächst weiter mit der Höhe, 1 km: 375), +`GOLEM_OVERDRIVE_TARGETS` (2) Ziele,
-  +`GOLEM_OVERDRIVE_MAX_HP` (100) Lebensobergrenze, +`GOLEM_OVERDRIVE_REGEN` (10) Leben/s. Bei 1 km:
-  5300 LP, 430 LP/s.
+  Trampelschaden wächst weiter mit der Höhe, seit 2026-12-15 über `GOLEM_TRAMPLE_SLOW_HEIGHT` (200 m)
+  nur noch mit `GOLEM_TRAMPLE_SLOW_SHARE` (halb so schnell, `Golem.trample_damage_for_height`): 200 m 75,
+  1 km 225 statt 375), +`GOLEM_OVERDRIVE_TARGETS` (2) Ziele,
+  +`GOLEM_OVERDRIVE_MAX_HP` (100) Lebensobergrenze, +`GOLEM_OVERDRIVE_REGEN` (6, seit 2026-12-15; vorher
+  10) Leben/s. Bei 1 km: 5300 LP, 298 LP/s.
+- **Aggro (Nutzervorgabe 2026-12-15):** Der Aggro-Radius deckt immer mindestens
+  `GOLEM_AGGRO_MIN_REACH_SHARE` (3/4) der eigenen Angriffsreichweite ab, auch über `GOLEM_AGGRO_MAX`
+  (60 m) hinaus (`Golem.aggro_radius`, ebenso die Dämonengolemin). Bis 80 m ändert das nichts
+  (Reichweite 40 m); im Overdrive wächst er mit, bei 1 km rund 375 m statt 60 m.
 - Was an der Größe hängt (Reichweite, Flächen, Lauftempo, Körperbox), wächst mit. **Langsamer wird sie
   nicht:** Angriffstakt (ohnehin ab 80 m fest), Drehen stehend und sitzend, Hinsetzen und Krebsgang-
   Wechsel nehmen die Höhe höchstens mit 80 m (`Golem.tempo_height()`).
@@ -749,10 +761,14 @@ Schalter **Optionen → „Golem-Overdrive (bis 1 km)"** (`GameSettings.golem_ov
   `TerrainMorph` wie beim Absinken, `WORLD_BREAK_HALF_WIDTH` 6 m + `WORLD_BREAK_FALLOFF` 8 m Rand, über
   `WORLD_BREAK_DURATION` 4 s; Gebäude darauf bersten, Einheiten ertrinken nach den üblichen Regeln),
   `WORLD_BREAK_END_DELAY` später `GameState.declare_draw()` → `match_ended(GameState.DRAW)` (-2), der
-  Endbildschirm zeigt „Unentschieden“ mit „Die Golemin ist bei 1 km zerborsten — die Welt ist zerbrochen.“ Die Optionen-Schaltfläche erklärt das im Tooltip.
-- **Kamera:** nur mit Overdrive zoomt sie über die ferne Stufe hinaus in Schritten von ×1,4 bis 2500 m
-  Abstand, die Sichtweite wächst mit (`CameraRig.enable_overdrive_zoom`, `Main.OVERDRIVE_CAMERA_MAX_BOOM`);
-  ohne Overdrive bleibt es bei 117 m.
+  Endbildschirm zeigt „Unentschieden“ mit „Die Golemin ist bei 1 km zerborsten — die Welt ist zerbrochen.“ Das Handbuch erklärt das bei der Fuchsmagierin.
+- **Kamera:** Über die ferne Stufe hinaus zoomt sie in Schritten von ×1,4 bis 2500 m Abstand, die
+  Sichtweite wächst mit (`CameraRig.enable_overdrive_zoom`, `Main.OVERDRIVE_CAMERA_MAX_BOOM`). Seit
+  2026-12-15 (Nutzervorgabe) nur, **solange eine Golemin im Overdrive lebt und größer als 80 m ist** —
+  gleich welchen Stammes, also auch die einer gegnerischen Fuchsmagierin. `Main._tick_overdrive_zoom`
+  prüft das alle 0,5 s (`Golem.overdrive_giant_in`); fällt die Bedingung weg, gleitet die Ansicht in
+  0,6 s auf die ferne Stufe zurück (`CameraRig.disable_overdrive_zoom`). Während des Weltbruchs führt
+  `WorldBreak` die Kamera selbst. Sonst bleibt es bei 117 m.
 - **Startmission, blaue Luftschiffwerft:** steht seit 2026-12-13 im Westen der blauen Basis
   (`Main._setup_chamber_blue`, Anker −14/+14). Vorher stand ihr Eingang etwa 11 m vor dem südlichen
   roten Wachturm (Feuerkrieger und Prediger, 12 m Reichweite): Die Techniker brannten an der Tür,
@@ -990,7 +1006,8 @@ vier wie die bisherige Schamanin.
   (Schamanin → Gebäudeart → Faktor, `Tribe.building_speed`, `Building.work_speed`): Ausbildungsgebäude
   zählen ihren Timer schneller herunter, Werkstätten die Arbeiter-Sekunden schneller hoch; das Mana läuft
   weiter je Sekunde, schnellere Ausbildung ist also billiger.
-  - *Werwölfin:* +60 Leben (300), heilt immer 3 Leben/s zusätzlich (auch im Kampf), 10 % schneller,
+  - *Werwölfin:* +60 Leben (300), heilt immer 3 Leben/s zusätzlich (auch im Kampf), 15 % schneller
+    (4,6 m/s; bis 2026-12-15 10 %),
     doppelte Nahkampfstärke (×4,0); ihr Stamm bildet Krieger in 1 s statt 2 s aus, die Försterei
     arbeitet doppelt so schnell (Nachtrag 2026-12-11 spätabends). `WEREWOLF_*`, `Shaman.apply_kind`
     (beim Beitritt zum Stamm, auch nach Wiederbelebung und Laden), verletzt kein Kernel-Hold.
@@ -1034,7 +1051,9 @@ vier wie die bisherige Schamanin.
   - *Fuchsmagierin:* +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer (Mana nach Zeit wie
     bei allen, also 0,6 statt 1,2 je Opfer); ihr Tod bringt dem Gegner keinen Kill-Bonus;
     Wiederbelebung nach 10 s statt 20 s (`FOX_MAGE_MANA_RATE`, `FOX_MAGE_RESPAWN_TIME`,
-    `Tribe.shaman_mana_rate`, `shaman_kill_bonus_allowed`, `shaman_respawn_time`).
+    `Tribe.shaman_mana_rate`, `shaman_kill_bonus_allowed`, `shaman_respawn_time`). Seit 2026-12-15
+    (Nutzervorgabe) haben die Golems ihres Stammes den **Golem-Overdrive** (§4 „Golem-Overdrive“,
+    `Tribe.golem_overdrive`); der Schalter in den Optionen ist entfallen.
   - Entfallen: Besatzung +30 % Leben, Luftschiff zum halben Holz, Ritualkammer ohne Mana.
   - *Lamia* (vierte Schamanin, Nutzervorgabe 2026-12-11 spätabends, religiöser Schwerpunkt;
     `LAMIA_*`, `Unit._out_of_combat_regen_rate`, `Unit.begin_conversion`): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);

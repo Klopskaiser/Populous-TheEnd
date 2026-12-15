@@ -721,25 +721,25 @@ const GOLEM_GROWTH_SIZE: float = 0.08
 const GOLEM_GROWTH_AREA_EXPONENT: float = 0.2527848   # = log(1,0075) / log(1,03)
 const GOLEM_GROWTH_SPEED_EXPONENT: float = 0.0844716  # = log(1,0025) / log(1,03)
 const GOLEM_MAX_HEIGHT: float = 80.0
-## OVERDRIVE (optional, Nutzervorgabe 2026-12-10; Schalter Optionen -> "Golem-Overdrive", gespeichert in
-## MatchConfig.golem_overdrive): nur der NORMALE Golem. Ab GOLEM_OVERDRIVE_START_KILLS (3000) Kills waechst
-## er wieder: alle GOLEM_OVERDRIVE_KILLS (150) weitere Kills ein Overdrive-Schritt, der Koerper je Schritt
+## OVERDRIVE (Nutzervorgabe 2026-12-10; seit 2026-12-15 Gabe der Fuchsmagierin statt Schalter in den
+## Optionen: gilt fuer die Golems ihres Stammes, Tribe.golem_overdrive): nur der NORMALE Golem. Ab GOLEM_OVERDRIVE_START_KILLS (2000) Kills waechst
+## er wieder: alle GOLEM_OVERDRIVE_KILLS (250) weitere Kills ein Overdrive-Schritt, der Koerper je Schritt
 ## GOLEM_OVERDRIVE_GROWTH (8 %, aufgezinst ab 80 m) groesser, bis GOLEM_OVERDRIVE_MAX_HEIGHT (1 km: 33
-## Schritte, 7950 Kills). Je Schritt FLACH: +GOLEM_OVERDRIVE_DAMAGE Schaden fuer jeden Angriff ausser dem
+## Schritte, 10250 Kills; seit 2026-12-15, vorher ab 3000 alle 150 = 7950). Je Schritt FLACH: +GOLEM_OVERDRIVE_DAMAGE Schaden fuer jeden Angriff ausser dem
 ## Trampeln (das waechst mit der Hoehe; Trommeln +1 fuer alle drei Schlaege zusammen), +GOLEM_OVERDRIVE_TARGETS
 ## Ziele, +GOLEM_OVERDRIVE_MAX_HP Lebensobergrenze, +GOLEM_OVERDRIVE_REGEN Leben/s. Was an der Groesse haengt
 ## (Reichweite, Flaechen, Tempo, Trampelschaden), waechst mit; Takt, Drehen und Hinsetzen bleiben auf dem
 ## Stand von 80 m (langsamer wird sie nicht). Ab GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT trifft sie auch
 ## Eigenes (Einheiten, Fahrzeuge, Gebaeude; keine Golems), ohne dass es als Kill zaehlt. Bei 1 km zerbricht
 ## die Welt (WorldBreak) und die Partie endet unentschieden.
-const GOLEM_OVERDRIVE_START_KILLS: int = 3000
-const GOLEM_OVERDRIVE_KILLS: int = 150
+const GOLEM_OVERDRIVE_START_KILLS: int = 2000   # Nutzervorgabe 2026-12-15, vorher 3000
+const GOLEM_OVERDRIVE_KILLS: int = 250          # Nutzervorgabe 2026-12-15, vorher 150
 const GOLEM_OVERDRIVE_GROWTH: float = 0.08
 const GOLEM_OVERDRIVE_MAX_HEIGHT: float = 1000.0
 const GOLEM_OVERDRIVE_DAMAGE: int = 1
 const GOLEM_OVERDRIVE_TARGETS: int = 2
 const GOLEM_OVERDRIVE_MAX_HP: int = 100
-const GOLEM_OVERDRIVE_REGEN: float = 10.0
+const GOLEM_OVERDRIVE_REGEN: float = 6.0   # Nutzervorgabe 2026-12-15, vorher 10
 const GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT: float = 150.0
 ## Weltbruch: halbe Breite des Risses (m), Randzone bis zum unberuehrten Boden (m), Dauer des Absinkens (s),
 ## Wartezeit danach bis zum Endbildschirm (s) und laengste Wartezeit, bis die Figur ihre volle Groesse zeigt (s).
@@ -786,6 +786,11 @@ const GOLEM_TRAMPLE_STAGE: int = 1
 ## 5,7 m: 2; Stufe 6 mit 14,1 m: 4; Stufe 7 mit 16,9 m: 5. Kein Stufenbonus obendrauf.
 ## Nutzervorgabe 2026-11-23: 30 Schaden bei 80 m (vorher 3,2 m je Schaden, 25 bei 80 m).
 const GOLEM_TRAMPLE_HEIGHT_PER_DAMAGE: float = 80.0 / 30.0
+## Ueber GOLEM_TRAMPLE_SLOW_HEIGHT (200 m, nur im Overdrive) steigt der Trampelschaden langsamer: jeder
+## weitere Meter zaehlt nur GOLEM_TRAMPLE_SLOW_SHARE (Nutzervorgabe 2026-12-15). 200 m: 75, 1 km: 225
+## (vorher 375).
+const GOLEM_TRAMPLE_SLOW_HEIGHT: float = 200.0
+const GOLEM_TRAMPLE_SLOW_SHARE: float = 0.5
 ## Ein Golem, der mindestens so viel der Hoehe des Trampelnden hat, nimmt von dessen Trampeln keinen Schaden
 ## (Nutzervorgabe 2026-11-23: ab einem Viertel).
 const GOLEM_TRAMPLE_IMMUNE_SHARE: float = 0.25
@@ -1067,6 +1072,10 @@ const GOLEM_AIR_LOW_SHARE: float = 0.4
 ## (Stufe 6: 23,9 m, Stufe 7: 35,8 m). Gedeckelt bei GOLEM_AGGRO_MAX, sonst
 ## reichte der Radius des 100-m-Giganten (169 m) ueber die ganze Karte.
 const GOLEM_AGGRO_MAX: float = 60.0
+## Der Aggro-Radius deckt immer mindestens diesen Anteil der eigenen Angriffsreichweite (Golem.reach) ab,
+## auch ueber GOLEM_AGGRO_MAX hinaus (Nutzervorgabe 2026-12-15: im Overdrive reichte sie bis 500 m, sah
+## aber nur 60 m weit). Bis 80 m bleibt es bei GOLEM_AGGRO_MAX (Reichweite dort 40 m).
+const GOLEM_AGGRO_MIN_REACH_SHARE: float = 0.75
 ## ZIELPRIORITAET (Nutzer 2026-12-06): ein Gegner, der die Golemin gerade
 ## aktiv angreift (Ziel ist sie, er kaempft, nicht in der zweiten Reihe), bekommt
 ## GOLEM_ATTACKER_WEIGHT-mal so viel Aufmerksamkeit wie einer, der das nicht tut:
@@ -1472,7 +1481,7 @@ const SHAMAN_BUILDING_SPEED: Dictionary = {
 ## SHAMAN_MELEE_STRENGTH), dazu WEREWOLF_REGEN Leben/s immer, auch im Kampf und
 ## zusätzlich zur normalen Heilung außerhalb des Kampfes (Shaman.apply_kind, _tick_regen).
 const WEREWOLF_EXTRA_HP: int = 60
-const WEREWOLF_SPEED_MULT: float = 1.1
+const WEREWOLF_SPEED_MULT: float = 1.15   # +15 % (Nutzervorgabe 2026-12-15, vorher +10 %)
 const WEREWOLF_MELEE_STRENGTH: float = 4.0
 const WEREWOLF_REGEN: float = 3.0
 ## Lamia: Fußeinheiten ihres Stammes (zählen zur Bevölkerung, also ohne Golems und
@@ -1507,7 +1516,9 @@ const HARPY_FLIGHT_LIFT: float = 0.6
 const HARPY_FLIGHT_MERGE_GAP: float = 1.0
 ## Fuchsmagierin: Mana je Sekunde zusätzlich, solange sie lebt (brutto, zählt also auch
 ## für den Golem-Unterhalt), und kürzere Wiederbelebung. Ihr Tod bringt dem Töter keinen
-## Bonus (Shaman._grant_kill_bonus, Tribe.shaman_kill_bonus_allowed).
+## Bonus (Shaman._grant_kill_bonus, Tribe.shaman_kill_bonus_allowed). Die Golems ihres
+## Stammes haben den Golem-Overdrive (GOLEM_OVERDRIVE_*, Tribe.golem_overdrive; Nutzervorgabe
+## 2026-12-15) — auch während sie tot ist.
 const FOX_MAGE_MANA_RATE: float = 1.5
 const FOX_MAGE_RESPAWN_TIME: float = 10.0
 ## Erscheint die Schamanin am Reinkarnationskreis (Nutzer 2026-12-06), wird der Kreis zuerst aus dem

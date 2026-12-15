@@ -287,7 +287,8 @@ func turn_rate() -> float:
 
 
 func aggro_radius() -> float:
-	return clampf(AGGRO_RADIUS * size_factor(), AGGRO_RADIUS, Balance.GOLEM_AGGRO_MAX)
+	return maxf(clampf(AGGRO_RADIUS * size_factor(), AGGRO_RADIUS, Balance.GOLEM_AGGRO_MAX),
+		reach() * Balance.GOLEM_AGGRO_MIN_REACH_SHARE)
 
 
 ## The golem's cooldown at this height, 15 % shorter. Linear in the body height
