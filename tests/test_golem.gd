@@ -7303,15 +7303,14 @@ func test_in_melee_she_turns_to_an_airship_behind_her_before_the_swat() -> void:
 	_free_world(w)
 
 
-# --- Overdrive (optional, Nutzervorgabe 2026-12-10) -------------------------------------
+# --- Overdrive (Nutzervorgabe 2026-12-10; seit 2026-12-15 Gabe der Fuchsmagierin) -----------------
 
-## Mit dem Schalter waechst nur die normale Golemin ab 3000 Kills wieder: alle 150 weitere Kills ein
+## Im Stamm der Fuchsmagierin waechst die normale Golemin ab 2000 Kills wieder: alle 250 weitere Kills ein
 ## Schritt, 8 % groesser (ab 80 m), je Schritt +1 Schaden (nicht Trampeln), +2 Ziele, +100 LP, +10 LP/s;
-## nach 33 Schritten (7950 Kills) ist sie 1 km gross. Ohne Schalter bleibt alles bei 80 m.
-func test_overdrive_grows_the_golem_from_3000_kills_to_one_kilometre() -> void:
+## nach 33 Schritten (10250 Kills; Nutzervorgabe 2026-12-15, vorher ab 3000 alle 150) ist sie 1 km gross. In anderen Staemmen bleibt alles bei 80 m.
+func test_overdrive_grows_the_golem_from_2000_kills_to_one_kilometre() -> void:
 	var w: Dictionary = _make_world()
 	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
-	Golem.overdrive = false
 	g.kills = 911
 	g._credit_kill()
 	check(g.is_full_size() and is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT), "full-grown at 80 m")
@@ -7320,19 +7319,24 @@ func test_overdrive_grows_the_golem_from_3000_kills_to_one_kilometre() -> void:
 	var targets: int = g.max_targets()
 	var slam: int = g.attack_damage(Golem.ATTACK_SLAM)
 	var kick: int = g.attack_damage(Golem.ATTACK_KICK)
-	g.kills = 7950
+	g.kills = 10250
 	check(is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT) and g.max_health_cap() == cap,
-		"without the switch she stays at 80 m")
-	Golem.overdrive = true
-	g.kills = 3149
+		"without the fox mage she stays at 80 m")
+	check(not g.overdrive_active(), "no overdrive for a tribe without the fox mage")
+	check(not g.status_text().contains("Kills bis"), "without the overdrive the panel names no next step past 80 m")
+	w.t0.shaman_kind = ShamanKind.FOX_MAGE
+	check(g.overdrive_active(), "the fox mage's tribe has it")
+	g.kills = 2249
 	check(g.overdrive_steps() == 0 and is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT),
-		"3149 kills: no overdrive step yet")
+		"2249 kills: no overdrive step yet")
 	g._credit_kill()
-	check(g.overdrive_steps() == 1, "3150 kills: the first step")
+	check(g.overdrive_steps() == 1, "2250 kills: the first step")
 	check_near(g.height_m(), Balance.GOLEM_MAX_HEIGHT * 1.08, "8 % taller", 0.001)
 	check(g._stretch_queued, "the step plays the growth stretch")
+	check(g.status_text().contains("noch 250 Kills bis zum Wachstumsschub (Overdrive 2/33)"),
+		"the panel tells when the next growth spurt comes")
 	check(g.max_health_cap() == cap + 100 and g.max_health == g.max_health_cap(), "+100 health limit")
-	check_near(g.regen_per_second(), regen + 10.0, "+10 health per second")
+	check_near(g.regen_per_second(), regen + 6.0, "+6 health per second (user spec 2026-12-15)")
 	check(g.max_targets() == targets + 2, "+2 targets")
 	check(g.attack_damage(Golem.ATTACK_SLAM) == slam + 1 and g.attack_damage(Golem.ATTACK_KICK) == kick + 1,
 		"+1 damage on the attacks")
@@ -7343,34 +7347,71 @@ func test_overdrive_grows_the_golem_from_3000_kills_to_one_kilometre() -> void:
 	check(g.height_m() < 150.0 and not g.hits_friends(), "step 8 (148 m): still none")
 	g.kills = Golem.kills_for_overdrive_steps(9)
 	check(g.height_m() >= 150.0 and g.hits_friends(), "step 9 (160 m): her own side is hit too")
-	check(Golem.max_overdrive_steps() == 33 and Golem.kills_for_overdrive_steps(33) == 7950, "33 steps, 7950 kills")
-	g.kills = 7949
-	check(not g.overdrive_complete() and g.height_m() < Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "7949 kills: below 1 km")
+	check(Golem.max_overdrive_steps() == 33 and Golem.kills_for_overdrive_steps(33) == 10250, "33 steps, 10250 kills")
+	g.kills = 10249
+	check(not g.overdrive_complete() and g.height_m() < Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "10249 kills: below 1 km")
 	g._credit_kill()
-	check(g.overdrive_complete(), "7950 kills: the overdrive is complete")
+	check(g.overdrive_complete(), "10250 kills: the overdrive is complete")
 	check_near(g.height_m(), Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "1 km")
 	g.kills = 20000
 	check_near(g.height_m(), Balance.GOLEM_OVERDRIVE_MAX_HEIGHT, "and not beyond")
 	check(g.max_health_cap() == cap + 3300, "33 steps: +3300 health limit")
-	Golem.overdrive = false
+	check(g.trample_damage() == 225, "1 km tramples for 225 (slower beyond 200 m, user spec 2026-12-15)")
+	check(g.aggro_radius() >= 0.75 * g.reach() - 0.001 and g.aggro_radius() > Balance.GOLEM_AGGRO_MAX,
+		"her aggro covers 3/4 of her reach (%.0f of %.0f m)" % [g.aggro_radius(), g.reach()])
+	var other: Golem = _golem(w, 1, Vector3(20, 5, 20))
+	other.kills = 911
+	other._credit_kill()   # full-grown first
+	other.kills = 10250
+	check(not other.overdrive_active() and is_equal_approx(other.height_m(), Balance.GOLEM_MAX_HEIGHT),
+		"the other tribe's golem (no fox mage) stays at 80 m")
+	_free_world(w)
+
+
+## Trampelschaden ueber 200 m: jeder weitere Meter zaehlt halb (Nutzervorgabe 2026-12-15); bis 200 m wie bisher.
+func test_trample_damage_grows_slower_beyond_200_metres() -> void:
+	check(Golem.trample_damage_for_height(80.0) == 30, "80 m: 30 as before")
+	check(Golem.trample_damage_for_height(200.0) == 75, "200 m: 75 as before")
+	check(Golem.trample_damage_for_height(400.0) == 113, "400 m: 75 + 200 m at half (113, before 150)")
+	check(Golem.trample_damage_for_height(1000.0) == 225, "1 km: 225 (before 375)")
+
+
+## Der Zusatzzoom der Kamera (Nutzervorgabe 2026-12-15) nur, solange eine Golemin im Overdrive lebt und
+## groesser als 80 m ist — gleich welchen Stammes.
+func test_overdrive_zoom_only_with_a_golem_beyond_80_metres() -> void:
+	var w: Dictionary = _make_world()
+	w.t1.shaman_kind = ShamanKind.FOX_MAGE
+	var g: Golem = _golem(w, 1, Vector3(50, 5, 50))
+	g.kills = Golem.kills_for_overdrive_steps(1) - 1
+	g._credit_kill()   # full-grown on the way
+	g.kills -= 1
+	check(is_equal_approx(g.height_m(), Balance.GOLEM_MAX_HEIGHT), "2249 kills: 80 m")
+	check(not Golem.overdrive_giant_in(w.um.units), "at 80 m: no extra zoom")
+	g.kills += 1
+	check(g.height_m() > Balance.GOLEM_MAX_HEIGHT, "the first overdrive step: beyond 80 m")
+	check(Golem.overdrive_giant_in(w.um.units), "beyond 80 m: the extra zoom")
+	w.t1.shaman_kind = ShamanKind.WEREWOLF
+	check(not Golem.overdrive_giant_in(w.um.units), "no fox mage: no overdrive, no extra zoom")
+	w.t1.shaman_kind = ShamanKind.FOX_MAGE
+	g.take_damage(999999)
+	check(g.state == Unit.State.DEAD and not Golem.overdrive_giant_in(w.um.units), "dead: no extra zoom")
 	_free_world(w)
 
 
 ## Nur die normale Golemin: Daemon und Genesis kennen keinen Overdrive.
 func test_overdrive_is_the_normal_golems_alone() -> void:
 	var w: Dictionary = _make_world()
-	Golem.overdrive = true
+	w.t0.shaman_kind = ShamanKind.FOX_MAGE
 	var demon: DemonGolem = _spawn(w, load("res://scenes/units/demon_golem.tscn"), 0, Vector3(50, 5, 50)) as DemonGolem
-	demon.kills = 7950
+	demon.kills = 10250
 	check(not demon.overdrive_capable() and demon.overdrive_steps() == 0, "the demon golem has no overdrive")
-	Golem.overdrive = false
 	_free_world(w)
 
 
 ## Ab 150 m trifft ihr Handschlag auch eigene Einheiten — die zaehlen nicht als Kill; darunter nicht.
 func test_overdrive_friendly_fire_from_150_metres() -> void:
 	var w: Dictionary = _make_world()
-	Golem.overdrive = true
+	w.t0.shaman_kind = ShamanKind.FOX_MAGE
 	var g: Golem = _golem(w, 0, Vector3(60, 5, 60))
 	g.kills = 911
 	g._credit_kill()   # full-grown first (level 7, every growth step)
@@ -7388,7 +7429,6 @@ func test_overdrive_friendly_fire_from_150_metres() -> void:
 	g._land_attack(Golem.ATTACK_SLAM)
 	check(not is_instance_valid(own) or own.state == Unit.State.DEAD or own.health < hp, "her own brave is hit")
 	check(g.kills == kills, "her own victims are no kills")
-	Golem.overdrive = false
 	_free_world(w)
 
 
@@ -7413,7 +7453,7 @@ func test_world_break_rift_runs_through_the_middle() -> void:
 ## sonst nimmt Schaden.
 func test_overdrive_explosion_harms_nobody() -> void:
 	var w: Dictionary = _make_world()
-	Golem.overdrive = true
+	w.t0.shaman_kind = ShamanKind.FOX_MAGE
 	var g: Golem = _golem(w, 0, Vector3(60, 5, 60))
 	g.kills = Golem.kills_for_overdrive_steps(Golem.max_overdrive_steps())
 	var enemy: Unit = _spawn(w, BRAVE_SCENE, 1, g.position + Vector3(2, 0, 0))
@@ -7429,7 +7469,6 @@ func test_overdrive_explosion_harms_nobody() -> void:
 	check(g.kills == kills, "no kills from the blast")
 	g.explode_overdrive()   # a second call is harmless
 	check(g.state == Unit.State.DEAD, "still dead")
-	Golem.overdrive = false
 	_free_world(w)
 
 

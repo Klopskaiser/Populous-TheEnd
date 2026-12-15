@@ -352,6 +352,12 @@ func shaman_kill_bonus_allowed() -> bool:
 	return shaman_kind != ShamanKind.FOX_MAGE
 
 
+## Whether this tribe's golems have the golem overdrive (Balance.GOLEM_OVERDRIVE_*): the fox
+## mage's boon (user spec 2026-12-15, before that an options switch), also while she is dead.
+func golem_overdrive() -> bool:
+	return shaman_kind == ShamanKind.FOX_MAGE
+
+
 ## Whether the reincarnation site drops the harpy's wood (Balance.HARPY_WOOD_*).
 func shaman_brings_wood() -> bool:
 	return shaman_kind == ShamanKind.HARPY

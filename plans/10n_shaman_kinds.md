@@ -20,7 +20,7 @@ zeigen alle das heutige Schamaninnen-Sprite.
 
 | | Werwölfin (`&"werewolf"`) | Harpie (`&"harpy"`) | Fuchsmagierin (`&"fox_mage"`) | Lamia (`&"lamia"`) |
 |---|---|---|---|---|
-| Selbst | **+60 Leben** (240 → 300); **+3 HP/s Heilung immer**, auch im Kampf, zusätzlich zur normalen Heilung außerhalb des Kampfes (5 HP/s nach 8 s); **+10 % Tempo** (4,0 → 4,4 m/s); **doppelte Nahkampfstärke** (×2,0 → ×4,0) | — | Ihr Tod bringt dem **Gegner kein Mana** (kein Kill-Bonus, F3); **Wiederbelebung halb so lang** (20 → 10 s) | — |
+| Selbst | **+60 Leben** (240 → 300); **+3 HP/s Heilung immer**, auch im Kampf, zusätzlich zur normalen Heilung außerhalb des Kampfes (5 HP/s nach 8 s); **+15 % Tempo** (4,0 → 4,6 m/s; bis 2026-12-15 +10 %); **doppelte Nahkampfstärke** (×2,0 → ×4,0) | — | Ihr Tod bringt dem **Gegner kein Mana** (kein Kill-Bonus, F3); **Wiederbelebung halb so lang** (20 → 10 s) | — |
 | Stamm | **Krieger doppelt so schnell ausgebildet** (Kaserne 2 → 1 s); **Försterei arbeitet doppelt so schnell** (15 statt 30 Arbeiter-Sekunden je Baum) | **Doppeltes Arbeitstempo in Werkstatt und Werft** (halbe Bauzeit); **Techniker in 3,5 s** (Ausbildungshalle 7 → 3,5 s); **ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz** | **+1,5 Mana/s, solange sie lebt**; Ritualkammer **0,5 s** pro Opfer (statt 1 s) | **Tempel und Feuertempel doppelt so schnell** (Prediger 4 → 2 s, Feuerkrieger 3 → 1,5 s); **Heilung außerhalb des Kampfes +3 HP/s** (5 → 8, F11); **Bekehrschutz**: feindliche Prediger brauchen an ihren Einheiten 1,5-mal so lang (F12) |
 | KI-Schwerpunkt | kaum Änderung: etwas mehr Krieger, eine Försterei mehr, Schamanin führt die Welle | Ausbildungshalle, Werkstatt und Werft früher, mehr Fahrzeuge | **baut und füttert die Ritualkammer**, Golemzauber als erstes Sparziel | Tempel und Feuertempel früher, mehr Prediger und Feuerkrieger |
 
@@ -88,7 +88,7 @@ Abend: Heilung +3 HP/s außerhalb des Kampfes für ihren Stamm und Bekehrschutz 
 ### Schritt 1 — Daten: Schamaninnen-Art pro Stamm ✅ (2026-12-11, ohne Balance-Werte und Regel-Abfragen)
 
 - `balance.gd`, neuer Abschnitt `SCHAMANINNEN (10n)`: alle Werte oben als Konstanten,
-  z. B. `WEREWOLF_EXTRA_HP 60`, `WEREWOLF_REGEN 3.0`, `WEREWOLF_SPEED_MULT 1.1`,
+  z. B. `WEREWOLF_EXTRA_HP 60`, `WEREWOLF_REGEN 3.0`, `WEREWOLF_SPEED_MULT 1.15` (bis 2026-12-15 1.1),
   `WEREWOLF_MELEE_STRENGTH 4.0`, `WEREWOLF_WARRIOR_TRAINING_TIME 1.0`,
   `WEREWOLF_FORESTER_WORK_MULT 2.0`, `HARPY_WORKSHOP_WORK_MULT 2.0`, `HARPY_TECHNICIAN_TRAINING_TIME 3.5`,
   `HARPY_WOOD_START 180.0`, `HARPY_WOOD_INTERVAL 30.0`, `HARPY_WOOD_AMOUNT 2`,
@@ -250,7 +250,7 @@ Werte, die es schon gibt, oder setzt neue Schalter. Die drei Wesen bleiben unter
 ### Schritt 8 — Tests (`tests/test_shaman_kinds.gd`, dazu bestehende ergänzen)
 
 - Auflösung von Zufall und `ShamanKind.resolve` deterministisch mit festem Seed.
-- Werwölfin: 300 Leben nach Erscheinen und nach Wiederbelebung, 4,4 m/s, Schaden ×4,
+- Werwölfin: 300 Leben nach Erscheinen und nach Wiederbelebung, 4,6 m/s, Schaden ×4,
   +3 HP/s im Kampf, Kaserne 1 s, Försterei 15 Arbeiter-Sekunden je Baum.
 - Lamia: Tempel 2 s, Feuertempel 1,5 s, Heilung 8 HP/s nur außerhalb des Kampfes, Golem und
   Fahrzeug unverändert, Bekehrdauer gegen ihren Stamm ×1,5.
@@ -302,3 +302,11 @@ Werte, die es schon gibt, oder setzt neue Schalter. Die drei Wesen bleiben unter
 Nutzervorgabe: Jede Schamanin ist eine der vier, ohne Festlegung zufällig, in allen Modi (`Main._assign_shamans`,
 `MatchConfig.has_shaman`). `ShamanKind.CLASSIC` heißt nur noch „keine Schamanin“ (Überleben-Wellen,
 Golem-Überleben); ihr Sprite bleibt der Rückfall. Details in `docs/game_spec.md` §7 „Schamaninnen“.
+
+## Nachtrag 2026-12-15: Werwölfin schneller, Overdrive für die Fuchsmagierin
+
+Nutzervorgabe: Die Werwölfin läuft 15 % statt 10 % schneller (`WEREWOLF_SPEED_MULT` 1.15, 4,6 m/s). Der
+Golem-Overdrive ist kein Schalter in den Optionen mehr, sondern gilt für die Golems eines Stammes mit
+Fuchsmagierin (`Tribe.golem_overdrive`). Den Zusatzzoom der Kamera gibt es nur, solange eine Golemin im
+Overdrive größer als 80 m ist (`Main._tick_overdrive_zoom`). Details in `docs/game_spec.md` §4
+„Golem-Overdrive“.

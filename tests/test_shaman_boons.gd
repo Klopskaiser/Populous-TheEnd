@@ -343,7 +343,7 @@ func test_werewolf_life_speed_and_strength() -> void:
 		var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50)) as Shaman
 		var wolf: bool = kind == ShamanKind.WEREWOLF
 		var hp: int = 300 if wolf else 240
-		var speed: float = 4.4 if wolf else 4.0
+		var speed: float = 4.6 if wolf else 4.0
 		check(shaman.max_health == hp and shaman.health == hp, "%s: %d life, full" % [kind, hp])
 		check(is_equal_approx(shaman.speed, speed), "%s: %.1f m/s" % [kind, shaman.speed])
 		check(is_equal_approx(w.unit_manager.soa_speed[shaman._idx], speed),

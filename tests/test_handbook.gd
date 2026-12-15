@@ -70,7 +70,7 @@ func test_shamans_and_their_buildings() -> void:
 	var units: String = Handbook.units_page()
 	for kind in ShamanKind.SELECTABLE:
 		check(units.contains(ShamanKind.display_name(kind)), "%s on the units page" % kind)
-	check(units.contains("300 Leben, 4,4 m/s"), "werewolf facts from Balance")
+	check(units.contains("300 Leben, 4,6 m/s"), "werewolf facts from Balance")
 	check(units.contains("8 statt 5 Leben/s") and units.contains("1,5-mal so lang"), "lamia boons")
 	check(units.contains("nach 10 s statt 20 s"), "fox mage respawn")
 	check(units.contains("Bolzenwerfer"), "the crossbow flak is described")

@@ -35,9 +35,6 @@ var ai_personalities: Array[StringName] = []
 ## player) — a ShamanKind id or ShamanKind.RANDOM. Only the skirmish menu fills it;
 ## missing entries are random, in every mode (user spec 2026-12-12). Main resolves them.
 var shaman_choices: Array[StringName] = []
-## Golem overdrive (optional, user spec 2026-12-10): taken from the options switch when the
-## menu starts a match and saved with it, so a loaded match keeps its rules.
-var golem_overdrive: bool = false
 ## VEHICLE_BATTLE only (user spec 2026-12-12): which vehicle the player's five
 ## technician-crewed vehicles are — one of VEHICLE_KINDS.
 const VEHICLE_CATAPULT: StringName = &"catapult"
@@ -181,7 +178,6 @@ func to_dict() -> Dictionary:
 		"map_id": map_id,
 		"ai_personalities": ai_personalities.map(func(p: StringName) -> String: return String(p)),
 		"shaman_choices": shaman_choices.map(func(s: StringName) -> String: return String(s)),
-		"golem_overdrive": golem_overdrive,
 	}
 
 
@@ -198,7 +194,6 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	config.shaman_choices.clear()
 	for s in data.get("shaman_choices", []):
 		config.shaman_choices.append(StringName(String(s)))
-	config.golem_overdrive = bool(data.get("golem_overdrive", false))
 	return config
 
 

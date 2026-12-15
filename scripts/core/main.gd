@@ -47,6 +47,9 @@ const CHAMBER_RED_ARMY: int = 100
 const GOLEM_SCENE: PackedScene = preload("res://scenes/units/golem.tscn")
 ## Golem overdrive (user trial 2026-12-10): how far the camera may zoom out so a 1-km golem fits.
 const OVERDRIVE_CAMERA_MAX_BOOM: float = 2500.0
+## The extra zoom exists only while a golem in the overdrive is taller than 80 m (user spec
+## 2026-12-15); checked this often (seconds).
+const OVERDRIVE_ZOOM_CHECK_INTERVAL: float = 0.5
 
 ## Phase 8.1 (Stufe A): route unit path requests through the off-main-thread
 ## PathWorker. Set to false for an A/B comparison or as an emergency fallback to
@@ -188,12 +191,6 @@ func _ready() -> void:
 	_menu_mode = config.mode == MatchConfig.Mode.MENU_BATTLE
 	# Silent behind the menu, and every real match switches the world sound back on.
 	AudioManager.world_muted = _menu_mode
-	# Golem overdrive (optional, 2026-12-10): the menu switch (MatchConfig, saved with the match),
-	# or "overdrive" on the command line.
-	Golem.overdrive = config.golem_overdrive or OS.get_cmdline_user_args().has("overdrive")
-	config.golem_overdrive = Golem.overdrive
-	if Golem.overdrive:
-		_camera_rig.enable_overdrive_zoom(OVERDRIVE_CAMERA_MAX_BOOM)
 	GameState.match_time = 0.0
 
 	# Map (phase 7i): skirmish uses the chosen map; other modes use the default
@@ -731,6 +728,23 @@ func _setup_golem_survival(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 
 ## The world break of the golem overdrive (2026-12-10), once per match.
 var _world_break: WorldBreak = null
+var _overdrive_zoom_check: float = 0.0
+
+
+## Golem overdrive (user spec 2026-12-15): the camera may zoom beyond the far stage only while
+## a golem in the overdrive (a fox mage's) is taller than 80 m. The world break leads the
+## camera itself (CameraRig.glide_to), so it is left alone then.
+func _tick_overdrive_zoom(delta: float) -> void:
+	if _menu_mode or _world_break != null or _unit_manager == null:
+		return
+	_overdrive_zoom_check -= delta
+	if _overdrive_zoom_check > 0.0:
+		return
+	_overdrive_zoom_check = OVERDRIVE_ZOOM_CHECK_INTERVAL
+	if Golem.overdrive_giant_in(_unit_manager.units):
+		_camera_rig.enable_overdrive_zoom(OVERDRIVE_CAMERA_MAX_BOOM)
+	else:
+		_camera_rig.disable_overdrive_zoom()
 
 
 func _on_golem_overdrive_complete(golem: Node) -> void:
@@ -1729,6 +1743,7 @@ func _queue_stress_batch() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_overdrive_zoom(delta)
 	_tick_roundtrip_run()
 	if _roundtrip_at >= 0.0 and GameState.match_over:
 		_roundtrip_at = -1.0

@@ -96,8 +96,8 @@ Einkommen ohne Abnehmer (alles voll oder abgeschaltet) verfällt.
 | Schamanin | Gebaut | Boni |
 |---|---|---|
 | **Harpie** | ja | Werkstatt, Feuerrammenwerkstatt, Werft ×2 Arbeitstempo; Ausbildungshalle ×2 (Techniker 3,5 s); ab 3:00 alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt; selbst kein Fallschaden; fliegt über Klippen, wenn der Fußweg fehlt oder ≥ 1,5× so lang ist: läuft bis an die Klippe, fliegt nur darüber (4 m/s entlang der Flugbahn), läuft weiter; nicht über Wasser; im Flug nur Fernkampf und Zauber treffen |
-| **Fuchsmagierin** | ja | +1,5 Mana/s, solange sie lebt; Ritualkammer ×2 (0,5 s, 0,6 Mana je Opfer); kein Kill-Bonus für den Töter; Wiederbelebung 10 s |
-| **Werwölfin** | ja | 300 Leben, +3 HP/s immer, 4,4 m/s, Nahkampf ×4,0; Kaserne ×2 (Krieger 1 s); Försterei ×2 |
+| **Fuchsmagierin** | ja | +1,5 Mana/s, solange sie lebt; Ritualkammer ×2 (0,5 s, 0,6 Mana je Opfer); kein Kill-Bonus für den Töter; Wiederbelebung 10 s; Golem-Overdrive für ihre Golems (ab 2000 Kills alle 250 Kills +8 %, bis 1 km bei 10250 Kills) |
+| **Werwölfin** | ja | 300 Leben, +3 HP/s immer, 4,6 m/s (+15 %), Nahkampf ×4,0; Kaserne ×2 (Krieger 1 s); Försterei ×2 |
 | **Lamia** | ja | Tempel ×2 (Prediger 2 s), Feuertempel ×2 (Feuerkrieger 1,5 s); Heilung außerhalb des Kampfes 8 statt 5 HP/s; feindliche Bekehrung ×1,5 so lang; schwimmt selbst (ertrinkt nicht, gerader Weg übers Wasser, im Wasser 0,5 m tiefer gezeichnet) |
 
 „×2" heißt doppeltes Tempo (`Balance.SHAMAN_BUILDING_SPEED`); Mana für Ausbildung läuft je Sekunde
