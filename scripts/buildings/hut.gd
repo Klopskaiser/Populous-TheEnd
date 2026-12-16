@@ -578,6 +578,12 @@ func upgrade_progress() -> float:
 	return _upgrade_work if upgrading else -1.0
 
 
+## Worker-seconds of one upgrade (user spec 2026-12-15): only its wood, no finish like a new
+## building — HUT_UPGRADE_WOOD_COST x BUILD_WORK_PER_WOOD (8).
+func upgrade_work_seconds() -> float:
+	return maxf(Balance.BUILD_WORK_PER_WOOD * float(Balance.HUT_UPGRADE_WOOD_COST), 0.001)
+
+
 ## Cap on the work, proportional to the wood delivered so far (mirrors
 ## progress_cap() for construction) — the bar cannot outrun the material.
 func _upgrade_progress_cap() -> float:
@@ -596,7 +602,9 @@ func work_upgrade(amount: float) -> bool:
 		return false
 	_upgrade_work = clampf(_upgrade_work + amount, 0.0, cap)
 	_upgrade_stall_timer = 0.0
-	if _upgrade_work >= 1.0:
+	# Same tolerance as the stall check above: the small per-tick shares (delta / 8 worker-s,
+	# since 2026-12-15) sum to 0.99999…, which the stall check would block forever.
+	if _upgrade_work >= 1.0 - 0.0001:
 		_finish_upgrade()
 	return true
 

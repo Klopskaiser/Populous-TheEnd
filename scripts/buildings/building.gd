@@ -755,10 +755,15 @@ func wants_upgrade_wood() -> bool:
 	return false
 
 
-## Applies `amount` of upgrade work (a worker's build rate). Returns false when
+## Applies `amount` of upgrade work (a share of the whole upgrade, 0..1). Returns false when
 ## the upgrade stalls for wood — the worker then fetches more (or it stalls).
 func work_upgrade(_amount: float) -> bool:
 	return false
+
+
+## Worker-seconds one upgrade takes (Hut: by its wood, user spec 2026-12-15).
+func upgrade_work_seconds() -> float:
+	return 1.0
 
 
 ## Progress of the running upgrade (0..1), -1 when none is running. Feeds the
@@ -1442,6 +1447,10 @@ func _tick_construction(delta: float) -> void:
 			wood_stalled = false  # workers may try again (30-s re-check)
 	if not foundation_done and not demolishing:
 		_tick_flatten_stall(delta)
+	if not demolishing:
+		_tick_build_finish(delta)
+		if not under_construction:
+			return   # finished this tick
 	# From the first delivered wood on, keep the footprint clear of units so the
 	# rising building does not bury (and hide) anyone standing on the plot.
 	# Only AFTER the plot is fully graded: the building starts rising with
@@ -1997,11 +2006,35 @@ func _grow_site_hp() -> void:
 		_site_hp_cap = cap
 
 
-## Progress ceiling from the delivered-wood fraction.
+## Progress ceiling from the delivered-wood fraction: the wood share of the bar
+## (build_wood_share) fills with the delivered wood, the finish needs all of it.
 func progress_cap() -> float:
-	if wood_cost <= 0:
+	if wood_cost <= 0 or wood_delivered >= wood_cost:
 		return 1.0
-	return float(wood_delivered) / float(wood_cost)
+	return float(wood_delivered) / float(wood_cost) * build_wood_share()
+
+
+## Build time (user spec 2026-12-15, Balance.BUILD_WORK_PER_WOOD / BUILD_FINISH_TIME): the
+## worker-seconds of the wood share — shared by the workers.
+func build_work_seconds() -> float:
+	return Balance.BUILD_WORK_PER_WOOD * float(maxi(wood_cost, 0))
+
+
+## build_progress counts both parts in seconds of ONE worker over this total: the wood share,
+## then the finish (BUILD_FINISH_TIME, never shorter with more workers).
+func build_total_seconds() -> float:
+	return maxf(build_work_seconds() + Balance.BUILD_FINISH_TIME, 0.001)
+
+
+## The part of build_progress the wood share fills; the rest is the finish.
+func build_wood_share() -> float:
+	return build_work_seconds() / build_total_seconds()
+
+
+## Is the site in its finish (the wood share done, all wood there)?
+func in_build_finish() -> bool:
+	return under_construction and build_progress >= build_wood_share() - 0.000001 \
+		and progress_cap() >= 1.0
 
 
 ## Called by workers when no wood source is reachable anywhere: the site
@@ -2029,9 +2062,38 @@ func _absorb_piles() -> void:
 
 # --- Build phase --------------------------------------------------------------------------
 
-## Adds construction progress, capped by the delivered-wood fraction — the
-## building can only be completed once all wood is on site. Requires the
-## foundation to be flattened first.
+## A worker builds for `worker_seconds` (Brave._tick_construct): in the wood share it moves the
+## bar by its share of the work (more workers, faster), capped by the delivered wood; in the
+## finish it only marks that someone is building — the finish runs in the site's own tick
+## (_tick_build_finish), as fast with one worker as with twenty.
+func add_build_work(worker_seconds: float) -> void:
+	if not under_construction or not foundation_done or demolishing:
+		return
+	if in_build_finish():
+		_finish_worked = true
+		return
+	var top: float = minf(progress_cap(), build_wood_share())
+	if build_progress >= top - 0.000001:
+		return
+	add_build_progress(minf(worker_seconds / build_total_seconds(), top - build_progress))
+
+
+## Someone built at the finish since the last site tick (add_build_work).
+var _finish_worked: bool = false
+
+
+## The finish (user spec 2026-12-15): BUILD_FINISH_TIME seconds at the end, while at least one
+## worker builds — one tick late (the workers tick after the site), which no one sees.
+func _tick_build_finish(delta: float) -> void:
+	var worked: bool = _finish_worked
+	_finish_worked = false
+	if worked and foundation_done and in_build_finish():
+		add_build_progress(delta / build_total_seconds())
+
+
+## Adds construction progress directly (tests, diagnostics, add_build_work), capped by the
+## delivered-wood fraction — the building can only be completed once all wood is on site.
+## Requires the foundation to be flattened first.
 func add_build_progress(amount: float) -> void:
 	if not under_construction or not foundation_done or demolishing:
 		return

@@ -139,6 +139,13 @@ Der Förster-Job hat eigene Phasen (einziehen → Pflanzstelle → knien → zur
 Der Eingang liegt stets auf der Südseite; beim Platzieren kann gedreht werden
 (Taste R). Baukosten werden als Holz physisch angeliefert.
 
+**Bauzeit** (seit 2026-12-15): **2 Arbeitersekunden je Holz**, geteilt durch die
+Arbeiter, plus **4 s Abschluss** am Ende, den mehr Arbeiter nicht verkürzen
+(`BUILD_WORK_PER_WOOD`, `BUILD_FINISH_TIME`). Wachturm (4 Holz) mit 1 / 5 / 20
+Arbeitern 12 / 5,6 / 4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (20) 44 / 12 /
+6 s. Hüttenausbau nur 4 Holz × 2 = **8 Arbeitersekunden**, ohne Abschluss. Abriss
+unverändert. Vorher pauschal 5 Arbeitersekunden je Gebäude.
+
 > **HP-Spalte auf Stand 2026-09-08** (+50 % gegenüber der Vorversion). Die
 > übrigen Zahlen dieser Tabelle sind teils älter als der Code — maßgeblich ist
 > immer `scripts/core/balance.gd`.

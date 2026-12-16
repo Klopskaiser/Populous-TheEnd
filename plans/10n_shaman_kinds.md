@@ -310,3 +310,25 @@ Golem-Overdrive ist kein Schalter in den Optionen mehr, sondern gilt für die Go
 Fuchsmagierin (`Tribe.golem_overdrive`). Den Zusatzzoom der Kamera gibt es nur, solange eine Golemin im
 Overdrive größer als 80 m ist (`Main._tick_overdrive_zoom`). Details in `docs/game_spec.md` §4
 „Golem-Overdrive“.
+
+## Nachtrag 2026-12-16: Konzept Drachenmaid und Feenkönigin (nur Konzept, nichts umgesetzt)
+
+Nutzervorgabe 2026-12-15: Die Boni der beiden Platzhalter-Schamaninnen nur festhalten, **nichts davon
+umsetzen**. Beide haben noch keine Gaben und keine eigenen Sprites (`ShamanKind.UNRELEASED`, siehe
+`docs/game_spec.md` §7). Die Bewertung von Aufwand und Sinn stammt aus derselben Besprechung.
+
+**Drachenmaid**
+- **Feuerrammen-Angriff:** Sie greift mit einem Flammenstoß wie die Feuerramme an, als Ersatz für ihren
+  Nahkampf, mit festem Abklingen. Hoher Aufwand: eigener Angriffspfad, Optik und Balance gegen Gebäude.
+- **Immun gegen Feuer:** Brandschaden auf 0 und keine Feuerpanik. Offen ist, was alles als Feuer gilt:
+  Lavakontakt, Feuerball, Feuersturm, Vulkan.
+- **Hausausbauten 1 Holz billiger:** `HUT_UPGRADE_WOOD_COST` − 1 für ihren Stamm. Kleiner Aufwand; seit der
+  neuen Bauzeit (2026-12-15) spart das auch 2 Arbeitersekunden je Ausbau.
+
+**Feenkönigin**
+- **+1 Reichweite für Zauber:** Vorschlag +2 m oder +20 %, weil Zauberreichweiten in Metern zählen und
+  kein Zauber unter 9 m liegen darf.
+- **Bautempo aller Gebäude +50 %:** Vorschlag nur auf den Holzanteil der Bauzeit (`BUILD_WORK_PER_WOOD`),
+  der Abschluss `BUILD_FINISH_TIME` bleibt. Offen: nur Neubau und Ausbau oder auch die Produktion der
+  Gebäude (dann Überschneidung mit der Harpie).
+- Neben den anderen Schamaninnen fehlt ihr vermutlich eine dritte Gabe.

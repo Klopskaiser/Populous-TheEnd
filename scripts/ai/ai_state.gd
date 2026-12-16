@@ -135,8 +135,9 @@ static func min_economy_braves(population: int,
 ##    cell per worker at Brave.FLATTEN_RATE each, so an 8x8 camp (64 cells) wants
 ##    many hands and a 1x1 wood rack does not.
 ##  * After foundation_done the site only needs enough hands to keep the WOOD
-##    coming: Brave.BUILD_RATE 0.2/s means five worker-seconds finish the
-##    building, while one trip carries at most CARRY_CAPACITY 3 wood.
+##    coming: Balance.BUILD_WORK_PER_WOOD 2 worker-seconds per wood (plus the
+##    BUILD_FINISH_TIME no extra hand shortens), while one trip carries at most
+##    CARRY_CAPACITY 3 wood.
 ## The result stays BELOW Building.MAX_WORKERS (10) on purpose: the remaining
 ## slots are left to the passive BuildingManager._recruit_workers, so the two
 ## systems never crowd each other out.
