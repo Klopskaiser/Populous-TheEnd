@@ -39,7 +39,9 @@ const TRAIN_SLOT_RANGE: float = 0.7   # how close to a queue slot counts as "in 
 ## last stretch in a straight line (footprint cells are nav-solid).
 const DIRECT_WALK_RANGE: float = 4.5
 const FLATTEN_RATE: float = 0.5     # metres of vertex adjustment per second
-const BUILD_RATE: float = 0.2       # build_progress per second
+## Progress per second a worker tears down (x DEMOLISH_RATE_FACTOR). Building no longer uses it
+## (since 2026-12-15 worker-seconds per wood, Building.add_build_work).
+const BUILD_RATE: float = 0.2
 const REPAIR_RATE: float = 10.0     # building HP repaired per second per worker
 const JOB_TREE_RADIUS: float = 40.0 # tree search radius around the site
 const CHOP_CHAIN_RADIUS: float = 8.0
@@ -1406,7 +1408,7 @@ func _tick_construct(delta: float) -> void:
 		return
 	_set_working(true)
 	_face_toward(job.center_world())
-	job.add_build_progress(BUILD_RATE * delta)
+	job.add_build_work(delta)   # worker-seconds (Balance.BUILD_WORK_PER_WOOD, user spec 2026-12-15)
 	# Periodically re-check whether wood ran short (then go chop instead of
 	# hammering against the progress cap).
 	_retry_timer -= delta
@@ -1458,7 +1460,7 @@ func _tick_upgrade(delta: float) -> void:
 		return
 	_set_working(true)
 	_face_toward(job.center_world())
-	if not job.work_upgrade(BUILD_RATE * Balance.HUT_UPGRADE_RATE_FACTOR * delta):
+	if not job.work_upgrade(Balance.HUT_UPGRADE_RATE_FACTOR * delta / job.upgrade_work_seconds()):
 		# Work caught up with the delivered wood. upgrade_wood counts ALL wood so far
 		# (not a buffer), so _choose_upgrade_task would send her straight back here
 		# when no tree is in reach — a per-tick loop of two best_tree searches per

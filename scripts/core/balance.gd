@@ -2446,6 +2446,18 @@ const DEMOLISH_REFUND_BUILT: float = 0.75
 ## 0.5 = doppelt so lange wie Bauen: der Abriss lief mit 1.0 praktisch
 ## augenblicklich durch (Nutzerbefund 2026-08-04).
 const DEMOLISH_RATE_FACTOR: float = 0.5
+## BAUZEIT (Nutzervorgabe 2026-12-15; vorher pauschal 5 Arbeitersekunden je Gebaeude, mit 5 Arbeitern
+## 1 s, gleich welches Gebaeude): zwei Teile hintereinander.
+##   1. Holzanteil: BUILD_WORK_PER_WOOD Arbeitersekunden je Holz der Baukosten (wood_cost); die Arbeiter
+##      teilen ihn sich, mehr Arbeiter = schneller. Begrenzt wie bisher durch das gelieferte Holz.
+##   2. Abschluss: BUILD_FINISH_TIME Sekunden am Ende, sobald alles Holz da und der Holzanteil fertig
+##      ist; laeuft, solange mindestens ein Arbeiter baut, mehr Arbeiter beschleunigen ihn nicht.
+## Bauzeit = BUILD_FINISH_TIME + BUILD_WORK_PER_WOOD x Holz / Arbeiter: Wachturm (4 Holz) mit 5 Arbeitern
+## 5,6 s, Kaserne (10) 8 s, Ritualkammer (20) 12 s; mit 20 Arbeitern 4,4 / 5 / 6 s. Hausausbauten nur
+## den Holzanteil (HUT_UPGRADE_WOOD_COST x BUILD_WORK_PER_WOOD = 8 Arbeitersekunden), ohne Abschluss.
+## Abriss unveraendert (Brave.BUILD_RATE x DEMOLISH_RATE_FACTOR auf den Fortschritt).
+const BUILD_WORK_PER_WOOD: float = 2.0
+const BUILD_FINISH_TIME: float = 4.0
 ## Sekunden ohne jeden Baufortschritt (kein Holz, keine Planierung, kein
 ## Aufbau), nach denen eine Baustelle von selbst verfällt.
 const CONSTRUCTION_STALL_TIMEOUT: float = 120.0
@@ -2518,7 +2530,8 @@ const HUT_SPAWN_SECONDS_PER_WORKER: float = 30.0
 ## Upgrade fällig wird.
 const HUT_UPGRADE_DELAY: float = 90.0
 const HUT_UPGRADE_WOOD_COST: int = 4       # war 5 (10h)
-## Bauzeit-Faktor des Ausbaus auf Brave.BUILD_RATE.
+## Tempo-Faktor der Ausbauarbeit (seit 2026-12-15: auf HUT_UPGRADE_WOOD_COST x BUILD_WORK_PER_WOOD
+## Arbeitersekunden, Hut.upgrade_work_seconds).
 const HUT_UPGRADE_RATE_FACTOR: float = 1.0
 ## Ein Ausbau STARTET nur, wenn in diesem Radius überhaupt Holz erreichbar ist
 ## (Bäume, Bodenstapel oder ein Holzlager mit Bestand) — sonst würde die Hütte

@@ -1095,6 +1095,8 @@ vier wie die bisherige Schamanin.
   unbekannte Kennungen neu aus). Noch ohne Gaben und ohne eigene Sheets: sie spielen sich wie eine Schamanin
   ohne Gaben und haben je einen Platz im Einheiten-Atlas (`shaman_dragon_maid`, `shaman_fairy_queen`), der auf
   die klassische Schamanin zurückfällt; die KI plant für sie nicht um.
+  Konzept ihrer Boni (2026-12-15, nur festgehalten, nicht umgesetzt): `plans/10n_shaman_kinds.md`,
+  Nachtrag 2026-12-16.
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner
@@ -1240,6 +1242,23 @@ vier wie die bisherige Schamanin.
   einem Streifen Türzelle ± 1 (`BUILDING_ENTRANCE_APRON_HALF_WIDTH`) bleiben vor der Tür 2 m frei
   (`Building.entrance_apron_rect`) — für die Tür des neuen Bauplatzes **und** die Türen der stehenden
   Gebäude; vorher ließ sich ein Eingang durch enges Bauen versperren.
+- **Bauzeit (Nutzervorgabe 2026-12-15):** Bisher brauchte jedes Gebäude pauschal 5
+  Arbeitersekunden (`Brave.BUILD_RATE` 0,2), gleich wie viel Holz es kostet; 5 Arbeiter bauten
+  alles in 1 s. Jetzt hängt die Bauzeit am Holz und hat zwei Teile hintereinander:
+  **Holzanteil** `BUILD_WORK_PER_WOOD` (2) Arbeitersekunden je Holz der Baukosten, den sich die
+  Arbeiter teilen (mehr Braves = schneller, begrenzt wie bisher durch das gelieferte Holz), danach
+  der **Abschluss** `BUILD_FINISH_TIME` (4 s), der erst beginnt, wenn alles Holz da und der
+  Holzanteil fertig ist. Er läuft, solange mindestens ein Arbeiter baut, und wird durch mehr
+  Arbeiter **nicht** kürzer — man kann nicht 20 Braves hineinstecken und das Gebäude steht sofort.
+  Bauzeit = 4 s + 2 s × Holz / Arbeiter: Wachturm (4 Holz) mit 1 / 5 / 20 Arbeitern 12 / 5,6 /
+  4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (20) 44 / 12 / 6 s. `build_progress` bleibt
+  0..1 und umfasst beide Teile in Sekunden eines Arbeiters (`Building.build_total_seconds`,
+  Holzanteil `build_wood_share`, `progress_cap` füllt nur ihn); die Arbeiter rufen
+  `Building.add_build_work`, der Abschluss läuft im Tick der Baustelle (`_tick_build_finish`,
+  `in_build_finish`). **Hausausbauten** zählen nur den Holzanteil ohne Abschluss:
+  `HUT_UPGRADE_WOOD_COST` × 2 = 8 Arbeitersekunden (`Hut.upgrade_work_seconds`). Der **Abriss**
+  bleibt unverändert (`Brave.BUILD_RATE` × `DEMOLISH_RATE_FACTOR` auf den Fortschritt). Tests:
+  `tests/test_build_time.gd`.
 - **Baustellen-Optik und Angreifbarkeit (Nutzervorgabe 2026-11-23):** Eine Baustelle **ohne
   verbautes Holz** (`build_progress` = 0, `Building.is_bare_plot()`) zeigt kein Gebäude, nur einen
   leicht weiß hervorgehobenen Grundriss mit Pfeil an der Tür (folgt dem Gelände beim Planieren); sie
