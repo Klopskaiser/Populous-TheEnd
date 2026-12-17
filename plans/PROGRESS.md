@@ -15339,3 +15339,11 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
   `test_preachers.gd` (preach_disturb, conversion_targeting), construction_decay in
   `test_construction_stuck.gd`, genesis_depot_haul in `test_wood_depot.gd`.
 - Ergebnis: 78 Dateien, 1832 Tests, 12.057 Checks, rund 47.800 Zeilen; Suite grün, 115 s.
+
+## 2026-12-18: Version 1.1
+
+- Dämonengolemin: Laufsohle unten wie der HD-Jeansschuh, Wabenfeld in Altrosa
+  (`assets/models/units/golem_demon.glb`, `golem_demon_laufsohle.png`, gebaut am 2026-12-17).
+- Versionssprung 1.0 → 1.1: Alle Einheiten, Fahrzeuge, Gebäude und Bäume kommen jetzt aus den
+  3D-Modellen, die Platzhalter sind raus. Die Version steht neu als `config/version` in
+  `project.godot`, dazu der Tag `v1.1`.
