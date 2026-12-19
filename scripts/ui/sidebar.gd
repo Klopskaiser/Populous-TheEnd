@@ -326,6 +326,8 @@ static func default_spell_entries() -> Array[Dictionary]:
 			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y"},
 		{"id": &"tree_growth", "name": "Baumwachstum", "icon": &"tree_growth",
 			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N"},
+		{"id": &"angel_golem", "name": "Engelsgolemin beschwören", "icon": &"angel_golem",
+			"max_charges": Balance.SPELL_ANGEL_GOLEM_MAX_CHARGES, "hotkey": "M"},
 	]
 
 

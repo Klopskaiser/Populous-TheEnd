@@ -314,8 +314,8 @@ Overdrive größer als 80 m ist (`Main._tick_overdrive_zoom`). Details in `docs/
 ## Nachtrag 2026-12-16: Konzept Drachenmaid und Feenkönigin (nur Konzept, nichts umgesetzt)
 
 Nutzervorgabe 2026-12-15: Die Boni der beiden Platzhalter-Schamaninnen nur festhalten, **nichts davon
-umsetzen**. Beide haben noch keine Gaben und keine eigenen Sprites (`ShamanKind.UNRELEASED`, siehe
-`docs/game_spec.md` §7). Die Bewertung von Aufwand und Sinn stammt aus derselben Besprechung.
+umsetzen**. Beide haben noch keine Gaben (`docs/game_spec.md` §7). Stand 2026-12-19: beide haben eigene
+Sprites und sind im Skirmish wählbar; der Zufall nimmt sie nicht (`ShamanKind.WITH_BOONS`). Die Bewertung von Aufwand und Sinn stammt aus derselben Besprechung.
 
 **Drachenmaid**
 - **Feuerrammen-Angriff:** Sie greift mit einem Flammenstoß wie die Feuerramme an, als Ersatz für ihren

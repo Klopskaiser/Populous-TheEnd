@@ -32,7 +32,7 @@ const SPELL_IMAGES: Dictionary = {
 	&"supertornado": &"spell_supertornado", &"volcano": &"spell_volcano",
 	&"lightning": &"spell_lightning", &"firestorm": &"spell_firestorm",
 	&"tree_growth": &"spell_tree_growth", &"golem": &"golem",
-	&"demon_golem": &"demon_golem", &"genesis_golem": &"genesis_golem",
+	&"demon_golem": &"demon_golem", &"genesis_golem": &"genesis_golem", &"angel_golem": &"angel_golem",
 }
 
 var _text: RichTextLabel = null
@@ -440,7 +440,7 @@ static func units_page() -> String:
 		+ "schneller und stärker. Ausbildung in der Ausbildungshalle.", &"technician")
 	t += _entry("Schamanin", "%d Leben" % Balance.SHAMAN_HP,
 		"Die Zauberin des Stammes, auch im Nahkampf kräftig. Immun gegen Panik und Hypnose. " \
-		+ "Sie ist immer eine der vier Schamaninnen unten.", &"shaman")
+		+ "Sie ist immer eine der Schamaninnen unten.", &"shaman")
 	t += shamans_section()
 	t += _h("Fahrzeuge")
 	t += "Fahrzeuge brauchen Besatzung (Rechtsklick mit Einheiten darauf). Ein leeres Fahrzeug kann " \
@@ -487,15 +487,21 @@ static func units_page() -> String:
 	t += _entry("Genesisgolemin", "%d Leben, %s m groß (bis %s m), keine Lebenszeit" % [Balance.GENESIS_GOLEM_HP,
 			_num(Balance.GENESIS_GOLEM_START_HEIGHT), _num(Balance.GENESIS_GOLEM_MAX_HEIGHT)],
 		genesis_golem_text(), &"genesis_golem")
+	t += _entry("Engelsgolemin", "%d Leben, %s m groß (bis %s m), %s s Lebenszeit" % [angel_start_hp(),
+			_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.GOLEM_MAX_HEIGHT), _num(Balance.GOLEM_LIFETIME)],
+		angel_golem_text(), &"angel_golem")
 	return t
 
 
-## The four skirmish shamans (phase 10n): what each brings herself and her tribe.
+## The skirmish shamans (phase 10n): what each brings herself and her tribe. Dragon maid
+## and fairy queen are offered since 2026-12-19, their boons are still to come.
 static func shamans_section() -> String:
-	var t: String = _h("Die vier Schamaninnen")
+	var t: String = _h("Die Schamaninnen")
 	t += "Im Skirmish wählt jeder Stamm seine Schamanin; was nicht gewählt ist, entscheidet der Zufall, " \
 		+ "in allen anderen Modi immer. Ihre Gaben für den Stamm gelten " \
-		+ "auch, während sie tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt.\n\n"
+		+ "auch, während sie tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt. " \
+		+ "Der Zufall wählt nur unter den vier mit Gaben; Drachenmaid und Feenkönigin " \
+		+ "bekommen ihre Gaben erst noch.\n\n"
 	for kind in ShamanKind.SELECTABLE:
 		t += _entry(ShamanKind.display_name(kind), shaman_facts(kind), shaman_text(kind),
 			StringName("shaman_" + String(kind)))
@@ -552,6 +558,10 @@ static func demon_start_height() -> float:
 	return DemonGolem.height_for_steps(Balance.DEMON_GOLEM_START_STEPS)
 
 
+static func angel_start_hp() -> int:
+	return Balance.GOLEM_HP + Balance.GOLEM_MAX_HP_PER_KILL * AngelGolem.start_kills()
+
+
 static func demon_start_hp() -> int:
 	return Balance.DEMON_GOLEM_HP + Balance.DEMON_GOLEM_GROWTH_MAX_HP * Balance.DEMON_GOLEM_START_STEPS
 
@@ -575,7 +585,7 @@ static func lives_text(n: int) -> String:
 static func golems_intro() -> String:
 	return ("Beschworene Riesinnen (Zauber). Sie zählen nicht zur Bevölkerung, lassen sich weder bekehren " \
 		+ "noch hypnotisieren und geraten nicht in Panik. Blitze treffen sie doppelt, bis sie gehärtet sind.\n" \
-		+ "[b]Durchmarschieren:[/b] Ab ihrer ersten Stufe (die Dämonengolemin schon beim Beschwören) " \
+		+ "[b]Durchmarschieren:[/b] Ab ihrer ersten Stufe (Dämonen- und Engelsgolemin schon beim Beschwören) " \
 		+ "laufen alle Goleminnen durch Einheiten hindurch und trampeln Gegner nieder, über die sie laufen.\n" \
 		+ "[b]Ab %s m[/b] waten sie durchs Wasser, ebnen den Boden unter sich ein und lassen sich mit %s " \
 		+ "hinsetzen und wieder aufrichten (im Sitzen kämpfen sie mit eigenen Angriffen).\n" \
@@ -621,6 +631,15 @@ static func demon_golem_text() -> String:
 			roundi(Balance.DEMON_GOLEM_ATTACK_SPEEDUP * 100.0), _num(Balance.DEMON_GOLEM_AIR_HEIGHT),
 			_num(Balance.DEMON_GOLEM_GIANT_HEIGHT), _num(Balance.DEMON_GOLEM_MAX_HEIGHT),
 			DemonGolem.kills_for_steps(DemonGolem.max_steps()), _num(last_alive)]
+
+
+static func angel_golem_text() -> String:
+	return ("Die Golemin im Ballett: sie steigt und wächst genau wie die Golemin, beginnt aber %s m groß — " \
+		+ "mit Schaden, Heilung und Reichweite einer Golemin dieser Größe, und sie trampelt von Anfang an. " \
+		+ "Sie läuft %d %% schneller und wechselt ihre Haltung (bücken, Krebsgang, hinsetzen) %d %% schneller " \
+		+ "als eine Golemin gleicher Größe.") % [
+			_num(Balance.ANGEL_GOLEM_START_HEIGHT), roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0),
+			roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0)]
 
 
 static func genesis_golem_text() -> String:
@@ -689,6 +708,9 @@ static func _spell_text(id: StringName) -> String:
 		&"genesis_golem":
 			return "Beschwört eine Genesisgolemin (%s m), die durch Braves und Holz bis %s m wächst." \
 				% [_num(Balance.GENESIS_GOLEM_START_HEIGHT), _num(Balance.GENESIS_GOLEM_MAX_HEIGHT)]
+		&"angel_golem":
+			return "Beschwört eine Engelsgolemin (%s m), die wie die Golemin durch Kills aufsteigt und bis %s m wächst." \
+				% [_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.GOLEM_MAX_HEIGHT)]
 		&"tree_growth":
 			return ("Für %s s wachsen Bäume in einem Kreis von %s m Durchmesser doppelt so schnell, und " \
 				+ "neue Bäume entstehen dort doppelt so oft. Mehrere Zauber am selben Ort verdoppeln weiter " \

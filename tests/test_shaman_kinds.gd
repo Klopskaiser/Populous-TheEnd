@@ -8,7 +8,10 @@ extends TestBase
 
 func test_ids_and_names() -> void:
 	check(ShamanKind.SELECTABLE == [ShamanKind.WEREWOLF, ShamanKind.HARPY, ShamanKind.FOX_MAGE,
-		ShamanKind.LAMIA], "the menu offers werewolf, harpy, fox mage and lamia")
+		ShamanKind.LAMIA, ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN],
+		"the menu offers werewolf, harpy, fox mage, lamia, dragon maid and fairy queen")
+	check(ShamanKind.WITH_BOONS == [ShamanKind.WEREWOLF, ShamanKind.HARPY, ShamanKind.FOX_MAGE,
+		ShamanKind.LAMIA], "four of them have boons")
 	check(not ShamanKind.is_selectable(ShamanKind.CLASSIC)
 		and not ShamanKind.is_selectable(ShamanKind.RANDOM), "classic and random are no shamans to pick")
 	check(ShamanKind.display_name(ShamanKind.WEREWOLF) == "Werwölfin"
@@ -20,14 +23,17 @@ func test_ids_and_names() -> void:
 			"%s explains her boons" % id)
 
 
-## Drachenmaid und Feenkoenigin (Nutzervorgabe 2026-12-12): angelegt, aber nicht waehlbar.
-## Weder das Menue noch der Zufall nimmt sie; nur das Direktstart-Argument (resolve_ids mit
-## ihrer Kennung) und ein Spielstand behalten sie. Ohne eigene Sheets wie die klassische.
-func test_dragon_maid_and_fairy_queen_are_set_up_but_not_selectable() -> void:
+## Drachenmaid und Feenkoenigin (angelegt 2026-12-12): seit 2026-12-19 im Skirmish-Menue
+## waehlbar (Nutzervorgabe), noch ohne Gaben. Der Zufall nimmt sie nicht, solange ihnen die
+## Gaben fehlen; gewaehlt (Menue, Direktstart, Spielstand) bleiben sie. Beide haben eigene
+## Sheets (test_fairy_queen_look, test_dragon_maid_look); was fehlt, faellt auf die klassische zurueck.
+func test_dragon_maid_and_fairy_queen_are_selectable_without_boons() -> void:
 	for id in [ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN]:
-		check(ShamanKind.is_known(id) and not ShamanKind.is_selectable(id),
-			"%s is known but not offered" % id)
-		check(not ShamanKind.SELECTABLE.has(id), "%s has no menu entry" % id)
+		check(ShamanKind.is_known(id) and ShamanKind.is_selectable(id), "%s is offered" % id)
+		check(not ShamanKind.has_boons(id), "%s has no boons yet" % id)
+		check(ShamanKind.description(id).contains("Gaben folgen"), "%s tooltip says so" % id)
+		var entry: int = ShamanKind.SELECTABLE.find(id) + 1
+		check(MainMenu.shaman_choice_for_index(entry) == id, "%s has menu entry %d" % [id, entry])
 		check(UnitRenderer.KINDS.has(Shaman.look_for(id))
 			and UnitSpriteLibrary.base_kind(Shaman.look_for(id)) == &"shaman",
 			"%s has a look slot that falls back on the classic shaman" % id)
@@ -42,11 +48,15 @@ func test_dragon_maid_and_fairy_queen_are_set_up_but_not_selectable() -> void:
 			[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM,
 			ShamanKind.RANDOM] as Array[StringName], rng)
 		for id in drawn:
-			check(ShamanKind.is_selectable(id), "random never draws an unreleased one (%s)" % id)
+			check(ShamanKind.has_boons(id), "random never draws one without boons (%s)" % id)
 	var named: Array[StringName] = ShamanKind.resolve_ids(
 		[ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN, ShamanKind.RANDOM] as Array[StringName], rng)
 	check(named[0] == ShamanKind.DRAGON_MAID and named[1] == ShamanKind.FAIRY_QUEEN
-		and ShamanKind.is_selectable(named[2]), "named on the command line they stay (%s)" % [named])
+		and ShamanKind.has_boons(named[2]), "chosen they stay (%s)" % [named])
+	var config: MatchConfig = MatchConfig.skirmish(1, "seenland", [] as Array[StringName],
+		[ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN] as Array[StringName])
+	check(MatchConfig.from_dict(config.to_dict()).shaman_choices == config.shaman_choices,
+		"the match config keeps them")
 	var t: Tribe = Tribe.new(1)
 	t.shaman_kind = ShamanKind.FAIRY_QUEEN
 	var back: Tribe = Tribe.new(1)
@@ -79,9 +89,9 @@ func test_every_mode_gives_its_shamans_a_kind() -> void:
 	var seen: Dictionary = {}
 	for i in range(40):
 		var kind: StringName = ShamanKind.draw(rng)
-		check(ShamanKind.is_selectable(kind), "draw gives one of the four (%s)" % kind)
+		check(ShamanKind.has_boons(kind), "draw gives one of the four with boons (%s)" % kind)
 		seen[kind] = true
-	check(seen.size() == ShamanKind.SELECTABLE.size(), "and every one of them comes up")
+	check(seen.size() == ShamanKind.WITH_BOONS.size(), "and every one of them comes up")
 
 
 ## A save from before 2026-12-12 may hold the plain shaman: a tribe with a shaman or
@@ -115,14 +125,14 @@ func test_random_choices_resolve_to_different_shamans() -> void:
 		[ShamanKind.HARPY, ShamanKind.RANDOM, &"nonsense"] as Array[StringName], rng)
 	check(fixed[0] == ShamanKind.HARPY, "a fixed choice stays")
 	check(fixed[1] != ShamanKind.HARPY and fixed[2] != ShamanKind.HARPY and fixed[1] != fixed[2]
-		and ShamanKind.is_selectable(fixed[1]) and ShamanKind.is_selectable(fixed[2]),
+		and ShamanKind.has_boons(fixed[1]) and ShamanKind.has_boons(fixed[2]),
 		"random and unknown draw the others (%s)" % [fixed])
 	var five: Array[StringName] = ShamanKind.resolve_ids(
 		[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM,
 		ShamanKind.RANDOM] as Array[StringName], rng)
 	var all_valid: bool = true
 	for id in five:
-		all_valid = all_valid and ShamanKind.is_selectable(id)
+		all_valid = all_valid and ShamanKind.has_boons(id)
 	check(five.size() == 5 and all_valid, "more slots than shamans: the pool refills")
 
 
@@ -188,6 +198,65 @@ func test_each_shaman_has_her_own_look() -> void:
 	check(UnitSpriteLibrary.base_kind(&"brave") == &"brave", "an ordinary kind is its own base")
 	check(UnitRenderer.KINDS.find(&"shaman") < UnitRenderer.KINDS.find(&"shaman_werewolf"),
 		"the base comes before its looks")
+
+
+## Feenkoenigin (Nutzervorgabe 2026-12-19): der Ballettgolem mit Feenfluegeln, eigene
+## Sheets in assets/units/shaman_fairy_queen. Sie schwebt, ihre Idle laeuft daher ohne
+## Pause als Schleife (UnitRenderer.LOOPING_IDLE_KINDS); alle anderen ruhen weiter.
+func test_fairy_queen_look() -> void:
+	var look: StringName = Shaman.look_for(ShamanKind.FAIRY_QUEEN)
+	check(look == &"shaman_fairy_queen", "her look slot")
+	var table: Dictionary = UnitSpriteLibrary.build_atlas(
+		[&"shaman", &"shaman_werewolf", look] as Array[StringName]).table
+	var fairy: Dictionary = table[look]
+	check(fairy.keys().size() == table[&"shaman"].keys().size(),
+		"the fairy queen has every animation of the shaman")
+	for anim in [&"idle", &"walk", &"cast", &"punch", &"kick", &"stand", &"sit", &"dead"]:
+		check(fairy.has(anim) and fairy[anim] != table[&"shaman"][anim]
+			and fairy[anim] != table[&"shaman_werewolf"][anim],
+			"%s comes from the fairy queen's own sheet" % anim)
+	for anim in [&"attack", &"jump"]:
+		check(fairy[anim] == table[&"shaman"][anim], "%s (no fairy sheet) points at the classic frames" % anim)
+	check(UnitRenderer.idle_interval_ms(look, Balance.UNIT_IDLE_ANIM_INTERVAL) == 0,
+		"she hovers: her idle never rests")
+	check(UnitRenderer.idle_frame(1100, 4711, 0, 12, 10.0) == 11
+		and UnitRenderer.idle_frame(1200, 4711, 0, 12, 10.0) == 0
+		and UnitRenderer.idle_frame(1300, 4711, 0, 12, 10.0) == 1,
+		"interval 0 loops the 12 idle frames without a pause")
+	for other in [&"shaman", &"shaman_werewolf", &"shaman_dragon_maid", &"brave"]:
+		check(UnitRenderer.idle_interval_ms(other, Balance.UNIT_IDLE_ANIM_INTERVAL)
+			== int(Balance.UNIT_IDLE_ANIM_INTERVAL * 1000.0), "%s keeps the idle pause" % other)
+	var shaman: Shaman = Shaman.new()
+	var t: Tribe = Tribe.new(0)
+	t.shaman_kind = ShamanKind.FAIRY_QUEEN
+	check(shaman.sprite_kind(t) == look, "a fairy queen tribe draws her")
+	shaman.free()
+
+
+## Drachenmaid (Nutzervorgabe 2026-12-19): Echsenfrau mit kurzem Poncho, eigene Sheets in
+## assets/units/shaman_dragon_maid. Ihr einziger Angriff ist der Flammenatem: punch, kick und
+## shove zeigen ihn (im Sprite). Nur Aussehen; ihre Idle ruht wie bei den anderen.
+func test_dragon_maid_look() -> void:
+	var look: StringName = Shaman.look_for(ShamanKind.DRAGON_MAID)
+	check(look == &"shaman_dragon_maid", "her look slot")
+	var table: Dictionary = UnitSpriteLibrary.build_atlas(
+		[&"shaman", &"shaman_werewolf", look] as Array[StringName]).table
+	var dragon: Dictionary = table[look]
+	check(dragon.keys().size() == table[&"shaman"].keys().size(),
+		"the dragon maid has every animation of the shaman")
+	for anim in [&"idle", &"walk", &"cast", &"punch", &"kick", &"stand", &"sit", &"dead"]:
+		check(dragon.has(anim) and dragon[anim] != table[&"shaman"][anim]
+			and dragon[anim] != table[&"shaman_werewolf"][anim],
+			"%s comes from the dragon maid's own sheet" % anim)
+	for anim in [&"attack", &"jump"]:
+		check(dragon[anim] == table[&"shaman"][anim], "%s (no dragon sheet) points at the classic frames" % anim)
+	check(UnitRenderer.idle_interval_ms(look, Balance.UNIT_IDLE_ANIM_INTERVAL)
+		== int(Balance.UNIT_IDLE_ANIM_INTERVAL * 1000.0), "her idle rests like the others")
+	var shaman: Shaman = Shaman.new()
+	var t: Tribe = Tribe.new(0)
+	t.shaman_kind = ShamanKind.DRAGON_MAID
+	check(shaman.sprite_kind(t) == look, "a dragon maid tribe draws her")
+	shaman.free()
 
 
 func test_the_shaman_takes_her_look_from_her_tribe() -> void:

@@ -56,6 +56,7 @@ const ACTIONS: Array[Array] = [
 	[&"cast_spell_14", "Zauber C (Dämonengolemin beschwören)", "Zauber"],
 	[&"cast_spell_15", "Zauber Y (Genesisgolemin beschwören)", "Zauber"],
 	[&"cast_spell_16", "Zauber N (Baumwachstum)", "Zauber"],
+	[&"cast_spell_17", "Zauber M (Engelsgolemin beschwören)", "Zauber"],
 ]
 
 ## Non-rebindable actions whose keys are still off-limits for rebinding (their

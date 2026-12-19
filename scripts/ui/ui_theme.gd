@@ -169,6 +169,8 @@ static func icon(key: StringName) -> ImageTexture:
 			_draw_demon_golem(img)
 		&"genesis_golem":
 			_draw_genesis_golem(img)
+		&"angel_golem":
+			_draw_angel_golem(img)
 		&"tree_growth":
 			_draw_tree_growth(img)
 		&"shaman":
@@ -532,6 +534,31 @@ static func _draw_genesis_golem(img: Image) -> void:
 	_rect(img, 18, 9, 4, 10, dark)
 	_rect(img, 6, 18, 5, 5, dark)          # Beine
 	_rect(img, 13, 18, 5, 5, dark)
+
+
+static func _draw_angel_golem(img: Image) -> void:
+	# Die Engelsgolemin (2026-12-19): die Figur der Golemin hell wie Elfenbein im rosa Anzug, mit
+	# goldenem Heiligenschein und zwei weissen Fluegeln hinter den Schultern.
+	var skin: Color = Color(0.96, 0.92, 0.86)
+	var suit: Color = Color(0.93, 0.55, 0.68)
+	var wing: Color = Color(1.0, 1.0, 1.0)
+	_rect(img, 8, 0, 8, 1, I_GOLD)         # Heiligenschein
+	_rect(img, 1, 6, 4, 9, wing)           # Fluegel
+	_rect(img, 19, 6, 4, 9, wing)
+	_rect(img, 0, 8, 1, 5, wing)
+	_rect(img, 23, 8, 1, 5, wing)
+	_rect(img, 9, 2, 6, 5, skin)           # Kopf
+	_rect(img, 10, 4, 1, 1, I_DARK)        # Augen
+	_rect(img, 13, 4, 1, 1, I_DARK)
+	_rect(img, 5, 7, 14, 3, suit)          # Schultern
+	_rect(img, 7, 10, 10, 8, suit)         # Rumpf
+	_rect(img, 11, 11, 2, 3, I_GOLD)       # Brust-Raute
+	_rect(img, 4, 8, 2, 9, skin)           # Arme
+	_rect(img, 18, 8, 2, 9, skin)
+	_rect(img, 7, 18, 4, 5, skin)          # Beine
+	_rect(img, 13, 18, 4, 5, skin)
+	_rect(img, 6, 22, 5, 2, suit)          # Ballettschuhe
+	_rect(img, 13, 22, 5, 2, suit)
 
 
 static func _draw_tree_growth(img: Image) -> void:

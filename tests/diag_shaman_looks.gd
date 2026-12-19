@@ -7,7 +7,8 @@ extends SceneTree
 ## Needs a real renderer, so run it WITHOUT --headless:
 ##   godot --path . -s res://tests/diag_shaman_looks.gd -- <output dir> [shaman id]
 ## Without an output dir the stills land in user://shaman_looks/. The shaman id
-## (werewolf, harpy, fox_mage, lamia; default werewolf) picks the look under test.
+## (werewolf, harpy, fox_mage, lamia, also the unreleased fairy_queen and dragon_maid; default werewolf)
+## picks the look under test.
 ##
 ## Stills (camera like the game: pitch -55 degrees, fov 75):
 ##   looks_1_reihe   brave, classic shaman, the chosen look blue (front, side, back) and red,
@@ -32,7 +33,7 @@ func _initialize() -> void:
 	if args.size() > 0:
 		_out_dir = args[0]
 	var look: StringName = ShamanKind.WEREWOLF
-	if args.size() > 1 and ShamanKind.is_selectable(StringName(args[1])):
+	if args.size() > 1 and ShamanKind.is_known(StringName(args[1])):
 		look = StringName(args[1])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	# Tribe 0 blue and 1 red with the chosen look, 2 classic, 3 another shaman to compare.

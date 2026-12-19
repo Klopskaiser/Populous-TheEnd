@@ -31,6 +31,8 @@ import wolf  # noqa: E402
 import lamia  # noqa: E402
 import harpie  # noqa: E402
 import fuchs  # noqa: E402
+import fee  # noqa: E402
+import echse  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 EINHEIT = ARGS[0] if ARGS else 'krieger'
@@ -39,6 +41,8 @@ ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'br
                    'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia'}
 ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy'
 ORDNER_IM_SPIEL['fuchsmagierin'] = 'shaman_fox_mage'
+ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen'
+ORDNER_IM_SPIEL['drachenmaid'] = 'shaman_dragon_maid'
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
 _log = open(os.path.join(BASIS, 'bau_protokoll_%s_%s.txt' % (EINHEIT, MODUS)), 'w', encoding='utf-8')
 
@@ -103,6 +107,8 @@ FARBEN = {
 }
 FARBEN.update(harpie.FARBEN)    # Harpie: ihre Farben (hp_...) stehen in harpie.py
 FARBEN.update(fuchs.FARBEN)     # Fuchsmagierin: ihre Farben (fx_...) stehen in fuchs.py
+FARBEN.update(fee.FARBEN)       # Feenkoenigin: ihre Farben (fk_...) stehen in fee.py
+FARBEN.update(echse.FARBEN)     # Drachenmaid: ihre Farben (dm_...) stehen in echse.py
 GLUT = ('glut_rand', 'glut', 'glut_kern')
 GLUT_KONTUR = (0.62, 0.16, 0.05)   # Aussenlinie um Flammen statt der dunklen Kontur
 STAMMESFARBE = 'tuch'           # dieses Material nimmt im Spiel die Stammesfarbe an (Maske weiss)
@@ -112,6 +118,8 @@ PELZ = ('pelz_dunkel', 'pelz', 'pelz_hell')     # Felltoene einer Haut: zwischen
 OHNE_GRENZEN = {'werwoelfin': (PELZ,), 'lamia': (('schuppe_dunkel', 'schuppe'), ('bauch_dunkel', 'bauch'))}
 OHNE_GRENZEN['harpie'] = harpie.OHNE_GRENZEN     # Harpie: Federn eines Tons, siehe harpie.py
 OHNE_GRENZEN['fuchsmagierin'] = fuchs.OHNE_GRENZEN   # Fuchsmagierin: ihre Felltoene, siehe fuchs.py
+OHNE_GRENZEN['feenkoenigin'] = fee.OHNE_GRENZEN     # Feenkoenigin: Adern auf den Fluegeln, siehe fee.py
+OHNE_GRENZEN['drachenmaid'] = echse.OHNE_GRENZEN    # Drachenmaid: Schuppentoene, siehe echse.py
 
 
 def _linear(c):
@@ -1896,6 +1904,12 @@ def figur_bauen(name):
     if name == 'fuchsmagierin':         # Statur der Werwoelfin, eigener Kopf, Rute und Robe: fuchs.py
         wolf.E = fuchs.E = sys.modules[__name__]
         return fuchs.figur_bauen()
+    if name == 'feenkoenigin':          # der Ballettschuh-Golem mit Fluegeln, siehe fee.py
+        fee.E = sys.modules[__name__]
+        return fee.figur_bauen()
+    if name == 'drachenmaid':           # Echsenfrau mit kurzem Poncho, siehe echse.py
+        wolf.E = fuchs.E = echse.E = sys.modules[__name__]
+        return echse.figur_bauen()
     koerper = koerper_bauen()
     skelett = skelett_bauen()
     haut_binden(koerper, skelett)
@@ -1964,9 +1978,30 @@ def main():
             harpie.kopf_bilder(EINHEIT, kam)
         elif EINHEIT == 'fuchsmagierin':
             fuchs.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'feenkoenigin':
+            fee.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'drachenmaid':
+            echse.kopf_bilder(EINHEIT, kam)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BASIS, 'werkbank', EINHEIT + '.blend'))
     elif MODUS == 'sheets':
         sheets_rendern(EINHEIT, figur, kam, ARGS[2].split(',') if len(ARGS) > 2 else None)
+    elif MODUS == 'bild':
+        # ein Bild eines Clips gross: -- <einheit> bild <clip> <bild>; schreibt
+        # bilder/<einheit>_<clip><bild>_entwurf.png, _spielgroesse_x5.png und _kopf.png
+        c = [k for k in bewegung.CLIPS[EINHEIT] if k['name'] == ARGS[2]][0]
+        i = int(ARGS[3]) if len(ARGS) > 3 else 0
+        name = '%s_%s%d' % (EINHEIT, c['name'], i)
+        figur.zeigen(c['zeigen'])
+        figur.setzen(bewegung.bild(figur, c, EINHEIT, i))
+        entwurf_bilder(name, kam)
+        kopf = figur.lage('head').translation + V(0, 0, 0.05)
+        teile = []
+        for drehung in (0, 35, 90, 145):
+            kamera_stellen(kam, drehung, 6, kopf, 0.70, (1200, 1200))
+            a, m, g = aufnehmen_comic(TMP, 4)
+            gross = mit_kontur(toenen(a, m, STAMM_FARBEN['blau']), 6, glut=g)
+            teile.append(gross.reshape(600, 2, 600, 2, 3).mean(axis=(1, 3)))
+        speichern(os.path.join(BILDER, name + '_kopf.png'), np.concatenate(teile, axis=1))
     else:
         raise RuntimeError('Modus unbekannt: ' + MODUS)
     if os.path.exists(TMP):
