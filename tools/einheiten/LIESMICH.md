@@ -15,6 +15,8 @@ Bewegungen und Sheets kommen aus Code (Blender), es wird keine fremde Grafik gel
 | `wolf.py`, `wolf_clips.py`, `lamia.py`, `lamia_clips.py` | die Schamaninnen: eigene Figur je Modul (Abschnitte „Werwölfin“ und „Lamia“) |
 | `harpie.py`, `harpie_clips.py` | die Harpie (Abschnitt „Harpie“), Modell und 13 Sheets, im Spiel eingebaut |
 | `fuchs.py`, `fuchs_clips.py` | die Fuchsmagierin (Abschnitt „Fuchsmagierin“): Modell abgenommen, 13 Sheets im Spiel |
+| `echse.py`, `echse_clips.py` | die Drachenmaid (Abschnitt „Drachenmaid“): Echsenfrau mit kurzem Poncho, Flammenatem als einziger Angriff, 13 Sheets, seit 2026-12-19 im Spiel |
+| `fee.py`, `fee_clips.py` | die Feenkönigin (Abschnitt „Feenkönigin“): Ballettgolem mit Flügeln, 13 Sheets, seit 2026-12-19 im Spiel |
 | `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen |
 | `sheets\brave`, `sheets\warrior`, `sheets\technician`, `sheets\firewarrior`, `sheets\preacher` | gerenderte Sheets, Masken und `manifest.json` |
 | `bilder\` | Entwürfe, `bilder\vorschau\` die Vorschauen der Sheets |
@@ -704,6 +706,196 @@ Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\fuchsmagierin.ble
   `tests\diag_shaman_looks.gd -- <ordner> fox_mage` (ohne `--headless`).
 - **Offen:** Ohren und Kiefer haben keine Knochen. Von hinten zeigt
   der Rock beim Gehen am Schlitz kurz einen kleinen Spalt.
+
+## Feenkönigin (`fee.py`, `fee_clips.py`, Einheit `feenkoenigin`)
+
+Seit 2026-12-19. **Stand: Modell und 13 Sheets gerendert (`sheets\shaman_fairy_queen`), vom
+Auftraggeber zum Einbau freigegeben („Ja, einbauen“), seit 2026-12-19 im Spiel
+(`assets\units\shaman_fairy_queen`, nur Aussehen); Abnahme von Modell und Animationen offen.** Im
+Spiel ist sie `ShamanKind.FAIRY_QUEEN`, seit 2026-12-19 im Skirmish wählbar, noch ohne Gaben; zu
+sehen über das Menü, mit `-- shamans=fairy_queen` oder `tests\diag_shaman_looks.gd -- <ordner> fairy_queen` (ohne
+`--headless`).
+
+**Vorgaben des Auftraggebers (2026-12-19):** sie ist der **Ballettschuh-Golem** aus
+`gymnastikschuh\ballett_variante` mit **Flügeln hinten (wie eine Fee)**. Sie **schwebt knapp über
+dem Boden** und hat deshalb eine **durchgehende Idle-Animation**.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- feenkoenigin entwurf
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- feenkoenigin sheets
+```
+
+`entwurf` schreibt `bilder\feenkoenigin_entwurf.png`, `_spielgroesse_x5.png`, `_ruhe.png`,
+`_fluegel.png` (Flügel groß aus vier Richtungen), `_schweben.png` (Seite und Front mit Bodenlinie)
+und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
+
+- **Vorlage:** der abgenommene Ballettgolem `D:\game\gymnastikschuh\ballett_variante\out\golem\ballett_golem.glb`
+  (wird nur gelesen; ein anderer Pfad über die Umgebungsvariable `FEE_VORLAGE`). Wird der Golem in
+  gymnastikschuh neu gebaut, die Feenkönigin neu rendern. `golem_laden` importiert die GLB,
+  skaliert sie von 4 m auf **1,70 m** (Sohle bis Spitze des Kopfschuhs; mit 1,74 m stießen
+  Kopfschuh und Flügel oben an), benennt die VRM-Gruppen in die Knochennamen der Einheiten um
+  (`KNOCHEN`), löscht Golem-Skelett und Aktionen und baut ein eigenes Skelett an den Gelenken des
+  Golems (`skelett_bauen`). Gewichte, Form und Bänder kommen unverändert aus dem Golem.
+- **Farben (meine Wahl, zur Abnahme):** statt der Texturen flache Farben, gemessen als Median der
+  Golem-Texturen: Haut `fk_haut` (Albino-Elfenbein), Anzug und Schuh-Latex `fk_rosa`, Einfassung
+  `fk_rand`, Bänder `fk_band`, Sohle `fk_sohle` (goldgelb). Die **Raute auf der Brust** (`Flag`)
+  bleibt die **Stammesfarbe**, ebenso die **Flügelhaut**; Adern und Rand der Flügel in Flieder
+  (`fk_ader`), zwischen Ader und Tuch zieht der Renderer keine Linie (`fee.OHNE_GRENZEN`).
+- **Flügel** (`fluegel_bauen`, `FLUEGEL`): je Seite ein Vorderflügel (0,44 m, 46° nach oben) und
+  ein Hinterflügel (0,30 m, 48° nach unten), blattförmig, als Fächer aus Ringen mit Adern, leicht
+  nach hinten gewölbt (sonst von der Seite nur ein Strich), 4 mm dick. Die Wurzel sitzt per
+  Strahl auf dem Rücken in Höhe von `upper_chest`. Jeder Flügel hängt starr an einem eigenen
+  Knochen (`wing_up.L/R`, `wing_low.L/R` unter `upper_chest`; sie müssen verformen, sonst bleiben
+  die Flügel in jeder Haltung stehen).
+- **Schweben:** in allen stehenden Clips `hoch` über `boden=True`: die Fußspitzen hängen in der
+  Ruhe 13 cm über dem Boden (`SCHWEBE`), Füße gestreckt (Spitze), das rechte Knie leicht angezogen.
+  In der Spielzelle 75–80 px hoch, oben 4–7 px frei, unten 10–15 px (der Spalt zum Boden ist zu
+  sehen).
+- **Ruhepose** (`fee_clips.stand` = `schwebe(0)`): Arme in Bras bas (der Golem steht im T, daher
+  `arm(ab - 45)` in `fee_clips.arm`), Hand-Schuhe leicht geknickt, Flügel halb nach hinten
+  (`RUHE_PH`), damit sie von der Seite als Fläche zu sehen sind.
+- **Clips** (`fee_clips.py`):
+
+  | Clip | Bilder | Inhalt |
+  |---|---|---|
+  | `stand` | 1 | Ruhepose |
+  | `idle` | 12 × 10 fps | **Schleife ohne Naht**: drei Flügelschläge (18–62°), Heben und Senken um 2 cm, Arme und Beine wiegen leicht; Bild 1 ist die Ruhepose |
+  | `walk` | 8 × 10 fps | gleitet vorgeneigt (12°), Beine hängen nach hinten, zwei schnellere Flügelschläge |
+  | `cast` | 8 × 8 fps | Port de bras: Bras bas → avant → Arme über den Kopf (Flügel zusammen, sie sinkt etwas) → Arme auseinander, Flügel weit → zurück |
+  | `punch` | 8 × 10 fps | rechter Arm stößt vor |
+  | `kick` | 8 × 10 fps | Grand battement mit dem rechten Bein |
+  | `shove` | 8 × 10 fps | beide Arme vor |
+  | `sit` | 1 | sitzt in der Luft (10 cm über dem Boden) |
+  | `roll` | 8 × 8 fps | Flügel flach auf dem Rücken |
+  | `drown` | 4 × 6 fps | |
+  | `airborne` | 8 × 8 fps | Flug (`art='flug'`) |
+  | `dead_back`, `dead_front` | 1 | liegt, Flügel flach auf dem Rücken |
+
+- **Prüfstand 2026-12-19:** `feenkoenigin sheets` ohne `ANGESCHNITTEN` bis auf `cast` Bild 6 in
+  zwei Ansichten (oben 1 px); eingepasst bei kick bis 12 cm, shove 7, punch 5 cm.
+  `sheets_pruefen.py` meldet zwei Hinweise: `cast` berührt in 2 von 64 Bildern den Rand, `walk` ist
+  von hinten und rechts 4–6 % höher als `stand` (die Flügel schlagen höher). Vorschau:
+  `bilder\vorschau\shaman_fairy_queen*.png`, `.gif`.
+- **Einbau (2026-12-19):** die Sheets aus `sheets\shaman_fairy_queen` nach
+  `assets\units\shaman_fairy_queen` kopiert, `--headless --import`. Die **durchgehende Idle**:
+  sonst spielt `UnitRenderer.idle_frame` die Idle nur etwa alle 8 s einmal und zeigt dazwischen
+  `stand`. Für Aussehen in `UnitRenderer.LOOPING_IDLE_KINDS` (nur `shaman_fairy_queen`) liefert
+  `UnitRenderer.idle_interval_ms` 0, die Idle läuft dann als Schleife. Am Aussehen und nicht in
+  `Shaman._idle_anim_interval`, weil der Renderer das Intervall bei der Anmeldung liest, bevor die
+  Schamanin ihren Stamm kennt. Test: `tests\test_shaman_kinds.gd`, `test_fairy_queen_look`.
+- **Neu gerendert (2026-12-19 abends):** Auftrag „der Ballettgolem hat sich geändert, auf der Basis von
+  ihm erneut, die Flügel waren aber schon gut“. Ohne Codeänderung neu gebaut (`entwurf`, `sheets`) auf
+  dem `ballett_golem.glb` von 17:55 (hoher Hüftausschnitt, Halsbänder und Streben, Hand-Schuhe mit
+  Armbändern, Kopfschuh 290 mm); Flügel, Farben und Clips unverändert, alle Materialien des Golems
+  zugeordnet. Prüfstand wie oben (`cast` Bild 6 oben 1 px in zwei Ansichten), Sheets ins Spiel kopiert.
+- **Offen:** Abnahme von Modell und Animationen; Gaben der Feenkönigin.
+
+## Drachenmaid (`echse.py`, `echse_clips.py`, Einheit `drachenmaid`)
+
+Seit 2026-12-19. **Stand: Modell abgenommen, 13 Sheets gerendert (`sheets\shaman_dragon_maid`),
+vom Auftraggeber zum Einbau freigegeben, seit 2026-12-19 im Spiel (`assets\units\shaman_dragon_maid`,
+nur Aussehen); Abnahme der Animationen offen.** Im Spiel ist sie `ShamanKind.DRAGON_MAID`, seit 2026-12-19
+im Skirmish wählbar, noch ohne Gaben; zu sehen über das Menü, mit `-- shamans=dragon_maid` oder
+`tests\diag_shaman_looks.gd -- <ordner> dragon_maid` (ohne `--headless`). Test:
+`tests\test_shaman_kinds.gd`, `test_dragon_maid_look`.
+
+**Vorgaben des Auftraggebers (2026-12-19):** kein Maid-Kostüm, sondern eine **weibliche Echse**
+(gedacht an die Echsenfrauen eines bekannten Rollenspiels, hier eine eigene Gestaltung):
+**schlank, hochgewachsen, elegant**; die **langen Beine** sollen zu sehen sein; sie trägt **nur
+einen kurzen Poncho**. Erst den Entwurf vorlegen.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- drachenmaid entwurf
+```
+
+`entwurf` schreibt (rund 1,5 min) `bilder\drachenmaid_entwurf.png`, `_kopf.png`, `_spielgroesse_x5.png`,
+`_ruhe.png` und `werkbank\drachenmaid.blend`. `sheets` braucht rund 5 min. Ein einzelnes Bild eines
+Clips groß (vier Ansichten, Spielgröße, Kopf nah) liefert der Modus `bild`, z. B. `-- drachenmaid bild
+punch 4` → `bilder\drachenmaid_punch4_entwurf.png`, `_spielgroesse_x5.png`, `_kopf.png` (geht für jede
+Einheit).
+
+- **Aufbau** wie bei der Werwölfin, aber eigene Maße (nichts aus `wolf.py` verändert, nur dessen
+  Hilfen `netz`, `buschel`, `_alle` und aus `fuchs.py` `randschleifen`, `borte` benutzt): Rumpf,
+  Arme, Beine und Schwanz eine Haut (Voxel 6 mm, Bone Heat), Kopf, Hände und Füße fein gebaut und
+  starr an `head`, `hand`, `toe` in den Körper gefügt; Hörner, Krallen und Gesicht starr.
+  Dieselben Knochennamen wie die Werwölfin, dazu `tail1`–`tail4` am Schwanz.
+- **Rückmeldung zum ersten Entwurf (2026-12-19):** die Form eher wie die linke Figur auf dem
+  Vorlagenbild des Auftraggebers (`Downloads\Lizard.avif`, eine Echsenfrau aus einem Rollenspiel). Übernommen ist nur
+  die Form, nicht deren Kopffächer oder Farben: Sanduhr (Brustkorb 28 cm breit, Taille 18 cm,
+  Hüfte 35 cm), Oberschenkel oben kräftig (Radius 9,6 statt 7,8 cm) und zum Knie stark verjüngt,
+  Knie enger als die Hüften, dünnere Unterschenkel und Arme, Hals länger und dünner und nach oben
+  leicht vorgeneigt, Kopf kleiner (`KOPF_MASS` 0,98 statt 1,08; der Kopf ist um `KOPF_BAU`
+  gezeichnet und wird nach `KOPF_FUSS` versetzt), Schwanz fällt schräger und schleift länger am
+  Boden, kleine Dornen an den Ellbogen. Der erste Entwurf liegt in der Sitzungsablage, nicht im Repo.
+  Die schmale Taille liegt unter dem Poncho.
+- **Zweite Rückmeldung (2026-12-19):** Hals dünner und etwas länger, Füße und Klauenhände größer,
+  Arme 10 % länger. Umgesetzt: Hals oben 3 cm Radius statt 4 (`HALS`), 3 cm länger; Hände und Füße
+  ×1,25 (`HAND_GROESSE`, `FUSS_GROESSE`; die Hand wächst weich ab dem Handgelenk, der Fuß um den
+  Ballen), Krallen länger; Oberarm 31,4, Unterarm 29,2 cm (`OBERARM`, `UNTERARM`). Damit die
+  Figur oben in der Zelle bleibt, sitzt der Oberkörper oben 1,5 cm tiefer und die großen Hörner
+  liegen flacher. Der zweite Entwurf liegt in der Sitzungsablage.
+- **Maße:** Hornspitzen rund 1,85 m (Werwölfin 1,74). Zehengänger-Beine mit Hüfte bei 0,99 m
+  (Knie 0,645, Sprunggelenk 0,40): die Beine sind gut die Hälfte der Figur. Schultern bei 1,43 m,
+  der Hals reicht von 1,44 bis gut 1,70 m. In der Spielzelle 84–89 px hoch, oben mindestens 3 px
+  frei.
+- **Kopf (meine Wahl):** Echsenkopf mit mittellanger Schnauze (beim ersten Versuch zu lang und flach,
+  gekürzt), flache Brauenwülste, bernsteinfarbene Augen mit Schlitzpupille schräg nach vorn,
+  Nasenlöcher, lange Maullinie; zwei lange Hörner nach hinten, darunter zwei kleine, je zwei
+  Wangenzacken, ein kleiner Kamm am Hinterkopf und vier Zacken im Nacken (`KOPF_MASS` 0,98).
+- **Schwanz:** rund 1,1 m, hängt hinten herab und liegt mit dem Ende am Boden; in der Ruhepose
+  schwingt er zu ihrer Linken (`echse_clips.schwanz`). Dunkle Ringe zur Spitze hin, Unterseite hell.
+- **Farben (meine Wahl):** Jadegrün (`dm_schuppe`), Kehle, Bauch und Unterkiefer blassgrün
+  (`dm_hell`), Scheitel, Nacken, Rückenstreif und Schwanzringe dunkelgrün (`dm_dunkel`), Hörner und
+  Krallen dunkel (`dm_horn`). Zwischen den Schuppentönen keine Linie (`echse.OHNE_GRENZEN`).
+- **Poncho** (`poncho_bauen`): der ganze Poncho in der **Stammesfarbe**, dazu zwei dunkle Streifen
+  über dem Saum, Borte an Saum und Halsausschnitt und Fransen (`dm_borte`, Pflaume). Eine Schale
+  aus Strahlen auf den Körper ohne Arme: oben liegt er auf Schultern und Brust, unter 1,47 m fällt
+  er gerade und wird zum Saum weiter; zur Seite deckt er wie ein Cape den Oberarm der Ruhepose.
+  Der **Saum ist eine durchgehende V-Linie**: vorn spitz bis 1,02 m, zu den Armen hin bis knapp unter
+  die Schultern (1,29 m), hinten 1,18 m über der Schwanzwurzel. Die Arme kommen unter dem Saum
+  heraus. Erste Fassungen: eng an den Armen (wirkte wie ein T-Shirt), dann seitlich offen (Weste);
+  verworfen. Am 2026-12-19 auf Wunsch kleiner (vorher Saum 0,905 / 1,215 / 1,10 m, zum Saum
+  3 + 5 cm weiter, jetzt 2 + 3 cm, `FALL_WEITE`, `FALL_SEITE`). Seitdem endet der helle Bauch über
+  der Hüftbeuge (`BAUCH` ab 1,04 m, die Zacken laufen mit der Breite aus), sonst zeigte sich unter
+  dem kurzen Poncho ein heller Fleck im Schritt; seit den Clips ab 1,10 m, weil sich beim Vorbeugen
+  die Ponchospitze hebt. Gewichte: am Halsausschnitt die der Haut, sonst an `chest`; die Cape-Seiten
+  über den Oberarmen (ab 15 cm neben der Mitte, unter 1,44 m) zu 60 % am Oberarm (`ARM_ANTEIL`), damit
+  gehobene Arme sie mitnehmen statt durchzustoßen.
+- **Angriff (Vorgabe des Auftraggebers, 2026-12-19):** ihr einziger Angriff ist ein **Flammenatem**, er
+  ersetzt alle anderen Angriffe. Die Angriffs-Clips `punch`, `kick` und `shove` zeigen deshalb alle den
+  Flammenatem (Kopf vor, Maul auf), keinen Schlag, Tritt oder Stoß.
+- **Kiefer** (`kiefer_gewichte`, Knochen `jaw` am Kopf, Drehpunkt am Kieferwinkel): unter der
+  Maullinie hängt der Kopf am Unterkiefer, darüber am Kopf, vor dem Kieferwinkel mit harter Grenze.
+  Die Flächen, die über die Grenze reichen, sind ein schmaler Streifen an der Maullinie in
+  `dm_maul` (dunkles Rot): geschlossen verschwindet er unter der Maullinie, beim Öffnen dehnt er sich
+  zum Maulinneren. Gestellt über `echse_clips.maul(grad)`.
+- **Flammenatem** (`echse.Atem`, meine Wahl: die Flamme steckt im Sprite): eine Flammenzunge aus dem
+  Maul in Blickrichtung zwischen Ober- und Unterkiefer, 34 cm lang bei `fx atem` = 1 (`ATEM_LAENGE`),
+  am Ende 30 % der Länge breit (`ATEM_WEITE`), dazu zwei Ballen, die mit der Phase nach vorn wandern.
+  Drei Schalen in den Glutfarben wie die Handflamme des Feuerkriegers, ohne Lichtstufen und Linien;
+  sie hängt in `E.FLAMMEN`, damit `aufnehmen_comic` sie vor jedem Bild zur Kamera richtet. Länger
+  passt sie in der Seitenansicht mit dem Körper nicht in die Zelle. `bewegung.FX` hat dafür den
+  Schlüssel `atem` (Vorgabe 0).
+- **Clips** (`echse_clips.py`, alle meine Wahl, Abnahme offen):
+  - `idle` (8 Bilder, 6 fps): neigt den Kopf neugierig zur Seite, schnaubt dann eine kleine Flamme.
+  - `walk`: Lauf der Werwölfin, aufrechter, Arme schwingen knapp.
+  - `cast` (Schleife): Klauen vor der Brust erhoben, Kopf zurück, im Maul glimmt eine kleine Flamme;
+    dann stößt sie die Klauen vor.
+  - `punch` **Feuerstoß**: holt mit zurückgelegtem Kopf Luft, stößt den Kopf vor, kurzer Strahl.
+  - `kick` **fegender Atem**: geduckt, schwenkt den Strahl von ihrer Rechten nach links.
+  - `shove` **großer Strahl**: tiefer Atemzug mit gehobener Brust, Schritt vor, längerer Strahl
+    (`atem` 1,15).
+  - `sit`, `roll`, `drown`, `airborne`, `dead_back`, `dead_front` nach denen der Werwölfin.
+  - **Schwanz:** über 1 m lang. Gerade nach hinten passt er mit Kopf, Armen oder Flamme nicht in die
+    64 px breite Zelle; in Bewegung liegt er deshalb im Bogen zur Seite (`schwanz(..., bogen=)`), im
+    Flug etwas gehoben (sonst wirkt der Bogen nicht), die Beine dort angezogen.
+- **Prüfstand 2026-12-19:** `drachenmaid sheets` ohne `ANGESCHNITTEN`; `sheets_pruefen.py` meldet nur,
+  dass `cast` nicht in der Ruhepose beginnt (Schleife, wie bei der Werwölfin).
+- **Einbau (2026-12-19):** Sheets nach `assets\units\shaman_dragon_maid` kopiert, `--headless --import`.
+  Der Atlasplatz `shaman_dragon_maid` war schon angelegt; `attack` und `jump` kommen weiter von der
+  klassischen Schamanin.
+- **Offen:** Abnahme der Animationen; Gaben (Flammenstoß als Spielmechanik, Feuerimmunität, billigere
+  Hausausbauten, Konzept in `plans\10n_shaman_kinds.md`) und Wählbarkeit.
 
 ## Stolpersteine
 

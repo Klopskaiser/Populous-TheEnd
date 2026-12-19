@@ -15347,3 +15347,16 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
 - Versionssprung 1.0 → 1.1: Alle Einheiten, Fahrzeuge, Gebäude und Bäume kommen jetzt aus den
   3D-Modellen, die Platzhalter sind raus. Die Version steht neu als `config/version` in
   `project.godot`, dazu der Tag `v1.1`.
+
+## 2026-12-19: Engelsgolemin (Zauber 17), Stufe 1
+
+- Neue Golemin aus dem Ballettgolem der Werkstatt: `scripts/units/angel_golem.gd` (`AngelGolem extends Golem`),
+  `scenes/units/angel_golem.tscn`, `scripts/spells/angel_golem_spell.gd` (Id `angel_golem`, Taste M, Aktion
+  `cast_spell_17`), Modell `assets/models/units/golem_angel.glb`, Handbuchbild `assets/handbook/angel_golem.png`,
+  Icon `UiTheme._draw_angel_golem`. Im vollen Satz `Spell.create_player_set`; die KI beschwört sie nicht.
+- Nutzervorgabe Stufe 1: keine neue Mechanik. Normale Golemin mit 6 m Start (Größenfaktor ×6/4,725), Stufenwerte mit
+  dem Startbonus `AngelGolem.start_levels()` = 1,31; Lauftempo ×1,2, Haltungswechsel /1,2 (`ANGEL_GOLEM_MOVE_SPEEDUP`).
+  `Golem.status_text` nennt seitdem `display_name()` statt fest „Golemin“ (gleicher Text für die Golemin).
+- Gemerkte Vorschläge (Opfer-Wachstum, 1000 Mana, 10 % + 4 Unterhalt, Flächen −15 %, 15 % bis 60 m, dann +10 m bis
+  200 m, 1200 LP, 10 LP/s) mit Wachstumstabelle in `docs/game_spec.md` §4 „Engelsgolemin“.
+- Prüfung: `tests/test_angel_golem.gd` (neu); `test_demon_golem.gd` zählt den vollen Satz jetzt mit +4.

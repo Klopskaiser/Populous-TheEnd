@@ -38,8 +38,15 @@ const KINDS: Array[StringName] = [&"brave", &"warrior", &"firewarrior", &"preach
 	# look brings no sheet for is drawn as the classic shaman (UnitSpriteLibrary).
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage",
 	&"shaman_lamia",
-	# Set up, not yet selectable (ShamanKind.UNRELEASED); no sheets yet.
+	# Selectable since 2026-12-19, still without boons; both have their own
+	# sheets since 2026-12-19.
 	&"shaman_dragon_maid", &"shaman_fairy_queen"]
+## Looks whose idle never rests (user spec 2026-12-19): the fairy queen hovers above
+## the ground, her wings beat all the time, so her idle loops like before the idle
+## pause. Keyed by the LOOK, not decided in Unit._idle_anim_interval(): the renderer
+## reads the interval once at registration, and for a shaman that is before
+## Tribe.add_unit sets the tribe her look depends on (see register_unit).
+const LOOPING_IDLE_KINDS: Array[StringName] = [&"shaman_fairy_queen"]
 ## Sprite Y offset while airborne selects the arms-up jump frame.
 const HOP_FRAME_THRESHOLD: float = 0.12
 ## Flatten hop (Brave.hop_visual): peak height in metres and phase speed in rad/ms.
@@ -256,6 +263,14 @@ static func rest_frames(table: Dictionary) -> Dictionary:
 	return rest
 
 
+## Idle pause of a registered unit in ms: its own interval, 0 (= continuous loop,
+## see idle_frame) for a look in LOOPING_IDLE_KINDS.
+static func idle_interval_ms(render_kind: StringName, interval_s: float) -> int:
+	if LOOPING_IDLE_KINDS.has(render_kind):
+		return 0
+	return int(interval_s * 1000.0)
+
+
 ## Which frame of a RESTING animation to draw, or -1 for "hold the stand frame".
 ##
 ## A unit standing around used to loop its idle for ever, and a few hundred of
@@ -383,7 +398,7 @@ func register_unit(unit: Unit, owner: Tribe = null) -> void:
 	# Idle pacing, read ONCE here: _update_frame runs for a third of all units
 	# every frame, and a virtual call plus get_instance_id() per unit per frame
 	# would eat exactly what the VISUAL_SLICES stagger saves.
-	unit._idle_interval_ms = int(unit._idle_anim_interval() * 1000.0)
+	unit._idle_interval_ms = idle_interval_ms(unit._render_kind, unit._idle_anim_interval())
 	unit._idle_seed = unit.get_instance_id()
 	unit._render_scale = unit.sprite_scale()
 	_units.append(unit)

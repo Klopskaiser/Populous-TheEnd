@@ -780,6 +780,55 @@ alle Stämme einer Partie.
   von innen nicht zu sehen. Die Brocken sind offene Schalen wie bei der Feuerramme. Verliert während der
   Sequenz ein Stamm seine letzte Einheit, gilt dieses Ergebnis vor dem Unentschieden.
 
+### Engelsgolemin (Nutzervorgabe 2026-12-19)
+
+Die vierte Golemin: der Ballettgolem aus der Figuren-Werkstatt (Albino-Haut, rosa Anzug, Ballettschuhe an
+Füßen, Händen und als Kopf; `assets/models/units/golem_angel.glb`, 33.224 Dreiecke, 22 Knochen, dieselben
+Clipnamen wie die anderen). Klasse `AngelGolem extends Golem` (`scripts/units/angel_golem.gd`), Szene
+`scenes/units/angel_golem.tscn`, Zauber 17 „Engelsgolemin beschwören" (`AngelGolemSpell`, Id `angel_golem`,
+Taste **M**), im vollen Satz `Spell.create_player_set` wie Dämonen- und Genesisgolemin. Die KI beschwört sie
+noch nicht (`AIGolems` kennt sie nicht).
+
+**Stufe 1 (2026-12-19, umgesetzt) — „noch keine neuen Mechaniken":**
+- Start **6 m** (`ANGEL_GOLEM_START_HEIGHT`): ihr Größenfaktor ist der der normalen Golemin mal
+  6 / `GOLEM_HEIGHT` (1,270), gedeckelt bei `GOLEM_MAX_HEIGHT` (80 m). Alles, was an der Größe hängt
+  (Gliedmaßen und Reichweite, Takt, Trampelschaden, Tempo, Drehen, ab 30 m Sitzen und Körperflächen), ist damit
+  das einer normalen Golemin von 6 m.
+- Was beim normalen Golem an der **Stufe** hängt, bekommt einen Startbonus, der genau dem Weg der normalen
+  Golemin von 4,73 auf 6 m entspricht: `AngelGolem.start_levels()` = log(6 / 4,725) / log(1,2) = **1,31 Stufen**.
+  Schaden je Kategorie `GOLEM_LEVEL_DAMAGE` × (Stufe + 1,31), gerundet (Start: Handschlag, Tritt, Luftschlag +7,
+  Trommeln +10); Dauerheilung `GOLEM_BASE_REGEN` + `GOLEM_LEVEL_REGEN` × (Stufe + 1,31) (Start 9,9 LP/s);
+  Flächen und Reichweitenfaktor der Stufen × 1,1^1,31 (1,133); Zielzahl der Tabelle `GOLEM_MAX_TARGETS` an
+  Stufe + 1 (Start 6); Startleben 800 + 5 × 7 Kills = **835** (die normale Golemin hätte auf dem Weg zu 6 m
+  rund 7 Kills gemacht); sie trampelt und läuft durch Einheiten ab dem Beschwören (wie die normale ab Stufe 1).
+- **Wachstum komplett wie die normale Golemin:** dieselben Kills je Stufe (`GOLEM_LEVEL_KILLS`), je Stufe ×1,2,
+  Stufe 7 Gigantin (bei ihr 21,5 m), danach Wachstumsstufen zu 8 % bis 80 m; Lebenszeit 180 s, +6 s je Kill,
+  +20 s je Stufe, ab Stufe 6 unbegrenzt; Lebensobergrenze, Kill- und Stufenheilung, Ritualkammer-Kills und
+  Unterhalt (8 % + 2 Mana/s) unverändert. Sie erreicht 80 m schon nach 18 statt 21 Wachstumsstufen; die
+  restlichen drei bringen ihr nur noch Leben, Heilung und Ziele, die Größe bleibt bei 80 m. Kein Overdrive
+  (der gehört der normalen Golemin).
+- **+20 % Bewegung** (`ANGEL_GOLEM_MOVE_SPEEDUP`): Lauftempo × 1,2; Haltungswechsel (Bücken, Krebsgang,
+  Hinsetzen und Aufstehen) dauern 1 / 1,2 so lang. Angriffe, Takt und Drehen wie die normale Golemin dieser
+  Größe.
+- Zauber: Kosten, Ladungen und Reichweite wie „Golemin beschwören" (800 Mana, 2 Ladungen, 10 m).
+
+**Gemerkte Vorschläge für später (Nutzer 2026-12-19, noch nicht umgesetzt):**
+- wächst **nur durch Opfer in der Ritualkammer**: jedes Opfer, ob für Mana oder für andere Golems, zählt für
+  sie als ein „Kill", ohne einen Opferslot zu belegen; echte Kills werden getrennt angezeigt;
+- die teuerste Golemin: **1000 Mana**, Unterhalt **10 % + 4 Mana/s**;
+- Schadensflächen **−15 %**;
+- Wachstum je Opfer **+15 % der Körpergröße bis 60 m, danach +10 m flat, höchstens 200 m**;
+- **Startleben 1200, Startheilung 10 LP/s**.
+
+Wachstumstabelle zum Vorschlag (Höhe nach n Opfern, 15 % gedeckelt bei 60 m):
+
+| Opfer | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Höhe (m) | 6,0 | 6,9 | 7,9 | 9,1 | 10,5 | 12,1 | 13,9 | 16,0 | 18,4 | 21,1 | 24,3 | 27,9 | 32,1 | 36,9 | 42,5 | 48,8 | 56,2 | 60,0 |
+
+Danach je Opfer +10 m: 18 → 70 m … 31 → 200 m. **31 Opfer von 6 auf 200 m.** Ohne Deckel bei 60 m (der 17. Schritt
+ginge auf 64,6 m, dann 74,6 … 194,6 und gedeckelt 200 m) wären es ebenfalls 31.
+
 ### Kollisionsabstand der Fahrzeuge (Nutzervorgabe 2026-12-12)
 
 `Unit.vehicle_separation` ist der Mittenabstand, bei dem sich zwei Fahrzeuge berühren; Fußeinheiten weichen
@@ -1088,15 +1137,37 @@ vier wie die bisherige Schamanin.
   Stamm mit Schamanin oder Kreis beim Laden eine der vier (`GameSnapshot._saved_tribe_has_shaman`,
   `ShamanKind.draw`). `CLASSIC` bleibt intern der Wert „keine Schamanin“, ihr Sprite der Rückfall für fehlende
   Bilder. Das Handbuch nennt keine Schamanin ohne Gaben mehr.
-- **Drachenmaid und Feenkönigin (Nutzervorgabe 2026-12-12):** angelegt, aber noch nicht wählbar
-  (`ShamanKind.DRAGON_MAID` `&"dragon_maid"`, `FAIRY_QUEEN` `&"fairy_queen"`, Liste `ShamanKind.UNRELEASED`,
-  `is_known`). Weder das Menü noch der Zufall nimmt sie, und das Handbuch nennt sie nicht; nur
-  `-- shamans=dragon_maid,fairy_queen,…` setzt sie, und ein Spielstand behält sie (`GameSnapshot.apply` lost nur
-  unbekannte Kennungen neu aus). Noch ohne Gaben und ohne eigene Sheets: sie spielen sich wie eine Schamanin
-  ohne Gaben und haben je einen Platz im Einheiten-Atlas (`shaman_dragon_maid`, `shaman_fairy_queen`), der auf
-  die klassische Schamanin zurückfällt; die KI plant für sie nicht um.
+- **Drachenmaid und Feenkönigin (Nutzervorgabe 2026-12-12):** angelegt
+  (`ShamanKind.DRAGON_MAID` `&"dragon_maid"`, `FAIRY_QUEEN` `&"fairy_queen"`). **Seit 2026-12-19 im Skirmish
+  wählbar (Nutzervorgabe „erstmal einbauen, dass man sie im Skirmish auswählen kann“):** beide stehen in
+  `ShamanKind.SELECTABLE` hinter der Lamia (Menüeinträge 5 und 6, Tooltip „Ihre Gaben folgen …“), das
+  Handbuch führt sie mit Bild unter „Die Schamaninnen“. Der Zufall („Zufällig“, `draw`, `resolve_ids`) wählt
+  weiter nur unter den vier mit Gaben (`ShamanKind.WITH_BOONS`, `has_boons`), damit keine KI zufällig eine
+  Schamanin ohne Gaben bekommt. Gewählt im Menü, mit `-- shamans=dragon_maid,fairy_queen,…` oder aus dem
+  Spielstand bleiben sie (`GameSnapshot.apply` lost nur unbekannte Kennungen neu aus). Noch ohne Gaben: sie
+  spielen sich wie eine Schamanin ohne Gaben; die KI plant für sie nicht um. Die frühere Liste
+  `ShamanKind.UNRELEASED` ist entfallen. Je ein Platz im Einheiten-Atlas (`shaman_dragon_maid`, `shaman_fairy_queen`),
+  seit 2026-12-19 beide mit eigenen Sheets (unten); was fehlt, fällt auf die klassische Schamanin zurück.
+  **Aussehen der Feenkönigin (Nutzervorgabe 2026-12-19):** der Ballettschuh-Golem mit Feenflügeln auf dem
+  Rücken; sie schwebt knapp über dem Boden. Eigene Sheets seit 2026-12-19 in `assets/units/shaman_fairy_queen`
+  (gebaut in `tools/einheiten`, `fee.py`, `fee_clips.py`); Flügelhaut und Brust-Raute tragen die Stammesfarbe.
+  Weil sie schwebt, ruht ihre Idle nie: sie läuft ohne Pause als Schleife (`UnitRenderer.LOOPING_IDLE_KINDS`,
+  `UnitRenderer.idle_interval_ms`; das Aussehen entscheidet, nicht `Unit._idle_anim_interval`, weil der
+  Renderer das Intervall bei der Anmeldung liest, bevor die Schamanin ihren Stamm kennt). Nur Aussehen: Gaben,
+  Spielwerte und Wählbarkeit unverändert; ansehen mit `-- shamans=fairy_queen` oder
+  `tests/diag_shaman_looks.gd -- <ordner> fairy_queen` (ohne `--headless`).
   Konzept ihrer Boni (2026-12-15, nur festgehalten, nicht umgesetzt): `plans/10n_shaman_kinds.md`,
   Nachtrag 2026-12-16.
+  **Angriff der Drachenmaid (Nutzervorgabe 2026-12-19):** ihr einziger Angriff ist ein Flammenatem; er
+  ersetzt alle anderen Angriffe (Schlag, Tritt, Stoß). Für die Sheets heißt das: `punch`, `kick` und `shove`
+  zeigen den Flammenatem. Die Spielmechanik dazu (Flammenstoß wie die Feuerramme, Nachtrag 2026-12-16) ist
+  noch nicht umgesetzt; bis dahin greift sie mit den Werten der Schamanin ohne Gaben an.
+  **Aussehen der Drachenmaid (Nutzervorgabe 2026-12-19):** Echsenfrau, schlank und hochgewachsen, mit
+  kurzem Poncho in der Stammesfarbe. Eigene Sheets seit 2026-12-19 in `assets/units/shaman_dragon_maid`
+  (gebaut in `tools/einheiten`, `echse.py`, `echse_clips.py`; die Flamme steckt im Sprite). Nur Aussehen,
+  ihre Idle ruht wie bei den anderen; ansehen mit `-- shamans=dragon_maid` oder
+  `tests/diag_shaman_looks.gd -- <ordner> dragon_maid`. Die Feenkönigin ist am selben Tag auf dem
+  geänderten Ballettgolem neu gerendert (Flügel unverändert).
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner

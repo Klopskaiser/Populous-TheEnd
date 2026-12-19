@@ -45,7 +45,7 @@ func test_golem_sizes_upkeep_and_decay() -> void:
 
 
 ## Nutzervorgabe 2026-12-12: Bilder neben Gebaeuden, Einheiten und einigen Zaubern
-## (tests/render_handbook_images.gd), die vier Schamaninnen mit ihren Gaben.
+## (tests/render_handbook_images.gd), die Schamaninnen mit ihren Gaben (seit 2026-12-19 sechs).
 func test_pictures_next_to_the_entries() -> void:
 	var buildings: String = Handbook.buildings_page()
 	for e in Sidebar.default_build_entries():
@@ -56,6 +56,7 @@ func test_pictures_next_to_the_entries() -> void:
 	var units: String = Handbook.units_page()
 	for id in [&"brave", &"warrior", &"firewarrior", &"preacher", &"technician", &"shaman",
 			&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage", &"shaman_lamia",
+			&"shaman_dragon_maid", &"shaman_fairy_queen",
 			&"golem", &"demon_golem", &"genesis_golem", &"siege", &"fireram", &"airship", &"flak"]:
 		check(units.contains(Handbook.IMAGE_DIR + String(id) + ".png"), "%s pictured" % id)
 	var spells: String = Handbook.spells_page()

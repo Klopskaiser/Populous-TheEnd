@@ -8,10 +8,13 @@ class_name ShamanKind extends RefCounted
 ## boons: the survival waves, the golem survival, bare test tribes), and her sprite
 ## stays the fallback look. RANDOM is only a menu choice; Main resolves it.
 ##
-## Two more are set up but not offered yet (user spec 2026-12-12): the dragon maid and
-## the fairy queen (UNRELEASED). Neither the menu nor the random draw picks them; only
-## `-- shamans=dragon_maid,fairy_queen,...` does, and a save game keeps them. Until they get
-## boons and sprites they play and look like a shaman without gifts.
+## Two more, the dragon maid and the fairy queen, were set up on 2026-12-12 and are offered
+## in the skirmish menu since 2026-12-19 (user spec), still without boons: until they get
+## them they play like a shaman without gifts. The random draw keeps to the four WITH_BOONS,
+## so "Zufällig" never hands out a shaman without gifts. Both have their own sprites since 2026-12-19
+## (assets/units/shaman_fairy_queen, assets/units/shaman_dragon_maid); the dragon maid's three
+## attack sheets show her flame breath, her only attack (user spec 2026-12-19; look only, she
+## still fights with the values of a shaman without gifts).
 ##
 ## Static data only. The tribe stores the resolved id (Tribe.shaman_kind); the
 ## unit stays an ordinary Shaman with unit_kind() &"shaman".
@@ -26,20 +29,25 @@ const CLASSIC: StringName = &"classic"
 const RANDOM: StringName = &"random"
 
 ## The ones the skirmish menu offers (in this order, after "Zufällig").
-const SELECTABLE: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA]
+const SELECTABLE: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA, DRAGON_MAID, FAIRY_QUEEN]
 
 
-## Set up, not yet offered (no menu entry, never drawn at random).
-const UNRELEASED: Array[StringName] = [DRAGON_MAID, FAIRY_QUEEN]
+## The ones with boons: the random draw picks only from these.
+const WITH_BOONS: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA]
+
+
+## Offered, but their boons are still to come (they play like a shaman without gifts).
+static func has_boons(id: StringName) -> bool:
+	return WITH_BOONS.has(id)
 
 
 static func is_selectable(id: StringName) -> bool:
 	return SELECTABLE.has(id)
 
 
-## Any real shaman, offered or not (CLASSIC and RANDOM are none).
+## Any real shaman (CLASSIC and RANDOM are none).
 static func is_known(id: StringName) -> bool:
-	return SELECTABLE.has(id) or UNRELEASED.has(id)
+	return SELECTABLE.has(id)
 
 
 static func display_name(id: StringName) -> String:
@@ -78,24 +86,28 @@ static func description(id: StringName) -> String:
 		LAMIA:
 			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus, Heilung außerhalb " \
 				+ "des Kampfes +3 Leben/s.\nFeindliche Prediger brauchen an ihren Leuten 1,5-mal so lang."
-		DRAGON_MAID, FAIRY_QUEEN:
-			return "Noch nicht wählbar; ihre Gaben folgen."
+		DRAGON_MAID:
+			return "Echsenfrau mit Flammenatem. Ihre Gaben folgen; bis dahin spielt sie wie eine " \
+				+ "Schamanin ohne besondere Gaben."
+		FAIRY_QUEEN:
+			return "Schwebt auf Feenflügeln. Ihre Gaben folgen; bis dahin spielt sie wie eine " \
+				+ "Schamanin ohne besondere Gaben."
 		RANDOM:
-			return "Eine der vier Schamaninnen, zufällig gewählt."
+			return "Eine der vier Schamaninnen mit Gaben, zufällig gewählt."
 	return "Die Schamanin ohne besondere Gaben."
 
 
-## One of the four, drawn (old save games, see GameSnapshot).
+## One of the four with boons, drawn (old save games, see GameSnapshot).
 static func draw(rng: RandomNumberGenerator) -> StringName:
-	return SELECTABLE[rng.randi_range(0, SELECTABLE.size() - 1)]
+	return WITH_BOONS[rng.randi_range(0, WITH_BOONS.size() - 1)]
 
 
-## Resolves one choice per tribe: a known id stays (an unreleased one too: only the
-## direct-start argument can name it), RANDOM (or anything unknown) draws a selectable one, and the drawn entries get DIFFERENT shamans as long as any
-## are left (pattern AIPersonality.resolve_ids).
+## Resolves one choice per tribe: a known id stays (the two without boons too), RANDOM
+## (or anything unknown) draws one WITH_BOONS, and the drawn entries get DIFFERENT shamans
+## as long as any are left (pattern AIPersonality.resolve_ids).
 static func resolve_ids(choices: Array[StringName], rng: RandomNumberGenerator) -> Array[StringName]:
 	var pool: Array[StringName] = []
-	for id in SELECTABLE:
+	for id in WITH_BOONS:
 		if not choices.has(id):
 			pool.append(id)
 	var out: Array[StringName] = []
@@ -104,7 +116,7 @@ static func resolve_ids(choices: Array[StringName], rng: RandomNumberGenerator) 
 			out.append(choice)
 			continue
 		if pool.is_empty():
-			pool = SELECTABLE.duplicate()
+			pool = WITH_BOONS.duplicate()
 		var pick: int = rng.randi_range(0, pool.size() - 1)
 		out.append(pool[pick])
 		pool.remove_at(pick)

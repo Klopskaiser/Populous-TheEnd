@@ -73,7 +73,9 @@ def pose(*teile, **mehr):
 # Hoehe der Flamme zwischen den Haenden (0 = keine), mitte_vor = so weit liegt sie vor den Haenden,
 # buch_hoch / buch_dreh = das Buch fliegt so hoch ueber der Hand und ist so weit gedreht (Grad),
 # phase = Flackern (0 .. 2 pi ueber einen Durchlauf).
-FX = {'flamme': 1.0, 'mitte_r': 0.0, 'mitte_h': 0.0, 'mitte_vor': 0.0, 'buch_hoch': 0.0, 'buch_dreh': 0.0, 'phase': 0.0}
+# atem = Laenge des Flammenatems der Drachenmaid (1 = voll, 0 = keiner; echse.Atem).
+FX = {'flamme': 1.0, 'mitte_r': 0.0, 'mitte_h': 0.0, 'mitte_vor': 0.0, 'buch_hoch': 0.0, 'buch_dreh': 0.0, 'phase': 0.0,
+      'atem': 0.0}
 
 BEIN = {'thigh.L': (1, 0), 'shin.L': (1, 1), 'thigh.R': (-1, 0), 'shin.R': (-1, 1)}
 ZELL_RADIUS = (32 - 2) / 46.0        # halbe Zellbreite ohne Kontur und einen Bildpunkt Luft, in Metern
@@ -406,6 +408,10 @@ def stand(e):
         return harpie_clips.stand()
     if e == 'fuchsmagierin':    # Statur der Werwoelfin, Robe und buschige Rute: fuchs_clips.py
         return fuchs_clips.stand()
+    if e == 'feenkoenigin':     # schwebt; Ruhepose = erstes Bild des Idle: fee_clips.py
+        return fee_clips.stand()
+    if e == 'drachenmaid':      # Echsenfrau, langer Schwanz: echse_clips.py
+        return echse_clips.stand()
     return pose(arme_stand(e), rumpf(), fuesse())
 
 
@@ -868,3 +874,7 @@ import lamia_clips  # noqa: E402  (Lamia: der Schwanz macht die Beinarbeit)
 CLIPS['lamia'] = lamia_clips.CLIPS
 import fuchs_clips  # noqa: E402  (Fuchsmagierin: eigene Clips nach denen der Werwoelfin)
 CLIPS['fuchsmagierin'] = fuchs_clips.CLIPS
+import fee_clips  # noqa: E402  (Feenkoenigin: Ballettschuh-Golem mit Fluegeln, schwebt)
+CLIPS['feenkoenigin'] = fee_clips.CLIPS
+import echse_clips  # noqa: E402  (Drachenmaid: Echsenfrau mit Poncho; einziger Angriff ist der Flammenatem)
+CLIPS['drachenmaid'] = echse_clips.CLIPS

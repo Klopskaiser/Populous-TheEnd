@@ -494,7 +494,7 @@ func status_text() -> String:
 			kills_for_overdrive_steps(step) - kills, step, max_overdrive_steps()]
 	var life: String = "unbegrenzt" if level >= Balance.GOLEM_FINAL_BONUS_LEVEL \
 		else "%d s" % int(ceil(maxf(life_left, 0.0)))
-	return status_lines("Golemin   Stufe %d/%d%s" % [level, Balance.GOLEM_MAX_LEVEL, next], "Lebenszeit: %s" % life)
+	return status_lines("%s   Stufe %d/%d%s" % [display_name(), level, Balance.GOLEM_MAX_LEVEL, next], "Lebenszeit: %s" % life)
 
 
 ## The panel's lines, the same for all three golems (user spec 2026-11-18): the head (name, step, what

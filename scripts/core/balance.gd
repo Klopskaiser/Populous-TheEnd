@@ -1363,6 +1363,19 @@ const GENESIS_GOLEM_DEPOT_HAUL_RANGE: float = 24.0
 ## Hoechstens so viele Schlepper je Holzstation (Annahme).
 const GENESIS_GOLEM_DEPOT_HAULERS: int = 4
 
+# --- Engelsgolemin (beschworene Einheit, Zauber 17, Nutzervorgabe 2026-12-19) ---
+## Der Ballettgolem aus der Figuren-Werkstatt (scripts/units/angel_golem.gd). Stufe 1 (2026-12-19, Nutzer: "noch
+## keine neuen Mechaniken"): eine normale Golemin, die mit ANGEL_GOLEM_START_HEIGHT beginnt — Groessenfaktor der
+## Golemin mal ANGEL_GOLEM_START_HEIGHT / GOLEM_HEIGHT, die Stufenwerte mit dem Startbonus von AngelGolem.start_levels()
+## (1,31 Stufen: so weit kaeme die normale Golemin bis 6 m) —, Wachstum, Lebenszeit, Kosten und Unterhalt wie bei
+## ihr. Lauftempo und Haltungswechsel ANGEL_GOLEM_MOVE_SPEEDUP schneller.
+## GEMERKT, NOCH NICHT UMGESETZT (Nutzer 2026-12-19, docs/game_spec.md §4 "Engelsgolemin"): waechst nur durch
+## Opfer in der Ritualkammer (jedes Opfer zaehlt als Kill, ohne Slot; echte Kills getrennt angezeigt), 1000 Mana,
+## Unterhalt 10 % + 4, Schadensflaechen -15 %, +15 % Groesse je Opfer bis 60 m, dann +10 m, bis 200 m,
+## Startleben 1200, Startheilung 10 LP/s.
+const ANGEL_GOLEM_START_HEIGHT: float = 6.0
+const ANGEL_GOLEM_MOVE_SPEEDUP: float = 0.2
+
 # --- Feuerkrieger ---
 const FIREWARRIOR_HP: int = 70   # 65 -> 70 (Nutzervorgabe 2026-11-17)
 const FIREWARRIOR_SPEED: float = 4.0
@@ -2211,6 +2224,11 @@ const SPELL_DEMON_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
 const SPELL_GENESIS_GOLEM_CHARGE_COST: float = 650.0
 const SPELL_GENESIS_GOLEM_MAX_CHARGES: int = SPELL_DEMON_GOLEM_MAX_CHARGES
 const SPELL_GENESIS_GOLEM_CAST_RANGE: float = SPELL_DEMON_GOLEM_CAST_RANGE
+## Zauber 17 "Engelsgolemin beschwoeren" (Nutzervorgabe 2026-12-19): vorerst Kosten, Ladungen und Reichweite
+## wie die Golemin (Vorschlag fuer spaeter: 1000 Mana). Taste M.
+const SPELL_ANGEL_GOLEM_CHARGE_COST: float = SPELL_GOLEM_CHARGE_COST
+const SPELL_ANGEL_GOLEM_MAX_CHARGES: int = SPELL_GOLEM_MAX_CHARGES
+const SPELL_ANGEL_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
 ## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): anfangs 15 % billiger als der
 ## Tornado (220 -> 187), seit 2026-12-11 fest 170 (Nutzervorgabe), 3 Ladungen. Die KI nutzt ihn
 ## seit 2026-12-06 (AI_TREE_GROWTH_*).

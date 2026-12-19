@@ -47,6 +47,7 @@ const MODELS: Dictionary = {
 	&"golem": "res://scenes/units/golem.tscn",
 	&"demon_golem": "res://scenes/units/demon_golem.tscn",
 	&"genesis_golem": "res://scenes/units/genesis_golem.tscn",
+	&"angel_golem": "res://scenes/units/angel_golem.tscn",
 	&"siege": "res://scenes/units/siege_engine.tscn",
 	&"fireram": "res://scenes/units/fire_ram.tscn",
 	&"airship": "res://scenes/units/airship.tscn",
@@ -62,6 +63,7 @@ const WORLD_PITCH_DEG: float = 55.0
 const SPRITES: Array[StringName] = [
 	&"brave", &"warrior", &"firewarrior", &"preacher", &"technician", &"shaman",
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage", &"shaman_lamia",
+	&"shaman_dragon_maid", &"shaman_fairy_queen",
 ]
 
 var _out_dir: String = "res://assets/handbook"
