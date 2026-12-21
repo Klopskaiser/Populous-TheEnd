@@ -82,7 +82,7 @@ var spell_reserve: Dictionary = {
 ## The big spells it saves for, in order: the first one WITHOUT a charge is the
 ## current savings goal, so over time it collects one of each.
 var spell_goals: Array[StringName] = [
-	&"firestorm", &"earthquake", &"demon_golem", &"supertornado", &"golem", &"volcano",
+	&"firestorm", &"earthquake", &"demon_golem", &"angel_golem", &"supertornado", &"golem", &"volcano",
 ]
 ## Takes the shaman (with an escort) out to an enemy village when a big spell is
 ## charged, even outside an attack wave.
@@ -103,6 +103,19 @@ var early_temple: bool = false
 ## Ritual chambers wanted: the first one after the temple, a second from
 ## AI_RITUAL_SECOND_POP followers on (0 = never, every shaman but the fox mage).
 var ritual_chambers: int = 0
+
+# --- Tech branches (user spec 2026-12-21) -------------------------------------------
+## The three late branches in the order this AI takes them: &"steam" (sawmill + steam
+## tank factory), &"farm" (animal farm, also the Genesis key) and &"ritual" (sacrifices:
+## golemin kills, the angel golem). The first starts at AI_TECH_BRANCH_POPS[0] followers,
+## the second at [1], the third at [2] — the AI specialises first, and in the endgame it has
+## all three; from AI_TECH_LEAD_EXTRA_POP the first one gets a second building.
+## The aggressor: tanks, then sacrifices for its golemins, the farm last.
+var tech_order: Array[StringName] = [BRANCH_STEAM, BRANCH_RITUAL, BRANCH_FARM]
+
+const BRANCH_STEAM: StringName = &"steam"
+const BRANCH_FARM: StringName = &"farm"
+const BRANCH_RITUAL: StringName = &"ritual"
 
 
 static func aggressive() -> AIPersonality:
@@ -135,8 +148,11 @@ static func economic() -> AIPersonality:
 		&"landbridge": 1, &"tree_growth": 2,   # the economist grows its woods hardest
 	}
 	p.spell_goals = [
-		&"earthquake", &"volcano", &"golem", &"firestorm", &"supertornado", &"genesis_golem",
+		&"earthquake", &"volcano", &"golem", &"angel_golem", &"firestorm", &"supertornado",
+		&"genesis_golem",
 	]
+	# Growth first, then turning the surplus into golemins, the tanks last.
+	p.tech_order = [BRANCH_FARM, BRANCH_RITUAL, BRANCH_STEAM]
 	return p
 
 
@@ -172,9 +188,12 @@ static func defensive() -> AIPersonality:
 		&"landbridge": 1, &"tree_growth": 1,
 	}
 	p.spell_goals = [
-		&"genesis_golem", &"firestorm", &"earthquake", &"supertornado", &"golem", &"volcano",
+		&"genesis_golem", &"firestorm", &"earthquake", &"angel_golem", &"supertornado", &"golem",
+		&"volcano",
 	]
 	p.spell_raids = false
+	# Boards first (board towers, tanks at home), then the farm (its Genesis guard), sacrifices last.
+	p.tech_order = [BRANCH_STEAM, BRANCH_FARM, BRANCH_RITUAL]
 	return p
 
 
@@ -221,6 +240,9 @@ static func resolve_ids(choices: Array[StringName], rng: RandomNumberGenerator) 
 ##   (AIController._tick_ritual); saves for the golem spells first.
 ## - lamia: temple and fire temple twice as fast -> the temple early, more preachers
 ##   and firewarriors at the expense of warriors.
+## Tech branches (2026-12-21, deliberately weak — the shamans' boons are still to be reworked):
+## her branch moves ONE place forward (favor_branch): werewolf and fairy queen the farm,
+## harpy and dragon maid the boards, fox mage the sacrifices; the lamia none.
 func apply_shaman(kind: StringName) -> void:
 	if shaman != &"classic" or kind == shaman:
 		return
@@ -228,10 +250,17 @@ func apply_shaman(kind: StringName) -> void:
 		&"werewolf":
 			_shift_share(&"warrior", &"firewarrior", Balance.AI_SHAMAN_SHARE_SHIFT)
 			extra_foresters = 1
+			favor_branch(BRANCH_FARM)
 		&"harpy":
 			early_vehicles = true
 			extra_shops = 1
+			favor_branch(BRANCH_STEAM)
+		&"dragon_maid":
+			favor_branch(BRANCH_STEAM)   # sawmill x 2, tanks repair twice as fast
+		&"fairy_queen":
+			favor_branch(BRANCH_FARM)    # animal farm x 2
 		&"fox_mage":
+			favor_branch(BRANCH_RITUAL)
 			ritual_chambers = 2
 			var goals: Array[StringName] = [&"golem", &"demon_golem"]
 			for goal in spell_goals:
@@ -275,13 +304,77 @@ func _set_share(kind: StringName, value: float) -> void:
 			share_preacher = value
 
 
-## Ritual chambers wanted at this population. Without the fox mage still
-## AI_GOLEM_KEY_CHAMBERS since 2026-12-20: the golem spells only charge while a
-## finished chamber stands (Tribe.SPELL_PREREQUISITES); only she sacrifices.
+## Ritual chambers wanted at this population: AI_GOLEM_KEY_CHAMBERS for every AI since 2026-12-20
+## (the golem spells only charge while a finished chamber stands, Tribe.SPELL_PREREQUISITES); the
+## fox mage's two (the second from AI_RITUAL_SECOND_POP); a second one when the ritual branch leads
+## and the tribe has AI_TECH_LEAD_EXTRA_POP followers.
 func ritual_target(population: int) -> int:
-	if ritual_chambers <= 0:
-		return Balance.AI_GOLEM_KEY_CHAMBERS
-	return mini(ritual_chambers, 1 if population < Balance.AI_RITUAL_SECOND_POP else 2)
+	var n: int = Balance.AI_GOLEM_KEY_CHAMBERS
+	if ritual_chambers > 0:
+		n = maxi(n, mini(ritual_chambers, 1 if population < Balance.AI_RITUAL_SECOND_POP else 2))
+	if lead_branch() == BRANCH_RITUAL and population >= Balance.AI_TECH_LEAD_EXTRA_POP:
+		n = maxi(n, 2)
+	return n
+
+
+# --- Tech branches (user spec 2026-12-21) -------------------------------------------
+
+## Moves `branch` one place forward in tech_order (nothing if it leads already).
+func favor_branch(branch: StringName) -> void:
+	var at: int = tech_order.find(branch)
+	if at <= 0:
+		return
+	tech_order[at] = tech_order[at - 1]
+	tech_order[at - 1] = branch
+
+
+## The branch this AI takes first.
+func lead_branch() -> StringName:
+	return tech_order[0] if not tech_order.is_empty() else &""
+
+
+## Has `branch` started at this population (its place in tech_order -> AI_TECH_BRANCH_POPS)?
+func branch_active(branch: StringName, population: int) -> bool:
+	var at: int = tech_order.find(branch)
+	if at < 0:
+		return false
+	var pops: Array[int] = Balance.AI_TECH_BRANCH_POPS
+	return population >= pops[mini(at, pops.size() - 1)]
+
+
+## The tech buildings wanted at this population, in tech_order: [[kind, target], ...] for
+## AIState.next_building_kind (the ritual branch builds nothing here: ritual_target).
+func tech_rungs(population: int) -> Array:
+	var out: Array = []
+	for branch in tech_order:
+		if not branch_active(branch, population):
+			continue
+		var extra: int = 1 if branch == lead_branch() \
+			and population >= Balance.AI_TECH_LEAD_EXTRA_POP else 0
+		match branch:
+			BRANCH_STEAM:
+				out.append([&"sawmill", Balance.AI_TARGET_SAWMILLS + extra])
+				out.append([&"steam_factory", Balance.AI_TARGET_STEAM_FACTORIES + extra])
+			BRANCH_FARM:
+				out.append([&"animal_farm", Balance.AI_TARGET_ANIMAL_FARMS + extra])
+	return out
+
+
+## Does this AI send braves into its ritual chambers? The fox mage always, every other one
+## once its ritual branch has started.
+func sacrifices(population: int) -> bool:
+	return ritual_chambers > 0 or branch_active(BRANCH_RITUAL, population)
+
+
+## The spell goals for the charging plan: the angel golem only while the AI sacrifices (she grows
+## and lives on sacrifices alone) and has fewer than AI_ANGEL_MAX of her.
+func goals_for(population: int, angels: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for goal in spell_goals:
+		if goal == &"angel_golem" and (angels >= Balance.AI_ANGEL_MAX or not sacrifices(population)):
+			continue
+		out.append(goal)
+	return out
 
 
 func id() -> StringName:

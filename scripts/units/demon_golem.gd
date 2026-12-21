@@ -291,12 +291,11 @@ func aggro_radius() -> float:
 		reach() * Balance.GOLEM_AGGRO_MIN_REACH_SHARE)
 
 
-## The golem's cooldown at this height, 15 % shorter. Linear in the body height
-## — carried on beyond 80 m and back below the golem's starting size.
+## The golem's cooldown at this height, 15 % shorter. Linear in the body height — back below the
+## golem's starting size too; capped at GOLEM_TEMPO_MAX_HEIGHT like every golem's (user spec
+## 2026-12-21: 15 % faster at every size, before he went on slowing down beyond 80 m).
 func strike_cooldown() -> float:
-	var t: float = (height_m() - Balance.GOLEM_HEIGHT) \
-		/ (Balance.GOLEM_MAX_HEIGHT - Balance.GOLEM_HEIGHT)
-	return lerpf(STRIKE_COOLDOWN, Balance.GOLEM_STRIKE_COOLDOWN_MAX, t) \
+	return lerpf(STRIKE_COOLDOWN, Balance.GOLEM_STRIKE_COOLDOWN_MAX, tempo_t()) \
 		* (1.0 - Balance.DEMON_GOLEM_ATTACK_SPEEDUP)
 
 
@@ -344,7 +343,7 @@ func status_text() -> String:
 	if growth_steps < max_steps():
 		next = "   noch %d Kills bis %d m" % [
 			kills_for_steps(growth_steps + 1) - kills, int(round(height_for_steps(growth_steps + 1)))]
-	return status_lines("Dämonengolemin   Wachstumsstufe %d/%d%s" % [growth_steps, max_steps(), next], "")
+	return status_lines("Dämonengolemin   Stufe %d/%d%s" % [growth_steps, max_steps(), next], "")
 
 
 # --- Build ----------------------------------------------------------------------------

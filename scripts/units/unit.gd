@@ -1095,6 +1095,12 @@ func sprite_scale() -> float:
 	return Balance.UNIT_SPRITE_SCALE
 
 
+## sprite_scale() as the renderer reads it on registration — inside spawn_unit, BEFORE Tribe.add_unit
+## sets `tribe`, so the owner is passed in (like sprite_kind). The shaman's size depends on her kind.
+func render_scale_for(_owner: Tribe = null) -> float:
+	return sprite_scale()
+
+
 ## Drawn body height in metres (feet to head of the standing figure).
 func figure_height() -> float:
 	return sprite_scale() * Balance.UNIT_FIGURE_HEIGHT_AT_SCALE_1
@@ -2703,10 +2709,16 @@ func set_can_swim(on: bool) -> void:
 ## the sea (and then her sprite is drawn lower, _swim_drop). Only swimmers call it.
 func _swim_surface(p: Vector3) -> float:
 	if p.y < TerrainData.SEA_LEVEL:
-		_swim_drop = figure_height() * Balance.LAMIA_SWIM_SINK_FRAC
+		_swim_drop = figure_height() * swim_sink_frac()
 		return TerrainData.SEA_LEVEL
 	_swim_drop = 0.0
 	return p.y
+
+
+## Share of her drawn height a swimmer sinks below the water surface: the lamia's
+## (LAMIA_SWIM_SINK_FRAC); the fairy queen hovers over it (Shaman.swim_sink_frac).
+func swim_sink_frac() -> float:
+	return Balance.LAMIA_SWIM_SINK_FRAC
 
 
 ## What drown() does to a swimmer: the water ends the shove, the throw or the roll
@@ -2804,7 +2816,7 @@ func _plan_flight(target: Vector3, forced: bool) -> bool:
 		if gcell == _flight_no_cell and now - _flight_no_ms < 1000:
 			return false
 		bands = _flight_bands(position, goal, false)
-		if bands.is_empty() or bands[0].x < 0.0 or (nav_grid.same_island(position, goal)
+		if bands.is_empty() or bands[0].x < 0.0 or ((_can_swim or nav_grid.same_island(position, goal))
 				and _walk_is_fine(goal, straight)):
 			_flight_no_cell = gcell
 			_flight_no_ms = now
@@ -2836,11 +2848,15 @@ func _flight_bands(a: Vector3, b: Vector3, from_air: bool) -> PackedVector2Array
 	for k in range(n + 1):
 		var d: float = length * float(k) / float(n)
 		var p: Vector2 = from.lerp(to, float(k) / float(n))
-		if not terrain_data.has_ground(p.x, p.y) \
-				or terrain_data.get_height(p.x, p.y) <= TerrainData.SEA_LEVEL + WATER_EPS:
+		if not terrain_data.has_ground(p.x, p.y):
 			return PackedVector2Array([Vector2(-1.0, -1.0)])
 		var cell: Vector2i = nav_grid.world_to_cell(Vector3(p.x, 0.0, p.y))
-		if not nav_grid.is_cell_walkable(cell):
+		# Water stops the flight — except for a swimmer (the fairy queen, user spec 2026-12-21): for her
+		# it is ground she crosses on the surface, cliffs and sea on one line.
+		var water: bool = terrain_data.get_height(p.x, p.y) <= TerrainData.SEA_LEVEL + WATER_EPS
+		if water and not _can_swim:
+			return PackedVector2Array([Vector2(-1.0, -1.0)])
+		if not water and not nav_grid.is_cell_walkable(cell):
 			if nav_grid.is_cell_blocked_by_building(cell):
 				return PackedVector2Array([Vector2(-1.0, -1.0)])
 			if not in_cliff:
@@ -2865,9 +2881,11 @@ func _flight_bands(a: Vector3, b: Vector3, from_air: bool) -> PackedVector2Array
 	return bands
 
 
-## Is there a walking path to `goal` shorter than HARPY_FLIGHT_DETOUR times the line?
+## Is there a walking path to `goal` shorter than HARPY_FLIGHT_DETOUR times the line? (A swimmer's:
+## her swim path.)
 func _walk_is_fine(goal: Vector3, straight: float) -> bool:
-	var walk: PackedVector3Array = nav_grid.find_path(position, goal)
+	var walk: PackedVector3Array = nav_grid.find_swim_path(position, goal) if _can_swim \
+		else nav_grid.find_path(position, goal)
 	if walk.is_empty():
 		return false
 	var length: float = 0.0
@@ -4268,9 +4286,12 @@ func _do_strike(target: Unit) -> void:
 	anim_base_name = attack_anim
 	anim_start_ms = Time.get_ticks_msec()
 	_no_combat_timer = 0.0   # dealing damage also blocks regeneration
+	var at: Vector3 = target.position
 	target.take_damage(melee_damage(kind), self)
 	if kind == &"shove" and is_instance_valid(target) and target.state != State.DEAD:
 		_apply_shove(target)
+	# Animals in the brawl take the blow as well (plans/10p stage 2: melee splash).
+	AnimalHarm.damage_in_radius(at, MELEE_RANGE, melee_damage(kind), self)
 	_emit_combat_hit(kind)
 
 

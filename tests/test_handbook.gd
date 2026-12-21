@@ -151,3 +151,70 @@ func test_vehicles_show_their_lives() -> void:
 	check(units.contains("1 Leben, Reichweite %s–" % Handbook._num(Balance.FLAK_MIN_RANGE)),
 		"crossbow flak: one life")
 	check(Handbook.vehicle_lives_intro().contains("Feuer"), "what costs a vehicle a life")
+
+
+## Nutzervorgabe 2026-12-21: Technologiebaum mit Gebaeuden, Einheiten, Fahrzeugen und den
+## freigeschalteten Zaubern (ohne Startzauber); an der Seite die Schamanin mit ihren Gaben.
+func test_tech_tree() -> void:
+	var idx: int = Handbook.TAB_TITLES.find("Technologiebaum")
+	check(idx == Handbook.TECH_TREE_TAB and Handbook.page_text(idx) == TechTree.page_text(), "the tab shows the tree")
+	var ids: Dictionary = {}
+	for n in TechTree.NODES:
+		check(not ids.has(n["id"]), "%s placed once" % n["id"])
+		ids[n["id"]] = n
+		check(int(n["col"]) < TechTree.COLUMNS and int(n["row"]) < TechTree.ROWS, "%s inside the grid" % n["id"])
+		if int(n["kind"]) != TechTree.Kind.BUILDING:
+			var from: Dictionary = TechTree.node_by_id(n["from"])
+			check(not from.is_empty() and int(from["kind"]) == TechTree.Kind.BUILDING
+				and int(from["col"]) == int(n["col"]) and int(n["row"]) > int(from["row"]),
+				"%s hangs below its building" % n["id"])
+		check(TechTree.image_path_of(n) != "", "%s has a picture" % n["id"])
+	for e in Sidebar.default_build_entries():
+		if e["id"] == &"fireram_workshop":
+			continue
+		check(ids.has(e["id"]), "building %s in the tree" % e["id"])
+	for id in Tribe.BUILDING_PREREQUISITES.keys():
+		check(ids.has(id), "%s in the tree" % id)
+		for p in Tribe.BUILDING_PREREQUISITES[id]:
+			check(ids.has(p), "its prerequisite %s too" % p)
+	# Buildings sit in the band of their depth; nothing collides.
+	var cells: Dictionary = {}
+	for n in TechTree.NODES:
+		var cell: Vector2i = Vector2i(int(n["col"]), int(n["row"]))
+		check(not cells.has(cell), "%s has its own cell" % n["id"])
+		cells[cell] = true
+		if int(n["kind"]) == TechTree.Kind.BUILDING:
+			check(TechTree.band_of_row(int(n["row"])) == TechTree.depth_of(n["id"]),
+				"%s in band %d" % [n["id"], TechTree.depth_of(n["id"])])
+	# Unlocked spells are in, under the building that unlocks them; start spells are not.
+	for e in Sidebar.default_spell_entries():
+		var needs: Array = Tribe.SPELL_PREREQUISITES.get(e["id"], [])
+		if needs.is_empty():
+			check(not ids.has(e["id"]), "start spell %s not in the tree" % e["id"])
+		else:
+			check(ids.has(e["id"]) and int(ids[e["id"]]["kind"]) == TechTree.Kind.SPELL
+				and needs.has(ids[e["id"]]["from"]), "spell %s under its building" % e["id"])
+	for id in [&"brave", &"warrior", &"firewarrior", &"preacher", &"technician", &"siege", &"fireram",
+			&"airship", &"flak", &"steam_tank_crossbow", &"steam_tank_cannon"]:
+		check(ids.has(id), "%s in the tree" % id)
+	check(TechTree.requirement_text(&"watchtower") == "Tempel oder Feuertempel", "either temple")
+	check(TechTree.requirement_text(&"ritual_chamber") == "Wachturm", "the chamber after the tower")
+	check(TechTree.node_tooltip(TechTree.node_by_id(&"steam_factory")).contains("Bretter")
+		and TechTree.node_tooltip(TechTree.node_by_id(&"steam_factory")).contains("Braucht: Sägewerk"),
+		"tooltip with cost and prerequisite")
+	check(TechTree.node_tooltip(TechTree.node_by_id(&"golem")).contains("Ritualkammer"), "spell tooltip")
+
+
+func test_tech_tree_shamans() -> void:
+	for kind in ShamanKind.SELECTABLE:
+		var marks: Dictionary = TechTree.shaman_marks(kind)
+		check(not marks.is_empty(), "%s lights up something" % kind)
+		for id in marks.keys():
+			check(not TechTree.node_by_id(id).is_empty(), "%s: %s is in the tree" % [kind, id])
+			check(TechTree.mark_note(kind, id) != "", "%s: %s explained" % [kind, id])
+		check(TechTree.boons_text(kind).contains(ShamanKind.display_name(kind)), "%s boons shown" % kind)
+	check(TechTree.shaman_marks(&"werewolf").get(&"warrior_camp", "") == "×2", "werewolf: barracks ×2")
+	check(TechTree.shaman_marks(&"dragon_maid").has(&"sawmill")
+		and TechTree.shaman_marks(&"dragon_maid").has(&"steam_tank_cannon"), "dragon maid: sawmill and tanks")
+	check(TechTree.node_tooltip(TechTree.node_by_id(&"temple"), &"lamia").contains("Mit der Lamia doppelt so schnell"),
+		"the shaman's line in the tooltip")

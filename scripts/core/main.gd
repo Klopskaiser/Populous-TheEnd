@@ -26,6 +26,7 @@ const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
 ## Armbrust-Flak (test unit 2026-12-11): not buildable yet, placed by the start
 ## mission and the debug battle only.
 const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
+const STEAM_TANK_CANNON_SCENE: PackedScene = preload("res://scenes/units/steam_tank_cannon.tscn")
 ## The fire-ram workshop is retired (2026-12-11): the start mission places a
 ## training hall in its spot instead (technicians for the wharf).
 const TRAINING_HALL_SCENE: PackedScene = preload("res://scenes/buildings/training_hall.tscn")
@@ -89,6 +90,13 @@ const DEBUG_ZEPPELINS: int = 3
 const DEBUG_CATAPULTS: int = 2
 const DEBUG_FIRERAMS: int = 4
 const DEBUG_FLAKS: int = 2
+## One steam tank (cannon) per side, crewed by its four technicians (user request 2026-12-21).
+const DEBUG_STEAM_TANKS: int = 1
+## Neutral animals in the debug battle (user request 2026-12-21): DEBUG_ANIMALS in herds
+## between the two fronts, in the rectangle centre ± DEBUG_ANIMAL_AREA (x across, z along
+## the front; the 800-strong armies reach to about 10 m from the centre).
+const DEBUG_ANIMALS: int = 40
+const DEBUG_ANIMAL_AREA: Vector2 = Vector2(9.0, 28.0)
 const DEBUG_REAR_OFFSET: int = 14      # cells behind the army anchor (rear direction)
 ## Technicians in the debug battle (user request 2026-09-09): HALF the ground
 ## vehicles per side run on an all-technician crew, so a boosted catapult/ram
@@ -168,6 +176,9 @@ var _stress_spell_index: int = 0
 var _menu_mode: bool = false
 ## Fog of war of this match (always present; disabled outside skirmish).
 var _fog: FogOfWar = null
+## Neutral animals of the world (2026-12-21); null on maps without (WorldLook.animal_density).
+var _animals: AnimalManager = null
+var _status_fx: StatusFxRenderer = null
 
 
 func _ready() -> void:
@@ -295,6 +306,7 @@ func _ready() -> void:
 	status_fx.name = "StatusFxRenderer"
 	add_child(status_fx)
 	status_fx.setup(_unit_manager, _tree_manager)
+	_status_fx = status_fx
 	# Splash rings over everything sinking in the sea (phase 10a).
 	var water_fx: WaterFxRenderer = WaterFxRenderer.new()
 	water_fx.name = "WaterFxRenderer"
@@ -305,6 +317,8 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		var decor: GroundDecor = GroundDecor.new()
 		decor.name = "GroundDecor"
+		decor.fern_density = look.fern_density
+		decor.mushroom_density = look.mushroom_density
 		add_child(decor)
 		decor.setup(td, _terrain, _building_manager, GameState.ISLAND_SEED)
 	# Fog of war on screen (2026-12-20): darkening, hiding enemies and effects, ghosts.
@@ -384,6 +398,7 @@ func _ready() -> void:
 		_camera_rig.global_position = nav.cell_to_world(camera_anchor)
 		if pending.has("camera"):
 			_camera_rig.load_view(pending["camera"])
+		_setup_animals(look, td, nav, pending)
 		_check_roundtrip_after_load()
 		_setup_endscreen_shot()
 		return
@@ -437,8 +452,41 @@ func _ready() -> void:
 			camera_anchor = _setup_mission(config, tribes, nav)
 
 	_fog.refresh_all()
+	_setup_animals(look, td, nav)
 	# Start the camera over the player's base (skirmish) or the island centre.
 	_camera_rig.global_position = nav.cell_to_world(camera_anchor)
+
+
+## Neutral animals (user spec 2026-12-21): as many herds as the world's look asks for,
+## settled after the bases, so they keep clear of the buildings and units already there.
+## Missions always (their world decides), skirmish only with MatchConfig.animals
+## (prepared, off for now). Immigration only where the match asks for it
+## (AnimalManager.immigration_wanted). A save brings its animals along (`saved`, GameSnapshot
+## "animals"); one without settles them anew from the seed. Drawn only with a screen.
+func _setup_animals(look: WorldLook, td: TerrainData, nav: NavGrid, saved: Dictionary = {}) -> void:
+	if not AnimalManager.animals_wanted(GameState.match_config, look, _menu_mode):
+		return
+	_animals = AnimalManager.new()
+	_animals.name = "AnimalManager"
+	add_child(_animals)
+	_animals.setup(td, nav, _unit_manager, _building_manager, _tree_manager, GameState.ISLAND_SEED)
+	_animals.immigration = AnimalManager.immigration_wanted(GameState.match_config)
+	if _status_fx != null:
+		_status_fx.animal_manager = _animals   # burning animals get flames
+	if saved.has("animals"):
+		_animals.load_state(saved["animals"])
+	elif GameState.match_config.mode == MatchConfig.Mode.DEBUG_BATTLE:
+		_animals.spawn_herds_in_area(nav.cell_to_world(TerrainData.center_cell(td)),
+			DEBUG_ANIMAL_AREA, DEBUG_ANIMALS)
+	else:
+		_animals.spawn_herds(AnimalManager.herd_count(td, look.animal_density))
+	print("Tiere: %d in %d Rudeln (Platz für %d)" % [_animals.animals.size(), _animals.herds.size(),
+		_animals.capacity])
+	if DisplayServer.get_name() != "headless":
+		var renderer: AnimalRenderer = AnimalRenderer.new()
+		renderer.name = "AnimalRenderer"
+		add_child(renderer)
+		renderer.setup(_animals)
 
 
 ## First valid footprint near `anchor` gets the tribe's reincarnation site.
@@ -1145,6 +1193,9 @@ func _spawn_debug_reinforcements(tribe_id: int, anchor: Vector2i, dir: Vector2i,
 	for i in range(DEBUG_FLAKS):
 		plan.append([FLAK_SCENE, Vector2i(dir.x * 2, -10 + i * 20),
 			i < DEBUG_FLAKS / 2])
+	# Steam tanks: only technicians board, so always the technician crew.
+	for i in range(DEBUG_STEAM_TANKS):
+		plan.append([STEAM_TANK_CANNON_SCENE, Vector2i(dir.x * 2, -26 - i * 8), true])
 	for entry in plan:
 		var cell: Vector2i = _find_walkable_near(rear + entry[1], nav, 0)
 		if cell.x < 0:
@@ -1523,6 +1574,7 @@ func _snapshot_context(with_scenario: bool = false) -> SnapshotContext:
 		ctx.survival = get_node_or_null("SurvivalMode") as SurvivalMode
 		ctx.totem_world = get_node_or_null("TotemWorld") as TotemWorld
 		ctx.fog = _fog
+		ctx.animals = _animals
 		for child in get_children():
 			if child is AIController:
 				ctx.ai_controllers.append(child)

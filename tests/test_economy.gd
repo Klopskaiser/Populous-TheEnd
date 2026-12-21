@@ -1016,6 +1016,29 @@ func test_manual_chop_leaves_piles() -> void:
 	_free_world(w)
 
 
+## A thorn bush (2026-12-21) blocks the cells around it; a brave ordered to it cuts
+## it from outside them, its two wood land in piles and the way is open afterwards.
+func test_brave_clears_a_thorn_bush() -> void:
+	var w: Dictionary = _make_world()
+	var tm: TreeManager = w.tree_manager
+	var bush: TreeResource = tm.spawn_tree(Vector2i(60, 60), 2, TreeResource.TreeType.THORN)
+	check(not w.nav.is_cell_walkable(Vector2i(61, 60)), "the bush closes the cells around it")
+	var brave: Brave = w.unit_manager.spawn_unit(
+		BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(55, 60))) as Brave
+	brave.order_chop(bush)
+	check(brave.state == Unit.State.GATHER, "brave goes for the bush")
+	var ticks: int = 0
+	while brave.state != Unit.State.IDLE and ticks < MAX_TICKS:
+		brave.tick(TICK)
+		ticks += 1
+	check(tm.trees.is_empty(), "the bush is cleared (%d ticks)" % ticks)
+	check(w.wood_pile_manager.total_wood() + brave.carried_wood == 2,
+		"its two wood are taken (piles %d, carried %d)" % [
+			w.wood_pile_manager.total_wood(), brave.carried_wood])
+	check(w.nav.is_cell_walkable(Vector2i(61, 60)), "the way through is open again")
+	_free_world(w)
+
+
 ## Since 2026-12-20 the single-tree order fills a full load (Brave.CARRY_CAPACITY,
 ## 2) like every other gathering path; before it carried one piece per trip.
 func test_manual_chop_fills_the_load() -> void:

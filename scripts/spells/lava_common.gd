@@ -81,6 +81,7 @@ static func ignite_all(um: UnitManager, at: Vector3, radius: float,
 		if u.state == Unit.State.DEAD or u.is_airborne():
 			continue   # airborne units (thrown, airship deck) pass over the lava
 		u.ignite(at, source)
+	AnimalHarm.ignite_in_radius(at, radius)   # animals on the ground too (plans/10p stage 2)
 	if um.tree_manager != null:
 		um.tree_manager.ignite_in_radius(at, radius)
 	if um.wood_pile_manager != null:

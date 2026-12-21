@@ -10,8 +10,7 @@ func test_ids_and_names() -> void:
 	check(ShamanKind.SELECTABLE == [ShamanKind.WEREWOLF, ShamanKind.HARPY, ShamanKind.FOX_MAGE,
 		ShamanKind.LAMIA, ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN],
 		"the menu offers werewolf, harpy, fox mage, lamia, dragon maid and fairy queen")
-	check(ShamanKind.WITH_BOONS == [ShamanKind.WEREWOLF, ShamanKind.HARPY, ShamanKind.FOX_MAGE,
-		ShamanKind.LAMIA], "four of them have boons")
+	check(ShamanKind.WITH_BOONS == ShamanKind.SELECTABLE, "all six have boons (since 2026-12-21)")
 	check(not ShamanKind.is_selectable(ShamanKind.CLASSIC)
 		and not ShamanKind.is_selectable(ShamanKind.RANDOM), "classic and random are no shamans to pick")
 	check(ShamanKind.display_name(ShamanKind.WEREWOLF) == "Werwölfin"
@@ -24,14 +23,14 @@ func test_ids_and_names() -> void:
 
 
 ## Drachenmaid und Feenkoenigin (angelegt 2026-12-12): seit 2026-12-19 im Skirmish-Menue
-## waehlbar (Nutzervorgabe), noch ohne Gaben. Der Zufall nimmt sie nicht, solange ihnen die
-## Gaben fehlen; gewaehlt (Menue, Direktstart, Spielstand) bleiben sie. Beide haben eigene
-## Sheets (test_fairy_queen_look, test_dragon_maid_look); was fehlt, faellt auf die klassische zurueck.
-func test_dragon_maid_and_fairy_queen_are_selectable_without_boons() -> void:
+## waehlbar, seit 2026-12-21 mit Gaben (Nutzervorgabe) — der Zufall nimmt sie seitdem mit.
+## Beide haben eigene Sheets (test_fairy_queen_look, test_dragon_maid_look); was fehlt, faellt
+## auf die klassische zurueck.
+func test_dragon_maid_and_fairy_queen_are_selectable_with_boons() -> void:
 	for id in [ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN]:
 		check(ShamanKind.is_known(id) and ShamanKind.is_selectable(id), "%s is offered" % id)
-		check(not ShamanKind.has_boons(id), "%s has no boons yet" % id)
-		check(ShamanKind.description(id).contains("Gaben folgen"), "%s tooltip says so" % id)
+		check(ShamanKind.has_boons(id), "%s has boons" % id)
+		check(not ShamanKind.description(id).contains("Gaben folgen"), "%s tooltip names them" % id)
 		var entry: int = ShamanKind.SELECTABLE.find(id) + 1
 		check(MainMenu.shaman_choice_for_index(entry) == id, "%s has menu entry %d" % [id, entry])
 		check(UnitRenderer.KINDS.has(Shaman.look_for(id))
@@ -43,12 +42,15 @@ func test_dragon_maid_and_fairy_queen_are_selectable_without_boons() -> void:
 		"classic and random are still no shamans")
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 11
+	var drawn_any: Dictionary = {}
 	for i in range(40):
 		var drawn: Array[StringName] = ShamanKind.resolve_ids(
 			[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM,
 			ShamanKind.RANDOM] as Array[StringName], rng)
 		for id in drawn:
-			check(ShamanKind.has_boons(id), "random never draws one without boons (%s)" % id)
+			drawn_any[id] = true
+	check(drawn_any.has(ShamanKind.DRAGON_MAID) and drawn_any.has(ShamanKind.FAIRY_QUEEN),
+		"random draws them too (%s)" % [drawn_any.keys()])
 	var named: Array[StringName] = ShamanKind.resolve_ids(
 		[ShamanKind.DRAGON_MAID, ShamanKind.FAIRY_QUEEN, ShamanKind.RANDOM] as Array[StringName], rng)
 	check(named[0] == ShamanKind.DRAGON_MAID and named[1] == ShamanKind.FAIRY_QUEEN
@@ -62,7 +64,7 @@ func test_dragon_maid_and_fairy_queen_are_selectable_without_boons() -> void:
 	var back: Tribe = Tribe.new(1)
 	GameSnapshot._restore_tribe(back, GameSnapshot._capture_tribe(t))
 	check(back.shaman_kind == ShamanKind.FAIRY_QUEEN, "the save game keeps her")
-	check(is_equal_approx(back.building_speed(&"temple"), 1.0), "no boons yet")
+	check(is_equal_approx(back.building_speed(&"animal_farm"), 2.0), "and her boons with her")
 
 
 func test_a_tribe_starts_with_the_classic_shaman() -> void:
@@ -71,7 +73,7 @@ func test_a_tribe_starts_with_the_classic_shaman() -> void:
 
 
 ## User spec 2026-12-12: there is no plain shaman any more. Every tribe that has a
-## shaman in its mode gets one of the four; only tribes without one keep CLASSIC.
+## shaman in its mode gets one of the six; only tribes without one keep CLASSIC.
 func test_every_mode_gives_its_shamans_a_kind() -> void:
 	for config: MatchConfig in [MatchConfig.skirmish(3), MatchConfig.start_mission(),
 			MatchConfig.debug_battle(), MatchConfig.stress_test()]:
@@ -89,7 +91,7 @@ func test_every_mode_gives_its_shamans_a_kind() -> void:
 	var seen: Dictionary = {}
 	for i in range(40):
 		var kind: StringName = ShamanKind.draw(rng)
-		check(ShamanKind.has_boons(kind), "draw gives one of the four with boons (%s)" % kind)
+		check(ShamanKind.has_boons(kind), "draw gives one of the six with boons (%s)" % kind)
 		seen[kind] = true
 	check(seen.size() == ShamanKind.WITH_BOONS.size(), "and every one of them comes up")
 
@@ -113,10 +115,12 @@ func test_random_choices_resolve_to_different_shamans() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
 	var ids: Array[StringName] = ShamanKind.resolve_ids(
-		[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM] as Array[StringName], rng)
-	check(ids.size() == 4 and ids.has(ShamanKind.WEREWOLF) and ids.has(ShamanKind.HARPY)
-		and ids.has(ShamanKind.FOX_MAGE) and ids.has(ShamanKind.LAMIA),
-		"four random slots = one of each (%s)" % [ids])
+		[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM,
+		ShamanKind.RANDOM] as Array[StringName], rng)
+	var each: bool = ids.size() == ShamanKind.WITH_BOONS.size()
+	for id in ShamanKind.WITH_BOONS:
+		each = each and ids.has(id)
+	check(each, "six random slots = one of each (%s)" % [ids])
 	var three: Array[StringName] = ShamanKind.resolve_ids(
 		[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM] as Array[StringName], rng)
 	check(three.size() == 3 and three[0] != three[1] and three[0] != three[2] and three[1] != three[2],
@@ -129,11 +133,11 @@ func test_random_choices_resolve_to_different_shamans() -> void:
 		"random and unknown draw the others (%s)" % [fixed])
 	var five: Array[StringName] = ShamanKind.resolve_ids(
 		[ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM,
-		ShamanKind.RANDOM] as Array[StringName], rng)
+		ShamanKind.RANDOM, ShamanKind.RANDOM, ShamanKind.RANDOM] as Array[StringName], rng)
 	var all_valid: bool = true
 	for id in five:
 		all_valid = all_valid and ShamanKind.has_boons(id)
-	check(five.size() == 5 and all_valid, "more slots than shamans: the pool refills")
+	check(five.size() == 7 and all_valid, "more slots than shamans: the pool refills")
 
 
 func test_match_config_keeps_the_choices() -> void:

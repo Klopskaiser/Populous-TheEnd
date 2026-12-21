@@ -507,9 +507,13 @@ func test_endless_building_scaling() -> void:
 	w.building_manager.place(preload("res://scenes/buildings/forester.tscn"),
 		tribe, Vector2i(56, 58), 0, true)
 	# Since 2026-12-20 every AI builds a ritual chamber after the temple: the golem
-	# spells only charge while one stands (Tribe.SPELL_PREREQUISITES).
+	# spells only charge while one stands (Tribe.SPELL_PREREQUISITES). Since 2026-12-21 the
+	# chamber needs a finished watchtower, so the tower comes first.
+	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.WATCHTOWER_SCENE,
+		"after the temple the AI builds the watchtower as the key to the chamber")
+	w.building_manager.place(AIController.WATCHTOWER_SCENE, tribe, Vector2i(64, 50), 0, true)
 	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.RITUAL_CHAMBER_SCENE,
-		"after the temple the AI builds the ritual chamber as the golem key")
+		"then the ritual chamber as the golem key")
 	check(w.building_manager.place(AIController.RITUAL_CHAMBER_SCENE,
 		tribe, Vector2i(64, 58), 0, true) != null, "chamber placed")
 	# 10h Teil 2: jede noch ausbaubare Huette ohne Regal bekommt zuerst eines — das
@@ -1241,8 +1245,11 @@ func test_golem_decisions_are_pure_and_follow_the_spec() -> void:
 	check(AIGolems.wants_summon(0, 0, false, true), "an enemy building is (as since 2026-09-06)")
 	check(not AIGolems.wants_summon(Balance.AI_GOLEM_MAX, 99, true, true), "never beyond AI_GOLEM_MAX")
 	check(AIGolems.summon_order(true)[0] == &"genesis_golem", "at home the Genesis golem first")
-	check(AIGolems.summon_order(false)[0] == &"demon_golem", "out in the field the demon golem first")
-	check(AIGolems.summon_order(false).size() == 3, "all three golems")
+	# Since 2026-12-21 the angel golem leads out in the field (only while the AI sacrifices,
+	# AIGolems.may_summon_angel), then the demon golem.
+	check(AIGolems.summon_order(false)[0] == &"angel_golem" and AIGolems.summon_order(false)[1] == &"demon_golem",
+		"out in the field the angel golem, then the demon golem")
+	check(AIGolems.summon_order(false).size() == 4, "all four golems")
 	check(AIGolems.sit_decision(false, true, Balance.AI_GOLEM_SIT_MIN_ENEMIES, 0) == 1, "many foes in reach: sit")
 	check(AIGolems.sit_decision(false, false, 99, 0) == 0, "too small to sit: nothing")
 	check(AIGolems.sit_decision(false, true, Balance.AI_GOLEM_SIT_MIN_ENEMIES - 1, 0) == 0, "too few: stay up")

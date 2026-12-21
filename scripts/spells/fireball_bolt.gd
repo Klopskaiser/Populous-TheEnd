@@ -175,8 +175,30 @@ func _explode() -> void:
 		# on exactly like any other fall (Unit.throw_airborne).
 		u.throw_airborne(_whirl_velocity(away, whirl),
 			fall_damage_for_height(whirl))
+	_blast_animals()
 	if building_damage > 0:
 		_damage_buildings()
+
+
+## The blast on the animals (plans/10p stage 2), as on the units: the rim lifts them, the
+## splash hurts them (direct or splash damage), sets them alight (firestorm) and whirls the
+## survivors up — without a whirl (firestorm) the fire alone does it.
+func _blast_animals() -> void:
+	var attacker: Node = shooter if (shooter != null and is_instance_valid(shooter)) else null
+	for a in AnimalHarm.near(target_pos, maxf(splash_radius, push_radius)):
+		var away: Vector3 = Vector3(a.position.x - target_pos.x, 0.0, a.position.z - target_pos.z)
+		var flat_d: float = away.length()
+		if flat_d > splash_radius:
+			AnimalHarm.lift(a, away, PUSH_SPEED, LIFT_SPEED)
+			continue
+		var direct: bool = flat_d <= direct_radius
+		if AnimalHarm.hurt(a, direct_damage if direct else splash_damage, attacker, target_pos):
+			continue
+		if ignites:
+			AnimalHarm.ignite(a, target_pos, attacker)
+		var whirl: float = whirl_direct if direct else whirl_splash
+		if whirl > 0.0 and a.is_alive():
+			AnimalHarm.throw(a, _whirl_velocity(away, whirl), fall_damage_for_height(whirl))
 
 
 ## Upward velocity that reaches `height` metres, plus a little sideways drift so

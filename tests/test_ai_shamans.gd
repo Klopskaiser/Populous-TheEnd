@@ -10,6 +10,7 @@ extends TestBase
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const CHAMBER_SCENE: PackedScene = preload("res://scenes/buildings/ritual_chamber.tscn")
 const TEMPLE_SCENE: PackedScene = preload("res://scenes/buildings/temple.tscn")
+const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 
 
 func _flat_terrain(h: float = 5.0) -> TerrainData:
@@ -213,8 +214,11 @@ func test_fox_mage_builds_her_ritual_chamber() -> void:
 	var c: Dictionary = _temple_counts()
 	check(AIState.next_building_kind(c) != &"ritual_chamber", "without her: never")
 	c["ritual_target"] = 1
+	check(AIState.next_building_kind(c) == &"watchtower",
+		"no finished watchtower yet: the key tower first (2026-12-21)")
+	c["watchtower"] = 1
 	check(AIState.next_building_kind(c) != &"ritual_chamber",
-		"not before a temple or fire temple is finished")
+		"not before the watchtower is finished")
 	c["ritual_unlocked"] = true
 	check(AIState.next_building_kind(c) == &"ritual_chamber", "fox mage: after the temple")
 	c["ritual_chamber"] = 1
@@ -297,12 +301,16 @@ func test_no_ritual_tick_without_the_fox_mage() -> void:
 	_free_world(w)
 
 
-func test_a_finished_temple_unlocks_the_chamber() -> void:
+## Since 2026-12-21: temple -> watchtower -> ritual chamber.
+func test_a_finished_watchtower_unlocks_the_chamber() -> void:
 	var w: Dictionary = _make_world(ShamanKind.FOX_MAGE)
 	var ai: AIController = _make_ai(w)
-	check(not w.tribe.building_unlocked(&"ritual_chamber"), "locked without a temple")
+	check(not w.tribe.building_unlocked(&"ritual_chamber"), "locked without a tower")
 	w.bm.place(TEMPLE_SCENE, w.tribe, Vector2i(30, 30), 0, true)
-	check(w.tribe.building_unlocked(&"ritual_chamber"), "a finished temple unlocks it")
+	check(not w.tribe.building_unlocked(&"ritual_chamber"), "a temple alone is not enough")
+	check(w.tribe.building_unlocked(&"watchtower"), "it unlocks the watchtower")
+	w.bm.place(WATCHTOWER_SCENE, w.tribe, Vector2i(40, 30), 0, true)
+	check(w.tribe.building_unlocked(&"ritual_chamber"), "a finished watchtower unlocks it")
 	ai.free()
 	_free_world(w)
 

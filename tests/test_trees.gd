@@ -846,3 +846,49 @@ func test_site_tree_prefers_the_tree_with_fewer_hands() -> void:
 	check(hut.site_tree(from) == far, "a burning tree is not chopped")
 	check(hut.has_site_trees(), "but it still stands on the plot")
 	_free_world_overbuild(w)
+
+
+# --- Thorn bush (2026-12-21) --------------------------------------------------------
+
+## The thorn bush closes the 3 x 3 cells around it for walking and building and opens
+## them again when it is gone; overlapping bushes of a hedge count per cell.
+func test_thorn_bush_blocks_its_cells_until_it_is_gone() -> void:
+	var w: Dictionary = _make_tm(_flat_terrain(5.0))
+	var nav: NavGrid = w.nav
+	var a: TreeResource = w.tm.spawn_tree(Vector2i(40, 40), 2, TreeResource.TreeType.THORN)
+	var b: TreeResource = w.tm.spawn_tree(Vector2i(42, 40), 2, TreeResource.TreeType.THORN)
+	for c in [Vector2i(39, 39), Vector2i(40, 40), Vector2i(41, 41), Vector2i(43, 40)]:
+		check(not nav.is_cell_walkable(c), "cell %s of the hedge is closed" % c)
+		check(nav.is_cell_blocked_by_building(c), "... and nobody builds on %s" % c)
+	check(nav.is_cell_walkable(Vector2i(44, 40)), "next to the hedge is open ground")
+	w.tm.fell_tree(a)
+	check(nav.is_cell_walkable(Vector2i(39, 40)), "the felled bush opens its own cells")
+	check(not nav.is_cell_walkable(Vector2i(41, 40)),
+		"a cell the other bush still covers stays closed")
+	w.tm.fell_tree(b)
+	check(nav.is_cell_walkable(Vector2i(41, 40)) and nav.is_cell_walkable(Vector2i(43, 40)),
+		"with the hedge gone the way is free")
+	check(not w.tm.is_blocked_by_tree(Vector2i(41, 40)), "no blocked cell is left over")
+	w.tm.free()
+
+
+## It never grows or spreads, yields two wood and shrinks with the first cut; the
+## other trees still do not block.
+func test_thorn_bush_is_static_and_yields_two_wood() -> void:
+	var w: Dictionary = _make_tm(_flat_terrain(5.0))
+	var bush: TreeResource = w.tm.spawn_tree(Vector2i(40, 40), 2, TreeResource.TreeType.THORN)
+	var fir: TreeResource = w.tm.spawn_tree(Vector2i(60, 60), 3)
+	check(w.nav.is_cell_walkable(Vector2i(61, 60)) and fir.reach_extra() == 0.0,
+		"a fir blocks nothing")
+	check_near(bush.growth_rate(), 0.0, "the bush does not grow")
+	check(bush.wood_yield() == 2, "two wood in a bush")
+	check(bush.reach_extra() == TerrainData.CELL_SIZE, "cut from outside its cells")
+	for i in range(200):
+		w.tm.tick(0.5)
+	var thorns: int = 0
+	for t in w.tm.trees:
+		if t.type == TreeResource.TreeType.THORN:
+			thorns += 1
+	check(thorns == 1, "it sprouts no other bushes (got %d)" % thorns)
+	check(w.tm.harvest_tree(bush) == 1 and bush.stage == 1, "the first cut leaves a smaller bush")
+	w.tm.free()

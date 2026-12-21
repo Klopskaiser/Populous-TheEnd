@@ -47,6 +47,15 @@ uniform float scorch_patch_scale : hint_range(0.2, 4.0) = 1.3;
 // Height thresholds, set from Terrain.SAND_TOP / ROCK_BOTTOM. The defaults now
 // MATCH those (TerrainData.GRASS_MIN / GRASS_MAX = 3.5 / 10.0) — the old
 // 6.5 / 13.0 made every inspector preview of this material a lie.
+// Snow on the peaks (2026-12-21, per world: WorldLook.snow_height; off when above
+// SNOW_OFF). It lies from snow_height on, the line wavers by a slow noise, and it
+// thins out on steep faces (only crests and ledges stay white).
+uniform sampler2D snow_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float snow_height = 100000.0;
+uniform float snow_fade = 3.0;
+uniform float snow_slope_min = 0.42;
+uniform float snow_slope_max = 0.72;
+const float SNOW_OFF = 9000.0;
 uniform float sand_top = 3.5;
 uniform float rock_bottom = 10.0;
 uniform float uv_scale = 0.25;
@@ -367,13 +376,24 @@ void fragment() {
 		col += rock * w_rock;
 	}
 
+	float tint_mix = vertex_color_mix;
+	if (snow_height < SNOW_OFF) {
+		float edge = snow_height + (vnoise(wpos.xz * 0.09) - 0.5) * snow_fade * 1.6;
+		float w_snow = smoothstep(edge, edge + snow_fade, wpos.y)
+				* smoothstep(snow_slope_min, snow_slope_max, wnormal.y);
+		if (w_snow > WEIGHT_EPS) {
+			col = mix(col, ground(snow_tex, top_uv, top_dx, top_dy, wpos.xz), w_snow);
+			// The height tint (green, rock grey) must not shine through the snow.
+			tint_mix *= 1.0 - w_snow;
+		}
+	}
+
 	// Scorched ground over whatever lies underneath. `burn` is the cell level,
 	// bilinearly filtered, so it already ramps over one cell at the border; the
 	// noise turns that ramp into a ragged edge, and while the level falls the
 	// threshold climbs through the noise — the grass, sand or rock returns in
 	// growing patches. At level 1 the cover is complete whatever the noise says
 	// (0.55 + 0.35 < 1).
-	float tint_mix = vertex_color_mix;
 	if (scorch_map_size > 0.0) {
 		float burn = texture(scorch_map, wpos.xz / scorch_map_size).r;
 		if (burn > 0.004) {

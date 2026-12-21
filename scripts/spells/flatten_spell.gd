@@ -96,3 +96,23 @@ func _fling_units(target: Vector3, level: float, ctx: SpellContext) -> void:
 			# Ground drops away: they fall after it and tumble on impact.
 			u.throw_airborne(away * DROP_OUT + Vector3.UP * 1.5,
 				int(clampf(-delta * 4.0, 0.0, 20.0)))
+	_fling_animals(target, level, td)
+
+
+## The animals on the square alike (plans/10p stage 2; no dice: on the spot they go the
+## way they face).
+func _fling_animals(target: Vector3, level: float, td: TerrainData) -> void:
+	for a in AnimalHarm.near(target, HALF_EXTENT * 1.5):
+		if a.state == Animal.State.FLY:
+			continue
+		if absf(a.position.x - target.x) > HALF_EXTENT or absf(a.position.z - target.z) > HALF_EXTENT:
+			continue
+		var delta: float = level - td.get_height(a.position.x, a.position.z)
+		if absf(delta) < FLING_THRESHOLD:
+			continue
+		var away: Vector3 = Vector3(a.position.x - target.x, 0.0, a.position.z - target.z)
+		away = away.normalized() if away.length_squared() > 0.000001 else a.facing
+		if delta > 0.0:
+			AnimalHarm.throw(a, away * FLING_OUT + Vector3.UP * clampf(3.0 + delta * 1.5, 3.0, 8.0))
+		else:
+			AnimalHarm.throw(a, away * DROP_OUT + Vector3.UP * 1.5, int(clampf(-delta * 4.0, 0.0, 20.0)))

@@ -38,6 +38,14 @@ const PLACE_SEARCH: int = 14
 const MARKER_HEIGHT: float = 16.0
 const MARKER_RADIUS: float = 0.45
 const MARKER_COLOR: Color = Color(1.0, 0.82, 0.35, 0.55)
+## The goal marker goes out once the shaman has come this close (user request
+## 2026-12-21) and stays out until a goal elsewhere (MARKER_NEW_TARGET away) is marked.
+const MARKER_REACH: float = 8.0
+const MARKER_NEW_TARGET: float = 15.0
+## Log seats stand this far from the middle of their campfire (metres).
+const FIREPLACE_SEAT_DIST: float = 1.35
+## A fallen log lies only where its two ends differ by at most this much (metres).
+const LOG_MAX_DROP: float = 0.9
 
 var mission: MissionScript = null
 var td: TerrainData = null
@@ -94,6 +102,13 @@ var _pending_cutscenes: Array = []
 
 var _spawn_taken: Dictionary = {}
 var _marker: MeshInstance3D = null
+## Where the goal marker stands (Vector3.INF: none), also without a screen (tests).
+var marker_pos: Vector3 = Vector3.INF
+## She has been at the marked place: the marker stays out (see MARKER_REACH).
+var marker_reached: bool = false
+var _reached_at: Vector3 = Vector3.INF
+## Props of the world (DecorProp), {"kind", "pos", "yaw"}: kept without a screen too (tests).
+var props: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -168,6 +183,21 @@ func tick(delta: float) -> void:
 		return
 	time += delta
 	mission.tick(delta)
+	_check_marker_reached()
+
+
+## Whether the goal marker is up (set and not reached yet).
+func marker_shown() -> bool:
+	return marker_pos != Vector3.INF and not marker_reached
+
+
+func _check_marker_reached() -> void:
+	if not marker_shown() or shaman_distance(marker_pos) > MARKER_REACH:
+		return
+	marker_reached = true
+	_reached_at = marker_pos
+	if _marker != null:
+		_marker.visible = false
 
 
 func is_over() -> bool:
@@ -231,6 +261,128 @@ func man_tower(tower: Watchtower, scene: PackedScene, count: int) -> Array[Unit]
 		if u != null and tower.admit_crew(u):
 			out.append(u)
 	return out
+
+
+## A prop (DecorProp: campfire, log seat) on the first spot around `cell` that is
+## walkable and has no building or unit within a cell. Look only: no collision. Returns
+## where it stands (Vector3.INF: no room).
+func place_prop(kind: StringName, cell: Vector2i, yaw: float = 0.0) -> Vector3:
+	for radius in range(0, PLACE_SEARCH):
+		for c in ring_cells(cell, radius):
+			if not nav.is_cell_walkable(c) \
+					or not commands.can_place_at(c - Vector2i.ONE, Vector2i(3, 3)):
+				continue
+			var pos: Vector3 = nav.cell_to_world(c)
+			place_prop_at(kind, pos, yaw)
+			return pos
+	push_warning("Mission: kein Platz für %s bei %s" % [kind, cell])
+	return Vector3.INF
+
+
+## A prop right at `pos` (no search); the wild trees there make room. `tilt` turns it
+## about its own length (local z, the fallen log lying on a slope).
+func place_prop_at(kind: StringName, pos: Vector3, yaw: float = 0.0, tilt: float = 0.0) -> void:
+	pos.y = td.get_height(pos.x, pos.z)
+	props.append({"kind": kind, "pos": pos, "yaw": yaw, "tilt": tilt})
+	if tree_manager != null:
+		tree_manager.destroy_in_radius(pos, DecorProp.clear_radius(kind) + 0.6)
+	if is_inside_tree() and DisplayServer.get_name() != "headless":
+		add_child(DecorProp.create(kind, pos, yaw,
+			props.size() * 7919 + int(pos.x) * 31 + int(pos.z), tilt))
+
+
+## Fallen logs in the woods (2026-12-21, look only): `count` logs, each next to a
+## standing tree drawn by hash, on ground flat enough that it lies on both ends
+## (the height difference along it at most LOG_MAX_DROP), kept `keep_clear` metres
+## from every position in `avoid`. Deterministic (no RNG). Returns how many lie.
+func place_fallen_logs(count: int, salt: int, avoid: Array[Vector3] = [],
+		keep_clear: float = 12.0) -> int:
+	if tree_manager == null or tree_manager.trees.is_empty():
+		return 0
+	var placed: int = 0
+	var half: float = DecorProp.LOG_HALF_LENGTH
+	for i in range(count * 12):
+		if placed >= count:
+			break
+		var n: int = tree_manager.trees.size()
+		var tree: TreeResource = tree_manager.trees[int(GroundDecor.hash01(i, 1, salt) * float(n)) % n]
+		if not is_instance_valid(tree) or tree.blocked_cells() > 0:
+			continue
+		var a: float = GroundDecor.hash01(i, 2, salt) * TAU
+		var pos: Vector3 = tree.position + Vector3(cos(a), 0.0, sin(a)) * 3.0
+		var near: bool = false
+		for p: Vector3 in avoid:
+			if Vector2(p.x - pos.x, p.z - pos.z).length() < keep_clear:
+				near = true
+				break
+		for prop: Dictionary in props:
+			var q: Vector3 = prop.pos
+			if Vector2(q.x - pos.x, q.z - pos.z).length() < 6.0:
+				near = true
+		if near:
+			continue
+		var yaw: float = GroundDecor.hash01(i, 3, salt) * TAU
+		var dir: Vector3 = Vector3(cos(yaw), 0.0, -sin(yaw))   # local +x after the yaw
+		var a_end: Vector3 = pos + dir * half
+		var b_end: Vector3 = pos - dir * half
+		var ok: bool = true
+		for e: Vector3 in [a_end, pos, b_end]:
+			var c: Vector2i = nav.world_to_cell(e)
+			if not nav.is_cell_walkable(c) or tree_manager.is_blocked_by_tree(c):
+				ok = false
+		if not ok:
+			continue
+		var drop: float = td.get_height(a_end.x, a_end.z) - td.get_height(b_end.x, b_end.z)
+		if absf(drop) > LOG_MAX_DROP:
+			continue
+		place_prop_at(&"fallen_log", pos, yaw, atan2(drop, half * 2.0))
+		placed += 1
+	return placed
+
+
+## A thicket of thorn bushes (TreeResource.TreeType.THORN, full grown) around `cell`:
+## `count` bushes two cells apart in a rough clump, so their blocked cells close up.
+## Cells that are not free ground are skipped. Returns how many stand.
+func place_thorns(cell: Vector2i, count: int, salt: int) -> int:
+	if tree_manager == null:
+		return 0
+	var placed: int = 0
+	var ring: int = 0
+	var k: int = 0
+	while placed < count and ring < 6:
+		for c in ring_cells(cell, ring):
+			if placed >= count:
+				break
+			k += 1
+			if c.x % 2 != 0 or c.y % 2 != 0 or GroundDecor.hash01(k, 1, salt) < 0.25:
+				continue   # two apart, and a few gaps so the clump is ragged
+			var free: bool = true
+			for z in range(c.y - 1, c.y + 2):
+				for x in range(c.x - 1, c.x + 2):
+					var cc: Vector2i = Vector2i(x, z)
+					if not nav.is_cell_free_ground(cc) and not tree_manager.is_blocked_by_tree(cc):
+						free = false
+			if not free or tree_manager.has_tree_at(c):
+				continue
+			tree_manager.destroy_in_radius(nav.cell_to_world(c), 1.0)
+			tree_manager.spawn_tree(c, 2, TreeResource.TreeType.THORN)
+			placed += 1
+		ring += 1
+	return placed
+
+
+## A campfire near `cell` with `seats` log seats around it, facing the fire. Returns
+## where the fire burns (Vector3.INF: no room).
+func place_fireplace(cell: Vector2i, seats: int = 2, turn: float = 0.0) -> Vector3:
+	var fire: Vector3 = place_prop(&"campfire", cell)
+	if fire == Vector3.INF:
+		return fire
+	for i in range(seats):
+		var a: float = turn + TAU * float(i) / float(maxi(seats, 1))
+		var at: Vector3 = fire + Vector3(cos(a), 0.0, sin(a)) * FIREPLACE_SEAT_DIST
+		if nav.is_cell_walkable(nav.world_to_cell(at)):
+			place_prop_at(&"log_seat", at, -a - PI * 0.5)
+	return fire
 
 
 ## Removes the wild trees within `radius` metres of `cell` (a clearing, a village).
@@ -350,6 +502,13 @@ func set_progress(id: StringName, count: int, total: int) -> void:
 
 ## A beam of light over a goal on the map (one at a time).
 func set_marker(pos: Vector3) -> void:
+	if marker_reached and _reached_at != Vector3.INF \
+			and flat_distance(pos, _reached_at) < MARKER_NEW_TARGET:
+		marker_pos = pos   # the same goal (a guard moves a little): stays out
+		return
+	marker_reached = false
+	_reached_at = Vector3.INF
+	marker_pos = pos
 	if not is_inside_tree() or DisplayServer.get_name() == "headless":
 		return
 	if _marker == null:
@@ -375,6 +534,9 @@ func set_marker(pos: Vector3) -> void:
 
 
 func clear_marker() -> void:
+	marker_pos = Vector3.INF
+	marker_reached = false
+	_reached_at = Vector3.INF
 	if _marker != null:
 		_marker.visible = false
 

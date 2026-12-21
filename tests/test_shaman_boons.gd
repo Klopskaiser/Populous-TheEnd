@@ -2,7 +2,7 @@ extends TestBase
 
 ## Boni der Schamaninnen (Phase 10n, Nutzervorgabe 2026-12-11), Schritt 4 und 5:
 ## Harpie (Werkstatt, Feuerrammenwerkstatt, Werft und Ausbildungshalle doppelt so
-## schnell, ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt) und
+## schnell, ab Beginn alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt) und
 ## Fuchsmagierin (Ritualkammer doppelt so schnell, +1,5 Mana/s solange sie lebt, kein
 ## Kill-Bonus fuer den Toeter, Wiederbelebung nach 10 s). Die klassische Schamanin bleibt
 ## bei allen Werten wie vor 10n.
@@ -166,27 +166,28 @@ func test_harpy_workshops_count_double_worker_seconds() -> void:
 			_free_world(w)
 
 
-func test_harpy_brings_wood_from_minute_three_while_she_lives() -> void:
+## Nutzervorgabe 2026-12-21: ab Beginn (0:30, 1:00 …), nicht erst ab Minute 3.
+func test_harpy_brings_wood_from_the_start_while_she_lives() -> void:
 	var w: Dictionary = _make_world(ShamanKind.HARPY)
 	var site: ReincarnationSite = w.bm.place(SITE_SCENE, w.tribe, Vector2i(30, 30), 0, true)
 	var shaman: Unit = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50))
 	var t: float = 0.0
-	while t < Balance.HARPY_WOOD_START - TICK:
+	while t < Balance.HARPY_WOOD_INTERVAL - TICK:
 		site.tick(TICK)
 		t += TICK
-	check(w.wpm.total_wood() == 0, "no wood before minute 3 (%.1f s)" % t)
+	check(w.wpm.total_wood() == 0, "no wood before 0:30 (%.1f s)" % t)
 	site.tick(TICK)
 	t += TICK
-	check(w.wpm.total_wood() == Balance.HARPY_WOOD_AMOUNT, "2 wood at minute 3 (%d)" % w.wpm.total_wood())
+	check(w.wpm.total_wood() == Balance.HARPY_WOOD_AMOUNT, "2 wood at 0:30 (%d)" % w.wpm.total_wood())
 	var near: int = w.wpm.wood_in_radius(site.center_world(), 8.0)
 	check(near == Balance.HARPY_WOOD_AMOUNT, "the wood lies at the circle")
-	while t < Balance.HARPY_WOOD_START + Balance.HARPY_WOOD_INTERVAL - TICK:
+	while t < 2.0 * Balance.HARPY_WOOD_INTERVAL - TICK:
 		site.tick(TICK)
 		t += TICK
-	check(w.wpm.total_wood() == Balance.HARPY_WOOD_AMOUNT, "nothing more before 3:30")
+	check(w.wpm.total_wood() == Balance.HARPY_WOOD_AMOUNT, "nothing more before 1:00")
 	site.tick(TICK)
 	t += TICK
-	check(w.wpm.total_wood() == 2 * Balance.HARPY_WOOD_AMOUNT, "2 more at 3:30")
+	check(w.wpm.total_wood() == 2 * Balance.HARPY_WOOD_AMOUNT, "2 more at 1:00")
 	# Dead: no wood, and the dead time does not count towards the next drop.
 	shaman.take_damage(99999)
 	check(not w.tribe.shaman_alive(), "she is dead")
@@ -201,7 +202,7 @@ func test_other_shamans_bring_no_wood() -> void:
 		var w: Dictionary = _make_world(kind)
 		var site: ReincarnationSite = w.bm.place(SITE_SCENE, w.tribe, Vector2i(30, 30), 0, true)
 		w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50))
-		for i in range(int((Balance.HARPY_WOOD_START + 60.0) / TICK)):
+		for i in range(int(240.0 / TICK)):
 			site.tick(TICK)
 		check(w.wpm.total_wood() == 0, "%s: no wood at the circle" % kind)
 		_free_world(w)

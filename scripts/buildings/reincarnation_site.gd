@@ -26,12 +26,12 @@ var building_manager: BuildingManager = null
 ## True once the levelling for the pending respawn has started (see _start_levelling).
 var _level_started: bool = false
 ## The site's own clock (seconds it has been active, i.e. since the match began —
-## the site is pre-placed): the harpy's wood starts at Balance.HARPY_WOOD_START.
-## Buildings do not read GameState.match_time, and saving this keeps the beat.
+## the site is pre-placed). Saved; the harpy's wood no longer waits for it (since 2026-12-21 it runs from
+## the start, before that from minute 3).
 var age: float = 0.0
-## Seconds until the harpy's next wood drop; runs only while she lives. 0 at
-## the start, so the first wood comes right at HARPY_WOOD_START.
-var wood_timer: float = 0.0
+## Seconds until the harpy's next wood drop; runs only while she lives. One interval at
+## the start, so the first wood comes at 0:30.
+var wood_timer: float = Balance.HARPY_WOOD_INTERVAL
 
 
 func _init() -> void:
@@ -141,17 +141,16 @@ func summon_shaman(delay: float = Balance.SHAMAN_START_SPAWN_DELAY) -> void:
 	_level_started = false
 
 
-## The harpy's gift (10n): from minute 3 on, HARPY_WOOD_AMOUNT wood every
-## HARPY_WOOD_INTERVAL seconds as a ground pile at the circle, only while she
-## lives — the time she is dead does not count towards the next drop.
+## The harpy's gift (10n): from the start (user spec 2026-12-21, before: minute 3), HARPY_WOOD_AMOUNT
+## wood every HARPY_WOOD_INTERVAL seconds as a ground pile at the circle, only while she lives — the time
+## she is dead does not count towards the next drop.
 func _tick_harpy_wood(delta: float) -> void:
-	if not tribe.shaman_brings_wood() or age < Balance.HARPY_WOOD_START \
-			or not tribe.shaman_alive():
+	if not tribe.shaman_brings_wood() or not tribe.shaman_alive():
 		return
-	if wood_timer <= 0.0:
+	wood_timer -= delta
+	if wood_timer <= 0.0001:   # the tick that reaches 0:30 drops it (float slack of the summed ticks)
 		wood_timer += Balance.HARPY_WOOD_INTERVAL
 		_refund_wood(Balance.HARPY_WOOD_AMOUNT)
-	wood_timer -= delta
 
 
 ## The height the circle stands at when she appears (user spec 2026-12-06): its own ground, but at least

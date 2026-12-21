@@ -12,7 +12,7 @@ const PLAYER: int = 0
 const ENEMY: int = 1
 
 
-func _make_world() -> Dictionary:
+func _make_world(with_trees: bool = false) -> Dictionary:
 	var td: TerrainData = MapGenerator.create_terrain(WorldDornwildnis.MAP_ID, 1337)
 	var nav: NavGrid = NavGrid.new(td)
 	var tribes: Array[Tribe] = [Tribe.new(PLAYER), Tribe.new(ENEMY)]
@@ -32,11 +32,16 @@ func _make_world() -> Dictionary:
 		tribe.set_spells(Spell.create_player_set())
 	var mission: MissionWolf1 = MissionWolf1.new()
 	var director: MissionDirector = MissionDirector.new()
-	director.setup(mission, td, nav, tribes, um, bm, tc, gs)
+	var tm: TreeManager = null
+	if with_trees:   # the forest, as Main puts it down before the mission builds
+		tm = TreeManager.new()
+		tm.setup(td, nav)
+		tm.spawn_trees(600, 1337)
+	director.setup(mission, td, nav, tribes, um, bm, tc, gs, tm)
 	var winners: Array[int] = []
 	gs.match_ended.connect(func(id: int) -> void: winners.append(id))
 	return {"td": td, "nav": nav, "tribes": tribes, "um": um, "bm": bm, "tc": tc, "gs": gs,
-		"wpm": wpm, "d": director, "m": mission, "winners": winners}
+		"wpm": wpm, "d": director, "m": mission, "winners": winners, "tm": tm}
 
 
 func _free_world(w: Dictionary) -> void:
@@ -46,6 +51,8 @@ func _free_world(w: Dictionary) -> void:
 	w.bm.free()
 	w.um.free()
 	w.wpm.free()
+	if w.tm != null:
+		w.tm.free()
 
 
 ## World with the mission built and the opening cutscene played to its end.
@@ -433,6 +440,151 @@ func test_wolf1_village_falls_and_the_totem_ends_it() -> void:
 		if o.is_open() and not o.optional:
 			open += 1
 	check(open == 0, "no main goal is left open")
+	_free_world(w)
+
+
+## Bug report 2026-12-21: the guard goal seemed stuck. The last armed now show
+## themselves once the hall is down: the marker stands over the nearest, a firewarrior
+## still on his tower makes her say she has to tear it down, and one who is no longer
+## of the village (converted) counts as beaten.
+func test_wolf1_last_guards_are_shown() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	var wolf: Unit = _wolf(w)
+	_put(wolf, d.cell_pos(m.sites["back_foot"]))
+	_think(w)
+	_play_out(w)
+	m.hall.take_damage(999999)
+	_think(w)
+	# Everybody on the ground falls; one firewarrior keeps his tower.
+	var on_tower: Unit = null
+	for u in m.village_guard:
+		if u.garrison_housed and on_tower == null:
+			on_tower = u
+			continue
+		u.garrison_housed = false
+		u.take_damage(999999)
+	check(on_tower != null, "a firewarrior sits on a tower")
+	_think(w)
+	check(not d.objective_done(MissionWolf1.GOAL_GUARDS), "one armed is left")
+	check(m.armed_left().size() == 1, "armed_left sees him")
+	check(d.marker_pos != Vector3.INF \
+		and MissionDirector.flat_distance(d.marker_pos, on_tower.position) < 0.5,
+		"the marker stands over the last one")
+	check(d.was_said(&"w1_tower_crew"), "she says she has to tear the tower down")
+	# Converted to her side he no longer counts.
+	on_tower.tribe_id = PLAYER
+	_think(w)
+	check(d.objective_done(MissionWolf1.GOAL_GUARDS), "nobody of the village is armed")
+	check(m.phase == MissionWolf1.Phase.TOTEM, "the totem calls")
+	_free_world(w)
+
+
+## Bug report 2026-12-21: a horn post firewarrior was taken for a village guard. Who is
+## no guard does not move the counter, and she says once whom the goal means.
+func test_wolf1_outsider_kill_explains_the_goal() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	_put(_wolf(w), d.cell_pos(m.sites["back_foot"]))
+	_think(w)
+	_play_out(w)
+	var outsider: Unit = null
+	for u in w.tribes[ENEMY].units:
+		if u.unit_kind() != &"brave" and not m.village_guard.has(u) and not m.hunters.has(u):
+			outsider = u
+			break
+	check(outsider != null, "an armed one outside the village guard (horn post, camp)")
+	outsider.garrison_housed = false
+	outsider.take_damage(999999)
+	_think(w)
+	check(d.objective(MissionWolf1.GOAL_GUARDS).count == 0, "he does not count")
+	check(d.was_said(&"w1_not_guard"), "she says whom the goal means")
+	_free_world(w)
+
+
+## Fireplaces (2026-12-21, look only): three campfires with log seats, each on walkable
+## ground and outside every building footprint.
+func test_wolf1_fireplaces() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var fires: int = 0
+	var seats: int = 0
+	var free: bool = true
+	for p in d.props:
+		var cell: Vector2i = d.nav.world_to_cell(p["pos"])
+		if p["kind"] == &"campfire":
+			fires += 1
+			if not d.nav.is_cell_walkable(cell) or not d.commands.can_place_at(cell, Vector2i.ONE):
+				free = false
+		elif p["kind"] == &"log_seat":
+			seats += 1
+	check(fires == 3, "three campfires (hunters, lumbermen, village)")
+	check(seats >= 4, "log seats around them (%d)" % seats)
+	check(free, "every campfire on free, walkable ground")
+	_free_world(w)
+
+
+## 2026-12-21: thorn thickets in the forest and fallen logs between the trees; neither
+## lies on a way of the mission.
+func test_wolf1_thickets_and_logs() -> void:
+	var w: Dictionary = _make_world(true)
+	w.d.build()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	var thorns: int = 0
+	var too_close: int = 0
+	for t in d.tree_manager.trees:
+		if t.type != TreeResource.TreeType.THORN:
+			continue
+		thorns += 1
+		for key in m.sites:
+			if Vector2(t.position.x, t.position.z).distance_to(Vector2(m.sites[key])) \
+					< WorldDornwildnis.THICKET_KEEP_CLEAR - 8.0:
+				too_close += 1
+	check(thorns >= 20, "thorn thickets in the forest (%d bushes)" % thorns)
+	check(too_close == 0, "no thicket at a named place (%d too close)" % too_close)
+	var logs: int = 0
+	for p in d.props:
+		if p["kind"] == &"fallen_log":
+			logs += 1
+			check(absf(float(p["tilt"])) < 0.5, "a log lies along the ground, not on end")
+	check(logs >= 8, "fallen logs in the woods (%d)" % logs)
+	for leg in [["den", "road_south"], ["road_north", "gate_foot"], ["den", "trail_south"],
+			["trail_north", "back_foot"]]:
+		var path: PackedVector3Array = d.nav.find_path(d.cell_pos(m.sites[leg[0]]),
+			d.cell_pos(m.sites[leg[1]]))
+		check(not path.is_empty(), "the way %s -> %s stays open" % leg)
+	_free_world(w)
+
+
+## User request 2026-12-21: the marker goes out once she has been there, and stays out
+## for the same goal; a goal elsewhere lights it again.
+func test_marker_goes_out_where_she_has_been() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	check(d.marker_shown(), "the opening marks the Wildwechsel")
+	var at: Vector3 = d.marker_pos
+	_put(_wolf(w), at + Vector3(3, 0, 0))
+	_think(w, 0.2)
+	check(not d.marker_shown() and d.marker_reached, "she was there: the marker is out")
+	d.set_marker(at + Vector3(4, 0, 2))
+	check(not d.marker_shown(), "the same goal does not light it again")
+	d.set_marker(d.cell_pos(m.sites["village"]))
+	check(d.marker_shown(), "a goal elsewhere does")
+	_free_world(w)
+
+
+func test_wolf1_tower_crew_has_a_post() -> void:
+	var w: Dictionary = _started_world()
+	var m: MissionWolf1 = w.m
+	var posted: int = 0
+	for u in m.village_guard:
+		if u.garrison_housed and m._posts.has(u.get_instance_id()):
+			posted += 1
+	check(posted == m.gate_towers.size(), "every tower firewarrior holds the gate at its door")
 	_free_world(w)
 
 

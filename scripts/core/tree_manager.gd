@@ -42,6 +42,10 @@ var nav_grid: NavGrid = null
 var trees: Array[TreeResource] = []
 var _occupied: Dictionary[Vector2i, TreeResource] = {}
 var _tree_cells: Dictionary[TreeResource, Vector2i] = {}
+## Cells closed for walking by blocking trees (the thorn bush, TreeResource.
+## blocked_cells), with the number of bushes closing each: bushes of a hedge
+## overlap, and a cell opens only when the last of them is gone.
+var _blocked: Dictionary[Vector2i, int] = {}
 ## Spatial index for radius counting: world-position bucket (8 m) -> trees.
 ## Mirrors `trees` membership exactly (trees never move once registered).
 var _pos_buckets: Dictionary[Vector2i, Array] = {}
@@ -263,10 +267,36 @@ func register(tree: TreeResource, c: Vector2i = Vector2i(-1, -1)) -> void:
 		# Standalone test nodes without a cell keep the default on_home = true.
 		if terrain_data != null:
 			tree.on_home = is_home_ground(tree.type, c)
+		_set_blocking(tree, c, true)
 	var bucket: Vector2i = _pos_bucket(tree.position)
 	if not _pos_buckets.has(bucket):
 		_pos_buckets[bucket] = []
 	_pos_buckets[bucket].append(tree)
+
+
+## Closes (or opens again) the cells a blocking tree stands on: through
+## NavGrid.fill_solid_region like a building footprint, so paths, placement and
+## spawns all keep out. Counted per cell (see _blocked).
+func _set_blocking(tree: TreeResource, c: Vector2i, on: bool) -> void:
+	var r: int = tree.blocked_cells()
+	if r <= 0 or nav_grid == null:
+		return
+	for z in range(c.y - r, c.y + r + 1):
+		for x in range(c.x - r, c.x + r + 1):
+			var cell: Vector2i = Vector2i(x, z)
+			var n: int = _blocked.get(cell, 0) + (1 if on else -1)
+			if n > 0:
+				_blocked[cell] = n
+				if on and n == 1:
+					nav_grid.fill_solid_region(Rect2i(cell, Vector2i.ONE), true)
+			else:
+				_blocked.erase(cell)
+				nav_grid.fill_solid_region(Rect2i(cell, Vector2i.ONE), false)
+
+
+## True while a blocking tree (thorn bush) closes cell `c`.
+func is_blocked_by_tree(c: Vector2i) -> bool:
+	return _blocked.has(c)
 
 
 func has_tree_at(c: Vector2i) -> bool:
@@ -277,6 +307,11 @@ func has_tree_at(c: Vector2i) -> bool:
 func tree_at(c: Vector2i) -> TreeResource:
 	var tree: TreeResource = _occupied.get(c, null)
 	return tree if tree != null and is_instance_valid(tree) else null
+
+
+## The cell `tree` stands on, (-1, -1) for one that is not registered (animals' save).
+func tree_cell(tree: TreeResource) -> Vector2i:
+	return _tree_cells.get(tree, Vector2i(-1, -1))
 
 
 const POS_BUCKET_SIZE: float = 8.0
@@ -976,6 +1011,19 @@ func harvest_tree(tree: TreeResource) -> int:
 	return wood
 
 
+## An animal eats one unit of wood off the tree before a birth (user spec 2026-12-21,
+## AnimalManager): like harvest_tree, but without the chopping sound and without
+## yielding the wood to anyone. The tree drops a growth stage; its last wood removes it.
+## Returns the wood eaten (0: nothing to eat, burning or gone). Callers re-validate.
+func browse_tree(tree: TreeResource) -> int:
+	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_burning():
+		return 0
+	var wood: int = tree.harvest_one()
+	if tree.felled_flag:
+		_remove_tree(tree)
+	return wood
+
+
 ## Fells a tree with one blow (the Genesis golem, 2026-11-17): returns its whole
 ## current yield and removes it. 0 for a tree that is already gone.
 func fell_tree(tree: TreeResource) -> int:
@@ -1042,6 +1090,7 @@ func _remove_tree(tree: TreeResource) -> void:
 	_tree_cells.erase(tree)
 	if c.x >= 0:
 		_occupied.erase(c)
+		_set_blocking(tree, c, false)
 	if tree.is_inside_tree():
 		tree.queue_free()
 	else:

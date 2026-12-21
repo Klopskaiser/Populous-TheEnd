@@ -181,6 +181,14 @@ func _ignite_covered_units() -> void:
 		# life from a given puddle no matter how long it stands there; a fresh
 		# surge (new catapult shot) is a new source and costs another life.
 		u.ignite(position, self)
+	# Animals under the sheet burn alike (plans/10p stage 2); fliers pass over.
+	for a in AnimalHarm.near(position, _front_radius):
+		if a.state == Animal.State.FLY:
+			continue
+		var adx: float = a.position.x - position.x
+		var adz: float = a.position.z - position.z
+		if adx * adx + adz * adz <= _sector_radius_at(adx, adz) ** 2:
+			AnimalHarm.ignite(a, position)
 	# Lava also sets trees and wood piles alight (phase 7d) — like the lava
 	# flow. Both are cheap radius queries, so they use the hull circle.
 	if unit_manager.tree_manager != null:

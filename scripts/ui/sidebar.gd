@@ -266,7 +266,7 @@ static func default_build_entries() -> Array[Dictionary]:
 	entries.append({"id": &"ritual_chamber", "name": "Ritualkammer",
 		"scene": RITUAL_CHAMBER_SCENE, "icon": &"ritual_chamber",
 		"wood_cost": RitualChamber.WOOD_COST, "enabled": true,
-		"requires": "Tempel oder Feuertempel"})
+		"requires": "Wachturm"})
 	return entries
 
 
@@ -298,7 +298,8 @@ static func _base_build_entries() -> Array[Dictionary]:
 			"wood_cost": AirshipWharf.WHARF_WOOD_COST, "enabled": true,
 			"requires": "Ausbildungshalle"},
 		{"id": &"watchtower", "name": "Wachturm", "scene": WATCHTOWER_SCENE,
-			"icon": &"watchtower", "wood_cost": Watchtower.WOOD_COST, "enabled": true},
+			"icon": &"watchtower", "wood_cost": Watchtower.WOOD_COST, "enabled": true,
+			"requires": "Tempel oder Feuertempel"},
 		# Bretter (Paket 2, 2026-12-20): the sawmill and the board tower.
 		{"id": &"sawmill", "name": "Sägewerk (sägt Bretter aus Holz)", "scene": SAWMILL_SCENE,
 			"icon": &"sawmill", "wood_cost": Sawmill.SAWMILL_WOOD_COST, "enabled": true,
@@ -1369,7 +1370,7 @@ func _crew_view(target: Object) -> Dictionary:
 		if hut.upgrading:
 			info = "%s   Ausbau: %.0f %%   Holz: %d/%d" % [stage,
 				hut.upgrade_progress() * 100.0, hut.upgrade_wood,
-				Balance.HUT_UPGRADE_WOOD_COST]
+				hut.upgrade_wood_cost()]
 		else:
 			info = "%s   Besatzung: %d/%d   Wachstum: +%.1f/min" % [stage,
 				hut.crew_count(), hut.crew_capacity(), hut.growth_per_minute()]

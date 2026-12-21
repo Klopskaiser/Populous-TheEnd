@@ -282,7 +282,7 @@ func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 	# widened by the largest body there can be and every unit is then tested
 	# against its own body radius (0 for everyone else).
 	var widest: float = maxf(maxf(Balance.GOLEM_BODY_HALF_WIDTH * Golem.max_size_factor(),
-		DemonGolem.max_body_radius()), GenesisGolem.max_body_radius())
+		DemonGolem.max_body_radius()), maxf(GenesisGolem.max_body_radius(), AngelGolem.max_body_radius()))
 	for u in unit_manager.get_units_in_radius(center, radius + widest):
 		if u.state == Unit.State.DEAD or u == shooter:
 			continue
@@ -305,6 +305,20 @@ func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 		var slope: float = _slope_at(u.position)
 		if randf() < roll_chance_for_slope(slope):
 			u.start_roll(away.normalized(), MIN_ROLL_DURATION)
+	_shock_animals(center, radius)
+
+
+## The shock on the animals (plans/10p stage 2): SHOCK_DAMAGE to every one in the radius;
+## a survivor is knocked over where the roll is likelier than not (no dice for animals).
+func _shock_animals(center: Vector3, radius: float) -> void:
+	var attacker: Node = shooter if (shooter != null and is_instance_valid(shooter)) else null
+	for a in AnimalHarm.near(center, radius):
+		if AnimalHarm.hurt(a, SHOCK_DAMAGE, attacker, center):
+			continue
+		if roll_chance_for_slope(_slope_at(a.position)) >= 0.5:
+			var away: Vector3 = Vector3(a.position.x - center.x, 0.0, a.position.z - center.z)
+			AnimalHarm.roll(a, away.normalized() if away.length_squared() > 0.000001 else a.facing,
+				MIN_ROLL_DURATION)
 
 
 ## Roll chance from the local slope: flat ground 40%, mild slopes 80%,

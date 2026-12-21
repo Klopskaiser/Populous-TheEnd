@@ -90,26 +90,35 @@ func test_values() -> void:
 		and int(found[&"reinforced_watchtower"]["wood_cost"]) == 4, "the menu shows 4 boards")
 
 
-## User spec 2026-12-21: a board building has 2.5 x the HP its wooden counterpart would have
-## for the same cost in wood (1 board = SAWMILL_WOOD_PER_BOARD wood). Counterparts: the
-## watchtower for the reinforced tower, the airship wharf (also technicians only, the
-## reference of the factory's work rate) for the steam factory.
-func test_board_building_hp_rule() -> void:
-	var cases: Array = [
-		[RTOWER_SCENE, Balance.WATCHTOWER_HP, Balance.WATCHTOWER_WOOD_COST, "reinforced tower"],
-		[preload("res://scenes/buildings/steam_factory.tscn"), Balance.AIRSHIP_WHARF_HP,
-			Balance.AIRSHIP_WHARF_WOOD_COST, "steam factory"],
-	]
-	for c in cases:
-		var b: Building = (c[0] as PackedScene).instantiate() as Building
-		var wood: int = b.wood_cost * Balance.SAWMILL_WOOD_PER_BOARD
-		var want: float = float(c[1]) / float(c[2]) * float(wood) * Balance.BOARD_BUILDING_HP_MULT
-		check(b.builds_with_boards() and absf(float(b.max_health) - want) < 1.0,
-			"%s: %d HP for %d boards (2.5 x %d wood at the counterpart's rate = %.1f)"
-			% [c[3], b.max_health, b.wood_cost, wood, want])
+## User spec 2026-12-21: every building's HP come from its cost — 60 per wood, 150 per board
+## (2.5 x a wood) — times its factor: 0.5 fragile, 1 normal, 2 reinforced. The hut counts its
+## upgrades at full price.
+const HP_FACTORS: Dictionary = {
+	&"hut": 1.0, &"warrior_camp": 2.0, &"temple": 1.0, &"firewarrior_camp": 1.0,
+	&"training_hall": 0.5, &"forester": 0.5, &"animal_farm": 0.5, &"workshop": 1.0,
+	&"airship_wharf": 1.0, &"watchtower": 1.0, &"sawmill": 1.0, &"reinforced_watchtower": 2.0,
+	&"steam_factory": 1.0, &"wood_depot": 2.0, &"ritual_chamber": 0.5,
+}
+
+
+func test_building_hp_rule() -> void:
+	check(is_equal_approx(Balance.BUILDING_HP_PER_BOARD, 2.5 * Balance.BUILDING_HP_PER_WOOD)
+		and is_equal_approx(Balance.BUILDING_HP_PER_WOOD, 60.0), "60 per wood, 150 per board")
+	for e in Sidebar.default_build_entries():
+		var b: Building = (e["scene"] as PackedScene).instantiate() as Building
+		var rate: float = Balance.BUILDING_HP_PER_BOARD if b.builds_with_boards() else Balance.BUILDING_HP_PER_WOOD
+		check(HP_FACTORS.has(e["id"]), "%s has a factor" % e["id"])
+		var want: int = int(float(b.wood_cost) * rate * float(HP_FACTORS.get(e["id"], 0.0)))
+		check(b.max_health == want, "%s: %d HP (%d x %s x %s = %d)" % [e["id"], b.max_health, b.wood_cost,
+			rate, HP_FACTORS.get(e["id"], 0.0), want])
 		b.free()
-	check(Balance.REINFORCED_WATCHTOWER_HP == 1500 and Balance.STEAM_FACTORY_HP == 2708,
-		"1500 and 2708 HP")
+	var cost: int = Balance.HUT_WOOD_COST
+	for stage in range(Balance.HUT_HP_PER_STAGE.size()):
+		check(Balance.HUT_HP_PER_STAGE[stage] == int(float(cost) * Balance.BUILDING_HP_PER_WOOD),
+			"hut stage %d: %d HP for %d wood" % [stage, Balance.HUT_HP_PER_STAGE[stage], cost])
+		cost += Balance.HUT_UPGRADE_WOOD_COST
+	check(Balance.REINFORCED_WATCHTOWER_HP == 1200 and Balance.STEAM_FACTORY_HP == 1950
+		and Balance.HUT_HP_PER_STAGE[4] == 1380, "1200, 1950 and 1380 HP")
 
 
 # --- Piles ----------------------------------------------------------------------------

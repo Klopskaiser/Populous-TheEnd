@@ -14,9 +14,13 @@ extends SceneTree
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
 ## 20 Braves, Baeume um den Anker), Zauber wie im Skirmish: voller Satz, leer.
 
+# Die Huette zuerst laden: preloadet dieses Skript brave.tscn vor hut.tscn, laeuft
+# brave.tscn -> ... -> hut.gd im Kreis und Hut.BRAVE_SCENE bleibt eine leere Szene
+# (keine Brut, Bevoelkerung haengt bei 21; gefunden 2026-12-21). main.gd laedt
+# ueber main.tscn in der richtigen Reihenfolge.
+const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
-const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
 const SITE_SCENE: PackedScene = preload("res://scenes/buildings/reincarnation_site.tscn")
 const TICK: float = 1.0 / 30.0
 const START_BRAVES: int = 20
@@ -201,6 +205,19 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 				stored += (b as Sawmill).stored_boards()
 		print("        Saegewerk %d (Lager %d Bretter) | verst. Turm %d" % [
 			int(kinds.get("sawmill", 0)), stored, int(kinds.get("reinforced_watchtower", 0))])
+		# Ausbaulinien (2026-12-21): order, steam factories, tanks, farms, angel golems.
+		var tanks: int = 0
+		var angels: int = 0
+		for u in tribe.units:
+			if not is_instance_valid(u) or u.state == Unit.State.DEAD:
+				continue
+			if u.unit_kind() == &"steam_tank_crossbow" or u.unit_kind() == &"steam_tank_cannon":
+				tanks += 1
+			if u is AngelGolem:
+				angels += 1
+		print("        Linien %s | Dampfhalle %d, Panzer %d | Tierfarm %d | Engelsgolemin %d" % [
+			str(ai.personality.tech_order), int(kinds.get("steam_factory", 0)), tanks,
+			int(kinds.get("animal_farm", 0)), angels])
 		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s | Bann: %s" % [
 			", ".join(casts) if not casts.is_empty() else "-",
 			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0),

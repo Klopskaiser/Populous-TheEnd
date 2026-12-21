@@ -1011,6 +1011,14 @@ const GOLEM_KICK_LANE_SLACK: float = 0.001
 ## entsprechend langsamer und fuellen die Abklingzeit weiter aus.
 ## Nutzer 2026-11-17: 3 s bei 80 m (vorher 4 s bei 100 m; bei 80 m waren es 3,54 s).
 const GOLEM_STRIKE_COOLDOWN_MAX: float = 3.0
+## TEMPODECKEL (Nutzer 2026-12-21): alle Zeiten, die mit der Groesse langsamer werden (Angriffstakt und
+## damit Ausholen/Animationen, Haltungswechsel, Hinsetzen, Krebsgang, Drehen), werden in der Hoehe
+## bis GOLEM_TEMPO_MAX_HEIGHT gerechnet und bleiben darueber stehen (Golem.tempo_height); vorher galt der
+## Deckel bei 80 m und nur im Overdrive, Daemonen- und Genesisgolemin rechneten ungedeckelt weiter.
+## Unter 80 m aendert sich nichts; der Takt laeuft linear weiter bis 3,64 s bei 120 m. Die
+## Prozentboni (Daemonengolemin -15 %, Engelsgolemin -20 %) gelten damit in jeder Groesse.
+## Das Gehen bleibt wie bisher (Golem.speed_for_size).
+const GOLEM_TEMPO_MAX_HEIGHT: float = 120.0
 ## DREHRATE (Nutzer 2026-11-15): der Golem dreht sich nicht mehr augenblicklich.
 ## Sein Koerper folgt der Blickrichtung mit GOLEM_TURN_RATE_FULL_SHARE der Feuerrammen-Drehrate
 ## bei 80 m (GOLEM_MAX_HEIGHT), darunter und darueber mit der Wurzel der Groesse (Nutzervorgabe
@@ -1367,18 +1375,60 @@ const GENESIS_GOLEM_DEPOT_HAUL_RANGE: float = 24.0
 ## Hoechstens so viele Schlepper je Holzstation (Annahme).
 const GENESIS_GOLEM_DEPOT_HAULERS: int = 4
 
-# --- Engelsgolemin (beschworene Einheit, Zauber 17, Nutzervorgabe 2026-12-19) ---
-## Der Ballettgolem aus der Figuren-Werkstatt (scripts/units/angel_golem.gd). Stufe 1 (2026-12-19, Nutzer: "noch
-## keine neuen Mechaniken"): eine normale Golemin, die mit ANGEL_GOLEM_START_HEIGHT beginnt — Groessenfaktor der
-## Golemin mal ANGEL_GOLEM_START_HEIGHT / GOLEM_HEIGHT, die Stufenwerte mit dem Startbonus von AngelGolem.start_levels()
-## (1,31 Stufen: so weit kaeme die normale Golemin bis 6 m) —, Wachstum, Lebenszeit, Kosten und Unterhalt wie bei
-## ihr. Lauftempo und Haltungswechsel ANGEL_GOLEM_MOVE_SPEEDUP schneller.
-## GEMERKT, NOCH NICHT UMGESETZT (Nutzer 2026-12-19, docs/game_spec.md §4 "Engelsgolemin"): waechst nur durch
-## Opfer in der Ritualkammer (jedes Opfer zaehlt als Kill, ohne Slot; echte Kills getrennt angezeigt), 1000 Mana,
-## Unterhalt 10 % + 4, Schadensflaechen -15 %, +15 % Groesse je Opfer bis 60 m, dann +10 m, bis 200 m,
-## Startleben 1200, Startheilung 10 LP/s.
+# --- Engelsgolemin (beschworene Einheit, Zauber 17, Nutzervorgabe 2026-12-19, Stufen seit 2026-12-21) ---
+## Der Ballettgolem aus der Figuren-Werkstatt (scripts/units/angel_golem.gd). Seit 2026-12-21 (Nutzer) eigene
+## Stufen: sie waechst NUR durch Opfer in einer Ritualkammer ihres Stammes, nicht durch Kills.
+##  * Jedes Opfer zaehlt fuer EINE Engelsgolemin des Stammes (mehrere teilen sich die Opfer reihum,
+##    RitualChamber.angel_for), immer — auch wenn die Kammer auf Mana steht —, zusaetzlich zu dem, was
+##    die Opfer sonst bringen (Kill fuer eine andere Golemin oder Mana). Es heilt sofort
+##    ANGEL_GOLEM_SACRIFICE_HEAL und verlaengert die Lebenszeit um ANGEL_GOLEM_SACRIFICE_LIFE.
+##  * Stufe s kostet ANGEL_GOLEM_SACRIFICES_FIRST + ANGEL_GOLEM_SACRIFICES_RISE * (s - 1) Opfer (10, 11, ...,
+##    40; bis Stufe 31 zusammen 775).
+##  * Groesse: Start ANGEL_GOLEM_START_HEIGHT, je Stufe ANGEL_GOLEM_STAGE_GROWTH groesser bis
+##    ANGEL_GOLEM_FAST_GROWTH_HEIGHT (Stufe 17 genau 60 m), danach ANGEL_GOLEM_LATE_GROWTH_M je Stufe bis
+##    ANGEL_GOLEM_MAX_HEIGHT (Stufe 31).
+##  * Leben ANGEL_GOLEM_HP + ANGEL_GOLEM_STAGE_HP je Stufe (3060 bei 200 m), Heilung ANGEL_GOLEM_BASE_REGEN
+##    + ANGEL_GOLEM_STAGE_REGEN je Stufe (103 LP/s bei 200 m), jeder Stufenaufstieg heilt ANGEL_GOLEM_STAGE_HEAL.
+##  * Lebenszeit GOLEM_LIFETIME (180 s), NIE unbegrenzt; echte Kills heilen GOLEM_HP_PER_KILL und geben
+##    GOLEM_LIFE_PER_KILL wie bei der Golemin, lassen sie aber nicht wachsen.
+##  * Schaden (Nutzervorgabe 2026-12-21): der Startgolemin (Stufe 0) plus ANGEL_GOLEM_STAGE_DAMAGE je Stufe
+##    (Handschlag, Tritt, Luftschlag +3, Trommeln +4), hoechstens ANGEL_GOLEM_MAX_DAMAGE (70 / 100 / 110 / 70).
+##    Im Sitzen wie bei Daemonen- und Genesisgolemin nur die Stufen, die bei mindestens 30 m beginnen, und nie
+##    mehr dazu, als im Stand bis zur Obergrenze dazukommt. Trampeln aus der Hoehe wie bei jeder Golemin.
+##  * Ziele: die der Startgolemin (5) + ANGEL_GOLEM_STAGE_TARGETS (2) je Stufe — 67 bei 200 m.
+##  * Schlagflaechen: Radius und Breite ANGEL_GOLEM_AREA_FACTOR (0,85) der gleich grossen Golemin, in jeder
+##    Groesse, im Stand und im Sitzen (getroffene Flaeche ~28 % kleiner). Trampel- und Sprungkreis bleiben
+##    am Koerper.
+##  * Riesenpaket der Golemin ab ANGEL_GOLEM_GIANT_HEIGHT (Stufe 12, 32,1 m), gehaertet (Brand, Blitz,
+##    Katapult) ab ANGEL_GOLEM_HARDENED_HEIGHT (Stufe 17); nach Luftschiffen schlaegt sie ab der Hoehe der
+##    Golemin auf Stufe 6 (14,1 m).
+##  * ANGEL_GOLEM_MOVE_SPEEDUP schneller in JEDER Groesse: Lauftempo und Drehrate x 1,2, Haltungswechsel,
+##    Hinsetzen/Aufstehen und Krebsgang x 0,8 der Zeit der gleich grossen Golemin.
+##  * Zauber SPELL_ANGEL_GOLEM_CHARGE_COST (1000 Mana), Unterhalt ANGEL_GOLEM_MANA_UPKEEP_SHARE des
+##    Einkommens + ANGEL_GOLEM_MANA_UPKEEP_FLAT je Sekunde. Kein Overdrive.
 const ANGEL_GOLEM_START_HEIGHT: float = 6.0
+const ANGEL_GOLEM_STAGE_GROWTH: float = 0.15
+const ANGEL_GOLEM_FAST_GROWTH_HEIGHT: float = 60.0
+const ANGEL_GOLEM_LATE_GROWTH_M: float = 10.0
+const ANGEL_GOLEM_MAX_HEIGHT: float = 200.0
+const ANGEL_GOLEM_SACRIFICES_FIRST: int = 10
+const ANGEL_GOLEM_SACRIFICES_RISE: int = 1
+const ANGEL_GOLEM_HP: int = 1200
+const ANGEL_GOLEM_STAGE_HP: int = 60
+const ANGEL_GOLEM_BASE_REGEN: float = 10.0
+const ANGEL_GOLEM_STAGE_REGEN: float = 3.0
+const ANGEL_GOLEM_STAGE_HEAL: int = 200
+const ANGEL_GOLEM_SACRIFICE_HEAL: int = 10
+const ANGEL_GOLEM_SACRIFICE_LIFE: float = 10.0
+const ANGEL_GOLEM_GIANT_HEIGHT: float = 30.0
+const ANGEL_GOLEM_HARDENED_HEIGHT: float = 60.0
 const ANGEL_GOLEM_MOVE_SPEEDUP: float = 0.2
+const ANGEL_GOLEM_MANA_UPKEEP_SHARE: float = 0.10
+const ANGEL_GOLEM_MANA_UPKEEP_FLAT: float = 4.0
+const ANGEL_GOLEM_STAGE_TARGETS: int = 2
+const ANGEL_GOLEM_STAGE_DAMAGE: Dictionary = {&"slam": 3, &"kick": 3, &"drum": 4, &"swat": 3}
+const ANGEL_GOLEM_MAX_DAMAGE: Dictionary = {&"slam": 70, &"kick": 100, &"drum": 110, &"swat": 70}
+const ANGEL_GOLEM_AREA_FACTOR: float = 0.85
 
 # --- Feuerkrieger ---
 const FIREWARRIOR_HP: int = 70   # 65 -> 70 (Nutzervorgabe 2026-11-17)
@@ -1492,7 +1542,31 @@ const SHAMAN_BUILDING_SPEED: Dictionary = {
 		&"temple": 2.0,             # Prediger in 2 statt 4 s
 		&"firewarrior_camp": 2.0,   # Feuerkrieger in 1,5 statt 3 s
 	},
+	&"fairy_queen": {
+		&"animal_farm": 2.0,   # Tierfarm doppelt so schnell (Nutzervorgabe 2026-12-21)
+	},
+	&"dragon_maid": {
+		&"sawmill": 2.0,       # Saegewerk doppelt so schnell (Nutzervorgabe 2026-12-21)
+	},
 }
+## FEENKOENIGIN UND DRACHENMAID (Nutzervorgabe 2026-12-21, ersetzt das Konzept vom 2026-12-16):
+## Beide sind SHAMAN_KIND_SIZE_MULT-mal so gross wie die anderen Schamaninnen (die Fee, weil sie schwebt;
+## die Echse, weil sie groesser ist) — Shaman.sprite_scale.
+const SHAMAN_KIND_SIZE_MULT: Dictionary = {&"fairy_queen": 1.1, &"dragon_maid": 1.1}
+## Feenkoenigin selbst: fliegt ueber Klippen wie die Harpie (ohne Fallschaden, ohne eigene Fluganimation:
+## sie schwebt ohnehin) und schwimmt wie die Lamia (ertrinkt nicht, gerade Linie uebers Wasser), sinkt dabei
+## aber nicht ein (FAIRY_SWIM_SINK_FRAC, sie schwebt darueber). Stamm: der Huettenausbau kostet
+## FAIRY_HUT_UPGRADE_DISCOUNT Holz weniger (4 -> 3, die Arbeit sinkt mit: 6 statt 8 Arbeiter-s), und neue
+## Gebaeude haben keinen Abschluss (BUILD_FINISH_TIME faellt weg, Tribe.build_finish_time).
+const FAIRY_SWIM_SINK_FRAC: float = 0.0
+const FAIRY_HUT_UPGRADE_DISCOUNT: int = 1
+## Drachenmaid selbst: Feueratem statt aller Angriffe — der Flammenstoss der Feuerramme mit 4 normalen
+## Leuten (FIRERAM_*: Stoss FIRERAM_FLAME_DURATION, Nachladen FIRERAM_COOLDOWN_FULL_CREW, 1-5 m, 5 Schaden +
+## Brand, Gebaeude im Lavakontakt, Baeume und Stapel zuenden), eigene Leute verschont (Shaman._tick_breath,
+## FlameBurst). Dauerhafter Feuerschutz: Brand hoechstens BUFF_FIRE_RESIST_DPS_CAP Leben/s.
+## Stamm: Panzer reparieren sich ausserhalb des Kampfes DRAGON_TANK_REPAIR_MULT-mal so schnell
+## (STEAM_TANK_REGEN_RATE 5 -> 10 Leben/s, Tribe.tank_repair_mult).
+const DRAGON_TANK_REPAIR_MULT: float = 2.0
 ## Werwölfin selbst: Lebensobergrenze SHAMAN_HP + WEREWOLF_EXTRA_HP, Lauftempo
 ## SHAMAN_SPEED x WEREWOLF_SPEED_MULT, Nahkampf x WEREWOLF_MELEE_STRENGTH (statt
 ## SHAMAN_MELEE_STRENGTH), dazu WEREWOLF_REGEN Leben/s immer, auch im Kampf und
@@ -1512,10 +1586,9 @@ const LAMIA_CONVERT_TIME_MULT: float = 1.5
 ## Bild um diesen Anteil ihrer Körpergröße tiefer gezeichnet (2 m x 0,25 = 0,5 m),
 ## der Rest verschwindet unter der Wasserfläche (Unit.set_can_swim, _swim_drop).
 const LAMIA_SWIM_SINK_FRAC: float = 0.25
-## Harpie: ab HARPY_WOOD_START Sekunden (Uhr des Reinkarnationsplatzes, also ab Partiebeginn)
-## alle HARPY_WOOD_INTERVAL Sekunden HARPY_WOOD_AMOUNT Holz als Bodenstapel am
-## Reinkarnationsplatz, nur solange sie lebt (die Zeit, in der sie tot ist, zählt nicht).
-const HARPY_WOOD_START: float = 180.0
+## Harpie: ab Partiebeginn alle HARPY_WOOD_INTERVAL Sekunden (0:30, 1:00 …) HARPY_WOOD_AMOUNT Holz als
+## Bodenstapel am Reinkarnationsplatz, nur solange sie lebt (die Zeit, in der sie tot ist, zählt nicht).
+## Bis 2026-12-21 erst ab Minute 3 (HARPY_WOOD_START 180 s, Nutzervorgabe: entfällt).
 const HARPY_WOOD_INTERVAL: float = 30.0
 const HARPY_WOOD_AMOUNT: int = 2
 ## Harpie selbst fliegt über Klippen (Nutzervorgabe 2026-12-12): kreuzt die gerade Linie
@@ -2232,7 +2305,7 @@ const SPELL_GENESIS_GOLEM_MAX_CHARGES: int = SPELL_DEMON_GOLEM_MAX_CHARGES
 const SPELL_GENESIS_GOLEM_CAST_RANGE: float = SPELL_DEMON_GOLEM_CAST_RANGE
 ## Zauber 17 "Engelsgolemin beschwoeren" (Nutzervorgabe 2026-12-19): vorerst Kosten, Ladungen und Reichweite
 ## wie die Golemin (Vorschlag fuer spaeter: 1000 Mana). Taste M.
-const SPELL_ANGEL_GOLEM_CHARGE_COST: float = SPELL_GOLEM_CHARGE_COST
+const SPELL_ANGEL_GOLEM_CHARGE_COST: float = 1000.0   # Nutzervorgabe 2026-12-21 (vorher wie die Golemin 800)
 const SPELL_ANGEL_GOLEM_MAX_CHARGES: int = SPELL_GOLEM_MAX_CHARGES
 const SPELL_ANGEL_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
 ## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): anfangs 15 % billiger als der
@@ -2535,16 +2608,37 @@ const BUILDING_MIN_GAP: int = 1
 const BUILDING_ENTRANCE_EXTRA_GAP: int = 1
 const BUILDING_ENTRANCE_APRON_HALF_WIDTH: int = 1
 
+# --- Lebenspunkte der Gebaeude (Nutzervorgabe 2026-12-21: einheitlich aus den Kosten) ---
+## LP = Kosten x Satz x Faktor. Der Satz: BUILDING_HP_PER_WOOD je Holz, BUILDING_HP_PER_BOARD je Brett
+## (2,5-mal ein Holz). Der Faktor je Gebaeude: HP_FRAGILE, HP_NORMAL oder HP_REINFORCED. Es zaehlt
+## immer der Vollpreis (Rabatte wie der der Feenkoenigin beim Huettenausbau bleiben aussen vor).
+## Reinkarnationsplatz und Totem sind unverwundbar und rechnen nicht mit.
+const BUILDING_HP_PER_WOOD: float = 60.0
+const BOARD_BUILDING_HP_MULT: float = 2.5
+const BUILDING_HP_PER_BOARD: float = BUILDING_HP_PER_WOOD * BOARD_BUILDING_HP_MULT
+const HP_FRAGILE: float = 0.5
+const HP_NORMAL: float = 1.0
+const HP_REINFORCED: float = 2.0
+
 # --- Hütte (Phase 10f: klein und billig, in vier Stufen zum Wohnpalast) ---
 const HUT_WOOD_COST: int = 7               # war 12, dann 8 (10h)
-const HUT_HP: int = 450                    # == HUT_HP_PER_STAGE[0]
+const HUT_HP_FACTOR: float = HP_NORMAL
+const HUT_HP: int = int(HUT_WOOD_COST * BUILDING_HP_PER_WOOD * HUT_HP_FACTOR)   # == HUT_HP_PER_STAGE[0]
 ## Plätze/Arbeiter/Leben je Ausbaustufe (Index = Stufe 0..4). Stufe 4 bringt
 ## bewusst +11 statt +8 Plätze — der Wohnpalast ist der Lohn für den Vollausbau.
 ## Ein Platz kostet damit 0,8 Holz auf Stufe 0 (8/10) und 0,62 im Vollausbau
 ## (28/45) — vorher waren es 0,3 (12/40), Wohnraum ist also doppelt so teuer.
 const HUT_CAPACITY_PER_STAGE: Array[int] = [10, 18, 26, 34, 45]
 const HUT_CREW_PER_STAGE: Array[int] = [2, 3, 4, 5, 6]
-const HUT_HP_PER_STAGE: Array[int] = [450, 510, 570, 630, 720]
+## Leben je Stufe aus dem verbauten Holz (Grundbau + HUT_UPGRADE_WOOD_COST je Ausbau, Vollpreis):
+## 420 / 660 / 900 / 1140 / 1380 (bis 2026-12-21 450 / 510 / 570 / 630 / 720).
+const HUT_HP_PER_STAGE: Array[int] = [
+	HUT_HP,
+	int((HUT_WOOD_COST + HUT_UPGRADE_WOOD_COST) * BUILDING_HP_PER_WOOD * HUT_HP_FACTOR),
+	int((HUT_WOOD_COST + 2 * HUT_UPGRADE_WOOD_COST) * BUILDING_HP_PER_WOOD * HUT_HP_FACTOR),
+	int((HUT_WOOD_COST + 3 * HUT_UPGRADE_WOOD_COST) * BUILDING_HP_PER_WOOD * HUT_HP_FACTOR),
+	int((HUT_WOOD_COST + 4 * HUT_UPGRADE_WOOD_COST) * BUILDING_HP_PER_WOOD * HUT_HP_FACTOR),
+]
 const HUT_MAX_UPGRADE_STAGE: int = 4
 ## Sekunden je Brave und ARBEITER: die Rate ist linear in der Besatzung, es gibt
 ## keinen Voll-Besatzungs-Bonus mehr. Stufe 0 (2 Arbeiter) 15 s/Brave,
@@ -2568,22 +2662,26 @@ const HUT_UPGRADE_STALL_TIMEOUT: float = 120.0
 
 # --- Kaserne (Krieger) ---
 const WARRIOR_CAMP_WOOD_COST: int = 10
-const WARRIOR_CAMP_HP: int = 600
+const WARRIOR_CAMP_HP_FACTOR: float = HP_REINFORCED
+const WARRIOR_CAMP_HP: int = int(WARRIOR_CAMP_WOOD_COST * BUILDING_HP_PER_WOOD * WARRIOR_CAMP_HP_FACTOR)   # 600 until 2026-12-21
 const WARRIOR_CAMP_TRAINING_TIME: float = 2.0   # war 3,0 (Nutzervorgabe 2026-11-21: -1 s)
 
 # --- Tempel (Prediger) ---
 const TEMPLE_WOOD_COST: int = 15
-const TEMPLE_HP: int = 660
+const TEMPLE_HP_FACTOR: float = HP_NORMAL
+const TEMPLE_HP: int = int(TEMPLE_WOOD_COST * BUILDING_HP_PER_WOOD * TEMPLE_HP_FACTOR)   # 660 until 2026-12-21
 const TEMPLE_TRAINING_TIME: float = 4.0   # war 5,0 (Nutzervorgabe 2026-11-21: -1 s)
 
 # --- Feuertempel (Feuerkrieger) ---
 const FIREWARRIOR_CAMP_WOOD_COST: int = 18  # war 20 (10h)
-const FIREWARRIOR_CAMP_HP: int = 900
+const FIREWARRIOR_CAMP_HP_FACTOR: float = HP_NORMAL
+const FIREWARRIOR_CAMP_HP: int = int(FIREWARRIOR_CAMP_WOOD_COST * BUILDING_HP_PER_WOOD * FIREWARRIOR_CAMP_HP_FACTOR)   # 900 until 2026-12-21
 const FIREWARRIOR_CAMP_TRAINING_TIME: float = 3.0   # war 4,0 (Nutzervorgabe 2026-11-21: -1 s)
 
 # --- Förster ---
 const FORESTER_WOOD_COST: int = 15   # war 18 (Nutzervorgabe 2026-11-21)
-const FORESTER_HP: int = 375
+const FORESTER_HP_FACTOR: float = HP_FRAGILE
+const FORESTER_HP: int = int(FORESTER_WOOD_COST * BUILDING_HP_PER_WOOD * FORESTER_HP_FACTOR)   # 375 until 2026-12-21
 ## Mana/s je aktivem Arbeiter im Gebäude (Phase 10k: 1,5 -> 0,6; eine volle
 ## Försterei kostet damit 2,4 Mana/s). Mit 1,5 hätten fünf Förstereien nach der
 ## gedämpften Manakurve das GESAMTE Einkommen aufgefressen.
@@ -2593,7 +2691,8 @@ const FORESTER_PLANT_WORK_PER_TREE: float = 30.0
 
 # --- Katapultwerkstatt ---
 const WORKSHOP_WOOD_COST: int = 12          # war 13 (10h)
-const WORKSHOP_HP: int = 525
+const WORKSHOP_HP_FACTOR: float = HP_NORMAL
+const WORKSHOP_HP: int = int(WORKSHOP_WOOD_COST * BUILDING_HP_PER_WOOD * WORKSHOP_HP_FACTOR)   # 525 until 2026-12-21
 ## Arbeiter-Sekunden pro Katapult (3 Arbeiter -> 20 s).
 ## Regel: Produktionsaufwand = Holzkosten des Fahrzeugs x 10 Arbeiter-Sekunden.
 const WORKSHOP_WORK_PER_CATAPULT: float = 60.0
@@ -2601,14 +2700,16 @@ const WORKSHOP_CATAPULT_WOOD: int = 5   # war 6 (Nutzervorgabe 2026-11-21)
 
 # --- Feuerrammenwerkstatt ---
 const FIRERAM_WORKSHOP_WOOD_COST: int = 8   # war 10 (Nutzervorgabe 2026-11-21), davor 11 (10h)
-const FIRERAM_WORKSHOP_HP: int = 525
+const FIRERAM_WORKSHOP_HP_FACTOR: float = HP_NORMAL
+const FIRERAM_WORKSHOP_HP: int = int(FIRERAM_WORKSHOP_WOOD_COST * BUILDING_HP_PER_WOOD * FIRERAM_WORKSHOP_HP_FACTOR)   # 525 until 2026-12-21
 ## Arbeiter-Sekunden pro Feuerramme (3 Arbeiter -> ~13 s); 4 Holz x 10.
 const FIRERAM_WORK_PER_RAM: float = 40.0
 const FIRERAM_WOOD: int = 3   # war 4 (Nutzervorgabe 2026-11-21)
 
 # --- Luftschiffwerft ---
 const AIRSHIP_WHARF_WOOD_COST: int = 18   # war 20 (Nutzervorgabe 2026-11-21)
-const AIRSHIP_WHARF_HP: int = 750
+const AIRSHIP_WHARF_HP_FACTOR: float = HP_NORMAL
+const AIRSHIP_WHARF_HP: int = int(AIRSHIP_WHARF_WOOD_COST * BUILDING_HP_PER_WOOD * AIRSHIP_WHARF_HP_FACTOR)   # 750 until 2026-12-21
 const WHARF_WORKER_SLOTS: int = 4
 ## Arbeiter-Sekunden pro Luftschiff (4 Arbeiter -> 20 s); 8 Holz x 10.
 const WHARF_WORK_PER_AIRSHIP: float = 80.0
@@ -2618,14 +2719,16 @@ const WHARF_WORK_PER_FLAK: float = 60.0
 
 # --- Holzstation ---
 const WOOD_DEPOT_WOOD_COST: int = 1
-const WOOD_DEPOT_HP: int = 180
+const WOOD_DEPOT_HP_FACTOR: float = HP_REINFORCED
+const WOOD_DEPOT_HP: int = int(WOOD_DEPOT_WOOD_COST * BUILDING_HP_PER_WOOD * WOOD_DEPOT_HP_FACTOR)   # 180 until 2026-12-21
 ## Storage cap = 5 stock piles x WoodPile.MAX_AMOUNT (Nutzervorgabe 2026-12-06,
 ## war 20 = 4 Stapel: der fünfte steht in der Mitte des Regals).
 const WOOD_DEPOT_CAPACITY: int = 25
 
 # --- Wachturm ---
-const WATCHTOWER_WOOD_COST: int = 4
-const WATCHTOWER_HP: int = 300
+const WATCHTOWER_WOOD_COST: int = 5   # 4 until 2026-12-21 (user spec: Manazweig)
+const WATCHTOWER_HP_FACTOR: float = HP_NORMAL
+const WATCHTOWER_HP: int = int(WATCHTOWER_WOOD_COST * BUILDING_HP_PER_WOOD * WATCHTOWER_HP_FACTOR)   # 375 until 2026-12-21
 ## Reichweiten-Bonus für stationierte Fernkämpfer/Prediger.
 const WATCHTOWER_RANGE_BONUS: float = 3.0
 ## Wachtürme sind klein: weniger gleichzeitige Abreißer als der Standard.
@@ -2644,7 +2747,8 @@ const WATCHTOWER_SPELL_WARD_RADIUS: float = FIREWARRIOR_FIRE_RANGE + WATCHTOWER_
 ## Saegewerk (nach der Ausbildungshalle): 7 x 7 Felder, Eingang Sued.
 const SAWMILL_FOOTPRINT: Vector2i = Vector2i(7, 7)   # war 6 x 4 (Nutzervorgabe 2026-12-20 abends: knapp unter dem Feuertempel 8 x 8)
 const SAWMILL_WOOD_COST: int = 12
-const SAWMILL_HP: int = 450
+const SAWMILL_HP_FACTOR: float = HP_NORMAL
+const SAWMILL_HP: int = int(SAWMILL_WOOD_COST * BUILDING_HP_PER_WOOD * SAWMILL_HP_FACTOR)   # 450 until 2026-12-21
 ## Arbeitsplaetze fuer Braves (wie die Werkstatt: sie wohnen drin, holen Holz).
 const SAWMILL_WORKER_SLOTS: int = 4
 ## Aus so viel Holz wird ein Brett.
@@ -2666,13 +2770,8 @@ const BOARD_FETCH_RADIUS: float = 60.0
 ## Verstaerkter Wachturm: eigenes Gebaeude (Bretter statt Holz), groesser und zaeher.
 const REINFORCED_WATCHTOWER_FOOTPRINT: Vector2i = Vector2i(3, 3)
 const REINFORCED_WATCHTOWER_BOARD_COST: int = 4
-## Lebenspunkte der Brettergebaeude (Nutzervorgabe 2026-12-21): das 2,5-Fache dessen, was das
-## Holzgebaeude gleicher Rolle fuer die gleichen Kosten in Holz haette (1 Brett = SAWMILL_WOOD_PER_BOARD
-## Holz). Bezug des verstaerkten Wachturms ist der Wachturm (300 LP / 4 Holz = 75 LP je Holz):
-## 4 Bretter = 8 Holz x 75 x 2,5 = 1500 (bis 2026-12-21 600, doppelter Wachturm). Geprueft in
-## test_boards.gd (test_board_building_hp_rule).
-const BOARD_BUILDING_HP_MULT: float = 2.5
-const REINFORCED_WATCHTOWER_HP: int = 1500
+const REINFORCED_WATCHTOWER_HP_FACTOR: float = HP_REINFORCED
+const REINFORCED_WATCHTOWER_HP: int = int(REINFORCED_WATCHTOWER_BOARD_COST * BUILDING_HP_PER_BOARD * REINFORCED_WATCHTOWER_HP_FACTOR)   # 1500 until 2026-12-21
 const REINFORCED_WATCHTOWER_CREW: int = 3
 ## Zauberbann 15 m statt 12 m.
 const REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS: float = 15.0
@@ -2684,25 +2783,26 @@ const FOG_SIGHT_REINFORCED_WATCHTOWER: float = 18.0
 ## der Abschluss (BUILD_FINISH_TIME) bleibt (Building.build_work_seconds).
 const BUILD_WORK_PER_BOARD: float = BUILD_WORK_PER_WOOD * 0.5
 ## Dampfmaschinenhalle (nach dem Saegewerk): 8 x 10 Felder, 13 Bretter (bis 2026-12-21 15), nur
-## Techniker. Lebenspunkte nach BOARD_BUILDING_HP_MULT, Bezug die Luftschiffwerft (ebenfalls nur
-## Techniker, 750 LP / 18 Holz): 13 Bretter = 26 Holz x 41,67 x 2,5 = 2708 (bis 2026-12-21 750).
+## Techniker. Lebenspunkte nach BUILDING_HP_PER_BOARD (bis 2026-12-21 erst 750, dann 2708).
 const STEAM_FACTORY_FOOTPRINT: Vector2i = Vector2i(8, 10)
 const STEAM_FACTORY_BOARD_COST: int = 13   # 15 until 2026-12-21 (user spec)
-const STEAM_FACTORY_HP: int = 2708   # 750 until 2026-12-21 (user spec, BOARD_BUILDING_HP_MULT)
+const STEAM_FACTORY_HP_FACTOR: float = HP_NORMAL
+const STEAM_FACTORY_HP: int = int(STEAM_FACTORY_BOARD_COST * BUILDING_HP_PER_BOARD * STEAM_FACTORY_HP_FACTOR)   # 2708 until 2026-12-21
 const STEAM_FACTORY_WORKER_SLOTS: int = 3   # 4 until 2026-12-21 (user spec)
 ## Ein Brett wird doppelt so schnell verarbeitet wie ein Holz in den anderen Werkstaetten
 ## Bezug ist die Werft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
 ## Holz): 5 Arbeitersekunden je Brett.
 const STEAM_WORK_PER_BOARD: float = WHARF_WORK_PER_FLAK / float(FLAK_WOOD) * 0.5
-## Tierfarm (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 6 Arbeiter (Braves),
+## Tierfarm (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 3 Arbeiter (Braves; bis 2026-12-21 6, dann 5),
 ## 3 Holz und 30 Arbeitersekunden je Fleisch, bis 25 Holz Vorrat vor dem Gebaeude, bis 10
 ## Fleisch auf der Halde (im Modell sichtbar). Ein Fleisch gibt 10 einquartierten Leuten
 ## 90 s lang mehr Vermehrungsrate: +75 % unter 200 Bevoelkerung, sonst +50 % (bis 2026-12-21
 ## +50/+35 %); stackt nicht. Bei voller Bevoelkerung ruht das Fleisch (Tribe.meat_paused).
 const ANIMAL_FARM_WOOD_COST: int = 25
 const ANIMAL_FARM_FOOTPRINT: Vector2i = Vector2i(7, 5)
-const ANIMAL_FARM_HP: int = 450
-const ANIMAL_FARM_WORKER_SLOTS: int = 6
+const ANIMAL_FARM_HP_FACTOR: float = HP_FRAGILE
+const ANIMAL_FARM_HP: int = int(ANIMAL_FARM_WOOD_COST * BUILDING_HP_PER_WOOD * ANIMAL_FARM_HP_FACTOR)   # 450 until 2026-12-21
+const ANIMAL_FARM_WORKER_SLOTS: int = 3   # 6 until 2026-12-21, then 5; 3 since 2026-12-21 (user spec: one farm fed ~100 hut crew)
 const ANIMAL_FARM_WOOD_PER_MEAT: int = 3
 const ANIMAL_FARM_WORK_PER_MEAT: float = 30.0
 const ANIMAL_FARM_STOCK_WOOD: int = 25
@@ -2950,6 +3050,13 @@ const TREE_TYPE_PARAMS: Array[Dictionary] = [
 	  "max_stage": 3, "min_spacing": 2, "density_limit": 6, "home_only": true,
 	  "model": "models/trees/tree_palm.glb",
 	  "stage_scales": [0.28, 0.75, 1.4, TREE_FULL_SCALE] },
+	# Dornbusch (2026-12-21, Kampagne): wächst und vermehrt sich nicht, steht von
+	# Anfang an voll da (Stufe 2 = 2 Holz). "blocks" = Zellen um die eigene, die er
+	# für Wege und Bauplätze sperrt (1 = 3 x 3 Zellen, das Modell ist 2,7 m breit).
+	{ "home": "grass", "growth_home": 0.0, "growth_off": 0.0,  "repro_home": 0.0, "repro_off": 0.0,
+	  "max_stage": 2, "min_spacing": 1, "density_limit": 99, "home_only": true,
+	  "model": "models/decor/thorn_bush.glb", "blocks": 1,
+	  "stage_scales": [0.45, 0.75, 1.0] },
 ]
 ## Startbestand (Map-Gen): Typ-Anteile der Wildverteilung auf Gras-Zellen
 ## (Fels bleibt immer Standard) plus reine Laub-/Bambus-Haine. Auf Sand-Zellen
@@ -3171,6 +3278,17 @@ const AI_RITUAL_BATCH: int = 2
 ## Wohnraum gilt als voll, wenn höchstens so viele Plätze frei sind: dann wachsen
 ## die Hütten nach, und das Opfer kostet den Stamm fast nichts.
 const AI_RITUAL_HOUSING_FULL_HEADROOM: int = 2
+## Ausbaulinien der KI (Nutzervorgabe 2026-12-21): Dampf (Saegewerk + Dampfmaschinenhalle), Farm
+## (Tierfarm) und Ritual (Opfern fuer Golemin-Kills und die Engelsgolemin). Jede Persoenlichkeit hat ihre
+## Reihenfolge (AIPersonality.tech_order); die erste Linie startet bei der ersten Bevoelkerung, die zweite
+## bei der zweiten, die dritte bei der dritten. Die Kammer als Golem-Schluessel (AI_GOLEM_KEY_CHAMBERS)
+## baut jede KI unabhaengig davon frueh.
+const AI_TECH_BRANCH_POPS: Array[int] = [100, 150, 200]
+## Ab hier bekommt die Hauptlinie (die erste der Reihenfolge) ein zweites Gebaeude: zweite
+## Dampfmaschinenhalle mit zweitem Saegewerk, zweite Tierfarm oder zweite Ritualkammer.
+const AI_TECH_LEAD_EXTRA_POP: int = 260
+## Hoechstens so viele Engelsgolemins haelt eine KI zugleich (sie wachsen nur durch Opfer).
+const AI_ANGEL_MAX: int = 1
 
 # --- KI: Arena-Enge und zwei Baumuster (10g Teil 5) ---
 ## Neuberechnung des Basisabstands (ein Durchlauf ueber ALLE Gebaeude).
@@ -3264,6 +3382,12 @@ const AI_MAX_SHOP_RACKS: int = 3
 ## Haelt ein Brave Holz OHNE Ablege-Befehl so lange, laesst er es an Ort und Stelle
 ## fallen (Nutzerentscheidung). Bei Nahkampf und Tod faellt es sofort.
 const BRAVE_CARRY_HOLD_TIMEOUT: float = 30.0
+## Rechtsklick mit vielen Braves auf einen Stapel (Nutzerreport 2026-12-21): ein Stapel
+## traegt hoechstens WoodPile.MAX_AMOUNT (5) Holz, also 3 Ladungen. Die uebrigen Braves
+## nehmen die Nachbarstapel in diesem Umkreis um den geklickten Stapel
+## (TribeCommands.order_pickup), und wer einen leer gewordenen Stapel erreicht, nimmt
+## den naechsten in diesem Umkreis um sich selbst (Brave._tick_pickup).
+const PILE_PICKUP_SPREAD_RADIUS: float = 8.0
 
 # --- KI: Regale an den Huetten (10h Teil 2) ---
 ## Ein Regal im Absorptionsradius einer Huette finanziert ihre Ausbaustufen mit NULL
@@ -3369,8 +3493,8 @@ const AIRSHIP_HULL_REGEN_TIME: float = 30.0
 
 const RITUAL_CHAMBER_FOOTPRINT: Vector2i = Vector2i(3, 3)
 const RITUAL_CHAMBER_WOOD_COST: int = 25   # 20 until 2026-12-21 (user spec)
-## Annahme (nicht vorgegeben): so viel Leben wie die Ausbildungshalle.
-const RITUAL_CHAMBER_HP: int = 450
+const RITUAL_CHAMBER_HP_FACTOR: float = HP_FRAGILE
+const RITUAL_CHAMBER_HP: int = int(RITUAL_CHAMBER_WOOD_COST * BUILDING_HP_PER_WOOD * RITUAL_CHAMBER_HP_FACTOR)   # 450 until 2026-12-21
 const RITUAL_CHAMBER_TRAINING_TIME: float = 1.0
 ## Manakosten der Kammer als Vielfaches der Rate jedes Ausbildungsgebaeudes
 ## (TRAINING_MANA_PER_BUILDING), solange ein Brave drin ist — an die Zeit gekoppelt
@@ -3393,7 +3517,8 @@ const RITUAL_CHAMBER_MANA_MAX_CHARGES: int = 2
 
 const TRAINING_HALL_FOOTPRINT: Vector2i = Vector2i(4, 4)
 const TRAINING_HALL_WOOD_COST: int = 10
-const TRAINING_HALL_HP: int = 450
+const TRAINING_HALL_HP_FACTOR: float = HP_FRAGILE
+const TRAINING_HALL_HP: int = int(TRAINING_HALL_WOOD_COST * BUILDING_HP_PER_WOOD * TRAINING_HALL_HP_FACTOR)   # 450 until 2026-12-21
 const TRAINING_HALL_TRAINING_TIME: float = 7.0   # war 10,0, dann 8,0 (Nutzervorgaben 2026-11-21: -2 s, 2026-12-10: -1 s)
 
 # =============================================================================
@@ -3541,3 +3666,104 @@ const FOG_CELL_SIZE: float = 2.0
 const FOG_UPDATE_INTERVAL: float = 0.25
 ## Die KI-Staemme entscheiden einmal je Sekunde: ihre Sicht reicht halb so oft.
 const FOG_UPDATE_INTERVAL_AI: float = 0.5
+
+
+# --- Tiere (Nutzervorgabe 2026-12-21, AnimalManager) -----------------------------------
+## Neutrale Tiere der Welt: Hirschkuh, Hirsch und Affe. Sie gehoeren keinem Stamm, niemand
+## greift sie an, und man kann (noch) nichts mit ihnen tun. Sie fressen an Ort und Stelle,
+## ziehen ab und zu ein Stueck weiter, halten sich bei Baeumen und fern von Gebaeuden auf
+## und fliehen vor jeder Einheit, die naeher kommt als ihr Fluchtradius. Wie viele Rudel
+## eine Welt hat, sagt WorldLook.animal_density.
+## Rudelgroesse (Tiere je Rudel, von .. bis). Ein Hirschrudel hat genau einen Hirsch.
+const ANIMAL_DEER_HERD_MIN: int = 2
+const ANIMAL_DEER_HERD_MAX: int = 4
+const ANIMAL_MONKEY_HERD_MIN: int = 3
+const ANIMAL_MONKEY_HERD_MAX: int = 5
+## Anteil der Affenhorden an allen Rudeln (sie brauchen dichteren Wald, siehe unten).
+const ANIMAL_MONKEY_SHARE: float = 0.45
+## Obergrenze aller Tiere einer Welt.
+const ANIMAL_MAX: int = 80
+## Fluchtradius in Metern: kommt eine Einheit (jedes Stammes) naeher, fliehen sie.
+const ANIMAL_FLEE_RADIUS_DEER: float = 11.0
+const ANIMAL_FLEE_RADIUS_MONKEY: float = 8.0
+## So weit fliehen sie mindestens (Meter), bevor sie neu schauen.
+const ANIMAL_FLEE_DISTANCE: float = 16.0
+## Tempo in m/s: beim Weiterziehen und auf der Flucht (eine Einheit geht 3 bis 4 m/s).
+const ANIMAL_WALK_SPEED_DEER: float = 1.1
+const ANIMAL_FLEE_SPEED_DEER: float = 6.5
+const ANIMAL_WALK_SPEED_MONKEY: float = 0.9
+const ANIMAL_FLEE_SPEED_MONKEY: float = 4.5
+## Erschoepfung (Nutzervorgabe 2026-12-21): ein fliehendes Tier sprintet hoechstens
+## ANIMAL_SPRINT_TIME Sekunden am Stueck mit ANIMAL_FLEE_SPEED_*, danach ist es
+## ANIMAL_EXHAUST_TIME Sekunden erschoepft und flieht nur noch im Ruhelauf
+## (ANIMAL_WALK_SPEED_*: Reh und Hirsch 1,1 m/s, Affe 0,9 m/s; ein Brave laeuft 4 m/s).
+## Danach ist der Sprint wieder voll; beruhigt es sich vorher, ebenso.
+const ANIMAL_SPRINT_TIME: float = 5.0
+const ANIMAL_EXHAUST_TIME: float = 30.0
+## Nach der Flucht so viele Sekunden ohne Einheit im Fluchtradius, dann fressen sie wieder.
+const ANIMAL_CALM_TIME: float = 4.0
+## Ein fliehendes Tier steckt die anderen seines Rudels in diesem Umkreis (Meter) an.
+const ANIMAL_ALARM_RADIUS: float = 14.0
+## Fressen an einer Stelle (Sekunden, von .. bis), dann ein Stueck weiter.
+const ANIMAL_GRAZE_TIME_MIN: float = 6.0
+const ANIMAL_GRAZE_TIME_MAX: float = 16.0
+## Ein Weiterziehen fuehrt so weit (Meter, von .. bis) und bleibt in diesem Umkreis um
+## den Ort, an dem das Rudel sich niedergelassen hat (nach einer Flucht: wo es zur Ruhe kam).
+const ANIMAL_ROAM_STEP_MIN: float = 3.0
+const ANIMAL_ROAM_STEP_MAX: float = 9.0
+const ANIMAL_ROAM_RADIUS: float = 18.0
+## Grazing herds keep together: a next spot farther than this from the mean of the
+## others weighs less (0,6 per metre), so the herd drifts as one and regroups after a flight.
+const ANIMAL_HERD_KEEP: float = 6.0
+## Gebaeude meiden: kein Ziel naeher als das (Meter ab der Mitte des Gebaeudes); steht ein
+## Gebaeude naeher, ziehen sie weg. Beim Ansiedeln halten Rudel den groesseren Abstand.
+const ANIMAL_BUILDING_AVOID: float = 20.0
+const ANIMAL_SPAWN_BUILDING_CLEAR: float = 32.0
+## Beim Ansiedeln kein Rudel naeher an einer Einheit als das (Meter).
+const ANIMAL_SPAWN_UNIT_CLEAR: float = 26.0
+## Naehe zu Baeumen: gezaehlt wird im Umkreis (Meter); ein Rudel siedelt nur, wo mindestens
+## so viele Baeume stehen (Affen brauchen mehr), und beim Weiterziehen zaehlt jeder Baum
+## (bis zur Kappung) fuer das Ziel.
+const ANIMAL_TREE_RADIUS: float = 8.0
+const ANIMAL_SPAWN_TREES_DEER: int = 2
+const ANIMAL_SPAWN_TREES_MONKEY: int = 5
+const ANIMAL_TREE_SCORE_CAP: int = 6
+## Lebenspunkte (Nutzervorgabe 2026-12-21, zum Vergleich: Brave 60, Krieger 120). Schaden
+## geht nur ueber AnimalManager.hurt; Tiere wehren sich nicht. Flug, Purzeln, Brennen und
+## Sterbe-Clip kommen mit plans/10p Stufe 1b.
+const ANIMAL_HP_DEER: int = 30   # 50 bis 2026-12-21 (Nutzervorgabe)
+const ANIMAL_HP_STAG: int = 30   # 80 bis 2026-12-21 (Nutzervorgabe)
+const ANIMAL_HP_MONKEY: int = 20   # 35 bis 2026-12-21 (Nutzervorgabe)
+## Vermehrung (Nutzervorgabe 2026-12-21, AnimalManager.start_feeding / split_herd / immigrate).
+## Die Welt traegt so viele Tiere: angefragte Rudel x ANIMAL_CAPACITY_PER_HERD (hoechstens
+## ANIMAL_MAX). Darunter bekommt ein ruhiges Rudel mit zwei erwachsenen Tieren, Baeumen wie
+## beim Ansiedeln und ohne Gebaeude in ANIMAL_BUILDING_AVOID alle 90 bis 180 s ein Junges
+## (Hirschrudel: zur Haelfte Hirsch, zur Haelfte Hirschkuh).
+const ANIMAL_CAPACITY_PER_HERD: float = 4.0
+const ANIMAL_BIRTH_TIME_MIN: float = 90.0
+const ANIMAL_BIRTH_TIME_MAX: float = 180.0
+## Jungtiere wachsen in dieser Zeit (s) von ANIMAL_YOUNG_SCALE auf volle Groesse; erst dann
+## pflanzen sie sich fort, und ein junger Hirsch traegt erst dann Geweih.
+const ANIMAL_GROW_TIME: float = 300.0
+const ANIMAL_YOUNG_SCALE: float = 0.6
+## Ein Rudel ueber seiner Hoechstgroesse teilt sich: die Haelfte der Erwachsenen zieht 30 bis
+## 60 m weiter (Baeume, kein Gebaeude, kein anderes Rudel in 24 m) und bildet ein neues Rudel.
+const ANIMAL_SPLIT_DISTANCE_MIN: float = 30.0
+const ANIMAL_SPLIT_DISTANCE_MAX: float = 60.0
+## Zuwanderung: lebt weniger als die Haelfte der tragbaren Tiere (bejagt), wandert alle 240 s
+## ein kleines Rudel ein, wo der Spieler es nicht sieht. Nur mit MatchConfig.animal_immigration
+## (Nutzervorgabe 2026-12-21: Standard aus, im Skirmish nie, fuer spaetere Missionen).
+const ANIMAL_IMMIGRATION_TIME: float = 240.0
+const ANIMAL_IMMIGRATION_BELOW: float = 0.5
+## Skirmish (Nutzervorgabe 2026-12-21: geplant, noch nicht im Spiel): Rudeldichte der Karten
+## ausser der Vulkanwelt, wirksam nur mit MatchConfig.animals (Direktstart `-- animals`).
+const ANIMAL_DENSITY_SKIRMISH: float = 0.00015
+## Vor jedem Jungen frisst die Mutter ein Holz von einem Baum neben dem Rudel (Nutzervorgabe
+## 2026-12-21, AnimalManager.start_feeding): ein Baum mit Holz in ANIMAL_FEED_RADIUS, den kein
+## Holzfaeller beansprucht; sie geht auf ein freies Feld daneben und frisst ANIMAL_FEED_TIME
+## Sekunden. Dann verliert der Baum ein Holz (eine Wuchsstufe, das letzte Holz faellt ihn) und
+## das Junge kommt. Flucht, ein verschwundener oder brennender Baum brechen ab (kein Junges).
+const ANIMAL_FEED_RADIUS: float = 8.0
+const ANIMAL_FEED_TIME: float = 8.0
+## So nah (m, flach) muss sie am Baum stehen; der Dornbusch rechnet seine gesperrten Felder dazu.
+const ANIMAL_FEED_REACH: float = 1.6

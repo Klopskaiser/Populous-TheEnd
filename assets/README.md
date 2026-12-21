@@ -18,6 +18,9 @@ assets/
 │   ├── manifest.json            # PFLICHT bei Sheets: Framegröße; fps optional
 │   ├── <anim>.png               # Spritesheet pro Animation (s. u.)
 │   └── <anim>_mask.png          # optional: Graustufen-Maske für die Stammesfarbe
+├── animals/<kind>/              # deer | stag | monkey — neutrale Tiere (2026-12-21, AnimalRenderer)
+│   ├── manifest.json            # frame_width/height (Rehe 96×96, Affe 64×64), foot_px, anims (fps)
+│   └── eat.png, walk.png        # 8 Zeilen = 8 Blickrichtungen wie bei den Einheiten, keine Masken
 ├── models/
 │   ├── buildings/<kind>.glb     # hut hut1 hut2 hut3 hut4 | warrior_camp | firewarrior_camp |
 │   │                            # temple | forester | workshop | fireram_workshop |

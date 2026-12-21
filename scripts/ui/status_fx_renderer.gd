@@ -52,6 +52,11 @@ const FLAME_SPLIT_ALL: float = 3.2
 const FRAME_TIME: float = 0.15
 ## Index of the FX_BURNING entry in _effects.
 const BURNING_INDEX: int = 1
+## Flame size (write_fire scale) and height above the ground of a burning animal.
+const ANIMAL_FLAME_DEER: float = 0.8
+const ANIMAL_FLAME_MONKEY: float = 0.55
+const ANIMAL_FLAME_HEIGHT_DEER: float = 0.6
+const ANIMAL_FLAME_HEIGHT_MONKEY: float = 0.35
 
 const FX_PANIC: int = 1
 const FX_BURNING: int = 2
@@ -67,6 +72,10 @@ const FX_BUFF: int = 16
 
 var _unit_manager: UnitManager = null
 var _tree_manager: TreeManager = null
+## Burning animals (plans/10p stage 1b) share the flame MultiMesh like the trees. The
+## AnimalManager, typed only as Node: unit scripts load this class (write_fire) before the
+## autoloads exist, and a typed field would compile AnimalManager (Events) along.
+var animal_manager: Node = null
 var _audio: Node = null
 ## Per effect: {bit, loop_name, height, mm (MultiMesh), material, textures}.
 var _effects: Array[Dictionary] = []
@@ -342,6 +351,7 @@ func _process(delta: float) -> void:
 						+ up * height + toward * float(e.toward_cam)))
 				counts[i] += 1
 	_append_tree_flames(counts, up, right, toward)
+	_append_animal_flames(counts, up, right, toward)
 	for i in range(_effects.size()):
 		(_effects[i].mm as MultiMesh).visible_instance_count = counts[i]
 	_cleanup_departed()
@@ -363,6 +373,30 @@ func _append_tree_flames(counts: Array[int], up: Vector3, right: Vector3,
 		counts[BURNING_INDEX] = write_fire(mm, counts[BURNING_INDEX], int(e.cap),
 			tree.position + up * tree.burn_fx_height() + toward * float(e.toward_cam),
 			tree.burn_fx_scale(), flame_seed(tree), up, right, toward)
+
+
+## Burning animals: one flame on the body (no loop sound; fog of war hides them as it
+## hides the animals). Deer and stags burn a little larger and higher than monkeys.
+func _append_animal_flames(counts: Array[int], up: Vector3, right: Vector3,
+		toward: Vector3) -> void:
+	if animal_manager == null:
+		return
+	var e: Dictionary = _effects[BURNING_INDEX]
+	var mm: MultiMesh = e.mm
+	var fog: FogOfWar = FogOfWar.active
+	if fog != null and not fog.enabled:
+		fog = null
+	for a: Animal in animal_manager.get("animals"):
+		if counts[BURNING_INDEX] >= int(e.cap):
+			return
+		if not a.is_burning() or (fog != null and not fog.player_sees(a.position)):
+			continue
+		var grow: float = a.size_scale()
+		var s: float = (ANIMAL_FLAME_MONKEY if a.is_monkey() else ANIMAL_FLAME_DEER) * grow
+		var height: float = (ANIMAL_FLAME_HEIGHT_MONKEY if a.is_monkey() else ANIMAL_FLAME_HEIGHT_DEER) * grow
+		counts[BURNING_INDEX] = write_fire(mm, counts[BURNING_INDEX], int(e.cap),
+			a.position + up * (a.lift + height) + toward * float(e.toward_cam),
+			s, float(hash(a.id) % 1000) / 1000.0, up, right, toward)
 
 
 ## Units that left the world (unregistered but kept alive, e.g. training or

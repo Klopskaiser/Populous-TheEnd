@@ -306,6 +306,25 @@ steht also bei jedem Start gleich.
   auf trockenem, flachem Sand und nur in Dünenfeldern. `dune_strength = 0` schaltet sie ab.
 - Headless (Tests, Benchmarks) legt `Main` keine Deko an. Gemessen auf der großen Insel (288):
   28 518 Büschel, 557 Steine, kein messbarer Unterschied in der Bildzeit (integrierte Radeon).
+- **Farne** (Nutzervorgabe 2026-12-21): drei Netze aus `assets/models/decor/ferns.glb`
+  (`tools/gebaeude/modelle/wildnis.py`), als MultiMesh wie die Steine (`GroundDecor.fern_list`). Nur auf Karten,
+  deren `WorldLook.fern_density` über 0 liegt (Dornwildnis 0,02 Stellen je Zelle, rund 1 350 Farne; Skirmish-Karten
+  0). Sie wachsen im Grasband, wo ein eigenes Fleckenrauschen über `FERN_PATCH_THRESHOLD` liegt, eins bis vier je
+  Stelle, Größe 0,75 bis 1,25.
+- **Pilze** (Nutzervorgabe 2026-12-21): drei Gruppen aus `assets/models/decor/mushrooms.glb` (Steinpilze,
+  Fliegenpilze, ein Hallimasch-Büschel; `tools/gebaeude/modelle/wildnis.py`), gesetzt wie die Farne, aber in
+  eigenen, kleineren Flecken (`GroundDecor.mushroom_list`, `MUSHROOM_*`, eine bis drei Gruppen je Stelle). Nur
+  wo `WorldLook.mushroom_density` über 0 liegt (Dornwildnis 0,008). Bewusst etwas zu groß (Hut bis 0,34 m),
+  sonst sind sie aus der Spielkamera nicht zu sehen.
+- **Props** (2026-12-21): `DecorProp` (Lagerfeuer, Sitzstamm; Modelle in `assets/models/decor/`) setzen Missionen
+  mit `MissionDirector.place_prop`, `place_prop_at`, `place_fireplace`. Keine Kollision, nicht im Spielstand. Ein
+  Feuer-Prop brennt dauerhaft: Flammen, Funken und Rauch aus `<art>_effekte.json` über `BuildingWorkFx`, dazu ein
+  flackerndes `OmniLight3D`; Feuer und Licht stehen in `FogOfWar.FX_GROUP`, also nur in Sicht. Jeder Prop hält
+  Steine und Farne um sich frei (`GroundDecor.clear_around`, Gruppe `ground_decor`).
+- **Umgestürzte Stämme** (Nutzervorgabe 2026-12-21, nur Aussehen): Prop `fallen_log` (3,6 m mit Wurzelteller,
+  Moos und Aststummeln). `MissionDirector.place_fallen_logs(anzahl, salz, meiden)` legt sie neben stehende Bäume,
+  nur wo der Boden unter beiden Enden begehbar ist und die Enden höchstens `LOG_MAX_DROP` (0,9 m) auseinander
+  liegen; der Stamm wird um seine Länge an den Hang gekippt (`DecorProp.create(..., tilt)`).
 - Prüfung: `tests/test_ground_decor.gd`, Optik `tests/diag_ground_decor_look.gd -- <ordner> [karte]`.
 
 ### Hauptmenü: Kampagne und Szenarios (Nutzervorgabe 2026-12-12)
@@ -359,11 +378,48 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   `TOWER_HP` 90, `LUMBER_HP` 120 (sie stürmt allein mit `RAID_DPS_PER_RAIDER`), `FEAR_RADIUS` 10 m (Unbewaffnete
   fliehen in Panik vor ihr, nur Bewaffnete kämpfen), `HUNT_SIGHT`, `REINFORCE_*`, `TOTEM_REACH` 7 m. Niederlage:
   sie stirbt.
+- **Wachen-Ziel (Fehlerbericht 2026-12-21):** Der Zähler schien nicht zu laufen. Im Nachbau (Bot, Hauptszene)
+  zählt er richtig; mitgezählt werden aber nur die vier Wachen von Federhang (zwei Feuerkrieger auf den
+  Tortürmen, der Krieger am Tor, der Krieger an der Halle, dazu der Nachschub), nicht Hornposten, Holzfällerlager
+  oder Jagdtrupp. Seitdem: Zieltext „Besiege die Wachen von Federhang an Tortürmen, Tor und Halle“; fällt ein
+  Bewaffneter, der nicht dazugehört, sagt die Wölfin einmal, wen das Ziel meint (`w1_not_guard`); ab gefallener
+  Halle oder zwei übrigen Wachen sieht der Spieler um jede übrige herum (`SEEK_*`), bei gefallener Halle steht der
+  Zielmarker über der nächsten; sitzt sie auf einem stehenden Turm, sagt die Wölfin, dass sie den Turm einreißen
+  muss (`w1_tower_crew`). Die Turmbesatzung hat ihren Posten an der Turmtür (nach dem Auswurf geht sie dorthin
+  zurück), und wer nicht mehr zum Stamm des Dorfes gehört, zählt als besiegt (`MissionWolf1.armed_left`).
+- **Feuerstellen (Nutzervorgabe 2026-12-21, nur Aussehen):** drei Lagerfeuer mit Sitzstämmen (Rastplatz der Jäger
+  am Holzweg, Holzfällerlager, Dorfmitte) über `MissionDirector.place_fireplace`. Props: `DecorProp`
+  (`scripts/core/decor_prop.gd`), siehe „Bodendeko“ und `docs/kampagne/05_deko_und_vegetation.md`.
 - Prüfung: `tests/test_mission.gd`, `tests/test_world_dornwildnis.gd`; Probelauf mit Bot
   `tests/diag_mission_wolf1.gd`; Bildprüfung `-- mission=wolf_1 mission-shots=<ordner>` (`MissionShots`, nicht
   headless).
 - Offen: Spielstand in der Mission, Kampagnenfortschritt und Übergang zur nächsten Mission, eigenes Aussehen der
   Leute der Harpie, sichtbarer Sprung am Ende, Aufnahmen statt Platzhalterstimme.
+- **Gelände der Dornwildnis überarbeitet (Nutzervorgabe 2026-12-21:** „extreme Spitzen bei den Bergen …
+  der Bergpass hat komplett senkrechte Hänge, das muss realistischer sein“): Der Dornkamm ist eine Bergkette mit
+  gerundetem Grat (`WorldDornwildnis.flank`, `RIDGE_CREST_ROUND`, weicher Fuß `RIDGE_TOE`), deren Höhe entlang
+  der Kette zwischen etwa 14 und 29 m über dem Boden schwankt (`ridge_crest`, eigenes Rauschen). Die Flanken
+  steigen im Mittel 1 m je Zelle (45°, `RIDGE_SLOPE`), aber in Stufen (`terrace`): Felsbänder von rund 64°
+  (`TERRACE_CLIFF`, steiler als `TerrainData.MAX_SLOPE` in jede Richtung) und geneigte Absätze dazwischen, je
+  `TERRACE_STEP` 5 m. Jeder Weg hinauf kreuzt ein Felsband, der Kamm bleibt außerhalb der Pässe geschlossen. Die
+  Pässe sind Sättel zwischen Flanken gleicher Neigung, keine Schnitte. Der Kamm ist dadurch breiter
+  (`RIDGE_HALF` 31 statt 22 Zellen), die Passenden liegen `PASS_END` von der Kammlinie. Die Felskuppen im Wald
+  sind breit und niedrig (`ROCK_MAX` 4 m, langsames Rauschen, Seiten unter rund 1 m je Zelle, zu benannten Orten
+  hin ausgeblendet über `ROCK_FADE`); vorher standen dort spitze Felsnadeln. Der Felsring um den Bau hat zackige,
+  aber flachere Flanken, der Terrassenrand des Dorfes fällt über `VILLAGE_EDGE` statt einer Zelle.
+- **Schnee (Nutzervorgabe 2026-12-21):** `WorldLook.snow_height` (Dornwildnis 27 m, sonst aus) schaltet im
+  Terrain-Shader eine Schneeschicht (`assets/textures/terrain/snow.png`, gebaut von
+  `tools/texturen/schnee_bauen.py`) ab dieser Höhe ein, mit welliger Grenze und nur auf nicht zu steilen Flächen
+  (`snow_slope_min/max`): Schnee liegt auf den Gipfeln und auf den Absätzen der Felsstufen, die Felsbänder bleiben
+  grau.
+- **Zielmarker (Nutzervorgabe 2026-12-21):** Er verschwindet, sobald die Schamanin auf `MARKER_REACH` (8 m) an ihm
+  war, und bleibt aus, solange das Ziel dasselbe ist (neue Position innerhalb `MARKER_NEW_TARGET` 15 m von der
+  erreichten Stelle). Ein Ziel anderswo zeigt ihn wieder (`MissionDirector.marker_reached`, `marker_shown`).
+- **Dornen-Dickichte und Stämme (2026-12-21):** `WorldDornwildnis.thicket_spots` legt auf einem groben Raster
+  (`THICKET_GRID` 13 Zellen, Anteil `THICKET_SHARE`) Dickichte aus 4 bis 7 Dornbüschen (`MissionDirector.place_thorns`,
+  siehe „Dornbusch“) in den Wald, fern vom Kamm, von Bau, Dorf, Lager, Teich und allen benannten Orten
+  (`THICKET_KEEP_CLEAR` 20 m), sodass kein Weg der Mission durch eines führt. Dazu 14 umgestürzte Stämme
+  (`FALLEN_LOGS`).
 
 ### Fahrzeugszenarien (Nutzervorgabe 2026-12-12)
 
@@ -833,9 +889,28 @@ alle Stämme einer Partie.
   `GOLEM_AGGRO_MIN_REACH_SHARE` (3/4) der eigenen Angriffsreichweite ab, auch über `GOLEM_AGGRO_MAX`
   (60 m) hinaus (`Golem.aggro_radius`, ebenso die Dämonengolemin). Bis 80 m ändert das nichts
   (Reichweite 40 m); im Overdrive wächst er mit, bei 1 km rund 375 m statt 60 m.
-- Was an der Größe hängt (Reichweite, Flächen, Lauftempo, Körperbox), wächst mit. **Langsamer wird sie
-  nicht:** Angriffstakt (ohnehin ab 80 m fest), Drehen stehend und sitzend, Hinsetzen und Krebsgang-
-  Wechsel nehmen die Höhe höchstens mit 80 m (`Golem.tempo_height()`).
+- Was an der Größe hängt (Reichweite, Flächen, Lauftempo, Körperbox), wächst mit. Angriffstakt, Ausholen,
+  Drehen stehend und sitzend, Haltungswechsel, Hinsetzen und Krebsgang-Wechsel nehmen die Höhe seit
+  2026-12-21 höchstens mit **120 m** (`Golem.tempo_height()`, `Balance.GOLEM_TEMPO_MAX_HEIGHT`, für alle
+  Goleminnen, siehe „Tempodeckel“ unten; vorher 80 m und nur im Overdrive): zwischen 80 und 120 m wird sie
+  noch langsamer (Takt 3,0 → 3,64 s, Hinsetzen 4,9 → 6,0 s), darüber nicht mehr.
+
+**Tempodeckel (Nutzervorgabe 2026-12-21).** Weil es viele Goleminnen über 80 m gibt, werden alle Zeiten, die
+mit der Größe langsamer werden, bis `GOLEM_TEMPO_MAX_HEIGHT` (120 m) gerechnet und bleiben darüber stehen
+(`Golem.tempo_height()` = min(Höhe, 120 m), `Golem.tempo_t()`): `strike_cooldown` (linear wie bisher, ab 80 m
+weiter bis 3,64 s bei 120 m; davon hängen Abklingzeiten, Ausholen und Clipgeschwindigkeit ab),
+`stance_switch_time` (2-s-Deckel wie bisher), `sit_switch_time` (bis 6,0 s), `crab_switch_time` (bis 2,0 s),
+`turn_rate` (stehend bis 65°/s, sitzend 26,3°/s). Unter 80 m ändert sich nichts; das Lauftempo bleibt wie
+bisher. Folgen: Dämonengolemin (`DemonGolem.strike_cooldown` rechnete ungedeckelt weiter: 120 m 3,09 s)
+ist jetzt in jeder Größe genau 15 % schneller als die gleich große Golemin; die Genesisgolemin schlägt
+bei 100 m mit 3,32 statt 3,0 s; die Overdrive-Golemin ist zwischen 80 und 120 m langsamer als zuvor.
+`Golem.growth_t()` entfiel (nicht mehr benutzt).
+
+**Stufenanzeige (Nutzervorgabe 2026-12-21, nur Anzeige).** Das Panel zeigt „Stufe x/max“ mit der aktuellen
+Gesamtstufe x: Golemin `Golem.panel_stage()` = Stufe (0–7) + Wachstumsstufen + Overdrive-Schritte, max
+(`panel_max_stage()`) **28** (80 m), mit dem Overdrive der Fuchsmagierin **61** (1 km); dahinter „noch N Kills
+bis Stufe x+1“ (im Overdrive mit „(Overdrive)“). Die Werte und Kills je Stufe bleiben unverändert. Die
+Dämonengolemin zeigt „Stufe x/40“ statt „Wachstumsstufe x/40“, die Genesisgolemin bleibt wie sie war.
 - **Friendly Fire** ab `GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT` (150 m, Schritt 9 = 160 m;
   `Golem.hits_friends()`): Stehangriffe (`_strike_friends`), Trampeln (`_trample_friends`, eigene
   Abklingliste `_trampled_friends`), Sitzfläche und Sitzangriffe (`GolemSitCombat._land_on_friends`)
@@ -878,55 +953,75 @@ alle Stämme einer Partie.
   von innen nicht zu sehen. Die Brocken sind offene Schalen wie bei der Feuerramme. Verliert während der
   Sequenz ein Stamm seine letzte Einheit, gilt dieses Ergebnis vor dem Unentschieden.
 
-### Engelsgolemin (Nutzervorgabe 2026-12-19)
+### Engelsgolemin (Nutzervorgabe 2026-12-19, eigene Stufen seit 2026-12-21)
 
 Die vierte Golemin: der Ballettgolem aus der Figuren-Werkstatt (Albino-Haut, rosa Anzug, Ballettschuhe an
 Füßen, Händen und als Kopf; `assets/models/units/golem_angel.glb`, 33.224 Dreiecke, 22 Knochen, dieselben
 Clipnamen wie die anderen). Klasse `AngelGolem extends Golem` (`scripts/units/angel_golem.gd`), Szene
 `scenes/units/angel_golem.tscn`, Zauber 17 „Engelsgolemin beschwören" (`AngelGolemSpell`, Id `angel_golem`,
 Taste **M**), im vollen Satz `Spell.create_player_set` wie Dämonen- und Genesisgolemin. Die KI beschwört sie
-noch nicht (`AIGolems` kennt sie nicht).
+seit 2026-12-21 (§7 „Ausbaulinien der KI“).
 
-**Stufe 1 (2026-12-19, umgesetzt) — „noch keine neuen Mechaniken":**
-- Start **6 m** (`ANGEL_GOLEM_START_HEIGHT`): ihr Größenfaktor ist der der normalen Golemin mal
-  6 / `GOLEM_HEIGHT` (1,270), gedeckelt bei `GOLEM_MAX_HEIGHT` (80 m). Alles, was an der Größe hängt
-  (Gliedmaßen und Reichweite, Takt, Trampelschaden, Tempo, Drehen, ab 30 m Sitzen und Körperflächen), ist damit
-  das einer normalen Golemin von 6 m.
-- Was beim normalen Golem an der **Stufe** hängt, bekommt einen Startbonus, der genau dem Weg der normalen
-  Golemin von 4,73 auf 6 m entspricht: `AngelGolem.start_levels()` = log(6 / 4,725) / log(1,2) = **1,31 Stufen**.
-  Schaden je Kategorie `GOLEM_LEVEL_DAMAGE` × (Stufe + 1,31), gerundet (Start: Handschlag, Tritt, Luftschlag +7,
-  Trommeln +10); Dauerheilung `GOLEM_BASE_REGEN` + `GOLEM_LEVEL_REGEN` × (Stufe + 1,31) (Start 9,9 LP/s);
-  Flächen und Reichweitenfaktor der Stufen × 1,1^1,31 (1,133); Zielzahl der Tabelle `GOLEM_MAX_TARGETS` an
-  Stufe + 1 (Start 6); Startleben 800 + 5 × 7 Kills = **835** (die normale Golemin hätte auf dem Weg zu 6 m
-  rund 7 Kills gemacht); sie trampelt und läuft durch Einheiten ab dem Beschwören (wie die normale ab Stufe 1).
-- **Wachstum komplett wie die normale Golemin:** dieselben Kills je Stufe (`GOLEM_LEVEL_KILLS`), je Stufe ×1,2,
-  Stufe 7 Gigantin (bei ihr 21,5 m), danach Wachstumsstufen zu 8 % bis 80 m; Lebenszeit 180 s, +6 s je Kill,
-  +20 s je Stufe, ab Stufe 6 unbegrenzt; Lebensobergrenze, Kill- und Stufenheilung, Ritualkammer-Kills und
-  Unterhalt (8 % + 2 Mana/s) unverändert. Sie erreicht 80 m schon nach 18 statt 21 Wachstumsstufen; die
-  restlichen drei bringen ihr nur noch Leben, Heilung und Ziele, die Größe bleibt bei 80 m. Kein Overdrive
-  (der gehört der normalen Golemin).
-- **+20 % Bewegung** (`ANGEL_GOLEM_MOVE_SPEEDUP`): Lauftempo × 1,2; Haltungswechsel (Bücken, Krebsgang,
-  Hinsetzen und Aufstehen) dauern 1 / 1,2 so lang. Angriffe, Takt und Drehen wie die normale Golemin dieser
-  Größe.
-- Zauber: Kosten, Ladungen und Reichweite wie „Golemin beschwören" (800 Mana, seit 2026-12-20 1 Ladung statt 2,
-  10 m; lädt nur mit fertiger Ritualkammer, §6 „Zaubersperre“).
+Bis 2026-12-21 war sie eine normale Golemin mit 6 m Start und 1,31 Stufen Startbonus (835 LP, Wachstum durch
+Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
 
-**Gemerkte Vorschläge für später (Nutzer 2026-12-19, noch nicht umgesetzt):**
-- wächst **nur durch Opfer in der Ritualkammer**: jedes Opfer, ob für Mana oder für andere Golems, zählt für
-  sie als ein „Kill", ohne einen Opferslot zu belegen; echte Kills werden getrennt angezeigt;
-- die teuerste Golemin: **1000 Mana**, Unterhalt **10 % + 4 Mana/s**;
-- Schadensflächen **−15 %**;
-- Wachstum je Opfer **+15 % der Körpergröße bis 60 m, danach +10 m flat, höchstens 200 m**;
-- **Startleben 1200, Startheilung 10 LP/s**.
+- **Wachstum nur durch Opfer.** Jedes Opfer in einer Ritualkammer ihres Stammes zählt für **eine**
+  Engelsgolemin (`RitualChamber.angel_for`: reihum nach dem Opferzähler des Stammes, in der Reihenfolge der
+  Einheitenliste; mehrere teilen sich die Opfer) — **immer**, auch wenn die Kammer auf Mana steht, und
+  zusätzlich zu dem, was die Opfer sonst bringen (je 2 Opfer ein Kill für eine andere Golemin oder Mana).
+  Den Belohnungs-Kill bekommt sie nie (`RitualChamber.kill_targets` lässt sie aus).
+  `AngelGolem.credit_sacrifice()`: +`ANGEL_GOLEM_SACRIFICE_HEAL` (10) LP sofort, +`ANGEL_GOLEM_SACRIFICE_LIFE`
+  (10 s) Lebenszeit. Echte Kills heilen 15 LP und geben 6 s wie bei der Golemin, lassen sie aber nicht wachsen.
+- **31 Stufen** (`growth_steps` = Stufe, `level` bleibt 0; `sacrifices` zählt die Opfer). Stufe s kostet
+  `ANGEL_GOLEM_SACRIFICES_FIRST` + `ANGEL_GOLEM_SACRIFICES_RISE` × (s − 1) = 10, 11, … 40 Opfer, zusammen
+  **775** bis 200 m. Höhe (`height_for_stage`): 6 m × 1,15^s bis 60 m (Stufe 17), danach +10 m je Stufe bis
+  **200 m** (Stufe 31):
 
-Wachstumstabelle zum Vorschlag (Höhe nach n Opfern, 15 % gedeckelt bei 60 m):
+| Stufe | 0 | 1 | 4 | 7 | 10 | 12 | 14 | 16 | 17 | 19 | 21 | 24 | 27 | 31 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Höhe (m) | 6,0 | 6,9 | 10,5 | 16,0 | 24,3 | 32,1 | 42,5 | 56,1 | 60 | 80 | 100 | 130 | 160 | 200 |
+| Opfer gesamt | 0 | 10 | 46 | 91 | 145 | 186 | 231 | 280 | 306 | 361 | 420 | 516 | 621 | 775 |
 
-| Opfer | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Höhe (m) | 6,0 | 6,9 | 7,9 | 9,1 | 10,5 | 12,1 | 13,9 | 16,0 | 18,4 | 21,1 | 24,3 | 27,9 | 32,1 | 36,9 | 42,5 | 48,8 | 56,2 | 60,0 |
+- **Leben** `ANGEL_GOLEM_HP` (1200) + `ANGEL_GOLEM_STAGE_HP` (60) je Stufe (200 m: 3060), **Heilung**
+  `ANGEL_GOLEM_BASE_REGEN` (10) + `ANGEL_GOLEM_STAGE_REGEN` (3) LP/s je Stufe (200 m: 103), jeder Stufenaufstieg
+  heilt `ANGEL_GOLEM_STAGE_HEAL` (200).
+- **Lebenszeit** 180 s (`GOLEM_LIFETIME`), läuft **immer** ab (`has_lifetime` true).
+- **Schaden** (Nutzervorgabe 2026-12-21): der Startgolemin (Handschlag 25, Tritt 45, Trommeln 42, Luftschlag 25)
+  plus je Stufe `ANGEL_GOLEM_STAGE_DAMAGE` (+3, Trommeln +4), höchstens `ANGEL_GOLEM_MAX_DAMAGE`
+  **70 / 100 / 110 / 70** (Handschlag und Luftschlag ab Stufe 15, Trommeln ab 17, Tritt ab 19 = 80 m).
+  Trampeln = Höhe / 2,67 m, Sprung doppelt. **Sitzend** die Tabellenwerte für 30 m plus das Wachstum der
+  Stufen, die bei mindestens 30 m beginnen (ab Stufe 13, `AngelGolem.sit_steps`), wie bei Dämonen- und
+  Genesisgolemin, nie mehr als bis zur Obergrenze im Stand (+45 / +55 / +68 / +45).
+- **Ziele** (Nutzervorgabe 2026-12-21): 5 + `ANGEL_GOLEM_STAGE_TARGETS` (2) je Stufe, 67 bei 200 m (Sprung 134).
+- **Schlagflächen** (Nutzervorgabe 2026-12-21): Radius und Breite `ANGEL_GOLEM_AREA_FACTOR` (×0,85) der
+  **gleich großen Golemin**, in jeder Größe, im Stand (`reach_factor`, `slam_scale`) und im Sitzen
+  (`sit_area_factor`); getroffene Fläche ~28 % kleiner. Unter 30 m folgt sie dabei der Kurve der Golemin über
+  die Höhe (`AngelGolem.golemin_reach_for_size`, `golemin_slam_for_size`: bis 16,9 m wie deren Stufen, danach
+  wie deren Wachstumsschritte), ab 30 m dem Körper. Trampel- und Sprungkreis bleiben am Körper.
 
-Danach je Opfer +10 m: 18 → 70 m … 31 → 200 m. **31 Opfer von 6 auf 200 m.** Ohne Deckel bei 60 m (der 17. Schritt
-ginge auf 64,6 m, dann 74,6 … 194,6 und gedeckelt 200 m) wären es ebenfalls 31.
+| Stufe | 0 | 1 | 4 | 7 | 10 | 12 | 14 | 15 | 17 | 19 | 21 | 24 | 27 | 31 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Höhe (m) | 6,0 | 6,9 | 10,5 | 16,0 | 24,3 | 32,1 | 42,5 | 48,8 | 60 | 80 | 100 | 130 | 160 | 200 |
+| Hand / Tritt / Trommeln / Luft | 25/45/42/25 | 28/48/46/28 | 37/57/58/37 | 46/66/70/46 | 55/75/82/55 | 61/81/90/61 | 67/87/98/67 | 70/90/102/70 | 70/96/110/70 | 70/100/110/70 | ← | ← | ← | ← |
+| Ziele | 5 | 7 | 13 | 19 | 25 | 29 | 33 | 35 | 39 | 43 | 47 | 53 | 59 | 67 |
+| Flächenmaß Golemin → Engel (×0,85) | 1,13 → 0,96 | 1,22 → 1,04 | 1,52 → 1,29 | 1,89 → 1,61 | 2,13 → 1,81 | 2,33 → 1,98 | 3,08 → 2,62 | 3,55 → 3,02 | 4,36 → 3,71 | 5,81 → 4,94 | 7,27 → 6,18 | 9,45 → 8,03 | 11,63 → 9,88 | 14,53 → 12,35 |
+
+- Trampelt und läuft durch Einheiten ab dem Beschwören; **Riesenpaket** der Golemin (Gebäude und Fahrzeuge
+  zertrampeln, gerade Wege, Einebnen) ab `ANGEL_GOLEM_GIANT_HEIGHT` (30 m, Stufe 12), Sitzen ab 30 m wie alle;
+  **gehärtet** (Brand ≤ 5/s, einfacher Blitz, Katapult ≤ 40) ab `ANGEL_GOLEM_HARDENED_HEIGHT` (60 m, Stufe 17)
+  über den neuen Schalter `Golem.is_hardened()` (Standard `is_full_size()`), ohne die Ausgewachsen-Boni;
+  Luftschlag ab der Höhe der Golemin auf Stufe 6 (14,1 m, bei ihr Stufe 7). Kein Overdrive.
+- **20 % schneller in jeder Größe** (`ANGEL_GOLEM_MOVE_SPEEDUP`): Lauftempo und Drehrate × 1,2, Haltungswechsel,
+  Hinsetzen/Aufstehen und Krebsgang-Wechsel × 0,8 der Zeit der gleich großen Golemin (mit dem Tempodeckel
+  bei 120 m gilt das auch bei 200 m: Haltungswechsel 1,6 statt 2,0 s, Hinsetzen 4,8 statt 6,0 s). Angriffstakt
+  wie die gleich große Golemin. Lauftempo 4,7 m/s am Start, 9,8 m/s bei 200 m.
+- **Kosten:** `SPELL_ANGEL_GOLEM_CHARGE_COST` **1000 Mana**, 1 Ladung, 10 m; Unterhalt
+  `ANGEL_GOLEM_MANA_UPKEEP_SHARE` (10 %) des Einkommens + `ANGEL_GOLEM_MANA_UPKEEP_FLAT` (4 Mana/s)
+  (`Golem.mana_upkeep_flat()` neu).
+- Panel: „Engelsgolemin   Stufe x/31   noch N Opfer bis Stufe x+1“, Zeile 4 „Lebenszeit … Opfer: n“.
+- Spielstand: `angel_sacrifices` (Stufe über `growth_steps`). Katapult-Abfrage (`SiegeShot._shockwave`)
+  berücksichtigt ihren größten Körper (`AngelGolem.max_body_radius`).
+- Offen: weiter hinauszoomen über 80 m (heute nur im Overdrive, `Golem.overdrive_giant_in`).
 
 ### Kollisionsabstand der Fahrzeuge (Nutzervorgabe 2026-12-12)
 
@@ -1174,7 +1269,7 @@ vier wie die bisherige Schamanin.
     arbeitet doppelt so schnell (Nachtrag 2026-12-11 spätabends). `WEREWOLF_*`, `Shaman.apply_kind`
     (beim Beitritt zum Stamm, auch nach Wiederbelebung und Laden), verletzt kein Kernel-Hold.
   - *Harpie:* Werkstatt, Feuerrammenwerkstatt und Werft arbeiten doppelt so schnell (halbe Bauzeit),
-    Techniker in 3,5 s statt 7 s, ab Minute 3 (3:00, 3:30 …) alle 30 s 2 Holz als Bodenstapel am
+    Techniker in 3,5 s statt 7 s, ab Beginn (0:30, 1:00 …; bis 2026-12-21 erst ab Minute 3) alle 30 s 2 Holz als Bodenstapel am
     Reinkarnationsplatz, solange sie lebt; die Zeit, in der sie tot ist, zählt nicht
     (`ReincarnationSite._tick_harpy_wood`, `HARPY_WOOD_*`; Uhr und Zähler im Spielstand).
     Seit 2026-12-12 nimmt sie selbst **keinen Fallschaden** (Wurf, Klippensturz, Tornado, Anheben): sie
@@ -1254,11 +1349,11 @@ vier wie die bisherige Schamanin.
   (`ShamanKind.DRAGON_MAID` `&"dragon_maid"`, `FAIRY_QUEEN` `&"fairy_queen"`). **Seit 2026-12-19 im Skirmish
   wählbar (Nutzervorgabe „erstmal einbauen, dass man sie im Skirmish auswählen kann“):** beide stehen in
   `ShamanKind.SELECTABLE` hinter der Lamia (Menüeinträge 5 und 6, Tooltip „Ihre Gaben folgen …“), das
-  Handbuch führt sie mit Bild unter „Die Schamaninnen“. Der Zufall („Zufällig“, `draw`, `resolve_ids`) wählt
-  weiter nur unter den vier mit Gaben (`ShamanKind.WITH_BOONS`, `has_boons`), damit keine KI zufällig eine
-  Schamanin ohne Gaben bekommt. Gewählt im Menü, mit `-- shamans=dragon_maid,fairy_queen,…` oder aus dem
-  Spielstand bleiben sie (`GameSnapshot.apply` lost nur unbekannte Kennungen neu aus). Noch ohne Gaben: sie
-  spielen sich wie eine Schamanin ohne Gaben; die KI plant für sie nicht um. Die frühere Liste
+  Handbuch führt sie mit Bild unter „Die Schamaninnen“. Bis 2026-12-20 wählte der Zufall („Zufällig“, `draw`,
+  `resolve_ids`) nur unter den vier mit Gaben (`ShamanKind.WITH_BOONS`, `has_boons`); seit 2026-12-21 haben
+  beide Gaben (unten) und der Zufall wählt unter allen sechs. Gewählt im Menü, mit `-- shamans=dragon_maid,fairy_queen,…` oder aus dem
+  Spielstand bleiben sie (`GameSnapshot.apply` lost nur unbekannte Kennungen neu aus). Die KI plant für sie
+  nicht um (keine eigene Schicht in `AIPersonality.apply_shaman`). Die frühere Liste
   `ShamanKind.UNRELEASED` ist entfallen. Je ein Platz im Einheiten-Atlas (`shaman_dragon_maid`, `shaman_fairy_queen`),
   seit 2026-12-19 beide mit eigenen Sheets (unten); was fehlt, fällt auf die klassische Schamanin zurück.
   **Aussehen der Feenkönigin (Nutzervorgabe 2026-12-19):** der Ballettschuh-Golem mit Feenflügeln auf dem
@@ -1273,8 +1368,8 @@ vier wie die bisherige Schamanin.
   Nachtrag 2026-12-16.
   **Angriff der Drachenmaid (Nutzervorgabe 2026-12-19):** ihr einziger Angriff ist ein Flammenatem; er
   ersetzt alle anderen Angriffe (Schlag, Tritt, Stoß). Für die Sheets heißt das: `punch`, `kick` und `shove`
-  zeigen den Flammenatem. Die Spielmechanik dazu (Flammenstoß wie die Feuerramme, Nachtrag 2026-12-16) ist
-  noch nicht umgesetzt; bis dahin greift sie mit den Werten der Schamanin ohne Gaben an.
+  zeigen den Flammenatem. Die Spielmechanik dazu steht seit 2026-12-21 unter „Gaben von Drachenmaid und
+  Feenkönigin“.
   **Aussehen der Drachenmaid (Nutzervorgabe 2026-12-19):** Echsenfrau, schlank und hochgewachsen, mit
   kurzem Poncho in der Stammesfarbe. Eigene Sheets seit 2026-12-19 in `assets/units/shaman_dragon_maid`
   (gebaut in `tools/einheiten`, `echse.py`, `echse_clips.py`; die Flamme steckt im Sprite). Nur Aussehen,
@@ -1283,6 +1378,39 @@ vier wie die bisherige Schamanin.
   geänderten Ballettgolem neu gerendert (Flügel unverändert). Am 2026-12-20 sind beide noch einmal neu gerendert und
   eingespielt: die Feenkönigin auf dem zuletzt gebauten Ballettgolem (2026-12-19, 18:16), die Drachenmaid mit fest
   sitzenden Poncho-Fransen (Baukette jetzt reproduzierbar, `tools/einheiten/LIESMICH.md`, „Stolpersteine“).
+- **Gaben von Drachenmaid und Feenkönigin (Nutzervorgabe 2026-12-21):** ersetzt das Konzept vom 2026-12-16
+  (`plans/10n_shaman_kinds.md`). Beide stehen in `ShamanKind.WITH_BOONS`; der Zufall wählt unter allen sechs.
+  - **Größe:** beide 1,1-mal so groß wie die anderen Schamaninnen (2,2 statt 2 m;
+    `Balance.SHAMAN_KIND_SIZE_MULT`, `Shaman.scale_for_kind`). Der Renderer liest die Größe bei der Anmeldung,
+    bevor die Schamanin ihren Stamm kennt; dafür gibt es `Unit.render_scale_for(owner)` (Shaman nimmt die Art
+    aus `owner`).
+  - **Feenkönigin, Bewegung:** die der Harpie und der Lamia zusammen — fliegt über Klippen ohne Fallschaden
+    und ertrinkt nicht, nimmt die gerade Linie übers Wasser (`set_can_fly`, `set_can_swim` in
+    `Shaman.apply_kind`). Anders als die Lamia sinkt sie im Wasser nicht ein (`Unit.swim_sink_frac`,
+    `Balance.FAIRY_SWIM_SINK_FRAC` 0: kein Tieferzeichnen, keine Wasserringe) und hat keine eigene
+    Fluganimation (`Shaman._anim_base`). Liegen Wasser und Klippe auf einer Linie, bricht der Flugplan für
+    Schwimmer am Wasser nicht ab (`Unit._flight_bands`, `_plan_flight`, `_walk_is_fine` mit
+    `find_swim_path`). Spielstand: im Wasser bleibt sie auf der Oberfläche (`GameSnapshot`).
+  - **Feenkönigin, Stamm:** Tierfarm ×2 (`SHAMAN_BUILDING_SPEED`); Hüttenausbau 1 Holz billiger (3 statt 4,
+    6 statt 8 Arbeitersekunden; `Balance.FAIRY_HUT_UPGRADE_DISCOUNT`, `Tribe.hut_upgrade_discount`,
+    `Hut.upgrade_wood_cost`); alle Neubauten ihres Stammes ohne den 4-s-Abschluss — fertig mit dem letzten
+    Holzanteil (`Tribe.build_finish_time` 0, `Building.build_finish_time`).
+  - **Drachenmaid, Stamm:** Sägewerk ×2 (`SHAMAN_BUILDING_SPEED`); Dampfpanzer und Bolzenwerfer Ausf. B
+    (`SteamTankCrossbow`, erbt die Reparatur) reparieren sich außerhalb des Kampfes doppelt so schnell,
+    10 statt 5 Leben/s (`Balance.DRAGON_TANK_REPAIR_MULT`,
+    `Tribe.tank_repair_mult`, `SteamTank._tick_regen`).
+  - **Drachenmaid, Feuerschutz:** dauerhaft, Brand höchstens `BUFF_FIRE_RESIST_DPS_CAP` 5 Leben/s
+    (`Shaman.effective_burn_dps`); Feuerpanik hat sie als Schamanin ohnehin nicht.
+  - **Drachenmaid, Feueratem:** ersetzt alle ihre Angriffe (`Shaman.breathes_fire`, `_tick_attack`,
+    `_bombard_building`, `_breathe_at`, `_tick_breath`). Er ist der Flammenstoß einer Feuerramme mit vier
+    normalen Leuten: 1,1 s Stoß (`FIRERAM_FLAME_DURATION`), danach 1,4 s Nachladen
+    (`FIRERAM_COOLDOWN_FULL_CREW`, keine Technikerzuschläge), 1–5 m, Kegel 2 → 3 m breit, je Stoß 5
+    Flachschaden und Brand, Gebäude Lavakontakt ×5, Bäume und Holzstapel fangen Feuer. Die Flammenlogik teilen
+    Ramme und Drachenmaid (`FlameBurst.apply`, `scripts/units/flame_burst.gd`). Eigene Leute und eigene
+    Gebäude verschont sie ganz (`spare_own`). Sie hält 4 m Abstand, weicht unter 1 m zurück und nimmt
+    keine Ziele in der Luft (Harpie im Flug, Luftschiff). Gegen Fahrzeuge zählt je Stoß ein Feuertreffer
+    (`fire_attack_key`). Animation: ihr Clip `shove` (Atem), Ton `fireram_burst`. Während des Atems und
+    des Nachladens nimmt sie keinen SoA-Hold an (`_has_pending_buff_work`).
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner
@@ -1350,6 +1478,161 @@ vier wie die bisherige Schamanin.
   Stammesfarbe (Kittel mit V-Ausschnitt bis zur Mitte der Oberschenkel, Schlitz hinten für die Rute),
   dunkelviolette Borten und Gürtel mit Knoten vorn links.
 
+### Tiere (Nutzervorgabe 2026-12-21)
+
+- Neutrale Tiere beleben die Welt: **Rehe** (Hirschkühe `Animal.Kind.DEER` und je Rudel genau ein **Hirsch**
+  `STAG` mit Geweih; Rudel aus Nachwuchs und Teilung können auch keinen oder mehrere haben) und **Affen** (`MONKEY`). Sie gehören keinem Stamm, keine Einheit nimmt sie
+  von sich aus ins Ziel, und man kann ihnen nichts befehlen. Lebenspunkte (Nutzervorgabe 2026-12-21: `Balance.ANIMAL_HP_DEER`
+  30, `ANIMAL_HP_STAG` 30, `ANIMAL_HP_MONKEY` 20; vorher 50/80/35). Schaden kommt nur über
+  `AnimalManager.hurt(a, amount, attacker, from)`: Ein überlebendes Tier flieht vom Angreifer bzw. vom Ort des Schadens
+  und steckt sein Rudel an; **Tiere wehren sich nicht**. Ein getötetes Tier bricht ein Fressen ab (der Baum behält sein
+  Holz) und wird einmal über `animal_killed(a, killer)` gemeldet (`killer` = die Einheit, die zuschlug, sonst `null`;
+  daran hängt später das Jagdfleisch, plans/10p). Es verlässt sein Rudel sofort und bleibt als Leiche liegen
+  (siehe „Brennen, Fliegen, Rollen, Sterben“). Flächenschaden ruft `hurt` seit Stufe 2 (unten); Jagd und
+  Angriffsbefehl kommen mit den nächsten Stufen von plans/10p.
+- **Flächen- und Trampelschaden (Nutzervorgabe 2026-12-21, plans/10p Stufe 2):** Tiere sind niemandes Ziel, nehmen
+  aber jeden Flächenschaden mit, auch ohne Angriffsbefehl, an derselben Stelle und mit denselben Werten wie die
+  Einheiten dort. Jede Quelle ruft dafür neben ihrer Einheitenabfrage `AnimalHarm` (`scripts/core/animal_harm.gd`,
+  statische Weiche auf den laufenden `AnimalManager`; ohne Tiere wirkungslos). Freund und Feind zählen bei Tieren
+  nicht; Würfel gibt es für sie keine (der globale Zufallsstrom bleibt unberührt): wo Einheiten nur mit einer
+  Chance fliegen oder rollen, fliegen bzw. rollen Tiere, sobald die Chance über 0 liegt (Katapultschock: Rollen erst ab
+  50 % Chance, also nicht auf flachem Boden).
+  - **Zauber:** Blitz (ohne Einheit am Einschlag trifft er das nächste Tier in 3 m und tötet es, Nachbarn fliegen;
+    der Zauber gilt dann als gewirkt), Feuerball und Feuersturm (Schaden, Brand, Wirbel wie bei Einheiten), Schwarm
+    (sticht), Erdbeben (Schaden, Rollen), Lava (Fluss, Welle, Vulkankrater, `LavaCommon.ignite_all`: Brand, fliegende
+    Tiere ausgenommen), Tornado (schleudert sofort bis zur Wurfdecke, `FALL_DAMAGE` bei der Landung — Tiere reiten
+    nicht im Trichter), Einebnen (Wurf wie bei Einheiten).
+  - **Einheiten und Fahrzeuge:** Feuerball der Feuerkrieger (Flächenanteil, nur Schaden), Flammenstoß von
+    Feuerramme und Drachenmaid (einmal je Stoß der Stoßschaden, dann Brand), Katapult- und Panzerschock,
+    Flakbolzen (Treffer und Streifschuss wie Einheiten, zählt zu den Treffern des Bolzens, keine Reaktion),
+    Fahrzeugexplosion (Schaden, Wurf), Dampfpanzer überrollt, **Nahkampf:** jeder Schlag trifft auch Tiere in
+    `MELEE_RANGE` um den Getroffenen mit demselben Schaden.
+  - **Golems:** Trampeln im Gehen (`AnimalManager.trample`, je Tier höchstens alle `GOLEM_TRAMPLE_INTERVAL`,
+    `Animal.trample_left`; außerhalb ihrer Zielhöchstzahl — sie trampelt ein ganzes Rudel nieder), stehende
+    Angriffe (Tritt wirft, Schlag hebt oder rollt, Trommel rollt beim letzten Schlag, Stampfen schadet nur),
+    Sitzangriffe und Sitzschaden — alles ebenfalls außerhalb der Zielhöchstzahl.
+  - Nicht für Tiere: Heilung, Hypnose, Bekehrung, Auren, Buffs, Panik durch Zauber.
+  - Den Vertrag prüft `tests/test_animal_damage_contract.gd`: jedes Skript, das per `get_units_in_radius` gefundene
+    Einheiten schädigt, wirft, rollt oder anzündet, muss `AnimalHarm` rufen oder steht mit Begründung in `EXEMPT`.
+  - Kosten (gemessen 2026-12-21, 80 Tiere): eine Abfrage in Nahkampfweite rund 2 µs, mit 10 m rund 4 µs (Raster
+    `AnimalManager.HARM_CELL` 16 m, je Tick neu aufgebaut).
+- **Debugschlacht (Nutzervorgabe 2026-12-21):** dort stehen immer **40 Tiere** in Rudeln (`Main.DEBUG_ANIMALS`),
+  unabhängig von der Welt, im Streifen zwischen den Fronten (Mitte ± 9 m quer, ± 28 m längs, `DEBUG_ANIMAL_AREA`;
+  `AnimalManager.spawn_herds_in_area` ohne Baum-, Gebäude- und Einheitenregeln, Platz für genau 40).
+- **Eigenes System, keine Einheiten:** `AnimalManager` (`scripts/core/animal_manager.gd`, Kind von Main) hält die
+  Tiere als `Animal` (`scripts/core/animal.gd`, RefCounted) in Rudeln (`herds`). Sie stehen nicht in
+  `UnitManager.units`; Kampf-Scans, KI, Zauber, Bevölkerung und Sicht sehen sie deshalb nicht. Getickt wird mit
+  30 Hz, die Entscheidungen verteilt auf 8 Scheiben.
+- **Verhalten:** Sie grasen auf der Stelle (`State.GRAZE`, 6 bis 16 s) und ziehen dann 3 bis 9 m weiter
+  (`WANDER`, im Schritt 1,1 bzw. 0,9 m/s). Den nächsten Platz wählen sie unter 10 Versuchen nach Bäumen in 8 m
+  (`TreeManager.count_trees_near`; Affen gewichten sie stärker), Gras (nur Rehe), Nähe zur Rudelmitte
+  (`ANIMAL_HERD_KEEP` 6 m) und Heimatradius (`ANIMAL_ROAM_RADIUS` 18 m). Ein Gebäude in
+  `ANIMAL_BUILDING_AVOID` (20 m) schließt einen Platz aus; steht eines zu nahe, ziehen sie davon weg und die Heimat
+  wandert mit.
+- **Flucht:** Kommt eine lebende Einheit **irgendeines** Stammes (auch Schamanin, Golem, Fahrzeug) näher als
+  `ANIMAL_FLEE_RADIUS_DEER` 11 m bzw. `_MONKEY` 8 m, fliehen sie (`State.FLEE`, 6,5 bzw. 4,5 m/s) bis zu 16 m
+  vom Bedroher weg; ist der Weg verstellt, nehmen sie den freiesten von neun Winkeln, eingekesselt bleiben sie
+  stehen. Das Rudel in `ANIMAL_ALARM_RADIUS` (14 m) flieht mit. Nach `ANIMAL_CALM_TIME` (4 s) ohne Bedrohung grasen
+  sie wieder; ihre Heimat ist dann dort, wo sie stehen. Die Sicht einer Einheit (10 m) ist kürzer als die
+  Fluchtweite der Rehe: Braves sehen Rehe meist erst flüchtend, die Schamanin (15 m) sieht sie grasen.
+- **Erschöpfung (Nutzervorgabe 2026-12-21):** Ein fliehendes Tier sprintet höchstens `ANIMAL_SPRINT_TIME` (5 s) am
+  Stück (`Animal.sprint_left`, zählt nur, solange es schneller als im Ruhelauf läuft). Danach ist es
+  `ANIMAL_EXHAUST_TIME` (30 s) erschöpft (`exhausted_left`, `is_exhausted()`) und flieht nur im Ruhelauf
+  (`flight_speed()`: Reh und Hirsch 1,1 m/s, Affe 0,9 m/s, ein Brave läuft 4 m/s). Danach ist der Sprint wieder voll;
+  beruhigt es sich vorher, ohne erschöpft zu sein, ebenso. Damit holen Jäger ein Tier ein (plans/10p).
+- **Brennen, Fliegen, Rollen, Sterben (Nutzervorgabe 2026-12-21, plans/10p Stufe 1b):** Tiere nehmen dieselben
+  Schäden wie Einheiten, mit deren Werten, aber eigenem Code im `AnimalManager`:
+  - **Brennen** (`ignite(a, quelle, angreifer, contact)`; `contact = false` wie `Unit.scorch`): die erste Berührung
+    kostet `LAVA_CONTACT_DAMAGE` (20), dann brennt das Tier `BURN_DURATION` (4 s) für `BURN_TOTAL_DAMAGE` (60) —
+    mehr, als ein Tier hat. Es rennt dabei mit vollem Tempo von der Quelle weg, auch erschöpft (der Sprint zählt
+    nicht), und steckt sein Rudel an. Erneute Berührung frischt nur auf; wer es anzündete, gilt als Töter. Ein
+    brennendes Tier entzündet nichts. Flammen zeichnet der `StatusFxRenderer` (wie bei Bäumen, ohne Brennton).
+  - **Fliegen** (`throw_animal(a, geschwindigkeit, fallschaden)`, `State.FLY`): Bogen mit `Unit.THROW_GRAVITY`
+    über `Animal.lift`, gedeckelt bei `LIFT_MAX_HEIGHT`, höchstens 30 s. Ein weiterer Wurf in der Luft addiert sich.
+    Bei der Landung Fallschaden, dann rollt es mit dem Schwung weiter (`MINI_ROLL_DURATION`). Landung im Wasser:
+    ertrunken. Über den Scheibenrand: fällt ins All, sofort weg, ohne Leiche.
+  - **Rollen** (`start_roll(a, richtung, dauer, anfangstempo)`, `State.ROLL`): wie `Unit.start_roll` —
+    am steilen Hang (Gefälle über 0,5) die Falllinie hinab mit `ROLL_SPEED`, Schwung bremst mit
+    `Unit.ROLL_FRICTION`, `ROLL_DPS` Schaden; erneut getroffen verlängert es sich. Ende auf flachem Boden, an einem
+    Gebäude, nach 30 s oder wenn es in 2 s keinen Meter vorankommt; Wasser ertränkt, der Rand wird zum Wurf. Danach
+    steht es auf, sieht sich um (`FLEE` im Stand) und flieht oder beruhigt sich.
+  - **Sterben** (`State.DEAD`): das tote Tier verlässt sofort sein Rudel (zählt nicht mehr bei Geburten und
+    Tragfähigkeit), verliert seinen Klickkörper und liegt `CORPSE_DURATION` (6 s), sinkt dann in
+    `CORPSE_SINK_DURATION` (1 s) um `CORPSE_SINK_DEPTH` ein und verlässt die Welt (`animal_removed`). Ertrunkene
+    sinken sofort. Wer in der Luft oder rollend stirbt, liegt erst dort, wo er zur Ruhe kommt. Die Leiche ist keine
+    Beute (Jagdfleisch trägt nur der Jäger davon, plans/10p Stufe 3/4).
+  - Fliegende, rollende und brennende Tiere fliehen nicht vor Einheiten und bekommen kein Junges.
+- **Boden:** Sie stehen und laufen nur auf begehbaren Zellen (`NavGrid.is_cell_walkable`; Dornbüsche sperren
+  3 × 3 Zellen). Jeder Weg wird vorab in 0,5-m-Schritten geprüft (`line_free`, `free_run`); wird der Boden unter
+  ihnen gesperrt oder verformt (`Events.terrain_deformed`), bleiben sie stehen bzw. springen auf die nächste
+  begehbare Zelle.
+- **Verteilung:** Je Welt eine Dichte `WorldLook.animal_density` (Rudel je m² Scheibe); im Spiel hat bisher nur
+  die Dornwildnis Tiere (0,00018, rund 11 Rudel, 37 Tiere bei Seed 1337). Ob eine Partie Tiere bekommt, entscheidet
+  `AnimalManager.animals_wanted`: Missionen immer, wenn ihre Welt eine Dichte hat; andere Modi nie.
+- **Skirmish (Nutzervorgabe 2026-12-21: geplant, noch nicht im Spiel, aber vorbereitet):** Alle Skirmish-Karten außer
+  der Vulkanwelt tragen `Balance.ANIMAL_DENSITY_SKIRMISH` (0,00015: rund 2 Rudel auf 144er, 10 auf 288er, 22 auf 432er Karten, dort durch `ANIMAL_MAX` auf 80 Tiere gedeckelt; Kontinent: 59 Tiere in 17 Rudeln).
+  Wirksam wird sie nur mit `MatchConfig.animals` (Standard aus, in keinem Menü, mit dem Spielstand gespeichert); zum
+  Ausprobieren der Direktstart `-- skirmish=2 [map=<id>] animals`. Freischalten heißt später: Schalter ins
+  Skirmish-Menü oder Standard an.
+- `spawn_herds` setzt Rudel nur mit Bäumen in der Nähe (Rehe 2, Affen 5), 32 m von Gebäuden,
+  26 m von Einheiten und 24 m voneinander; Rehe 2 bis 4, Affen 3 bis 5 je Rudel, jedes Rudel mit 45 % ein Affentrupp, höchstens
+  `ANIMAL_MAX` 80. Der Zufall kommt aus einem eigenen RNG (`GameState.ISLAND_SEED` mit Salz); der globale
+  Zufallsstrom bleibt unberührt.
+- **Vermehrung (Nutzervorgabe 2026-12-21):** Die Welt trägt `capacity` Tiere: angefragte Rudel ×
+  `ANIMAL_CAPACITY_PER_HERD` (4), höchstens `ANIMAL_MAX`. Solange weniger leben, versucht jedes Rudel alle 90 bis
+  180 s ein Junges (`AnimalManager.start_feeding`): nur wenn keines flieht oder schon frisst, zwei erwachsen sind,
+  es nicht schon über seiner Höchstgröße liegt und kein Gebäude in 20 m steht (`birth_mother`).
+- **Holz fressen vor dem Jungen (Nutzervorgabe 2026-12-21):** Die Mutter (eine Hirschkuh vor dem Hirsch) geht zum
+  nächsten Baum mit Holz in `ANIMAL_FEED_RADIUS` (8 m), den kein Holzfäller beansprucht und der nicht brennt, auf
+  ein begehbares Feld daneben (beim Dornbusch außerhalb seiner gesperrten Felder, höchstens
+  `ANIMAL_FEED_REACH` 1,6 m vom Rand), und frisst dort `ANIMAL_FEED_TIME` (8 s) mit dem Fress-Sprite
+  (`Animal.State.FEED`, `feed_tree`). Danach nimmt `TreeManager.browse_tree` dem Baum **ein Holz**: er wird eine
+  Wuchsstufe kleiner, das letzte Holz fällt ihn (wie beim Holzfäller, ohne Holzstapel). Erst dann kommt das Junge
+  (`give_birth`, prüft Platz und Rudelgröße erneut). Flucht, ein verschwundener, brennender oder inzwischen
+  beanspruchter Baum oder ein Halt vor dem Baum brechen ab: kein Junges, der Baum behält sein Holz; das Rudel
+  versucht es beim nächsten Geburtstakt wieder. Ohne Baum mit Holz in der Nähe gibt es keinen Nachwuchs — wer den
+  Wald rodet oder neben die Tiere baut, hat weniger Tiere, und viele Tiere zehren den Wald an. Ein Junges eines
+  Hirschrudels ist zur Hälfte Hirsch, zur Hälfte Hirschkuh. Jungtiere (`Animal.age`) wachsen in
+  `ANIMAL_GROW_TIME` (300 s) von 0,6 auf volle Größe, pflanzen sich erst danach fort, und ein junger Hirsch trägt
+  bis dahin kein Geweih (gezeichnet mit den Sprites der Hirschkuh).
+- **Rudelteilung:** Liegt ein Rudel nach einer Geburt über seiner Höchstgröße (Rehe 4, Affen 5), ziehen die Hälfte
+  seiner Erwachsenen (mindestens zwei) als neues Rudel 30 bis 60 m weiter (`split_herd`): auf einen Platz mit
+  Bäumen, ohne Gebäude, 24 m von anderen Rudeln, in gerader Linie erreichbar. Findet sich keiner, bleibt das Rudel
+  und bekommt keine Jungen mehr, bis es kleiner ist.
+- **Zuwanderung (Nutzervorgabe 2026-12-21: Standard aus, im Skirmish nie):** Neue Tiere entstehen nur durch
+  Vermehrung; sind alle tot, bleiben sie tot. Nur eine Partie mit `MatchConfig.animal_immigration` (für spätere
+  Kampagnenmissionen, mit dem Spielstand gespeichert; `AnimalManager.immigration_wanted`, im Skirmish immer aus)
+  setzt `AnimalManager.immigration`: Leben dann weniger als die Hälfte der tragbaren Tiere
+  (`ANIMAL_IMMIGRATION_BELOW`), wandert alle 240 s ein kleines Rudel ein (`immigrate`, Mindestgröße), wo der Spieler
+  es nicht sieht (Nebel), mit den Abständen des Kartenstarts.
+- **Spielstand:** Tiere werden mitgespeichert (`AnimalManager.save_state`/`load_state`, Abschnitt `animals` in
+  `GameSnapshot`, auch im Fingerabdruck des Rundlaufs): jedes Tier mit Zustand, Alter, Leben, Sprint und Erschöpfung,
+  Brand (ohne den Anzünder), Flug, Rollen und Leichenzeit
+  (Leben über dem neuen Höchstwert älterer Spielstände werden gekappt), die Rudel, die
+  Geburts- und Zuwanderungsuhren, die Tragfähigkeit und der Zustand des eigenen Zufallsgenerators; geladene Tiere
+  leben genau so weiter. Ein Spielstand ohne Tiere setzt sie aus dem Seed neu. (Missionen lassen sich noch nicht
+  speichern, Skirmish schon.)
+- **Darstellung:** `AnimalRenderer` (`scripts/ui/animal_renderer.gd`) zeichnet je Art ein MultiMesh mit eigenem
+  Atlas (der `UnitRenderer` kennt nur eine Zellgröße und ein festes Quad). Sheets in `assets/animals/<deer|stag|
+  monkey>/` (`eat`, `walk`, `fly`, `roll`, `dead` als PNG, `manifest.json` mit `foot_px`), Zellen 96 × 96
+  (Hirschkuh), 112 × 112 (Hirsch, wegen des Geweihs im Flug) bzw. 64 × 64 (Affen), acht Blickrichtungen, derselbe
+  Maßstab wie die Einheiten (0,015 m/px). `eat` läuft beim Grasen und Stehen, `walk` beim Gehen und schneller beim
+  Fliehen, `fly` im Wurf, `roll` beim Rollen, `dead` (ein Bild) als Leiche; die liegenden Sheets sind schon liegend
+  gerendert. Ein Tier im Flug behält seinen Schatten am Boden, eine Leiche hat keinen. Im Nebel des Krieges sind Tiere nur in Sicht des Spielers zu sehen
+  (`FogOfWar.player_sees`). Erzeugt in Blender aus Code (`tools/einheiten/tiere.py`, `tiere_clips.py`, Abschnitt
+  „Tiere“ in `tools/einheiten/LIESMICH.md`). Ohne Fenster (headless) entsteht kein Renderer.
+- **Anklicken:** Jedes Tier hat einen `StaticBody3D` auf eigener Kollisionsebene `AnimalManager.COLLISION_LAYER`
+  (16, Ebene 5) mit Metadaten `animal`; Auswahl und Befehle nutzen ihn noch nicht.
+- **Für später vorgesehen:** Fliegen, Rollen, Sterben, Ertrinken. `Animal.State` wird erweitert, `anim_name()`
+  liefert dann weitere Clips, der Renderer lädt jede Animation, die im Manifest steht (`ROLLED_ANIMS` für gekippt
+  gezeichnete), `Animal.lift` hebt ein Tier über den Boden.
+- Prüfung: `tests/test_animals.gd` (Flucht vor jedem Stamm, Ruhe danach, Rudel flieht mit und hält zusammen, nur
+  begehbare Zellen auch zwischen Dickichten und am Wasser, meidet neue Gebäude, sucht Bäume, Spawnregeln und
+  Determinismus, niemand greift sie an, Lebenspunkte, Kollisionsebene, Dichte je Welt und Skirmish-Schalter,
+  Sheets im Renderer; Geburt und ihre Bedingungen, Wachsen, Teilung, Tragfähigkeit über 30 min, Tote verlassen die
+  Welt samt Renderplatz, Zuwanderung, Speichern und Weiterleben nach dem Laden);
+  Bilder im Spiel `tests/diag_animals_look.gd` (ohne `--headless`, Aufruf im Kopf der Datei).
+
 ## 5. Gebäude & Wirtschaft
 
 - **Holz** ist die **einzige physische Ressource**. Braves sammeln es von **wilden Bäumen**;
@@ -1369,6 +1652,23 @@ vier wie die bisherige Schamanin.
     dafür den Nachbarbaum, wenn der erste leer ist. Flächenauftrag und Nachschub wie bisher, nur mit 2.
   - Die KI rechnet ihre Trupps über `Brave.CARRY_CAPACITY` und passt sich damit von selbst an.
   - Prüfung: `tests/test_wood_loads.gd`.
+- **Keine Obergrenze für Holz-Braves (Nutzervorgabe 2026-12-21):** schickt der Spieler mehr Braves
+  per Rechtsklick an ein Gebäude, als es Arbeitsplätze hat, werden die übrigen **Zulieferer**
+  (`Brave.order_supply_wood`) statt nur hinzulaufen. Das gilt für Baustelle, Ausbau und Reparatur
+  (`Building.MAX_WORKERS`, 10) und für Werkstätten aller Art (Werkstattplätze). Zulieferer holen aus
+  Holzstation, Stapel oder Baum und tragen zu genau diesem Gebäude, solange es noch Holz braucht.
+  Dabei zählen sie die Ladungen der anderen Zulieferer mit (`Brave._supply_open_demand`, jetzt für
+  alle Zielarten, vorher nur für Baustellen); ein bezahlter Bau bekommt keine. Eine
+  Werkstatt-Baustelle zählt als Baustelle (vorher lehnte `_target_wants_wood` sie ab, weil sie
+  noch nicht nutzbar ist).
+  - **Rechtsklick auf einen Holzstapel mit vielen Braves:** ein Stapel trägt höchstens 5 Holz, also
+    3 Ladungen. Die Braves verteilen sich auf die Stapel im Umkreis von
+    `Balance.PILE_PICKUP_SPREAD_RADIUS` (8 m) um den geklickten, je Stapel so viele, wie er
+    Ladungen hat (`TribeCommands.order_pickup`, `Brave.pickup_heap`). Wer einen leer gewordenen
+    Stapel erreicht oder nur eine halbe Ladung bekam, nimmt den nächsten dieses Haufens
+    (`Brave._next_heap_pile`). Stapel an einem eigenen Gebäude gehören nur dann dazu, wenn auch
+    der geklickte dort liegt. Danach halten sie das Holz wie bisher, bis ein Ablege-Befehl kommt.
+  - Prüfung: `tests/test_wood_crews.gd`, Messung `tests/diag_wood_crew.gd`.
 - **Hütten (Huts):** **7 Holz**, Platz für **10** Bevölkerung — und **ausbaubar in vier
   Stufen bis zum Wohnpalast** (Phase 10f):
 
@@ -1452,8 +1752,8 @@ vier wie die bisherige Schamanin.
   der **Abschluss** `BUILD_FINISH_TIME` (4 s), der erst beginnt, wenn alles Holz da und der
   Holzanteil fertig ist. Er läuft, solange mindestens ein Arbeiter baut, und wird durch mehr
   Arbeiter **nicht** kürzer — man kann nicht 20 Braves hineinstecken und das Gebäude steht sofort.
-  Bauzeit = 4 s + 2 s × Holz / Arbeiter: Wachturm (4 Holz) mit 1 / 5 / 20 Arbeitern 12 / 5,6 /
-  4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (25, bis 2026-12-21 20) 54 / 14 / 6,5 s. `build_progress` bleibt
+  Bauzeit = 4 s + 2 s × Holz / Arbeiter: Wachturm (5 Holz, bis 2026-12-21 4) mit 1 / 5 / 20 Arbeitern
+  14 / 6 / 4,5 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (25, bis 2026-12-21 20) 54 / 14 / 6,5 s. `build_progress` bleibt
   0..1 und umfasst beide Teile in Sekunden eines Arbeiters (`Building.build_total_seconds`,
   Holzanteil `build_wood_share`, `progress_cap` füllt nur ihn); die Arbeiter rufen
   `Building.add_build_work`, der Abschluss läuft im Tick der Baustelle (`_tick_build_finish`,
@@ -1478,15 +1778,25 @@ vier wie die bisherige Schamanin.
   Feuerrammenwerkstatt): Gebäude mit `assets/models/buildings/<kind>_skelett.json` (aus
   `tools/gebaeude`) haben statt Außengerüst ein **inneres Balkenskelett**, das die Form nachbildet
   (`BuildingSkeleton`). Bau und Zerstörung teilen die Stufen: **fertig** = unverändert (die
-  Hülle behält ihre Originalmaterialien); **Zerstörungsstufe 1** = einige Texturkacheln (0,6-m-Würfel)
-  fehlen und zeigen das Skelett; **Stufe 2** = mehr Kacheln fehlen, Skelett heil; **Stufe 3** = Hülle
+  Hülle behält ihre Originalmaterialien); **Zerstörungsstufe 1** = einige Texturkacheln (seit 2026-12-21
+  Dreiecke, siehe unten) fehlen und zeigen das Skelett; **Stufe 2** = mehr Kacheln fehlen, Skelett heil; **Stufe 3** = Hülle
   ganz weg, das obere Drittel der Balken fehlt (von oben, kein Balken schwebt). Der **Bau** läuft
   rückwärts in vier Stufen: reduziertes Skelett → volles Skelett ohne Hülle → wie Stufe 2 → wie
   Stufe 1 → fertig; kein Gerüst. Verlorene Kacheln und gesplitterte Balken (je zwei Hälften) werden
   leicht abgesprengt, fallen, liegen kurz und versinken (`BuildingShards`); bei Zerstörung zerfällt
   der Rest so, statt im Boden zu versinken (ins Wasser rutschende Gebäude versinken weiter).
   Kachelzerfall: `shaders/building_decay.gdshaderinc` (Instanzparameter `decay`, Schwellen
-  `BuildingSkeleton.DECAY_BY_STAGE`). Seit 2026-12-07 (Nutzervorgabe) auch **Wachturm** (Holzgerüst
+  `BuildingSkeleton.DECAY_BY_STAGE`). Seit 2026-12-21 (Nutzervorgabe) bricht die Hülle in
+  **Dreiecken unterschiedlicher Größe** statt in 0,6-m-Würfeln auf: Jede Fläche wird entlang
+  ihrer Hauptachse auf ein Dreiecksraster mit 1 m Kante projiziert (`decay_tile` =
+  `BuildingSkeleton.TILE`), die Gitterpunkte sind per Hash leicht verschoben
+  (`TILE_JITTER` 0,06 Kanten), etwa 45 % der Dreiecke sind von einer Ecke zur Mitte der
+  Gegenseite halbiert (`TILE_HALVED`). Das größte Stück hat **höchstens die vierfache Fläche**
+  des kleinsten (Vorgabe; gemessen etwa 1:3, `test_shell_pieces_are_triangles_of_mixed_size`).
+  Parallele Flächen in verschiedener Tiefe bekommen eigene Stücke (Tiefenschicht 1,5 Kanten,
+  am Dreiecksmittelpunkt genommen). Die abfliegenden Splitter sind dieselben Dreiecke
+  (`BuildingSkeleton.tile_at()`/`tile_corners()`, CPU-Zwilling des Shaders); die Schwellen
+  je Stufe blieben unverändert. Seit 2026-12-07 (Nutzervorgabe) auch **Wachturm** (Holzgerüst
   innen, „Balken reichen“: Ringe je Geschoss, Treppen-Diagonalen, Deckstreben) und
   **Ritualkammer** als **Steinkreis**: keine Balken, die Plattform bleibt ganz, stattdessen
   fallen die **Steine** nach festem Rang (Zerstörung 0/2/4/6 von 7 weg, Bau 1–4 mit 1/3/5/6
@@ -1589,7 +1899,7 @@ vier wie die bisherige Schamanin.
   **Katapultwerkstatt** (**12 Holz**, 7×4; Katapult **5 Holz**) und **Feuerrammenwerkstatt** (**8 Holz**,
   **3×6** — schmale Front, tiefe Halle, beide Phase 7f; Feuerramme **3 Holz**; jeder ihrer Feuerstöße macht seit 2026-11-21 jeder getroffenen Einheit **einmal 5 Schaden flach** — auch wer aus dem Strahl läuft und zurückkommt, erst der nächste Stoß trifft wieder —, dazu der Brand wie bisher, `FIRERAM_BURST_DAMAGE`; eigene Einheiten seit 2026-12-12 ohne Flachschaden, nur der Brand), **Luftschiffwerft** (18 Holz;
   Luftschiff **7 Holz**; Werte vom 2026-11-21, vorher Rammenwerkstatt 10, Werft 20, Katapult 6, Ramme 4, Luftschiff 8),
-  **Wachturm** (4 Holz, 2 Besatzungsplätze mit Reichweitenbonus, Phase 7h),
+  **Wachturm** (4 Holz, seit 2026-12-21 5, 2 Besatzungsplätze mit Reichweitenbonus, Phase 7h),
   **Holzstation** (1 Holz, 1×1, Lager für 25 Holz = fünf Stapel, seit 2026-12-06; vorher 20).
   - **Genesisgolem-Holz einlagern** (Nutzervorgabe 2026-12-06): liegt der Holzstapel eines eigenen
     Genesisgolems höchstens **24 m** vom Rand einer eigenen Holzstation mit freiem Platz
@@ -1697,6 +2007,25 @@ vier wie die bisherige Schamanin.
   dem keine Einheit zu sehen ist. Größere Kronen verdecken Einheiten trotzdem mehr als vorher.
   Der Markierungsring rechnet jetzt mit `TREE_RING_PER_SCALE = 1,0` (ausgewachsen 2,0 m, vorher 1,6 m).
 - Prüfung: `tests/test_trees.gd`, Optik `tests/diag_tree_models.gd`.
+
+### Dornbusch (Nutzervorgabe 2026-12-21)
+
+- „Dornbüsche können sogar angreifbare Hindernisse sein“: eigene Baumart `TreeResource.TreeType.THORN`
+  (`Balance.TREE_TYPE_PARAMS[4]`, Modell `assets/models/decor/thorn_bush.glb`, 2,7 m breit, 1,2 m hoch). Er wächst
+  und vermehrt sich nicht (alle Faktoren 0), steht voll da (Stufe 2 = 2 Holz) und wird nur von Welten oder
+  Missionen gesetzt (`MissionDirector.place_thorns`), nie beim Kartenstart und nie von der Försterei.
+- Als einzige Baumart **sperrt** er Boden: die 3 × 3 Zellen um ihn (`blocks` 1) gehen über
+  `NavGrid.fill_solid_region` zu wie ein Grundriss. Niemand läuft hindurch, nichts wird darauf gebaut. Die
+  Sperre zählt je Zelle (`TreeManager._blocked`), überlappende Büsche eines Dickichts öffnen eine Zelle erst,
+  wenn der letzte fort ist.
+- **Wegräumen:** Braves roden ihn wie einen Baum (Rechtsklick, auch Holzholen der KI): Sie stehen dabei außerhalb
+  der gesperrten Zellen (`TreeResource.reach_extra`), der erste Hieb lässt ihn schrumpfen, der zweite räumt ihn
+  ab, die 2 Holz bleiben liegen. Feuer (Zauber, Lava) brennt ihn wie jeden Baum nieder. Danach ist der Weg frei.
+  Kampfeinheiten greifen ihn nicht an (dafür wäre er ein neutrales Gebäude geworden, das an rund 77 Stellen
+  der Gebäude-Logik berücksichtigt werden müsste).
+- Handbuch: Eintrag „Dornbusch“ unter „Bäume“.
+- Prüfung: `tests/test_trees.gd` (Sperre, Überlappung, kein Wachstum), `tests/test_economy.gd`
+  (`test_brave_clears_a_thorn_bush`), `tests/test_mission.gd` (`test_wolf1_thickets_and_logs`).
 
 ### Bauen über Bäumen (Nutzervorgabe 2026-12-10)
 
@@ -1811,9 +2140,15 @@ vier wie die bisherige Schamanin.
     sonst bleibt es dabei, dass sie kein Holz schlagen.
   - Die Werkstatt bleibt Sache der Braves.
 - **Bauvoraussetzungen („muss stehen“, `Tribe.BUILDING_PREREQUISITES`, `Tribe.building_unlocked`):**
-  - Die Luftschiffwerft braucht eine fertige Ausbildungshalle, die Ritualkammer einen fertigen Tempel
-    oder Feuertempel, seit 2026-12-20 die Försterei eine fertige Kaserne (Nutzervorgabe, Naturzweig
-    Kaserne → Försterei; §6 „Zaubersperre“).
+  - Die Luftschiffwerft braucht eine fertige Ausbildungshalle, seit 2026-12-20 die Försterei eine
+    fertige Kaserne (Nutzervorgabe, Naturzweig Kaserne → Försterei; §6 „Zaubersperre“).
+  - **Manazweig (Nutzervorgabe 2026-12-21):** Tempel oder Feuertempel → **Wachturm** → **Ritualkammer**.
+    Der Wachturm braucht einen fertigen Tempel oder Feuertempel, die Ritualkammer einen fertigen
+    Wachturm (vorher direkt Tempel oder Feuertempel); der Zauberbann des Turms passt zum Thema. Der
+    Wachturm kostet seitdem 5 statt 4 Holz (`WATCHTOWER_WOOD_COST`) und hat 375 statt 300 LP
+    (`WATCHTOWER_HP`, weiter 75 LP je Holz, damit der verstärkte Wachturm bei 1500 bleibt). KI: ohne Freischaltung plant sie
+    keinen Wachturm (`watchtower_unlocked`); will sie eine Ritualkammer und hat keinen Turm, baut sie
+    zuerst einen (`AIState.next_building_kind`).
   - Fällt die Voraussetzung, ist der Bau wieder gesperrt; bereits stehende Gebäude arbeiten weiter.
   - Das Baumenü graut den Knopf aus (Tooltip „Gesperrt — benötigt …“), `TribeCommands.place_building`
     lehnt ab.
@@ -1916,7 +2251,8 @@ Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz
   bis der Stamm durch die Säge ist, und rollt erst dann in 1,8 s zurück (Nutzervorgabe 2026-12-21: vorher fuhr er
   zu früh zurück; `SawmillLook.log_state`, Knoten `saege_stamm`, `saege_wagen`). Eine Runde des Arbeiters dauert gut
   12 s (`loop_duration`). Ohne sichtbaren Arbeiter kommen die Stämme im selben Takt.
-- **KI:** ein Sägewerk ab `AI_FIRST_SHOPS_POP`, sobald eine Ausbildungshalle steht (`AI_TARGET_SAWMILLS`);
+- **KI:** ein Sägewerk mit der Dampf-Linie (§7 „Ausbaulinien der KI“; bis 2026-12-21 fest ab `AI_FIRST_SHOPS_POP`),
+  sobald eine Ausbildungshalle steht (`AI_TARGET_SAWMILLS`);
   besetzt und beliefert wie eine Werkstatt. Ohne Bretterbaustelle sägt sie nur bis `AI_SAWMILL_BOARD_RESERVE` (8)
   Bretter (schaltet „Sägen aus“). Bis zu `AI_TARGET_REINFORCED_WATCHTOWERS` (2) verstärkte Türme zusätzlich zu den
   normalen, aber nur mit 4 Brettern auf Lager. Holztrupps zählen Brettergebäude nicht als Holzbedarf.
@@ -1926,7 +2262,9 @@ Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz
   trägt es **ganz leer** (`Sawmill.emptying`, `_tick_emptying`, `Brave._tick_board_haul`), die übrigen sägen
   weiter; danach geht er wieder hinein. **Rechtsklick mit Braves auf ein volles Sägewerk** lässt sie die Bretter
   ebenso hinaustragen (`TribeCommands.order_workshop` → `Brave.order_board_haul`), statt einzusteigen; danach
-  stehen sie. Ziel (`Sawmill.board_drop_point`): ein vom Spieler gesetzter **Sammelpunkt** (Rechtsklick mit
+  stehen sie. Seit 2026-12-21 (Nutzerreport: Abholen per Rechtsklick ging nicht) auch bei **nicht vollem**
+  Lager: wer keinen freien Arbeitsplatz mehr bekommt, trägt die Bretter hinaus; freie Plätze werden zuerst
+  besetzt. Ziel (`Sawmill.board_drop_point`): ein vom Spieler gesetzter **Sammelpunkt** (Rechtsklick mit
   gewähltem Sägewerk; `rally_set`, Abstand > 1,5 m vom Standardpunkt an der Tür), sonst die nächste
   **Holzstation** mit Platz bzw. der nächste **Holzstapel** in `SAWMILL_BOARD_HAUL_RANGE` (25 m) vom Eingang (nicht
   das eigene Lager, nicht der Holzvorrat am Eingang), sonst `SAWMILL_FRONT_DROP` (3 m) **vor dem Eingang**. Die
@@ -1945,6 +2283,9 @@ Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz
   Seitenleiste, `MatchConfig.vehicle_label`); Klassen und Kennungen bleiben (`SteamTankCannon`/`steam_tank_cannon`,
   `SteamTankCrossbow`/`steam_tank_crossbow`, `CrossbowFlak`/`flak`). Ältere Abschnitte nutzen die alten Namen.
 Technik-Richtung, Fortsetzung von Paket 2.
+- **Debugschlacht (Nutzervorgabe 2026-12-21):** je Seite ein Dampfpanzer (`Main.DEBUG_STEAM_TANKS`) in der
+  Nachhut, mit seinen vier Technikern besetzt. Sie deckte auf, dass das Geschütz an einem inzwischen freigegebenen
+  Gelegenheitsziel abstürzte (`SteamTank._opportunity_ok` nimmt das Ziel deshalb untypisiert).
 - **Bauzeit der Brettergebäude:** der Materialanteil ist je Brett **halb so lang** wie je Holz
   (`BUILD_WORK_PER_BOARD` = `BUILD_WORK_PER_WOOD` / 2); der feste Abschluss (`BUILD_FINISH_TIME`) bleibt gleich.
   Gilt für alle Brettergebäude (verstärkter Wachturm, Dampfmaschinenhalle).
@@ -1996,6 +2337,12 @@ Technik-Richtung, Fortsetzung von Paket 2.
 - **Leben und Zerstörung wie bei Gebäuden:** Lebenspunkte und **3 Zerstörungsstufen**, gezeigt wie bei der
   Feuerramme durch Flammen; mit der 3. Stufe (0 LP) **explodiert** der Panzer, die Besatzung wird
   herausgeschleudert und erleidet **tödlichen Schaden**.
+  **Explosion wie die Feuerramme** (Nutzervorgabe 2026-12-21): 30 Schaden mit Wegschleudern, Gebäude eine
+  Zerstörungsstufe, Fahrzeuge ein Feuertreffer (andere Panzer eine Stufe), **Friendly Fire** eingeschlossen. Die
+  Abstände der Ramme (2 m vor, 4 m hinter, 1,5 m neben) gelten **ab den Rumpfkanten** statt ab der Mitte
+  (`SteamTank.blast_reach`, Kanonenpanzer 3,85 / 5,85 / 2,8 m, Bolzenwerfer Ausf. B 3,65 / 5,65 / 2,65 m);
+  ein anderes Fahrzeug trifft es, sobald sein Rumpf hineinreicht (`SteamTank._blast_body_margin`). Vorher lag das
+  Feld fast ganz im eigenen Rumpf.
 - **Angreifbar wie die Golemin** von allen Einheiten, höchstens **4 Nahkämpfer gleichzeitig**. **Halber Schaden**
   durch Feuerkrieger und Bolzenwerfer (bzw. wie an Gebäuden festgelegt). **Feuerramme, Kanonentreffer und
   Katapulttreffer** ziehen je eine **Schadensstufe** ab (wie an Gebäuden). Golems machen normalen Schaden; Panzer
@@ -2046,10 +2393,18 @@ Technik-Richtung, Fortsetzung von Paket 2.
 ### Balancing Bretter, Panzer und Fahrzeuglimits (Nutzervorgabe 2026-12-21)
 - **Kosten:** Dampfmaschinenhalle **13 Bretter** (vorher 15, `STEAM_FACTORY_BOARD_COST`), Dampfpanzer
   **7 Bretter** (vorher 6, `STEAM_TANK_CANNON_BOARDS`).
-- **Lebenspunkte der Brettergebäude:** das **2,5-Fache** dessen, was das Holzgebäude gleicher Rolle für die gleichen
+- **Lebenspunkte aller Gebäude (Nutzervorgabe 2026-12-21, ersetzt die Regel darunter):** LP = Kosten ×
+  Satz × Faktor; 60 je Holz, 150 je Brett, Faktor 0,5 / 1 / 2 (`BUILDING_HP_PER_WOOD`, `BUILDING_HP_PER_BOARD`,
+  `HP_FRAGILE` / `HP_NORMAL` / `HP_REINFORCED`, je Gebäude `<NAME>_HP_FACTOR`). Fragil: Ausbildungshalle,
+  Försterei, Ritualkammer, Tierfarm; verstärkt: Kaserne, Holzstation, verstärkter Wachturm; sonst normal. Die
+  Hütte zählt ihre Ausbaustufen zum Vollpreis (420 / 660 / 900 / 1140 / 1380). Ergebnis: Holzstation 120,
+  Wachturm 300, Kaserne 1200, Ausbildungshalle 300, Werkstatt und Sägewerk 720, Tempel 900, Försterei 450,
+  Feuertempel und Werft 1080, Ritualkammer und Tierfarm 750, verstärkter Wachturm 1200,
+  Dampfmaschinenhalle 1950. Geprüft in `test_boards.gd` (`test_building_hp_rule`).
+- **Bis 2026-12-21, Lebenspunkte der Brettergebäude:** das **2,5-Fache** dessen, was das Holzgebäude gleicher Rolle für die gleichen
   Kosten in Holz hätte (1 Brett = `SAWMILL_WOOD_PER_BOARD` = 2 Holz, `BOARD_BUILDING_HP_MULT`). Die LP je Holz der
-  Holzgebäude sind uneinheitlich, deshalb gilt je Gebäude das Gegenstück: verstärkter Wachturm ← Wachturm (300 LP /
-  4 Holz): 8 × 75 × 2,5 = **1500** (vorher 600); Dampfmaschinenhalle ← Luftschiffwerft (ebenfalls nur Techniker,
+  Holzgebäude sind uneinheitlich, deshalb gilt je Gebäude das Gegenstück: verstärkter Wachturm ← Wachturm (375 LP /
+  5 Holz, seit 2026-12-21; vorher 300 / 4 — beides 75 LP je Holz): 8 × 75 × 2,5 = **1500** (vorher 600); Dampfmaschinenhalle ← Luftschiffwerft (ebenfalls nur Techniker,
   schon Bezug der Arbeitszeit; 750 / 18): 26 × 41,67 × 2,5 = **2708** (vorher 750). Die Werte stehen als Zahl in
   `balance.gd`; `test_boards.gd` (`test_board_building_hp_rule`) prüft die Regel.
 - **Kein Eigenschaden:** die eigene Waffe trifft den Panzer nie (`SteamTank.take_damage`, `take_stage_hit`,
@@ -2096,7 +2451,7 @@ Technik-Richtung, Fortsetzung von Paket 2.
 ### Tierfarm (Nutzervorgabe 2026-12-20 nachts, Natur-Richtung)
 Natur-Richtung: Kaserne → Försterei → Tierfarm.
 - `AnimalFarm`, `asset_kind` `animal_farm`, Modell `animal_farm.glb`, **7 × 5** (breiter als tief), **25 Holz**,
-  baubar mit fertiger **Försterei**. **6 Arbeiter** (Braves). Vor dem Gebäude lagern bis zu **25 Holz**.
+  baubar mit fertiger **Försterei**. **3 Arbeiter** (Braves, `ANIMAL_FARM_WORKER_SLOTS`; bis 2026-12-21 6, dann 5; seit 2026-12-21 3, Nutzervorgabe: eine Farm versorgte rund 100 Hüttenbewohner, jetzt rund 60 bei Holz in etwa 20 m, mit Feenkönigin rund 90). Vor dem Gebäude lagern bis zu **25 Holz**.
 - **Produktion:** **3 Holz → 1 Fleisch**, **30 Arbeitersekunden** je Fleisch. Fleisch ist keine eigene Ressource:
   es liegt sichtbar im Fleischlager des Modells, **höchstens 10** (Lager voll = die Arbeit ruht).
 - **Buff:** jedes Fleisch gibt **10 einquartierten Leuten** (Hüttenbesatzung) für **1,5 min** mehr
@@ -2225,8 +2580,18 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 - **Golemin:** die drei Golems heißen in allen sichtbaren Texten **Golemin, Dämonengolemin,
   Genesisgolemin** (Mehrzahl Goleminnen). Bezeichner im Code (`Golem`, `golem`, …) bleiben.
 - **Handbuch** (`scripts/ui/handbook.gd`): Overlay mit den Reitern Spiel, Gelände, Gebäude, Einheiten, Zauber,
-  Steuerung; Eintrag „Handbuch“ im Hauptmenü und im Pausenmenü, Esc schließt. Alle Zahlen kommen live
+  Technologiebaum, Steuerung; Eintrag „Handbuch“ im Hauptmenü und im Pausenmenü, Esc schließt. Alle Zahlen kommen live
   aus `Balance` und den Registern der Seitenleiste, nur die Beschreibungen sind von Hand.
+  **Technologiebaum (Nutzervorgabe 2026-12-21):** eigener Reiter vor „Steuerung“ (`TechTree`,
+  `scripts/ui/tech_tree.gd`), gezeichnet wie ein Age-of-Empires-Baum: Gebäude in drei Bändern (sofort baubar,
+  Ausbau I, Ausbau II nach Tiefe der Voraussetzung), darunter in einer Klammer, was sie ausbilden oder bauen,
+  und die Zauber, die sie freischalten (`Tribe.SPELL_PREREQUISITES`); die Startzauber stehen nicht darin.
+  Goldene Pfeile = Voraussetzung live aus `Tribe.BUILDING_PREREQUISITES` („oder“ bei mehreren). Lage der Kästen
+  von Hand (`TechTree.NODES`). Rechts die Wahl der Schamanin: ihre Gaben (`Handbook.shaman_text`) und grün
+  markierte Kästen mit Abzeichen (`Balance.SHAMAN_BUILDING_SPEED` als „×2“, dazu `SHAMAN_EXTRA_MARKS`:
+  Overdrive der Fuchsmagierin, Panzerreparatur der Drachenmaid, Hüttenausbau der Feenkönigin). Tooltip je Kasten
+  mit Kosten, Voraussetzung bzw. Ausbildungsort. Die übrigen Reiter blieben unverändert. Bilder:
+  `tests/diag_tech_tree_look.gd` (ohne `--headless`).
   **Fahrzeugleben (Nutzervorgabe 2026-12-12):** die Fahrzeuge nennen in der Faktenzeile ihre Leben
   (`Handbook.lives_text`: Katapult 1, Feuerramme `FIRERAM_FIRE_LIVES`, Luftschiff `AIRSHIP_HULL_HITS`,
   Bolzenwerfer 1) und im Text, was sie kostet und ob es zurückkommt; die Einleitung
@@ -2449,13 +2814,57 @@ später Tierzucht) und etwas Balancing.
 - **KI:**
   - Jede KI baut **eine Ritualkammer** als Schlüssel für die Golemzauber (`Balance.AI_GOLEM_KEY_CHAMBERS`,
     `AIPersonality.ritual_target`), auf derselben Sprosse wie die Fuchsmagierin direkt nach dem Tempel; die
-    Sprosse blockiert die Leiter nicht, solange kein Tempel oder Feuertempel fertig ist. **Opfern** tut weiterhin
-    nur die Fuchsmagierin (`ritual_chambers` > 0, `_tick_ritual`).
+    Sprosse blockiert die Leiter nicht, solange kein Tempel oder Feuertempel fertig ist. **Opfern** tut die
+    Fuchsmagierin immer, seit 2026-12-21 jede andere KI, sobald ihre Ritual-Linie läuft
+    (`AIPersonality.sacrifices`, §7 „Ausbaulinien der KI“).
   - Die Försterei-Sprossen warten auf eine fertige Kaserne (`counts["forester_unlocked"]`), ohne die Leiter zu
     blockieren.
   - In der Ladeplanung (`_tick_spell_charging`) zählt ein gesperrter Zauber als voll: die KI spart nicht auf ihn
     und rechnet ihn nicht ins Zeitbudget.
 - Prüfung: `tests/test_spell_locks.gd`.
+
+### Konzept: Göttervision und Stampede (Nutzervorgabe 2026-12-21, noch nicht gebaut)
+
+Zwei neue Zauber, vorerst nur als Konzept festgehalten. Nummern (17, 18), Hotkeys, Sounds und Optik sind noch
+nicht vergeben.
+
+**Göttervision** — Aufklärung ohne Einheit vor Ort.
+- **2 Ladungen**, Mana je Ladung **mehr als das Erdbeben** (über 360; genauer Wert offen).
+- **Reichweite unbegrenzt:** jeder Punkt der Karte ist ein gültiges Ziel, auch unerkundeter. Die Schamanin läuft
+  also nicht los, sondern zaubert an Ort und Stelle. Die Untergrenze von 9 m Reichweite gilt damit ohnehin.
+- **Effekt:** am Zielpunkt wird **10 s lang** ein Kreis mit **20 m Radius** aufgedeckt, als stünde dort eine
+  eigene Einheit mit dieser Sicht. Es gelten die Regeln des Nebels (§3 „Nebel des Krieges“): das Gebiet ist danach
+  erkundet, gesehene Feindgebäude bleiben im Gedächtnis, feindliche Einheiten sind während der 10 s sichtbar,
+  anwählbar und angreifbar. Danach deckt sich der Nebel wieder zu.
+- Technisch wäre das eine zeitlich begrenzte Sichtquelle ohne Körper, die `FogOfWar` neben Einheiten und Gebäuden
+  zählt.
+- **Offen:** genauer Preis; Bauvoraussetzung (Zaubersperre); was der Zauber in Modi ohne Nebel tut (gesperrt
+  oder ausgeblendet); ob der Gegner die Vision bemerkt; Nutzung durch die KI.
+
+**Stampede** — Tierplage, die den Wald des Gegners frisst.
+- **2 Ladungen**, Reichweite **11 m**. Mana je Ladung offen.
+- **Effekt:** am Zielpunkt erscheinen auf einen Schlag rund **20 Tiere**, Affen und Rehe gemischt (Verhältnis
+  offen), als neutrale Tiere des `AnimalManager` (§4 „Tiere“). Sie machen sich sofort über die Bäume in der
+  Umgebung her.
+- **Baumzerstörung kommt aus dem Vermehrungsdrang** (Nutzervorgabe 2026-12-21): einen eigenen Fraß-Effekt
+  gibt es nicht. Wie jedes Tier frisst die Mutter vor jedem Jungen **ein Holz** eines Baums in der Nähe
+  (§4 „Tiere“, `TreeManager.browse_tree`): der Baum wird eine Wuchsstufe kleiner, das letzte Holz fällt ihn. Weil
+  die Stampede-Tiere sich viel schneller vermehren, fressen sie entsprechend schneller Holz und vernichten so den
+  Wald um den Zielpunkt; dem Gegner fehlt danach Holz.
+- **Anders als normale Tiere:**
+  - **keine Scheu:** sie fliehen nicht vor Einheiten (kein `FLEE`) und meiden keine Gebäude;
+  - **Vermehrung hat oberste Priorität** und läuft deutlich schneller als bei wilden Tieren (kürzere
+    Geburtsuhr, gelockerte Bedingungen). Jede Geburt kostet weiter ein Holz.
+- Der Zauber muss auch in Partien ohne Tiere wirken: der `AnimalManager` läuft dann trotzdem und nimmt nur die
+  beschworenen Tiere auf.
+- **Offen:**
+  - Wie schnell sie sich vermehren (Geburtsuhr) und welche Bedingungen für sie wegfallen (Tragfähigkeit,
+    Rudelgröße, Gebäude in 20 m).
+  - Mischung Affen/Rehe; ob die Jungen die Eigenschaften erben; ob die Plage gegen `ANIMAL_MAX` und die
+    Tragfähigkeit zählt oder eine eigene Obergrenze hat; ob sie irgendwann abklingt.
+  - Gegenmittel: Tiere nehmen bisher keinen Schaden. Ohne Jagd oder Schaden durch Zauber und Einheiten wäre die
+    Plage nicht zu stoppen.
+  - Bauvoraussetzung (naheliegend: Tierfarm); Nutzung durch die KI.
 
 ## 7. Skirmish-KI
 
@@ -2614,6 +3023,34 @@ Welle (`_attack_target_position`) und Zaubervorstoß gehen dorthin, sonst wie bi
 **Erste Werkstätten (Nutzermeldung 2026-12-05 „nie Zeppeline"):** die Werft war die letzte Sprosse der Bauordnung;
 gemessen baute in 20 min Seenland keine KI eine (auch nicht mit fast 1000 Anhängern). Ab `AI_FIRST_SHOPS_POP` (100)
 Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor der Lager-Skalierung.
+
+**Ausbaulinien der KI (Nutzervorgabe 2026-12-21):** Tierfarm, Dampfmaschinenhalle mit Sägewerk und Ritualkammer
+gehören alle zur KI, auch als Schlüssel der Zauber, die Engelsgolemin mit dabei. Die KI baut sie nicht auf einmal,
+sondern setzt Prioritäten nach dem Wesen; im Endspiel stehen alle drei. Drei Linien (`AIPersonality.tech_order`):
+**Dampf** (Sägewerk + Dampfmaschinenhalle), **Farm** (Tierfarm), **Ritual** (Opfern, Engelsgolemin).
+- Reihenfolge je Wesen: Aggressiv Dampf → Ritual → Farm, Ökonom Farm → Ritual → Dampf, Verteidiger Dampf → Farm →
+  Ritual. Die Linien starten nach ihrem Platz bei `AI_TECH_BRANCH_POPS` (100 / 150 / 200 Anhänger,
+  `branch_active`). Die führende Linie baut ab `AI_TECH_LEAD_EXTRA_POP` (260) je Gebäude eines mehr (Ritual: eine
+  zweite Kammer, `ritual_target`).
+- Leiter: `AIPersonality.tech_rungs` liefert die Sprossen, `AIState.tech_rung` nimmt die erste offene (nicht
+  freigeschaltete Gebäude überspringt sie, die Dampfhalle erst mit `STEAM_FACTORY_BOARD_COST` Brettern auf Lager).
+  Solange eine Dampfhallen-Sprosse offen ist, sägt das Sägewerk über `AI_SAWMILL_BOARD_RESERVE` hinaus
+  (`AIState.steam_factory_waits_for_boards`): die Halle kostet 13 Bretter, die Reserve ist 8 — sonst baute die KI
+  nie eine Halle (gemessen 2026-12-21: 969 Anhänger, Sägewerk mit 8 Brettern, keine Dampfhalle).
+  Ebenso baut die KI keine Druck-Hütte mehr, sobald ihr Wohnraum den Hardcap `TRIBE_MAX_UNITS` deckt
+  (`next_building_kind`): vorher setzte ein Stamm nahe 1000 Hütte um Hütte und erreichte die Linien nie.
+  Ohne die Angabe gelten die alten festen Sprossen ab `AI_FIRST_SHOPS_POP`.
+- Ritualkammer: die eine Schlüsselkammer baut weiter jede KI nach dem Tempel (§6 „Zaubersperren“). **Opfern**
+  beginnt, wenn die Ritual-Linie läuft (die Fuchsmagierin immer). Lebt eine Engelsgolemin der KI, füttert sie die
+  Kammer auch beim Sammeln einer Welle ohne vollen Wohnraum (`AIState.ritual_batch`, `feed_angel`).
+- Engelsgolemin: Zauberziel aller Wesen (Aggressiv nach dem Dämonengolem, Ökonom nach dem Golem, Verteidiger nach
+  dem Erdbeben), aber nur, solange die KI opfert und weniger als `AI_ANGEL_MAX` (1) lebt (`goals_for`,
+  `AIGolems.may_summon_angel`). Beschwören: im Feld vor Dämon, Golem, Genesis, zu Hause nach der Genesisgolemin.
+- Schamaninnen schieben schwach (`favor_branch`, eine Linie einen Platz vor): Werwölfin und Feenkönigin Farm,
+  Harpie und Drachenmaid Dampf, Fuchsmagierin Ritual (dazu wie bisher ihre zwei Kammern); die Lamia nichts. Die
+  Gaben der Schamaninnen werden noch überarbeitet.
+- Diagnose: `tests/diag_ai_match.gd` zeigt je KI „Linien … | Dampfhalle, Panzer | Tierfarm | Engelsgolemin“.
+  Prüfung: `tests/test_ai_tech.gd`.
 
 **Nebel des Krieges (Nutzervorgabe 2026-12-20, `AIController.fog`):** die KI schummelt bei der Sicht nicht. Ihre
 Ziel-, Angriffs-, Zauber- und Golementscheidungen sehen feindliche Einheiten nur in der Sicht ihres Stammes

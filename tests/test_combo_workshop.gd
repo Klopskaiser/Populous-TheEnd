@@ -16,6 +16,7 @@ const TRAINING_HALL_SCENE: PackedScene = preload("res://scenes/buildings/trainin
 const TEMPLE_SCENE: PackedScene = preload("res://scenes/buildings/temple.tscn")
 const FIREWARRIOR_CAMP_SCENE: PackedScene = preload("res://scenes/buildings/firewarrior_camp.tscn")
 const RITUAL_CHAMBER_SCENE: PackedScene = preload("res://scenes/buildings/ritual_chamber.tscn")
+const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const TECHNICIAN_SCENE: PackedScene = preload("res://scenes/units/technician.tscn")
 
@@ -180,7 +181,8 @@ func test_prerequisites_must_stand() -> void:
 	var w: Dictionary = _make_world()
 	var t: Tribe = w.tribe
 	check(not t.building_unlocked(&"airship_wharf"), "no training hall: wharf locked")
-	check(not t.building_unlocked(&"ritual_chamber"), "no temple: ritual chamber locked")
+	check(not t.building_unlocked(&"ritual_chamber"), "no watchtower: ritual chamber locked")
+	check(not t.building_unlocked(&"watchtower"), "no temple: watchtower locked")
 	check(t.building_unlocked(&"workshop"), "the workshop has no prerequisite")
 	check(w.commands.place_building(t, WHARF_SCENE, Vector2i(30, 30)) == null,
 		"placing a wharf is refused")
@@ -199,12 +201,18 @@ func test_prerequisites_must_stand() -> void:
 		_tick_world(w)
 	check(not t.building_unlocked(&"airship_wharf"), "the hall fell: locked again")
 	check(is_instance_valid(wharf) and wharf.health > 0, "the wharf placed before stays")
-	# Ritual chamber: temple OR fire temple.
+	# Mana path (2026-12-21): temple OR fire temple -> watchtower -> ritual chamber.
 	w.building_manager.place(FIREWARRIOR_CAMP_SCENE, t, Vector2i(80, 60), 0, true)
-	check(t.building_unlocked(&"ritual_chamber"), "a fire temple unlocks the ritual chamber")
+	check(t.building_unlocked(&"watchtower"), "a fire temple unlocks the watchtower")
+	check(not t.building_unlocked(&"ritual_chamber"), "but not the ritual chamber")
 	var t1: Tribe = w.tribe1
 	w.building_manager.place(TEMPLE_SCENE, t1, Vector2i(80, 90), 0, true)
-	check(t1.building_unlocked(&"ritual_chamber"), "so does a temple")
+	check(t1.building_unlocked(&"watchtower"), "so does a temple")
+	check(w.commands.place_building(t1, WATCHTOWER_SCENE, Vector2i(96, 90)) != null,
+		"and the watchtower can be placed")
+	check(not t1.building_unlocked(&"ritual_chamber"), "a tower site does not unlock the chamber")
+	w.building_manager.place(WATCHTOWER_SCENE, t1, Vector2i(96, 70), 0, true)
+	check(t1.building_unlocked(&"ritual_chamber"), "a finished watchtower unlocks the chamber")
 	check(w.commands.place_building(t1, RITUAL_CHAMBER_SCENE, Vector2i(60, 90)) != null,
 		"and the chamber can be placed")
 	_free_world(w)

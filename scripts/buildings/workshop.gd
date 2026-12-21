@@ -396,13 +396,20 @@ func _pile_reserved_by_peer(pile) -> bool:
 ## True while the workers should fetch more stock wood (counting what they
 ## already carry / have claimed on trees). Target = one product's worth.
 func wants_more_stock_wood() -> bool:
+	return stock_wood_missing() > 0
+
+
+## Stock wood still missing after what the workers already carry / have claimed on
+## trees (0 = stocked). Supply carriers (Brave.order_supply_wood) subtract their own
+## loads from it — they are not occupants, so this does not count them.
+func stock_wood_missing() -> int:
 	if not is_usable():
-		return false
+		return 0
 	var incoming: int = 0
 	for b in occupants:
 		if is_instance_valid(b):
 			incoming += b.carried_of(stock_uses_boards()) + b.claimed_tree_yield()
-	return stock_wood() + incoming < stock_target()
+	return maxi(0, stock_target() - stock_wood() - incoming)
 
 
 ## Whether a worker standing OUTSIDE should go fetch stock wood (Brave.

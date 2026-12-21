@@ -21,7 +21,8 @@ mit einer LIESMICH zu den Rechenmethoden; Ergebnisse dort in `einheiten\out`). B
 | `fuchs.py`, `fuchs_clips.py` | die Fuchsmagierin (Abschnitt „Fuchsmagierin“): Modell abgenommen, 13 Sheets im Spiel |
 | `echse.py`, `echse_clips.py` | die Drachenmaid (Abschnitt „Drachenmaid“): Echsenfrau mit kurzem Poncho, Flammenatem als einziger Angriff, 13 Sheets, seit 2026-12-19 im Spiel |
 | `fee.py`, `fee_clips.py` | die Feenkönigin (Abschnitt „Feenkönigin“): Ballettgolem mit Flügeln, 13 Sheets, seit 2026-12-19 im Spiel |
-| `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen |
+| `tiere.py`, `tiere_clips.py` | die neutralen Tiere (Abschnitt „Tiere“): Reh, Hirsch, Affe mit `eat`, `walk`, `fly`, `roll`, `dead`, seit 2026-12-21 im Spiel (`assets\animals`) |
+| `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen; Zellgröße aus dem Manifest |
 | `sheets\brave`, `sheets\warrior`, `sheets\technician`, `sheets\firewarrior`, `sheets\preacher` | gerenderte Sheets, Masken und `manifest.json` |
 | `bilder\` | Entwürfe, `bilder\vorschau\` die Vorschauen der Sheets |
 | `werkbank\<name>.blend` | die Szene zum Ansehen in Blender (aus dem Modus `entwurf`) |
@@ -921,6 +922,64 @@ Einheit).
   klassischen Schamanin.
 - **Offen:** Abnahme der Animationen; Gaben (Flammenstoß als Spielmechanik, Feuerimmunität, billigere
   Hausausbauten, Konzept in `plans\10n_shaman_kinds.md`) und Wählbarkeit.
+
+## Tiere (`tiere.py`, `tiere_clips.py`, Einheiten `reh`, `hirsch`, `affe`)
+
+Seit 2026-12-21, Nutzervorgabe: neutrale Tiere für die Welt, zuerst Rehe und Affen, nur Fressen und
+Gehen, in acht Blickrichtungen und im Stil der Fußeinheiten. Spielseite in `docs\game_spec.md` §4 „Tiere“.
+
+- **Reh und Hirsch** sind ein Körper mit zwei Sheet-Sätzen: `reh` (Hirschkuh, ohne Geweih, Ordner
+  `animal_deer`) und `hirsch` (mit Geweih, `animal_stag`), dieselben Clips. Begründung: Körperbau und Gang
+  sind gleich, nur das Geweih unterscheidet sie; im Spiel führt jedes Rehrudel genau ein Hirsch an.
+- **Affe** (`affe`, `animal_monkey`): kleiner Primat mit langem Schwanz, frisst hockend eine Frucht aus der
+  rechten Hand (Teil `Frucht`, nur im Clip `eat` sichtbar), geht auf allen vieren.
+- Körper aus Querschnitt-Tabellen (`H_*`, `A_*`) als Voxelhaut, eigenes Skelett, automatisch gewichtet
+  (`tiere.figur_bauen`, bricht bei ungewichteten Punkten ab). Augen, Nase, Geweih hängen starr am Kopf.
+  Farben `rh_*` und `af_*` in `tiere.FARBEN`; keine Stammesfarbe, keine Masken im Spiel.
+- Clips (`tiere_clips.py`): `eat` 8 Bilder, 5 fps (Rehe: Kopf am Boden, beißen, Ohren- und Wedelzucken; Affe:
+  Frucht zum Mund), `walk` 8 Bilder, 10 fps (Rehe Trab mit diagonalen Beinpaaren, Affe Vierfüßergang).
+  Vorzeichen der Drehungen: +X = Bein nach hinten, Hals/Kopf nach unten, Schwanz nach oben.
+- Seit 2026-12-21 (plans/10p Stufe 1b) auch `fly` (8 Bilder, 8 fps: auf der Seite, Beine zappeln), `roll`
+  (8 Bilder, 10 fps: einmal um die Längsachse, Beine angezogen) und `dead` (1 Bild: auf der Seite, Hals
+  gestreckt). Alle drei sind **liegend gerendert** (`'liegt': True`, `_laengs(grad)` dreht den ganzen Körper um
+  die Längsachse durch die Hüfte; `fly` zusätzlich `'boden': False`). `TierFigur.setzen` mittelt liegende Posen
+  waagerecht in der Zelle, sonst stießen Rücken oder Beine an. Im Spiel stehen sie deshalb nicht in
+  `AnimalRenderer.ROLLED_ANIMS`.
+- **Zellen:** Hirschkuh 96 × 96, Hirsch 112 × 112 (seit 2026-12-21: mit Geweih passte er geworfen nicht in
+  96 px), Affe 64 × 64 (`tiere.ZELLEN`), Maßstab wie die Einheiten (`PX_JE_M` 46). Der
+  Fußpunkt liegt 10 px über dem Zellboden (`tiere.FUSS_PX`, im Manifest `foot_px`), sonst stießen die Hufe
+  in den Rückansichten unten an. Der Rehkörper sitzt um 0,14 m versetzt in der Zelle (`tiere.VERSATZ`), damit
+  Kopf und Hinterteil in den Seitenansichten gleich viel Rand haben. Der Entwurf nimmt eine Querformat-Kamera
+  (`tiere.ENTWURF`).
+- Der `UnitRenderer` des Spiels kann diese Zellen nicht (ein Atlas mit einer Zellgröße für alle Einheiten,
+  festes Quad 0,96 × 1,44 m, Fußpunkt 7 px); die Tiere zeichnet deshalb der eigene `AnimalRenderer`, der Größe
+  und Fußpunkt aus dem Manifest liest.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- reh entwurf
+```
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- reh sheets
+```
+
+(ebenso `hirsch` und `affe`; ein Sheets-Lauf dauert rund 1 min.) Ansehen mit `vorschau.py` (liest die
+Zellgröße aus dem Manifest), dann ins Spiel kopieren, nur Bilder und Manifest (die Masken braucht das Spiel
+nicht):
+
+```powershell
+foreach ($p in @(@('animal_deer','deer'), @('animal_stag','stag'), @('animal_monkey','monkey'))) { foreach ($f in @('eat.png','walk.png','fly.png','roll.png','dead.png','manifest.json')) { Copy-Item "D:\game\Populous-TheEnd\tools\einheiten\sheets\$($p[0])\$f" "D:\game\Populous-TheEnd\assets\animals\$($p[1])\" } }
+```
+
+danach `--headless --import`. Im Spiel ansehen: `tests\diag_animals_look.gd` (ohne `--headless`; mit `harm=1`
+die Bilder von Brand, Wurf, Rollen und Leiche).
+
+Stand 2026-12-21: alle drei gerendert und im Spiel (Dornwildnis), Abnahme der Optik durch den Nutzer offen.
+Größen im Sheet: Reh `eat` 43–54 px, `walk` 55–75 px breit; Hirsch `walk` 68–87 px; Affe 27–47 px.
+Die Kopie der Baukette in gymnastikschuh (`einheiten`) hat die Tiere noch nicht.
+
+Seit 2026-12-21 auch `fly`, `roll`, `dead` gerendert und im Spiel (Abnahme offen). Neue Clips in
+`tiere_clips.CLIPS` eintragen; das Spiel lädt jede Animation aus dem Manifest.
 
 ## Stolpersteine
 

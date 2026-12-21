@@ -61,6 +61,12 @@ func _spawn(w: Dictionary, scene: PackedScene, at: Vector3, tribe_id: int = 0) -
 	return w.unit_manager.spawn_unit(scene, tribe_id, at)
 
 
+## Puts a test foe back on its spot (shots knock it back) — position and the move kernel's copy.
+func _pin(u: Unit, at: Vector3) -> void:
+	u.position = at
+	u._sync_soa_pos()
+
+
 func _tank(w: Dictionary, scene: PackedScene = CROSSBOW_TANK, tribe_id: int = 0) -> SteamTank:
 	return _spawn(w, scene, w.nav.cell_to_world(Vector2i(60, 60)), tribe_id) as SteamTank
 
@@ -207,13 +213,17 @@ func test_attack_move_stops_in_range_and_moves_on() -> void:
 	foe.max_health = 100000
 	foe.health = 100000
 	foe.push_immune = true
-	foe.speed = 0.0
+	foe.set_walk_speed(0.0)   # also the move kernel's copy, or a held chase walks on
+	# The bolts knock the foe back (push_immune covers only crowd pushes): pin it while the tank
+	# engages, else it drifts out of range and the tank rightly lets it go.
+	var pin: Vector3 = foe.position
 	var start: Vector3 = tank.position
 	var dest: Vector3 = start + Vector3(30, 0, 0)
 	tank.order_move(dest, false, true)
 	var engaged: bool = false
 	for i in range(200):
 		_tick_world(w)
+		_pin(foe, pin)
 		if tank.attack_target == foe and not tank._has_path() and tank.reach_dist_to(foe) <= tank.fire_range():
 			engaged = true
 			break
@@ -222,7 +232,9 @@ func test_attack_move_stops_in_range_and_moves_on() -> void:
 	check(d <= tank.fire_range() - Balance.ATTACK_MOVE_RANGE_MARGIN + 0.3 and d > tank.fire_range() - 3.0,
 		"it stands at range - 1 m (%.1f m, range %.1f)" % [d, tank.fire_range()])
 	var held: Vector3 = tank.position
-	_tick_world(w, 30)
+	for i in range(30):
+		_tick_world(w)
+		_pin(foe, pin)
 	check(tank.position.distance_to(held) < 0.5, "and holds there while the foe is in range")
 	check(tank.ammo < tank.magazine, "firing (ammo %d/%d)" % [tank.ammo, tank.magazine])
 	# The foe leaves the range (still within the aggro radius): no chase, the route goes on.
@@ -268,18 +280,21 @@ func test_cannon_backs_off_from_a_too_close_target() -> void:
 	foe.max_health = 100000
 	foe.health = 100000
 	foe.push_immune = true
-	foe.speed = 0.0
-	check(tank._flat_dist(tank._turret_pivot(), foe.position) < tank.min_range, "the foe starts too close")
+	foe.set_walk_speed(0.0)   # also the move kernel's copy, or a held chase walks on
+	var start_dist: float = tank._flat_dist(tank._turret_pivot(), foe.position)
+	check(start_dist < tank.min_range, "the foe starts too close")
 	var start: Vector3 = tank.position
 	var pin: Vector3 = foe.position
 	tank.order_attack(foe)
 	var backed: bool = false
 	for i in range(160):
 		_tick_world(w)
-		foe.position = pin   # a foe that stays put (a brave would walk after the tank)
+		_pin(foe, pin)   # a foe that stays put (a brave would walk after the tank)
 		backed = backed or tank.reversing
 	check(backed, "it backed up (the gun stays on the foe)")
-	check(tank.position.x < start.x - 1.0, "away from the foe (%.1f m)" % (start.x - tank.position.x))
+	# Exactly as far as the minimum range needs (it stops and fires there), not a fixed distance.
+	check(start.x - tank.position.x >= tank.min_range - start_dist - 0.1,
+		"away from the foe (%.2f m, %.2f m needed)" % [start.x - tank.position.x, tank.min_range - start_dist])
 	check(tank._flat_dist(tank._turret_pivot(), foe.position) >= tank.min_range,
 		"out of the minimum range (%.1f m)" % tank._flat_dist(tank._turret_pivot(), foe.position))
 	check(tank.ammo < tank.magazine, "and then fired (ammo %d/%d)" % [tank.ammo, tank.magazine])
@@ -341,6 +356,24 @@ func test_fires_at_passing_foes_while_closing_in() -> void:
 	check(tank.reach_dist_to(far_foe) > tank.fire_range(), "the target is still out of range")
 	check(tank.ammo < tank.magazine,
 		"yet it fires at the foe it passes (ammo %d/%d)" % [tank.ammo, tank.magazine])
+	_free_world(w)
+
+
+## A passing foe the gun had picked dies and is freed before the next scan (debug battle
+## 2026-12-21: script error in _opportunity_ok on the freed unit): the gun drops it and
+## scans anew instead of failing.
+func test_a_freed_passing_foe_is_dropped() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK)
+	_man(w, tank)
+	var gone: Node = BRAVE_SCENE.instantiate()
+	tank._opportunity = gone
+	gone.free()
+	tank._opportunity_timer = 1.0
+	tank._tick_gun(TICK)
+	check(tank._opportunity_timer == SteamTank.OPPORTUNITY_SCAN,
+		"the freed foe fails the check and the gun scans anew")
+	check(tank._gun_target == null, "nothing left to shoot at")
 	_free_world(w)
 
 
@@ -826,6 +859,24 @@ func test_crewed_tanks_repair_out_of_combat() -> void:
 	_free_world(w)
 
 
+## User spec 2026-12-21: the dragon maid's tribe repairs its steam tank and its Bolzenwerfer
+## Ausf. B (the crossbow tank) twice as fast (10 HP/s).
+func test_dragon_maid_tanks_repair_twice_as_fast() -> void:
+	for scene in [CANNON_TANK, CROSSBOW_TANK]:
+		var w: Dictionary = _make_world()
+		w.tribe.shaman_kind = ShamanKind.DRAGON_MAID
+		var tank: SteamTank = _tank(w, scene)
+		_man(w, tank)
+		var foe: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(40, 0, 0), 1)
+		tank.take_damage(300, foe)
+		var low: int = tank.health
+		for i in range(int(Balance.STEAM_TANK_REGEN_DELAY / TICK) + int(4.0 / TICK)):
+			tank._tick_regen(TICK)
+		check(absi(tank.health - (low + 40)) <= 10,
+			"%s: about 10 HP/s after the delay (%d -> %d)" % [tank.unit_kind(), low, tank.health])
+		_free_world(w)
+
+
 ## User spec: unmanned siege vehicles do not count toward the tribe's caps.
 func test_unmanned_vehicles_do_not_count_toward_caps() -> void:
 	var w: Dictionary = _make_world()
@@ -836,4 +887,43 @@ func test_unmanned_vehicles_do_not_count_toward_caps() -> void:
 	check(w.tribe.owned_vehicle_count(&"siege") == 1, "with a crew member on the way it counts")
 	brave.leave_crew()
 	check(w.tribe.owned_vehicle_count(&"siege") == 0, "empty again: no longer counted")
+	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-21: der Panzer explodiert wie die Feuerramme (30 Schaden und Wegschleudern,
+## Gebaeude eine Stufe, Fahrzeuge ein Feuertreffer, eigene Leute und andere Panzer eingeschlossen), aber
+## die Abstaende 2 m vor, 4 m hinter und 1,5 m neben gelten ab den Rumpfkanten statt ab der Mitte; ein
+## anderes Fahrzeug trifft es, sobald sein Rumpf hineinreicht.
+func test_the_death_blast_counts_from_the_hull_edges() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK, 0)
+	var p: Vector3 = tank.position
+	var fwd: Vector3 = tank._model_heading()
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right: Vector3 = Vector3(-fwd.z, 0.0, fwd.x)
+	var reach: Vector3 = tank.blast_reach()
+	check_near(reach.x, 1.85 + 2.0, "3,85 m ahead of the centre: 2 m beyond the front edge")
+	check_near(reach.y, 1.85 + 4.0, "5,85 m behind: 4 m beyond the rear")
+	check_near(reach.z, 1.3 + 1.5, "2,8 m to each side: 1,5 m beyond the flank")
+	var front_in: Unit = _spawn(w, BRAVE_SCENE, p + fwd * 3.5, 1)
+	var front_out: Unit = _spawn(w, BRAVE_SCENE, p + fwd * 4.3, 1)
+	var back_in: Unit = _spawn(w, BRAVE_SCENE, p - fwd * 5.5, 1)
+	var back_out: Unit = _spawn(w, BRAVE_SCENE, p - fwd * 6.3, 1)
+	var side_in: Unit = _spawn(w, BRAVE_SCENE, p + right * 2.5, 1)
+	var side_out: Unit = _spawn(w, BRAVE_SCENE, p + right * 3.2, 1)
+	var friend_in: Unit = _spawn(w, BRAVE_SCENE, p - right * 2.0 - fwd * 1.0, 0)
+	var foe_tank: SteamTank = _spawn(w, CROSSBOW_TANK, p + right * 3.8 + fwd * 1.0, 1) as SteamTank
+	var own_tank: SteamTank = _spawn(w, CROSSBOW_TANK, p - right * 3.8 - fwd * 2.0, 0) as SteamTank
+	var far_tank: SteamTank = _spawn(w, CROSSBOW_TANK, p + fwd * 9.0, 1) as SteamTank
+	tank._destroy_vehicle(true)
+	check(tank.state == Unit.State.DEAD, "the tank is destroyed")
+	for u in [front_in, back_in, side_in, friend_in]:
+		check(u.health == u.max_health - Balance.FIRERAM_DEATH_BLAST_DAMAGE,
+			"a unit inside takes the fire ram's blast damage (%s)" % [u.position - p])
+	for u in [front_out, back_out, side_out]:
+		check(u.health == u.max_health, "a unit beyond the edge distances stays unhurt (%s)" % [u.position - p])
+	check(foe_tank.health < foe_tank.max_health, "an enemy tank whose hull reaches in takes a fire hit")
+	check(own_tank.health < own_tank.max_health, "an own tank too (friendly fire)")
+	check(far_tank.health == far_tank.max_health, "a tank far ahead not")
 	_free_world(w)

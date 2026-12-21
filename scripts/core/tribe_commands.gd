@@ -551,15 +551,38 @@ func any_unreachable(units: Array[Unit], target: Vector3) -> bool:
 ## drop spot (like loose-chopped wood); non-braves just walk there.
 ## Returns the number of braves put on the pile — like order_chop, so the UI can
 ## blink its white confirmation ring only for an ACCEPTED order (10g).
+##
+## Many braves on one pile (user report 2026-12-21): a pile holds at most
+## WoodPile.MAX_AMOUNT, i.e. three loads, and everybody else used to walk to it for
+## nothing while the piles right next to it stayed on the ground. Now each pile of
+## the clicked heap (Brave.pickup_heap) gets as many braves as it has loads, the
+## clicked pile first; only braves beyond the whole heap go to the clicked pile.
 func order_pickup(units: Array[Unit], pile: WoodPile) -> int:
 	var assigned: int = 0
 	var movers: Array[Unit] = []
+	var heap: Array[WoodPile] = []
+	var loads: Array[int] = []
 	for unit in units:
 		if unit.state == Unit.State.DEAD or not _unit_active(unit):
 			continue
 		if unit is Brave:
-			(unit as Brave).order_pickup(pile)
-			if (unit as Brave).task_pile == pile:
+			var brave: Brave = unit as Brave
+			var target: WoodPile = pile
+			if is_instance_valid(pile) and not pile.is_empty():
+				if heap.is_empty():
+					var boards: bool = pile.amount <= 0 and pile.boards > 0
+					heap = brave.pickup_heap(pile.position, boards)
+					heap.erase(pile)
+					heap.push_front(pile)
+					for p in heap:
+						loads.append(ceili(float(p.count_of(boards)) / float(Brave.CARRY_CAPACITY)))
+				for i in range(heap.size()):
+					if loads[i] > 0 and is_instance_valid(heap[i]):
+						loads[i] -= 1
+						target = heap[i]
+						break
+			brave.order_pickup(target)
+			if brave.task_pile == target:
 				assigned += 1
 		else:
 			movers.append(unit)
@@ -753,8 +776,10 @@ func order_build(units: Array[Unit], building: Building) -> int:
 			(unit as Brave).order_build(building)
 			if (unit as Brave).job == building:
 				assigned += 1
+			elif (unit as Brave).order_supply_wood(building):
+				assigned += 1   # site full: carries wood to it (2026-12-21)
 			else:
-				movers.append(unit)   # site was full: at least walk over
+				movers.append(unit)   # site full and paid for: at least walk over
 		elif building.worker_can_reach(unit.position):
 			movers.append(unit)
 	if not movers.is_empty():
@@ -781,6 +806,8 @@ func order_repair(units: Array[Unit], building: Building) -> int:
 			(unit as Brave).order_repair(building)
 			if (unit as Brave).job == building:
 				assigned += 1
+			elif (unit as Brave).order_supply_wood(building):
+				assigned += 1   # no worker slot left: carries wood to it (2026-12-21)
 			else:
 				movers.append(unit)
 		elif building.worker_can_reach(unit.position):
@@ -831,6 +858,8 @@ func order_upgrade(units: Array[Unit], building: Building) -> int:
 			(unit as Brave).order_upgrade(building)
 			if (unit as Brave).job == building:
 				assigned += 1
+			elif (unit as Brave).order_supply_wood(building):
+				assigned += 1   # no worker slot left: carries wood to it (2026-12-21)
 			else:
 				movers.append(unit)
 		elif building.worker_can_reach(unit.position):
@@ -1048,20 +1077,31 @@ func order_workshop(units: Array[Unit], workshop: Workshop) -> void:
 		return
 	var movers: Array[Unit] = []
 	# A FULL Sägewerk (user spec 2026-12-20 spät): braves carry its boards out to
-	# where it delivers them (Sawmill.board_drop_point) instead of joining.
-	var haul: bool = workshop is Sawmill and (workshop as Sawmill).store_full()
+	# where it delivers them (Sawmill.board_drop_point) instead of joining. Since
+	# 2026-12-21 (user report: "Rechtsklick zum Abholen klappt nicht") also with
+	# fewer boards in the store: every brave that gets no free worker slot carries.
+	var mill: Sawmill = workshop as Sawmill
 	for unit in units:
 		if unit.state == Unit.State.DEAD or not _unit_active(unit):
 			continue
-		if haul and unit is Brave and unit.tribe_id == workshop.tribe_id \
-				and not (unit in workshop.occupants) \
-				and (unit as Brave).order_board_haul(workshop as Sawmill):
-			continue
-		if unit is Brave and unit.tribe_id == workshop.tribe_id \
-				and workshop.accepts_worker(unit as Brave):
-			(unit as Brave).order_workshop(workshop)
-		else:
+		if not (unit is Brave) or unit.tribe_id != workshop.tribe_id:
 			movers.append(unit)
+			continue
+		var brave: Brave = unit as Brave
+		if brave in workshop.occupants:
+			continue   # already on the crew
+		if mill != null and mill.stored_boards() > 0 \
+				and (mill.store_full() or not mill.has_free_slot_for(brave)) \
+				and brave.order_board_haul(mill):
+			continue
+		if workshop.accepts_worker(brave):
+			brave.order_workshop(workshop)
+			if brave.job == workshop:
+				continue
+		# No slot left (2026-12-21): carry stock wood to it while it is short.
+		if brave.order_supply_wood(workshop):
+			continue
+		movers.append(unit)
 	if not movers.is_empty():
 		order_move(movers, workshop.center_world())
 
@@ -1117,7 +1157,9 @@ func any_holds_wood_for_drop(units: Array[Unit]) -> bool:
 ##
 ## AI-INTERNAL: no UI caller, by explicit user decision. The architecture rule is
 ## still satisfied because the AI goes through this command; nothing in scripts/ui/
-## may call it.
+## may call it. The player gets supply carriers only INDIRECTLY (2026-12-21): braves
+## of a right-click on a site, upgrade, repair or workshop that find every worker
+## slot taken carry wood to it instead (order_build/_repair/_upgrade/_workshop).
 ## Returns the number of braves put on the job.
 func order_supply_wood(units: Array[Unit], target: Building) -> int:
 	if target == null or not is_instance_valid(target) or target.health <= 0:

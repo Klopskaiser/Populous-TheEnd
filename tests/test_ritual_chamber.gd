@@ -11,6 +11,7 @@ const MAX_TICKS: int = 4000
 
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const GOLEM_SCENE: PackedScene = preload("res://scenes/units/golem.tscn")
+const ANGEL_SCENE: PackedScene = preload("res://scenes/units/angel_golem.tscn")
 const CHAMBER_SCENE: PackedScene = preload("res://scenes/buildings/ritual_chamber.tscn")
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
 
@@ -329,3 +330,35 @@ func _glow_overrides(c: RitualChamber) -> Array:
 			if src != null and src.resource_name == RitualChamber.GLOW_MATERIAL:
 				out.append(mi.get_surface_override_material(i))
 	return out
+
+
+## Engelsgolemin (Nutzervorgabe 2026-12-21): jedes Opfer zaehlt fuer EINE von ihnen, reihum, immer — auch wenn
+## die Kammer auf Mana steht —, zusaetzlich zur Belohnung (Kill fuer eine andere Golemin oder Mana). Den
+## Belohnungs-Kill bekommt sie nie.
+func test_every_sacrifice_counts_for_one_angel_golemin_in_turn() -> void:
+	var w: Dictionary = _make_world()
+	var chamber: RitualChamber = _chamber(w)
+	var a1: AngelGolem = w.unit_manager.spawn_unit(ANGEL_SCENE, 0,
+		w.nav.cell_to_world(Vector2i(60, 60))) as AngelGolem
+	var a2: AngelGolem = w.unit_manager.spawn_unit(ANGEL_SCENE, 0,
+		w.nav.cell_to_world(Vector2i(70, 60))) as AngelGolem
+	var foreign: AngelGolem = w.unit_manager.spawn_unit(ANGEL_SCENE, 1,
+		w.nav.cell_to_world(Vector2i(80, 80))) as AngelGolem
+	w.tribe.ritual_feeds_golems = true
+	check(RitualChamber.kill_targets(w.tribe).is_empty(), "angels are no targets of the reward kill")
+	_sacrifice(w, chamber, 4)
+	check(a1.sacrifices == 2 and a2.sacrifices == 2, "four sacrifices: two for each (%d / %d)" % [
+		a1.sacrifices, a2.sacrifices])
+	check(a1.kills == 0 and a2.kills == 0, "no reward kills for them")
+	check(foreign.sacrifices == 0, "never an angel of another tribe")
+	var golem: Golem = w.unit_manager.spawn_unit(GOLEM_SCENE, 0,
+		w.nav.cell_to_world(Vector2i(60, 70))) as Golem
+	w.tribe.ritual_feeds_golems = false
+	_sacrifice(w, chamber, 2)
+	check(a1.sacrifices + a2.sacrifices == 6, "on mana they count as well")
+	check(golem.kills == 0, "the reward went to mana")
+	w.tribe.ritual_feeds_golems = true
+	_sacrifice(w, chamber, 2)
+	check(a1.sacrifices + a2.sacrifices == 8 and golem.kills == 1,
+		"on golemins: the golem gets the reward kill, the angels the sacrifices on top")
+	_free_world(w)

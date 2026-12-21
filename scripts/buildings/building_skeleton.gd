@@ -21,8 +21,15 @@ const DECAY_BY_STAGE: Array[float] = [0.0, 0.25, 0.45, 1.01]
 const DECAY_GONE: float = 1.01
 ## How much higher tiles go first (0 = pure chance); same as in the shader.
 const HEIGHT_WEIGHT: float = 0.25
-## Edge of a shell tile (metres); must match decay_tile of the shell materials.
-const TILE: float = 0.6
+## Edge of a shell triangle (metres); must match decay_tile of the shell materials.
+const TILE: float = 1.0
+## Same as DECAY_JITTER, DECAY_HALVED and DECAY_LAYER in the shader: shift of a lattice
+## point (edges, per 2D axis), share of halved triangles (of 65536), depth layer (edges).
+## With these the largest piece has at most four times the area of the smallest
+## (user spec 2026-12-21; test_building_visuals measures it).
+const TILE_JITTER: float = 0.06
+const TILE_HALVED: int = 29491
+const TILE_LAYER: float = 1.5
 ## Same offset as DECAY_OFFSET in the shader.
 const DECAY_OFFSET: Vector3 = Vector3(0.37, 0.11, 0.73)
 const BEAM_TEX_METRES: float = 0.6
@@ -30,7 +37,7 @@ const BEAM_COLOR: Color = Color(0.42, 0.29, 0.17)
 ## Cap per stage loss: enough to read as "bits fly off", few enough to stay cheap.
 const MAX_TILE_SHARDS: int = 26
 const MAX_BEAM_SHARDS: int = 18
-## A flying tile is a bit smaller than the hole it leaves.
+## A flying piece is a bit smaller than the hole it leaves.
 const SHARD_TILE_SCALE: float = 0.85
 const SHELL_SHADER: Shader = preload("res://shaders/building_shell.gdshader")
 const MASK32: int = 0xFFFFFFFF
@@ -315,25 +322,22 @@ static func _jitter(i: int, k: int) -> float:
 
 func _add_tile_shard(shards: BuildingShards, t: Dictionary, centre: Vector3, i: int) -> void:
 	var mi: MeshInstance3D = _hull[int(t.mesh)]
+	var corners: Array[Vector3] = tile_corners(t)
 	var n: Vector3 = t.n
-	var p0: Vector3 = t.p0
-	var c: Vector3 = t.centre
-	c -= n * n.dot(c - p0)
-	var t1: Vector3 = (t.e1 as Vector3).normalized()
+	var c: Vector3 = (corners[0] + corners[1] + corners[2]) / 3.0
+	var t1: Vector3 = (corners[1] - corners[0]).normalized()
 	var t2: Vector3 = n.cross(t1).normalized()
-	var hs: float = TILE * 0.5 * SHARD_TILE_SCALE
 	var verts: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
-	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var q: Vector3 = c + t1 * corner.x * hs + t2 * corner.y * hs
-		verts.append(Vector3(corner.x * hs, corner.y * hs, 0.0))
-		uvs.append(_uv_at(t, q))
+	for q in corners:
+		var r: Vector3 = (q - c) * SHARD_TILE_SCALE
+		verts.append(Vector3(r.dot(t1), r.dot(t2), 0.0))
+		uvs.append(_uv_at(t, c + r))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
-	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, _decay_mats[int(t.mesh)][int(t.surface)])
@@ -397,20 +401,96 @@ static func _hash(c: Vector3i) -> int:
 	return h
 
 
-static func tile_cell(p: Vector3) -> Vector3i:
-	var q: Vector3 = (p / TILE + DECAY_OFFSET).floor()
-	return Vector3i(int(q.x), int(q.y), int(q.z))
+## Shifted lattice point g of the projection axis, in edges (decay_lattice() in the shader).
+static func _lattice(g: Vector2i, axis: int) -> Vector2:
+	var h: int = _hash(Vector3i(g.x, g.y, axis + 101))
+	var j: Vector2 = Vector2(float(h & 65535), float(h >> 16)) / 65535.0 * 2.0 - Vector2.ONE
+	return Vector2(float(g.x) + 0.5 * float(g.y), float(g.y) * 0.8660254) + j * TILE_JITTER
 
 
-## Same score as decay_score() in the shader: tiles below the decay value are gone.
-static func tile_score(cell: Vector3i, height: float) -> float:
-	var noise: float = float(_hash(cell) & 65535) / 65535.0
-	var y: float = (float(cell.y) + 0.5 - DECAY_OFFSET.y) * TILE
-	return lerpf(noise, 1.0 - clampf(y / height, 0.0, 1.0), HEIGHT_WEIGHT)
+static func _edge(a: Vector2, b: Vector2, p: Vector2) -> float:
+	return (b - a).cross(p - a)
 
 
-## All shell tiles of this kind: one entry per (mesh, cell) with a triangle to cut the
-## flying tile from. Sampled once per kind from the mesh data; empty without real
+## Main axis of a face normal: 0 = x, 1 = y, 2 = z (ties as in the shader).
+static func _axis_of(n: Vector3) -> int:
+	var an: Vector3 = n.abs()
+	if an.x >= an.y and an.x >= an.z:
+		return 0
+	return 1 if an.y >= an.z else 2
+
+
+## Point in tile units (2D on the projection plane, depth along the axis) -> metres.
+static func _from_plane(axis: int, uv: Vector2, depth: float) -> Vector3:
+	var q: Vector3
+	match axis:
+		0: q = Vector3(depth, uv.y, uv.x)
+		1: q = Vector3(uv.x, depth, uv.y)
+		_: q = Vector3(uv.x, uv.y, depth)
+	return (q - DECAY_OFFSET) * TILE
+
+
+## Shell piece under the model-space point p on a face with normal n: the same piece as
+## decay_score() in the shader picks. Returns {key: Vector3i (unique per piece and
+## projection), score: float, axis: int, corners: PackedVector2Array (the piece, in
+## tile units on the projection plane)}.
+static func tile_at(p: Vector3, n: Vector3, height: float) -> Dictionary:
+	var axis: int = _axis_of(n)
+	var q: Vector3 = p / TILE + DECAY_OFFSET
+	var uv: Vector2
+	var d: float
+	var grad: Vector2
+	match axis:
+		0:
+			uv = Vector2(q.z, q.y); d = q.x; grad = -Vector2(n.z, n.y) / n.x
+		1:
+			uv = Vector2(q.x, q.z); d = q.y; grad = -Vector2(n.x, n.z) / n.y
+		_:
+			uv = Vector2(q.x, q.y); d = q.z; grad = -Vector2(n.x, n.y) / n.z
+	var st: Vector2 = Vector2(uv.x - uv.y * 0.57735027, uv.y * 1.15470054)
+	var base: Vector2i = Vector2i(floori(st.x), floori(st.y))
+	var pts: Array[Vector2] = []
+	for k in range(16):
+		pts.append(_lattice(base + Vector2i((k & 3) - 1, (k >> 2) - 1), axis))
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			for up in range(2):
+				var k0: int = di + 1 + (dj + 1) * 4
+				var a: Vector2 = pts[k0] if up == 0 else pts[k0 + 1]
+				var b: Vector2 = pts[k0 + 1] if up == 0 else pts[k0 + 5]
+				var c: Vector2 = pts[k0 + 4]
+				if _edge(a, b, uv) < 0.0 or _edge(b, c, uv) < 0.0 or _edge(c, a, uv) < 0.0:
+					continue
+				var cell: Vector2i = base + Vector2i(di, dj)
+				var full: Vector2 = (a + b + c) / 3.0
+				var corners: PackedVector2Array = PackedVector2Array([a, b, c])
+				var half: int = 0
+				var hh: int = _hash(Vector3i(cell.x * 2 + up, cell.y, axis + 7))
+				if (hh & 65535) < TILE_HALVED:
+					var corner: int = (hh >> 16) % 3
+					var v0: Vector2 = corners[corner]
+					var v1: Vector2 = corners[(corner + 1) % 3]
+					var v2: Vector2 = corners[(corner + 2) % 3]
+					var m: Vector2 = (v1 + v2) * 0.5
+					if _edge(v0, m, uv) < 0.0:
+						corners = PackedVector2Array([v0, v1, m])
+					else:
+						corners = PackedVector2Array([v0, m, v2])
+						half = 1
+				var centre: Vector2 = (corners[0] + corners[1] + corners[2]) / 3.0
+				var layer: int = floori((d + grad.dot(full - uv)) / TILE_LAYER)
+				var y: float = d + grad.dot(centre - uv) if axis == 1 else centre.y
+				var key: Vector3i = Vector3i(cell.x * 2 + up, cell.y * 2 + half, layer * 3 + axis)
+				var noise: float = float(_hash(key) & 65535) / 65535.0
+				var score: float = lerpf(noise,
+					1.0 - clampf((y - DECAY_OFFSET.y) * TILE / height, 0.0, 1.0), HEIGHT_WEIGHT)
+				return {"key": key, "score": score, "axis": axis, "corners": corners}
+	return {"key": Vector3i(0x7FFFFFFF, 0, axis), "score": 1.0, "axis": axis,
+		"corners": PackedVector2Array()}
+
+
+## All shell pieces of this kind: one entry per (mesh, piece) with the mesh triangle
+## whose plane the flying piece lies in. Sampled once per kind from the mesh data; empty without real
 ## mesh data (headless).
 func _tiles() -> Array:
 	if _tile_cache.has(kind):
@@ -423,10 +503,7 @@ func _tiles() -> Array:
 			if arr.is_empty():
 				continue
 			_sample_surface(arr, h, s, cells)
-	var out: Array = []
-	for rec in cells.values():
-		rec.centre = (rec.sum as Vector3) / float(rec.count)
-		out.append(rec)
+	var out: Array = cells.values()
 	_tile_cache[kind] = out
 	return out
 
@@ -457,7 +534,7 @@ func _sample_surface(arr: Array, h: int, s: int, cells: Dictionary) -> void:
 		var uv0: Vector2 = uvs[i0] if uvs.size() > i0 else Vector2.ZERO
 		var duv1: Vector2 = (uvs[i1] - uv0) if uvs.size() > i1 else Vector2.ZERO
 		var duv2: Vector2 = (uvs[i2] - uv0) if uvs.size() > i2 else Vector2.ZERO
-		var samples: int = clampi(int(ceil(area / (TILE * TILE) * 6.0)), 1, 40)
+		var samples: int = clampi(int(ceil(area / (TILE * TILE) * 14.0)), 1, 80)
 		for k in range(samples):
 			# R2 low-discrepancy points folded into the triangle.
 			var u: float = fposmod(0.5 + float(k) * 0.7548776662, 1.0)
@@ -466,14 +543,15 @@ func _sample_surface(arr: Array, h: int, s: int, cells: Dictionary) -> void:
 				u = 1.0 - u
 				v = 1.0 - v
 			var p: Vector3 = p0 + e1 * u + e2 * v
-			var cell: Vector3i = tile_cell(p)
-			var key: Vector4i = Vector4i(cell.x, cell.y, cell.z, h)
-			if cells.has(key):
-				cells[key].sum += p
-				cells[key].count += 1
+			var piece: Dictionary = tile_at(p, n, shell_height)
+			if (piece.corners as PackedVector2Array).is_empty():
 				continue
-			cells[key] = {"mesh": h, "surface": s, "score": tile_score(cell, shell_height),
-				"sum": p, "count": 1, "p0": p0, "e1": e1, "e2": e2, "n": n,
+			var k3: Vector3i = piece.key
+			var key: Vector4i = Vector4i(k3.x, k3.y, k3.z, h)
+			if cells.has(key):
+				continue
+			cells[key] = {"mesh": h, "surface": s, "score": piece.score, "axis": piece.axis,
+				"corners": piece.corners, "p0": p0, "e1": e1, "e2": e2, "n": n,
 				"uv0": uv0, "duv1": duv1, "duv2": duv2}
 
 
@@ -493,6 +571,27 @@ static func _uv_at(t: Dictionary, q: Vector3) -> Vector2:
 	var a: float = (d11 * d20 - d01 * d21) / den
 	var b: float = (d00 * d21 - d01 * d20) / den
 	return (t.uv0 as Vector2) + (t.duv1 as Vector2) * a + (t.duv2 as Vector2) * b
+
+
+## Corners of a shell piece (model space) in the plane of its mesh triangle.
+static func tile_corners(t: Dictionary) -> Array[Vector3]:
+	var axis: int = t.axis
+	var n: Vector3 = t.n
+	var q0: Vector3 = (t.p0 as Vector3) / TILE + DECAY_OFFSET
+	var uv0: Vector2
+	var d0: float
+	var grad: Vector2
+	match axis:
+		0:
+			uv0 = Vector2(q0.z, q0.y); d0 = q0.x; grad = -Vector2(n.z, n.y) / n.x
+		1:
+			uv0 = Vector2(q0.x, q0.z); d0 = q0.y; grad = -Vector2(n.x, n.z) / n.y
+		_:
+			uv0 = Vector2(q0.x, q0.y); d0 = q0.z; grad = -Vector2(n.x, n.y) / n.z
+	var out: Array[Vector3] = []
+	for uv in (t.corners as PackedVector2Array):
+		out.append(_from_plane(axis, uv, d0 + grad.dot(uv - uv0)))
+	return out
 
 
 # --- Building the skeleton ------------------------------------------------------------------

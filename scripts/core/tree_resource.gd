@@ -24,8 +24,16 @@ class_name TreeResource extends Node3D
 ## stage 3 (max. 3 wood). Each type has its own model slot with a procedural
 ## fallback; the `on_home` flag is cached and maintained by the TreeManager.
 ## New types are appended: the save game stores the enum value.
+##
+## THORN (2026-12-21, user spec "Dornbüsche können angreifbare Hindernisse sein"):
+## the thorn bush of the campaign worlds. It never grows or spreads and is placed
+## full-grown by a world or mission. Unlike every other type it BLOCKS: the
+## TreeManager makes the cells within Balance "blocks" cells around it solid in the
+## NavGrid while it stands. Braves clear it like a tree (2 wood, it shrinks with the
+## first cut), fire burns it down, and then the way is open. reach_extra() lets
+## the braves cut it from outside the blocked cells.
 
-enum TreeType {STANDARD, LEAF, BAMBOO, PALM}
+enum TreeType {STANDARD, LEAF, BAMBOO, PALM, THORN}
 
 const MAX_STAGE: int = 4
 ## Remaining wood per stage: 0 = sapling (0), then 1/2/3/4.
@@ -106,6 +114,18 @@ func max_stage() -> int:
 ## Wood still in the tree (a sapling holds none).
 func wood_yield() -> int:
 	return YIELDS[stage]
+
+
+## Cells around the tree's own cell it closes for walking (Balance "blocks", 0 for
+## every real tree).
+func blocked_cells() -> int:
+	return int(_params().get("blocks", 0))
+
+
+## How much farther than Brave.CHOP_RANGE a worker may stand to cut it: from the
+## edge of the cells it blocks.
+func reach_extra() -> float:
+	return float(blocked_cells()) * TerrainData.CELL_SIZE
 
 
 ## Seconds per single harvest; bigger trees take a bit longer.
@@ -394,7 +414,9 @@ func _create_click_body() -> void:
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
 	box.size = Vector3(1.2, 2.8, 1.2)
+	if type == TreeType.THORN:
+		box.size = Vector3(2.4, 1.4, 2.4)   # wide and low like the bush
 	shape.shape = box
-	shape.position.y = 1.4
+	shape.position.y = box.size.y * 0.5
 	body.add_child(shape)
 	add_child(body)

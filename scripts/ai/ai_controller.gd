@@ -48,6 +48,8 @@ class TickCache extends RefCounted:
 	var understaffed_airships: Array[Unit] = []
 	## Own living golems (all three kinds) — AIGolems lets them sit and stand (2026-11-21).
 	var golems: Array[Unit] = []
+	## Living own angel golems among `golems` (2026-12-21: she lives on sacrifices).
+	var angels: int = 0
 	## Own GROUND vehicles (siege / fire ram) — 10g Teil 3 fills their crews.
 	var ground_vehicles: Array[Unit] = []
 	## Usable workshops whose exit a finished vehicle blocks (Workshop.exit_blocked).
@@ -680,14 +682,17 @@ func tick_ai() -> void:
 	_tick_ritual(cache, serious)
 
 
-## Sends surplus braves into the ritual chambers (fox mage, phase 10n). Runs AFTER
+## Sends surplus braves into the ritual chambers (fox mage, phase 10n; since 2026-12-21 every AI
+## whose ritual branch has started, AIPersonality.sacrifices). Runs AFTER
 ## the training, so the army gets the idle braves first; how many is decided by the
 ## pure AIState.ritual_batch (economy crew kept, never under a serious threat, while
-## a wave is gathered only with the housing full). The reward needs no AI: a living
+## a wave is gathered only with the housing full — or while an own angel golem lives, who grows
+## and lasts by them). The reward needs no AI: a living
 ## golemin gets the kills (Tribe.ritual_feeds_golems is on by default), otherwise
-## the chambers pay mana into a spell (RitualChamber.grant_reward).
+## the chambers pay mana into a spell (RitualChamber.grant_reward); the angel golem gets every
+## sacrifice on top (RitualChamber.angel_for).
 func _tick_ritual(cache: TickCache, serious: bool) -> void:
-	if personality.ritual_chambers <= 0 or cache.ritual_chambers.is_empty():
+	if not personality.sacrifices(cache.population) or cache.ritual_chambers.is_empty():
 		return
 	var room: int = cache.ritual_chambers.size() * Balance.AI_RITUAL_QUEUE_PER_CHAMBER \
 		- cache.ritual_queued
@@ -695,7 +700,7 @@ func _tick_ritual(cache: TickCache, serious: bool) -> void:
 		- cache.population <= Balance.AI_RITUAL_HOUSING_FULL_HEADROOM
 	var batch: int = AIState.ritual_batch(cache.brave_count - cache.sent_to_training,
 		_min_economy(cache),
-		housing_full, state == AIState.State.TRAIN, serious, room)
+		housing_full, state == AIState.State.TRAIN, serious, room, cache.angels > 0)
 	for i in range(mini(batch, cache.idle_left())):
 		var chamber: TrainingBuilding = null
 		for b in cache.ritual_chambers:
@@ -760,6 +765,8 @@ func build_tick_cache() -> TickCache:
 				cache.army_count += AIGolems.power_of(unit)
 				cache.army.append(unit)
 				cache.golems.append(unit)
+				if unit is AngelGolem:
+					cache.angels += 1
 			&"siege", &"fireram", &"airship", &"flak", &"steam_tank_crossbow", \
 					&"steam_tank_cannon":
 				# Manned vehicles march/fly with the wave (7f) — manned by ACTIVE
@@ -1162,7 +1169,11 @@ func next_building_kind(cache: TickCache) -> StringName:
 	counts["extra_foresters"] = personality.extra_foresters
 	counts["extra_shops"] = personality.extra_shops
 	counts["ritual_target"] = personality.ritual_target(cache.population)
+	# Tech branches (user spec 2026-12-21): sawmill/steam factory and animal farm in this AI's order.
+	counts["tech_rungs"] = personality.tech_rungs(cache.population)
 	counts["ritual_unlocked"] = tribe.building_unlocked(&"ritual_chamber")
+	# Since 2026-12-21 the watchtower needs a finished temple or fire temple, the chamber the tower.
+	counts["watchtower_unlocked"] = tribe.building_unlocked(&"watchtower")
 	# Since 2026-12-20 the forester needs a finished barracks (Tribe.BUILDING_PREREQUISITES).
 	counts["forester_unlocked"] = tribe.building_unlocked(&"forester")
 	# Bretter (Paket 2): the sawmill after the training hall, board towers once
@@ -2230,8 +2241,10 @@ func _tick_spell_charging() -> void:
 		# the plan neither saves for it nor counts it against the time budget.
 		listed.append({"id": spell.id, "cost": spell.charge_cost,
 			"full": spell.is_full() or spell.locked, "charges": spell.charges})
+	# The angel golem only as a goal while the AI sacrifices and has none (AIPersonality.goals_for).
 	var wanted: Array[StringName] = AIState.spell_charge_plan(listed,
-		tribe.charging_income(), personality.spell_reserve, personality.spell_goals)
+		tribe.charging_income(), personality.spell_reserve,
+		personality.goals_for(tribe.population(), _own_angel_count()))
 	# A big enemy golem attacked us (2026-12-05, _note_golem_threat): all income into
 	# lightning until it is full — it hits golems double.
 	if _lightning_priority_ticks > 0:
@@ -2675,6 +2688,15 @@ func _raid_target_raw() -> Vector3:
 
 
 ## The tribe's living golems (from the tick cache when there is one).
+## Living own angel golems.
+func _own_angel_count() -> int:
+	var n: int = 0
+	for u in tribe.units:
+		if is_instance_valid(u) and u is AngelGolem and u.state != Unit.State.DEAD:
+			n += 1
+	return n
+
+
 func _own_golem_count(cache: TickCache) -> int:
 	if cache != null:
 		return cache.golems.size()
@@ -2698,6 +2720,10 @@ func _summon_golem(shaman: Unit, aim: Vector3, at_home: bool, enemy_golem: Golem
 	for id in AIGolems.summon_order(at_home):
 		if enemy_golem != null and is_instance_valid(enemy_golem) \
 				and not AIGolems.summon_holds_its_own(id, enemy_golem.health):
+			continue
+		# The angel golem (2026-12-21) only while the AI sacrifices and has fewer than AI_ANGEL_MAX.
+		if id == &"angel_golem" and not AIGolems.may_summon_angel(_own_angel_count(),
+				personality.sacrifices(tribe.population())):
 			continue
 		# Worth it (2026-12-05): the foes around the aim must be worth the summon.
 		if _spell_worth(id, aim, WORTH_R_GOLEM) and _cast(id, at):
@@ -3363,8 +3389,13 @@ func _staff_workshops(cache: TickCache) -> void:
 ## Bretter (Paket 2): the AI saws for a board site, otherwise only up to
 ## AI_SAWMILL_BOARD_RESERVE boards — a full store of 20 would cost 40 wood nobody
 ## needs. Uses the player's own switch (Building.paused, "Sägen an/aus").
+## A steam-factory rung that is still waiting for its boards counts as demand too:
+## the hall costs STEAM_FACTORY_BOARD_COST (13) > AI_SAWMILL_BOARD_RESERVE (8), so the
+## mill stopping at the reserve would block the hall for good (found 2026-12-21).
 func _tick_sawmills(cache: TickCache) -> void:
-	var demand: bool = not cache.board_sites.is_empty() or not cache.steam_factories.is_empty()
+	var demand: bool = not cache.board_sites.is_empty() or not cache.steam_factories.is_empty() \
+		or AIState.steam_factory_waits_for_boards(personality.tech_rungs(cache.population),
+			int(cache.planned.get(&"steam_factory", 0)), tribe.building_unlocked(&"steam_factory"))
 	for sm in cache.sawmills:
 		if not is_instance_valid(sm):
 			continue

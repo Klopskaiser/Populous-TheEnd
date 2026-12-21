@@ -23,8 +23,8 @@ const VEHICLE_BURN_TIME: float = Balance.SIEGE_VEHICLE_BURN_TIME
 const SINK_SPEED: float = 0.8   # m/s downward while the wreck sinks
 ## Death blast of the vehicles that explode on destruction (explodes_on_destruction:
 ## fire ram, Bolzenwerfer — the same values for both, user spec 2026-12-11): a rect
-## 2 * BLAST_HALF_WIDTH wide, BLAST_FRONT ahead / BLAST_BACK behind the hull centre.
-## Hits EVERYTHING inside, the just-released own crew included.
+## 2 * BLAST_HALF_WIDTH wide, BLAST_FRONT ahead / BLAST_BACK behind the hull centre (the steam
+## tanks: from their hull edges, blast_reach). Hits EVERYTHING inside, the just-released own crew included.
 const BLAST_DAMAGE: int = Balance.FIRERAM_DEATH_BLAST_DAMAGE
 const BLAST_FRONT: float = Balance.FIRERAM_DEATH_BLAST_FRONT
 const BLAST_BACK: float = Balance.FIRERAM_DEATH_BLAST_BACK
@@ -450,16 +450,20 @@ func wreck_style() -> int:
 	return VehicleWreck.BLAST if explodes_on_destruction() else VehicleWreck.SPLINTER
 
 
-## The detonation: everything inside the rect along ∈ [-BLAST_BACK, BLAST_FRONT]
-## x |side| <= BLAST_HALF_WIDTH (heading frame, like the fire ram's flame rectangle).
+## The detonation: everything inside the rect along ∈ [-back, front] x |side| <= half width
+## (blast_reach, heading frame, like the fire ram's flame rectangle).
 ## Units take BLAST_DAMAGE plus the fireball throw-back arc; buildings take one
 ## destruction stage; ground vehicles one fire hit, a (low) airship one hull
 ## hit. Friendly fire on purpose — the released crew stands right at the wreck.
 func _death_blast(origin: Vector3, forward: Vector3) -> void:
 	var right: Vector3 = Vector3(-forward.z, 0.0, forward.x)
+	var reach: Vector3 = blast_reach()
+	var front: float = reach.x
+	var back: float = reach.y
+	var half_width: float = reach.z
 	if path_service != null:
-		var centre: Vector3 = origin + forward * ((BLAST_FRONT - BLAST_BACK) * 0.5)
-		var broad: float = (BLAST_FRONT + BLAST_BACK) * 0.5 + BLAST_HALF_WIDTH + 0.5
+		var centre: Vector3 = origin + forward * ((front - back) * 0.5)
+		var broad: float = (front + back) * 0.5 + half_width + 0.5 + _blast_widest_body()
 		for u in path_service.get_units_in_radius(centre, broad):
 			if u == self or u.state == State.DEAD:
 				continue
@@ -472,8 +476,9 @@ func _death_blast(origin: Vector3, forward: Vector3) -> void:
 			var rel: Vector3 = u.position - origin
 			var along: float = rel.x * forward.x + rel.z * forward.z
 			var side: float = rel.x * right.x + rel.z * right.z
-			if along < -BLAST_BACK or along > BLAST_FRONT \
-					or absf(side) > BLAST_HALF_WIDTH:
+			var margin: float = _blast_body_margin(u)
+			if along < -back - margin or along > front + margin \
+					or absf(side) > half_width + margin:
 				continue
 			if u is Airship:
 				u.register_hull_hit(origin)
@@ -490,20 +495,48 @@ func _death_blast(origin: Vector3, forward: Vector3) -> void:
 			# shared lift primitive, which handles the zero-direction case
 			# and amplifies hits on units that are already flying).
 			u.apply_lift(away, FireballBolt.PUSH_SPEED, FireballBolt.LIFT_SPEED)
+		# Animals in the blast alike (plans/10p stage 2).
+		for a in AnimalHarm.near(centre, broad):
+			if a.state == Animal.State.FLY or a.position.y - origin.y > 2.5:
+				continue
+			var rel_a: Vector3 = a.position - origin
+			var along_a: float = rel_a.x * forward.x + rel_a.z * forward.z
+			if along_a < -back or along_a > front or absf(rel_a.x * right.x + rel_a.z * right.z) > half_width:
+				continue
+			if not AnimalHarm.hurt(a, BLAST_DAMAGE, null, origin):
+				AnimalHarm.lift(a, Vector3(rel_a.x, 0.0, rel_a.z), FireballBolt.PUSH_SPEED, FireballBolt.LIFT_SPEED)
 	if building_manager != null:
 		# Centreline samples like the fire ram's _apply_flames; duplicate()
 		# because a stage can level a construction site and mutate the list.
 		var candidates: Array = building_manager.buildings.duplicate()
 		var blasted: Dictionary = {}
-		for i in range(int(BLAST_FRONT + BLAST_BACK)):
-			var sample: Vector3 = origin + forward * (-BLAST_BACK + 0.5 + float(i))
+		for i in range(int(ceil(front + back - 0.0001))):
+			var sample: Vector3 = origin + forward * (minf(-back + 0.5 + float(i), front))
 			var flat: Vector2 = Vector2(sample.x, sample.z)
 			for b in candidates:
 				if not is_instance_valid(b) or b.health <= 0 or blasted.has(b):
 					continue
-				if b.footprint_distance_to(flat) <= BLAST_HALF_WIDTH:
+				if b.footprint_distance_to(flat) <= half_width:
 					blasted[b] = true
 					b.apply_destruction_stages(1)
+
+
+## The death blast's rect: x = ahead of the hull centre, y = behind it, z = to each side. The fire ram's
+## numbers (BLAST_FRONT, BLAST_BACK, BLAST_HALF_WIDTH) from the centre; the steam tanks count them from
+## their hull edges (SteamTank.blast_reach, user spec 2026-12-21).
+func blast_reach() -> Vector3:
+	return Vector3(BLAST_FRONT, BLAST_BACK, BLAST_HALF_WIDTH)
+
+
+## How far beyond the rect the unit `u` is still hit (its body reaching in): 0 — the point counts. The
+## steam tank lets another vehicle's hull count (SteamTank._blast_body_margin).
+func _blast_body_margin(_u: Unit) -> float:
+	return 0.0
+
+
+## Widest margin _blast_body_margin can give (widens the unit query).
+func _blast_widest_body() -> float:
+	return 0.0
 
 
 ## Chunk size of the wreck in metres; <= 0 = the style's default (VehicleWreck.CELL).

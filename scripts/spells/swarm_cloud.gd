@@ -184,6 +184,7 @@ func _sting_nearby() -> void:
 			continue
 		u.note_harm(self)   # kill statistics: the sting counts for the caster
 		u.take_damage(DPS)
+	AnimalHarm.damage_in_radius(position, RADIUS, DPS)   # animals are stung too (plans/10p stage 2)
 
 
 func _ready() -> void:

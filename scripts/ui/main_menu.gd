@@ -111,7 +111,7 @@ func _ready() -> void:
 	cursor.menu_mode = true
 	add_child(cursor)
 
-	# Headless verification hook: `godot ... -- skirmish=N [map=<id>]` skips the
+	# Headless verification hook: `godot ... -- skirmish=N [map=<id>] [animals]` skips the
 	# menu and starts a skirmish with N AIs right away (the menu needs mouse input).
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	# Profiling shortcut (phase 8): `godot ... -- lagtest` starts the
@@ -167,7 +167,10 @@ func _ready() -> void:
 			map_arg = arg.get_slice("=", 1)
 	for arg in args:
 		if arg.begins_with("skirmish="):
-			_launch.call_deferred(MatchConfig.skirmish(int(arg.get_slice("=", 1)), map_arg))
+			var config: MatchConfig = MatchConfig.skirmish(int(arg.get_slice("=", 1)), map_arg)
+			# Neutral animals (2026-12-21): prepared for the skirmish, only on request.
+			config.animals = args.has("animals")
+			_launch.call_deferred(config)
 			return
 	# The battle behind the menu, one frame later so the menu shows first. Only in
 	# the tree: the suite builds the menu outside of it.

@@ -474,3 +474,65 @@ func test_saved_in_flight_she_comes_back_on_the_ground() -> void:
 		check(is_equal_approx(back.position.y, w.td.get_height(back.position.x, back.position.z)),
 			"standing on it")
 	_free_world(w)
+
+
+# --- Fairy queen (user spec 2026-12-21): harpy + lamia, no sinking, no fly animation -----------
+
+func test_fairy_queen_flies_and_swims() -> void:
+	var w: Dictionary = _make_world(ShamanKind.FAIRY_QUEEN)
+	var s: Shaman = _shaman(w, Vector2(64, 64))
+	check(s.swims() and s.flies_over_cliffs(), "she swims and flies over cliffs")
+	var hp: int = s.health
+	_land_throw(s, 50)
+	check(s.health == hp, "she lands unhurt (%d of %d)" % [s.health, hp])
+	_free_world(w)
+
+
+func test_fairy_queen_hovers_on_the_water_without_sinking() -> void:
+	var w: Dictionary = _make_world(ShamanKind.FAIRY_QUEEN, true)
+	var s: Shaman = _shaman(w, Vector2(42, 64))
+	s.position = Vector3(64.0, s.position.y, 64.0)
+	s.drown()
+	check(s.state != Unit.State.DEAD, "she does not drown")
+	check_near(s.position.y, TerrainData.SEA_LEVEL, "she stays at the surface", 0.001)
+	check(is_zero_approx(s._swim_drop), "drawn without sinking (%.2f m)" % s._swim_drop)
+	check(not s.water_splash_active(), "no water rings around her")
+	_free_world(w)
+
+
+func test_fairy_queen_flies_onto_a_plateau_without_the_fly_animation() -> void:
+	var w: Dictionary = _plateau_world(ShamanKind.FAIRY_QUEEN)
+	var s: Shaman = _shaman(w, Vector2(50, 64))
+	var target: Vector3 = Vector3(85.0, 0.0, 64.0)
+	s.order_move(target)
+	var up: Dictionary = _one_flight(w, s)
+	check(up.took_off, "she takes off at the cliff")
+	check(not up.fly_anim, "without a fly animation")
+	check(is_equal_approx(up.to.y, 12.0), "and lands on top (%.2f)" % up.to.y)
+	_walk_to_end(w, s)
+	check(Vector2(s.position.x - target.x, s.position.z - target.z).length() < 0.5,
+		"she reached the goal (%s)" % [s.position])
+	_free_world(w)
+
+
+## A lake and a cliff on one line: the harpy would not fly (water aborts her flight), the fairy
+## crosses the water and flies up the cliff.
+func test_fairy_queen_crosses_water_and_cliff_on_one_line() -> void:
+	var w: Dictionary = _plateau_world(ShamanKind.FAIRY_QUEEN, true)
+	var s: Shaman = _shaman(w, Vector2(50, 64))
+	var target: Vector3 = Vector3(85.0, 0.0, 64.0)
+	s.order_move(target)
+	check(s.state == Unit.State.MOVE, "she sets off")
+	var flew: bool = false
+	var swam: bool = false
+	for i in range(600):
+		if s.state != Unit.State.MOVE and not s.in_flight():
+			break
+		w.unit_manager.tick_units(TICK)
+		flew = flew or s.in_flight()
+		swam = swam or (s.position.x > 60.5 and s.position.x < 65.5 and not s.in_flight())
+	check(swam, "she crossed the lake on the surface")
+	check(flew, "and flew up the cliff")
+	check(Vector2(s.position.x - target.x, s.position.z - target.z).length() < 0.5
+		and is_equal_approx(s.position.y, 12.0), "she reached the goal on top (%s)" % [s.position])
+	_free_world(w)

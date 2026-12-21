@@ -4,11 +4,12 @@ class_name AIGolems extends RefCounted
 ## mit Golems umgeht und dass sie auch selber welche einsetzt"). Gehoert zu genau einem AIController.
 ##
 ## EIGENE GOLEMS
-##   * Die KI hat alle drei Golemzauber (Spell.create_default_set). Sie beschwoert, wenn ihre Schamanin
+##   * Die KI hat alle vier Golemzauber (Spell.create_player_set). Sie beschwoert, wenn ihre Schamanin
 ##     vor einem Feindgebaeude steht, in einem grossen Gefecht (AI_GOLEM_SUMMON_MIN_ENEMIES Feinde im
 ##     Zauberradius) oder gegen einen feindlichen Golem — hoechstens AI_GOLEM_MAX eigene zugleich
 ##     (wants_summon). Welcher: summon_order — daheim zuerst der Genesisgolem (keine Lebenszeit, waechst
-##     mit den eigenen Braves), draussen zuerst der Daemonengolem (waechst mit Kills).
+##     mit den eigenen Braves), draussen zuerst die Engelsgolemin (seit 2026-12-21; nur solange die KI opfert
+##     und keine hat, may_summon_angel — sie waechst und lebt nur von Opfern), dann der Daemonengolem.
 ##   * Der Genesisgolem ist vor allem Hauswache (seit 2026-11-23 nicht mehr nur): er verteidigt, zieht aber
 ##     auch mit der Welle, solange daheim keine Bedrohung ist, er gesund genug ist und kein Holz ausliefert
 ##     (joins_wave). Untaetig faellt er Holz nahe der Basis und bringt es zu Baustellen, die welches brauchen
@@ -76,6 +77,8 @@ static func summon_health(spell_id: StringName) -> int:
 			return Balance.DEMON_GOLEM_HP
 		&"genesis_golem":
 			return Balance.GENESIS_GOLEM_HP
+		&"angel_golem":
+			return Balance.ANGEL_GOLEM_HP
 	return Balance.GOLEM_HP
 
 
@@ -95,8 +98,14 @@ static func lightning_priority(threat_golem_health: int) -> bool:
 ## The golem spells in the order the AI tries them (a spell without a charge falls through).
 static func summon_order(at_home: bool) -> Array[StringName]:
 	if at_home:
-		return [&"genesis_golem", &"demon_golem", &"golem"]
-	return [&"demon_golem", &"golem", &"genesis_golem"]
+		return [&"genesis_golem", &"angel_golem", &"demon_golem", &"golem"]
+	return [&"angel_golem", &"demon_golem", &"golem", &"genesis_golem"]
+
+
+## May the AI summon an angel golem (user spec 2026-12-21)? Only while it sacrifices (she grows and
+## lives on sacrifices alone) and has fewer than AI_ANGEL_MAX of her.
+static func may_summon_angel(angels: int, sacrifices: bool) -> bool:
+	return sacrifices and angels < Balance.AI_ANGEL_MAX
 
 
 ## +1: sit down now, -1: stand up now, 0: leave her. `calm` = ticks seated with nothing in reach.

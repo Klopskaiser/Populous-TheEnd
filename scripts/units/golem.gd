@@ -478,23 +478,34 @@ func aggro_radius() -> float:
 
 
 ## The golem's vital numbers for the sidebar panel (shown while it is selected):
-## level and the kills to the next step, size, health, lifetime.
+## stage and the kills to the next one, size, health, lifetime.
 func status_text() -> String:
 	var next: String = ""
+	var at: int = panel_stage()
 	if level < Balance.GOLEM_MAX_LEVEL:
-		next = "   noch %d Kills bis Stufe %d" % [kills_for_level(level + 1) - kills, level + 1]
+		next = "   noch %d Kills bis Stufe %d" % [kills_for_level(level + 1) - kills, at + 1]
 	elif growth_steps < max_growth_steps():
 		var base: int = kills_for_level(Balance.GOLEM_MAX_LEVEL)
-		next = "   noch %d Kills bis zum nächsten Wachstum" % [
-			base + kills_for_growth_steps(growth_steps + 1) - kills]
+		next = "   noch %d Kills bis Stufe %d" % [base + kills_for_growth_steps(growth_steps + 1) - kills, at + 1]
 	elif overdrive_active() and not overdrive_complete():
 		# Overdrive (user spec 2026-12-15): when the next growth spurt comes. Without it nothing grows past 80 m.
-		var step: int = overdrive_steps() + 1
-		next = "   noch %d Kills bis zum Wachstumsschub (Overdrive %d/%d)" % [
-			kills_for_overdrive_steps(step) - kills, step, max_overdrive_steps()]
+		next = "   noch %d Kills bis Stufe %d (Overdrive)" % [
+			kills_for_overdrive_steps(overdrive_steps() + 1) - kills, at + 1]
 	var life: String = "unbegrenzt" if level >= Balance.GOLEM_FINAL_BONUS_LEVEL \
 		else "%d s" % int(ceil(maxf(life_left, 0.0)))
-	return status_lines("%s   Stufe %d/%d%s" % [display_name(), level, Balance.GOLEM_MAX_LEVEL, next], "Lebenszeit: %s" % life)
+	return status_lines("%s   Stufe %d/%d%s" % [display_name(), at, panel_max_stage(), next], "Lebenszeit: %s" % life)
+
+
+## Her stage for the panel (user spec 2026-12-21, display only): the kill levels 0..7, then one stage
+## per growth step to 80 m (28), with the fox mage's overdrive one per growth spurt to 1 km (61).
+func panel_stage() -> int:
+	return level + growth_steps + overdrive_steps()
+
+
+## The last stage she can reach: 28 at 80 m, with the overdrive 61 at 1 km.
+func panel_max_stage() -> int:
+	var top: int = Balance.GOLEM_MAX_LEVEL + max_growth_steps()
+	return top + max_overdrive_steps() if overdrive_active() else top
 
 
 ## The panel's lines, the same for all three golems (user spec 2026-11-18): the head (name, step, what
@@ -521,7 +532,12 @@ func sit_max_targets() -> int:
 ## GOLEM_MANA_UPKEEP_FLAT.
 func mana_upkeep_rate() -> float:
 	var income: float = tribe.mana_rate() if tribe != null else 0.0
-	return mana_upkeep_share() * income + Balance.GOLEM_MANA_UPKEEP_FLAT
+	return mana_upkeep_share() * income + mana_upkeep_flat()
+
+
+## The flat part of her upkeep per second (the angel golem overrides it).
+func mana_upkeep_flat() -> float:
+	return Balance.GOLEM_MANA_UPKEEP_FLAT
 
 
 ## Share of the gross income she costs: GOLEM_MANA_UPKEEP_SHARE (golem and demon golem; the genesis golem
@@ -621,14 +637,14 @@ func can_garrison() -> bool:
 
 
 ## Fire is a counter again (user spec 2026-11-15): the golem burns like every
-## unit (still without panic). Only the full-grown one is fire-resistant.
+## unit (still without panic). Only the hardened one is fire-resistant.
 func burn_damage_per_second() -> float:
-	return Balance.GOLEM_BURN_DPS if is_full_size() else super.burn_damage_per_second()
+	return Balance.GOLEM_BURN_DPS if is_hardened() else super.burn_damage_per_second()
 
 
-## Lightning strikes the golem twice as hard — except the full-grown one.
+## Lightning strikes the golem twice as hard — except the hardened one.
 func lightning_damage(base: int) -> int:
-	return base if is_full_size() else int(round(float(base) * Balance.GOLEM_LIGHTNING_MULT))
+	return base if is_hardened() else int(round(float(base) * Balance.GOLEM_LIGHTNING_MULT))
 
 
 ## A catapult hits his BODY (see SiegeShot._shockwave) — in the crab stand all of it.
@@ -645,7 +661,7 @@ func siege_shock_damage(base: int, dist: float) -> int:
 	if dist > maxf(trample_radius(), 1.0):
 		return base
 	var scaled: int = siege_damage_for_height(base, height_m())
-	return mini(scaled, Balance.GOLEM_SIEGE_DAMAGE_FULL_SIZE) if is_full_size() else scaled
+	return mini(scaled, Balance.GOLEM_SIEGE_DAMAGE_FULL_SIZE) if is_hardened() else scaled
 
 
 static func siege_damage_for_height(base: int, height: float) -> int:
@@ -730,6 +746,13 @@ static func golem_damage_mult_for_height(h: float) -> float:
 ## True once the body has reached GOLEM_MAX_HEIGHT (no growth step left).
 func is_full_size() -> bool:
 	return level >= Balance.GOLEM_MAX_LEVEL and growth_steps >= max_growth_steps()
+
+
+## Hardened: fire at most GOLEM_BURN_DPS, plain lightning, catapult hits capped. The full-grown
+## golem (and whatever each kind calls full size); the angel golem from her own height on, without
+## the full-size bonuses (user spec 2026-12-21).
+func is_hardened() -> bool:
+	return is_full_size()
 
 
 func burn_fx_scale() -> float:
@@ -1107,10 +1130,17 @@ func hits_friends() -> bool:
 	return overdrive_steps() > 0 and height_m() >= Balance.GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT - 0.0001
 
 
-## The height her timings are taken at: in the overdrive never beyond 80 m — she turns, sits
-## and switches as fast as at 80 m (user spec: slower she does not get).
+## The height her timings are taken at: never beyond GOLEM_TEMPO_MAX_HEIGHT (120 m, user spec
+## 2026-12-21; before: 80 m and only in the overdrive) — above it she turns, sits, switches and
+## strikes as fast as at 120 m. Every golem kind; the walk is not affected.
 func tempo_height() -> float:
-	return minf(height_m(), Balance.GOLEM_MAX_HEIGHT) if overdrive_steps() > 0 else height_m()
+	return minf(height_m(), Balance.GOLEM_TEMPO_MAX_HEIGHT)
+
+
+## The tempo height as a share of the way from the starting size (0) to 80 m (1): above 1 up to
+## 120 m, below 0 for a body under the golem's starting size (the small demon).
+func tempo_t() -> float:
+	return (tempo_height() - Balance.GOLEM_HEIGHT) / (Balance.GOLEM_MAX_HEIGHT - Balance.GOLEM_HEIGHT)
 
 
 ## Flat overdrive damage bonus for attacks of `category` (none for trampling: that grows with the height).
@@ -1374,14 +1404,6 @@ func trample_radius() -> float:
 ## (its area in the attack table is a share of the body radius).
 func stomp_radius() -> float:
 	return trample_radius() * float(stand_attack(ATTACK_STOMP)["area"])
-
-
-## 0 at the starting size, 1 at GOLEM_MAX_HEIGHT — linear in the body height.
-## Drives everything that changes "slowly with the size": the attack cooldown,
-## the turn rate, the catapult's bonus damage.
-func growth_t() -> float:
-	return clampf((height_m() - Balance.GOLEM_HEIGHT)
-		/ (Balance.GOLEM_MAX_HEIGHT - Balance.GOLEM_HEIGHT), 0.0, 1.0)
 
 
 func is_stretching() -> bool:
@@ -2190,6 +2212,10 @@ func _sit_damage_tick() -> void:
 			continue
 		kept.append(u)
 	_sit_victims = kept
+	# Animals under the seat take the sit damage as well (plans/10p stage 2).
+	for a in AnimalHarm.near(_seat_center, _seat_half.length()):
+		if a.state != Animal.State.FLY and on_seat(a.position):
+			AnimalHarm.hurt(a, damage, self, _seat_center)
 	# Enemy buildings she sat down on (user spec 2026-11-18, from the stand too since 2026-11-23): half the sit
 	# damage in hit points, like every golem attack on a building.
 	var standing: Array = []
@@ -3117,7 +3143,7 @@ func _land_crab_headbutt(ship: Airship) -> bool:
 
 ## Seconds a stance switch takes at the current size.
 func stance_switch_time() -> float:
-	return minf(Balance.GOLEM_STANCE_SWITCH_TIME * sqrt(size_factor()),
+	return minf(Balance.GOLEM_STANCE_SWITCH_TIME * sqrt(tempo_height() / Balance.GOLEM_HEIGHT),
 		Balance.GOLEM_STANCE_SWITCH_MAX)
 
 
@@ -3576,9 +3602,10 @@ func can_stomp() -> bool:
 	return stomp_enabled and stance == STANCE_STAND and not is_switching_stance() and stance_settled()
 
 
-## Seconds between two attacks at the current size (1,8 s .. 3 s at 80 m).
+## Seconds between two attacks at the current size (1,8 s .. 3 s at 80 m, linear on to 3,64 s at
+## GOLEM_TEMPO_MAX_HEIGHT and no slower beyond — user spec 2026-12-21, before: 3 s from 80 m on).
 func strike_cooldown() -> float:
-	return lerpf(STRIKE_COOLDOWN, Balance.GOLEM_STRIKE_COOLDOWN_MAX, growth_t())
+	return lerpf(STRIKE_COOLDOWN, Balance.GOLEM_STRIKE_COOLDOWN_MAX, maxf(tempo_t(), 0.0))
 
 
 ## The cooldown the attack `kind` leaves behind: its cooldown in the attack table, grown
@@ -4136,8 +4163,6 @@ func _tick_trample(delta: float) -> void:
 	# vehicles 2 s, buildings 4 s), and while that list is full nothing new is
 	# trampled. Units first (nearest first), then vehicles, then buildings.
 	var room: int = max_targets() - _trampled.size()
-	if room <= 0 and not hits_friends():
-		return
 	var damage: int = trample_damage()
 	# Where she treads: her body circle — in the crab walk only her four limbs (user spec
 	# 2026-11-18), one circle each; the target cap counts for all four together.
@@ -4151,6 +4176,12 @@ func _tick_trample(delta: float) -> void:
 		for c in circles:
 			radius = maxf(radius, Vector2(c.x - position.x, c.z - position.z).length() + c.y)
 	var limbs: bool = crab or sit_turn
+	# Animals under her feet (plans/10p stage 2): outside her target cap — walking, she
+	# tramples a whole herd that stays in her way.
+	AnimalHarm.trample(self, position, radius, circles if limbs else PackedVector3Array(), damage,
+		Balance.GOLEM_TRAMPLE_INTERVAL)
+	if room <= 0 and not hits_friends():
+		return
 	var under: Array[Unit] = []
 	for u in path_service.get_units_in_radius(position, radius):
 		if not limbs or _trample_gap(circles, u.position) <= 0.0:
@@ -5970,6 +6001,7 @@ func _land_attack(kind: StringName, hit: int = 0) -> Dictionary:
 					away = forward
 				u.start_roll(away.normalized(), Balance.GOLEM_ROLL_DURATION,
 					Balance.GOLEM_ROLL_SPEED)
+	_strike_animals(kind, damage, last_hit, forward, frame[1])
 	# Buildings lose hit points with every hit — the drum's three as well (2026-11-18).
 	var struck_buildings: Dictionary = {}
 	var to_building: int = building_damage_for(damage)
@@ -5987,6 +6019,32 @@ func _land_attack(kind: StringName, hit: int = 0) -> Dictionary:
 	for v in struck.vehicles:
 		_crush_vehicle(v)
 	return struck_buildings
+
+
+## The animals in the area of the attack `kind` (plans/10p stage 2): outside the target cap,
+## `damage` each; survivors are thrown or rolled like the units, without dice — the kick
+## throws whenever she throws at all, the slam lifts where it may lift, else rolls; the
+## drum's last hit rolls; the stomp and the drum's first hits only hurt.
+func _strike_animals(kind: StringName, damage: int, last_hit: bool, forward: Vector3,
+		right: Vector3) -> void:
+	for a in AnimalHarm.near(position, _hit_zone_reach(kind)):
+		if a.state == Animal.State.FLY or not _in_hit_zone(kind, a.position, forward, right):
+			continue
+		if AnimalHarm.hurt(a, damage, self, position):
+			continue
+		var away: Vector3 = Vector3(a.position.x - position.x, 0.0, a.position.z - position.z)
+		if kind == ATTACK_KICK:
+			if kick_throw_chance() > 0.0:
+				var ahead: bool = away.x * forward.x + away.z * forward.z >= 0.0
+				AnimalHarm.lift(a, forward if ahead else -forward, Balance.GOLEM_KICK_PUSH, Balance.GOLEM_KICK_UP)
+			continue
+		if not last_hit or kind == ATTACK_STOMP:
+			continue
+		if kind != ATTACK_DRUM and slam_lift_chance() > 0.0:
+			AnimalHarm.lift(a, away, Balance.GOLEM_LIFT_PUSH, Balance.GOLEM_LIFT_UP)
+		elif (drum_roll_chance() if kind == ATTACK_DRUM else slam_roll_chance()) > 0.0:
+			AnimalHarm.roll(a, away.normalized() if away.length_squared() > 0.000001 else forward,
+				Balance.GOLEM_ROLL_DURATION, Balance.GOLEM_ROLL_SPEED)
 
 
 ## Overdrive friendly fire (from GOLEM_OVERDRIVE_FRIENDLY_FIRE_HEIGHT): her own units, buildings and
