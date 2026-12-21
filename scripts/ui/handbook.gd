@@ -393,7 +393,9 @@ static func _building_text(id: StringName) -> String:
 				+ "Fleischgestell bis zu %d Fleisch. Ein Fleisch gibt %d Leuten in den Hütten %s s " \
 				+ "lang mehr Nachwuchs: +%d %% unter %d Anhängern, sonst +%d %%. Der Bonus stapelt " \
 				+ "sich nicht; läuft er aus, wird neues Fleisch vom Gestell genommen, solange " \
-				+ "Hüttenbewohner ohne Bonus sind. Baubar, solange eine fertige Försterei steht.") % [
+				+ "Hüttenbewohner ohne Bonus sind. Ist die Bevölkerung voll, ruht das Fleisch: der " \
+				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Baubar, solange eine fertige " \
+				+ "Försterei steht.") % [
 					Balance.ANIMAL_FARM_WORKER_SLOTS, Balance.ANIMAL_FARM_WOOD_PER_MEAT,
 					_num(Balance.ANIMAL_FARM_WORK_PER_MEAT), Balance.ANIMAL_FARM_STOCK_WOOD,
 					Balance.ANIMAL_FARM_MEAT_STORAGE, Balance.MEAT_BUFF_PEOPLE,

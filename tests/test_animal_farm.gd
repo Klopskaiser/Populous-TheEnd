@@ -151,15 +151,15 @@ func test_meat_buff_covers_ten_people_each() -> void:
 	t.tick_meat(0.1)
 	check(t.meat_buffs.size() == 2 and farm.meat == 3,
 		"two meat cover the 18 people (%d buffs, %d left)" % [t.meat_buffs.size(), farm.meat])
-	check(is_equal_approx(t.meat_breeding_bonus, 0.5), "+50 %% for a small tribe (%.2f)" % t.meat_breeding_bonus)
-	check(is_equal_approx(hut_a._spawn_rate_factor(), 9.0), "a hut of six breeds like nine")
+	check(is_equal_approx(t.meat_breeding_bonus, 0.75), "+75 %% for a small tribe (%.2f)" % t.meat_breeding_bonus)
+	check(is_equal_approx(hut_a._spawn_rate_factor(), 10.5), "a hut of six breeds like 10.5")
 	t.tick_meat(30.0)
 	check(t.meat_buffs.size() == 2 and farm.meat == 3, "no stacking: nothing more is taken")
 	t.tick_meat(61.0)   # 91 s: both buffs ran out -> two new ones from the rack
 	check(t.meat_buffs.size() == 2 and farm.meat == 1, "expired buffs pull new meat (%d left)" % farm.meat)
 	t.tick_meat(91.0)
 	check(t.meat_buffs.size() == 1 and farm.meat == 0, "the last meat covers ten")
-	check(is_equal_approx(t.meat_breeding_bonus, 0.5 * 10.0 / 18.0),
+	check(is_equal_approx(t.meat_breeding_bonus, 0.75 * 10.0 / 18.0),
 		"so only that share gets the bonus (%.3f)" % t.meat_breeding_bonus)
 	t.tick_meat(91.0)
 	check(t.meat_buffs.is_empty() and is_equal_approx(t.meat_breeding_bonus, 0.0),
@@ -169,18 +169,54 @@ func test_meat_buff_covers_ten_people_each() -> void:
 	_free_world(w)
 
 
-func test_big_tribe_gets_35_percent() -> void:
+func test_big_tribe_gets_50_percent() -> void:
 	var w: Dictionary = _make_world()
 	var t: Tribe = w.tribe
 	var farm: AnimalFarm = _staffed_farm(w, 0)
 	_hut(w, Vector2i(40, 40), 6)
+	for cell in [Vector2i(40, 50), Vector2i(50, 40), Vector2i(50, 50), Vector2i(30, 40),
+			Vector2i(30, 50)]:
+		_hut(w, cell, 0)   # room for everyone: a full tribe would pause the meat
 	for i in range(200):
 		w.unit_manager.spawn_unit(BRAVE_SCENE, 0, Vector3(30.0 + float(i % 20), 5.0,
 			80.0 + float(i / 20)))
 	check(t.population() >= 200, "200 followers or more (%d)" % t.population())
 	farm.meat = 1
 	t.tick_meat(0.1)
-	check(is_equal_approx(t.meat_breeding_bonus, 0.35), "+35 %% from 200 on (%.2f)" % t.meat_breeding_bonus)
+	check(t.population() < t.housing_capacity(), "still room (%d/%d)" % [t.population(),
+		t.housing_capacity()])
+	check(is_equal_approx(t.meat_breeding_bonus, 0.5), "+50 %% from 200 on (%.2f)" % t.meat_breeding_bonus)
+	_free_world(w)
+
+
+## User spec 2026-12-21: while the tribe is full the huts breed nothing, so the meat is
+## not burnt: running buffs stand still and no new meat leaves the rack.
+func test_meat_rests_while_the_tribe_is_full() -> void:
+	var w: Dictionary = _make_world()
+	var t: Tribe = w.tribe
+	var farm: AnimalFarm = _staffed_farm(w, 0)
+	var hut: Hut = _hut(w, Vector2i(40, 40), 6)
+	farm.meat = 4
+	t.tick_meat(0.1)
+	check(t.meat_buffs.size() == 1 and farm.meat == 3, "one meat covers the six")
+	var left: float = t.meat_buffs[0]
+	for i in range(Balance.HUT_CAPACITY_PER_STAGE[4] - t.population()):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 0, Vector3(30.0 + float(i % 20), 5.0,
+			80.0 + float(i / 20)))
+	check(t.population() >= t.housing_capacity() and t.meat_paused(),
+		"the tribe is full (%d/%d)" % [t.population(), t.housing_capacity()])
+	check(hut.production_progress() < 0.0, "the hut breeds nothing")
+	t.tick_meat(200.0)
+	check(t.meat_buffs.size() == 1 and is_equal_approx(t.meat_buffs[0], left) and farm.meat == 3,
+		"the buff stands still and no meat is taken (%d buffs, %d left)" % [t.meat_buffs.size(),
+		farm.meat])
+	check(Sidebar.meat_buff_text(t).contains("ruht"), "the info line says it rests: %s" % \
+		Sidebar.meat_buff_text(t))
+	_hut(w, Vector2i(50, 50), 0)   # new room: the buff runs on
+	check(not t.meat_paused(), "room again")
+	t.tick_meat(10.0)
+	check(is_equal_approx(t.meat_buffs[0], left - 10.0), "the buff counts down again (%.1f)" % \
+		t.meat_buffs[0])
 	_free_world(w)
 
 
