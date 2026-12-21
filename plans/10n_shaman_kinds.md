@@ -332,3 +332,19 @@ Sprites und sind im Skirmish wählbar; der Zufall nimmt sie nicht (`ShamanKind.W
   der Abschluss `BUILD_FINISH_TIME` bleibt. Offen: nur Neubau und Ausbau oder auch die Produktion der
   Gebäude (dann Überschneidung mit der Harpie).
 - Neben den anderen Schamaninnen fehlt ihr vermutlich eine dritte Gabe.
+
+
+## Nachtrag 2026-12-21: Gaben von Drachenmaid und Feenkönigin (umgesetzt)
+
+Nutzervorgabe 2026-12-21, ersetzt das Konzept vom 2026-12-16. Einzelheiten und Bezeichner in
+`docs/game_spec.md` §7 „Gaben von Drachenmaid und Feenkönigin“, Werte in `docs/game_mechanics.md`.
+
+- Beide 1,1-mal so groß (`SHAMAN_KIND_SIZE_MULT`, `Unit.render_scale_for`), beide in `ShamanKind.WITH_BOONS`
+  (der Zufall wählt unter allen sechs).
+- **Feenkönigin:** Bewegung von Harpie und Lamia zusammen, ohne Einsinken und ohne Fluganimation; Tierfarm ×2;
+  Hüttenausbau 1 Holz billiger; Neubauten ohne 4-s-Abschluss.
+- **Drachenmaid:** Feueratem statt aller Angriffe (Flammenstoß der Feuerramme mit vier Leuten, gemeinsame
+  Logik `FlameBurst`), verschont eigene Leute und Gebäude; dauerhafter Feuerschutz (Brand ≤ 5 Leben/s);
+  Sägewerk ×2; Reparatur von Dampfpanzer und Bolzenwerfer Ausf. B 10 statt 5 Leben/s.
+- Keine eigene KI-Schicht (erst Wirkung messen). Tests: `test_shaman_fairy_dragon.gd`, Ergänzungen in
+  `test_shaman_movement.gd`, `test_build_time.gd`, `test_steam_tank.gd`, `test_shaman_kinds.gd`.

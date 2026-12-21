@@ -58,14 +58,22 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 		vehicle.ignite(vehicle.position)
 		return true
 	var victim: Unit = _nearest_enemy(tribe, target, ctx)
+	var caster = tribe.shaman if is_instance_valid(tribe.shaman) else null
 	if victim == null:
+		# No unit: an animal at the strike point takes the bolt (plans/10p stage 2).
+		var beast: Animal = _nearest_animal(target)
+		if beast != null:
+			_spawn_beam(beast.position, ctx)
+			_push_animals(beast.position, beast)
+			AnimalHarm.hurt(beast, UNIT_DAMAGE, caster, beast.position)
+			return true
 		# No unit/building, but the bolt still torched flammables -> a hit.
 		if burned > 0:
 			_spawn_beam(target, ctx)
 			return true
 		return false
-	var caster = tribe.shaman if is_instance_valid(tribe.shaman) else null
 	_spawn_beam(victim.position, ctx)
+	_push_animals(victim.position, null)
 	# Adjacent units first (the victim's position may deregister on death).
 	if ctx.unit_manager != null:
 		for u in ctx.unit_manager.get_units_in_radius(victim.position, PUSH_RADIUS):
@@ -79,6 +87,25 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 			u.apply_lift(away, PUSH_SPEED, LIFT_SPEED)
 	victim.take_damage(victim.lightning_damage(UNIT_DAMAGE), caster)
 	return true
+
+
+## The living animal nearest to `target` within TARGET_RADIUS, or null.
+func _nearest_animal(target: Vector3) -> Animal:
+	var best: Animal = null
+	var best_d: float = INF
+	for a in AnimalHarm.near(target, TARGET_RADIUS):
+		var d: float = Vector2(a.position.x - target.x, a.position.z - target.z).length()
+		if d < best_d:
+			best_d = d
+			best = a
+	return best
+
+
+## Animals beside the strike are pushed and lifted like the units there (except `struck`).
+func _push_animals(at: Vector3, struck: Animal) -> void:
+	for a in AnimalHarm.near(at, PUSH_RADIUS):
+		if a != struck:
+			AnimalHarm.lift(a, Vector3(a.position.x - at.x, 0.0, a.position.z - at.z), PUSH_SPEED, LIFT_SPEED)
 
 
 ## Enemy building whose footprint (slightly grown — the terrain click lands

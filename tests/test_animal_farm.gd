@@ -1,6 +1,6 @@
 extends TestBase
 
-## Tierfarm (Natur-Richtung, user spec 2026-12-20 night): 25 wood, six brave slots,
+## Tierfarm (Natur-Richtung, user spec 2026-12-20 night): 25 wood, three brave slots (six, then five until 2026-12-21),
 ## 3 wood and 30 worker-seconds per meat, a wood store of 25 in front (five pile slots),
 ## at most 10 meat on the rack (model nodes meat_01..10). Each meat gives 10 housed hut
 ## workers 90 s of more breeding (+50 % below 200 followers, else +35 %), not stacking;
@@ -71,7 +71,7 @@ func _hut(w: Dictionary, cell: Vector2i, crew: int) -> Hut:
 func test_values() -> void:
 	var farm: AnimalFarm = FARM_SCENE.instantiate() as AnimalFarm
 	check(farm.wood_cost == 25 and not farm.builds_with_boards(), "the farm costs 25 wood")
-	check(farm.worker_slots() == 6 and farm.footprint == Vector2i(7, 5), "6 workers, 7 x 5")
+	check(farm.worker_slots() == 3 and farm.footprint == Vector2i(7, 5), "3 workers, 7 x 5")
 	check(farm.product_wood() == 3 and is_equal_approx(farm.work_per_product(), 30.0),
 		"3 wood and 30 worker-seconds per meat")
 	check(farm.stock_target() == 25 and AnimalFarm.MEAT_STORAGE == 10,
@@ -83,8 +83,8 @@ func test_values() -> void:
 
 func test_farm_turns_wood_into_meat() -> void:
 	var w: Dictionary = _make_world()
-	var farm: AnimalFarm = _staffed_farm(w, 6)
-	check(farm.occupants.size() == 6, "six braves take the six slots")
+	var farm: AnimalFarm = _staffed_farm(w, 4)
+	check(farm.occupants.size() == 3, "three of four braves take the three slots")
 	w.wood_pile_manager.deposit(farm.delivery_point(), 9)
 	var ticks: int = 0
 	while farm.meat < 3 and ticks < MAX_TICKS:
@@ -92,8 +92,8 @@ func test_farm_turns_wood_into_meat() -> void:
 		ticks += 1
 	check(farm.meat == 3, "9 wood became 3 meat (%d after %d ticks)" % [farm.meat, ticks])
 	check(w.wood_pile_manager.total_wood() == 0, "the wood is used up")
-	# Six workers: 5 s per meat -> about 15 s plus walking in.
-	check(float(ticks) * TICK < 40.0, "six workers are quick (%.1f s)" % (float(ticks) * TICK))
+	# Three workers: 10 s per meat -> about 30 s plus walking in.
+	check(float(ticks) * TICK < 50.0, "three workers are quick (%.1f s)" % (float(ticks) * TICK))
 	_free_world(w)
 
 

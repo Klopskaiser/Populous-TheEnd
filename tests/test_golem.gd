@@ -1871,9 +1871,11 @@ func test_status_text_reports_level_size_health_and_lifetime() -> void:
 	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
 	var text: String = g.status_text()
 	check(g.display_name() == "Golemin", "the panel title is Golemin")
-	check(text.contains("Stufe 0/%d" % Balance.GOLEM_MAX_LEVEL)
+	var top: int = Balance.GOLEM_MAX_LEVEL + Golem.max_growth_steps()
+	check(top == 28, "28 stages to 80 m: the 7 levels and 21 growth steps (user spec 2026-12-21)")
+	check(text.contains("Stufe 0/%d" % top)
 		and text.contains("noch %d Kills bis Stufe 1" % Balance.GOLEM_LEVEL_KILLS[0]),
-		"level and the kills to the next one")
+		"the stage of all stages and the kills to the next one")
 	check(text.contains("Größe: %.1f m" % g.height_m())
 		and text.contains("Leben: %d/%d" % [g.health, g.max_health]), "size and health")
 	check(text.contains("Lebenszeit: %d s" % int(ceil(g.life_left))), "the lifetime left in seconds")
@@ -1883,9 +1885,14 @@ func test_status_text_reports_level_size_health_and_lifetime() -> void:
 		"the target cap (user spec 2026-11-23); no seated count while she cannot sit")
 	_level_to(g, 7)
 	text = g.status_text()
-	check(text.contains("Stufe 7/7") and text.contains("Lebenszeit: unbegrenzt")
-		and text.contains("nächsten Wachstum") and text.contains("Größe: %.1f m" % g.height_m()),
-		"the giant: unlimited lifetime, kills to the next growth step, the new size")
+	check(text.contains("Stufe 7/28") and text.contains("Lebenszeit: unbegrenzt")
+		and text.contains("noch %d Kills bis Stufe 8" % Golem.kills_for_growth_step(1))
+		and text.contains("Größe: %.1f m" % g.height_m()),
+		"the giant: unlimited lifetime, kills to the next growth step as the next stage, the new size")
+	g._credit_kill()
+	while g.growth_steps < 3:
+		g._credit_kill()
+	check(g.status_text().contains("Stufe 10/28"), "every growth step counts as a stage: level 7 + 3 steps = 10")
 	while not g.can_sit():
 		g._credit_kill()
 	text = g.status_text()
@@ -7334,15 +7341,15 @@ func test_overdrive_grows_the_golem_from_2000_kills_to_one_kilometre() -> void:
 	check(g.overdrive_steps() == 1, "2250 kills: the first step")
 	check_near(g.height_m(), Balance.GOLEM_MAX_HEIGHT * 1.08, "8 % taller", 0.001)
 	check(g._stretch_queued, "the step plays the growth stretch")
-	check(g.status_text().contains("noch 250 Kills bis zum Wachstumsschub (Overdrive 2/33)"),
-		"the panel tells when the next growth spurt comes")
+	check(g.status_text().contains("Stufe 29/61   noch 250 Kills bis Stufe 30 (Overdrive)"),
+		"the panel counts the growth spurts as stages on to 61 (user spec 2026-12-21)")
 	check(g.max_health_cap() == cap + 100 and g.max_health == g.max_health_cap(), "+100 health limit")
 	check_near(g.regen_per_second(), regen + 6.0, "+6 health per second (user spec 2026-12-15)")
 	check(g.max_targets() == targets + 2, "+2 targets")
 	check(g.attack_damage(Golem.ATTACK_SLAM) == slam + 1 and g.attack_damage(Golem.ATTACK_KICK) == kick + 1,
 		"+1 damage on the attacks")
 	check(g.overdrive_damage_bonus(Golem.CATEGORY_TRAMPLE) == 0, "trampling gets no flat bonus (it grows with the height)")
-	check(is_equal_approx(g.tempo_height(), Balance.GOLEM_MAX_HEIGHT), "she turns and sits as fast as at 80 m")
+	check(is_equal_approx(g.tempo_height(), g.height_m()), "86 m: her timings still follow her height")
 	check(not g.hits_friends(), "86 m: no friendly fire yet")
 	g.kills = Golem.kills_for_overdrive_steps(8)
 	check(g.height_m() < 150.0 and not g.hits_friends(), "step 8 (148 m): still none")
@@ -7379,6 +7386,33 @@ func test_trample_damage_grows_slower_beyond_200_metres() -> void:
 
 ## Der Zusatzzoom der Kamera (Nutzervorgabe 2026-12-15) nur, solange eine Golemin im Overdrive lebt und
 ## groesser als 80 m ist — gleich welchen Stammes.
+## Tempodeckel (Nutzervorgabe 2026-12-21): Takt, Ausholen, Haltungswechsel, Hinsetzen, Krebsgang und Drehen
+## werden bis 120 m (GOLEM_TEMPO_MAX_HEIGHT) langsamer und bleiben darueber stehen; vorher endete das im
+## Overdrive schon bei 80 m. Unter 80 m aendert sich nichts.
+func test_timings_stop_slowing_at_120_metres() -> void:
+	var w: Dictionary = _make_world()
+	w.t0.shaman_kind = ShamanKind.FOX_MAGE
+	var g: Golem = _golem(w, 0, Vector3(50, 5, 50))
+	g.kills = 911
+	g._credit_kill()
+	check_near(g.strike_cooldown(), 3.0, "80 m: one attack every 3 s as before")
+	g.kills = Golem.kills_for_overdrive_steps(6) - 1
+	g._credit_kill()
+	check(g.height_m() > 120.0, "6 overdrive steps: %.0f m" % g.height_m())
+	check_near(g.tempo_height(), Balance.GOLEM_TEMPO_MAX_HEIGHT, "her timings are taken at 120 m")
+	var at120: float = 1.8 + 1.2 * (120.0 - Balance.GOLEM_HEIGHT) / (Balance.GOLEM_MAX_HEIGHT - Balance.GOLEM_HEIGHT)
+	check_near(g.strike_cooldown(), at120, "the rhythm runs on linearly to 3,64 s", 0.001)
+	check_near(g.sit_switch_time(), Balance.GOLEM_SIT_TIME * 2.0, "sitting down: 6 s (root of 120 / 30)", 0.001)
+	check_near(g.turn_rate(), Golem.standing_turn_rate(120.0), "turning as at 120 m", 0.0001)
+	check_near(g.stance_switch_time(), Balance.GOLEM_STANCE_SWITCH_MAX, "the stance switch at its 2-s cap")
+	g.kills = Golem.kills_for_overdrive_steps(12) - 1
+	g._credit_kill()
+	check(g.height_m() > 190.0, "12 steps: %.0f m" % g.height_m())
+	check_near(g.strike_cooldown(), at120, "and no slower beyond", 0.001)
+	check_near(g.sit_switch_time(), Balance.GOLEM_SIT_TIME * 2.0, "the sit neither", 0.001)
+	_free_world(w)
+
+
 func test_overdrive_zoom_only_with_a_golem_beyond_80_metres() -> void:
 	var w: Dictionary = _make_world()
 	w.t1.shaman_kind = ShamanKind.FOX_MAGE

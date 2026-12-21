@@ -900,3 +900,5 @@ import fee_clips  # noqa: E402  (Feenkoenigin: Ballettschuh-Golem mit Fluegeln, 
 CLIPS['feenkoenigin'] = fee_clips.CLIPS
 import echse_clips  # noqa: E402  (Drachenmaid: Echsenfrau mit Poncho; einziger Angriff ist der Flammenatem)
 CLIPS['drachenmaid'] = echse_clips.CLIPS
+import tiere_clips  # noqa: E402  (Tiere der Welt: Hirschkuh, Hirsch, Affe; nur Fressen und Laufen)
+CLIPS.update(tiere_clips.CLIPS)

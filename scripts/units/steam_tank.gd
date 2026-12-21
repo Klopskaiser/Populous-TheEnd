@@ -193,6 +193,24 @@ func explodes_on_destruction() -> bool:
 	return true
 
 
+## The fire ram's blast distances, counted from the hull's edges instead of its centre (user spec
+## 2026-12-21: before, the 2 / 4 / 1,5 m lay almost wholly inside the tank). Cannon tank: 3,85 m ahead,
+## 5,85 m behind, 2,8 m to each side.
+func blast_reach() -> Vector3:
+	return Vector3(chassis_half_length + BLAST_FRONT, chassis_half_length + BLAST_BACK,
+		chassis_half_width + BLAST_HALF_WIDTH)
+
+
+## Another vehicle is hit as soon as its hull reaches into the blast, not only its centre: friendly fire
+## and other tanks included (each takes one fire hit, CrewedVehicle._death_blast).
+func _blast_body_margin(u: Unit) -> float:
+	return CrewedVehicle.body_radius(u) if u is CrewedVehicle else 0.0
+
+
+func _blast_widest_body() -> float:
+	return Balance.SIEGE_SEPARATION   # the widest vehicle body (2,8 m), generous: it only widens the query
+
+
 ## A finished tank waits at the hall for its technicians: no self-destruction.
 func destroys_when_uncrewed() -> bool:
 	return false
@@ -261,7 +279,9 @@ func _tick_regen(delta: float) -> void:
 		return
 	if _no_combat_timer < Balance.STEAM_TANK_REGEN_DELAY:
 		return
-	_regen_frac += Balance.STEAM_TANK_REGEN_RATE * delta
+	# The dragon maid's tribe repairs twice as fast (user spec 2026-12-21, Tribe.tank_repair_mult).
+	var mult: float = tribe.tank_repair_mult() if tribe != null else 1.0
+	_regen_frac += Balance.STEAM_TANK_REGEN_RATE * mult * delta
 	if _regen_frac >= 1.0:
 		var heal: int = int(_regen_frac)
 		_regen_frac -= float(heal)
@@ -723,7 +743,10 @@ func _tick_gun(delta: float) -> void:
 	_fire(aim)
 
 
-func _opportunity_ok(u: Unit) -> bool:
+## `u` untyped on purpose: the kept opportunity may have been freed since the last scan,
+## and a freed object fails a typed parameter before is_instance_valid can catch it
+## (debug battle 2026-12-21).
+func _opportunity_ok(u) -> bool:
 	return u != null and is_instance_valid(u) and u.state != State.DEAD \
 		and u.tribe_id != tribe_id \
 		and ((u.is_targetable() and not u.rides_airborne()) or _airship_target_ok(u)
@@ -1070,6 +1093,14 @@ func _tick_trample(delta: float) -> void:
 			continue
 		u.take_damage(dmg, self)
 		_no_combat_timer = 0.0   # running enemies over is combat as well
+	# Animals under the hull alike (plans/10p stage 2).
+	for a in AnimalHarm.near(position, reach):
+		if a.state == Animal.State.FLY:
+			continue
+		var rel_a: Vector3 = a.position - position
+		if absf(rel_a.x * head.x + rel_a.z * head.z) <= chassis_half_length + TRAMPLE_MARGIN \
+				and absf(rel_a.x * right.x + rel_a.z * right.z) <= chassis_half_width + TRAMPLE_MARGIN:
+			AnimalHarm.hurt(a, dmg, self, position)
 
 
 # --- Straight routes (user spec 2026-12-21, like the golem's) ---------------------------

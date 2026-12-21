@@ -203,6 +203,23 @@ Ursprung am Boden, der Stein reicht 8 cm darunter, damit er an Hängen nicht sch
 der Bodendeko entstehen im Spiel (Shader), nicht hier. Prüfbilder:
 `tests\diag_ground_decor_look.gd -- <ordner>`.
 
+## Wildnis-Deko: Lagerfeuer, Sitzstamm, Farne (seit 2026-12-21)
+
+Das Modul `modelle/wildnis.py` baut drei Aufträge: `lagerfeuer` (`decor/campfire.glb`, 485 Dreiecke, dazu
+`buildings/campfire_effekte.json` mit Flammen, Funken und Rauch), `sitzstamm` (`decor/log_seat.glb`, 56) und
+`farne` (`decor/ferns.glb` mit `fern_1` bis `fern_3`, 133 bis 189 Dreiecke; die Fiedern sind Dreiecke im
+Sägezahn, keine Alphatextur). Eigene Texturen `wildnis_farn`, `wildnis_asche`, `wildnis_kohle` (leuchtet in den
+Rissen), `wildnis_stammholz`. Bauen auf der Werkbank (`bash tools/gebaeude/werkbank_bauen.sh wildnis`), dann die
+drei GLBs nach `assets\models\decor\` und die Effektdatei nach `assets\models\buildings\` kopieren. Im Spiel:
+Farne über `GroundDecor`, Lagerfeuer und Sitzstamm als `DecorProp` (`docs/kampagne/05_deko_und_vegetation.md`).
+
+Seit 2026-12-21 abends dazu `pilze` (`decor/mushrooms.glb` mit `mushroom_1` Steinpilze, `mushroom_2` Fliegenpilze,
+`mushroom_3` Hallimasch; 144 bis 432 Dreiecke), `dornbusch` (`decor/thorn_bush.glb`, 898; im Spiel die Baumart
+`THORN`, die Wege sperrt) und `stamm` (`decor/fallen_log.glb`, 211, liegt längs x, Wurzelteller bei -x). Texturen
+`wildnis_pilzhut`, `wildnis_fliegenpilz`, `wildnis_pilzstiel`, `wildnis_hallimasch`, `wildnis_dornranke`,
+`wildnis_dornlaub`, `wildnis_beere`. Einzeln bauen: `bash tools/gebaeude/werkbank_bauen.sh wildnis pilze` (nicht
+zwei Aufträge desselben Moduls gleichzeitig: sie teilen die Werkbank).
+
 ## Module: ein Gebäude je Datei (seit 2026-12-09)
 
 Weitere Gebäude liegen als `modelle\<modul>.py` neben dem Kern. Ein Modul holt sich den

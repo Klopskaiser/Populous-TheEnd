@@ -2058,9 +2058,15 @@ func build_work_seconds() -> float:
 
 
 ## build_progress counts both parts in seconds of ONE worker over this total: the wood share,
-## then the finish (BUILD_FINISH_TIME, never shorter with more workers).
+## then the finish (BUILD_FINISH_TIME, never shorter with more workers; none for the fairy queen's
+## tribe, user spec 2026-12-21 — Tribe.build_finish_time).
 func build_total_seconds() -> float:
-	return maxf(build_work_seconds() + Balance.BUILD_FINISH_TIME, 0.001)
+	return maxf(build_work_seconds() + build_finish_time(), 0.001)
+
+
+## Seconds of this site's finish.
+func build_finish_time() -> float:
+	return tribe.build_finish_time() if tribe != null else Balance.BUILD_FINISH_TIME
 
 
 ## The part of build_progress the wood share fills; the rest is the finish.

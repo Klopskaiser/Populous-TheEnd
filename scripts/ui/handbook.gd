@@ -22,7 +22,10 @@ class_name Handbook extends Control
 
 signal closed
 
-const TAB_TITLES: Array[String] = ["Spiel", "Gelände", "Gebäude", "Einheiten", "Zauber", "Steuerung"]
+## "Technologiebaum" (Nutzervorgabe 2026-12-21) shows the drawn TechTree instead of the text.
+const TAB_TITLES: Array[String] = ["Spiel", "Gelände", "Gebäude", "Einheiten", "Zauber", "Technologiebaum",
+	"Steuerung"]
+const TECH_TREE_TAB: int = 5
 const IMAGE_DIR: String = "res://assets/handbook/"
 ## Shown size of an entry's picture (the files are 256 px).
 const IMAGE_SIZE: int = 140
@@ -36,6 +39,7 @@ const SPELL_IMAGES: Dictionary = {
 }
 
 var _text: RichTextLabel = null
+var _tree: TechTree = null
 var _tab_buttons: Array[Button] = []
 var _active: int = 0
 
@@ -91,6 +95,11 @@ func _ready() -> void:
 	_text.add_theme_color_override("default_color", UiTheme.TEXT)
 	vb.add_child(_text)
 
+	_tree = TechTree.new()
+	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tree.visible = false
+	vb.add_child(_tree)
+
 	var close: Button = Button.new()
 	close.text = "Schließen"
 	UiTheme.style_button(close)
@@ -112,7 +121,10 @@ func show_tab(index: int) -> void:
 	_active = clampi(index, 0, TAB_TITLES.size() - 1)
 	for i in range(_tab_buttons.size()):
 		_tab_buttons[i].button_pressed = i == _active
+	if _tree != null:
+		_tree.visible = _active == TECH_TREE_TAB
 	if _text != null:
+		_text.visible = _active != TECH_TREE_TAB
 		_text.text = page_text(_active)
 		_text.scroll_to_line(0)
 
@@ -139,6 +151,8 @@ static func page_text(index: int) -> String:
 		4:
 			return spells_page()
 		5:
+			return TechTree.page_text()
+		6:
 			return controls_page()
 	return ""
 
@@ -177,24 +191,20 @@ static func image_tag(image: StringName) -> String:
 	return "[img=%dx%d]%s[/img]" % [IMAGE_SIZE, IMAGE_SIZE, path]
 
 
-## The rules both steam tanks share (handbook entry).
+## The rules both steam tanks share (handbook entry). Shortened 2026-12-21 (user spec):
+## no attack-order details, no regen numbers, nothing it cannot do.
 static func tank_text(weapon: String) -> String:
-	return weapon + (" Fährt und schießt zugleich, aber nur mit %d Technikern; die Besatzung " \
-		+ "sitzt geschützt im Inneren. Wird wie eine Golemin von allen angegriffen (höchstens %d " \
-		+ "Nahkämpfer zugleich); Feuerkrieger und Bolzen machen halben Schaden, Katapultsteine, " \
-		+ "Kanonenkugeln und Feuerrammen kosten je eine von drei Schadensstufen. Bei 0 Leben " \
-		+ "explodiert er und schleudert die Besatzung tödlich heraus; die eigene Waffe trifft ihn nie. " \
-		+ "Mit Besatzung repariert er sich außerhalb des Kampfes selbst (%s Leben je Sekunde, " \
-		+ "%s s nach dem letzten Treffer oder Schuss). Überfährt Fußvolk " \
-		+ "(%d Schaden je Sekunde) und macht doppelten Schaden an Goleminnen. Schwerfällig: " \
-		+ "fährt gerade über Hänge unter 2 m Stufe, durch Bäume und Fußvolk, nur Gebäude und " \
-		+ "Fahrzeuge umfährt er. Fährt auch rückwärts, etwa um beim Absetzen das Geschütz am " \
-		+ "Feind zu halten oder um aus der Mindestreichweite zu kommen. Beim Angriffsbefehl hält " \
-		+ "er 1 m innerhalb der Reichweite, bis das Ziel tot oder außer Reichweite ist, und fährt " \
-		+ "dann weiter. Techniker geben ihm keinen Bonus. Gebaut in der " \
-		+ "Dampfmaschinenhalle.") % [Balance.STEAM_TANK_CREW, Balance.STEAM_TANK_MAX_MELEE,
-			_num(Balance.STEAM_TANK_REGEN_RATE), _num(Balance.STEAM_TANK_REGEN_DELAY),
-			int(Balance.STEAM_TANK_TRAMPLE_DPS)]
+	return weapon + (" Fährt und schießt zugleich; die %d Techniker sitzen geschützt im Inneren. " \
+		+ "Feuerkrieger und Bolzen machen halben Schaden, Katapultsteine, Kanonenkugeln und Feuerrammen " \
+		+ "kosten je eine von drei Schadensstufen; bei 0 Leben explodiert er mit der Besatzung. " \
+		+ "Repariert sich außerhalb des Kampfes selbst. Überfährt Fußvolk, macht doppelten Schaden an " \
+		+ "Goleminnen und fährt durch Bäume und über flache Hänge. Gebaut in der " \
+		+ "Dampfmaschinenhalle.") % Balance.STEAM_TANK_CREW
+
+
+## "doppelt so schnell" / "3-mal so schnell".
+static func _times(factor: float) -> String:
+	return "doppelt so schnell" if is_equal_approx(factor, 2.0) else "%s-mal so schnell" % _num(factor)
 
 
 static func _num(v: float) -> String:
@@ -312,6 +322,10 @@ static func terrain_page() -> String:
 	t += _entry("Palme", _tree_facts(TreeResource.TreeType.PALM),
 		"Wächst nur auf Sand, dort %s-mal so schnell wie die Tanne. Abseits vom Sand wächst sie nicht " \
 		% _factor(float(palm.growth_home)) + "weiter und sprosst nicht.", &"tree_palm")
+	t += _entry("Dornbusch", _tree_facts(TreeResource.TreeType.THORN),
+		"Nur in manchen Welten der Kampagne. Ein Dickicht, durch das niemand kommt und auf dem " \
+		+ "nichts gebaut werden kann. Er wächst nicht und sprosst nicht. Braves roden ihn wie " \
+		+ "einen Baum, Feuer brennt ihn nieder; danach ist der Weg frei.")
 	return t
 
 
@@ -361,7 +375,8 @@ static func _building_text(id: StringName) -> String:
 				+ "schießt, predigt oder zaubert mit +%s m Reichweite und ist geschützt." \
 				% _num(Watchtower.TOWER_RANGE_BONUS) \
 				+ " Solange er besetzt ist, kann keine gegnerische " \
-				+ "Schamanin auf ein Ziel in %s m Umkreis zaubern." % _num(Watchtower.SPELL_WARD_RADIUS)
+				+ "Schamanin auf ein Ziel in %s m Umkreis zaubern." % _num(Watchtower.SPELL_WARD_RADIUS) \
+				+ " Baubar, solange ein fertiger Tempel oder Feuertempel steht."
 		&"wood_depot":
 			return "Kleines Lager für %d Holz oder Bretter (gemischt) — kurze Wege beim Bauen." \
 				% WoodDepot.CAPACITY
@@ -371,7 +386,8 @@ static func _building_text(id: StringName) -> String:
 				+ "selbst an den Eingang. Fertige Bretter kommen ins Lager (höchstens %d); ist es voll, " \
 				+ "trägt ein Arbeiter es ganz leer: zum Sammelpunkt, sonst zum nächsten Holzstapel oder " \
 				+ "zur Holzstation in der Nähe, sonst vor den Eingang. Braves, die per Rechtsklick auf " \
-				+ "ein volles Sägewerk geschickt werden, tragen ebenso. Der Schalter „Sägen an/aus“ hält " \
+				+ "ein Sägewerk mit Brettern geschickt werden und keinen freien Arbeitsplatz bekommen, " \
+				+ "tragen ebenso. Der Schalter „Sägen an/aus“ hält " \
 				+ "die Säge an. Baubar, solange eine fertige Ausbildungshalle steht.") % [Balance.SAWMILL_WORKER_SLOTS,
 					Balance.SAWMILL_WOOD_PER_BOARD, _num(Balance.SAWMILL_WORK_PER_BOARD),
 					Balance.SAWMILL_WORKER_SLOTS,
@@ -414,9 +430,9 @@ static func _building_text(id: StringName) -> String:
 				+ "Ein Schalter (gilt für alle Kammern) wählt: [b]Golemin[/b] — eine lebende Golemin oder " \
 				+ "Dämonengolemin bekommt einen Kill (sie wächst und heilt davon); ohne lebende Golemin gibt es " \
 				+ "automatisch Mana, bis wieder eine beschworen ist. [b]Mana[/b] — %d Mana gehen in einen zufälligen " \
-				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist. " \
-				+ "Baubar, solange ein fertiger Tempel oder " \
-				+ "Feuertempel steht. Ohne fertige Ritualkammer laden Golemin, Dämonen- und Engelsgolemin " \
+				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist. Dazu zählt jedes " \
+				+ "Opfer für eine Engelsgolemin (reihum, gleich wie der Schalter steht). " \
+				+ "Baubar, solange ein fertiger Wachturm steht. Ohne fertige Ritualkammer laden Golemin, Dämonen- und Engelsgolemin " \
 				+ "nicht (die Genesisgolemin hängt an der Tierfarm).") % [
 					Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
 					Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
@@ -549,21 +565,12 @@ static func units_page() -> String:
 			Balance.FLAK_MAGAZINE], &"flak")
 	t += _entry("Bolzenwerfer Ausf. B", "%d Leben, Reichweite %s m, %d Techniker" % [
 			Balance.STEAM_TANK_CROSSBOW_HP, _num(Balance.STEAM_TANK_CROSSBOW_RANGE),
-			Balance.STEAM_TANK_CREW], tank_text("Ein Panzer mit Schnellfeuer-Armbrust im Drehturm " \
-			+ "(je %s° zu beiden Seiten): %d Schuss je Minute, %d im Magazin, %s s Nachladen." % [
-				_num(rad_to_deg(Balance.STEAM_TANK_CROSSBOW_TURRET_ARC)),
-				int(round(60.0 / Balance.STEAM_TANK_CROSSBOW_SHOT_INTERVAL)),
-				Balance.STEAM_TANK_CROSSBOW_MAGAZINE, _num(Balance.STEAM_TANK_CROSSBOW_RELOAD_TIME)]),
+			Balance.STEAM_TANK_CREW], tank_text("Ein Panzer mit Schnellfeuer-Armbrust im Drehturm."),
 		&"steam_tank_crossbow")
 	t += _entry("Dampfpanzer", "%d Leben, Reichweite %s m, %d Techniker" % [
 			Balance.STEAM_TANK_CANNON_HP, _num(Balance.STEAM_TANK_CANNON_RANGE),
-			Balance.STEAM_TANK_CREW], tank_text(("Eine Kanone auf einem Rücklaufschlitten " \
-			+ "(je %s° zu beiden Seiten): alle %s s eine Kugel, %d im Magazin, %s s Nachladen. " \
-			+ "Eine Kugel wirkt wie ein Katapultstein; wie das Katapult beschießt er Fahrzeuge direkt " \
-			+ "und holt Luftschiffe herunter.") % [
-				_num(rad_to_deg(Balance.STEAM_TANK_CANNON_TURRET_ARC)),
-				_num(Balance.STEAM_TANK_CANNON_SHOT_INTERVAL), Balance.STEAM_TANK_CANNON_MAGAZINE,
-				_num(Balance.STEAM_TANK_CANNON_RELOAD_TIME)]), &"steam_tank_cannon")
+			Balance.STEAM_TANK_CREW], tank_text("Ein Panzer mit Kanone: eine Kugel wirkt wie ein Katapultstein, " \
+			+ "trifft auch Fahrzeuge und holt Luftschiffe herunter."), &"steam_tank_cannon")
 	t += _h("Goleminnen")
 	t += golems_intro()
 	t += _entry("Golemin", "%d Leben, %s m groß (bis %s m), %s s Lebenszeit" % [Balance.GOLEM_HP,
@@ -576,20 +583,18 @@ static func units_page() -> String:
 			_num(Balance.GENESIS_GOLEM_START_HEIGHT), _num(Balance.GENESIS_GOLEM_MAX_HEIGHT)],
 		genesis_golem_text(), &"genesis_golem")
 	t += _entry("Engelsgolemin", "%d Leben, %s m groß (bis %s m), %s s Lebenszeit" % [angel_start_hp(),
-			_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.GOLEM_MAX_HEIGHT), _num(Balance.GOLEM_LIFETIME)],
+			_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT), _num(Balance.GOLEM_LIFETIME)],
 		angel_golem_text(), &"angel_golem")
 	return t
 
 
 ## The skirmish shamans (phase 10n): what each brings herself and her tribe. Dragon maid
-## and fairy queen are offered since 2026-12-19, their boons are still to come.
+## and fairy queen are offered since 2026-12-19 and have their boons since 2026-12-21.
 static func shamans_section() -> String:
 	var t: String = _h("Die Schamaninnen")
 	t += "Im Skirmish wählt jeder Stamm seine Schamanin; was nicht gewählt ist, entscheidet der Zufall, " \
 		+ "in allen anderen Modi immer. Ihre Gaben für den Stamm gelten " \
-		+ "auch, während sie tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt. " \
-		+ "Der Zufall wählt nur unter den vier mit Gaben; Drachenmaid und Feenkönigin " \
-		+ "bekommen ihre Gaben erst noch.\n\n"
+		+ "auch, während sie tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt.\n\n"
 	for kind in ShamanKind.SELECTABLE:
 		t += _entry(ShamanKind.display_name(kind), shaman_facts(kind), shaman_text(kind),
 			StringName("shaman_" + String(kind)))
@@ -615,21 +620,20 @@ static func shaman_text(kind: StringName) -> String:
 					_num(Balance.WARRIOR_CAMP_TRAINING_TIME / 2.0)]
 		ShamanKind.HARPY:
 			return ("[b]Stamm:[/b] Werkstatt und Luftschiffwerft bauen doppelt so schnell, die " \
-				+ "Ausbildungshalle bildet Techniker in %s s aus. Ab Minute %d legt sie alle %s s %d Holz " \
+				+ "Ausbildungshalle bildet Techniker in %s s aus. Von Beginn an legt sie alle %s s %d Holz " \
 				+ "an den Reinkarnationsplatz, solange sie lebt.") % [
-					_num(Balance.TRAINING_HALL_TRAINING_TIME / 2.0), int(Balance.HARPY_WOOD_START / 60.0),
+					_num(Balance.TRAINING_HALL_TRAINING_TIME / 2.0),
 					_num(Balance.HARPY_WOOD_INTERVAL), Balance.HARPY_WOOD_AMOUNT]
 		ShamanKind.FOX_MAGE:
 			return ("[b]Selbst:[/b] Sie kehrt nach %s s statt %s s zurück, und wer sie tötet, bekommt " \
 				+ "kein Mana. [b]Stamm:[/b] +%s Mana/s, solange sie lebt; die Ritualkammer braucht " \
 				+ "%s s je Opfer. [b]Golem-Overdrive:[/b] Ihre Golemin wächst ab %d Kills alle %d Kills " \
 				+ "um %d %% weiter, bis %d m; dort explodiert sie, die Welt zerbricht und die Partie endet " \
-				+ "unentschieden. Ist sie größer als %d m, zoomt die Kamera weiter hinaus.") % [
+				+ "unentschieden.") % [
 					_num(Balance.FOX_MAGE_RESPAWN_TIME), _num(Balance.SHAMAN_RESPAWN_TIME),
 					_num(Balance.FOX_MAGE_MANA_RATE), _num(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0),
 					Balance.GOLEM_OVERDRIVE_START_KILLS, Balance.GOLEM_OVERDRIVE_KILLS,
-					roundi(Balance.GOLEM_OVERDRIVE_GROWTH * 100.0), int(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT),
-					int(Balance.GOLEM_MAX_HEIGHT)]
+					roundi(Balance.GOLEM_OVERDRIVE_GROWTH * 100.0), int(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT)]
 		ShamanKind.LAMIA:
 			return ("[b]Stamm:[/b] Tempel und Feuertempel bilden doppelt so schnell aus (Prediger %s s, " \
 				+ "Feuerkrieger %s s). Ihre Leute heilen außerhalb des Kampfes %s statt %s Leben/s. " \
@@ -638,7 +642,25 @@ static func shaman_text(kind: StringName) -> String:
 					_num(Balance.FIREWARRIOR_CAMP_TRAINING_TIME / 2.0),
 					_num(Balance.REGEN_RATE + Balance.LAMIA_REGEN_BONUS), _num(Balance.REGEN_RATE),
 					_num(Balance.LAMIA_CONVERT_TIME_MULT)]
+		ShamanKind.DRAGON_MAID:
+			return ("[b]Selbst:[/b] %d %% größer. Statt zu schlagen speit sie Feuer wie eine Feuerramme " \
+				+ "und setzt Einheiten, Gebäude und Bäume in Brand; Feuer schadet ihr wenig. [b]Stamm:[/b] Das " \
+				+ "Sägewerk arbeitet doppelt so schnell; Dampfpanzer und Bolzenwerfer Ausf. B reparieren sich " \
+				+ "%s.") % [_size_percent(kind), _times(Balance.DRAGON_TANK_REPAIR_MULT)]
+		ShamanKind.FAIRY_QUEEN:
+			return ("[b]Selbst:[/b] %d %% größer. Sie fliegt über Klippen ohne Fallschaden und schwebt " \
+				+ "über das Wasser, ohne zu ertrinken. [b]Stamm:[/b] Die Tierfarm arbeitet doppelt so schnell; " \
+				+ "der Hüttenausbau kostet %d statt %d Holz; Neubauten sind mit dem letzten Holz fertig, " \
+				+ "ohne die %s s Abschluss.") % [
+					_size_percent(kind),
+					maxi(Balance.HUT_UPGRADE_WOOD_COST - Balance.FAIRY_HUT_UPGRADE_DISCOUNT, 0),
+					Balance.HUT_UPGRADE_WOOD_COST, _num(Balance.BUILD_FINISH_TIME)]
 	return ShamanKind.description(kind)
+
+
+## How much bigger than the other shamans `kind` is drawn, in percent (SHAMAN_KIND_SIZE_MULT).
+static func _size_percent(kind: StringName) -> int:
+	return roundi((float(Balance.SHAMAN_KIND_SIZE_MULT.get(kind, 1.0)) - 1.0) * 100.0)
 
 
 ## The demon golem is summoned with DEMON_GOLEM_START_STEPS growth steps (5 m), not at DEMON_GOLEM_START_HEIGHT.
@@ -647,7 +669,7 @@ static func demon_start_height() -> float:
 
 
 static func angel_start_hp() -> int:
-	return Balance.GOLEM_HP + Balance.GOLEM_MAX_HP_PER_KILL * AngelGolem.start_kills()
+	return Balance.ANGEL_GOLEM_HP
 
 
 static func demon_start_hp() -> int:
@@ -694,14 +716,14 @@ static func golem_text() -> String:
 	return ("Steigt durch Kills in %d Stufen auf (Stufe 1 nach %d, Stufe %d nach %d Kills; auch ein zerstörtes " \
 		+ "Gebäude zählt). Jeder Kill heilt %d Leben und " \
 		+ "verlängert ihre Lebenszeit um %s s, jede Stufe um %s s. Ab Stufe %d lebt sie unbegrenzt und schlägt " \
-		+ "nach Luftschiffen. Auf Stufe %d (%s m) ist sie [b]Gigantin[/b] und wächst mit weiteren Kills bis " \
-		+ "%s m (nach %d Kills). Ausgewachsen ist sie [b]gehärtet[/b] und hat dazu %d Leben und %s Leben/s " \
+		+ "nach Luftschiffen. Auf Stufe %d (%s m) ist sie [b]Gigantin[/b] und wächst mit weiteren Kills " \
+		+ "Stufe um Stufe bis %s m (Stufe %d, nach %d Kills). Ausgewachsen ist sie [b]gehärtet[/b] und hat dazu %d Leben und %s Leben/s " \
 		+ "Heilung mehr und schlägt härter zu.") % [
 			Balance.GOLEM_MAX_LEVEL, Golem.kills_for_level(1), Balance.GOLEM_MAX_LEVEL, giant_kills,
 			Balance.GOLEM_HP_PER_KILL, _num(Balance.GOLEM_LIFE_PER_KILL), _num(Balance.GOLEM_LEVEL_LIFETIME),
 			Balance.GOLEM_FINAL_BONUS_LEVEL, Balance.GOLEM_MAX_LEVEL,
 			_num(Balance.GOLEM_HEIGHT * Golem.size_factor_for(Balance.GOLEM_MAX_LEVEL)),
-			_num(Balance.GOLEM_MAX_HEIGHT),
+			_num(Balance.GOLEM_MAX_HEIGHT), Balance.GOLEM_MAX_LEVEL + Golem.max_growth_steps(),
 			giant_kills + Golem.kills_for_growth_steps(Golem.max_growth_steps()),
 			Balance.GOLEM_FULL_SIZE_MAX_HP, _num(Balance.GOLEM_FULL_SIZE_REGEN)]
 
@@ -722,12 +744,30 @@ static func demon_golem_text() -> String:
 
 
 static func angel_golem_text() -> String:
-	return ("Die Golemin im Ballett: sie steigt und wächst genau wie die Golemin, beginnt aber %s m groß — " \
-		+ "mit Schaden, Heilung und Reichweite einer Golemin dieser Größe, und sie trampelt von Anfang an. " \
-		+ "Sie läuft %d %% schneller und wechselt ihre Haltung (bücken, Krebsgang, hinsetzen) %d %% schneller " \
-		+ "als eine Golemin gleicher Größe.") % [
-			_num(Balance.ANGEL_GOLEM_START_HEIGHT), roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0),
-			roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0)]
+	var top: int = AngelGolem.max_stages()
+	var giant: int = 0
+	while AngelGolem.height_for_stage(giant) < Balance.ANGEL_GOLEM_GIANT_HEIGHT - 0.0001:
+		giant += 1
+	return ("Die Golemin im Ballett wächst nicht durch Kills, sondern durch [b]Opfer[/b]: jeder Brave, der in " \
+		+ "einer Ritualkammer deines Stammes verschwindet, zählt für sie — immer, gleich wie der Schalter der " \
+		+ "Kammer steht, und zusätzlich zu dessen Belohnung. Mehrere Engelsgoleminnen teilen sich die Opfer " \
+		+ "reihum. Jedes Opfer heilt sie um %d Leben und verlängert ihre Lebenszeit um %s s; Kills heilen und " \
+		+ "verlängern wie bei der Golemin, lassen sie aber nicht wachsen. Stufe 1 kostet %d Opfer, jede weitere " \
+		+ "%d mehr. Je Stufe wird sie %d %% größer bis %s m, danach %s m je Stufe bis %s m (Stufe %d, nach %d " \
+		+ "Opfern); jede Stufe bringt %d Leben, %s Leben/s Heilung und heilt sie um %d. Sie schlägt so hart " \
+		+ "wie eine frische Golemin und trampelt von Anfang an. Ab Stufe %d (%s m) ist sie [b]Gigantin[/b], " \
+		+ "ab %s m [b]gehärtet[/b]; ihre Lebenszeit läuft immer ab. Sie läuft und dreht sich %d %% schneller " \
+		+ "und wechselt ihre Haltung (bücken, Krebsgang, hinsetzen) %d %% schneller als eine Golemin gleicher " \
+		+ "Größe. Unterhalt: %d %% des Mana-Einkommens plus %s Mana je Sekunde.") % [
+			Balance.ANGEL_GOLEM_SACRIFICE_HEAL, _num(Balance.ANGEL_GOLEM_SACRIFICE_LIFE),
+			Balance.ANGEL_GOLEM_SACRIFICES_FIRST, Balance.ANGEL_GOLEM_SACRIFICES_RISE,
+			roundi(Balance.ANGEL_GOLEM_STAGE_GROWTH * 100.0), _num(Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT),
+			_num(Balance.ANGEL_GOLEM_LATE_GROWTH_M), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT), top,
+			AngelGolem.sacrifices_for_stages(top), Balance.ANGEL_GOLEM_STAGE_HP, _num(Balance.ANGEL_GOLEM_STAGE_REGEN),
+			Balance.ANGEL_GOLEM_STAGE_HEAL, giant, _num(AngelGolem.height_for_stage(giant)),
+			_num(Balance.ANGEL_GOLEM_HARDENED_HEIGHT), roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0),
+			roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0), roundi(Balance.ANGEL_GOLEM_MANA_UPKEEP_SHARE * 100.0),
+			_num(Balance.ANGEL_GOLEM_MANA_UPKEEP_FLAT)]
 
 
 static func genesis_golem_text() -> String:
@@ -797,8 +837,8 @@ static func _spell_text(id: StringName) -> String:
 			return "Beschwört eine Genesisgolemin (%s m), die durch Braves und Holz bis %s m wächst." \
 				% [_num(Balance.GENESIS_GOLEM_START_HEIGHT), _num(Balance.GENESIS_GOLEM_MAX_HEIGHT)]
 		&"angel_golem":
-			return "Beschwört eine Engelsgolemin (%s m), die wie die Golemin durch Kills aufsteigt und bis %s m wächst." \
-				% [_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.GOLEM_MAX_HEIGHT)]
+			return "Beschwört eine Engelsgolemin (%s m), die durch Opfer in der Ritualkammer bis %s m wächst." \
+				% [_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT)]
 		&"tree_growth":
 			return ("Für %s s wachsen Bäume in einem Kreis von %s m Durchmesser doppelt so schnell, und " \
 				+ "neue Bäume entstehen dort doppelt so oft. Mehrere Zauber am selben Ort verdoppeln weiter " \

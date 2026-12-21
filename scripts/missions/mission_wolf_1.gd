@@ -56,8 +56,10 @@ const REINFORCE_MAX: int = 2
 ## from her in panic when she comes this close, for this long. Only the armed fight.
 const FEAR_RADIUS: float = 10.0
 const FEAR_TIME: float = 6.0
-## North of the ridge line by this much counts as across.
-const CROSS_MARGIN: float = 5.0
+## North of the ridge's widest flank (WorldDornwildnis.RIDGE_HALF) by this much counts as
+## across. Since the ridge became a broad mountain chain (2026-12-21) its flank alone is
+## the margin; the pass ends lie PASS_END - RIDGE_HALF further out.
+const CROSS_MARGIN: float = 0.0
 ## The crossing shows the village in a cutscene only if no enemy is this close.
 const CUTSCENE_SAFE_DIST: float = 40.0
 ## At the totem.
@@ -68,6 +70,18 @@ const HINT_HOLZWEG_DIST: float = 28.0
 const HINT_CAMP_DIST: float = 24.0
 const HINT_GATE_DIST: float = 26.0
 const HURT_FRACTION: float = 0.35
+## The last armed of the village show themselves (bug report 2026-12-21: the guard goal
+## seemed stuck although she had beaten "all four"; the one left sat on a tower or had
+## been thrown out of one into the fog). Once the hall is down, or only this many are
+## left, the player sees around each of them, and with the hall down the goal marker
+## stands over the nearest one.
+const SEEK_LEFT: int = 2
+const SEEK_RADIUS: float = 7.0
+const SEEK_INTERVAL: float = 2.0
+## Decor of the world (2026-12-21): bushes per thorn thicket (THICKET_MIN .. +3) and
+## fallen logs in the woods.
+const THICKET_MIN: int = 4
+const FALLEN_LOGS: int = 14
 
 const GOAL_CROSS: StringName = &"cross"
 const GOAL_HALL: StringName = &"hall"
@@ -95,6 +109,11 @@ var _hall_post: Vector3 = Vector3.ZERO
 var _think: float = 0.0
 var _party_hunting: bool = false
 var _reinforce_timer: float = REINFORCE_FIRST
+var _seek_timer: float = 0.0
+## Armed of the harpy's people outside the village guard, alive at the last think
+## (instance id -> true): one of them falling does not move the guard goal, and she
+## says so once (bug report 2026-12-21: a horn post firewarrior was taken for a guard).
+var _outsiders: Dictionary = {}
 
 
 func mission_id() -> StringName:
@@ -133,6 +152,12 @@ func lines() -> Dictionary:
 			"text": "Feuerwerfer auf den Tortürmen. Hinten am Hang führt ein Steig ins Dorf."},
 		&"w1_hall_down": {"speaker": "Wölfin",
 			"text": "Die Halle liegt. Jetzt die, die noch Speere tragen."},
+		&"w1_not_guard": {"speaker": "Wölfin",
+			"text": "Der stand nicht in Federhang. Die Wachen des Dorfes stehen an den "
+				+ "Tortürmen, am Tor und an der Halle."},
+		&"w1_tower_crew": {"speaker": "Wölfin",
+			"text": "Oben auf dem Turm sitzt noch einer. An den komme ich nur, "
+				+ "wenn ich den Turm einreiße."},
 		&"w1_village_down": {"speaker": "Dorfbewohner",
 			"text": "Gnade! Wir legen die Speere nieder. Nimm, was du willst, nur geh!"},
 		&"w1_totem_call": {"speaker": "Wölfin",
@@ -210,11 +235,31 @@ func build_world() -> Vector2i:
 			Vector2i(int(round(at.x)) - 1, int(round(at.y)) - 1), TOWER_HP) as Watchtower
 		if tower != null:
 			gate_towers.append(tower)
-			village_guard.append_array(d.man_tower(tower, FIREWARRIOR_SCENE, 1))
+			# Thrown out of a fallen tower, the crew holds the gate at its door.
+			for crew in d.man_tower(tower, FIREWARRIOR_SCENE, 1):
+				village_guard.append(crew)
+				_posts[crew.get_instance_id()] = tower.edge_spawn_position()
 	village_guard.append(_post(d.spawn(WARRIOR_SCENE, ENEMY, gate_top)))
 	_hall_post = d.cell_pos(village + Vector2i(4, -3))
 	village_guard.append(_post(d.spawn(WARRIOR_SCENE, ENEMY, village + Vector2i(4, -3))))
 	_guard_total = village_guard.size()
+
+	# Fireplaces (2026-12-21, look only): the hunters' rest at the Holzweg, the
+	# lumbermen's fire and the village fire between the huts.
+	d.place_fireplace(sites["road_south"] + Vector2i(4, 4), 2, 0.6)
+	d.place_fireplace(camp + Vector2i(-6, -5), 1, 2.2)
+	d.place_fireplace(village + Vector2i(7, -12), 3, 0.3)
+
+	# The Dornwildnis lives up to its name (2026-12-21): thorn thickets out in the
+	# forest (braves clear them, fire burns them; off every way of the mission) and
+	# fallen logs between the trees (look only).
+	var spots: Array[Vector2i] = WorldDornwildnis.thicket_spots(d.td)
+	for i in range(spots.size()):
+		d.place_thorns(spots[i], THICKET_MIN + i % 4, 7000 + i)
+	var keep: Array[Vector3] = []
+	for key in sites:
+		keep.append(d.cell_pos(sites[key]))
+	d.place_fallen_logs(FALLEN_LOGS, 811, keep)
 
 	d.set_defeat_text("Die Wölfin ist gefallen.")
 	return den
@@ -282,7 +327,7 @@ func tick(delta: float) -> void:
 			if is_across(wolf.position):
 				_reach_far_side(wolf)
 		Phase.VILLAGE:
-			_tick_village(elapsed)
+			_tick_village(elapsed, wolf)
 		Phase.TOTEM:
 			if MissionDirector.stands(totem) \
 					and d.shaman_distance(totem.center_world()) <= TOTEM_REACH:
@@ -392,9 +437,10 @@ func _open_village_goals() -> void:
 	if d.objective(GOAL_HALL) != null:
 		return
 	d.add_objective(GOAL_HALL, "Reiße die Jagdhalle von Federhang nieder")
-	d.add_objective(GOAL_GUARDS, "Besiege alle Bewaffneten des Dorfes")
+	d.add_objective(GOAL_GUARDS, "Besiege die Wachen von Federhang an Tortürmen, Tor und Halle")
 	d.add_objective(GOAL_LUMBER, "Reiße die Holzfällerhütte am Holzweg nieder", true)
 	_update_guard_progress()
+	_tick_outsiders()
 	# She knows the place from the ridge: the ground and what stands on it.
 	d.reveal(d.cell_pos(sites["village"]), WorldDornwildnis.VILLAGE_R + 6.0)
 	if MissionDirector.stands(lumber):
@@ -404,7 +450,7 @@ func _open_village_goals() -> void:
 	_reinforce_timer = REINFORCE_FIRST
 
 
-func _tick_village(delta: float) -> void:
+func _tick_village(delta: float, wolf: Unit) -> void:
 	if d.objective(GOAL_HALL) == null:
 		return   # the crossing cutscene still runs
 	# Side goal.
@@ -416,15 +462,18 @@ func _tick_village(delta: float) -> void:
 	if hall_down and not d.objective_done(GOAL_HALL):
 		d.complete(GOAL_HALL)
 		d.clear_marker()
-		if not MissionDirector.living(village_guard).is_empty():
+		if not armed_left().is_empty():
 			d.say_once(&"w1_hall_down")
 	_update_guard_progress()
-	var guards_left: int = MissionDirector.living(village_guard).size()
-	if guards_left == 0:
+	_tick_outsiders()
+	var left: Array[Unit] = armed_left()
+	if left.is_empty():
 		d.complete(GOAL_GUARDS)
-	if hall_down and guards_left == 0:
+	if hall_down and left.is_empty():
 		_village_falls()
 		return
+	if not left.is_empty() and (hall_down or left.size() <= SEEK_LEFT):
+		_seek_last_guards(left, wolf, hall_down, delta)
 	# A new hunter for the gate while hall and lumber hut stand.
 	if not hall_down and MissionDirector.stands(lumber) and reinforcements < REINFORCE_MAX:
 		_reinforce_timer -= delta
@@ -433,9 +482,55 @@ func _tick_village(delta: float) -> void:
 			_send_reinforcement()
 
 
+## The village's armed that still stand against her: alive and still of the village.
+func armed_left() -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in MissionDirector.living(village_guard):
+		if u.tribe_id == ENEMY:
+			out.append(u)
+	return out
+
+
+## An armed one who is no guard of the village fell: she says once whom the goal means.
+func _tick_outsiders() -> void:
+	var now: Dictionary = {}
+	for u in d.tribes[ENEMY].units:
+		if MissionDirector.is_alive(u) and u.unit_kind() != &"brave" \
+				and not village_guard.has(u):
+			now[u.get_instance_id()] = true
+	for id in _outsiders:
+		if not now.has(id):
+			if not armed_left().is_empty():
+				d.say_once(&"w1_not_guard")
+			break
+	_outsiders = now
+
+
 func _update_guard_progress() -> void:
-	d.set_progress(GOAL_GUARDS, _guard_total - MissionDirector.living(village_guard).size(),
-		_guard_total)
+	d.set_progress(GOAL_GUARDS, _guard_total - armed_left().size(), _guard_total)
+
+
+## The last armed show themselves: a glance through the fog around each, and (hall down)
+## the goal marker over the nearest. One on a standing tower is out of her reach: she
+## says that she has to tear the tower down.
+func _seek_last_guards(left: Array[Unit], wolf: Unit, mark: bool, delta: float) -> void:
+	var nearest: Unit = null
+	var best: float = INF
+	for u in left:
+		var dist: float = MissionDirector.flat_distance(u.position, wolf.position)
+		if dist < best:
+			best = dist
+			nearest = u
+	if mark:
+		d.set_marker(nearest.position)
+	if nearest.garrison_housed:
+		d.say_once(&"w1_tower_crew")
+	_seek_timer -= delta
+	if _seek_timer > 0.0:
+		return
+	_seek_timer = SEEK_INTERVAL
+	for u in left:
+		d.see(u.position, SEEK_RADIUS, SEEK_INTERVAL + THINK_INTERVAL)
 
 
 func _send_reinforcement() -> void:

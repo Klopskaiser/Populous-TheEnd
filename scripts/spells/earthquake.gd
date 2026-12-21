@@ -179,3 +179,9 @@ func _hit_units(tribe: Tribe, target: Vector3, ctx: SpellContext) -> void:
 		if away.length_squared() < 0.000001:
 			away = Vector3(1, 0, 0).rotated(Vector3.UP, randf() * TAU)
 		u.start_roll(away.normalized())
+	# The animals in the radius alike (plans/10p stage 2); no dice for them.
+	for a in AnimalHarm.near(target, RADIUS):
+		if AnimalHarm.hurt(a, UNIT_DAMAGE, attacker, target):
+			continue
+		var away_a: Vector3 = Vector3(a.position.x - target.x, 0.0, a.position.z - target.z)
+		AnimalHarm.roll(a, away_a.normalized() if away_a.length_squared() > 0.000001 else a.facing)

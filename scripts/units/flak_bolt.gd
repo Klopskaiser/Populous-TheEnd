@@ -282,6 +282,8 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 	if trees != null:
 		for tree in trees.trees_along(a, b, HIT_RADIUS):
 			_consider_tree(tree, a, b, seg, seg_len, found)
+	for beast in AnimalHarm.near(mid, seg_len * 0.5 + GRAZE_RADIUS + 0.05):
+		_consider_animal(beast, a, seg, seg_len, found)
 	if found.is_empty():
 		return
 	found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
@@ -289,6 +291,21 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 	for entry in found:
 		var u = entry[1]
 		if not is_instance_valid(u):
+			continue
+		if u is Animal:
+			# An animal in the line (plans/10p stage 2): hit or grazed like a unit, no reaction.
+			_touched[u.get_instance_id()] = true
+			var graze: bool = float(entry[2]) > HIT_RADIUS
+			AnimalHarm.hurt(u, GRAZE_DAMAGE if graze else DAMAGE, _attacker(), _launch_from)
+			if graze:
+				continue
+			hits += 1
+			if not sounded:
+				sounded = true
+				_emit_hit(u.position)
+			if hits >= MAX_HITS:
+				done = true
+				return
 			continue
 		if u is TreeResource:
 			_touched[u.get_instance_id()] = true
@@ -361,6 +378,24 @@ func _consider(u, a: Vector3, seg: Vector2, seg_len: float, radius: float,
 		if absf(chest - bolt_y) > HIT_HEIGHT:
 			return
 	found.append([t, u, dist])
+
+
+## Adds the animal `beast` to `found` like _consider a unit: passed by this piece, near the
+## line, its body at the bolt's height (deer chest 0.6 m, monkey 0.35 m above its feet).
+func _consider_animal(beast: Animal, a: Vector3, seg: Vector2, seg_len: float, found: Array) -> void:
+	if _touched.has(beast.get_instance_id()) or seg_len <= 0.0001:
+		return
+	var rel: Vector2 = Vector2(beast.position.x - a.x, beast.position.z - a.z)
+	var t: float = rel.dot(seg) / (seg_len * seg_len)
+	if t < 0.0 or t >= 1.0:
+		return
+	var dist: float = (rel - seg * t).length()
+	if dist > GRAZE_RADIUS:
+		return
+	var chest: float = beast.position.y + beast.lift + (0.35 if beast.is_monkey() else 0.6)
+	if absf(chest - lerpf(a.y, position.y, t)) > HIT_HEIGHT:
+		return
+	found.append([t, beast, dist])
 
 
 ## Adds `tree` to `found` when its trunk lies within HIT_RADIUS of the flown

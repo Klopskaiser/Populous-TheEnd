@@ -360,6 +360,8 @@ func _apply_blast() -> void:
 			# bonus" would depend on who happened to be the direct target.
 			dmg = maxi(1, int(roundf(float(dmg) * Balance.FIREWARRIOR_AIRBORNE_MULT)))
 		u.take_damage(dmg, shooter)
+	# Animals in the blast take the splash as well, damage only (plans/10p stage 2).
+	AnimalHarm.damage_in_radius(position, Balance.FW_FIREBALL_BLAST_RADIUS, base, shooter)
 
 
 ## Lift chance scaled by the target's remaining health: a battered unit is thrown

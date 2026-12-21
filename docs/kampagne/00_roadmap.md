@@ -10,6 +10,7 @@ seit 2026-12-20 das kleinste Missionssystem mit Mission I.1 „Gejagt“ auf der
 | `02_missionen.md` | alle 31 Missionen im Umriss |
 | `03_welten.md` | die 23 Welten: 14 neue, 9 vorhandene Karten, Wiederverwendung |
 | `04_kampagne_1_woelfin.md` | Kampagne I in sechs Missionen (Vorgaben 2026-12-20), I.1 wie gebaut, Steckbrief Dornwildnis, Sprachausgabe |
+| `05_deko_und_vegetation.md` | Deko, Vegetation und Props der Welten: Grundsätze, drei Schichten, was gebaut ist (Lagerfeuer, Sitzstamm, Farne), Katalog je Welt, Reihenfolge |
 | `anhang_technik_inventar.md` | was der Code für ein Missionssystem schon hergibt und was fehlt (am Code gelesen, 2026-12-19) |
 | `anhang_faktenblatt.md` | Karten, Goleminnen, Totem, Wellen, Fahrzeuge in Kurzform |
 | `alt_entwurf_1\` | erste Fassung mit anderer Geschichte; gilt nicht mehr, taugt als Ideenvorrat |

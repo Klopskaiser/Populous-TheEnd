@@ -15709,3 +15709,198 @@ gebaut, mit Sprachausgabe (Platzhalter), Text, kleinen Zwischensequenzen und Zie
   statt `test_attack_move_keeps_driving_and_firing`, `test_cannon_backs_off_from_a_too_close_target`,
   `test_drives_straight_over_slopes_but_round_buildings`, `test_right_click_on_crew_means_the_vehicle_for_the_cannon`),
   `test_airship` (neu `test_attack_move_holds_at_reach_minus_one_and_lets_fled_go`). Im Spiel nicht geprüft.
+
+### 2026-12-21: Tempodeckel 120 m, Stufenanzeige, Engelsgolemin mit Opferstufen
+
+- Tempodeckel für alle Goleminnen: `Balance.GOLEM_TEMPO_MAX_HEIGHT` (120 m), `Golem.tempo_height()` = min(Höhe, 120)
+  für alle (vorher 80 m nur im Overdrive), `Golem.tempo_t()`; `strike_cooldown` (Golemin und Dämonengolemin),
+  `stance_switch_time`, Hinsetzen, Krebsgang, Drehen rechnen damit. Takt 3,0 s bei 80 m, 3,64 s ab 120 m.
+  Die Dämonengolemin (rechnete ungedeckelt: 120 m 3,09 s) ist jetzt in jeder Größe 15 % schneller.
+  `Golem.growth_t()` entfernt (unbenutzt).
+- Stufenanzeige: Golemin „Stufe x/28“ (mit Overdrive x/61), x = Stufe + Wachstumsstufen + Overdrive-Schritte
+  (`Golem.panel_stage`, `panel_max_stage`; Name wegen `GenesisGolem.stage`); Dämonengolemin „Stufe x/40“.
+- Engelsgolemin neu (`scripts/units/angel_golem.gd`, Balance `ANGEL_GOLEM_*`): wächst nur durch Ritualkammer-Opfer
+  (`RitualChamber.angel_for` reihum, immer, zusätzlich zur Belohnung; `kill_targets` ohne Engel),
+  `AngelGolem.credit_sacrifice`; 31 Stufen bis 200 m (775 Opfer), 1200 + 60 LP, 10 + 3 LP/s je Stufe, +200 LP je
+  Stufe, +10 LP und +10 s je Opfer; Lebenszeit immer; Schaden der Startgolemin; Riesin ab 30 m, gehärtet ab 60 m
+  (neuer Schalter `Golem.is_hardened()`), Luftschlag ab 14,1 m; 20 % schneller in jeder Größe (Laufen, Drehen
+  ×1,2, Haltungswechsel/Sitzen/Krebsgang ×0,8); 1000 Mana, Unterhalt 10 % + 4 (`Golem.mana_upkeep_flat`).
+  Spielstand `angel_sacrifices`; Katapult-Abfrage mit `AngelGolem.max_body_radius`; Handbuch.
+- Tests: `test_angel_golem` neu geschrieben, `test_golem` (`test_timings_stop_slowing_at_120_metres`, Stufenanzeige,
+  Overdrive-Panel), `test_demon_golem` (Takt bis 119 m, Panel), `test_ritual_chamber`
+  (`test_every_sacrifice_counts_for_one_angel_golemin_in_turn`).
+- Offen: Kamera-Zoom über 80 m nur im Overdrive (nicht für Engel/Dämon); KI beschwört die Engelsgolemin nicht;
+  Optik der 200-m-Engelsgolemin im Spiel nicht geprüft.
+
+### 2026-12-21: Panzerexplosion ab den Rumpfkanten
+
+- Panzer explodierten schon über `CrewedVehicle._death_blast` (wie Feuerramme), das Feld (2 / 4 / 1,5 m ab der Mitte)
+  lag aber fast im eigenen Rumpf. Neu: `CrewedVehicle.blast_reach()` (Standard die Rammenwerte),
+  `SteamTank.blast_reach()` = Rumpfhälfte + Rammenwerte; `_blast_body_margin` lässt beim Panzer ein Fahrzeug
+  zählen, sobald sein Rumpf hineinreicht (andere und eigene Panzer: ein Feuertreffer = eine Stufe).
+- Test `test_steam_tank.test_the_death_blast_counts_from_the_hull_edges`. Im Spiel nicht geprüft.
+- Testsuite 2026-12-21: 13452 grün, 1 rot (`test_mission`, „she says whom the goal means“ — die Missionsdateien
+  waren zu dem Zeitpunkt in Arbeit eines anderen Agenten, nicht Teil dieser Änderung). Spielstand-Rundlauf identisch.
+
+### 2026-12-21: Mission I.1 Wachen-Ziel, Lagerfeuer und Farne
+
+- Fehlerbericht: Das Ziel „alle Bewaffneten des Dorfes“ zählte nicht (im Spiel 0/4 nach einer getöteten Turmwache).
+  Nachgestellt mit dem Bot (`diag_mission_wolf1`, auch mit Nachschub 5/5 und 6/6) und in der echten Hauptszene: der
+  Zähler läuft richtig. Ursache war sehr wahrscheinlich, dass nur die vier Wachen von Federhang zählen und der
+  Hornposten am Holzweg (auch ein Turm mit Feuerkriegern) nicht. Behoben über Klarheit und Robustheit: Zieltext
+  nennt Tortürme, Tor und Halle; Hinweis `w1_not_guard`, wenn ein anderer Bewaffneter fällt; die letzten Wachen
+  werden gezeigt (Sicht, Marker, Hinweis `w1_tower_crew` bei Turmbesatzung); Turmbesatzung mit Posten an der Tür;
+  `armed_left()` zählt nur, wer noch zum Dorf gehört. `MissionDirector.marker_pos` für Tests.
+- Wildnis-Deko (Nutzervorgabe: mehr Vegetation, Props): Modul `tools/gebaeude/modelle/wildnis.py` mit Lagerfeuer,
+  Sitzstamm, drei Farnen. Farne als Streudeko in `GroundDecor` je Welt (`WorldLook.fern_density`, nur Dornwildnis);
+  `DecorProp` für Props mit Dauerfeuer (BuildingWorkFx, flackerndes Licht, Nebel); `MissionDirector.place_prop`,
+  `place_prop_at`, `place_fireplace`; drei Feuerstellen in I.1. Konzept und Katalog je Welt:
+  `docs/kampagne/05_deko_und_vegetation.md`.
+- Tests: `test_mission` (letzte Wachen, Außenstehende, Turmposten, Feuerstellen), `test_ground_decor` (Farne,
+  `clear_around`). Optik im Spiel per Bildschirmfoto geprüft (Feuer, Sitzstämme, Farne); Bildrate auf der
+  integrierten Grafik 22 bis 46 fps an den Feuerstellen, vorher nicht gemessen.
+
+### 2026-12-21: Gaben von Feenkönigin und Drachenmaid
+
+- Nutzervorgabe 2026-12-21 (ersetzt das Konzept vom 2026-12-16), Einzelheiten in `docs/game_spec.md` §7 „Gaben von
+  Drachenmaid und Feenkönigin“. Beide 1,1-mal so groß (`SHAMAN_KIND_SIZE_MULT`, `Unit.render_scale_for`), beide in
+  `ShamanKind.WITH_BOONS` (Zufall unter allen sechs).
+- Feenkönigin: Harpie- und Lamia-Bewegung zusammen ohne Einsinken (`Unit.swim_sink_frac`) und ohne Fluganimation;
+  Wasser bricht den Flugplan für Schwimmer nicht mehr ab (`_flight_bands`, `_plan_flight`, `_walk_is_fine`);
+  Tierfarm ×2; Hüttenausbau 3 statt 4 Holz (`Hut.upgrade_wood_cost`); Neubauten ohne 4-s-Abschluss
+  (`Tribe.build_finish_time`, `Building.build_finish_time`).
+- Drachenmaid: Feueratem statt aller Angriffe; die Flammenlogik der Feuerramme liegt jetzt in `FlameBurst`
+  (`scripts/units/flame_burst.gd`), Ramme und Drachenmaid rufen sie (die Drachenmaid mit `spare_own`: eigene Leute
+  und eigene Gebäude bleiben verschont — Gebäude über die Vorgabe „eigene Leute“ hinaus). Feuerschutz dauerhaft
+  (`Shaman.effective_burn_dps` ≤ 5), Sägewerk ×2, Reparatur von Dampfpanzer und Bolzenwerfer
+  Ausf. B 10 statt 5 LP/s (`Tribe.tank_repair_mult`; Ausf. B ist `SteamTankCrossbow` und erbt `SteamTank._tick_regen`,
+  der Test deckt seit der Nachfrage des Nutzers beide ab).
+- Handbuch: Texte beider Schamaninnen, Hinweis „Zufall nur unter vier“ entfernt. Keine KI-Schicht.
+- Tests: neu `test_shaman_fairy_dragon.gd`; ergänzt `test_shaman_movement` (Fee, auch See und Klippe auf einer Linie),
+  `test_build_time` (ohne Abschluss, Hüttenausbau), `test_steam_tank` (10 LP/s), `test_shaman_kinds` (sechs mit Gaben).
+- Testsuite 2026-12-21: 13327 grün, 0 rot. Spielstand-Rundlauf mit
+  `-- skirmish=3 shamans=fairy_queen,dragon_maid,harpy,lamia save-roundtrip=240 roundtrip-run=120`: identisch
+  (255 Zeilen). Im Spiel nicht geprüft (Atem-Optik und Reichweite, Fee über Klippen und Wasser, Größe 2,2 m).
+
+### 2026-12-21: Wackelige Panzertests repariert
+
+- `test_steam_tank`: „drove on along its route“ war je nach Zufallsstrom grün oder rot. Ursache im Test: `foe.speed = 0.0`
+  erreicht die Kopie im Bewegungskernel nicht (`_soa_speed`, nur `Unit.set_walk_speed` setzt sie); kam der Brave in
+  einen Kernel-Hold, lief er dem Panzer nach. Mit festem Gegner (`set_walk_speed(0.0)`) zeigten sich zwei Annahmen,
+  die nur mit dem nachlaufenden Brave stimmten:
+  - Angriffsbewegung: Die Bolzen stoßen den Gegner aus der Reichweite (`push_immune` deckt nur Gedränge), der Panzer
+    lässt ihn dann zu Recht los. Der Test hält den Gegner jetzt an seinem Platz (`_pin`, Position und Kernelkopie).
+  - Kanone weicht aus: Sie fährt genau so weit zurück, wie die Mindestreichweite verlangt (hier 0,9 m), und feuert.
+    Geprüft wird jetzt diese Strecke statt pauschal 1 m.
+- Kein Spielcode geändert. Beide Tests mit acht Startwerten grün; Testsuite 2026-12-21: 13461 grün, 0 rot.
+
+### 2026-12-21 abends: Dornkamm in Stufen, Schnee, Marker, Dornbusch, Pilze, Stämme
+
+- Gelände der Dornwildnis (Nutzervorgabe: spitze Berge und senkrechte Passhänge unrealistisch): Kamm als Bergkette
+  mit rundem Grat, wechselnder Höhe (14 bis 29 m) und Felsstufen (`WorldDornwildnis.terrace`: Felsbänder rund 64°,
+  Absätze dazwischen, im Mittel 45°). Felskuppen im Wald breit und niedrig statt Nadeln (bis zuletzt sahen sie wie
+  graue Splitter aus: Rauschen zu schnell, Seiten bis 3,5 m je Zelle). Kamm bleibt außerhalb der Pässe zu
+  (`test_world_dornwildnis`, Schwellwert der Passlänge an `PASS_END` gebunden, weil der Kamm breiter ist).
+- Schnee im Terrain-Shader über `WorldLook.snow_height` (Dornwildnis 27 m), Textur aus `tools/texturen/schnee_bauen.py`.
+  Erst nach `--import` sichtbar (die erste Bildprüfung zeigte keinen Schnee, weil die PNG noch nicht importiert war).
+- Zielmarker geht aus, wenn die Schamanin dort war (`MissionDirector.MARKER_REACH`, `marker_reached`).
+- Modelle `pilze`, `dornbusch`, `stamm` in `tools/gebaeude/modelle/wildnis.py`. Pilze als Streudeko
+  (`GroundDecor.mushroom_list`, `WorldLook.mushroom_density`), Stämme als Prop mit Hangneigung
+  (`MissionDirector.place_fallen_logs`, `DecorProp.create(..., tilt)`).
+- Dornbusch als Baumart `TreeResource.TreeType.THORN` (angehängt, Spielstand speichert den Enum-Wert): sperrt 3 × 3
+  Zellen über `NavGrid.fill_solid_region`, gezählt je Zelle (`TreeManager._blocked`); Braves roden ihn von außen
+  (`reach_extra`), Feuer brennt ihn. Als neutrales Gebäude verworfen: rund 77 Stellen behandeln jeden fremden
+  Stamm als Feind. Kampfeinheiten greifen ihn deshalb nicht an. Dickichte in I.1 über `thicket_spots`/`place_thorns`.
+- Tests: `test_trees` (Sperre, Überlappung, statisch), `test_economy` (Brave rodet), `test_mission` (Dickichte,
+  Stämme, Wege offen; `_make_world(true)` mit TreeManager). Bot `diag_mission_wolf1` Seed 1 und 2 gewonnen (446 s,
+  359 s). Bildprüfung im Spiel: Kamm, Schnee, Dickicht, Stamm, Pilze. Testsuite 2026-12-21 abends: 13461 grün, 0 rot.
+
+### 2026-12-21 nachts: Neutrale Tiere (Rehe mit Hirsch, Affen) in der Dornwildnis
+
+- Nutzervorgabe: neutrale Tiere mit Hitbox, die fliehen, wenn jemand zu nahe kommt; als Sprites, zuerst Rehe und
+  Affen, nur Fressen und Gehen; gern bei Bäumen, fern von Gebäuden. Nachgereicht: Fliegen, Rollen, Sterben,
+  Ertrinken offenhalten; Lebenspunkte. Regeln in `docs/game_spec.md` §4 „Tiere“, Werte in `game_mechanics.md`.
+- Sprites aus Blender in der Baukette der Fußeinheiten (`tools/einheiten/tiere.py`, `tiere_clips.py`; Anpassungen in
+  `einheit_bauen.py`, `bewegung.py`, `vorschau.py`): Reh und Hirsch ein Körper mit zwei Sheet-Sätzen (Geweih),
+  Affe eigener Körper, je `eat` und `walk` in acht Richtungen. Zellen 96 × 96 bzw. 64 × 64, Fußpunkt 10 px.
+  Stolpersteine: `zu()` nahm `Bone.vector` (relativ zum Elternknochen) statt `tail_local - head_local`, die Arme
+  des Affen zeigten nach oben; Hufe stießen in den Rückansichten an den Zellboden (daher `FUSS_PX`).
+- Der `UnitRenderer` kann keine andere Zellgröße (ein Atlas mit einheitlicher Zelle, festes Quad, Fußpunkt 7 px);
+  eigener `AnimalRenderer` je Art mit MultiMesh, Größe und Fußpunkt aus dem Manifest, Nebel über
+  `FogOfWar.player_sees`, kein `randf()` (Phase gehasht).
+- Spiel: `Animal` (RefCounted, Zustände GRAZE/WANDER/FLEE, Lebenspunkte), `AnimalManager` (Kind von Main, eigener
+  RNG aus `ISLAND_SEED`, nicht in `UnitManager.units`, Kollisionsebene 16 ohne Befehle), Dichte über
+  `WorldLook.animal_density` (nur Dornwildnis, 37 Tiere in 11 Rudeln). Nicht im Spielstand, nach dem Laden aus dem
+  Seed neu. Die Bildprüfung zeigte Rudel, die beim Grasen über 20 m auseinanderdrifteten (jedes Tier nur mit
+  eigener Heimat): seitdem Zusammenhalt zur Rudelmitte (`ANIMAL_HERD_KEEP` 6 m; im Test 10,7 → 4,3 m Streuung).
+- Tests: `tests/test_animals.gd` (146 Prüfungen). Bildprüfung im Spiel mit `tests/diag_animals_look.gd`
+  (Mission I.1 ohne Nebel, überspringt Zwischensequenzen und hält die Wölfin am Leben, sonst endet die Partie nach
+  20 s am Jagdtrupp und das Spiel pausiert): Reh frisst mit Kopf am Boden, Affe mit Frucht, Rudel zieht weiter,
+  flieht vor einem Brave des Dorfs. Bildzeit dabei 18 bis 30 ms (wie ohne Tiere, nicht getrennt gemessen).
+  Bot `diag_mission_wolf1` Seed 1: Sieg in 474 s (der Bot baut die Welt ohne `Main`, also ohne Tiere).
+  Testsuite 2026-12-21 nachts: 13945 grün, 0 rot; Ladecheck sauber.
+- Nebenbei gefunden, nicht behoben: `MissionDirector.living()` gibt freigegebene Einheiten an das typisierte
+  `is_alive(u: Unit)` weiter („previously freed“-Skriptfehler je Tick in `MissionWolf1._tick_hunters`), sobald tote
+  Jäger freigegeben sind. Die Kopie der Baukette in gymnastikschuh hat die Tiere nicht.
+- Offen: Abnahme der Optik durch den Nutzer; ob Skirmish-Karten Tiere bekommen (Frage an den Nutzer).
+
+## 2026-12-21 — Engelsgolemin-Stufen, Harpie, Tierfarm, KI-Ausbaulinien
+
+- Engelsgolemin: je Stufe +2 Ziele, +3 Schaden (Trommeln +4) bis 70/100/110 (Luftschlag 70), Flächen = gleich große
+  Golemin × `ANGEL_GOLEM_AREA_FACTOR` (0,85, Radius). `tests/test_angel_golem.gd`.
+- Harpie: Holz ab Beginn (`HARPY_WOOD_START` entfernt). Tierfarm: 5 statt 6 Plätze.
+- KI-Ausbaulinien (Spec §7 „Ausbaulinien der KI“): Dampf / Farm / Ritual je Wesen, Start bei 100/150/200 Anhängern,
+  führende Linie ab 260 doppelt; alle KIs opfern mit laufender Ritual-Linie; Engelsgolemin als Zauberziel (höchstens
+  eine); Schamaninnen schieben eine Linie einen Platz vor. `tests/test_ai_tech.gd` (74 grün), Suite 13944 grün.
+- Gefunden: `diag_ai_match` brütete seit einiger Zeit keine Braves (Bevölkerung hing bei 21). Das Skript preloadete
+  `brave.tscn` vor `hut.tscn`; der Kreis brave.tscn → … → hut.gd gab `Hut.BRAVE_SCENE` eine leere Szene
+  („Failed to instantiate scene state of ""“). Behoben durch Preload-Reihenfolge im Diagnoseskript. Das Spiel lädt
+  über main.tscn richtig (geprüft: Hütten-Konstante hat dort ihren Knoten).
+- Danach in der Partie (Insel, 1800 s, Seed 7) gefunden: Sägewerk hielt bei 8 Brettern an, die Dampfhalle braucht 13,
+  also nie eine Halle. Behoben: offene Dampfhallen-Sprosse zählt als Brettbedarf
+  (`AIState.steam_factory_waits_for_boards`, Test in `test_ai_tech.gd`).
+- Zweite Bremse: nahe dem Hardcap baute die Hütten-Druckregel endlos Hütten (KI mit 997 Anhängern, 36 Hütten,
+  25 Brettern, keine Halle). Jetzt keine Druck-Hütte mehr, sobald der Wohnraum `TRIBE_MAX_UNITS` deckt.
+- Nicht behoben (älter): findet die KI keinen Platz für eine Pflichtsprosse (gemessen: die zerstörte
+  Feuerkriegerhütte), blockiert diese Sprosse die Leiter dahinter; `_plot_fail_ticks` wartet nur ab.
+
+### 2026-12-21 nachts: Tiere vermehren sich, Skirmish vorbereitet, Tiere im Spielstand
+
+- Nutzervorgabe: Tiere sind für den Skirmish geplant, sollen aber noch nicht hinein, nur vorbereitet; dazu
+  Vermehrungsmechaniken. Regeln in `docs/game_spec.md` §4 „Tiere“, Werte in `game_mechanics.md`.
+- Skirmish: `MatchConfig.animals` (Standard aus, in keinem Menü, im Spielstand), Dichte
+  `Balance.ANIMAL_DENSITY_SKIRMISH` auf allen Skirmish-Karten außer der Vulkanwelt, Entscheidung in
+  `AnimalManager.animals_wanted` (main.gd hat keinen `class_name`, deshalb dort). Direktstart `-- skirmish=2 animals`.
+- Vermehrung: Tragfähigkeit `capacity` (4 je Rudel), Geburt je Rudel alle 90 bis 180 s mit Bedingungen (ruhig, zwei
+  Erwachsene, Bäume, kein Gebäude), Jungtiere wachsen 300 s von 60 % auf volle Größe (Shader-Größe in
+  `INSTANCE_CUSTOM.w`, junger Hirsch mit den Sprites der Hirschkuh), Rudelteilung über der Höchstgröße,
+  Zuwanderung unter 50 %, Tote verlassen die Welt (`animal_removed`, Renderer gibt den Platz frei).
+- Stolperstein: im Shader hieß die Größenvariable zuerst `size`; Vulkan meldete „Reflection of SPIR-V shader stage
+  'Vertex' failed“ und die Tiere verschwanden. Umbenannt in `grow`.
+- Spielstand: `AnimalManager.save_state`/`load_state` samt Zustand des eigenen Zufallsgenerators, Abschnitt `animals`
+  in `GameSnapshot` und im Fingerabdruck. Rundlauf `-- skirmish=2 map=kontinent animals save-roundtrip=200`:
+  IDENTISCH (1240 Zeilen; 59 Tiere in 17 Rudeln wuchsen in 200 s auf 74 in 19 Rudeln).
+- Tests: `test_animals.gd` 204 Prüfungen (neu: Geburt und Bedingungen, Wachsen, Teilung, Tragfähigkeit über 30 min,
+  Tote, Zuwanderung, Speichern und Weiterleben, Skirmish-Schalter). Testsuite: 14008 grün, 0 rot.
+- Bildprüfung `tests/diag_animals_look.gd -- <ordner> skirmish=seenland`: Rudel, Affen, Flucht, Jungtier neben der
+  Mutter (Bild 8). Abnahme durch den Nutzer offen.
+
+### 2026-12-21 nachts: Tiere fressen vor dem Jungen ein Holz vom Baum
+
+Nutzervorgabe: Voraussetzung für Nachwuchs ist, dass ein Tier ein Holz von einem angrenzenden Baum frisst;
+das Holz geht weg, der Baum wird kleiner.
+
+- `AnimalManager.start_feeding(h)` ersetzt `try_birth`: `birth_mother` (Platz in der Welt, keiner flieht/frisst,
+  zwei Erwachsene, nicht über Höchstgröße, kein Gebäude in 20 m) wählt die Mutter; sie geht zum nächsten Baum mit
+  Holz in `ANIMAL_FEED_RADIUS` (8 m), nicht brennend, von keinem lebenden Holzfäller beansprucht (`_claimed`), auf
+  ein begehbares, in gerader Linie erreichbares Feld daneben (`_spot_beside`, Ring außerhalb `blocked_cells`,
+  höchstens `_feed_reach` = `ANIMAL_FEED_REACH` 1,6 m + `reach_extra`), Zustand `Animal.State.FEED`, `feed_tree`.
+- `_tick_feeding`: nach `ANIMAL_FEED_TIME` (8 s) nimmt `TreeManager.browse_tree` ein Holz (`harvest_one`, eine Stufe
+  kleiner, das letzte Holz entfernt den Baum, kein Holzstapel), dann `give_birth` (prüft Platz und Größe erneut).
+  Abbruch ohne Junges bei Flucht, verschwundenem/brennendem/beanspruchtem Baum oder Halt außer Reichweite.
+- Spielstand: `feed` = Baumzelle (`TreeManager.tree_cell`), beim Laden über `tree_at` zurück; FEED ohne Baum → GRAZE.
+- Fehler beim ersten Bildlauf: beim Dornbusch (sperrt 1 Feld) lagen die Eckfelder des Rings 2,83 m vom Stamm, die
+  Reichweite war 2,6 m → sofortiger Abbruch. Jetzt nur Fressplätze in Reichweite; Test mit Dornbusch an drei Seiten.
+- Tests `test_animals.gd` 234/0 (neu: kein Junges ohne Baum/Setzling/beansprucht/brennend, Baum verliert eine Stufe,
+  letztes Holz fällt ihn, Dornbusch, Abbruch bei Flucht/Beanspruchung/Fällen, Speichern mitten im Fressen).
+  Optik-Diagnose Mission I.1: Hirschkuh frisst am Dornbusch, Junges daneben (`8a_frisst`, `8_jungtier`).

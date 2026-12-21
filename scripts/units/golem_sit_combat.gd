@@ -1068,6 +1068,7 @@ func _land(kind: StringName, at: Vector3) -> void:
 		else:
 			_knock(kind, u)
 	g.tally(kind, 1, struck.size(), killed, dealt)
+	_land_on_animals(kind, at, dmg)
 	var struck_v: Array = vehicles_struck(kind, _vehicles_around(), struck.size())
 	for v in struck_v:
 		if is_instance_valid(v) and v.state != Unit.State.DEAD:
@@ -1081,6 +1082,32 @@ func _land(kind: StringName, at: Vector3) -> void:
 	last_struck[kind] = struck
 	last_struck_buildings[kind] = struck_b
 	g._play_strike_sfx(kind)   # its own sound, else its category (Golem.STRIKE_SFX)
+
+
+## The animals in the area of the seated attack `kind` (plans/10p stage 2): outside the target
+## cap, `dmg` each; survivors are knocked like the units (_knock), without dice — kick and grow
+## throw them when she throws at all, the arm wipe lifts where it may, the rest rolls.
+func _land_on_animals(kind: StringName, at: Vector3, dmg: int) -> void:
+	var bd: Vector3 = bound_of(kind)
+	for a in AnimalHarm.near(Vector3(bd.x, 0.0, bd.y), bd.z):
+		if a.state == Animal.State.FLY or not in_area(kind, a.position, at):
+			continue
+		if AnimalHarm.hurt(a, dmg, g, g.position):
+			continue
+		var away: Vector3 = Vector3(a.position.x - g.position.x, 0.0, a.position.z - g.position.z)
+		if away.length_squared() < 0.000001:
+			away = forward()
+		match kind:
+			KICK_L, KICK_R, GROW:
+				if g.kick_throw_chance() > 0.0:
+					var f: Vector3 = forward()
+					AnimalHarm.lift(a, f if away.dot(f) >= 0.0 else -f, Balance.GOLEM_KICK_PUSH, Balance.GOLEM_KICK_UP)
+			DOUBLE_STOMP, HAND_SLAM_L, HAND_SLAM_R, WIPE_L, WIPE_R:
+				var wipe: bool = kind == WIPE_L or kind == WIPE_R
+				if wipe and g.slam_lift_chance() > 0.0:
+					AnimalHarm.lift(a, away, Balance.GOLEM_LIFT_PUSH, Balance.GOLEM_LIFT_UP)
+				elif (g.slam_roll_chance() if wipe else g.drum_roll_chance()) > 0.0:
+					AnimalHarm.roll(a, away.normalized(), Balance.GOLEM_ROLL_DURATION, Balance.GOLEM_ROLL_SPEED)
 
 
 ## Overdrive friendly fire (Golem.hits_friends): her own units (no golems), ground vehicles and

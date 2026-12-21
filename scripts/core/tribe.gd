@@ -300,9 +300,12 @@ func produces(kind: StringName) -> bool:
 ## falls, the kind is locked again; buildings already standing keep working.
 ## Keys and values are Building.asset_kind() identifiers.
 ## Since 2026-12-20 the forester needs a barracks (Natur path: Kaserne -> Försterei).
+## Since 2026-12-21 the Mana path runs Tempel/Feuertempel -> Wachturm -> Ritualkammer
+## (user spec: the tower's spell ward fits the theme).
 const BUILDING_PREREQUISITES: Dictionary = {
 	&"airship_wharf": [&"training_hall"],
-	&"ritual_chamber": [&"temple", &"firewarrior_camp"],
+	&"watchtower": [&"temple", &"firewarrior_camp"],
+	&"ritual_chamber": [&"watchtower"],
 	&"forester": [&"warrior_camp"],
 	# Bretter (Paket 2, 2026-12-20): the sawmill follows the training hall, the
 	# board tower the sawmill (it is the only source of boards).
@@ -476,6 +479,22 @@ func regen_bonus() -> float:
 ## Factor on the time an ENEMY preacher needs to convert one of ours (lamia).
 func convert_time_mult() -> float:
 	return Balance.LAMIA_CONVERT_TIME_MULT if shaman_kind == ShamanKind.LAMIA else 1.0
+
+
+## Wood a hut upgrade costs less for this tribe (fairy queen: 1, user spec 2026-12-21).
+func hut_upgrade_discount() -> int:
+	return Balance.FAIRY_HUT_UPGRADE_DISCOUNT if shaman_kind == ShamanKind.FAIRY_QUEEN else 0
+
+
+## Seconds of the finishing stage at the end of a new building (Balance.BUILD_FINISH_TIME; none for the
+## fairy queen's tribe, user spec 2026-12-21).
+func build_finish_time() -> float:
+	return 0.0 if shaman_kind == ShamanKind.FAIRY_QUEEN else Balance.BUILD_FINISH_TIME
+
+
+## Factor on the out-of-combat repair of this tribe's steam tanks (dragon maid: 2, user spec 2026-12-21).
+func tank_repair_mult() -> float:
+	return Balance.DRAGON_TANK_REPAIR_MULT if shaman_kind == ShamanKind.DRAGON_MAID else 1.0
 
 
 ## Wirksame Bevölkerung für die Manaerzeugung (Phase 10k). Bis

@@ -149,3 +149,41 @@ func test_decor_node_builds_headless() -> void:
 	check(int(decor.stats().tufts) == 0, "a drowned island carries no grass any more")
 	check(int(decor.stats().stones) == 0, "and no stones")
 	decor.free()
+
+
+## Ferns (2026-12-21): only on maps that ask for them, in the grass band, the same on
+## every start; a prop keeps them (and the stones) away from itself.
+func test_ferns_only_where_the_world_wants_them() -> void:
+	var td: TerrainData = TerrainData.new()
+	td.generate_island(7)
+	check(GroundDecor.fern_list(td, 7, 0.0).is_empty(), "no density, no ferns")
+	var ferns: Array[Array] = GroundDecor.fern_list(td, 7, 0.03)
+	check(ferns.size() > 50, "a fern density gives ferns (%d)" % ferns.size())
+	check(GroundDecor.fern_list(td, 7, 0.03) == ferns, "the same seed gives the same ferns")
+	var dry: bool = true
+	for f in ferns:
+		if td.get_height(float(f[1]), float(f[2])) <= TerrainData.SEA_LEVEL:
+			dry = false
+	check(dry, "no fern stands in the sea")
+	check(WorldLook.for_map(WorldDornwildnis.MAP_ID).fern_density > 0.0, "the Dornwildnis has ferns")
+	check(WorldLook.for_map(MapGenerator.DEFAULT_MAP).fern_density == 0.0,
+		"the skirmish maps stay as they were")
+
+
+func test_clear_around_keeps_a_prop_free() -> void:
+	var td: TerrainData = TerrainData.new()
+	td.generate_island(7)
+	var decor: GroundDecor = GroundDecor.new()
+	decor.fern_density = 0.03
+	decor.setup(td, null, null, 7)
+	decor.build_all_now()
+	var before: Dictionary = decor.stats()
+	if int(before.ferns) == 0:
+		check(true, "fern model not imported: nothing to clear")   # headless without import
+		decor.free()
+		return
+	var f: Array = decor._ferns[0]
+	decor.clear_around(Vector3(float(f[1]), 0.0, float(f[2])), 2.0)
+	decor.build_all_now()
+	check(int(decor.stats().ferns) < int(before.ferns), "the ferns around the prop are gone")
+	decor.free()

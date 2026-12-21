@@ -8,13 +8,13 @@ class_name ShamanKind extends RefCounted
 ## boons: the survival waves, the golem survival, bare test tribes), and her sprite
 ## stays the fallback look. RANDOM is only a menu choice; Main resolves it.
 ##
-## Two more, the dragon maid and the fairy queen, were set up on 2026-12-12 and are offered
-## in the skirmish menu since 2026-12-19 (user spec), still without boons: until they get
-## them they play like a shaman without gifts. The random draw keeps to the four WITH_BOONS,
-## so "Zufällig" never hands out a shaman without gifts. Both have their own sprites since 2026-12-19
-## (assets/units/shaman_fairy_queen, assets/units/shaman_dragon_maid); the dragon maid's three
-## attack sheets show her flame breath, her only attack (user spec 2026-12-19; look only, she
-## still fights with the values of a shaman without gifts).
+## Two more, the dragon maid and the fairy queen, were set up on 2026-12-12, are offered in
+## the skirmish menu since 2026-12-19 and have their boons since 2026-12-21 (user spec): the
+## fairy queen flies over cliffs and water, her tribe's animal farm works twice as fast, hut
+## upgrades cost a wood less and new buildings need no finishing; the dragon maid breathes the
+## fire ram's flames instead of any other attack, is fire-proof, her tribe's sawmill works
+## twice as fast and its tanks repair twice as fast. Both are drawn 1,1 times as big. Since then
+## all six are WITH_BOONS, and "Zufällig" draws among all six.
 ##
 ## Static data only. The tribe stores the resolved id (Tribe.shaman_kind); the
 ## unit stays an ordinary Shaman with unit_kind() &"shaman".
@@ -33,7 +33,7 @@ const SELECTABLE: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA, DRAGON_
 
 
 ## The ones with boons: the random draw picks only from these.
-const WITH_BOONS: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA]
+const WITH_BOONS: Array[StringName] = [WEREWOLF, HARPY, FOX_MAGE, LAMIA, DRAGON_MAID, FAIRY_QUEEN]
 
 
 ## Offered, but their boons are still to come (they play like a shaman without gifts).
@@ -87,17 +87,19 @@ static func description(id: StringName) -> String:
 			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus, Heilung außerhalb " \
 				+ "des Kampfes +3 Leben/s.\nFeindliche Prediger brauchen an ihren Leuten 1,5-mal so lang."
 		DRAGON_MAID:
-			return "Echsenfrau mit Flammenatem. Ihre Gaben folgen; bis dahin spielt sie wie eine " \
-				+ "Schamanin ohne besondere Gaben."
+			return "Selbst: Flammenatem statt aller Angriffe (wie eine voll besetzte Feuerramme, " \
+				+ "verschont eigene Leute), feuerfest.\nStamm: Das Sägewerk arbeitet doppelt so schnell, " \
+				+ "Panzer reparieren sich außerhalb des Kampfes doppelt so schnell."
 		FAIRY_QUEEN:
-			return "Schwebt auf Feenflügeln. Ihre Gaben folgen; bis dahin spielt sie wie eine " \
-				+ "Schamanin ohne besondere Gaben."
+			return "Selbst: fliegt über Klippen und Wasser, ohne Fallschaden.\nStamm: Die Tierfarm arbeitet " \
+				+ "doppelt so schnell, der Hüttenausbau kostet 1 Holz weniger, neue Gebäude brauchen " \
+				+ "keinen Abschluss."
 		RANDOM:
-			return "Eine der vier Schamaninnen mit Gaben, zufällig gewählt."
+			return "Eine der sechs Schamaninnen, zufällig gewählt."
 	return "Die Schamanin ohne besondere Gaben."
 
 
-## One of the four with boons, drawn (old save games, see GameSnapshot).
+## One of the shamans with boons, drawn (old save games, see GameSnapshot).
 static func draw(rng: RandomNumberGenerator) -> StringName:
 	return WITH_BOONS[rng.randi_range(0, WITH_BOONS.size() - 1)]
 

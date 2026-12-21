@@ -2,12 +2,12 @@ class_name AnimalFarm extends Workshop
 
 ## Tierfarm (Natur-Richtung, user spec 2026-12-20 night): raises deer, stags and
 ## monkeys and turns wood into MEAT. Follows the forester (Tribe.BUILDING_PREREQUISITES),
-## costs 25 wood, six worker slots for braves.
+## costs 25 wood, three worker slots for braves (six, then five until 2026-12-21).
 ##
 ## Worker model = the workshop's (housed inside, they step out to fetch wood), production
 ## like the Sägewerk's:
 ##   * one meat takes ANIMAL_FARM_WOOD_PER_MEAT wood and ANIMAL_FARM_WORK_PER_MEAT
-##     worker-seconds of the workers inside (six workers: 5 s);
+##     worker-seconds of the workers inside (three workers: 10 s);
 ##   * the wood store lies in front of the building: up to ANIMAL_FARM_STOCK_WOOD wood on
 ##     the five pile slots of the model (real WoodPile objects like the Holzstation's;
 ##     wood the workers drop at the entrance is folded onto the slots);

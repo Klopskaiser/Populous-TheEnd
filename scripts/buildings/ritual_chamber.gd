@@ -8,6 +8,8 @@ class_name RitualChamber extends TrainingBuilding
 ## everything a kill brings: growth, healing, lifetime) or pay RITUAL_CHAMBER_MANA_REWARD
 ## mana into a spell.
 ##
+## Since 2026-12-21 every sacrifice also counts for one angel golemin of the tribe (angel_for).
+##
 ## Since 2026-12-06 (user spec) a tribe-wide switch (Tribe.ritual_feeds_golems) picks
 ## the reward: kills only count while it is set AND a golemin or demon golemin lives —
 ## otherwise the chambers make mana by themselves and switch back once one is summoned.
@@ -76,18 +78,37 @@ func _finish_one() -> void:
 	super._finish_one()
 	if had_trainee and tribe != null:
 		tribe.ritual_sacrifices += 1
+		var angel: AngelGolem = angel_for(tribe)
+		if angel != null:
+			angel.credit_sacrifice()
 		if tribe.ritual_sacrifices % Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD == 0:
 			grant_reward()
 
 
+## The angel golemin of `t` the tribe's latest sacrifice counts for (user spec 2026-12-21): every
+## sacrifice counts for ONE of them, in turn (by the tribe's sacrifice count, in the order of its unit
+## list), whatever the chamber's reward switch says and on top of that reward. Null without one.
+static func angel_for(t: Tribe) -> AngelGolem:
+	var angels: Array[AngelGolem] = []
+	if t == null:
+		return null
+	for u in t.units:
+		if is_instance_valid(u) and u is AngelGolem and u.state != Unit.State.DEAD and not u.doomed:
+			angels.append(u as AngelGolem)
+	if angels.is_empty():
+		return null
+	return angels[posmod(t.ritual_sacrifices - 1, angels.size())]
+
+
 ## Golemins of `t` a sacrifice can credit a kill to: living golems and demon golems.
-## The Genesis golemin does not grow by kills — a kill would be lost on her.
+## The Genesis golemin does not grow by kills — a kill would be lost on her; the angel golemin grows
+## by the sacrifices themselves (angel_for).
 static func kill_targets(t: Tribe) -> Array[Golem]:
 	var golems: Array[Golem] = []
 	if t == null:
 		return golems
 	for u in t.units:
-		if is_instance_valid(u) and u is Golem and not (u is GenesisGolem) \
+		if is_instance_valid(u) and u is Golem and not (u is GenesisGolem) and not (u is AngelGolem) \
 				and u.state != Unit.State.DEAD and not u.doomed:
 			golems.append(u as Golem)
 	return golems

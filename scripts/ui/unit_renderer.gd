@@ -409,7 +409,7 @@ func register_unit(unit: Unit, owner: Tribe = null) -> void:
 	# would eat exactly what the VISUAL_SLICES stagger saves.
 	unit._idle_interval_ms = idle_interval_ms(unit._render_kind, unit._idle_anim_interval())
 	unit._idle_seed = unit.get_instance_id()
-	unit._render_scale = unit.sprite_scale()
+	unit._render_scale = unit.render_scale_for(owner)
 	_units.append(unit)
 	_multimesh.set_instance_color(unit._render_index,
 		Unit.TRIBE_COLORS[unit.tribe_id % Unit.TRIBE_COLORS.size()])

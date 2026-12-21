@@ -1,7 +1,7 @@
 class_name WorldLook extends RefCounted
 
 ## How a map LOOKS apart from its heights (2026-12-10, the volcano world): the sea,
-## the waterfall at the rim, the minimap's water and the sky. Every map but the
+## the waterfall at the rim, the minimap's water, the sky and the ferns of the ground decor. Every map but the
 ## volcano world uses the defaults — the Populous blue and the plain starfield.
 ##
 ## Read by Terrain (sea), TerrainRim (waterfall), Minimap and Main (sky). The
@@ -23,6 +23,21 @@ var minimap_water_deep: Color = Minimap.COLOR_WATER_DEEP
 var sky_texture: String = ""
 ## Starfield uniforms that differ from the shader's defaults.
 var sky_params: Dictionary = {}
+## Fern sites per cell of map area for the ground decor (GroundDecor.fern_density,
+## 2026-12-21); 0 = no ferns. A site carries one to four ferns in a patch.
+var fern_density: float = 0.0
+## Mushroom sites per cell of map area (GroundDecor.mushroom_density, 2026-12-21).
+var mushroom_density: float = 0.0
+## Height (metres) from which snow lies on the ground (terrain shader, 2026-12-21);
+## NO_SNOW = none.
+const NO_SNOW: float = 9000.0
+var snow_height: float = NO_SNOW
+## Herds of neutral animals (hinds and stags, monkeys) per cell of disc area
+## (AnimalManager.herd_count, 2026-12-21); 0 = none. Unlike the rest of the look, the
+## animals live in the simulation (they move and flee), but they change nothing in it.
+## Missions use it as it is; skirmish maps carry Balance.ANIMAL_DENSITY_SKIRMISH, used
+## only when the match turns animals on (MatchConfig.animals, prepared, off for now).
+var animal_density: float = 0.0
 
 
 static func for_map(map_id: String) -> WorldLook:
@@ -56,6 +71,17 @@ static func for_map(map_id: String) -> WorldLook:
 			"nebula": Color(0.05, 0.20, 0.15),
 			"nebula_strength": 0.55,
 		}
+		# Forest floor (2026-12-21): ferns in patches between the trees.
+		look.fern_density = 0.02
+		# ... and mushrooms in smaller patches (boletes, honey fungus, fly agarics).
+		look.mushroom_density = 0.008
+		# Snow on the high peaks of the Dornkamm only (crests reach 30 to 36 m).
+		look.snow_height = 27.0
+		# Animals (2026-12-21): about a dozen herds of deer and monkeys in the forest.
+		look.animal_density = 0.00018
+	elif map_id in MapGenerator.map_ids():
+		# Skirmish maps (2026-12-21): prepared, used only with MatchConfig.animals.
+		look.animal_density = Balance.ANIMAL_DENSITY_SKIRMISH
 	return look
 
 

@@ -251,11 +251,14 @@ static func vehicle_caps(braves: int) -> Dictionary:
 ## "forester_unlocked" (bool, default true; a finished barracks since 2026-12-20).
 ## Shaman layer (phase 10n, AIPersonality.apply_shaman): "early_temple",
 ## "early_vehicles", "ritual_unlocked" (bool), "ritual_chamber", "ritual_target",
+## "watchtower_unlocked" (bool, default true; a finished temple or fire temple since 2026-12-21),
 ## "extra_foresters", "extra_shops" (int), "camp_speeds" (kind -> float).
 ## Bretter (Paket 2, 2026-12-20): "sawmill_unlocked", "reinforced_unlocked" (bool),
 ## "boards_stored" (int, boards in the own sawmills' stores).
 ## Paket 3: "steam_factory_unlocked" (bool), "steam_factory" (int);
 ## "animal_farm_unlocked" (bool), "animal_farm" (int).
+## Tech branches (2026-12-21, AIPersonality.tech_rungs): "tech_rungs" (Array of [kind, target]
+## in the personality's order); missing = the old fixed rungs (all three from AI_FIRST_SHOPS_POP).
 ## Returns the kind identifier, or &"" for "nothing to build".
 static func next_building_kind(counts: Dictionary) -> StringName:
 	var braves: int = int(counts.get("braves", 0))
@@ -309,7 +312,9 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	var pressure: int = int(float(housing) * float(counts.get("housing_pressure",
 		Balance.AI_HOUSING_PRESSURE)))
 	var headroom: int = housing - population
-	if housing > 0 and huts < Balance.AI_MAX_HUTS \
+	# Housing that already covers the unit hard cap (TRIBE_MAX_UNITS) needs no pressure hut:
+	# before 2026-12-21 a tribe near 1000 kept adding huts and never reached the tech rungs.
+	if housing > 0 and huts < Balance.AI_MAX_HUTS and housing < Balance.TRIBE_MAX_UNITS \
 			and int(counts.get("hut_sites", 0)) < int(counts.get("max_hut_sites",
 				Balance.AI_MAX_HUT_SITES)) \
 			and (population >= pressure or headroom < int(counts.get("housing_headroom",
@@ -331,7 +336,8 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	# the ladder. (Two towers plus the shop BEFORE the huts starved its economy:
 	# measured 32 followers at 300 s against 80 for the economist.)
 	var early_towers: int = int(counts.get("early_towers", 0))
-	if early_towers > 0 and int(counts.get("watchtower", 0)) < early_towers:
+	var tower_open: bool = bool(counts.get("watchtower_unlocked", true))
+	if early_towers > 0 and int(counts.get("watchtower", 0)) < early_towers and tower_open:
 		return &"watchtower"
 	if huts < target_huts:
 		return &"hut"
@@ -351,11 +357,14 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 				return early_wharf
 	# Ritual chambers right after the temple: the fox mage's for sacrifices, since 2026-12-20
 	# one for every AI as the key to the golem spells (Tribe.SPELL_PREREQUISITES). Unlike the wharf
-	# this rung never blocks the ladder: while no temple or fire temple is finished
-	# (Tribe.BUILDING_PREREQUISITES) the AI builds on and comes back later.
-	if int(counts.get("ritual_chamber", 0)) < int(counts.get("ritual_target", 0)) \
-			and bool(counts.get("ritual_unlocked", false)):
-		return &"ritual_chamber"
+	# this rung never blocks the ladder: while no watchtower is finished (since 2026-12-21; it
+	# needs a temple or fire temple, Tribe.BUILDING_PREREQUISITES) the AI builds one first if it
+	# may, otherwise builds on and comes back later.
+	if int(counts.get("ritual_chamber", 0)) < int(counts.get("ritual_target", 0)):
+		if bool(counts.get("ritual_unlocked", false)):
+			return &"ritual_chamber"
+		if int(counts.get("watchtower", 0)) < 1 and tower_open:
+			return &"watchtower"
 	# 10g: extra training camps moved from the very END of the ladder to HERE.
 	# They used to sit behind up to twelve workshops, and workshop_target grows
 	# with the braves while the hut count grows far more slowly — so the AI never
@@ -374,23 +383,13 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 			var first_wharf: StringName = wharf_rung(counts)
 			if first_wharf != &"":
 				return first_wharf
-	# Bretter (Paket 2): one sawmill once the tribe is established and a training
-	# hall stands (the wharf rung builds that hall); never blocks the ladder.
-	if population >= Balance.AI_FIRST_SHOPS_POP and bool(counts.get("sawmill_unlocked", false)) \
-			and int(counts.get("sawmill", 0)) < Balance.AI_TARGET_SAWMILLS:
-		return &"sawmill"
-	# Paket 3 (2026-12-20 night): one steam tank factory once the sawmill stands and
-	# the boards for the hall lie in store (a site without boards would only stall).
-	if population >= Balance.AI_FIRST_SHOPS_POP \
-			and bool(counts.get("steam_factory_unlocked", false)) \
-			and int(counts.get("steam_factory", 0)) < Balance.AI_TARGET_STEAM_FACTORIES \
-			and int(counts.get("boards_stored", 0)) >= Balance.STEAM_FACTORY_BOARD_COST:
-		return &"steam_factory"
-	# Natur (2026-12-20 night): one animal farm once the forester stands.
-	if population >= Balance.AI_FIRST_SHOPS_POP \
-			and bool(counts.get("animal_farm_unlocked", false)) \
-			and int(counts.get("animal_farm", 0)) < Balance.AI_TARGET_ANIMAL_FARMS:
-		return &"animal_farm"
+	# Tech branches (user spec 2026-12-21, AIPersonality.tech_rungs): sawmill and steam tank
+	# factory, animal farm — in the personality's order, each from its branch's population.
+	# None blocks the ladder: a locked one (no training hall, sawmill or forester yet) and a
+	# factory without the boards in store (a site without boards would only stall) fall through.
+	var tech: StringName = tech_rung(counts)
+	if tech != &"":
+		return tech
 	var camp_kind: StringName = missing_camp_kind(counts)
 	if camp_kind != &"":
 		return camp_kind
@@ -423,7 +422,7 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 			and _may_add_shop(counts, int(counts.get("workshop", 0))):
 		return &"workshop"
 	if int(counts.get("watchtower", 0)) \
-			< int(counts.get("watchtower_target", Balance.AI_TARGET_WATCHTOWERS)):
+			< int(counts.get("watchtower_target", Balance.AI_TARGET_WATCHTOWERS)) and tower_open:
 		return &"watchtower"
 	# Board towers (Paket 2) on top of the normal ones, only with the boards for one
 	# already in store — one site at a time (planned count includes the site).
@@ -437,6 +436,42 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 		if wharf != &"":
 			return wharf
 	return &""
+
+
+## The first tech building (AIPersonality.tech_rungs) that is short of its target and may be placed now,
+## or &"". Without "tech_rungs" the fixed rungs from before 2026-12-21: one sawmill, one steam tank
+## factory and one animal farm, all from AI_FIRST_SHOPS_POP.
+static func tech_rung(counts: Dictionary) -> StringName:
+	var rungs: Array = counts.get("tech_rungs", []) as Array
+	if not counts.has("tech_rungs"):
+		if int(counts.get("population", 0)) < Balance.AI_FIRST_SHOPS_POP:
+			return &""
+		rungs = [[&"sawmill", Balance.AI_TARGET_SAWMILLS],
+			[&"steam_factory", Balance.AI_TARGET_STEAM_FACTORIES],
+			[&"animal_farm", Balance.AI_TARGET_ANIMAL_FARMS]]
+	for rung in rungs:
+		var kind: StringName = rung[0]
+		if int(counts.get(String(kind), 0)) >= int(rung[1]):
+			continue
+		if not bool(counts.get(String(kind) + "_unlocked", false)):
+			continue
+		if kind == &"steam_factory" \
+				and int(counts.get("boards_stored", 0)) < Balance.STEAM_FACTORY_BOARD_COST:
+			continue
+		return kind
+	return &""
+
+
+## Is a steam-factory rung of `rungs` (AIPersonality.tech_rungs) still open, i.e. fewer halls
+## planned than wanted and the hall unlocked? Then the AI's sawmills keep sawing past the
+## reserve until the hall's boards are in store (AIController._tick_sawmills).
+static func steam_factory_waits_for_boards(rungs: Array, planned: int, unlocked: bool) -> bool:
+	if not unlocked:
+		return false
+	for rung in rungs:
+		if rung[0] == &"steam_factory" and planned < int(rung[1]):
+			return true
+	return false
 
 
 ## The wharf rung (2026-12-11): a wharf may only be placed while a FINISHED
@@ -547,10 +582,12 @@ static func training_hut_share(state: State, army: int, army_target: int,
 ## sacrifice costs the tribe next to nothing. `room` = free places in the chambers'
 ## queues (AI_RITUAL_QUEUE_PER_CHAMBER each, minus those already queued).
 static func ritual_batch(braves: int, min_economy: int, housing_full: bool,
-		gathering: bool, serious: bool, room: int) -> int:
+		gathering: bool, serious: bool, room: int, feed_angel: bool = false) -> int:
 	if serious or room <= 0:
 		return 0
-	if gathering and not housing_full:
+	# An own angel golem lives on sacrifices (2026-12-21): then the chamber runs while a wave
+	# is gathered too.
+	if gathering and not housing_full and not feed_angel:
 		return 0
 	var spare: int = braves - min_economy
 	if spare <= 0:

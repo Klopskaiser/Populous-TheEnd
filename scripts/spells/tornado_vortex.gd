@@ -257,6 +257,19 @@ func _pick_up_units() -> void:
 			continue   # could not be thrown (e.g. died)
 		u.throw_carrier = self
 		_riders.append({"unit": u, "time": 0.0, "angle": randf() * TAU})
+	_fling_animals()
+
+
+## Animals in the funnel (plans/10p stage 2) do not ride it: they are flung out at once,
+## up to the throw ceiling, and take FALL_DAMAGE on landing (then they tumble on).
+func _fling_animals() -> void:
+	var up: float = sqrt(2.0 * Unit.THROW_GRAVITY * Balance.LIFT_MAX_HEIGHT)
+	for a in AnimalHarm.near(position, radius_at_height(top_height)):
+		if a.state == Animal.State.FLY or not _inside_cone(a.position):
+			continue
+		var out: Vector3 = Vector3(a.position.x - position.x, 0.0, a.position.z - position.z)
+		out = out.normalized() if out.length_squared() > 0.000001 else a.facing
+		AnimalHarm.throw(a, out * FLING_SPEED + Vector3.UP * up, FALL_DAMAGE)
 
 
 ## Riders spiral up to the tip, ride along briefly, then get flung outward.

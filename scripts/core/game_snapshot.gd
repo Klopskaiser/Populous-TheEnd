@@ -81,6 +81,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 		data["fog"] = ctx.fog.save_state(building_index)
 	if ctx.camera != null and ctx.camera.has_method("save_view"):
 		data["camera"] = ctx.camera.save_view()
+	if ctx.animals != null:
+		data["animals"] = ctx.animals.save_state()
 	return data
 
 
@@ -300,6 +302,8 @@ static func _capture_golem(g: Golem) -> Dictionary:
 	if g is GenesisGolem:
 		var gg: GenesisGolem = g as GenesisGolem
 		d["genesis"] = [gg.stage, gg.brave_xp, gg.wood_growth_m, gg.wood, gg.trees_felled]
+	if g is AngelGolem:
+		d["angel_sacrifices"] = (g as AngelGolem).sacrifices
 	return d
 
 
@@ -540,13 +544,14 @@ static func _restore_unit(d: Dictionary, ctx: SnapshotContext) -> Unit:
 		return null   # hard unit cap
 	if u.flies:
 		u.position.y = pos.y
-	elif u.swims():
+	elif u.swims() and not u.flies_over_cliffs():
 		u._snap_to_ground()   # the swimming lamia back on the water surface
 	elif u.flies_over_cliffs() and ctx.nav_grid != null:
-		# Saved in flight (the harpy): she comes back on the ground, on the nearest
-		# walkable cell rather than on a cliff face.
+		# Saved in flight (the harpy, the fairy queen): she comes back on the ground, on the nearest
+		# walkable cell rather than on a cliff face — the fairy queen over water stays on its surface.
 		var fcell: Vector2i = ctx.nav_grid.world_to_cell(u.position)
-		if not ctx.nav_grid.is_cell_walkable(fcell):
+		if not ctx.nav_grid.is_cell_walkable(fcell) \
+				and not (u.swims() and ctx.nav_grid.is_cell_swimmable(fcell)):
 			var fnear: Vector2i = ctx.nav_grid.nearest_walkable_cell(fcell)
 			if fnear.x >= 0:
 				u.position = ctx.nav_grid.cell_to_world(fnear)
@@ -607,6 +612,8 @@ static func _restore_golem(g: Golem, d: Dictionary, ctx: SnapshotContext) -> voi
 		gg.wood_growth_m = float(gen[2])
 		gg.wood = int(gen[3])
 		gg.trees_felled = int(gen[4])
+	if g is AngelGolem:
+		(g as AngelGolem).sacrifices = int(d.get("angel_sacrifices", 0))
 	g._apply_speed()
 	g._sync_soa_flags()
 	g._stretch_queued = false
@@ -886,6 +893,13 @@ static func fingerprint(data: Dictionary) -> PackedStringArray:
 			lines.append("%s %s" % [key, _norm(data[key])])
 	if data.has("fog"):
 		lines.append_array(FogOfWar.fingerprint_lines(data["fog"]))
+	if data.has("animals"):
+		var animals: Dictionary = data["animals"]
+		for key in animals.keys():
+			if key != "animals":
+				lines.append("animals %s %s" % [key, _norm(animals[key])])
+		for item in animals.get("animals", []):
+			lines.append("animal %s" % _norm(item))
 	return lines
 
 

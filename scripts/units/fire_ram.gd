@@ -47,7 +47,7 @@ const AIM_TOLERANCE: float = Balance.FIRERAM_AIM_TOLERANCE
 ## instead of nosing right up to the enemy (user request).
 const HOLD_RANGE_FRAC: float = 0.8
 ## Flame area re-check cadence during a burst (LavaSurge rhythm).
-const FLAME_CHECK_INTERVAL: float = 0.2
+const FLAME_CHECK_INTERVAL: float = FlameBurst.CHECK_INTERVAL
 ## Lava-contact credit per flame second on buildings — see Balance doc (the
 ## 1-s grace window between bursts would void raw contact seconds).
 const FLAME_CONTACT_FACTOR: float = Balance.FIRERAM_FLAME_CONTACT_FACTOR
@@ -567,68 +567,17 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 func _apply_flames() -> void:
 	var forward: Vector3 = _heading.normalized() if _heading.length_squared() > 0.0 \
 		else Vector3(0, 0, 1)
-	var right: Vector3 = Vector3(-forward.z, 0.0, forward.x)
 	var origin: Vector3 = position + forward * NOZZLE_OFFSET
-	# Units: broad-phase radius around the rectangle centre, narrow-phase in the
-	# heading frame with a half-width that widens toward the far end (2 -> 3).
-	# Friendly fire on purpose (flames know no friends).
-	if path_service != null:
-		var centre: Vector3 = origin + forward * (FIRE_RANGE * 0.5)
-		var broad: float = FIRE_RANGE * 0.5 + FLAME_END_WIDTH * 0.5 + 0.5
-		for u in path_service.get_units_in_radius(centre, broad):
-			if u == self or u.state == State.DEAD:
-				continue
-			if u.state == State.THROWN or u.rides_airborne():
-				continue   # airborne units pass over the flames
-			var rel: Vector3 = u.position - origin
-			var along: float = rel.x * forward.x + rel.z * forward.z
-			var side: float = rel.x * right.x + rel.z * right.z
-			if along < 0.0 or along > FIRE_RANGE or absf(side) > _flame_half_width(along):
-				continue
-			# The burst's flat damage, once per unit and burst (2026-11-21); own
-			# units take none of it, only the burn (user spec 2026-12-12).
-			var id: int = u.get_instance_id()
-			if not _burst_struck.has(id):
-				_burst_struck[id] = true
-				var flat: int = Balance.FIRERAM_FRIENDLY_BURST_DAMAGE \
-					if u.tribe_id == tribe_id else BURST_DAMAGE
-				if flat > 0:
-					u.take_damage(flat, self)
-					if u.state == State.DEAD:
-						continue
-			u.scorch(origin, self)
-	# Buildings: sample the rectangle's centreline; one lava-contact credit
-	# per building per check (FLAME_CONTACT_FACTOR beats the grace window).
-	_flamed_buildings.clear()
-	if building_manager != null:
-		for i in range(int(FIRE_RANGE)):
-			var d: float = 0.5 + float(i)
-			var sample: Vector3 = origin + forward * d
-			var flat: Vector2 = Vector2(sample.x, sample.z)
-			var hw: float = _flame_half_width(d)
-			for b in building_manager.buildings:
-				if not is_instance_valid(b) or b.health <= 0 \
-						or _flamed_buildings.has(b):
-					continue
-				if b.footprint_distance_to(flat) <= hw:
-					_flamed_buildings[b] = true
-					b.add_lava_contact(FLAME_CHECK_INTERVAL * FLAME_CONTACT_FACTOR)
-	# Trees and wood piles along the centreline (samples overlap enough).
-	for i in [0, 2, 4]:
-		var d: float = 0.5 + float(i)
-		var sample: Vector3 = origin + forward * d
-		var radius: float = _flame_half_width(d) + 0.2
-		if tree_manager != null:
-			tree_manager.ignite_in_radius(sample, radius)
-		if wood_pile_manager != null:
-			wood_pile_manager.ignite_in_radius(sample, radius)
+	# Friendly fire on purpose (flames know no friends); the cone itself is shared with the
+	# dragon maid's breath (FlameBurst, 2026-12-21).
+	FlameBurst.apply(self, origin, forward, _burst_struck, _flamed_buildings, false,
+		tree_manager, wood_pile_manager)
 
 
 ## Flame half-width at `along` metres in front of the nozzle: fans out linearly
 ## from FLAME_WIDTH (nozzle) to FLAME_END_WIDTH (range end).
 func _flame_half_width(along: float) -> float:
-	return lerpf(FLAME_WIDTH * 0.5, FLAME_END_WIDTH * 0.5,
-		clampf(along / FIRE_RANGE, 0.0, 1.0))
+	return FlameBurst.half_width(along)
 
 
 # --- Visuals (own 3D model, in-game only) -------------------------------------------

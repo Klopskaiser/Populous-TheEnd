@@ -30,3 +30,6 @@ var totem_world: TotemWorld = null
 var fog: FogOfWar = null
 ## The camera rig (position, turn, zoom).
 var camera: Node3D = null
+## The neutral animals (2026-12-21), if the match has any. Main restores them itself
+## (Main._setup_animals with the save).
+var animals: AnimalManager = null

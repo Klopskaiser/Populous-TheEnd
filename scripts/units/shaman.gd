@@ -64,9 +64,19 @@ func unit_kind() -> StringName:
 	return &"shaman"
 
 
-## Drawn larger so she stands out in a crowd (user spec 2026-12-11 evening).
+## Drawn larger so she stands out in a crowd (user spec 2026-12-11 evening); the fairy queen and the
+## dragon maid 1,1 times more (Balance.SHAMAN_KIND_SIZE_MULT, user spec 2026-12-21).
 func sprite_scale() -> float:
-	return Balance.SHAMAN_SPRITE_SCALE
+	return Shaman.scale_for_kind(tribe.shaman_kind if tribe != null else ShamanKind.CLASSIC)
+
+
+func render_scale_for(owner: Tribe = null) -> float:
+	var t: Tribe = owner if owner != null else tribe
+	return Shaman.scale_for_kind(t.shaman_kind if t != null else ShamanKind.CLASSIC)
+
+
+static func scale_for_kind(kind: StringName) -> float:
+	return Balance.SHAMAN_SPRITE_SCALE * float(Balance.SHAMAN_KIND_SIZE_MULT.get(kind, 1.0))
 
 
 ## Her look follows her tribe's shaman (phase 10n): "shaman_werewolf" etc., the
@@ -119,15 +129,23 @@ func apply_kind(kind: StringName) -> void:
 	health = cap if was_full else mini(health, cap)
 	set_walk_speed(Balance.SHAMAN_SPEED * (Balance.WEREWOLF_SPEED_MULT if werewolf else 1.0))
 	# The lamia swims (user spec 2026-12-12): Unit.drown/_snap_to_ground/_plan_path_to.
-	set_can_swim(kind == ShamanKind.LAMIA)
 	# The harpy flies over cliffs (user spec 2026-12-12): Unit._plan_flight.
-	set_can_fly(kind == ShamanKind.HARPY)
+	# The fairy queen does both (user spec 2026-12-21), over the water without sinking in.
+	set_can_swim(kind == ShamanKind.LAMIA or kind == ShamanKind.FAIRY_QUEEN)
+	set_can_fly(kind == ShamanKind.HARPY or kind == ShamanKind.FAIRY_QUEEN)
 
 
-## The harpy takes no fall damage (user spec 2026-12-12): thrown, blown off a cliff
-## or dropped by a tornado she still tumbles, but the landing does not hurt.
+## The harpy and the fairy queen take no fall damage (user spec 2026-12-12 / 2026-12-21): thrown,
+## blown off a cliff or dropped by a tornado she still tumbles, but the landing does not hurt.
 func takes_fall_damage() -> bool:
-	return tribe == null or tribe.shaman_kind != ShamanKind.HARPY
+	return tribe == null or not (tribe.shaman_kind in [ShamanKind.HARPY, ShamanKind.FAIRY_QUEEN])
+
+
+## The fairy queen hovers over the water instead of sinking in like the lamia.
+func swim_sink_frac() -> float:
+	if tribe != null and tribe.shaman_kind == ShamanKind.FAIRY_QUEEN:
+		return Balance.FAIRY_SWIM_SINK_FRAC
+	return super.swim_sink_frac()
 
 
 ## The werewolf heals ALWAYS, even in a fight, on top of the normal out-of-combat
@@ -155,12 +173,174 @@ func _has_pending_buff_work() -> bool:
 	# and know nothing of the swim grid or the water surface.
 	if _can_swim or _flight_len > 0.0 or _flight_drop or _on_flight_route():
 		return true   # (the flying harpy too: the kernels walk on the ground)
+	if breathes_fire():
+		return true   # the dragon maid's breath runs in her own tick (one unit, the cost does not matter)
 	return health < max_health and tribe != null and tribe.shaman_always_regen() > 0.0
 
 
 ## The shaman shrugs off the swarm's panic effect (not its damage).
 func is_panic_immune() -> bool:
 	return true
+
+
+# --- Dragon maid: fire-proof, flame breath (user spec 2026-12-21) -----------------------
+
+## Worker references (injected by UnitManager.spawn_unit via unit.set()): her flames light trees and piles.
+var tree_manager = null
+var wood_pile_manager = null
+## Seconds of flame left in the running breath (0 = none), reload after it, the next area check.
+var _breath_time: float = 0.0
+var _breath_reload: float = 0.0
+var _breath_check: float = 0.0
+## Bumped at the start of each breath: one fire hit per breath on a vehicle (fire_attack_key).
+var _breath_seq: int = 0
+## Units the running breath already dealt its flat damage to; buildings of the current check.
+var _breath_struck: Dictionary = {}
+var _breath_flamed: Dictionary = {}
+
+## The breath's sheet (her three attack sheets all show it; the big jet).
+const BREATH_ANIM: StringName = &"shove"
+## Range band and stand-off of the breath: the fire ram's (FlameBurst cone, 1-5 m, held from 4 m).
+const BREATH_MIN_RANGE: float = Balance.FIRERAM_MIN_RANGE
+const BREATH_HOLD_FRAC: float = 0.8
+
+
+## Is she the dragon maid (her breath replaces every other attack)?
+func breathes_fire() -> bool:
+	return tribe != null and tribe.shaman_kind == ShamanKind.DRAGON_MAID
+
+
+## Fire-proof: burning hurts her at most BUFF_FIRE_RESIST_DPS_CAP a second, like the fire-resist buff.
+func effective_burn_dps() -> float:
+	var dps: float = super.effective_burn_dps()
+	return minf(dps, Balance.BUFF_FIRE_RESIST_DPS_CAP) if breathes_fire() else dps
+
+
+## The breath is no melee: she takes no seat in a brawl and fights from range.
+func _is_ranged() -> bool:
+	return breathes_fire() or super._is_ranged()
+
+
+## Her flames stay on the ground: nothing in the air is a target for her.
+func _begin_attack(enemy: Unit) -> void:
+	if breathes_fire() and enemy != null and is_instance_valid(enemy) and enemy.is_airborne():
+		return
+	super._begin_attack(enemy)
+
+
+## Key her fire stamps on what it hits: one hit per breath on a vehicle (like the fire ram's bursts).
+func fire_attack_key() -> String:
+	return "%d:%d" % [get_instance_id(), _breath_seq]
+
+
+func _tick_attack(delta: float) -> void:
+	if not breathes_fire():
+		super._tick_attack(delta)
+		return
+	if not _unit_target_attackable(attack_target) or attack_target.tribe_id == tribe_id:
+		_tick_no_unit_target(delta)   # falls back to a building assault (_bombard_building)
+		return
+	var target: Unit = attack_target
+	if target.is_airborne():
+		_end_attack()
+		_retarget_or_idle()
+		return
+	var dist: float = _flat_dist(position, target.position)
+	if dist > FlameBurst.RANGE * BREATH_HOLD_FRAC:
+		# Close in to 4 m; between 4 and 5 m she breathes on the move.
+		_in_melee = false
+		if not _approach(target.position, delta):
+			_mark_target_unreachable(target)
+			_retarget_or_idle()
+			return
+		_face_point(target.position)
+		if dist <= FlameBurst.RANGE:
+			_breathe_at(target.position)
+		return
+	if dist < BREATH_MIN_RANGE:
+		# Too close for the jet: step back from it, keep facing it.
+		var away: Vector3 = Vector3(position.x - target.position.x, 0.0, position.z - target.position.z)
+		if away.length_squared() < 0.0001:
+			away = -facing
+		_approach(position + away.normalized() * 1.5, delta)
+		_face_point(target.position)
+		return
+	if _has_path():
+		_clear_path()
+	_in_melee = true
+	_face_point(target.position)
+	_breathe_at(target.position)
+
+
+## Buildings: the breath gives them lava contact from up to 5 m away.
+func _bombard_building(building, delta: float) -> void:
+	if not breathes_fire():
+		super._bombard_building(building, delta)
+		return
+	var center: Vector3 = building.center_world()
+	var dist: float = building.footprint_distance_to(Vector2(position.x, position.z))
+	if dist > FlameBurst.RANGE * BREATH_HOLD_FRAC:
+		_in_melee = false
+		if not _approach(center, delta):
+			_clear_building_target()
+			_retarget_or_idle()
+			return
+		_face_point(center)
+		return
+	if _has_path():
+		_clear_path()
+	_in_melee = true
+	_face_point(center)
+	_breathe_at(center)
+
+
+func tick(delta: float) -> void:
+	if _breath_time > 0.0 or _breath_reload > 0.0:
+		_tick_breath(delta)
+	super.tick(delta)
+
+
+## Opens a breath toward `point` once the last one is over and reloaded.
+func _breathe_at(point: Vector3) -> void:
+	attack_anim = BREATH_ANIM
+	_face_point(point)
+	if _breath_time > 0.0 or _breath_reload > 0.0:
+		return
+	_breath_time = Balance.FIRERAM_FLAME_DURATION
+	_breath_check = 0.0   # first area check right away
+	_breath_seq += 1
+	_breath_struck.clear()
+	_no_combat_timer = 0.0
+	anim_base_name = attack_anim
+	anim_start_ms = Time.get_ticks_msec()   # the sheet's jet with the flames
+	if is_inside_tree():
+		var audio: Node = get_node_or_null("/root/AudioManager")
+		if audio != null and audio.has_sfx(&"fireram_burst"):
+			audio.play_sfx(&"fireram_burst", position)
+			return
+	_emit_combat_hit(&"throw")
+
+
+## A started breath always finishes (like the fire ram's burst), in her facing at each check; then
+## FIRERAM_COOLDOWN_FULL_CREW to reload.
+func _tick_breath(delta: float) -> void:
+	_breath_reload = maxf(_breath_reload - delta, 0.0)
+	if _breath_time <= 0.0:
+		return
+	if state == State.DEAD:
+		_breath_time = 0.0
+		return
+	_breath_time -= delta
+	_breath_check -= delta
+	if _breath_check <= 0.0:
+		_breath_check = FlameBurst.CHECK_INTERVAL
+		var forward: Vector3 = Vector3(facing.x, 0.0, facing.z)
+		forward = forward.normalized() if forward.length_squared() > 0.000001 else Vector3(0, 0, 1)
+		FlameBurst.apply(self, position, forward, _breath_struck, _breath_flamed, true,
+			tree_manager, wood_pile_manager)
+	if _breath_time <= 0.0:
+		_breath_time = 0.0
+		_breath_reload = Balance.FIRERAM_COOLDOWN_FULL_CREW
 
 
 # --- Casting ---------------------------------------------------------------------
@@ -456,8 +636,8 @@ func _emit_spell_voice(spell: Spell) -> void:
 ## Walk frames while moving into range; the cast animation only during the
 ## wind-up.
 func _anim_base() -> StringName:
-	if _flight_len > 0.0:
-		return &"fly"   # the harpy's cliff flight
+	if _flight_len > 0.0 and (tribe == null or tribe.shaman_kind != ShamanKind.FAIRY_QUEEN):
+		return &"fly"   # the harpy's cliff flight (the fairy queen hovers all the time: no own clip)
 	if state == State.CAST and not _casting:
 		return &"walk"
 	return super._anim_base()
@@ -466,6 +646,7 @@ func _anim_base() -> StringName:
 # --- Death (kill bonus) -------------------------------------------------------------
 
 func _die() -> void:
+	_breath_time = 0.0   # a dead dragon maid breathes no more fire
 	_grant_kill_bonus()
 	_cancel_cast()
 	super._die()

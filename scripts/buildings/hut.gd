@@ -502,7 +502,7 @@ func _upgrade_wood_available() -> int:
 	if tm == null and wood_pile_manager == null:
 		# Headless with no wood managers at all: nothing to judge by, stay permissive
 		# so data-level tests can drive the upgrade.
-		return Balance.HUT_UPGRADE_WOOD_COST
+		return upgrade_wood_cost()
 	# The hut's island once, then an O(1) label compare per source (same_island()
 	# would redo the hut side for every pile).
 	var island: int = -1
@@ -542,7 +542,7 @@ func _upgrade_wood_reachable() -> bool:
 	if _wood_check_timer > 0.0:
 		return _wood_check_result
 	_wood_check_timer = WOOD_CHECK_INTERVAL
-	_wood_check_result = _upgrade_wood_available() >= Balance.HUT_UPGRADE_WOOD_COST
+	_wood_check_result = _upgrade_wood_available() >= upgrade_wood_cost()
 	return _wood_check_result
 
 
@@ -570,7 +570,7 @@ func begin_upgrade() -> void:
 func upgrade_wood_missing() -> int:
 	if not upgrading:
 		return 0
-	return maxi(0, Balance.HUT_UPGRADE_WOOD_COST - upgrade_wood)
+	return maxi(0, upgrade_wood_cost() - upgrade_wood)
 
 
 func wants_upgrade_wood() -> bool:
@@ -581,18 +581,24 @@ func upgrade_progress() -> float:
 	return _upgrade_work if upgrading else -1.0
 
 
+## Wood one upgrade costs: HUT_UPGRADE_WOOD_COST, one less for the fairy queen's tribe (user spec
+## 2026-12-21, Tribe.hut_upgrade_discount).
+func upgrade_wood_cost() -> int:
+	return maxi(Balance.HUT_UPGRADE_WOOD_COST - (tribe.hut_upgrade_discount() if tribe != null else 0), 0)
+
+
 ## Worker-seconds of one upgrade (user spec 2026-12-15): only its wood, no finish like a new
-## building — HUT_UPGRADE_WOOD_COST x BUILD_WORK_PER_WOOD (8).
+## building — upgrade_wood_cost() x BUILD_WORK_PER_WOOD (8; the fairy queen's tribe 6).
 func upgrade_work_seconds() -> float:
-	return maxf(Balance.BUILD_WORK_PER_WOOD * float(Balance.HUT_UPGRADE_WOOD_COST), 0.001)
+	return maxf(Balance.BUILD_WORK_PER_WOOD * float(upgrade_wood_cost()), 0.001)
 
 
 ## Cap on the work, proportional to the wood delivered so far (mirrors
 ## progress_cap() for construction) — the bar cannot outrun the material.
 func _upgrade_progress_cap() -> float:
-	if Balance.HUT_UPGRADE_WOOD_COST <= 0:
+	if upgrade_wood_cost() <= 0:
 		return 1.0
-	return float(upgrade_wood) / float(Balance.HUT_UPGRADE_WOOD_COST)
+	return float(upgrade_wood) / float(upgrade_wood_cost())
 
 
 ## Applies `amount` of upgrade work. False = blocked by missing wood, the worker
@@ -622,7 +628,7 @@ func _finish_upgrade() -> void:
 	# The upgrade wood becomes part of the building's price: the demolition refund
 	# (_demolish_refund_base) reads wood_cost, so without this the player would
 	# lose up to 20 wood per fully upgraded hut. It also raises the repair cost.
-	wood_cost += Balance.HUT_UPGRADE_WOOD_COST
+	wood_cost += upgrade_wood_cost()
 	upgrade_wood = 0
 	_upgrade_work = 0.0
 	_upgrade_timer = 0.0

@@ -165,3 +165,44 @@ func test_hut_upgrade_takes_only_its_wood_share() -> void:
 			% [t, secs / Balance.HUT_UPGRADE_RATE_FACTOR])
 	check(not hut.upgrading, "and the upgrade flag is cleared")
 	_free_world(w)
+
+
+## User spec 2026-12-21: the fairy queen's tribe builds without the finish — a new site is
+## done with its last wood share; other tribes keep BUILD_FINISH_TIME.
+func test_fairy_queen_builds_without_the_finish() -> void:
+	var w: Dictionary = _make_world()
+	w.tribe.shaman_kind = ShamanKind.FAIRY_QUEEN
+	var site: Building = _site(w)
+	check(is_zero_approx(site.build_finish_time()), "no finish for her tribe")
+	check(is_equal_approx(site.build_wood_share(), 1.0), "the whole bar is the wood share")
+	var t: float = _build(site, 1)
+	var want: float = Balance.BUILD_WORK_PER_WOOD * site.wood_cost
+	check(t > 0.0 and absf(t - want) <= TOLERANCE,
+		"one worker: %.1f s (only the wood share, %.1f s)" % [t, want])
+	check(not site.under_construction, "the site is finished")
+	_free_world(w)
+	var w2: Dictionary = _make_world()
+	w2.tribe.shaman_kind = ShamanKind.LAMIA
+	check(is_equal_approx(_site(w2).build_finish_time(), Balance.BUILD_FINISH_TIME),
+		"another tribe keeps the finish")
+	_free_world(w2)
+
+
+## User spec 2026-12-21: her hut upgrade costs one wood less (3 instead of 4, 6 worker-seconds).
+func test_fairy_queen_hut_upgrade_costs_one_wood_less() -> void:
+	var w: Dictionary = _make_world()
+	w.tribe.shaman_kind = ShamanKind.FAIRY_QUEEN
+	var hut: Hut = w.bm.place(HUT_SCENE, w.tribe, Vector2i(40, 40), 0, true) as Hut
+	var cost: int = Balance.HUT_UPGRADE_WOOD_COST - Balance.FAIRY_HUT_UPGRADE_DISCOUNT
+	check(hut.upgrade_wood_cost() == cost, "%d wood (got %d)" % [cost, hut.upgrade_wood_cost()])
+	check(is_equal_approx(hut.upgrade_work_seconds(), Balance.BUILD_WORK_PER_WOOD * cost),
+		"%.1f worker-seconds" % hut.upgrade_work_seconds())
+	hut.begin_upgrade()
+	hut.upgrade_wood = cost
+	var secs: float = hut.upgrade_work_seconds()
+	for i in range(int(30.0 / TICK)):
+		hut.work_upgrade(Balance.HUT_UPGRADE_RATE_FACTOR * TICK / secs)
+		if hut.upgrade_stage == 1:
+			break
+	check(hut.upgrade_stage == 1, "her wood is enough to finish the upgrade")
+	_free_world(w)

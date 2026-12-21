@@ -210,6 +210,13 @@ func _ignite_touching_units(step: float) -> void:
 		# This flow is the fire source: a fire ram takes ONE life from the
 		# flow no matter how long it stands in it (per-source throttle).
 		u.ignite(touch, self)
+	# Animals the molten segments cover burn alike (plans/10p stage 2); fliers pass over.
+	for a in AnimalHarm.near(hull_center, hull_radius):
+		if a.state == Animal.State.FLY:
+			continue
+		var touch_a: Vector3 = _covering_molten(molten, a.position)
+		if touch_a.y != INF:
+			AnimalHarm.ignite(a, touch_a)
 	# Lava also sets trees and wood piles alight (phase 7d). Both take a radius
 	# query, so they run once over the hull circle instead of per segment.
 	if unit_manager.tree_manager != null:

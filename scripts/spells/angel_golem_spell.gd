@@ -5,8 +5,8 @@ class_name AngelGolemSpell extends GolemSpell
 ## 6 m gross. Kosten, Ladungen und Reichweite vorerst wie beim Golem; Ablauf (Zielpunkt
 ## auf die naechste begehbare Zelle, Ladung bleibt bei Fehlschlag) geerbt von GolemSpell.
 ##
-## Im vollen Satz (Spell.create_player_set); die KI beschwoert sie noch nicht (AIGolems
-## kennt sie nicht). Sounds: `spell_voice_angel_golem` (Zauberformel) und
+## Im vollen Satz (Spell.create_player_set); die KI beschwoert sie seit 2026-12-21, solange sie opfert
+## (AIGolems.may_summon_angel, AIPersonality.goals_for). Sounds: `spell_voice_angel_golem` (Zauberformel) und
 ## `spell_angel_golem` (Erscheinen); fehlen die Dateien, bleibt es stumm.
 
 const ANGEL_GOLEM_SCENE: PackedScene = preload("res://scenes/units/angel_golem.tscn")

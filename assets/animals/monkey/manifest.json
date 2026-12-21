@@ -1,0 +1,22 @@
+{
+  "frame_width": 64,
+  "frame_height": 64,
+  "foot_px": 10.0,
+  "anims": {
+    "eat": {
+      "fps": 5
+    },
+    "walk": {
+      "fps": 10
+    },
+    "fly": {
+      "fps": 8
+    },
+    "roll": {
+      "fps": 10
+    },
+    "dead": {
+      "fps": 1
+    }
+  }
+}

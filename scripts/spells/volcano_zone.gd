@@ -232,6 +232,7 @@ func _ignite_covered_units() -> void:
 			continue   # airborne units (thrown, airship deck) pass over the lava
 		u.note_harm(self)   # kill statistics: the crater's fire counts for the caster
 		u.ignite(position)
+	AnimalHarm.ignite_in_radius(position, CRATER_REACH)   # plans/10p stage 2
 
 
 # --- Animated smoke column (in-game only) ----------------------------------------------

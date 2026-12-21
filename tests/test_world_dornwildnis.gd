@@ -54,10 +54,12 @@ func test_the_way_through_the_world() -> void:
 		var length: float = _path_len(nav, s[leg[0]], s[leg[1]])
 		check(length > 0.0, "a way from %s to %s" % leg)
 	# Through a pass the way is short; a detour around the ridge does not exist.
+	# (The pass ends lie PASS_END to each side of the ridge line.)
+	var straight: float = 2.0 * WorldDornwildnis.PASS_END + 12.0
 	var through: float = _path_len(nav, s["road_south"], s["road_north"])
-	check(through > 0.0 and through < 60.0, "the Holzweg leads straight through (%.0f m)" % through)
+	check(through > 0.0 and through < straight, "the Holzweg leads straight through (%.0f m)" % through)
 	var trail: float = _path_len(nav, s["trail_south"], s["trail_north"])
-	check(trail > 0.0 and trail < 60.0, "the Wildwechsel leads straight through (%.0f m)" % trail)
+	check(trail > 0.0 and trail < straight, "the Wildwechsel leads straight through (%.0f m)" % trail)
 
 
 ## Flood fill from the den with both passes walled up: nothing beyond the ridge may be

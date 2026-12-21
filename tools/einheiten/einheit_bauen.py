@@ -33,6 +33,7 @@ import harpie  # noqa: E402
 import fuchs  # noqa: E402
 import fee  # noqa: E402
 import echse  # noqa: E402
+import tiere  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 EINHEIT = ARGS[0] if ARGS else 'krieger'
@@ -43,6 +44,7 @@ ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy'
 ORDNER_IM_SPIEL['fuchsmagierin'] = 'shaman_fox_mage'
 ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen'
 ORDNER_IM_SPIEL['drachenmaid'] = 'shaman_dragon_maid'
+ORDNER_IM_SPIEL.update(tiere.ORDNER)      # Tiere der Welt (2026-12-21), siehe tiere.py
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
 _log = open(os.path.join(BASIS, 'bau_protokoll_%s_%s.txt' % (EINHEIT, MODUS)), 'w', encoding='utf-8')
 
@@ -112,6 +114,7 @@ FARBEN.update(harpie.FARBEN)    # Harpie: ihre Farben (hp_...) stehen in harpie.
 FARBEN.update(fuchs.FARBEN)     # Fuchsmagierin: ihre Farben (fx_...) stehen in fuchs.py
 FARBEN.update(fee.FARBEN)       # Feenkoenigin: ihre Farben (fk_...) stehen in fee.py
 FARBEN.update(echse.FARBEN)     # Drachenmaid: ihre Farben (dm_...) stehen in echse.py
+FARBEN.update(tiere.FARBEN)     # Tiere: Hirsch (rh_...) und Affe (af_...), siehe tiere.py
 GLUT = ('glut_rand', 'glut', 'glut_kern')
 GLUT_KONTUR = (0.62, 0.16, 0.05)   # Aussenlinie um Flammen statt der dunklen Kontur
 STAMMESFARBE = 'tuch'           # dieses Material nimmt im Spiel die Stammesfarbe an (Maske weiss)
@@ -123,6 +126,7 @@ OHNE_GRENZEN['harpie'] = harpie.OHNE_GRENZEN     # Harpie: Federn eines Tons, si
 OHNE_GRENZEN['fuchsmagierin'] = fuchs.OHNE_GRENZEN   # Fuchsmagierin: ihre Felltoene, siehe fuchs.py
 OHNE_GRENZEN['feenkoenigin'] = fee.OHNE_GRENZEN     # Feenkoenigin: Adern auf den Fluegeln, siehe fee.py
 OHNE_GRENZEN['drachenmaid'] = echse.OHNE_GRENZEN    # Drachenmaid: Schuppentoene, siehe echse.py
+OHNE_GRENZEN.update(tiere.OHNE_GRENZEN)             # Tiere: Felltoene, siehe tiere.py
 
 
 def _linear(c):
@@ -1565,7 +1569,11 @@ GRUND = (0.42, 0.50, 0.38)
 STAMM_FARBEN = {'blau': (0.35, 0.55, 1.0), 'rot': (1.0, 0.3, 0.25), 'gelb': (1.0, 0.9, 0.35)}     # Unit.TRIBE_COLORS
 ANSICHTEN = (0, 180, -90, 90, -45, 45, -135, 135)      # vorn, hinten, rechts, links, vorn rechts, vorn links, hinten rechts, hinten links
 ZELLE_B, ZELLE_H = 64, 96
+if EINHEIT in tiere.ZELLEN:     # Tiere haben ihre eigene Zellgroesse (Hirsche quer, Affe klein)
+    ZELLE_B, ZELLE_H = tiere.ZELLEN[EINHEIT]
 PX_JE_M, RAND_UNTEN, KAMERA_HOEHE, FACH = 46.0, 7.0, 22.0, 8
+if EINHEIT in tiere.ZELLEN:     # Tiere: der Fusspunkt liegt hoeher (die Hufe nahe der Kamera reichen tiefer)
+    RAND_UNTEN = tiere.FUSS_PX
 TMP = os.path.join(BILDER, '_tmp_%s_%s.png' % (EINHEIT, MODUS))
 
 
@@ -1853,10 +1861,15 @@ def entwurf_bilder(name, kam, ton='blau'):
     der Lendenschurz in einer Stammesfarbe."""
     teile = []
     for drehung in (35, 145, 90, 0):                 # schraeg vorn, schraeg hinten, Seite, vorn
-        kamera_stellen(kam, drehung, 8, V(0, -0.05, 0.90), 2.10, (1400, 2000))
+        if EINHEIT in tiere.ARTEN:                   # Tiere quer (tiere.ENTWURF: Bildmitte, Massstab)
+            mitte, mass = tiere.ENTWURF[EINHEIT]
+            kamera_stellen(kam, drehung, 8, mitte, mass, (2000, 1400))
+        else:
+            kamera_stellen(kam, drehung, 8, V(0, -0.05, 0.90), 2.10, (1400, 2000))
         a, m, g = aufnehmen_comic(TMP, 4)
         gross = mit_kontur(toenen(a, m, STAMM_FARBEN[ton]), 6, glut=g)
-        teile.append(gross.reshape(1000, 2, 700, 2, 3).mean(axis=(1, 3)))
+        h, w = gross.shape[0] // 2, gross.shape[1] // 2
+        teile.append(gross.reshape(h, 2, w, 2, 3).mean(axis=(1, 3)))
     speichern(os.path.join(BILDER, name + '_entwurf.png'), np.concatenate(teile, axis=1))
     reihen = []
     for farbton in ('blau', 'rot'):
@@ -1926,9 +1939,14 @@ def sheets_rendern(name, figur, kam, auswahl):
         if c['fps']:
             anims[c['name']] = {'fps': c['fps']}
     for k, v in bewegung.MANIFEST_MEHR.items():
-        anims[k] = {'fps': v}
+        if name not in tiere.ARTEN:      # Tiere haben nur ihre eigenen Sheets
+            anims[k] = {'fps': v}
     with open(os.path.join(ziel, 'manifest.json'), 'w', encoding='utf-8') as f:
-        f.write(json.dumps({'frame_width': ZELLE_B, 'frame_height': ZELLE_H, 'anims': anims}, indent=2) + '\n')
+        kopf = {'frame_width': ZELLE_B, 'frame_height': ZELLE_H}
+        if name in tiere.ARTEN:
+            kopf['foot_px'] = RAND_UNTEN        # Fusspunkt ueber dem unteren Zellrand (AnimalRenderer)
+        kopf['anims'] = anims
+        f.write(json.dumps(kopf, indent=2) + '\n')
 
 
 # =============================================================================
@@ -1939,6 +1957,9 @@ def figur_bauen(name):
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     log(name)
+    if name in tiere.ARTEN:             # Vierbeiner mit eigener, einfacher Figur, siehe tiere.py
+        tiere.E = sys.modules[__name__]
+        return tiere.figur_bauen(name)
     if name == 'werwoelfin':            # eigener Koerper und eigenes Skelett, siehe wolf.py
         wolf.E = sys.modules[__name__]
         return wolf.figur_bauen()
@@ -2017,7 +2038,7 @@ def main():
         kamera_stellen(kam, 20, 8, V(0, 0, 0.9), 2.1, (900, 1000))
         a, m, g = aufnehmen_comic(TMP, 2)
         speichern(os.path.join(BILDER, EINHEIT + '_ruhe.png'), mit_kontur(toenen(a, m, STAMM_FARBEN['blau']), 2, glut=g))
-        figur.setzen(bewegung.P(bewegung.stand(EINHEIT)))
+        figur.setzen(bewegung.P(tiere.stand(EINHEIT) if EINHEIT in tiere.ARTEN else bewegung.stand(EINHEIT)))
         entwurf_bilder(EINHEIT, kam)
         if EINHEIT == 'werwoelfin':
             wolf.kopf_bilder(EINHEIT, kam)

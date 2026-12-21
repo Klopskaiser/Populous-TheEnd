@@ -191,6 +191,11 @@ func _create_material() -> Material:
 		# the first cell burns — see _upload_scorch.
 		shader_mat.set_shader_parameter("scorch_tex",
 			AssetLibrary.texture("textures/terrain/scorched.png"))
+		# Snow on the peaks (2026-12-21): only where the world's look asks for it.
+		var snow: Texture2D = AssetLibrary.texture("textures/terrain/snow.png")
+		if look != null and look.snow_height < WorldLook.NO_SNOW and snow != null:
+			shader_mat.set_shader_parameter("snow_tex", snow)
+			shader_mat.set_shader_parameter("snow_height", look.snow_height)
 		return shader_mat
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true

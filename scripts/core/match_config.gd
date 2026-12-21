@@ -50,6 +50,14 @@ var vehicle_kind: StringName = VEHICLE_CATAPULT
 var fog_of_war: bool = false
 ## MISSION only (user spec 2026-12-20): the mission to play, a MissionCatalog id.
 var mission_id: StringName = &""
+## Neutral animals in a skirmish (user spec 2026-12-21: planned, not in the game yet, so
+## off and in no menu; the direct start `-- skirmish=N animals` turns it on). Missions
+## take their animals from their world (WorldLook.animal_density) regardless.
+var animals: bool = false
+## A small herd wanders in when hunting thinned the animals out (AnimalManager.immigrate;
+## user spec 2026-12-21): off by default, never in a skirmish (Main._setup_animals
+## ignores it there), kept for campaign missions that want it.
+var animal_immigration: bool = false
 
 
 static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MAP,
@@ -203,6 +211,8 @@ func to_dict() -> Dictionary:
 		"shaman_choices": shaman_choices.map(func(s: StringName) -> String: return String(s)),
 		"fog_of_war": fog_of_war,
 		"mission_id": String(mission_id),
+		"animals": animals,
+		"animal_immigration": animal_immigration,
 	}
 
 
@@ -222,6 +232,8 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	# Saves from before 2026-12-20 carry no flag: a skirmish has fog since then.
 	config.fog_of_war = bool(data.get("fog_of_war", config.mode == Mode.SKIRMISH))
 	config.mission_id = StringName(String(data.get("mission_id", "")))
+	config.animals = bool(data.get("animals", false))
+	config.animal_immigration = bool(data.get("animal_immigration", false))
 	return config
 
 

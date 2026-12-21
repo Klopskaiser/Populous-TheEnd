@@ -98,6 +98,11 @@ var task_tree: Object = null   # untyped: may be freed by another worker
 ## orders waiting, the brave finishes THIS tree instead of chaining (_next_loose_tree).
 var _order_tree: Object = null
 var task_pile: Object = null   # untyped: may be freed
+## Where the manual pickup order pointed (the clicked pile; INF without one). The
+## heap around it is what the order means (2026-12-21): a brave that finds its pile
+## emptied by the others, or still has room in its hands, takes the next pile of
+## that heap (pickup_heap) instead of giving up or felling a tree.
+var _pickup_spot: Vector3 = Vector3.INF
 var target_building: Building = null   # forester / training site
 ## Training building this brave queues at (State.TRAIN). The building assigns a
 ## queue slot each tick; train_reached_slot flips true once the brave stands in
@@ -332,6 +337,7 @@ func order_pickup(pile: WoodPile) -> void:
 		return
 	_interrupt_tasks()
 	task_pile = pile
+	_pickup_spot = pile.position
 	task = Task.PICKUP
 	# Held for a drop order — unless further Shift orders wait: then the load goes to
 	# the nearest drop-off on its own (like the area order) and the queue moves on.
@@ -504,13 +510,30 @@ func _target_wants_wood(target: Building) -> bool:
 		return false
 	if target is WoodDepot:
 		return target.is_usable() and (target as WoodDepot).storage_left() > 0
-	if target is Workshop:
-		return target.is_usable() and (target as Workshop).wants_more_stock_wood()
+	# Construction, upgrade and repair BEFORE the workshop stock (2026-12-21): a
+	# workshop site is not usable yet, so the stock test alone refused every supply
+	# carrier for it — the same order _choose_job_task uses.
 	if target.under_construction:
 		return target.wants_more_wood()
 	if target.upgrading:
 		return target.wants_upgrade_wood()
+	if target is Workshop and target.health >= target.max_health:
+		return target.is_usable() and (target as Workshop).wants_more_stock_wood()
 	return target.wants_more_repair_wood()
+
+
+## Wood `target` still needs beyond what its own workers bring (2026-12-21) — the
+## share the supply carriers split among themselves. <= 0 = funded.
+func _supply_open_demand(target: Building) -> int:
+	if target is WoodDepot:
+		return (target as WoodDepot).storage_left()
+	if target.under_construction:
+		return target.wood_needed_total() - target.wood_incoming()
+	if target.upgrading:
+		return target.upgrade_wood_missing() - target.wood_incoming()
+	if target is Workshop and target.health >= target.max_health:
+		return (target as Workshop).stock_wood_missing()
+	return target.repair_wood_missing() - target.wood_incoming()
 
 
 ## Picks the wood source for the current supply trip. Mirrors _try_fetch_wood, but
@@ -525,9 +548,11 @@ func _choose_supply_task() -> bool:
 		return false
 	# Crewmates' loads count too (2026-11-23): supply carriers are not in the
 	# site's workers, so wood_incoming() cannot see them — without this each one
-	# went for another load after the site was already paid for.
-	if _supply_target.under_construction and _supply_target.wood_needed_total() \
-			<= _supply_target.wood_incoming() + _supply_peers_load(_supply_target):
+	# went for another load after the site was already paid for. Since 2026-12-21
+	# for every target kind (upgrade, repair, workshop stock, rack): a right-click
+	# with many braves turns the surplus over the worker slots into carriers, and
+	# without this all of them hauled a load the target no longer wanted.
+	if _supply_open_demand(_supply_target) <= _supply_peers_load(_supply_target):
 		return false
 	var drop: Vector3 = _supply_target.delivery_point()
 	if _supply_target.builds_with_boards():
@@ -1401,7 +1426,7 @@ func _tick_job_chop(delta: float) -> void:
 	# A tree on the plot stands on nav-solid cells: the last stretch is walked
 	# directly, like a grader's way to its cell.
 	var site_chop: bool = _stands_on_job_plot(task_tree)
-	if not _seek(task_tree.position, CHOP_RANGE, delta, site_chop):
+	if not _seek(task_tree.position, CHOP_RANGE + task_tree.reach_extra(), delta, site_chop):
 		return
 	_set_working(true)
 	_face_toward(task_tree.position)
@@ -1440,6 +1465,9 @@ func _tick_pickup(delta: float) -> void:
 	if task_pile == null or not is_instance_valid(task_pile) \
 			or task_pile.count_of(_pile_material(task_pile)) <= 0:
 		task_pile = null
+		# Emptied by the others (2026-12-21): the next pile of the clicked heap.
+		if _next_heap_pile():
+			return
 		_end_subtask(TASK_RETRY)
 		return
 	if not _seek(task_pile.position, PICKUP_RANGE, delta):
@@ -1472,6 +1500,9 @@ func _tick_pickup(delta: float) -> void:
 	# Site/workshop worker (2026-12-20): a small pile does not end the trip either.
 	if not carry_hold and _top_up_for_job():
 		return
+	# Manual pickup (2026-12-21): a half load is topped up from the clicked heap.
+	if carried_wood < CARRY_CAPACITY and _next_heap_pile():
+		return
 	if carry_hold and carried_wood > 0:
 		# Aufnehmen und HALTEN (10h): kein Task.DELIVER. Der naechste Rechtsklick
 		# entscheidet, wohin — bis dahin laeuft der Ablege-Countdown.
@@ -1481,6 +1512,62 @@ func _tick_pickup(delta: float) -> void:
 		return
 	task = Task.DELIVER if carried_wood > 0 else Task.NONE
 	_reset_seek()
+
+
+## Piles of the heap around `spot` that a manual pickup may spread to (2026-12-21),
+## nearest to `spot` first: within Balance.PILE_PICKUP_SPREAD_RADIUS, clickable (no
+## rack stock, no sawmill store), not burning, holding the `boards` material (boards
+## only from piles without wood — a pickup takes the wood first), on our island, and
+## lying at an own building exactly when `spot` does: wood at a building is stock
+## there and is never swept up because a heap next to it was clicked.
+func pickup_heap(spot: Vector3, boards: bool) -> Array[WoodPile]:
+	var out: Array[WoodPile] = []
+	if wood_pile_manager == null or spot == Vector3.INF:
+		return out
+	var at_building: bool = _pile_near_friendly_building(spot)
+	var scored: Array = []
+	for pile in wood_pile_manager.piles_in_radius(spot, Balance.PILE_PICKUP_SPREAD_RADIUS):
+		if not pile.clickable or pile.is_burning() or pile.count_of(boards) <= 0:
+			continue
+		if boards and pile.amount > 0:
+			continue
+		if _pile_near_friendly_building(pile.position) != at_building:
+			continue
+		if nav_grid != null and not nav_grid.same_island(position, pile.position):
+			continue
+		scored.append([_flat_dist(spot, pile.position), pile])
+	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for pair in scored:
+		out.append(pair[1])
+	return out
+
+
+## Manual pickup only (no job, area or supply order): the pile of the clicked heap
+## nearest to this brave, of the material in hand (empty-handed: wood, else boards).
+## False when the heap is used up or this is not a manual pickup.
+func _next_heap_pile() -> bool:
+	if _pickup_spot == Vector3.INF or job != null or has_chop_area() or has_supply_job() \
+			or _haul_source != null or _golem_source != null or carried_wood >= CARRY_CAPACITY:
+		return false
+	var kinds: Array[bool] = []
+	if carried_wood > 0:
+		kinds.append(carries_boards)
+	else:
+		kinds.append_array([false, true])
+	for boards in kinds:
+		var best: WoodPile = null
+		var best_d: float = INF
+		for pile in pickup_heap(_pickup_spot, boards):
+			var d: float = _flat_dist(position, pile.position)
+			if d < best_d:
+				best_d = d
+				best = pile
+		if best != null:
+			task_pile = best
+			task = Task.PICKUP
+			_reset_seek()
+			return true
+	return false
 
 
 ## Depot->depot haul: fetch a load from the source depot's rack, then deliver
@@ -1749,9 +1836,10 @@ func switch_to_demolish() -> void:
 	_end_subtask()   # Task.NONE -> the next tick picks DEMOLISH
 
 
-## Player order (right-click with braves on a FULL Sägewerk): carry its boards out
-## to where the sawmill delivers them (Sawmill.board_drop_point) until the store is
-## empty. False when this brave cannot.
+## Player order (right-click with braves on a Sägewerk whose store is full, or —
+## since 2026-12-21 — that holds boards and has no free worker slot for this brave):
+## carry its boards out to where the sawmill delivers them (Sawmill.board_drop_point)
+## until the store is empty. False when this brave cannot.
 func order_board_haul(mill: Sawmill) -> bool:
 	if not can_take_orders() or not can_gather_wood():
 		return false
@@ -1886,7 +1974,7 @@ func _tick_loose_chop(delta: float) -> void:
 			return
 		if task == Task.PICKUP:
 			return   # switched to a pile: the PICKUP branch takes over next tick
-	if not _seek(task_tree.position, CHOP_RANGE, delta):
+	if not _seek(task_tree.position, CHOP_RANGE + task_tree.reach_extra(), delta):
 		return
 	_set_working(true)
 	_face_toward(task_tree.position)
@@ -2265,6 +2353,7 @@ func _interrupt_tasks() -> void:
 	task_cell = Vector2i(-1, -1)
 	task_tree = null
 	task_pile = null
+	_pickup_spot = Vector3.INF
 	target_building = null
 	# One-order principle for the standing area harvest (10e): clearing it here
 	# means EVERY other order (move, build, train, pray, ...) cancels it, and the

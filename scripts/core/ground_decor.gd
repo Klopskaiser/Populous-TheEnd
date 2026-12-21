@@ -19,6 +19,12 @@ class_name GroundDecor extends Node3D
 ## `steine`), one map-wide MultiMesh each. The stone list is fixed at setup; when
 ## the ground moves or a building appears, the stones are only set down again
 ## (new height, hidden under water and under footprints).
+##
+## Ferns (user request 2026-12-21, more vegetation): three meshes from
+## assets/models/decor/ferns.glb (tools/gebaeude/modelle/wildnis.py), placed like the
+## stones but in patches of the grass band, and only on maps whose WorldLook asks for
+## them (`fern_density`, the Dornwildnis). Props of the missions (DecorProp) keep
+## stones and ferns away from themselves (clear_around).
 
 const CHUNK: int = 32
 
@@ -54,6 +60,24 @@ const STONE_SCALE_MIN: float = 0.45
 const STONE_SCALE_MAX: float = 1.35
 const STONE_MODEL: String = "models/decor/stones.glb"
 
+## Ferns grow where the patch noise exceeds the threshold (a third of the grass band
+## or so), a site carries one to four of them close together.
+const FERN_PATCH_WAVELENGTH: float = 16.0
+const FERN_PATCH_THRESHOLD: float = 0.50
+const FERN_SCALE_MIN: float = 0.75
+const FERN_SCALE_MAX: float = 1.25
+const FERN_MODEL: String = "models/decor/ferns.glb"
+
+## Mushrooms (2026-12-21, user request): three groups from assets/models/decor/
+## mushrooms.glb (brown boletes, fly agarics, a honey fungus cluster), placed like the
+## ferns but in their own, smaller patches. Only where a world asks for them
+## (WorldLook.mushroom_density).
+const MUSHROOM_PATCH_WAVELENGTH: float = 11.0
+const MUSHROOM_PATCH_THRESHOLD: float = 0.58
+const MUSHROOM_SCALE_MIN: float = 0.85
+const MUSHROOM_SCALE_MAX: float = 1.3
+const MUSHROOM_MODEL: String = "models/decor/mushrooms.glb"
+
 var data: TerrainData = null
 var terrain: Terrain = null
 var building_manager: BuildingManager = null
@@ -69,6 +93,18 @@ var _dirty: Dictionary[Vector2i, float] = {}
 var _stones: Array[Array] = []
 var _stone_nodes: Array[MultiMeshInstance3D] = []
 var _stones_dirty_in: float = -1.0
+
+## Fern sites per cell of map area (WorldLook.fern_density; 0 = no ferns). Set before setup.
+var fern_density: float = 0.0
+## One entry per fern, laid out like the stones: [variant, x, z, scale, yaw, tilt_x, tilt_z].
+var _ferns: Array[Array] = []
+var _fern_nodes: Array[MultiMeshInstance3D] = []
+## Mushroom sites per cell of map area (WorldLook.mushroom_density; 0 = none).
+var mushroom_density: float = 0.0
+var _mushrooms: Array[Array] = []
+var _mushroom_nodes: Array[MultiMeshInstance3D] = []
+## Discs kept free of stones and ferns (props): [x, z, radius].
+var _clear: Array[Array] = []
 
 ## Cells under a building footprint (1 = blocked), index `z * size + x`; the grass
 ## shader reads it as a texture, the stones ask it directly.
@@ -95,8 +131,15 @@ func setup(p_data: TerrainData, p_terrain: Terrain, p_building_manager: Building
 	for cz in range(chunk_count):
 		for cx in range(chunk_count):
 			_dirty[Vector2i(cx, cz)] = 0.0
+	add_to_group(&"ground_decor")
 	_stones = stone_list(data, _seed)
-	_create_stone_nodes()
+	_stone_nodes = _create_mesh_nodes(STONE_MODEL, "stone", "Stones")
+	_ferns = fern_list(data, _seed, fern_density)
+	if not _ferns.is_empty():
+		_fern_nodes = _create_mesh_nodes(FERN_MODEL, "fern", "Ferns")
+	_mushrooms = mushroom_list(data, _seed, mushroom_density)
+	if not _mushrooms.is_empty():
+		_mushroom_nodes = _create_mesh_nodes(MUSHROOM_MODEL, "mushroom", "Mushrooms")
 	_place_stones()
 	# Guarded: the Events autoload is absent in headless tests, and a node outside
 	# the tree may not ask for absolute paths at all.
@@ -409,45 +452,162 @@ static func stone_list(td: TerrainData, p_seed: int) -> Array[Array]:
 	return out
 
 
-func _create_stone_nodes() -> void:
-	var scene: Node3D = AssetLibrary.instantiate_model(STONE_MODEL)
+## Three MultiMeshes from the meshes `<prefix>_1` .. `<prefix>_3` of `model`; none when
+## the model is not imported (the map then simply has none of them).
+func _create_mesh_nodes(model: String, prefix: String, node_name: String) -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	var scene: Node3D = AssetLibrary.instantiate_model(model)
 	if scene == null:
-		return   # no model imported: the map simply has no stones
+		return out
 	var meshes: Array[Mesh] = []
 	for i in range(3):
-		var mi: MeshInstance3D = scene.find_child("stone_%d" % (i + 1), true, false) as MeshInstance3D
+		var mi: MeshInstance3D = scene.find_child("%s_%d" % [prefix, i + 1], true, false) as MeshInstance3D
 		if mi != null and mi.mesh != null:
 			meshes.append(mi.mesh)
 	scene.free()
 	if meshes.size() < 3:
-		return
+		return out
 	for i in range(3):
 		var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		node.name = "Stones_%d" % (i + 1)
+		node.name = "%s_%d" % [node_name, i + 1]
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = meshes[i]
 		node.multimesh = mm
 		add_child(node)
-		_stone_nodes.append(node)
+		out.append(node)
+	return out
 
 
 ## Sets every stone down on the ground as it is now. Stones under water or under
 ## a building are left out.
 func _place_stones() -> void:
-	if _stone_nodes.is_empty():
+	_place_set(_stones, _stone_nodes)
+	_place_set(_ferns, _fern_nodes)
+	_place_set(_mushrooms, _mushroom_nodes)
+
+
+func _place_set(list: Array[Array], nodes: Array[MultiMeshInstance3D]) -> void:
+	if nodes.is_empty():
 		return
 	var per_variant: Array[Array] = [[], [], []]
-	for s: Array in _stones:
+	for s: Array in list:
+		if _is_cleared(float(s[1]), float(s[2])):
+			continue
 		var transform: Variant = stone_transform(data, s, _blocked)
 		if transform != null:
 			per_variant[int(s[0])].append(transform)
 	for i in range(3):
-		var mm: MultiMesh = _stone_nodes[i].multimesh
-		var list: Array = per_variant[i]
-		mm.instance_count = list.size()
-		for k in range(list.size()):
-			mm.set_instance_transform(k, list[k])
+		var mm: MultiMesh = nodes[i].multimesh
+		var items: Array = per_variant[i]
+		mm.instance_count = items.size()
+		for k in range(items.size()):
+			mm.set_instance_transform(k, items[k])
+
+
+## Keeps stones and ferns out of the disc of `radius` metres around `pos` (a prop
+## stands there). Called by DecorProp through the group "ground_decor".
+func clear_around(pos: Vector3, radius: float) -> void:
+	_clear.append([pos.x, pos.z, radius])
+	_stones_dirty_in = 0.0
+
+
+func _is_cleared(x: float, z: float) -> bool:
+	for c: Array in _clear:
+		var dx: float = x - float(c[0])
+		var dz: float = z - float(c[1])
+		if dx * dx + dz * dz < float(c[2]) * float(c[2]):
+			return true
+	return false
+
+
+# --- Ferns ------------------------------------------------------------------------
+
+## The map's ferns, fixed for the match, in the stone layout. Sites are drawn by hash;
+## a site is kept in the grass band (not on sand, not on bare rock) where the patch
+## noise is high, and carries one to four ferns around it. `density` = sites per cell.
+static func fern_list(td: TerrainData, p_seed: int, density: float) -> Array[Array]:
+	var out: Array[Array] = []
+	if density <= 0.0:
+		return out
+	var sites: int = int(float(td.size * td.size) * density)
+	for i in range(sites):
+		var x: int = int(hash01(i, 1, p_seed + 500) * float(td.size))
+		var z: int = int(hash01(i, 2, p_seed + 501) * float(td.size))
+		var cell: Vector2i = Vector2i(x, z)
+		if not td.in_disc(cell):
+			continue
+		var h: float = td.cell_height(cell)
+		if h < GRASS_MIN_HEIGHT or h >= TerrainData.GRASS_MAX - 1.0:
+			continue
+		var patch: float = value_noise(float(x) / FERN_PATCH_WAVELENGTH,
+			float(z) / FERN_PATCH_WAVELENGTH, p_seed + 502)
+		if patch < FERN_PATCH_THRESHOLD:
+			continue
+		var count: int = 1 + int(hash01(i, 4, p_seed + 503) * 3.99)
+		var cx: float = (float(x) + hash01(i, 5, p_seed + 504)) * TerrainData.CELL_SIZE
+		var cz: float = (float(z) + hash01(i, 6, p_seed + 505)) * TerrainData.CELL_SIZE
+		for k in range(count):
+			var salt: int = p_seed + 520 + k * 16
+			var fx: float = cx
+			var fz: float = cz
+			if k > 0:
+				var a: float = hash01(i, 8, salt) * TAU
+				var dist: float = lerpf(0.5, 1.2, hash01(i, 9, salt))
+				fx += cos(a) * dist
+				fz += sin(a) * dist
+			# Mostly the middle fern, a few small and large ones.
+			var v: float = hash01(i, 11, salt)
+			var variant: int = 0 if v < 0.3 else (1 if v < 0.75 else 2)
+			out.append([variant, fx, fz,
+				lerpf(FERN_SCALE_MIN, FERN_SCALE_MAX, hash01(i, 7, salt)),
+				hash01(i, 12, salt) * TAU,
+				(hash01(i, 13, salt) - 0.5) * 0.16, (hash01(i, 14, salt) - 0.5) * 0.16])
+	return out
+
+
+# --- Mushrooms --------------------------------------------------------------------
+
+## The map's mushrooms, laid out like the ferns: hashed sites in the grass band where
+## their own patch noise is high, one to three groups per site. Brown boletes are the
+## most common, then the honey fungus, fly agarics the rarest.
+static func mushroom_list(td: TerrainData, p_seed: int, density: float) -> Array[Array]:
+	var out: Array[Array] = []
+	if density <= 0.0:
+		return out
+	var sites: int = int(float(td.size * td.size) * density)
+	for i in range(sites):
+		var x: int = int(hash01(i, 1, p_seed + 600) * float(td.size))
+		var z: int = int(hash01(i, 2, p_seed + 601) * float(td.size))
+		var cell: Vector2i = Vector2i(x, z)
+		if not td.in_disc(cell):
+			continue
+		var h: float = td.cell_height(cell)
+		if h < GRASS_MIN_HEIGHT or h >= TerrainData.GRASS_MAX - 1.0:
+			continue
+		var patch: float = value_noise(float(x) / MUSHROOM_PATCH_WAVELENGTH,
+			float(z) / MUSHROOM_PATCH_WAVELENGTH, p_seed + 602)
+		if patch < MUSHROOM_PATCH_THRESHOLD:
+			continue
+		var count: int = 1 + int(hash01(i, 4, p_seed + 603) * 2.99)
+		var cx: float = (float(x) + hash01(i, 5, p_seed + 604)) * TerrainData.CELL_SIZE
+		var cz: float = (float(z) + hash01(i, 6, p_seed + 605)) * TerrainData.CELL_SIZE
+		var v: float = hash01(i, 11, p_seed + 606)
+		var variant: int = 0 if v < 0.45 else (2 if v < 0.75 else 1)
+		for k in range(count):
+			var salt: int = p_seed + 620 + k * 16
+			var fx: float = cx
+			var fz: float = cz
+			if k > 0:
+				var a: float = hash01(i, 8, salt) * TAU
+				var dist: float = lerpf(0.4, 0.9, hash01(i, 9, salt))
+				fx += cos(a) * dist
+				fz += sin(a) * dist
+			out.append([variant, fx, fz,
+				lerpf(MUSHROOM_SCALE_MIN, MUSHROOM_SCALE_MAX, hash01(i, 7, salt)),
+				hash01(i, 12, salt) * TAU,
+				(hash01(i, 13, salt) - 0.5) * 0.12, (hash01(i, 14, salt) - 0.5) * 0.12])
+	return out
 
 
 ## Where the stone lies now, or null when it is under water, off the disc or under
@@ -478,4 +638,11 @@ func stats() -> Dictionary:
 	var stones: int = 0
 	for node: MultiMeshInstance3D in _stone_nodes:
 		stones += node.multimesh.instance_count
-	return {"chunks": _chunks.size(), "tufts": tufts, "stones": stones}
+	var ferns: int = 0
+	for node: MultiMeshInstance3D in _fern_nodes:
+		ferns += node.multimesh.instance_count
+	var mushrooms: int = 0
+	for node: MultiMeshInstance3D in _mushroom_nodes:
+		mushrooms += node.multimesh.instance_count
+	return {"chunks": _chunks.size(), "tufts": tufts, "stones": stones, "ferns": ferns,
+		"mushrooms": mushrooms}

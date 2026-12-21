@@ -443,7 +443,8 @@ func test_all_attacks_are_fifteen_percent_faster_than_a_golems_of_the_same_size(
 	_grow_to(d, 119.0)
 	check_near(d.strike_cooldown(), (1.8 + 1.2 * (119.0 - 4.725) / (80.0 - 4.725)) * 0.85,
 		"beyond 80 m the cooldown goes on rising at the same rate (119 m: 3,08 s)")
-	check(d.strike_cooldown() > 2.55, "so at the end he strikes slower than at 80 m")
+	check_near(d.strike_cooldown(), lerpf(1.8, 3.0, (minf(d.height_m(), 120.0) - 4.725) / (80.0 - 4.725)) * 0.85,
+		"and stays 15 % under the golem's line at 119 m too (user spec 2026-12-21)")
 	full.free()
 	_free_world(w)
 
@@ -519,7 +520,9 @@ func test_status_text_names_him_and_his_growth() -> void:
 	check(text.contains("Dämonengolem") and text.contains("5.0 m"), "name and size")
 	check(text.contains("Heilung: 6.5 LP/s") and text.contains("Tempo:"), "healing and walking speed (%s)" % text)
 	check(text.contains("noch 4 Kills bis 8 m"), "kills to the next growth step")
-	check(not text.contains("Stufe") and not text.contains("Lebenszeit"), "no level, no lifetime")
+	check(text.contains("Dämonengolemin   Stufe 1/40") and not text.contains("Wachstumsstufe"),
+		"his growth step as the stage, x/40 (user spec 2026-12-21)")
+	check(not text.contains("Lebenszeit"), "no lifetime")
 	check(text.contains("Ziele: %d" % d.max_targets()), "his target cap")
 	_free_world(w)
 
