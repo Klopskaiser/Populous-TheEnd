@@ -66,7 +66,7 @@ func test_values() -> void:
 	check(Balance.SAWMILL_BOARD_STORAGE == 20, "board store of 20")
 	var t: ReinforcedWatchtower = RTOWER_SCENE.instantiate() as ReinforcedWatchtower
 	check(t.builds_with_boards() and t.wood_cost == 4, "reinforced tower costs 4 boards")
-	check(t.max_health == 2 * Balance.WATCHTOWER_HP, "double the watchtower's HP")
+	check(t.max_health == Balance.REINFORCED_WATCHTOWER_HP, "the tower has its board-building HP")
 	check(t.crew_capacity() == 3 and is_equal_approx(t.sight_radius(), 18.0)
 		and is_equal_approx(t.spell_ward_radius(), 15.0)
 		and t.max_melee_raiders() == Balance.WATCHTOWER_MAX_RAIDERS,
@@ -88,6 +88,28 @@ func test_values() -> void:
 	check(found.has(&"sawmill") and found.has(&"reinforced_watchtower"), "both in the build menu")
 	check(bool(found[&"reinforced_watchtower"].get("boards", false))
 		and int(found[&"reinforced_watchtower"]["wood_cost"]) == 4, "the menu shows 4 boards")
+
+
+## User spec 2026-12-21: a board building has 2.5 x the HP its wooden counterpart would have
+## for the same cost in wood (1 board = SAWMILL_WOOD_PER_BOARD wood). Counterparts: the
+## watchtower for the reinforced tower, the airship wharf (also technicians only, the
+## reference of the factory's work rate) for the steam factory.
+func test_board_building_hp_rule() -> void:
+	var cases: Array = [
+		[RTOWER_SCENE, Balance.WATCHTOWER_HP, Balance.WATCHTOWER_WOOD_COST, "reinforced tower"],
+		[preload("res://scenes/buildings/steam_factory.tscn"), Balance.AIRSHIP_WHARF_HP,
+			Balance.AIRSHIP_WHARF_WOOD_COST, "steam factory"],
+	]
+	for c in cases:
+		var b: Building = (c[0] as PackedScene).instantiate() as Building
+		var wood: int = b.wood_cost * Balance.SAWMILL_WOOD_PER_BOARD
+		var want: float = float(c[1]) / float(c[2]) * float(wood) * Balance.BOARD_BUILDING_HP_MULT
+		check(b.builds_with_boards() and absf(float(b.max_health) - want) < 1.0,
+			"%s: %d HP for %d boards (2.5 x %d wood at the counterpart's rate = %.1f)"
+			% [c[3], b.max_health, b.wood_cost, wood, want])
+		b.free()
+	check(Balance.REINFORCED_WATCHTOWER_HP == 1500 and Balance.STEAM_FACTORY_HP == 2708,
+		"1500 and 2708 HP")
 
 
 # --- Piles ----------------------------------------------------------------------------

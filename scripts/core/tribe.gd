@@ -201,16 +201,25 @@ func _sum_housing_capacity() -> int:
 	return total
 
 
-## Catapults counting toward the tribe's cap: every own siege engine, manned
-## OR unmanned (enemy-captured ones leave `units` via convert_to_tribe and
-## stop counting automatically).
+## Catapults counting toward the tribe's cap: every own siege engine WITH crew
+## (enemy-captured ones leave `units` via convert_to_tribe and stop counting
+## automatically). Unmanned ones do not count (user spec 2026-12-21, _crewed).
 func owned_catapult_count() -> int:
 	var count: int = 0
 	for unit in units:
 		if is_instance_valid(unit) and unit is SiegeEngine \
-				and unit.state != Unit.State.DEAD:
+				and unit.state != Unit.State.DEAD and _crewed(unit):
 			count += 1
 	return count
+
+
+## Whether a vehicle counts toward its cap (user spec 2026-12-21: unmanned siege units
+## do not count as the tribe's own for the limits). Crew boarded OR on its way counts,
+## so a fresh vehicle whose crew is walking over still holds its slot and the workshop
+## does not start the next one at once. The tanks have no cap and count as they are.
+## Duck-typed like the counts below, so tribe.gd does not depend on the vehicle classes.
+static func _crewed(unit: Unit) -> bool:
+	return not unit.has_method(&"has_own_crew") or bool(unit.call(&"has_own_crew"))
 
 
 ## Feuerrammen des Stamms (Zählung wie owned_catapult_count; über unit_kind,
@@ -219,7 +228,7 @@ func owned_fire_ram_count() -> int:
 	var count: int = 0
 	for unit in units:
 		if is_instance_valid(unit) and unit.unit_kind() == &"fireram" \
-				and unit.state != Unit.State.DEAD:
+				and unit.state != Unit.State.DEAD and _crewed(unit):
 			count += 1
 	return count
 
@@ -229,7 +238,7 @@ func owned_airship_count() -> int:
 	var count: int = 0
 	for unit in units:
 		if is_instance_valid(unit) and unit.unit_kind() == &"airship" \
-				and unit.state != Unit.State.DEAD:
+				and unit.state != Unit.State.DEAD and _crewed(unit):
 			count += 1
 	return count
 
@@ -239,7 +248,7 @@ func owned_flak_count() -> int:
 	var count: int = 0
 	for unit in units:
 		if is_instance_valid(unit) and unit.unit_kind() == &"flak" \
-				and unit.state != Unit.State.DEAD:
+				and unit.state != Unit.State.DEAD and _crewed(unit):
 			count += 1
 	return count
 
@@ -311,7 +320,8 @@ const BUILDING_PREREQUISITES: Dictionary = {
 const SPELL_PREREQUISITES: Dictionary = {
 	&"golem": [&"ritual_chamber"],
 	&"demon_golem": [&"ritual_chamber"],
-	&"genesis_golem": [&"ritual_chamber"],
+	# Since 2026-12-21 the genesis golem follows the animal farm (Natur path), not the chamber.
+	&"genesis_golem": [&"animal_farm"],
 	&"angel_golem": [&"ritual_chamber"],
 	&"tree_growth": [&"forester"],
 }

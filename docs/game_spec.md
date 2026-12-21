@@ -1949,7 +1949,7 @@ Technik-Richtung, Fortsetzung von Paket 2.
   (`BUILD_WORK_PER_BOARD` = `BUILD_WORK_PER_WOOD` / 2); der feste Abschluss (`BUILD_FINISH_TIME`) bleibt gleich.
   Gilt für alle Brettergebäude (verstärkter Wachturm, Dampfmaschinenhalle).
 - **Dampfmaschinenhalle** (`SteamFactory`, `asset_kind` `steam_factory`, Modell `steam_factory.glb`): 8 × 10,
-  **15 Bretter**, baubar mit fertigem **Sägewerk**, **3 Arbeiterplätze, nur Techniker** (bis 2026-12-21: 4). Baut die beiden
+  **13 Bretter** (bis 2026-12-21: 15), baubar mit fertigem **Sägewerk**, **3 Arbeiterplätze, nur Techniker** (bis 2026-12-21: 4). Baut die beiden
   Dampfpanzer aus Brettern. **Produktionszeit:** ein Brett wird doppelt so schnell verarbeitet wie ein Holz in den
   anderen Werkstätten. Bezug ist die Luftschiffwerft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
   Holz) → `STEAM_WORK_PER_BOARD` 5 Arbeitersekunden je Brett (Bolzenpanzer 25, Kanonenpanzer 30; mit 3 Technikern
@@ -1982,7 +1982,7 @@ Technik-Richtung, Fortsetzung von Paket 2.
   - **Gebäude am Weg:** ohne Einheit in Reichweite nimmt das Geschütz beim Fahren das nächste feindliche Gebäude,
     das der Turm ohne Wenden erreicht (`_nearest_enemy_building`, `_opportunity_building`); der Bewegungsbefehl
     bleibt.
-  - **Fahren nach der Wanne, Drehrate 2,5 rad/s:** bisher drehte nur das Modell mit `STEAM_TANK_TURN_RATE`, die
+  - **Fahren nach der Wanne, Drehrate 2,5 rad/s (seit 2026-12-21: 1,5 rad/s):** bisher drehte nur das Modell mit `STEAM_TANK_TURN_RATE`, die
     Fahrt folgte dem Weg sofort. Jetzt fährt der Panzer nur in Richtung der Wanne, vorwärts oder rückwärts: Tempo ×
     Ausrichtung (`SteamTank._slope_speed`), quer zum Weg dreht er zuerst.
   - **Rückwärtsfahren** (`reversing`, `_pick_drive_direction`): mit Ziel fürs Geschütz (Zielpunkt oder
@@ -2014,7 +2014,7 @@ Technik-Richtung, Fortsetzung von Paket 2.
   `UnitManager.FLAG_NO_UNIT_PUSH`), Fahrzeuge halten Abstand. Turm: `_slew_heading`, Ziel nach Gelegenheit alle
   0,3 s, Vorhalt mit Geschossgeschwindigkeit. Die Kanone schießt eine Eisenkugel (`SiegeShot` mit `iron_ball`,
   ohne Lava). Knöpfe im Besatzungsreiter: „Techniker auffüllen“ (`crew_with_technicians`) und „Techniker
-  aussteigen“ (`TribeCommands.order_tank_dismount`). KI: eine Halle, sobald Sägewerk und 15 Bretter da sind
+  aussteigen“ (`TribeCommands.order_tank_dismount`). KI: eine Halle, sobald Sägewerk und genug Bretter (`STEAM_FACTORY_BOARD_COST`) da sind
   (`AI_TARGET_STEAM_FACTORIES`), Arbeiter und Besatzung nur Techniker (`AIController._crew_tank`). Tests:
   `tests/test_steam_tank.gd`.
 - **Fahren und Schießen (Fehlerbehebung 2026-12-20 spät):** Im Spiel blieben die Panzer bei der Angriffsbewegung
@@ -2042,6 +2042,56 @@ Technik-Richtung, Fortsetzung von Paket 2.
   `LOAD_*`). Die Rinne zeigt deshalb Munition − 1 Kugeln (eine liegt im Rohr). Beim Nachladen füllt sich die Rinne
   bei offenem Deckel, danach wird die erste Kugel ebenso geladen. Die beiden Schornsteine kommen seitlich schräg
   aus dem Kessel, knicken und steigen senkrecht auf 3 m (Mündungen bei x ±0,40, z −1,43, weiter hinten als zuvor).
+
+### Balancing Bretter, Panzer und Fahrzeuglimits (Nutzervorgabe 2026-12-21)
+- **Kosten:** Dampfmaschinenhalle **13 Bretter** (vorher 15, `STEAM_FACTORY_BOARD_COST`), Dampfpanzer
+  **7 Bretter** (vorher 6, `STEAM_TANK_CANNON_BOARDS`).
+- **Lebenspunkte der Brettergebäude:** das **2,5-Fache** dessen, was das Holzgebäude gleicher Rolle für die gleichen
+  Kosten in Holz hätte (1 Brett = `SAWMILL_WOOD_PER_BOARD` = 2 Holz, `BOARD_BUILDING_HP_MULT`). Die LP je Holz der
+  Holzgebäude sind uneinheitlich, deshalb gilt je Gebäude das Gegenstück: verstärkter Wachturm ← Wachturm (300 LP /
+  4 Holz): 8 × 75 × 2,5 = **1500** (vorher 600); Dampfmaschinenhalle ← Luftschiffwerft (ebenfalls nur Techniker,
+  schon Bezug der Arbeitszeit; 750 / 18): 26 × 41,67 × 2,5 = **2708** (vorher 750). Die Werte stehen als Zahl in
+  `balance.gd`; `test_boards.gd` (`test_board_building_hp_rule`) prüft die Regel.
+- **Kein Eigenschaden:** die eigene Waffe trifft den Panzer nie (`SteamTank.take_damage`, `take_stage_hit`,
+  `ignite` übergehen `self`; die Schockwelle der Kugel übersprang den Schützen schon). Friendly Fire bleibt: Kugeln
+  anderer eigener Panzer und eigene Katapulte treffen weiter.
+- **Selbstheilung** (Bolzenwerfer Ausf. B und Dampfpanzer; vorher heilten sie nie): `REGEN_DELAY` (8 s) nach dem
+  letzten Treffer, eigenen Schuss (`_fire`) oder Überfahren (`_tick_trample`), dann **5 LP/s**
+  (`STEAM_TANK_REGEN_RATE`), **nur mit Besatzung an Bord** (`boarded_count() > 0`; unbesetzte Panzer heilen nicht).
+  Die Flammen der Schadensstufen gehen mit den LP von selbst aus.
+- **Halb besetzte Panzer** sind auswählbar (Klick und Rahmen; Besatzungsreiter mit Slots zum Rauswerfen und „Techniker
+  aussteigen“). Das war im Code schon so; nachgestellt mit 0, 1, 2 und 4 Technikern (Klick wählt den Panzer jedes Mal).
+  Eine Rückmeldung, wo es im Spiel hakt, steht aus.
+- **Fahrzeuglimits zählen nur besetzte Fahrzeuge:** Katapult, Feuerramme, Luftschiff und Bolzenwerfer Ausf. A
+  zählen für `max_catapults` usw. nur mit eigener Besatzung, an Bord oder auf dem Weg
+  (`Tribe._crewed` → `CrewedVehicle.has_own_crew`, ohne `_prune_crew`). Ein frisch gebautes Fahrzeug, zu dem die
+  Besatzung schon läuft, hält seinen Platz; ein leeres zählt nicht und blockiert die Werkstatt nicht (sie wartet
+  weiter, solange es die Ausfahrt versperrt). Panzer haben kein Limit und zählen unverändert.
+
+### Schwerfällige Panzer und Angriffsbewegung (Nutzervorgabe 2026-12-21)
+- **Drehrate 1,5 rad/s** (vorher 2,5, `STEAM_TANK_TURN_RATE`).
+- **Gerade Wege wie die Golemin:** der Panzer fährt die gerade Linie, solange der Boden auf jedem Meter weniger als
+  **2 m** Stufe hat (`STEAM_TANK_STRAIGHT_MAX_STEP`, `Golem.giant_line_clear`), kein Wasser liegt und unter der
+  Wanne (Mittellinie und beide Seiten, `chassis_half_width`) kein Gebäude und kein geparktes Fahrzeug steht
+  (`NavGrid.is_cell_hard_blocked`). Hänge, die das Laufgitter sperrt, Bäume und Einheiten halten ihn nicht auf.
+  Ist die Linie nicht frei, plant er auf dem Fahrzeuggitter und zieht den Weg gerade (`SteamTank._plan_path_to`,
+  `_straighten`); die letzten Meter zum Ziel prüft `_step_toward` mit derselben Regel. Die Zellen unter dem
+  Startpunkt zählen nie als Hindernis (Ausfahrt aus der Halle).
+- **Mindestreichweite:** liegt das Ziel näher am Turm als `min_range` (Dampfpanzer 3 m), setzt der Panzer zurück,
+  bis es `min_range + 2 m` (`STEAM_TANK_MIN_RANGE_BACKOFF`) entfernt ist, zuerst gerade weg, sonst bis 1,8 rad
+  zur Seite (`_back_off_from`); die Fahrtrichtungswahl hält das Geschütz dabei am Ziel (rückwärts). Ein Nahkämpfer,
+  der hinterherläuft, bleibt allerdings nah (offen).
+- **Angriffsbewegung** (Panzer und Luftschiffe; vorher fuhr der Panzer durch und schoss nur nebenbei, das Luftschiff
+  hielt bei 80 % der Reichweite): das nächste Ziel wird bis **Reichweite − 1 m** angefahren
+  (`ATTACK_MOVE_RANGE_MARGIN`, Panzer `CLOSE_IN_MARGIN`, Luftschiff `stop_reach` in `_tick_auto_engage`), dort
+  hält er, solange das Ziel in Reichweite ist. Ist es tot, geht es weiter; verlässt es die Reichweite, wird es
+  **8 s** übergangen (`ATTACK_MOVE_FLED_IGNORE_TIME`, `CrewedVehicle.ignore_fled_target`/`is_fled_target`) und die
+  Fahrt geht auf dem gesetzten Weg weiter (`waypoint_queue`), mit dem nächsten Ziel am Weg. Das Geschütz schießt
+  auf übergangene Ziele trotzdem, wenn sie im Bogen liegen. Ein einfacher Bewegungsbefehl hält weiter nie an.
+- **Rechtsklick auf die Besatzung eines Bodenfahrzeugs** (Katapult, Feuerramme, Bolzenwerfer Ausf. A): ist in der
+  Auswahl eine Einheit, die das Fahrzeug selbst beschießen darf (`_may_target_vehicle`: Katapult, Feuerramme,
+  Dampfpanzer), wird das Fahrzeug das Ziel (`SelectionManager._crew_hull_for_selection`). Vorher gewann der
+  Besatzungs-Pick vor dem Fahrzeug-Pick, und der Dampfpanzer schoss auf die Besatzung; das war kein Einzelfall.
 
 ### Tierfarm (Nutzervorgabe 2026-12-20 nachts, Natur-Richtung)
 Natur-Richtung: Kaserne → Försterei → Tierfarm.
@@ -2379,6 +2429,9 @@ später Tierzucht) und etwas Balancing.
 - **Zaubersperre** (`Tribe.SPELL_PREREQUISITES`, `Tribe.spell_unlocked`, `Spell.locked`): ein Zauber **lädt
   nur**, solange ein **fertiges** Gebäude der genannten Art steht (gleiche Regel wie die Bauvoraussetzungen:
   lebt, keine Baustelle). Die vier Golemzauber brauchen eine **Ritualkammer**, Baumwachstum eine **Försterei**.
+  **Seit 2026-12-21** (Nutzervorgabe) hängt die **Genesisgolemin an der Tierfarm** statt an der Ritualkammer
+  (`SPELL_PREREQUISITES[&"genesis_golem"] = [&"animal_farm"]`, Seitenleiste „Tierfarm“); Golemin, Dämonen- und
+  Engelsgolemin bleiben an der Kammer.
   - Gesperrt nimmt der Zauber kein Mana (`Spell.wants_mana`), sein Anteil geht an die übrigen wie bei einem
     abgeschalteten Zauber. **Schon gespeicherte Ladungen bleiben einsetzbar** und der angefangene Balken bleibt
     stehen; fällt die Kammer, ist also eine geladene Golemin nicht verloren.

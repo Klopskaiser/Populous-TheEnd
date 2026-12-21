@@ -134,10 +134,10 @@ func test_wharf_produces_an_airship() -> void:
 	w.wood_pile_manager.deposit(ws.delivery_point(), AirshipWharf.AIRSHIP_WOOD)
 	var stock_before: int = ws.stock_wood()
 	var ticks: int = 0
-	while w.tribe.owned_airship_count() == 0 and ticks < MAX_TICKS:
+	while w.tribe._owned_unit_kind_count(&"airship") == 0 and ticks < MAX_TICKS:
 		_tick_world(w)
 		ticks += 1
-	check(w.tribe.owned_airship_count() == 1, "one airship rolled out")
+	check(w.tribe._owned_unit_kind_count(&"airship") == 1, "one airship rolled out")
 	check(stock_before - ws.stock_wood() == AirshipWharf.AIRSHIP_WOOD,
 		"production consumed exactly %d wood" % AirshipWharf.AIRSHIP_WOOD)
 	# Cap: with the fresh ship counted, cap 1 blocks the next production.
@@ -172,10 +172,10 @@ func test_wharf_in_a_forest_still_produces() -> void:
 			ws.entrance_world() + Vector3(float(k) - 1.5, 0.0, 3.0)))
 	w.commands.order_workshop(techs, ws)
 	var ticks: int = 0
-	while w.tribe.owned_airship_count() == 0 and ticks < 3000:
+	while w.tribe._owned_unit_kind_count(&"airship") == 0 and ticks < 3000:
 		_tick_world(w)
 		ticks += 1
-	check(w.tribe.owned_airship_count() == 1,
+	check(w.tribe._owned_unit_kind_count(&"airship") == 1,
 		"the airship rolled out in the forest (%.0f s, stock %d)" % [ticks * 0.1, ws.stock_wood()])
 	_free_world(w)
 
@@ -663,6 +663,46 @@ func test_attack_move_stops_to_fight_and_resumes() -> void:
 		ticks += 1
 	check(ship.position.x >= 95.0,
 		"after the fight the attack-move resumes its route")
+	_free_world(w)
+
+
+## Attack-move (user spec 2026-12-21): the ship closes to reach - 1 m of the enemy it
+## meets, stands while the enemy is in reach, and lets it go when it leaves the reach —
+## it flies on along its route instead of chasing.
+func test_attack_move_holds_at_reach_minus_one_and_lets_fled_go() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _spawn_ship(w, 0, w.nav.cell_to_world(Vector2i(50, 60)))
+	_board(w, ship, FIREWARRIOR_SCENE)
+	var reach: float = Firewarrior.FIRE_RANGE + Airship.RANGE_BONUS
+	var foe: Unit = w.unit_manager.spawn_unit(
+		BRAVE_SCENE, 1, w.nav.cell_to_world(Vector2i(62, 74)))
+	foe.max_health = 100000
+	foe.health = 100000
+	foe.push_immune = true
+	ship.order_move(w.nav.cell_to_world(Vector2i(100, 60)), false, true)
+	var ticks: int = 0
+	while not (ship.state == Unit.State.IDLE and ship._engaged_unit == foe) and ticks < MAX_TICKS:
+		_tick_world(w)
+		foe.position = w.nav.cell_to_world(Vector2i(62, 74))   # it stays put
+		ticks += 1
+	check(ship.state == Unit.State.IDLE and ship._engaged_unit == foe, "the ship stopped for the foe")
+	var d: float = UnitManager.rim_dist(ship.position, foe)
+	check(d <= reach - Balance.ATTACK_MOVE_RANGE_MARGIN + 0.3 and d >= reach - 3.5,
+		"it stands about reach - 1 m off (%.1f m, reach %.1f)" % [d, reach])
+	# The foe leaves the reach but stays within the aggro radius: no chase.
+	var away: Vector3 = Vector3(foe.position.x - ship.position.x, 0.0, foe.position.z - ship.position.z).normalized()
+	var far: Vector3 = ship.position + away * (reach + 2.0)
+	far.y = 5.0
+	var start_x: float = ship.position.x
+	var min_gap: float = INF
+	for i in range(200):
+		foe.position = far
+		_tick_world(w)
+		min_gap = minf(min_gap, UnitManager.rim_dist(ship.position, foe))
+	check(ship.is_fled_target(foe), "the foe counts as fled")
+	check(min_gap > reach - 0.5, "the ship did not chase it (closest %.1f m)" % min_gap)
+	check(ship.position.x > start_x + 8.0,
+		"it flies on along its route (%.1f m on)" % (ship.position.x - start_x))
 	_free_world(w)
 
 
