@@ -289,6 +289,8 @@ func _process(delta: float) -> void:
 				and not (unit is CrewedVehicle):
 			continue
 		var mask: int = status_mask(unit)
+		if mask != 0 and FogOfWar.active != null and FogOfWar.active.hides_unit(unit):
+			mask = 0   # fog of war: nothing of an enemy out of sight shows
 		# Visuals use the FULL additive mask; the loop SOUND is reduced to a
 		# single highest-priority state (Brand > Panik > krit. Schaden) — only
 		# ONE loop per unit at a time (user spec). _tracked holds that reduced

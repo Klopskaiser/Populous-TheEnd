@@ -222,3 +222,13 @@ echten Spiel noch nicht gut** — reicht laut Nutzer aber erstmal.
 - Teilbrücken über breite Lücken brauchen mehrere Casts mit je ~60 Mana —
   bei knapper Mana-Lage dauert das lange; evtl. Ladungen für die
   Wegfreimachung reservieren, sobald `same_island` zum Ziel false ist.
+
+## ~~Spielstand-Rundlauf: Krieger auf Zellmitte~~ (behoben 2026-12-21)
+
+- Einmal in drei Läufen (`-- skirmish=3 save-roundtrip=240`, Partien ohne festen Seed): ein Krieger der KI
+  (Stamm 1) stand nach dem Laden auf der Zellmitte (54,50 / 62,50 statt 54,97 / 62,77), sonst alles gleich. Die zwei
+  Wiederholungen waren identisch. In welchem Zustand der Krieger war (Kaserne, Turm, Halt), ist nicht geklärt.
+- 2026-12-21 noch einmal (Stamm 2, 63,63 / 30,98 → 63,50 / 30,50, Blickrichtung gleich): also kein Einzelfall,
+  jedes Mal ein Krieger, jedes Mal genau auf die Zellmitte.
+- **Behoben 2026-12-21:** Einheit auf einem offenen Bauplatz (begehbar); das Herunterstellen vom Grundriss beim Laden
+  fand dieselbe Zelle und setzte auf die Mitte. Jetzt nur bei nicht begehbarer Zelle (`GameSnapshot`).

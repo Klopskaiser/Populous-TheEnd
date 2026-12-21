@@ -86,6 +86,12 @@ class TickCache extends RefCounted:
 	var sent_to_training: int = 0
 	var towers: Array[Building] = []
 	var depots: Array[Building] = []
+	## Usable sawmills (Paket 2; also listed in `workshops` for staffing and supply).
+	var sawmills: Array[Building] = []
+	## Board building sites (verstärkter Wachturm under construction).
+	var board_sites: Array[Building] = []
+	## Usable steam tank factories (Paket 3; also in `workshops`): they eat boards.
+	var steam_factories: Array[Building] = []
 	## Depots far enough from the base to count as forward racks (the crews
 	## deliver there instead of walking the whole way home).
 	var forward_depots: Array[Building] = []
@@ -200,6 +206,11 @@ const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower
 const WOOD_DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
 const TRAINING_HALL_SCENE: PackedScene = preload("res://scenes/buildings/training_hall.tscn")
 const RITUAL_CHAMBER_SCENE: PackedScene = preload("res://scenes/buildings/ritual_chamber.tscn")
+const SAWMILL_SCENE: PackedScene = preload("res://scenes/buildings/sawmill.tscn")
+const REINFORCED_WATCHTOWER_SCENE: PackedScene = preload(
+	"res://scenes/buildings/reinforced_watchtower.tscn")
+const STEAM_FACTORY_SCENE: PackedScene = preload("res://scenes/buildings/steam_factory.tscn")
+const ANIMAL_FARM_SCENE: PackedScene = preload("res://scenes/buildings/animal_farm.tscn")
 
 ## Kind identifier (AIState.next_building_kind) -> scene. Keeps the build order
 ## itself scene-free and therefore testable without instantiating anything.
@@ -216,6 +227,10 @@ const BUILD_SCENES: Dictionary = {
 	&"ritual_chamber": RITUAL_CHAMBER_SCENE,   # only with the fox mage (phase 10n)
 	&"watchtower": WATCHTOWER_SCENE,
 	&"wood_depot": WOOD_DEPOT_SCENE,
+	&"sawmill": SAWMILL_SCENE,
+	&"reinforced_watchtower": REINFORCED_WATCHTOWER_SCENE,
+	&"steam_factory": STEAM_FACTORY_SCENE,
+	&"animal_farm": ANIMAL_FARM_SCENE,
 	# Zweiter Schluessel auf dieselbe Szene: das Werkstatt-Regal IST eine
 	# Holzstation, bekommt aber einen eigenen Bauplatz-Scan (10g Teil 4).
 	&"shop_rack": WOOD_DEPOT_SCENE,
@@ -239,6 +254,10 @@ const BUILD_FOOTPRINTS: Dictionary = {
 	&"ritual_chamber": Balance.RITUAL_CHAMBER_FOOTPRINT,
 	&"watchtower": Balance.WATCHTOWER_FOOTPRINT,
 	&"wood_depot": Balance.WOOD_DEPOT_FOOTPRINT,
+	&"sawmill": Balance.SAWMILL_FOOTPRINT,
+	&"reinforced_watchtower": Balance.REINFORCED_WATCHTOWER_FOOTPRINT,
+	&"steam_factory": Balance.STEAM_FACTORY_FOOTPRINT,
+	&"animal_farm": Balance.ANIMAL_FARM_FOOTPRINT,
 	&"shop_rack": Balance.WOOD_DEPOT_FOOTPRINT,
 	&"hut_rack": Balance.WOOD_DEPOT_FOOTPRINT,
 }
@@ -415,6 +434,27 @@ func _on_building_destroyed(building) -> void:
 			and building.tribe_id == tribe.id:
 		_rebuild_ticks = REBUILD_COOLDOWN_TICKS
 		_ring_start.clear()   # ground in the inner rings may be free again
+
+
+## Fog of war (user spec 2026-12-20): the AI decides on what its tribe sees — enemy units
+## only in sight, enemy buildings once seen (FogOfWar memory, ghosts included). Set by
+## Main; null (tests, no fog) = everything is known, the old behaviour.
+var fog: FogOfWar = null
+
+
+## May this AI know about the enemy unit `u`? (in its tribe's sight)
+func _sees(u: Unit) -> bool:
+	return fog == null or fog.sees_unit(tribe.id, u)
+
+
+## May this AI know about the building `b`? (own, or seen once)
+func _knows(b: Building) -> bool:
+	return fog == null or fog.knows_building(tribe.id, b)
+
+
+## The fog's memory of enemy buildings, or [] without fog (callers then use the managers).
+func _fog_memory() -> Array:
+	return fog.memory_of(tribe.id) if fog != null and fog.enabled else []
 
 
 func setup(p_tribe: Tribe, p_commands: TribeCommands, p_unit_manager: UnitManager,
@@ -600,6 +640,7 @@ func tick_ai() -> void:
 		_tick_wood_logistics(cache)
 	_staff_foresters(cache)
 	_staff_workshops(cache)
+	_tick_sawmills(cache)
 	# Routes part of the brave stream into training at the source, so _tick_train
 	# has fewer per-brave orders to give. Runs in EVERY state (a BUILD-state tribe
 	# still wants its first warriors) but is skipped under a SERIOUS threat:
@@ -719,7 +760,8 @@ func build_tick_cache() -> TickCache:
 				cache.army_count += AIGolems.power_of(unit)
 				cache.army.append(unit)
 				cache.golems.append(unit)
-			&"siege", &"fireram", &"airship", &"flak":
+			&"siege", &"fireram", &"airship", &"flak", &"steam_tank_crossbow", \
+					&"steam_tank_cannon":
 				# Manned vehicles march/fly with the wave (7f) — manned by ACTIVE
 				# crew: a neutral one (crew pacified/fighting on foot) refuses the
 				# order anyway (2026-09-06).
@@ -740,6 +782,8 @@ func build_tick_cache() -> TickCache:
 		&"temple": 0, &"forester": 0, &"workshop": 0, &"fireram_workshop": 0,
 		&"airship_wharf": 0, &"watchtower": 0, &"wood_depot": 0,
 		&"training_hall": 0, &"training_hall_ready": 0, &"ritual_chamber": 0,
+		&"sawmill": 0, &"reinforced_watchtower": 0, &"steam_factory": 0,
+		&"animal_farm": 0,
 	}
 	for building in tribe.buildings:
 		if not is_instance_valid(building) or building.health <= 0:
@@ -749,6 +793,8 @@ func build_tick_cache() -> TickCache:
 			cache.sites.append(building)
 			if building.wood_stalled:
 				cache.stalled_sites.append(building)
+			if building.builds_with_boards():
+				cache.board_sites.append(building)
 		var usable: bool = building.is_usable()
 		# Subclasses BEFORE their base class (FireRamWorkshop/AirshipWharf are
 		# Workshops), exactly as the old counting ladder did.
@@ -756,6 +802,24 @@ func build_tick_cache() -> TickCache:
 			cache.planned[&"forester"] += 1
 			if usable:
 				cache.foresters.append(building)
+		elif building is Sawmill:
+			# Paket 2: staffed and supplied like a workshop, counted on its own rung.
+			cache.planned[&"sawmill"] += 1
+			if usable:
+				cache.workshops.append(building)
+				cache.sawmills.append(building)
+		elif building is AnimalFarm:
+			# Natur: staffed with braves and supplied like a workshop, own rung.
+			cache.planned[&"animal_farm"] += 1
+			if usable:
+				cache.workshops.append(building)
+		elif building is SteamFactory:
+			# Paket 3: staffed (technicians) and supplied like a workshop, own rung.
+			cache.planned[&"steam_factory"] += 1
+			if usable:
+				cache.workshops.append(building)
+				cache.steam_factories.append(building)
+				_note_blocked_shop(cache, building)
 		elif building is FireRamWorkshop:
 			cache.planned[&"fireram_workshop"] += 1
 			if usable:
@@ -771,6 +835,10 @@ func build_tick_cache() -> TickCache:
 			if usable:
 				cache.workshops.append(building)
 				_note_blocked_shop(cache, building)
+		elif building is ReinforcedWatchtower:
+			cache.planned[&"reinforced_watchtower"] += 1
+			if usable and building.has_crew_room():
+				cache.towers.append(building)
 		elif building is Watchtower:
 			cache.planned[&"watchtower"] += 1
 			if usable and building.has_crew_room():
@@ -1094,8 +1162,20 @@ func next_building_kind(cache: TickCache) -> StringName:
 	counts["extra_foresters"] = personality.extra_foresters
 	counts["extra_shops"] = personality.extra_shops
 	counts["ritual_target"] = personality.ritual_target(cache.population)
-	counts["ritual_unlocked"] = personality.ritual_chambers > 0 \
-		and tribe.building_unlocked(&"ritual_chamber")
+	counts["ritual_unlocked"] = tribe.building_unlocked(&"ritual_chamber")
+	# Since 2026-12-20 the forester needs a finished barracks (Tribe.BUILDING_PREREQUISITES).
+	counts["forester_unlocked"] = tribe.building_unlocked(&"forester")
+	# Bretter (Paket 2): the sawmill after the training hall, board towers once
+	# enough boards lie in the store (a site without boards would only stall).
+	counts["sawmill_unlocked"] = tribe.building_unlocked(&"sawmill")
+	counts["reinforced_unlocked"] = tribe.building_unlocked(&"reinforced_watchtower")
+	counts["steam_factory_unlocked"] = tribe.building_unlocked(&"steam_factory")
+	counts["animal_farm_unlocked"] = tribe.building_unlocked(&"animal_farm")
+	var boards: int = 0
+	for sm in cache.sawmills:
+		if is_instance_valid(sm):
+			boards += (sm as Sawmill).stored_boards()
+	counts["boards_stored"] = boards
 	return AIState.next_building_kind(counts)
 
 
@@ -1161,8 +1241,8 @@ func _tick_wood_logistics(cache: TickCache) -> void:
 	# this only runs on the throttled tick.
 	var need: int = 0
 	for site in cache.sites:
-		if site.demolishing:
-			continue
+		if site.demolishing or site.builds_with_boards():
+			continue   # (a board site needs boards, no wood crew can bring them)
 		# _supply_inbound abziehen: ein Nachschub-Brave steht NICHT in site.workers,
 		# wood_incoming() sieht ihn also nicht — ohne das legte jeder Tick einen
 		# weiteren Faell-Trupp fuer Holz an, das schon unterwegs ist.
@@ -1516,7 +1596,15 @@ func _arena_span() -> float:
 	_arena_span_tick = _tick_count
 	_enemy_anchors = {}
 	var fallback: Dictionary = {}
-	if building_manager != null:
+	if fog != null and fog.enabled:
+		# Fog of war: the remembered enemy buildings (the reincarnation sites are known
+		# from the start).
+		for rec in _fog_memory():
+			if rec["site"]:
+				_enemy_anchors[rec["tribe"]] = rec["pos"]
+			elif not fallback.has(rec["tribe"]):
+				fallback[rec["tribe"]] = rec["pos"]
+	elif building_manager != null:
 		for b in building_manager.buildings:
 			if not is_instance_valid(b) or b.health <= 0 or b.tribe_id == tribe.id:
 				continue
@@ -1598,7 +1686,7 @@ func _detect_threat() -> Dictionary:
 	var golem: Golem = null
 	var count: int = 0
 	for unit in unit_manager.get_units_in_radius(anchor_world, radius):
-		if unit.tribe_id == tribe.id or unit.state == Unit.State.DEAD:
+		if unit.tribe_id == tribe.id or unit.state == Unit.State.DEAD or not _sees(unit):
 			continue
 		if not _in_own_territory(unit.position, unit.tribe_id, anchor_world):
 			continue
@@ -1828,18 +1916,28 @@ func _nearest_target_of(only: int) -> Vector3:
 				continue
 			if only >= 0 and building.tribe_id != only:
 				continue
-			if not building.is_attackable():
+			if not building.is_attackable() or not _knows(building):
 				continue
 			var pos: Vector3 = building.center_world()
 			var d: float = pos.distance_to(anchor_world)
 			if d < best_dist:
 				best_dist = d
 				best = pos
+	# Fog of war: a remembered building destroyed out of sight (ghost) is still a
+	# target until the tribe sees the spot again.
+	for rec in _fog_memory():
+		if not rec["attackable"] or not FogOfWar.is_ghost(rec) \
+				or (only >= 0 and rec["tribe"] != only):
+			continue
+		var d: float = (rec["pos"] as Vector3).distance_to(anchor_world)
+		if d < best_dist:
+			best_dist = d
+			best = rec["pos"]
 	if best != Vector3.INF or unit_manager == null:
 		return best
 	for unit in unit_manager.units:
 		if not is_instance_valid(unit) or unit.tribe_id == tribe.id \
-				or unit.state == Unit.State.DEAD:
+				or unit.state == Unit.State.DEAD or not _sees(unit):
 			continue
 		if only >= 0 and unit.tribe_id != only:
 			continue
@@ -1851,6 +1949,17 @@ func _nearest_target_of(only: int) -> Vector3:
 		if d < best_dist:
 			best_dist = d
 			best = unit.position
+	if best != Vector3.INF:
+		return best
+	# Fog of war, nothing attackable known: march to the remembered reincarnation site
+	# (known from the start) and look around there.
+	for rec in _fog_memory():
+		if only >= 0 and rec["tribe"] != only:
+			continue
+		var d: float = (rec["pos"] as Vector3).distance_to(anchor_world)
+		if d < best_dist:
+			best_dist = d
+			best = rec["pos"]
 	return best
 
 
@@ -1928,20 +2037,36 @@ func _tribe_target_distances() -> Dictionary:
 	if building_manager != null:
 		for b in building_manager.buildings:
 			if not is_instance_valid(b) or b.health <= 0 or not in_play.has(b.tribe_id) \
-					or not b.is_attackable():
+					or not b.is_attackable() or not _knows(b):
 				continue
 			var d: float = _flat_span(here, b.center_world())
 			if d < float(out.get(b.tribe_id, INF)):
 				out[b.tribe_id] = d
+	# Fog of war: remembered ghosts count like buildings; the reincarnation sites are the
+	# last resort below (a tribe is never "lost" just because nothing is in sight).
+	var sites: Dictionary = {}
+	for rec in _fog_memory():
+		var tid: int = rec["tribe"]
+		if not in_play.has(tid):
+			continue
+		var d: float = _flat_span(here, rec["pos"])
+		if rec["attackable"] and FogOfWar.is_ghost(rec):
+			if d < float(out.get(tid, INF)):
+				out[tid] = d
+		elif d < float(sites.get(tid, INF)):
+			sites[tid] = d
 	if out.size() < in_play.size():
 		var built: Dictionary = out.duplicate()   # tribes that still have a building
 		for u in unit_manager.units:
 			if not is_instance_valid(u) or u.state == Unit.State.DEAD \
-					or not in_play.has(u.tribe_id) or built.has(u.tribe_id):
+					or not in_play.has(u.tribe_id) or built.has(u.tribe_id) or not _sees(u):
 				continue
 			var d: float = _flat_span(here, u.position)
 			if d < float(out.get(u.tribe_id, INF)):
 				out[u.tribe_id] = d
+	for tid in sites:
+		if not out.has(tid):
+			out[tid] = sites[tid]
 	return out
 
 
@@ -2060,13 +2185,14 @@ func _spell_value_at(at: Vector3, radius: float) -> float:
 	var value: float = 0.0
 	if unit_manager != null:
 		for u in unit_manager.get_units_in_radius(at, radius):
-			if u.tribe_id == tribe.id or u.state == Unit.State.DEAD or not u.is_targetable():
+			if u.tribe_id == tribe.id or u.state == Unit.State.DEAD or not u.is_targetable() \
+					or not _sees(u):
 				continue
 			value += AIState.unit_spell_value(u.unit_kind(), AIGolems.power_of(u))
 	if building_manager != null:
 		for b in building_manager.buildings:
 			if not is_instance_valid(b) or b.tribe_id == tribe.id or b.health <= 0 \
-					or not b.is_attackable():
+					or not b.is_attackable() or not _knows(b):
 				continue
 			var c: Vector3 = b.center_world()
 			var reach: float = radius + 0.5 * float(maxi(b.footprint.x, b.footprint.y))
@@ -2100,8 +2226,10 @@ func _tick_spell_charging() -> void:
 		return
 	var listed: Array = []
 	for spell in tribe.spells:
+		# A locked spell (Zaubersperre, 2026-12-20) takes no mana: listed as "full" so
+		# the plan neither saves for it nor counts it against the time budget.
 		listed.append({"id": spell.id, "cost": spell.charge_cost,
-			"full": spell.is_full(), "charges": spell.charges})
+			"full": spell.is_full() or spell.locked, "charges": spell.charges})
 	var wanted: Array[StringName] = AIState.spell_charge_plan(listed,
 		tribe.charging_income(), personality.spell_reserve, personality.spell_goals)
 	# A big enemy golem attacked us (2026-12-05, _note_golem_threat): all income into
@@ -2148,7 +2276,7 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 		# clumps are built from reachable targets only, and a cast called off on the
 		# way is not re-ordered onto the same spot every tick.
 		if unit.tribe_id != tribe.id and unit.state != Unit.State.DEAD \
-				and unit.is_targetable() and not _warded(unit.position):
+				and unit.is_targetable() and _sees(unit) and not _warded(unit.position):
 			enemies.append(unit)
 	for enemy in enemies:
 		if enemy.unit_kind() == &"shaman":
@@ -2533,7 +2661,7 @@ func _raid_target_raw() -> Vector3:
 		var best_d: float = INF
 		for b in building_manager.buildings:
 			if not is_instance_valid(b) or b.tribe_id == tribe.id or b.health <= 0 \
-					or not b.is_attackable():
+					or not b.is_attackable() or not _knows(b):
 				continue
 			if pass_only >= 0 and b.tribe_id != pass_only:
 				continue
@@ -2608,7 +2736,7 @@ func _nearest_enemy_building(pos: Vector3, radius: float) -> Building:
 	for building in building_manager.buildings:
 		if not is_instance_valid(building) or building.tribe_id == tribe.id:
 			continue
-		if building.health <= 0 or not building.is_attackable():
+		if building.health <= 0 or not building.is_attackable() or not _knows(building):
 			continue
 		if _warded(building.center_world()):
 			continue   # under a manned enemy watchtower: no spell reaches it (10m)
@@ -2628,7 +2756,7 @@ func _enemy_buildings_near(pos: Vector3, radius: float) -> int:
 	var count: int = 0
 	for building in building_manager.buildings:
 		if not is_instance_valid(building) or building.tribe_id == tribe.id \
-				or building.health <= 0 or not building.is_attackable():
+				or building.health <= 0 or not building.is_attackable() or not _knows(building):
 			continue
 		if building.center_world().distance_to(pos) <= radius:
 			count += 1
@@ -3219,7 +3347,7 @@ func _staff_workshops(cache: TickCache) -> void:
 	# Technicians the wharfs still lack (2026-12-11: only they man a wharf).
 	var tech_short: int = 0
 	for ws in cache.workshops:
-		var techs_only: bool = ws is AirshipWharf
+		var techs_only: bool = ws is AirshipWharf or ws is SteamFactory
 		while ws.occupants.size() < ws.worker_slots() and ws.has_free_slot():
 			var worker: Array[Unit] = cache.take_idle_technicians(1) if techs_only \
 				else cache.take_idle(1)
@@ -3230,6 +3358,18 @@ func _staff_workshops(cache: TickCache) -> void:
 				return
 			commands.order_workshop(worker, ws)
 	_train_technicians(cache, tech_short)
+
+
+## Bretter (Paket 2): the AI saws for a board site, otherwise only up to
+## AI_SAWMILL_BOARD_RESERVE boards — a full store of 20 would cost 40 wood nobody
+## needs. Uses the player's own switch (Building.paused, "Sägen an/aus").
+func _tick_sawmills(cache: TickCache) -> void:
+	var demand: bool = not cache.board_sites.is_empty() or not cache.steam_factories.is_empty()
+	for sm in cache.sawmills:
+		if not is_instance_valid(sm):
+			continue
+		var mill: Sawmill = sm as Sawmill
+		mill.paused = not demand and mill.stored_boards() >= Balance.AI_SAWMILL_BOARD_RESERVE
 
 
 ## Sends idle braves into a training hall for the technicians the wharfs still
@@ -3546,6 +3686,8 @@ func _crew_vehicle(cache: TickCache, vehicle: CrewedVehicle, target: int) -> int
 	var free: int = target - vehicle.crew_count()
 	if free <= 0:
 		return 0
+	if vehicle is SteamTank:
+		return _crew_tank(cache, vehicle, free)
 	# Never strip the marching squad bare: the state machine drops out of ATTACK
 	# below ARMY_RETREAT_SIZE anyway.
 	if cache.army.size() <= AIState.ARMY_RETREAT_SIZE and not _braves_may_crew(cache):
@@ -3573,6 +3715,23 @@ func _crew_vehicle(cache: TickCache, vehicle: CrewedVehicle, target: int) -> int
 		commands.order_crew(picked, vehicle)
 		sent += 1
 		free -= 1
+	dbg_vehicles_crewed += sent
+	return sent
+
+
+## Steam tanks take technicians only (user spec 2026-12-20 night): idle ones first,
+## the rest is trained in a training hall like the wharf's workers.
+func _crew_tank(cache: TickCache, vehicle: CrewedVehicle, free: int) -> int:
+	var sent: int = 0
+	while free > 0:
+		var picked: Array[Unit] = cache.take_idle_technicians(1)
+		if picked.is_empty():
+			break
+		commands.order_crew(picked, vehicle)
+		sent += 1
+		free -= 1
+	if free > 0:
+		_train_technicians(cache, free)
 	dbg_vehicles_crewed += sent
 	return sent
 

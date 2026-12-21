@@ -6,7 +6,10 @@ class_name MatchConfig extends RefCounted
 
 ## MENU_BATTLE (user spec 2026-12-12): the silent endless battle behind the main menu
 ## (MenuBattle); appended last so the saved mode numbers of the others stay.
-enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL, VEHICLE_BATTLE, MENU_BATTLE }
+## MISSION (user spec 2026-12-20): a campaign mission (MissionCatalog, MissionDirector);
+## appended last for the same reason.
+enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL, VEHICLE_BATTLE, MENU_BATTLE,
+	MISSION }
 
 const MIN_AI: int = 1
 const MAX_AI: int = 3
@@ -42,6 +45,11 @@ const VEHICLE_FIRE_RAM: StringName = &"fire_ram"
 const VEHICLE_FLAK: StringName = &"flak"
 const VEHICLE_KINDS: Array[StringName] = [VEHICLE_CATAPULT, VEHICLE_FIRE_RAM, VEHICLE_FLAK]
 var vehicle_kind: StringName = VEHICLE_CATAPULT
+## Fog of war (user spec 2026-12-20, FogOfWar): on in every skirmish (no menu switch) and
+## meant for the campaign; off in survival, the start mission and the sandboxes.
+var fog_of_war: bool = false
+## MISSION only (user spec 2026-12-20): the mission to play, a MissionCatalog id.
+var mission_id: StringName = &""
 
 
 static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MAP,
@@ -53,6 +61,19 @@ static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MA
 	config.map_id = p_map_id if p_map_id in MapGenerator.map_ids() else MapGenerator.DEFAULT_MAP
 	config.ai_personalities = p_personalities.duplicate()
 	config.shaman_choices = p_shamans.duplicate()
+	config.fog_of_war = true
+	return config
+
+
+## A campaign mission (user spec 2026-12-20): its own world, the shaman of its campaign,
+## fog of war. An unknown id falls back to the first mission of the catalog.
+static func mission(p_id: StringName) -> MatchConfig:
+	var config: MatchConfig = MatchConfig.new()
+	config.mode = Mode.MISSION
+	config.mission_id = p_id if MissionCatalog.has(p_id) else MissionCatalog.ids()[0]
+	config.map_id = MissionCatalog.map_id(config.mission_id)
+	config.shaman_choices = MissionCatalog.shamans(config.mission_id)
+	config.fog_of_war = true
 	return config
 
 
@@ -79,6 +100,8 @@ func has_shaman(tribe_id: int) -> bool:
 		return false
 	if mode == Mode.SURVIVAL:
 		return tribe_id == 0 and variant != VARIANT_GOLEMS
+	if mode == Mode.MISSION:
+		return MissionCatalog.has_shaman(mission_id, tribe_id)
 	return true
 
 
@@ -164,7 +187,7 @@ static func vehicle_label(kind: StringName) -> String:
 		VEHICLE_FIRE_RAM:
 			return "Feuerramme"
 		VEHICLE_FLAK:
-			return "Bolzenwerfer"
+			return "Bolzenwerfer Ausf. A"
 	return "Katapult"
 
 
@@ -178,6 +201,8 @@ func to_dict() -> Dictionary:
 		"map_id": map_id,
 		"ai_personalities": ai_personalities.map(func(p: StringName) -> String: return String(p)),
 		"shaman_choices": shaman_choices.map(func(s: StringName) -> String: return String(s)),
+		"fog_of_war": fog_of_war,
+		"mission_id": String(mission_id),
 	}
 
 
@@ -194,11 +219,15 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	config.shaman_choices.clear()
 	for s in data.get("shaman_choices", []):
 		config.shaman_choices.append(StringName(String(s)))
+	# Saves from before 2026-12-20 carry no flag: a skirmish has fog since then.
+	config.fog_of_war = bool(data.get("fog_of_war", config.mode == Mode.SKIRMISH))
+	config.mission_id = StringName(String(data.get("mission_id", "")))
 	return config
 
 
 ## Can a match of this mode be saved? The sandboxes (debug battle, stress test)
-## run on scripted drivers in Main that the save game does not cover.
+## run on scripted drivers in Main that the save game does not cover; neither does it
+## cover the script state of a mission yet (2026-12-20).
 func can_save() -> bool:
 	return mode == Mode.SKIRMISH or mode == Mode.SURVIVAL or mode == Mode.START_MISSION
 
@@ -224,6 +253,8 @@ func mode_label() -> String:
 			return "Fahrzeugszenario (%s)" % vehicle_label(vehicle_kind)
 		Mode.MENU_BATTLE:
 			return "Menühintergrund"
+		Mode.MISSION:
+			return "Mission: %s" % MissionCatalog.title(mission_id)
 	return "Partie"
 
 
@@ -235,4 +266,6 @@ func tribe_count() -> int:
 		return 1 + clampi(ai_count, MIN_AI, MAX_AI)
 	if mode == Mode.STRESS_TEST:
 		return 4
+	if mode == Mode.MISSION:
+		return MissionCatalog.tribe_count(mission_id)
 	return 2

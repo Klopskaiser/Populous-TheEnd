@@ -42,6 +42,8 @@ assets/
     ├── sfx/building_complete.ogg, building_destroyed.ogg, training_done.ogg, build_place.ogg
     ├── sfx/spell_voice_<id>.ogg # Zauberformel (Cast-Beginn) — Liste siehe Abschnitt Audio
     ├── sfx/spell_<id>.ogg       # Sound des Effekts (Einschlag/Ausbruch) — ebenda
+    ├── voice/<mission>/<zeile>.ogg  # Sprachaufnahmen der Kampagnenmissionen, z. B.
+    │                                # voice/wolf_1/w1_intro_1.ogg — siehe Abschnitt Audio
     └── ui/select_unit.ogg, select_building.ogg, click.ogg
 ```
 
@@ -490,6 +492,13 @@ Seit 2026-12-05 liegen alle vier hier. Erzeugt werden sie mit
 `tests/tool_terrain_textures.gd`, siehe `tools/terrain_textures/LIESMICH.md`.
 
 ## Audio
+
+- **Sprachaufnahmen der Missionen** (seit 2026-12-20): `audio/voice/<mission>/<zeile>.ogg`, auch
+  .wav oder .mp3. `<mission>` ist die Kennung aus `MissionCatalog` (`wolf_1`), `<zeile>` die
+  Kennung der Textzeile (`w1_intro_1` …; alle Zeilen mit Sprecher und Text stehen in der Funktion
+  `lines()` des Missionsskripts, für I.1 `scripts/missions/mission_wolf_1.gd`). Fehlt die Datei,
+  liest die Sprachausgabe des Systems den Text als Platzhalter vor; die Textbox bleibt so lange
+  stehen, wie die Aufnahme dauert.
 
 - Format: **.ogg** (empfohlen) oder .wav (auch .mp3 wird gelesen).
 - **Neue Sounddateien wirken sofort** — sie werden notfalls direkt von der Platte

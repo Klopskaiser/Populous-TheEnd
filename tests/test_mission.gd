@@ -1,0 +1,470 @@
+extends TestBase
+
+## Campaign missions (user spec 2026-12-20): the mission mode of MatchConfig, the
+## director's goals, lines and cutscenes, and mission I.1 "Gejagt" from the opening to
+## the totem. The world is built without a scene (like test_survival): GameState is an
+## own instance, time is stepped by hand.
+
+const GameStateScript: GDScript = preload("res://scripts/core/game_state.gd")
+
+const TICK: float = 0.1
+const PLAYER: int = 0
+const ENEMY: int = 1
+
+
+func _make_world() -> Dictionary:
+	var td: TerrainData = MapGenerator.create_terrain(WorldDornwildnis.MAP_ID, 1337)
+	var nav: NavGrid = NavGrid.new(td)
+	var tribes: Array[Tribe] = [Tribe.new(PLAYER), Tribe.new(ENEMY)]
+	var wpm: WoodPileManager = WoodPileManager.new()
+	wpm.setup(td)
+	var um: UnitManager = UnitManager.new()
+	um.setup(td, nav, tribes, null, wpm)
+	var bm: BuildingManager = BuildingManager.new()
+	bm.setup(td, nav, um, wpm)
+	um.building_manager = bm
+	var tc: TribeCommands = TribeCommands.new()
+	tc.setup(nav, bm, um)
+	var gs: Node = GameStateScript.new()
+	gs.tribes = tribes
+	gs.start_win_tracking()
+	for tribe in tribes:
+		tribe.set_spells(Spell.create_player_set())
+	var mission: MissionWolf1 = MissionWolf1.new()
+	var director: MissionDirector = MissionDirector.new()
+	director.setup(mission, td, nav, tribes, um, bm, tc, gs)
+	var winners: Array[int] = []
+	gs.match_ended.connect(func(id: int) -> void: winners.append(id))
+	return {"td": td, "nav": nav, "tribes": tribes, "um": um, "bm": bm, "tc": tc, "gs": gs,
+		"wpm": wpm, "d": director, "m": mission, "winners": winners}
+
+
+func _free_world(w: Dictionary) -> void:
+	w.d.free()
+	w.gs.free()
+	w.tc.free()
+	w.bm.free()
+	w.um.free()
+	w.wpm.free()
+
+
+## World with the mission built and the opening cutscene played to its end.
+func _started_world() -> Dictionary:
+	var w: Dictionary = _make_world()
+	w.d.build()
+	w.d.start()
+	_play_out(w)
+	return w
+
+
+## Steps lines and cutscenes until nothing is left to show.
+func _play_out(w: Dictionary) -> void:
+	for i in range(4000):
+		if not w.d.in_cutscene() and w.d._line_queue.is_empty() and not w.d._line_active:
+			return
+		w.d.advance(0.25)
+
+
+func _sim(w: Dictionary, seconds: float) -> void:
+	var steps: int = int(ceil(seconds / TICK))
+	for i in range(steps):
+		w.um.tick_units(TICK)
+		w.um.tick(TICK)
+		w.bm.tick(TICK)
+		w.d.tick(TICK)
+		w.d.advance(TICK)
+
+
+## Only the mission's own step (no fighting): enough for its decisions.
+func _think(w: Dictionary, seconds: float = 1.0) -> void:
+	var steps: int = int(ceil(seconds / TICK))
+	for i in range(steps):
+		w.d.tick(TICK)
+
+
+func _put(unit: Unit, pos: Vector3) -> void:
+	unit.position = pos
+	unit.waypoint_queue.clear()
+
+
+func _wolf(w: Dictionary) -> Unit:
+	return w.tribes[PLAYER].shaman
+
+
+## Kills the village guard for good: the towers first, so their crews are in the world.
+func _kill_village_guard(w: Dictionary) -> void:
+	for tower in w.m.gate_towers:
+		tower.take_damage(999999)
+	for i in range(3):
+		w.bm.tick(TICK)
+	for u in w.m.village_guard:
+		if MissionDirector.is_alive(u):
+			u.garrison_housed = false
+			u.take_damage(999999)
+
+
+# --- Catalog and match configuration ---------------------------------------------------
+
+func test_mission_config() -> void:
+	var config: MatchConfig = MatchConfig.mission(MissionCatalog.WOLF_1)
+	check(config.mode == MatchConfig.Mode.MISSION, "the mode is MISSION")
+	check(config.mission_id == MissionCatalog.WOLF_1, "the mission id is kept")
+	check(config.map_id == WorldDornwildnis.MAP_ID, "the mission brings its own world")
+	check(config.tribe_count() == 2, "two tribes: the wolf and the harpy's people")
+	check(config.has_shaman(PLAYER), "the player has a shaman")
+	check(not config.has_shaman(ENEMY), "the harpy is not on this world")
+	check(config.shaman_choice(PLAYER) == ShamanKind.WEREWOLF, "she is the werewolf")
+	check(config.fog_of_war, "missions play with fog of war")
+	check(not config.can_save(), "a mission is not saved yet")
+	check(config.mode_label() == "Mission: Gejagt", "the mode label names the mission")
+	var copy: MatchConfig = MatchConfig.from_dict(config.to_dict())
+	check(copy.mode == MatchConfig.Mode.MISSION and copy.mission_id == MissionCatalog.WOLF_1,
+		"mode and mission id survive to_dict/from_dict")
+	var unknown: MatchConfig = MatchConfig.mission(&"no_such_mission")
+	check(MissionCatalog.has(unknown.mission_id), "an unknown id falls back to a real mission")
+	check(int(MatchConfig.Mode.MISSION) == 7, "MISSION is appended last (saved mode numbers stay)")
+
+
+func test_catalog_entries_are_complete() -> void:
+	for id in MissionCatalog.ids():
+		check(MissionCatalog.title(id) != "", "%s has a title" % id)
+		check(MissionCatalog.map_id(id) in MapGenerator.mission_map_ids(),
+			"%s plays on a mission world" % id)
+		check(MissionCatalog.create(id).mission_id() == id, "%s has its script" % id)
+		check(MissionCatalog.shamans(id).size() == MissionCatalog.tribe_count(id),
+			"%s names a shaman choice per tribe" % id)
+
+
+# --- Goals, lines, voice (pure) ----------------------------------------------------------
+
+func test_objective_texts() -> void:
+	var o: MissionObjective = MissionObjective.new(&"x", "Besiege die Wachen")
+	check(o.label() == "Besiege die Wachen", "no progress, plain text")
+	o.count = 2
+	o.total = 5
+	check(o.label() == "Besiege die Wachen (2/5)", "progress behind the text")
+	check(MissionHud.goal_text(o) == "• Besiege die Wachen (2/5)", "an open goal has a dot")
+	o.state = MissionObjective.State.DONE
+	check(MissionHud.goal_text(o).begins_with("✔"), "a reached goal is ticked")
+	var side: MissionObjective = MissionObjective.new(&"y", "Reiße die Hütte nieder", true)
+	check(MissionHud.goal_text(side).ends_with("(Nebenziel)"), "a side goal is named as such")
+	check(MissionHud.goal_color(side) != MissionHud.goal_color(MissionObjective.new(&"z", "a")),
+		"a side goal is dimmer")
+
+
+func test_voice_placeholder_timing() -> void:
+	check(MissionVoice.reading_time("Kurz.") == MissionVoice.TEXT_MIN_SECONDS,
+		"a short line still stands a moment")
+	check(MissionVoice.reading_time("x".repeat(120)) > MissionVoice.reading_time("x".repeat(60)),
+		"a longer line stands longer")
+	check(MissionVoice.recording_path(&"wolf_1", &"no_such_line") == "",
+		"no recording: the placeholder speaks")
+	var lines: Dictionary = MissionWolf1.new().lines()
+	check(lines.size() >= 15, "the mission has its lines")
+	for id in lines:
+		var entry: Dictionary = lines[id]
+		check(String(entry.get("text", "")) != "" and String(entry.get("speaker", "")) != "",
+			"line %s has a speaker and a text" % id)
+		check(String(id).begins_with("w1_"), "line %s is named after its mission" % id)
+
+
+func test_director_goals_and_signals() -> void:
+	var w: Dictionary = _make_world()
+	var d: MissionDirector = w.d
+	var changes: Array[int] = [0]
+	d.objectives_changed.connect(func() -> void: changes[0] += 1)
+	var o: MissionObjective = d.add_objective(&"a", "Erstes Ziel")
+	check(d.add_objective(&"a", "doppelt") == o, "the same id is not added twice")
+	d.add_objective(&"b", "Nebenziel", true)
+	check(d.objectives.size() == 2 and changes[0] == 2, "two goals, two notices")
+	d.set_progress(&"a", 1, 3)
+	d.set_progress(&"a", 1, 3)
+	check(changes[0] == 3, "unchanged progress gives no notice")
+	d.complete(&"a")
+	d.complete(&"a")
+	d.fail(&"b")
+	check(d.objective_done(&"a") and not d.objective_done(&"b"), "done and failed are told apart")
+	check(d.objective(&"b").state == MissionObjective.State.FAILED, "the side goal failed")
+	check(changes[0] == 5, "settling a goal twice gives one notice")
+	_free_world(w)
+
+
+func test_cutscene_steps_and_skip() -> void:
+	var w: Dictionary = _make_world()
+	var d: MissionDirector = w.d
+	d._lines = {&"one": {"speaker": "A", "text": "Eins."}, &"two": {"speaker": "B", "text": "Zwei."}}
+	var calls: Array[String] = []
+	var shown: Array[String] = []
+	d.line_shown.connect(func(_s: String, text: String, _t: float) -> void: shown.append(text))
+	var steps: Array = [
+		{"call": func() -> void: calls.append("a")},
+		{"say": &"one"},
+		{"wait": 1.0},
+		{"call": func() -> void: calls.append("b")},
+		{"say": &"two"},
+		{"call": func() -> void: calls.append("c")},
+	]
+	d.play_cutscene(steps)
+	check(d.in_cutscene() and calls == ["a"] and shown == ["Eins."],
+		"the first call runs and the first line shows at once")
+	d.advance(MissionVoice.TEXT_MIN_SECONDS + MissionDirector.LINE_GAP + 0.01)
+	check(calls == ["a"], "the wait holds the next call back")
+	d.advance(1.01)
+	check(calls == ["a", "b"] and shown == ["Eins.", "Zwei."], "then call and second line")
+	d.advance(60.0)
+	check(not d.in_cutscene() and calls == ["a", "b", "c"], "the cutscene ends after its last step")
+	# Skipping runs every remaining call, shows no further line.
+	calls.clear()
+	shown.clear()
+	d.play_cutscene(steps)
+	d.skip_cutscene()
+	check(not d.in_cutscene() and calls == ["a", "b", "c"], "skipped: all calls still happen")
+	check(shown == ["Eins."], "skipped: no further line")
+	# Lines outside a cutscene queue up one after the other.
+	shown.clear()
+	d.say(&"one")
+	d.say(&"two")
+	check(d.say_once(&"one") == false, "say_once does not repeat a line")
+	d.advance(0.01)
+	check(shown == ["Eins."], "the first queued line shows")
+	d.advance(0.5)
+	check(shown == ["Eins."], "the second waits for the first")
+	d.advance(10.0)
+	d.advance(0.01)
+	check(shown == ["Eins.", "Zwei."], "then the second")
+	_free_world(w)
+
+
+# --- Mission I.1 "Gejagt" ----------------------------------------------------------------
+
+func test_wolf1_world_and_limits() -> void:
+	var w: Dictionary = _make_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	var anchor: Vector2i = d.build()
+	var player: Tribe = w.tribes[PLAYER]
+	var wolf: Unit = _wolf(w)
+	check(anchor == m.sites["den"], "the camera starts over the den")
+	check(wolf != null and player.units.size() == 1, "the wolf is alone")
+	check(player.shaman_kind == ShamanKind.WEREWOLF and wolf.max_health == 300,
+		"she is the werewolf (300 life)")
+	check(MissionDirector.flat_distance(wolf.position, d.cell_pos(m.sites["den"])) < 3.0,
+		"she starts in her den")
+	check(player.spells.is_empty(), "she has no spell at all")
+	check(player.mission_limits and not player.building_unlocked(&"hut"),
+		"she can build nothing")
+	check(player.buildings.is_empty(), "no reincarnation circle: her death is final")
+	check(w.tribes[ENEMY].building_unlocked(&"hut"), "the limit is the player's alone")
+	check(w.gs.is_defeat_exempt(ENEMY), "the harpy's people never drop out of the match")
+	# The harpy's people.
+	check(m.hunters.size() == MissionWolf1.HUNTER_WARRIORS + MissionWolf1.HUNTER_FIREWARRIORS,
+		"the hunting party is complete")
+	check(m.village_guard.size() == 4, "four armed in the village (2 towers, gate, hall)")
+	check(m.village_braves.size() == 6, "six villagers")
+	check(w.tribes[ENEMY].shaman == null, "no enemy shaman on this world")
+	var village: Vector3 = d.cell_pos(m.sites["village"])
+	check(MissionDirector.stands(m.hall) and m.hall.max_health == MissionWolf1.HALL_HP,
+		"the hunting hall stands on mission life")
+	check(MissionDirector.flat_distance(m.hall.center_world(), village) < 10.0,
+		"the hall stands in the village")
+	check(MissionDirector.stands(m.totem)
+		and MissionDirector.flat_distance(m.totem.center_world(), d.cell_pos(m.sites["totem"])) < 5.0,
+		"the totem stands on its knoll")
+	check(MissionDirector.stands(m.lumber)
+		and MissionDirector.flat_distance(m.lumber.center_world(), d.cell_pos(m.sites["camp"])) < 8.0,
+		"the lumber hut stands in the camp")
+	check(m.gate_towers.size() == 2 and m.gate_towers[0].crew_count() == 1,
+		"two manned gate towers")
+	check(m.horn_post != null and m.horn_post.crew_count() == 2
+		and m.is_across(m.horn_post.center_world()), "the horn post stands behind the Holzweg")
+	for b in w.tribes[ENEMY].buildings:
+		if b is Hut:
+			check(absf(d.td.get_height(b.center_world().x, b.center_world().z)
+				- WorldDornwildnis.VILLAGE_HEIGHT) < 0.6, "a hut stands on the terrace")
+	check(not m.is_across(wolf.position), "the den lies south-west of the ridge")
+	check(m.is_across(village), "the village lies beyond it")
+	_free_world(w)
+
+
+func test_wolf1_opening() -> void:
+	var w: Dictionary = _make_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	d.build()
+	d.start()
+	check(d.in_cutscene() and m.phase == MissionWolf1.Phase.INTRO, "the mission opens with a cutscene")
+	check(d.objectives.is_empty(), "no goal before the opening is over")
+	_think(w, 2.0)
+	check(m.phase == MissionWolf1.Phase.INTRO, "the mission waits for the opening")
+	_play_out(w)
+	check(d.spoken == [&"w1_intro_1", &"w1_intro_2", &"w1_intro_3", &"w1_intro_4"],
+		"the four opening lines, in order")
+	check(m.phase == MissionWolf1.Phase.FLEE, "then she has to flee")
+	check(d.objective(MissionWolf1.GOAL_CROSS) != null and d.objectives.size() == 1,
+		"one goal: across the ridge")
+	check(d.cutscenes_played == 1, "one cutscene so far")
+	_free_world(w)
+	# Skipped, the world ends up the same.
+	w = _make_world()
+	w.d.build()
+	w.d.start()
+	w.d.skip_cutscene()
+	check(w.m.phase == MissionWolf1.Phase.FLEE and w.d.objective(MissionWolf1.GOAL_CROSS) != null,
+		"a skipped opening still starts the flight")
+	var marching: int = 0
+	for h in w.m.hunters:
+		if h.state == Unit.State.MOVE:
+			marching += 1
+	check(marching == w.m.hunters.size(), "a skipped opening still sends the party on its way")
+	_free_world(w)
+
+
+func test_wolf1_hunters_hunt_and_lose_her() -> void:
+	var w: Dictionary = _started_world()
+	var m: MissionWolf1 = w.m
+	var wolf: Unit = _wolf(w)
+	# Close by: every hunter goes for her.
+	for h in m.hunters:
+		_put(h, wolf.position + Vector3(12, 0, 0))
+		h._set_state(Unit.State.IDLE)
+	_think(w)
+	var attacking: int = 0
+	for h in m.hunters:
+		if h.state == Unit.State.ATTACK:
+			attacking += 1
+	check(attacking == m.hunters.size(), "the party attacks her when she is near (%d)" % attacking)
+	# Far away: they walk back to the southern end of the Holzweg.
+	for h in m.hunters:
+		_put(h, wolf.position + Vector3(MissionWolf1.HUNT_SIGHT + 20.0, 0, 0))
+		h._set_state(Unit.State.IDLE)
+	_think(w)
+	var returning: int = 0
+	for h in m.hunters:
+		if h.state == Unit.State.MOVE:
+			returning += 1
+	check(returning == m.hunters.size(), "without her track the party goes back to its post")
+	_free_world(w)
+
+
+func test_wolf1_crossing_opens_the_village_goals() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	var wolf: Unit = _wolf(w)
+	_think(w)
+	check(not d.objective_done(MissionWolf1.GOAL_CROSS), "in the den she is not across")
+	# Through the Wildwechsel; the two gatherers at its end are no danger.
+	_put(wolf, d.cell_pos(m.sites["trail_north"]))
+	_think(w)
+	check(d.objective_done(MissionWolf1.GOAL_CROSS), "beyond the ridge the first goal is reached")
+	check(m.phase == MissionWolf1.Phase.VILLAGE, "the village phase begins")
+	check(d.in_cutscene(), "nobody at her heels: the crossing shows the village")
+	_play_out(w)
+	check(d.objective(MissionWolf1.GOAL_HALL) != null and d.objective(MissionWolf1.GOAL_GUARDS) != null,
+		"two main goals for the village")
+	var side: MissionObjective = d.objective(MissionWolf1.GOAL_LUMBER)
+	check(side != null and side.optional, "the lumber hut is a side goal")
+	check(d.objective(MissionWolf1.GOAL_GUARDS).label().ends_with("(0/4)"),
+		"the guard goal counts the armed")
+	check(d.spoken.has(&"w1_ridge_1") and d.spoken.has(&"w1_ridge_2"), "she says what she sees")
+	_free_world(w)
+	# With the party at her heels there is no trip with the camera.
+	w = _started_world()
+	wolf = _wolf(w)
+	_put(wolf, w.d.cell_pos(w.m.sites["trail_north"]))
+	_put(w.m.hunters[0], wolf.position + Vector3(10, 0, 0))
+	_think(w)
+	check(not w.d.in_cutscene() and w.d.objective(MissionWolf1.GOAL_HALL) != null,
+		"hunted, she gets her goals without a cutscene")
+	_free_world(w)
+
+
+func test_wolf1_lumber_hut_and_reinforcements() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	_put(_wolf(w), d.cell_pos(m.sites["back_foot"]))
+	_think(w)
+	_play_out(w)
+	var guards: int = m.village_guard.size()
+	_think(w, MissionWolf1.REINFORCE_FIRST - 5.0)
+	check(m.reinforcements == 0, "the first hunter takes his time")
+	_think(w, 7.0)
+	check(m.reinforcements == 1 and m.village_guard.size() == guards + 1,
+		"while hall and lumber hut stand a new hunter joins the gate")
+	check(d.objective(MissionWolf1.GOAL_GUARDS).total == guards + 1, "the goal counts him")
+	m.lumber.take_damage(999999)
+	_think(w)
+	check(d.objective_done(MissionWolf1.GOAL_LUMBER), "the lumber hut is down: side goal reached")
+	_think(w, MissionWolf1.REINFORCE_INTERVAL * 2.0)
+	check(m.reinforcements == 1, "without the lumber hut no hunter follows")
+	_free_world(w)
+
+
+func test_wolf1_village_falls_and_the_totem_ends_it() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	var wolf: Unit = _wolf(w)
+	_put(wolf, d.cell_pos(m.sites["back_foot"]))
+	_think(w)
+	_play_out(w)
+	# The hall alone is not enough.
+	m.hall.take_damage(999999)
+	_think(w)
+	check(d.objective_done(MissionWolf1.GOAL_HALL), "the hall is down")
+	check(m.phase == MissionWolf1.Phase.VILLAGE, "armed villagers are left: not over yet")
+	_kill_village_guard(w)
+	_think(w)
+	check(d.objective_done(MissionWolf1.GOAL_GUARDS), "all armed are beaten")
+	check(m.phase == MissionWolf1.Phase.TOTEM and d.objective(MissionWolf1.GOAL_TOTEM) != null,
+		"the village is on its knees: the totem calls")
+	check(w.winners.is_empty(), "not won before the totem")
+	# At the totem.
+	_put(wolf, m.totem.center_world() + Vector3(4, 0, 0))
+	_think(w)
+	check(d.objective_done(MissionWolf1.GOAL_TOTEM) and d.in_cutscene(), "the closing cutscene runs")
+	_play_out(w)
+	check(d.result == 1 and w.gs.match_over, "the mission is won")
+	check(w.winners.size() == 1 and w.winners[0] == PLAYER, "match_ended names the player, once")
+	check(d.spoken[-1] == &"w1_end_4", "the last word is the narrator's")
+	var open: int = 0
+	for o in d.objectives:
+		if o.is_open() and not o.optional:
+			open += 1
+	check(open == 0, "no main goal is left open")
+	_free_world(w)
+
+
+func test_wolf1_is_lost_when_she_dies() -> void:
+	var w: Dictionary = _started_world()
+	_wolf(w).take_damage(999999)
+	w.gs.check_defeats()
+	check(w.gs.match_over and w.winners.size() == 1 and w.winners[0] != PLAYER,
+		"her death ends the mission as a defeat")
+	check(w.d.is_over(), "the director stops")
+	var before: float = w.d.time
+	_think(w)
+	check(w.d.time == before, "nothing runs on after the end")
+	_free_world(w)
+
+
+## She storms the mission's buildings alone: the lumber hut falls in about 20 s.
+func test_wolf1_she_tears_a_building_down_alone() -> void:
+	var w: Dictionary = _started_world()
+	var m: MissionWolf1 = w.m
+	var wolf: Unit = _wolf(w)
+	# Nobody around: the camp's people are put out of the way.
+	for u in w.tribes[ENEMY].units.duplicate():
+		if MissionDirector.flat_distance(u.position, m.lumber.center_world()) < 40.0:
+			u.take_damage(999999)
+	_put(wolf, m.lumber.center_world() + Vector3(5, 0, 5))
+	w.tc.order_attack_building([wolf] as Array[Unit], m.lumber)
+	var seconds: float = 0.0
+	while MissionDirector.stands(m.lumber) and seconds < 60.0:
+		_sim(w, 1.0)
+		seconds += 1.0
+	check(not MissionDirector.stands(m.lumber), "the lumber hut falls to her alone")
+	check(seconds >= 15.0 and seconds <= 35.0, "in about 20 s (%.0f s)" % seconds)
+	check(MissionDirector.is_alive(wolf) and wolf.is_targetable(), "and she comes out alive")
+	_free_world(w)

@@ -26,7 +26,9 @@ const PLANT_KNEEL_TIME: float = 0.8
 const FORESTER_RANGE: float = 1.2
 const PLANT_RANGE: float = 0.8
 
-const CARRY_CAPACITY: int = 3
+## Wood (later boards) one worker carries per trip: Balance.WORKER_CARRY_CAPACITY, 2 since
+## 2026-12-20 (was 3). Every gathering path fills it as far as source and demand allow.
+const CARRY_CAPACITY: int = Balance.WORKER_CARRY_CAPACITY
 ## When delivering loose wood, prefer merging onto an existing pile within this
 ## radius of the target building instead of starting a new one.
 const DROP_CONSOLIDATE_RADIUS: float = 5.0
@@ -84,7 +86,12 @@ var wood_pile_manager: WoodPileManager = null
 
 var job: Building = null
 var task: Task = Task.NONE
+## Pieces in the load (wood OR boards, see carries_boards).
 var carried_wood: int = 0
+## Bretter (Paket 2, user spec 2026-12-20): the load is either wood or boards,
+## never mixed. True while `carried_wood` counts boards. Only meaningful while
+## carried_wood > 0; every pickup sets it (_begin_load).
+var carries_boards: bool = false
 var task_cell: Vector2i = Vector2i(-1, -1)
 var task_tree: Object = null   # untyped: may be freed by another worker
 ## The tree of the last single-tree chop order (untyped: may be freed). With Shift
@@ -138,6 +145,13 @@ var _loose_deliver_building: Building = null
 ## `_haul_source` additionally set for the depot->depot pendulum loop.
 var _haul_source: WoodDepot = null
 var _haul_target: WoodDepot = null
+## Board haul out of a Sägewerk store (user spec 2026-12-20 spät): as its worker when
+## the store filled up (Sawmill.emptying), or on the player's right-click on a full
+## Sägewerk. Untyped: the sawmill may be freed. _board_goal = drop point of the load
+## in hand, _board_depot the wood depot there (or null: a ground pile).
+var _board_mill = null
+var _board_goal: Vector3 = Vector3.INF
+var _board_depot = null
 ## Golem->depot haul (2026-12-06, order_golem_haul): the Genesis golem whose pile is
 ## carried into _haul_target. Untyped: the golem may be freed mid-walk.
 var _golem_source = null
@@ -182,6 +196,8 @@ var chop_area_poly: PackedVector2Array = PackedVector2Array()
 ## Hold timer / attempt counter while the area has no free claim slot.
 var _area_retry: float = 0.0
 var _area_retries: int = 0
+## Set only inside _job_wants_more_from_me(): claimed_tree_yield() reports 0.
+var _claim_excluded: bool = false
 
 
 func _init() -> void:
@@ -222,13 +238,51 @@ func _on_combat_interrupt() -> void:
 ## finds the dropped pile right at its feet and picks it back up.
 func _on_stumble() -> void:
 	if carried_wood > 0 and wood_pile_manager != null:
-		wood_pile_manager.deposit(position, carried_wood)
+		wood_pile_manager.deposit(position, carried_wood, carries_boards)
 		carried_wood = 0
 
 
+## Load of the given material (wood: false, boards: true).
+func carried_of(boards: bool) -> int:
+	return carried_wood if carried_wood > 0 and carries_boards == boards else 0
+
+
+## Before adding `boards` (or wood) to the load: a load of the other kind is put
+## down on the spot first (the load is never mixed), then the material is set.
+func _begin_load(boards: bool) -> void:
+	if carried_wood > 0 and carries_boards != boards:
+		if wood_pile_manager != null:
+			wood_pile_manager.deposit(position, carried_wood, carries_boards)
+		carried_wood = 0
+	carries_boards = boards
+
+
+## Which kind a pickup from `pile` takes: the kind already in hand; for a board
+## job or board supply boards; for any other job or order wood; a manual pickup
+## takes wood first and boards from a pile that holds only boards.
+func _pile_material(pile: WoodPile) -> bool:
+	if carried_wood > 0:
+		return carries_boards
+	if _job_uses_boards():
+		return true
+	if has_supply_job():
+		return _supply_target.builds_with_boards()
+	if job != null or has_chop_area():
+		return false
+	return pile != null and is_instance_valid(pile) and pile.amount <= 0 and pile.boards > 0
+
+
+## True while the job is a board building (construction/repair pay in boards).
+func _job_uses_boards() -> bool:
+	return job != null and is_instance_valid(job) and job.builds_with_boards()
+
+
 ## Wood this worker expects to take from its claimed tree, counted by the
-## site as incoming (capped by what the brave can still carry).
+## site as incoming (capped by what the brave can still carry). 0 while
+## _job_wants_more_from_me() asks the site (it must not count our own claim).
 func claimed_tree_yield() -> int:
+	if _claim_excluded:
+		return 0
 	if task == Task.CHOP and _tree_valid(task_tree):
 		return mini(task_tree.wood_yield(), CARRY_CAPACITY - carried_wood)
 	return 0
@@ -274,7 +328,7 @@ const IDLE_AGGRO_RADIUS: float = Balance.BRAVE_IDLE_AGGRO_RADIUS
 func order_pickup(pile: WoodPile) -> void:
 	if not can_take_orders() or not can_gather_wood():
 		return
-	if pile == null or not is_instance_valid(pile) or pile.amount <= 0:
+	if pile == null or not is_instance_valid(pile) or pile.is_empty():
 		return
 	_interrupt_tasks()
 	task_pile = pile
@@ -476,6 +530,18 @@ func _choose_supply_task() -> bool:
 			<= _supply_target.wood_incoming() + _supply_peers_load(_supply_target):
 		return false
 	var drop: Vector3 = _supply_target.delivery_point()
+	if _supply_target.builds_with_boards():
+		# Board target (Paket 2): only a pile with boards will do — racks and the
+		# sawmill keep theirs as real piles, so this finds them too.
+		if wood_pile_manager == null:
+			return false
+		var bp: WoodPile = _board_pile_near(_supply_target.center_world(), drop)
+		if bp == null:
+			return false
+		task_pile = bp
+		task = Task.PICKUP
+		_reset_seek()
+		return true
 	# 1) A rack with stock that does not already feed the target itself.
 	var depot: WoodDepot = _nearest_depot_with_stock(drop)
 	if depot != null:
@@ -519,7 +585,8 @@ func _supply_peers_load(target: Building) -> int:
 			continue
 		var b: Brave = u as Brave
 		if b._supply_target == target:
-			total += b.carried_wood + b.claimed_tree_yield()
+			total += b.carried_of(true) if target.builds_with_boards() \
+				else b.carried_of(false) + b.claimed_tree_yield()
 	return total
 
 
@@ -889,7 +956,9 @@ func leave_forester() -> void:
 func _tick_state(delta: float) -> void:
 	match state:
 		State.GATHER:
-			if carry_hold and carried_wood > 0:
+			if _board_mill != null:
+				_tick_board_haul(delta)
+			elif carry_hold and carried_wood > 0:
 				_tick_carry_hold(delta)
 			elif task == Task.DELIVER:
 				_tick_loose_deliver(delta)
@@ -934,11 +1003,14 @@ func _tick_job(delta: float) -> void:
 		_job_reach_timer = 1.0
 		if not (job as Building).worker_can_reach(position):
 			if carried_wood > 0 and wood_pile_manager != null:
-				wood_pile_manager.deposit(position, carried_wood)
+				wood_pile_manager.deposit(position, carried_wood, carries_boards)
 				carried_wood = 0
 			_interrupt_tasks()
 			_set_state(State.IDLE)
 			return
+	if _board_mill != null:
+		_tick_board_haul(delta)
+		return
 	match task:
 		Task.NONE:
 			_retry_timer -= delta
@@ -986,6 +1058,16 @@ func _job_active() -> bool:
 ## (nearby tree or distant pile); leftover workers pile onto the remaining
 ## flatten cells; once the foundation is level, everyone constructs.
 func _choose_job_task() -> void:
+	# A Sägewerk worker empties the full board store first (also with boards still
+	# in hand after loading a game).
+	if job is Sawmill and (carried_wood <= 0 or carries_boards) \
+			and job.health >= job.max_health and (job as Sawmill).wants_board_hauler(self):
+		_board_mill = job
+		_board_goal = Vector3.INF
+		_board_depot = null
+		task = Task.DELIVER
+		_reset_seek()
+		return
 	if carried_wood > 0:
 		# Deliver first even while tearing the building down: the wood lands as a
 		# ground pile at the same delivery point the refund goes to (the site's
@@ -1052,7 +1134,7 @@ func _choose_job_task() -> void:
 ## in. Finding no reachable wood stalls the workshop's fetching for a while.
 func _choose_workshop_task() -> void:
 	var ws: Workshop = job as Workshop
-	if not ws.production_active and ws.wants_more_stock_wood():
+	if ws.wants_outside_fetch():
 		if _try_fetch_wood():
 			return
 		if can_gather_wood():
@@ -1120,6 +1202,16 @@ func _choose_upgrade_task() -> void:
 ## (_claim_safe_tree prefers an enemy-free tree, falling back to any). Returns
 ## true when a fetch sub-task was set.
 func _try_fetch_wood() -> bool:
+	if _job_uses_boards():
+		# Board building (Paket 2): boards only come from piles (a sawmill's or a
+		# rack's stock, or loose boards) — there is no tree to fell for them.
+		var board_pile: WoodPile = _best_board_pile()
+		if board_pile == null:
+			return false
+		task_pile = board_pile
+		task = Task.PICKUP
+		_reset_seek()
+		return true
 	if wood_pile_manager != null:
 		var pile: WoodPile = _best_safe_pile()
 		if pile != null:
@@ -1168,6 +1260,43 @@ func _best_safe_pile() -> WoodPile:
 			continue   # guarded by enemies -> chop a tree instead
 		best_d = d
 		best = pile
+	return best
+
+
+## Nearest pile holding boards (to the worker) within BOARD_FETCH_RADIUS of the
+## site, outside its absorb radius, on this island; an enemy-free one first.
+## Sawmill and rack stock piles count (they are not clickable, but real piles).
+func _best_board_pile() -> WoodPile:
+	if wood_pile_manager == null or job == null or not is_instance_valid(job):
+		return null
+	return _board_pile_near(job.center_world(), job.delivery_point())
+
+
+func _board_pile_near(site_pos: Vector3, drop: Vector3) -> WoodPile:
+	var site: Vector2 = Vector2(site_pos.x, site_pos.z)
+	var entrance: Vector2 = Vector2(drop.x, drop.z)
+	var worker: Vector2 = Vector2(position.x, position.z)
+	var best: WoodPile = null
+	var best_d: float = INF
+	var best_safe: bool = false
+	for pile in wood_pile_manager.piles:
+		if not is_instance_valid(pile) or pile.boards <= 0 or pile.is_burning():
+			continue
+		var pf: Vector2 = Vector2(pile.position.x, pile.position.z)
+		if pf.distance_to(entrance) <= Building.ABSORB_RADIUS:
+			continue
+		if pf.distance_to(site) > Balance.BOARD_FETCH_RADIUS:
+			continue
+		var d: float = pf.distance_squared_to(worker)
+		if best_safe and d >= best_d:
+			continue
+		if nav_grid != null and not nav_grid.same_island(position, pile.position):
+			continue
+		var safe: bool = not _enemies_near(pile.position, WOOD_ENEMY_RADIUS)
+		if (safe and not best_safe) or (safe == best_safe and d < best_d):
+			best = pile
+			best_d = d
+			best_safe = safe
 	return best
 
 
@@ -1263,6 +1392,9 @@ func _tick_flatten(delta: float) -> void:
 func _tick_job_chop(delta: float) -> void:
 	if not _tree_valid(task_tree):
 		task_tree = null
+		# Felled by somebody else while we already carry some: top up first.
+		if carried_wood > 0 and not job.has_site_trees() and _top_up_for_job():
+			return
 		# A tree on the plot that fell to somebody else: straight on to the next.
 		_end_subtask(0.0 if job.has_site_trees() else TASK_RETRY)
 		return
@@ -1275,15 +1407,25 @@ func _tick_job_chop(delta: float) -> void:
 	_face_toward(task_tree.position)
 	_chop_timer -= delta
 	if _chop_timer <= 0.0:
+		_begin_load(false)
 		carried_wood += tree_manager.harvest_tree(task_tree)
+		# Full load (2026-12-20): keep chopping until the load is full or the site
+		# needs no more than we already carry. The site used to count our OWN
+		# remaining claim as incoming (_job_wants_wood), so with a few workers each
+		# one stopped after a single piece — the "one wood per trip" builders.
 		if carried_wood >= CARRY_CAPACITY or not _tree_valid(task_tree) \
-				or (not site_chop and not _job_wants_wood()):
+				or (not site_chop and not _job_wants_more_from_me()):
+			var spent: bool = not _tree_valid(task_tree)
 			if tree_manager != null and _tree_valid(task_tree):
 				tree_manager.release_claim(task_tree, self)
 			task_tree = null
-			task = Task.DELIVER
 			_set_working(false)
 			_reset_seek()
+			# The tree ran out with room left: top the load up from the next
+			# source near the site instead of walking a half load.
+			if spent and not site_chop and _top_up_for_job():
+				return
+			task = Task.DELIVER
 		else:
 			_chop_timer = task_tree.chop_time()
 
@@ -1295,14 +1437,18 @@ func _tick_pickup(delta: float) -> void:
 	if _haul_source != null:
 		_tick_haul_pickup(delta)
 		return
-	if task_pile == null or not is_instance_valid(task_pile) or task_pile.amount <= 0:
+	if task_pile == null or not is_instance_valid(task_pile) \
+			or task_pile.count_of(_pile_material(task_pile)) <= 0:
 		task_pile = null
 		_end_subtask(TASK_RETRY)
 		return
 	if not _seek(task_pile.position, PICKUP_RANGE, delta):
 		return
 	var pile_pos: Vector3 = task_pile.position
-	carried_wood += wood_pile_manager.take_from_pile(task_pile, CARRY_CAPACITY - carried_wood)
+	var boards: bool = _pile_material(task_pile)
+	_begin_load(boards)
+	carried_wood += wood_pile_manager.take_from_pile(task_pile, CARRY_CAPACITY - carried_wood,
+		boards)
 	task_pile = null
 	# Manual pickup of a pile that already lies at a friendly building: relay
 	# the wood to the nearest wood depot instead (skipping depots that already
@@ -1322,6 +1468,9 @@ func _tick_pickup(delta: float) -> void:
 	# Standing area order (10g): fill the load from the next source in the area
 	# before hauling, exactly like the tree path does.
 	if _fills_full_load() and carried_wood < CARRY_CAPACITY and _next_area_source():
+		return
+	# Site/workshop worker (2026-12-20): a small pile does not end the trip either.
+	if not carry_hold and _top_up_for_job():
 		return
 	if carry_hold and carried_wood > 0:
 		# Aufnehmen und HALTEN (10h): kein Task.DELIVER. Der naechste Rechtsklick
@@ -1348,6 +1497,7 @@ func _tick_haul_pickup(delta: float) -> void:
 		return
 	if not _seek(_haul_source.delivery_point(), DELIVER_RANGE, delta, true):
 		return
+	_begin_load(false)
 	carried_wood += _haul_source.take_stored(CARRY_CAPACITY - carried_wood)
 	if carried_wood <= 0:
 		_stop_all()
@@ -1370,6 +1520,7 @@ func _tick_golem_pickup(delta: float) -> void:
 		_golem_goal = Vector3.INF   # he walked on while we arrived: follow him
 		return
 	_golem_goal = Vector3.INF
+	_begin_load(false)
 	carried_wood += wood_pile_manager.take_from_pile(pile, CARRY_CAPACITY - carried_wood)
 	if carried_wood <= 0:
 		_stop_all()
@@ -1395,7 +1546,7 @@ func _tick_deliver(delta: float) -> void:
 	if not _seek(target, DELIVER_RANGE, delta, true):
 		return
 	if wood_pile_manager != null:
-		wood_pile_manager.deposit(position, carried_wood)
+		wood_pile_manager.deposit(position, carried_wood, carries_boards)
 		carried_wood = 0
 	_end_subtask()
 
@@ -1475,7 +1626,9 @@ func _tick_upgrade(delta: float) -> void:
 func _job_needs_my_wood() -> bool:
 	if job == null or not is_instance_valid(job):
 		return false
-	var others: int = job.wood_incoming() - carried_wood - claimed_tree_yield()
+	var mine: int = carried_of(true) if _job_uses_boards() \
+		else carried_of(false) + claimed_tree_yield()
+	var others: int = job.wood_incoming() - mine
 	if job.under_construction:
 		return not job.demolishing and job.wood_needed_total() > others
 	if job.upgrading:
@@ -1486,10 +1639,10 @@ func _job_needs_my_wood() -> bool:
 		var ws: Workshop = job as Workshop
 		if not ws.is_usable():
 			return false
-		var incoming: int = -(carried_wood + claimed_tree_yield())
+		var incoming: int = -(carried_of(false) + claimed_tree_yield())
 		for b in ws.occupants:
 			if is_instance_valid(b):
-				incoming += b.carried_wood + b.claimed_tree_yield()
+				incoming += b.carried_of(false) + b.claimed_tree_yield()
 		return ws.stock_wood() + incoming < ws.stock_target()
 	return not job.demolishing and job.health > 0 and job.health < job.max_health \
 		and job.repair_wood_missing() > others
@@ -1558,6 +1711,28 @@ func _job_wants_wood() -> bool:
 	return job.wants_more_repair_wood()
 
 
+## Whether the job still needs wood BEYOND what this worker already carries
+## (2026-12-20). _job_wants_wood() counts our own remaining tree claim as
+## incoming, which is right for everybody else's decision but made the claimer
+## itself stop after one piece. Here the claim is left out, our carried wood stays in.
+func _job_wants_more_from_me() -> bool:
+	_claim_excluded = true
+	var wants: bool = _job_wants_wood()
+	_claim_excluded = false
+	return wants
+
+
+## Job worker with room in the load whose site still needs more: fetch the next
+## pile or tree near the site before delivering. True when a new sub-task started.
+func _top_up_for_job() -> bool:
+	if job == null or not is_instance_valid(job) or carried_wood <= 0 \
+			or carried_wood >= CARRY_CAPACITY or job.demolishing:
+		return false
+	if not _job_wants_more_from_me():
+		return false
+	return _try_fetch_wood()
+
+
 ## The job building just went into demolition (phase 10d): abandon whatever
 ## sub-task is running and re-choose. Without this a worker mid-flatten/chop/
 ## build/repair would never notice — _choose_job_task is only reached through the
@@ -1572,6 +1747,103 @@ func switch_to_demolish() -> void:
 	task_tree = null
 	task_pile = null
 	_end_subtask()   # Task.NONE -> the next tick picks DEMOLISH
+
+
+## Player order (right-click with braves on a FULL Sägewerk): carry its boards out
+## to where the sawmill delivers them (Sawmill.board_drop_point) until the store is
+## empty. False when this brave cannot.
+func order_board_haul(mill: Sawmill) -> bool:
+	if not can_take_orders() or not can_gather_wood():
+		return false
+	if mill == null or not is_instance_valid(mill) or not mill.is_usable() \
+			or mill.stored_boards() <= 0:
+		return false
+	_interrupt_tasks()
+	_board_mill = mill
+	_board_goal = Vector3.INF
+	_board_depot = null
+	task = Task.DELIVER
+	_reset_seek()
+	_set_state(State.GATHER)
+	return true
+
+
+## Loading a game: back on the board haul of `mill` (the store may still be unlinked).
+func resume_board_haul(mill: Sawmill) -> void:
+	if mill == null or not is_instance_valid(mill):
+		return
+	_interrupt_tasks()
+	_board_mill = mill
+	_board_goal = Vector3.INF
+	_board_depot = null
+	task = Task.DELIVER
+	_reset_seek()
+	_set_state(State.GATHER)
+
+
+## The Sägewerk whose boards this brave is carrying out (null: none).
+func board_haul_mill():
+	if _board_mill != null and is_instance_valid(_board_mill):
+		return _board_mill
+	return null
+
+
+## One board-haul step: empty-handed walk to the sawmill's entrance and take a load
+## from the store; loaded walk to the drop point and put it down (into the depot's
+## rack, else onto the pile there). Ends when the store is empty — a worker then goes
+## back in (and also once the emptying is over), anyone else stands idle.
+func _tick_board_haul(delta: float) -> void:
+	var mill = board_haul_mill()
+	if mill == null or not mill.is_usable():
+		_end_board_haul()
+		return
+	if carried_wood > 0 and not carries_boards:
+		if wood_pile_manager != null:
+			wood_pile_manager.deposit(position, carried_wood, false)
+		carried_wood = 0
+	task = Task.DELIVER   # (keeps the fetch call-off and the idle checks away)
+	if carried_wood <= 0:
+		if mill.stored_boards() <= 0 or (state == State.BUILD and not mill.emptying):
+			_end_board_haul()
+			return
+		if not _seek(mill.delivery_point(), DELIVER_RANGE, delta, true):
+			return
+		_begin_load(true)
+		carried_wood += mill.take_boards(CARRY_CAPACITY - carried_wood)
+		_board_goal = Vector3.INF
+		_reset_seek()
+		if carried_wood <= 0:
+			_end_board_haul()
+		return
+	if _board_goal == Vector3.INF:
+		_board_goal = mill.board_drop_point()
+		var target = mill.board_drop_target()
+		_board_depot = target if target is WoodDepot else null
+	if not _seek(_board_goal, DELIVER_RANGE, delta, true):
+		return
+	if wood_pile_manager != null:
+		if _board_depot != null and is_instance_valid(_board_depot):
+			carried_wood -= (_board_depot as WoodDepot).store_wood(carried_wood, true)
+		if carried_wood > 0:
+			wood_pile_manager.deposit(_board_goal, carried_wood, true)
+	carried_wood = 0
+	_board_goal = Vector3.INF
+	_board_depot = null
+	_reset_seek()
+
+
+func _end_board_haul() -> void:
+	_board_mill = null
+	_board_goal = Vector3.INF
+	_board_depot = null
+	if carried_wood > 0 and wood_pile_manager != null:
+		wood_pile_manager.deposit(position, carried_wood, carries_boards)
+		carried_wood = 0
+	if state == State.BUILD and job is Workshop:
+		task = Task.PRODUCE   # back in to saw
+		_reset_seek()
+	else:
+		_stop_all()
 
 
 ## Ends the current sub-task and re-chooses after `retry` seconds. Success
@@ -1591,12 +1863,11 @@ func _end_subtask(retry: float = 0.0) -> void:
 
 
 # --- Loose chopping (manual order, no job) ----------------------------------------
-## Chop ONE piece of wood, carry it to the nearest own building (preferring an
-## existing pile there), then return to the chopping spot and take the next
-## piece — one at a time, not a full load.
-## An AREA order (has_chop_area, phase 10e) instead fills CARRY_CAPACITY before
-## delivering; every deviating branch below is guarded by has_chop_area(), so
-## the single-tree path stays exactly as it was.
+## Chop a full load (CARRY_CAPACITY), carry it to the nearest own building
+## (preferring an existing pile there), then return to the chopping spot. Until
+## 2026-12-20 the single-tree order carried ONE piece per trip; now every loose
+## order fills the load (user spec: same load size everywhere). An AREA order
+## (has_chop_area, phase 10e) additionally chains to lying wood in the area.
 
 func _tick_loose_chop(delta: float) -> void:
 	if not _tree_valid(task_tree):
@@ -1622,24 +1893,27 @@ func _tick_loose_chop(delta: float) -> void:
 	_chop_timer -= delta
 	if _chop_timer <= 0.0:
 		var got: int = tree_manager.harvest_tree(task_tree) if tree_manager != null else 0
+		_begin_load(false)
 		carried_wood += got
 		_loose_return_pos = position
-		# Area order: keep filling the load, and prefer staying on the SAME tree
-		# (harvest_tree only ever takes one piece and the claim is already ours,
-		# so the next piece costs zero walking).
-		if _fills_full_load() and carried_wood < CARRY_CAPACITY \
+		# Keep filling the load, and prefer staying on the SAME tree (harvest_tree
+		# only ever takes one piece and the claim is already ours, so the next piece
+		# costs zero walking). Since 2026-12-20 for every loose order, the
+		# single-tree right-click included (it used to carry one piece per trip).
+		if carried_wood < CARRY_CAPACITY \
 				and _tree_valid(task_tree) and task_tree.wood_yield() > 0:
 			_chop_timer = task_tree.chop_time()
 			return
-		# One piece per trip: release the tree and carry this single wood back
-		# to the drop-off, then come back for the next piece.
+		# Load full or tree spent: release the tree.
 		if tree_manager != null and _tree_valid(task_tree):
 			tree_manager.release_claim(task_tree, self)
 		task_tree = null
 		_set_working(false)
-		# Load not full yet and the tree is spent: chain to the next area source
-		# (tree, else lying wood) instead of walking a half-empty load home.
-		if _fills_full_load() and carried_wood < CARRY_CAPACITY and _next_area_source():
+		# Load not full yet and the tree is spent: chain to the next source (area:
+		# tree, else lying wood; single tree: its neighbour) instead of walking a
+		# half-empty load home.
+		if carried_wood < CARRY_CAPACITY and (_next_area_source() if _fills_full_load() \
+				else _next_loose_tree()):
 			return
 		if carried_wood > 0:
 			_start_loose_deliver()
@@ -1707,7 +1981,7 @@ func _tick_loose_deliver(delta: float) -> void:
 			if building == null:
 				# No building anywhere: drop the wood on the spot (old behaviour).
 				if wood_pile_manager != null:
-					wood_pile_manager.deposit(position, carried_wood)
+					wood_pile_manager.deposit(position, carried_wood, carries_boards)
 					carried_wood = 0
 				task = Task.CHOP
 				if not _next_loose_tree() and not _area_retry_hold():
@@ -1728,9 +2002,9 @@ func _tick_loose_deliver(delta: float) -> void:
 		# destroyed) and `is` on a freed instance is a script error (user bug 2026-11-21).
 		if is_instance_valid(_loose_deliver_building) \
 				and _loose_deliver_building is WoodDepot:
-			carried_wood -= (_loose_deliver_building as WoodDepot).store_wood(carried_wood)
+			carried_wood -= (_loose_deliver_building as WoodDepot).store_wood(carried_wood, carries_boards)
 		if carried_wood > 0:
-			wood_pile_manager.deposit(position, carried_wood)
+			wood_pile_manager.deposit(position, carried_wood, carries_boards)
 		carried_wood = 0
 	_loose_deliver_goal = Vector3.INF
 	_loose_deliver_building = null
@@ -1984,6 +2258,9 @@ func _interrupt_tasks() -> void:
 		(job as Workshop).release_worker(self)
 	workshop_inside = false
 	job = null
+	_board_mill = null
+	_board_goal = Vector3.INF
+	_board_depot = null
 	task = Task.NONE
 	task_cell = Vector2i(-1, -1)
 	task_tree = null
@@ -2020,7 +2297,7 @@ func _interrupt_tasks() -> void:
 	_carry_drop_into = null
 	_set_working(false)
 	if carried_wood > 0 and wood_pile_manager != null:
-		wood_pile_manager.deposit(position, carried_wood)
+		wood_pile_manager.deposit(position, carried_wood, carries_boards)
 		carried_wood = 0
 	# Starting a worker task cancels any pending MOVE intent: a brave recruited
 	# mid-walk (or one that just finished a job and drops to IDLE through here)
@@ -2231,12 +2508,16 @@ func _anim_base() -> StringName:
 func _carry_or(base: StringName) -> StringName:
 	if carried_wood <= 0:
 		return base
+	if carries_boards:
+		return &"carry_boards_walk" if base == &"walk" else &"carry_boards"
 	return &"carry_walk" if base == &"walk" else &"carry"
 
 
-## Whether this brave fills its whole CARRY_CAPACITY before hauling. True for the
-## standing area order (10e) and for a supply job (10g): one wood per 40-m trip is
-## worthless. The single-tree right-click keeps its one-piece-per-trip behaviour.
+## Whether this brave chains on to the next AREA source (tree, else lying wood)
+## to fill its load: the standing area order (10e) and a supply job (10g). Since
+## 2026-12-20 every gatherer fills CARRY_CAPACITY; this flag only picks the source
+## chain (the single-tree order tops up from the neighbouring tree, job workers via
+## _top_up_for_job).
 func _fills_full_load() -> bool:
 	return has_chop_area() or has_supply_job()
 
@@ -2268,9 +2549,9 @@ func _drop_held_wood() -> void:
 	# non-depot targets as a normal ground pile — which an own building absorbs.
 	if is_instance_valid(_carry_drop_into) and _carry_drop_into is WoodDepot \
 			and (_carry_drop_into as WoodDepot).is_usable():
-		carried_wood -= (_carry_drop_into as WoodDepot).store_wood(carried_wood)
+		carried_wood -= (_carry_drop_into as WoodDepot).store_wood(carried_wood, carries_boards)
 	if wood_pile_manager != null and carried_wood > 0:
-		wood_pile_manager.deposit(position, carried_wood)
+		wood_pile_manager.deposit(position, carried_wood, carries_boards)
 	carried_wood = 0
 	_carry_drop_into = null
 	carry_hold = false
@@ -2323,6 +2604,11 @@ func _neediest_target_in_reach() -> Building:
 func _delivery_demand(building: Building) -> int:
 	if building.demolishing:
 		return 0
+	# The load only serves a building of its own material (Paket 2); a rack takes both.
+	if not (building is WoodDepot) and building.builds_with_boards() != carries_boards:
+		return 0
+	if carries_boards and building is Workshop:
+		return 0
 	if building.under_construction:
 		return maxi(0, building.wood_needed_total() - building.wood_incoming())
 	if building.upgrading:
@@ -2334,7 +2620,7 @@ func _delivery_demand(building: Building) -> int:
 			return 0
 		var have: int = wood_pile_manager.wood_in_radius(
 			building.delivery_point(), Building.ABSORB_RADIUS)
-		return maxi(0, (building as Workshop).product_wood() - have)
+		return maxi(0, (building as Workshop).stock_target() - have)
 	if building is WoodDepot:
 		# A rack is a BUFFER, not a consumer: it competes only up to one upgrade's
 		# worth, so a hut that actually wants to grow always outranks it.

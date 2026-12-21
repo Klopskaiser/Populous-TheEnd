@@ -213,20 +213,23 @@ func _shred_trees_and_scatter_piles() -> void:
 	if wpm != null:
 		for pile in wpm.piles_in_radius(position, radius):
 			var amount: int = pile.amount
+			var boards: int = pile.boards
 			var at: Vector3 = pile.position
 			wpm.remove_pile(pile)
-			_spawn_debris(at, amount)
+			_spawn_debris(at, amount, false, boards)
 
 
 ## Launches one flying wood chunk from `at` carrying `wood` (0 = a sapling that
 ## vanishes on landing). With `fling_now` the chunk is flung straight from `at`
 ## instead of spiralling up the funnel first (mid-air siege explosion).
-func _spawn_debris(at: Vector3, wood: int, fling_now: bool = false) -> void:
+func _spawn_debris(at: Vector3, wood: int, fling_now: bool = false,
+		boards: int = 0) -> void:
 	if unit_manager == null:
 		return
 	var debris: TornadoDebris = TornadoDebris.new()
 	debris.setup(at, wood, terrain_data, unit_manager.wood_pile_manager, self,
 		randf() * TAU, top_height, radius * 0.9, fling_now)
+	debris.set_boards(boards)   # boards fly with the pile (Paket 2)
 	# Wood rides the flaring wall too (same cone as the riders).
 	debris.spiral_r1 = radius_at_height(top_height) * 0.9
 	unit_manager.register_projectile(debris)

@@ -48,6 +48,10 @@ var _dragging: bool = false
 ## TerrainData.scorch_version the image shows, and the burnt cells painted for it.
 var _scorch_seen: int = 0
 var _scorch_drawn: Dictionary[int, bool] = {}
+## Fog of war (2026-12-20): the player's darkness grid (FogOfWar.player_overlay) and the
+## fog version it shows.
+var _fog_tex: ImageTexture = null
+var _fog_version: int = -1
 
 
 ## The sea's colours on this map (WorldLook); set before setup().
@@ -80,7 +84,50 @@ func _process(delta: float) -> void:
 	if _overlay_timer <= 0.0:
 		_overlay_timer = OVERLAY_INTERVAL
 		_refresh_scorch()
+		_refresh_fog()
 		queue_redraw()
+
+
+## The active fog of war, or null (no fog: everything is drawn as before).
+static func _active_fog() -> FogOfWar:
+	var fog: FogOfWar = FogOfWar.active
+	return fog if fog != null and fog.enabled and fog.player_overlay != null else null
+
+
+func _refresh_fog() -> void:
+	var fog: FogOfWar = _active_fog()
+	if fog == null or fog.version == _fog_version:
+		return
+	_fog_version = fog.version
+	var img: Image = fog.player_overlay.duplicate() as Image
+	if round_mask and _terrain_data != null:
+		# The fog grid is square: clear it outside the disc, the corners stay transparent.
+		if _fog_outside == null or _fog_outside.get_width() != img.get_width():
+			_build_fog_outside(fog)
+		img.blit_rect_mask(_fog_clear, _fog_outside, Rect2i(Vector2i.ZERO, img.get_size()),
+			Vector2i.ZERO)
+	if _fog_tex == null:
+		_fog_tex = ImageTexture.create_from_image(img)
+	else:
+		_fog_tex.update(img)
+
+
+## Masks of the fog cells off the disc (alpha 1) and a fully transparent fill.
+var _fog_outside: Image = null
+var _fog_clear: Image = null
+
+
+func _build_fog_outside(fog: FogOfWar) -> void:
+	var n: int = fog.grid_w
+	_fog_outside = Image.create_empty(n, n, false, Image.FORMAT_LA8)
+	_fog_clear = Image.create_empty(n, n, false, Image.FORMAT_LA8)
+	for z in range(n):
+		for x in range(n):
+			var cell: Vector2i = Vector2i(int((float(x) + 0.5) * fog.cell_m),
+				int((float(z) + 0.5) * fog.cell_m))
+			if cell.x >= _terrain_data.size or cell.y >= _terrain_data.size \
+					or not _terrain_data.in_disc(cell):
+				_fog_outside.set_pixel(x, z, Color(1, 1, 1, 1))
 
 
 ## Burnt ground (2026-12-10) shows dark on the map and fades with the ground.
@@ -205,13 +252,29 @@ func _draw() -> void:
 		for tree: TreeResource in _tree_manager.trees:
 			_draw_point(_to_map(tree.position, s, world), center, radius,
 				Color(0.15, 0.3, 0.12), 1.0)
+	# Fog of war (2026-12-20): never seen dark, seen before dimmed; enemy buildings only
+	# once seen (ghosts of the destroyed ones included), enemy units only in sight.
+	var fog: FogOfWar = _active_fog()
+	if fog != null:
+		if _fog_tex == null:
+			_refresh_fog()
+		var fog_px: float = s * fog.extent() / world
+		draw_texture_rect(_fog_tex, Rect2(Vector2.ZERO, Vector2(fog_px, fog_px)), false)
+		for rec in fog.memory_of(fog.player_tribe):
+			if FogOfWar.is_ghost(rec):
+				_draw_square(_to_map(rec["pos"], s, world), center, radius,
+					_tribe_color(rec["tribe"]))
 	if _building_manager != null:
 		for b: Building in _building_manager.buildings:
+			if fog != null and (b._destroyed or not fog.player_shows_building(b)):
+				continue
 			var col: Color = _tribe_color(b.tribe_id)
 			_draw_square(_to_map(b.center_world(), s, world), center, radius, col)
 	if _unit_manager != null:
 		for u: Unit in _unit_manager.units:
 			if u.state == Unit.State.DEAD:
+				continue
+			if fog != null and fog.hides_unit(u):
 				continue
 			_draw_point(_to_map(u.position, s, world), center, radius,
 				_tribe_color(u.tribe_id), 2.0)

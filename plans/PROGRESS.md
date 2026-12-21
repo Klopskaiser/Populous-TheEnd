@@ -15360,3 +15360,305 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
 - Gemerkte Vorschläge (Opfer-Wachstum, 1000 Mana, 10 % + 4 Unterhalt, Flächen −15 %, 15 % bis 60 m, dann +10 m bis
   200 m, 1200 LP, 10 LP/s) mit Wachstumstabelle in `docs/game_spec.md` §4 „Engelsgolemin“.
 - Prüfung: `tests/test_angel_golem.gd` (neu); `test_demon_golem.gd` zählt den vollen Satz jetzt mit +4.
+
+## 2026-12-20: Zaubersperre, eine Golem-Ladung, Försterei hinter der Kaserne (Paket 1)
+
+- Erster Schritt zu drei Ausbaurichtungen (Magie / Technik / Natur), Nutzervorgabe. Details `docs/game_spec.md` §6
+  „Zaubersperre“.
+- `Spell.locked` + `Tribe.SPELL_PREREQUISITES` / `spell_unlocked` / `refresh_spell_locks` (jeder Tick): die vier
+  Golemzauber laden nur mit fertiger Ritualkammer, Baumwachstum nur mit fertiger Försterei; gespeicherte Ladungen
+  bleiben einsetzbar. `Balance.SPELL_GOLEM_MAX_CHARGES` 2 → 1 (alle vier Golemzauber).
+- `Tribe.BUILDING_PREREQUISITES`: Försterei braucht eine fertige Kaserne.
+- Zauberleiste dimmt gesperrte Zauber, Tooltip „Gesperrt — lädt erst mit …“; Handbuch nennt die Bedingungen.
+- KI: jede baut eine Ritualkammer als Golem-Schlüssel (`AI_GOLEM_KEY_CHAMBERS`, opfern nur die Fuchsmagierin),
+  Försterei-Sprossen warten auf die Kaserne, gesperrte Zauber zählen in der Ladeplanung als voll.
+- Prüfung: `tests/test_spell_locks.gd` (neu); angepasst `test_ai.gd`, `test_siege.gd` (Ritualkammer nach dem
+  Tempel), `test_ai_shamans.gd`, `test_golem.gd`, `test_spells.gd`. Suite grün: 12.242 Checks.
+
+## 2026-12-20: Einheitliche Holzfuhren (2 Holz je Gang)
+
+- `Balance.WORKER_CARRY_CAPACITY` = 2 (vorher `Brave.CARRY_CAPACITY` 3), Nutzervorgabe; später auch 2 Bretter.
+- Ursache der wechselnden Fuhren: Bauarbeiter fragten nach jedem Hieb `_job_wants_wood`, und die Baustelle zählte
+  ihren eigenen restlichen Baum (`claimed_tree_yield`) als unterwegs. Neu `_job_wants_more_from_me` (eigener Claim
+  ausgenommen) und `_top_up_for_job` (leerer Baum oder kleiner Stapel: Rest am nächsten Stapel/Baum holen). Der
+  Einzelbaum-Rechtsklick füllt die Ladung ebenfalls.
+- Gemessen (Kaserne, 10 Holz, 4 Braves, 3-Holz-Bäume): alte Prüfung [2, 2, 2, 2, 1, 1], neu [2, 2, 2, 2, 2].
+  Hüttenausbau (4 Holz, 3 Braves): alt [1, 2, 1], neu [2, 2] — gleicher Weg über `Hut.wants_upgrade_wood`.
+- Prüfung: `tests/test_wood_loads.gd` (neu); angepasst `test_economy.gd` (Einzelbaum füllt die Ladung),
+  `test_harvest_area.gd`, `test_wood_depot.gd` (Stapel = eine Fuhre), `test_trees.gd` (Planier-Prüfung nur, solange
+  ein Baum steht).
+
+## 2026-12-20: Nebel des Krieges
+
+- Nutzervorgabe: jeder Stamm sieht nur, was seine Einheiten und Gebäude sehen; die KI schummelt nicht. Regeln,
+  Werte und Grenzen in `docs/game_spec.md` §3 „Nebel des Krieges“, KI in §7, Spielstand in §11; Werte in
+  `docs/game_mechanics.md` §2 „Sichtweiten“. Nutzerwahl: Startplätze bekannt, im Skirmish immer an (kein Schalter,
+  `MatchConfig.fog_of_war` für die Kampagne), Golemin max(10 m, Reichweite), Gebäude 8 m ab Rand. Nachgereicht: der
+  Nebel deckt sich wieder zu; Gebäude, Bäume und Gelände bleiben, Einheiten, Fahrzeuge, Zauber und Geschosse nur in
+  aktiver Sicht.
+- Neu: `scripts/core/fog_of_war.gd` (Sichtgitter 2 m je Stamm als LA8-Bild, Stempeln per `Image.blit_rect_mask`
+  mit zwischengespeicherten Pinseln, Doppelstempel per Zellmarke übersprungen; ein Stamm je Physikschritt, Spieler
+  0,25 s, KI 0,5 s; Gebäudegedächtnis mit Geistern; Speichern/Laden/Fingerabdruck), `scripts/ui/fog_view.gd` +
+  `shaders/fog_of_war.gdshader` (Vollbildschicht über Tiefen-Rekonstruktion, weich überblendet; Ausblenden von
+  Fahrzeugen, Golems und der Gruppe `fog_fx`; 3D-Geister zerstörter Gebäude). `FogOfWar.active` statt eines
+  GameState-Felds: `-s`-Skripte, die Einheitenszenen per `const preload` laden, kennen beim Kompilieren keine
+  Autoloads (Fehler „Identifier not found: GameState“ in `benchmark_fog.gd`).
+- Angepasst: `AIController` (`fog`, `_sees`, `_knows`, `_fog_memory`; Bedrohung, Wellen-/Vorstoßziele, Zielstamm,
+  Arena, Zauberwahl), `AIGolems.foes_in_sit_reach`, `UnitRenderer` (Feindsprites und Schatten ausgeblendet, nur bei
+  Bewegung oder neuer Sicht geprüft), `Minimap`, `SelectionManager` (kein Anwählen/Angreifen ungesehener Feinde),
+  `StatusFxRenderer`, `StarsRenderer`, `WaterFxRenderer`, `UnitManager.register_projectile` (Gruppe `fog_fx`),
+  `Main`, `GameSnapshot`, `SnapshotContext`, `MatchConfig`, `Balance.FOG_*`.
+- Gemessen (`tests/benchmark_fog.gd`, 288er-Karte, 4 × 1000 Braves, 20 Runden): 1,32 ms je Auffrischung in den Basen
+  (schlimmste 1,99), 2,14 ms verteilt (schlimmste 2,79); mit den echten Takten rund 13–21 ms je Sekunde. Erster
+  Stand ohne Zellmarke und Fußeinheiten-Schnellweg: 2,6–3,5 ms. GDScript-Schleife statt Blit: 22 ms für 4000
+  Stempel, Blit 3,6 ms.
+- KI-Partie (`tests/diag_ai_match.gd -- map=insel sim=1200 report=300`, jetzt standardmäßig mit Nebel, `fog=0`
+  schaltet ab): läuft durch, Stamm 3 bleibt mit Pop 978 übrig; gemerkte Feindgebäude je Stamm nach 300 s
+  18,6,17,19, am Ende 31,7,17,3; Sicht im Schnitt 0,08–0,16 ms je Bild, schlimmstes Bild 1,7–2,8 ms, im letzten
+  Abschnitt einmal 9,2 ms (Ursache nicht untersucht; dort fallen die letzten Stämme).
+- Prüfung: `tests/test_fog_of_war.gd` (neu, 65 Checks: Sichtwerte, Erkunden, Gebäudesaum/Turm, Doppelstempel,
+  Gedächtnis und Geister, Startwissen, ohne Nebel, Speichern/Laden mit gleichem Fingerabdruck, MatchConfig, KI
+  übersieht Plünderer außer Sicht, KI marschiert auf Gemerktes, Zauberwert nur gegen Gesehenes). Suite grün:
+  12.317 Checks. Ladecheck sauber. Rundlauf `-- skirmish=3 save-roundtrip=240 roundtrip-run=120`: IDENTISCH
+  (229 Zeilen); ein früherer Lauf wich an einem Brave mit `garrison_go` um 1 m ab (Nebel-Zeilen gleich) — die
+  bekannte sporadische Rundlauf-Abweichung, nicht der Nebel.
+- Nur im Spiel prüfbar: Optik der Nebelschicht und des Überblendens, Himmel/Rand der Scheibe unberührt,
+  Minimap-Nebel, Ausblenden von Feind-Sprites/Fahrzeugen/Golems/Effekten, Geister, Hover/Picking im Nebel, Kosten
+  der Vollbildschicht.
+
+## 2026-12-20: Bretter, Sägewerk, verstärkter Wachturm (Paket 2)
+
+- Nutzervorgabe (Technik-Richtung): Sägewerk nach der Ausbildungshalle, Bretter als zweites Baumaterial, verstärkter
+  Wachturm als eigenes Gebäude aus 4 Brettern. Regeln und Werte in `docs/game_spec.md` §5 „Bretter, Sägewerk und
+  verstärkter Wachturm“, Tabelle in `docs/game_mechanics.md` §4.
+- Stapel: `WoodPile.boards` neben `amount` (Holz), gemeinsames `MAX_AMOUNT`; `WoodPileManager`-API mit optionalem
+  `boards`; `no_merge` für das Sägewerkslager; Sprite zeichnet Bretter als Plankenpaare; `TornadoDebris.boards`;
+  Holzstation lagert gemischt; Spielstand speichert `boards`/`no_merge` und das Lager des Sägewerks.
+- Tragen: `Brave.carries_boards`, `carried_of`, `_begin_load`, `_pile_material`; Brettergebäude
+  (`Building.builds_with_boards`) holen nur aus Bretterstapeln (`_best_board_pile`, `BOARD_FETCH_RADIUS`),
+  `wood_incoming`/Absorption/Reparatur/Rückgabe zählen dort Bretter. Tragebilder `carry_boards(_walk)` für Brave
+  und Techniker (Hilfsagent, `tools/einheiten`).
+- Neu `Sawmill` (erbt `Workshop`, eigener Produktionstakt, `wants_outside_fetch`), `ReinforcedWatchtower` (erbt
+  `Watchtower`; dessen Werte jetzt virtuell: `crew_capacity`, `spell_ward_radius`, `sight_radius`,
+  `platform_stand_y`), `Building.overlay_y`. Modelle `sawmill.glb`, `reinforced_watchtower.glb` (Hilfsagent,
+  `tools/gebaeude`, Module `saegewerk.py`, `wachturm2.py`), Handbuchbilder.
+- KI: Sägewerk-Sprosse, Bretterturm-Sprosse (nur mit 4 Brettern auf Lager), `_tick_sawmills` (Vorrat 8 ohne
+  Bedarf), Brettergebäude nicht im Holzbedarf.
+- Prüfung: `tests/test_boards.gd` (neu, 55 Checks); Suite 12.386 grün, Ladecheck sauber. Rundlauf
+  `-- skirmish=3 save-roundtrip=240 roundtrip-run=120` IDENTISCH (270 Zeilen); bei 300 s wich ein Brave um 0,1 m
+  ab (stand auf einer gesperrten Zelle, beim Laden auf die Zellmitte gesetzt — die bekannte sporadische
+  Abweichung). KI-Partie `map=insel sim=1500`: zwei Stämme bauen ein Sägewerk und halten 8–9 Bretter auf Lager;
+  verstärkte Türme baut keiner, weil die aggressive KI den Bauleiter nie bis zu den Wachtürmen durchläuft
+  (Hütte/Kriegerlager gehen vor; normale Türme ebenfalls 0).
+
+## 2026-12-20 abends: Sägewerk 7 × 7, Säge in Bewegung, sichtbarer Arbeiter
+
+- Nutzervorgaben: Sägewerk größer, knapp unter dem Feuertempel (8 × 8, Modell 7,6 × 7,8 × 4,95 m) → 7 × 7
+  (`Balance.SAWMILL_FOOTPRINT`). Modell: alte Halle um 1,15 vergrößert hinten, davor Holzplatz (Schienen, Polter,
+  Sägebock), 6,78 × 6,92 × 4,80 m, 1090 Dreiecke; `Sawmill.BOARD_SLOTS`/`BOARD_STACK_TOP` (0,47) auf den neuen
+  Stapel; Handbuchbild neu.
+- Bewegung: fünf Teile als eigene Objekte (`modelle/saegewerk.py` `TEILE`), `SawmillLook` rechnet die Kurbeltriebe
+  nach (Gatterhub 0,37 m, Kreuzkopf 0,57 m im Spielmaß). Gatterkurbel von 0,20 auf 0,16 m, Rahmen höher (ab 0,49 m),
+  Kolbenstange mit Überlänge, damit nichts durchstößt.
+- Arbeiter: Schaufigur-Brave nur im `UnitRenderer` (siehe game_spec §5), Runde Polter → Blochwagen → Stapel.
+- Prüfung: `tests/test_boards.gd` 70 Checks (Kurbeltriebe bleiben zwischen Schwelle und Gatterhaupt bzw. im
+  Zylinder, Teile im Modell, Look fügt keine Einheit hinzu); Optik `tests/diag_sawmill_look.gd` (neu, ohne
+  `--headless`): Schwungrad dreht, Gatter hebt sich, Arbeiter läuft seine Runde, auch bei Ausrichtung Ost.
+
+- Modell Dampfmaschinenhalle (Nutzervorgabe 2026-12-20 abends, für Paket 3; noch ohne Spielszene):
+  `tools/gebaeude/modelle/dampfhalle.py` (Auftrag `dampf`) → `assets/models/buildings/steam_factory.glb`,
+  Footprint 8 × 10 (Tor an der kurzen Südseite, licht 3,60 × 3,20 m, Rolltor), 7,97 × 9,72 × 8,21 m, 1162 Dreiecke;
+  drei Schornsteine 7,0 / 7,6 / 8,2 m; bewegte Teile `dampf_schwungrad`, `dampf_balancier`, `dampf_pleuel`,
+  `dampf_kolben`, `dampf_baer` (Drehpunkte und Kopplung in `tools/gebaeude/LIESMICH.md`); Skelett 140 Balken
+  (0 draußen, 0 zu nah), 8 Effekte, Zeichen `stamm_zahnrad`. Im Spiel noch nicht angesehen.
+- Nachtrag (Nutzervorgaben abends): Dampfmaschinenhalle ohne Ziegel (Bruchsteinsockel und -pfeiler, Bretterwände),
+  stehender Kessel mit kleiner Feuertür statt breiter Glutfront, zwei eingebundene Schornsteine aus Bruchstein
+  (Hallenschornstein durchs Dach 7,0 m, Kesselschornstein mit Sockel und Rauchrohr 8,2 m); 1326 Dreiecke, Skelett
+  114 Balken (0 / 0).
+- Tempel: Glutfenster der Laterne → spitzbogige Kirchenfenster (`tempel_kirchenglas`, bunt mit Bleiruten, alle gleich),
+  Arbeitseffekt neue Effektart `glanz` (blau-goldenes Licht fällt ruhig aus den Fenstern; `BuildingWorkFx.KINDS`,
+  `EFFEKT_ARTEN`), Knauf weiter `licht`; Handbuchbild neu. `temple_glut.png` ist seitdem unbenutzt.
+- Nachtrag 2: Dampfmaschinenhalle wieder mit drei Schornsteinen (zweite Hallenesse Ost 7,6 m durchs Dach), keine Glut
+  mehr im Torschlund (Laufkran, Werkzeugbrett), Kessel Ø 2,0 m bis 4,32 m; 1506 Dreiecke, Skelett 0 / 0.
+
+
+### 2026-12-20 nachts: Luftschiff greift im Flug an
+- Nutzervorgabe: Die Leute auf dem Luftschiff greifen auch an, während es fliegt (später beim Dampfpanzer das
+  Fahrzeug selbst). `Airship._tick_deck_combat` bricht bei `State.MOVE` nicht mehr ab: Feuerkrieger an Deck feuern
+  im Stand und im Flug, Prediger bekehren weiter nur im Stand (Kanal bricht beim Losfliegen ab), die Schamanin hält
+  das Schiff zum Zaubern wie bisher an. Normaler Flugbefehl hält nicht an, Angriffsmarsch hält wie bisher.
+- Test `test_deck_firewarrior_fires_while_flying_preacher_does_not_convert` (test_airship.gd, jetzt 233/0);
+  `test_deck_firewarrior_fires_with_bonus_reach_only_standing` heißt jetzt `…_with_bonus_reach` (prüfte nie den Flug).
+- Spec: `docs/game_spec.md` §4 „Luftschiff: Angriff im Flug“.
+- Daneben im Gymnastikschuh-Repo: `fahrzeuge.html` zeigt alle Fahrzeugmodelle mit nachgerechneten Animationen
+  (Port von `FlakRig`, `SiegeEngine.arm_snap`); Modelle über `serve.js` `/populous/units/` aus diesem Projekt.
+
+### 2026-12-20 nachts: Modell Tierfarm (Natur-Zweig, noch ohne Spielszene)
+- Nutzervorgabe: Modell für die Tierzucht, Footprint 7 × 5 (breiter als lang). `tools/gebaeude/modelle/tierfarm.py`
+  (Auftrag `tier`) → `assets/models/buildings/animal_farm.glb` (+ `_skelett.json`, `_effekte.json`); 6,83 × 4,82 × 4,00 m,
+  1033 Dreiecke. Scheune mit Steinkamin links, Hof mit Heuhaufen und Holzannahme, Pferch rechts mit Trog und fünf Tieren
+  als eigenen Knoten (`tier_schaf_1..3`, `tier_schwein_1..2`, Ursprung unter dem Tier). Skelett 42 Balken (0 / 0),
+  Effekte `rauch`, `blatt` (Heu), `staub`; Zeichen `stamm_hufeisen`. Optik-Diagnose `tests/diag_animal_farm_look.gd`.
+  Abnahme durch den Nutzer offen.
+
+### 2026-12-20 nachts: Modelle der beiden Dampfpanzer (Paket 3, noch ohne Spielcode)
+- `tools/fahrzeuge/dampfpanzer_bauen.py` (`bolzen`, `kanone`, `alle`; `dampfpanzer_bauen.sh` baut, importiert, zeigt)
+  → `assets/models/units/steam_tank_crossbow.glb` (2,30 × 3,30 × 3,00 m, 5654 Dreiecke, Räder Ø 1,80 / 0,70) und
+  `steam_tank_cannon.glb` (2,60 × 3,70 × 3,00 m, 6416 Dreiecke, vier Räder Ø 1,45, zwei Schlote). Nutzervorgaben:
+  Kessel, gezackte Metallschornsteine (Oberkante 3,0 m), eisenbeschlagene Bohlenräder mit Dornen, Schwungrad und
+  Riemen sichtbar, Stachelbug vorn, Fahrzeug tief, Türme niedrig; Kolben im liegenden Zylinder mit Pleuel (`Piston`,
+  `ConRod`); Waffen auf `Turret` (±90°) > `Elevation` (−15 … +10°); Kanone als Bombarde auf Holzschlitten
+  (`Sled`, Rücklauf 0,35 m); Armbrust mit Spanntrieb und Magazin nach dem FlakRig-Vertrag (Abweichung
+  `LIMB_RELAX` 0,0933, keine `TowerPulley`/`Anchor*`, Pulley/Belt treiben die Räder). Vertrag und Formeln:
+  `tools/fahrzeuge/LIESMICH.md` „Dampfpanzer“. Optik-Diagnose `tests/diag_steam_tank_models.gd`.
+- Für den Spielcode offen: FlakRig parametrieren (Federweg, keine Scheiben beim Spannen), `ConRod` bewegen.
+
+## 2026-12-20 nachts: Dampfmaschinenhalle, Dampfpanzer und Tierfarm im Spiel (Paket 3, Natur-Zweig)
+- Werte nach Nutzervorgabe in `Balance` (`STEAM_*`, `ANIMAL_FARM_*`, `MEAT_*`); Spezifikation und Umsetzung in
+  `docs/game_spec.md` §5 „Dampfmaschinenhalle und Dampfpanzer“ und „Tierfarm“, Werte in `docs/game_mechanics.md`.
+- Brettergebäude: Materialanteil je Brett halb so lang (`BUILD_WORK_PER_BOARD`). `Workshop.stock_uses_boards`:
+  Vorrat, Holen und Produktion der Halle laufen mit Brettern.
+- `SteamFactory` (+ `SteamFactoryLook`), `SteamTank` / `SteamTankCrossbow` / `SteamTankCannon`, `SteamTankParts`
+  (auch für den neuen Dampfantrieb des Luftschiffs: `Airship._tick_engine`, Schraube ×2). Panzer = Fahrzeug mit
+  Lebenspunkten: `CrewedVehicle.has_hull_health()` / `houses_crew()`; Ausnahmen an den Fahrzeug-Stellen (Golem-
+  Zielfilter `Golem.plain_vehicle`, Angriff auf die Besatzung, Bolzen, Sicht). Fußvolk geht durch
+  (`UnitManager.FLAG_NO_UNIT_PUSH`). `SiegeShot` mit `iron_ball`/`spawns_lava`, `FlakRig` mit `limb_relax`/
+  `drives_pulley`. Kugelmagazin der Kanone: Nachrutschen nach dem Schuss, Klappe beim Nachladen.
+- `AnimalFarm`: Holz auf fünf Stapelplätzen, Fleischzähler mit `meat_01..10`; Buff beim Stamm (`Tribe.tick_meat`,
+  `meat_breeding_bonus`, `Hut._spawn_rate_factor`).
+- Bedienung: Baumenü (Halle, Tierfarm), Knöpfe „Techniker auffüllen“ / „Techniker aussteigen“, Infozeilen (LP,
+  Stufe, Magazin; Holz, Fleisch, Fleisch-Bonus), Fertigungsschalter je Panzer, Icons, Handbuch mit Bildern.
+- KI: Halle nach Sägewerk mit 15 Brettern auf Lager, Tierfarm nach Försterei, Techniker als Arbeiter und
+  Panzerbesatzung (`_crew_tank`, fehlende werden ausgebildet), Sägewerk sägt auch für die Halle.
+- Spielstand: Magazin des Panzers, Fleisch und Stapel der Farm, `meat_buffs`, „produce“ mit 6 Einträgen.
+- Tests: `tests/test_steam_tank.gd` (64), `tests/test_animal_farm.gd` (29).
+- Prüfung: Ladecheck sauber, Suite 12.511 grün. Rundlauf `skirmish=3 save-roundtrip=240`: einmal 6 Abweichungen
+  (Braves an einer Baustelle, die bekannte sporadische), Wiederholung IDENTISCH; bei 240 s gibt es noch keine
+  Panzer und Farmen, der Rundlauf deckt sie also nicht ab. Handbuchbilder neu (`render_handbook_images.gd`,
+  Gebäude und Modelle). KI-Partie nicht gelaufen.
+- Offen: Abnahme durch den Nutzer im Spiel (Bewegung der Halle, Panzer im Kampf, Fleisch-Bonus); die KI-Partie
+  zeigt nicht zuverlässig Panzer, weil die Halle erst spät kommt.
+
+
+## 2026-12-20 spät: Dampfpanzer schießen in Fahrt, Rauch, Ladeluke am Kanonenpanzer
+- **Fehler:** im Spiel hielten die Panzer bei der Angriffsbewegung (Taste F, KI-Marsch) für jeden gesichteten
+  Feind an und schossen auf der Anfahrt zu einem fernen Angriffsziel nicht auf Feinde am Weg. Die Tests riefen
+  `u.tick` direkt und mit einfacher Fahrt – dort ging es. Behoben in `SteamTank._engage_on_sight` (in Bewegung
+  kein Anhalten) und `_tick_gun` (Angriffsziel außer Reichweite → Gelegenheitsziel im Schwenkbereich,
+  `_nearest_enemy_unit(..., in_arc)`). `tests/test_steam_tank.gd` tickt jetzt über `UnitManager.tick_units`.
+- **Rauch** beider Panzer (`SteamTankParts.tick_smoke`, `SMOKE_*`): nur mit 4 Technikern (ohne sie steht die
+  Maschine), stehend ≥ stationärer Bolzenwerfer beim Feuern, fahrend/feuernd schwarz und stärker
+  (`SteamTank._smoke_heat`). Im Viewer `gymnastikschuh/fahrzeuge.html` gleich.
+- **Kanonenpanzer-Modell** (Subagent, `tools/fahrzeuge/dampfpanzer_bauen.py`): unten offene Kugelrinne,
+  Ladeluke `BreechHatch` als Fallklappe ins Rohr (+1,05 rad um z), Schornsteine seitlich aus dem Kessel mit Knick,
+  weiter hinten. 6912 Dreiecke (über dem Rahmen 6000). Ladeablauf `SteamTankCannon._pose_loading`, auch im Viewer.
+- Prüfung: `test_steam_tank` 91/0, Ladecheck sauber; volle Suite 12729/7 – die 7 Fehler liegen in
+  `test_main_menu`/`test_mission` (Kampagne, parallel in Arbeit, nicht von hier). Optik im Spiel nicht angesehen.
+
+## 2026-12-20 spät: Kampagne Stufe 1 — Missionssystem, Dornwildnis, Mission I.1 „Gejagt“
+
+Nutzervorgabe: sechs Missionen für die Wölfin als Entwurf, die Welt der ersten Mission, und die erste Mission
+gebaut, mit Sprachausgabe (Platzhalter), Text, kleinen Zwischensequenzen und Zielanzeige. Spec:
+`docs/game_spec.md` „Kampagnenmissionen und Mission I.1“; Entwurf: `docs/kampagne/04_kampagne_1_woelfin.md`.
+
+- **Neu:** `scripts/missions/` (`mission_catalog`, `mission_objective`, `mission_script`, `mission_director`,
+  `mission_voice`, `mission_wolf_1`, `mission_shots`, `worlds/world_dornwildnis`), `scripts/ui/mission_hud.gd`.
+- **Eingriffe in Bestehendes, alle klein:** `MatchConfig` (Modus, `mission_id`), `Main` (`_setup_mission`,
+  Kartenwahl), `GameState.declare_winner`, `EndScreen.defeat_subtitle`, `Tribe.mission_limits`,
+  `Sidebar.apply_mission_limits`, `BuildMenu.start_placement`, `CameraRig.input_locked`/`set_view`/`boom`,
+  `FogOfWar.add_eye`/`reveal_area`, `MapGenerator` und `WorldLook` (Zweig Dornwildnis), `MainMenu`
+  (Kampagnenseite, `-- mission=`), `project.godot` (`audio/general/text_to_speech`).
+- **Erkenntnisse:**
+  - Der Dornkamm ließ sich als Höhenprofil nicht zellgenau dicht prüfen: wo die Kammlinie eine Zelle diagonal
+    schneidet, entstehen einzelne ebene Zellen auf dem Grat. Der Test flutet deshalb vom Bau aus mit
+    zugemauerten Pässen und verlangt, dass nichts jenseits erreichbar ist.
+  - `MissionDirector` hält Kamera und Endbildschirm bewusst ohne Typ: deren Skripte fragen den Autoload
+    `GameState`, den der Testläufer nicht hat, und `MatchConfig` lädt die Regie über den Katalog mit. Mit Typ
+    brach jedes Skript, das `MatchConfig` kennt, im `-s`-Lauf beim Kompilieren.
+  - `set_anchors_preset()` im Baum behält das alte Rechteck (0 × 0): die Anzeige braucht
+    `set_anchors_and_offsets_preset()`, sonst hängt alles oben links (auf dem ersten Bild gesehen).
+  - Eine Einheit im Sturz (`doomed`) zählt für das Skript als tot, sonst bleibt „alle Bewaffneten“ hängen,
+    solange eine Turmbesatzung noch ausrollt.
+  - Verfolger, die einmal `order_attack` haben, lassen von selbst nie ab. Der Jagdtrupp wird deshalb als Gruppe
+    geführt (jagt, solange einer sie auf 40 m hat und sie diesseits des Kamms ist; sonst zurück zum Posten).
+- **Balance aus dem Probelauf** (`tests/diag_mission_wolf1.gd`, Bot): erste Fassung (2 Krieger am Tor, Nachschub
+  alle 75 s bis 3, Dorfbewohner kämpfen mit) 0 von 6 Läufen gewonnen; die Braves allein machten bis 520 Schaden.
+  Jetzt: 1 Krieger am Tor, 1 an der Halle, Nachschub 150 s/90 s bis 2 abwechselnd Tor und Halle, Unbewaffnete
+  fliehen (`FEAR_RADIUS`), Türme 90 Leben: 5 von 7 gewonnen in 5 bis 7,5 min, tiefstes Leben 37 bis 118 von 300.
+  Verloren: Holzfällerhütte stehen gelassen und durchs Tor (2 Jäger Nachschub), einmal im Feuer der Tortürme.
+- **Prüfung:** `test_mission` 148/0, `test_world_dornwildnis` 62/0, `test_main_menu` 17/0 (Erwartung der
+  Kampagnenseite nachgezogen). Bildprüfung mit `mission-shots`: Titelkarte, Balken, Textbox, Zielliste und der
+  Bau sind zu sehen. Nicht von Hand gespielt; Sprachausgabe nicht angehört.
+
+## 2026-12-20 nachts: Sägewerk-Bretter ausliefern, Material bei Zerstörung, Kanonenpanzer gegen Luftschiffe, Tiere und Stamm in Bewegung
+
+- **Nutzervorgaben:** Bretter aus einem vollen Sägewerk holen (Rechtsklick mit Braves; ein Arbeiter leert das volle
+  Lager von selbst), zum nächsten Holzstapel in Reichweite oder vor das Sägewerk; der Sammelpunkt zeigt, wohin
+  geliefert wird. Holz und Bretter der internen Lager neuer Gebäude landen bei der Zerstörung in der Welt, Fleisch
+  geht mit der Farm verloren. Kanonenpanzer schießt wie das Katapult auf Luftschiffe. Tierfarm: Rehe grasen, ein Affe
+  hüpft, Schwanz des anderen pendelt, ohne Betrieb schlafen alle; Affen ohne Löcher und schlanker. Sägewerk: kürzerer
+  Stamm fährt zur Säge, synchron mit der Lieferung des Arbeiters.
+- **Code:** `Sawmill` (`emptying`, `take_boards`, `board_drop_target`, `rally_set`, `front_drop_point`,
+  `rally_marker_point`, `wants_board_hauler`, `_tick_emptying`), `Brave` (`order_board_haul`, `_tick_board_haul`,
+  `resume_board_haul`), `TribeCommands.order_workshop`, `GameSnapshot` (Sawmill `emptying`, Brave `board_haul`),
+  `Workshop.returns_material_on_destroy` (Sägewerk, Dampfhalle, Tierfarm geben das Material des laufenden Stücks
+  zurück), `Building.rally_marker_point`. `SteamTank.hits_airships` mit `_hull_for`, `_airship_target_ok`,
+  `_may_target_vehicle`, `_begin_attack`; `SteamTankCannon._fire_shot` setzt `air_shot`. Neu `AnimalFarmLook`;
+  `SawmillLook` mit `log_state`, `loop_duration`, `DELIVERY_LEG`. Modelle `tierfarm.py`, `saegewerk.py` (Subagent;
+  Knotenvertrag in `tools/gebaeude/LIESMICH.md`).
+- **Erkenntnisse:**
+  - Das Innenskelett (`BuildingSkeleton._set_view`) schaltet beim Stufenwechsel jedes Mesh der Hülle sichtbar.
+    Wechselweise gezeigte Knoten (schlafende Tiere, gesägter Stamm, Fleisch) werden deshalb jedes Bild neu gesetzt
+    und folgen dem Hauptmesh. Vorher erschienen nach einem Stufenwechsel alle 10 Fleischstücke.
+  - Der Handbuchtext des Kanonenpanzers formatierte nur den letzten Teilstring (`%` bindet stärker als `+`) und
+    meldete sieben Formatfehler; jetzt geklammert.
+  - `rally_point` steht ohne Setzen an der Tür: „gesetzt“ heißt mehr als 1,5 m davon entfernt (`rally_set`).
+- **Prüfung:** Suite am Ende **13133/0**. Rundlauf: zweimal identisch, einmal eine Abweichung (ein KI-Krieger auf
+  der Zellmitte, nicht im Bereich dieser Änderungen; in `bugs_backlog.md`). Bilder im Spiel-Renderer mit
+  `diag_sawmill_look.gd` (Stamm am Start, auf halbem Weg, am Ende; lädt die Szenen jetzt zur Laufzeit, der
+  Vorab-`preload` brach unter `-s` mit „Could not resolve class Workshop“ ab).
+  `test_steam_tank` 101/0, `test_boards` 212/0, `test_animal_farm` 262/0, `test_airship` 233/0, `test_siege` 410/0,
+  `test_flak` 267/0, `test_handbook` 228/0. Nicht von Hand im Spiel angesehen.
+
+## 2026-12-21: Panzer nachgebessert (Kosten, Halle, Boni, Eigentreffer, Gebäude am Weg, Rückwärtsfahren), Sägewagen
+
+- **Nutzervorgaben:** Bolzenpanzer 5, Kanonenpanzer 6 Bretter; Dampfmaschinenhalle höchstens 3 Techniker; Techniker
+  geben Panzern keine Boni; Bolzenpanzer traf sich selbst; Kanone zielte beim Fahren nicht auf Gebäude;
+  Rückwärtsfahren je nach Bewegungs- und Angriffsziel; Drehrate 2,5 rad/s. Sägewerk: der Wagen fuhr zurück, bevor
+  der Stamm durch die Säge war.
+- **Code:** `Balance.STEAM_TANK_*_BOARDS`, `STEAM_FACTORY_WORKER_SLOTS`, `STEAM_TANK_REVERSE_*`,
+  `STEAM_TANK_DRIVE_HOLD`; `SteamTank.technician_speed_bonus`/`crew_aura_for` (leer), `_slope_speed`,
+  `_pick_drive_direction`, `reversing`, `_nearest_enemy_building`, `_opportunity_building`; `FlakBolt._consider`
+  (überspringt den Schützen); `Sidebar._technician_hint` (nicht für Panzer); `GameSnapshot` (Wannenrichtung,
+  `reversing`); `SawmillLook.log_state` (Wagen wartet an der Walze, `LOG_SPARE` 2 s, `CART_BACK` 1,8 s).
+- **Erkenntnisse:**
+  - Die Drehrate galt schon (2,5 rad/s), aber nur fürs Modell: `_advance_path` setzt `facing` und fährt sofort in
+    die neue Richtung. Wie bei den Golems drosselt jetzt `_slope_speed` das Tempo nach der Ausrichtung der Wanne.
+  - Der Bolzen startet am Turm innerhalb des Rumpfkreises (`target_radius`) und wurde bei Panzern erst seit sie als
+    Ziel in `vehicles` geprüft werden zum Eigentreffer.
+  - Nach dem Rückwärtsfahren muss `facing` auf die Wanne gesetzt werden, sonst wendet der Panzer im Stand.
+- **Prüfung:** `test_steam_tank` 118/0 (neu: kein Bonus, kein Eigentreffer, Gebäude am Weg, Drehrate,
+  Rückwärtsfahren kurz, Absetzen mit Geschütz am Feind), `test_boards` grün, Suite **13242/0**. Rundlauf: wieder
+  die Abweichung eines KI-Kriegers auf der Zellmitte (`bugs_backlog.md`), sonst gleich. Nicht im Spiel angesehen.
+
+## 2026-12-21: Rundlauf-Abweichung behoben, Kanonenpanzer greift Fahrzeuge direkt an
+
+- **Rundlauf:** Ein KI-Krieger sprang beim Laden auf die Mitte seiner Zelle (2 von 5 Läufen). Ursache: er stand auf
+  einem offenen Bauplatz (begehbar, gehört aber zum Grundriss); `GameSnapshot._restore_unit_bindings` stellt Einheiten
+  vom Grundriss herunter und fand per `nearest_walkable_cell` dieselbe Zelle. Jetzt nur bei nicht begehbarer Zelle.
+  Test `test_save_game.gd::test_unit_on_an_open_plot_keeps_its_place` (Bauplatz bleibt, Dach tritt herunter).
+- **Kanonenpanzer gegen Fahrzeuge** (Nutzerbericht: Angriff auf ein Katapult beschoss es nicht, der Befehl ging an die
+  Besatzung): `SteamTank.hits_vehicles` (Kanone), `_vehicle_target_ok`, `_may_target_vehicle`, `order_attack` behält
+  bemannte feindliche Fahrzeuge; die Suche nimmt sie auch. Test `test_cannon_shoots_vehicles_directly`.
+- **Namen** (Nutzervorgabe): Kanonenpanzer → „Dampfpanzer“, Bolzenpanzer → „Bolzenwerfer Ausf. B“, Bolzenwerfer →
+  „Bolzenwerfer Ausf. A“; nur angezeigte Texte (`Workshop.kind_label`, Handbuch, Seitenleiste,
+  `MatchConfig.vehicle_label` mit `test_main_menu`/`test_vehicle_scenario`), Kennungen unverändert.
+- **Prüfung:** vier Rundläufe identisch; `test_save_game` 69/0, `test_steam_tank` 122/0, `test_handbook`,
+  `test_main_menu`, `test_vehicle_scenario` grün.
+
+## 2026-12-21: Version 1.2
+
+- Versionssprung 1.1 → 1.2 (`config/version` in `project.godot`). Neu seit 1.1: Engelsgolemin,
+  Sägewerk mit Brettern, verstärkter Wachturm, Dampfmaschinenhalle mit Dampfpanzer und
+  Bolzenwerfer Ausf. B, Luftschiff mit Dampfantrieb, Tierfarm mit Tieren, Nebel des Krieges, Kampagne Stufe 1
+  (Mission I.1), dazu die Fixes der Einträge oben (u. a. Spielstand-Rundlauf).

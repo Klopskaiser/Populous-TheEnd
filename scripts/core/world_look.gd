@@ -43,6 +43,19 @@ static func for_map(map_id: String) -> WorldLook:
 			"nebula": Color(0.16, 0.03, 0.14),
 			"nebula_strength": 0.30,
 		}
+	elif map_id == WorldDornwildnis.MAP_ID:
+		# Campaign I.1 (2026-12-20): the pond dark and green under a dim teal nebula.
+		look.water_deep = Color(0.02, 0.10, 0.09)
+		look.water_crest = Color(0.08, 0.24, 0.20)
+		look.waterfall_glow = Color(0.45, 0.85, 0.70)
+		look.minimap_water = Color(0.10, 0.34, 0.30)
+		look.minimap_water_deep = Color(0.04, 0.18, 0.16)
+		look.sky_params = {
+			"sky_top": Color(0.004, 0.016, 0.020),
+			"sky_bottom": Color(0.010, 0.040, 0.036),
+			"nebula": Color(0.05, 0.20, 0.15),
+			"nebula_strength": 0.55,
+		}
 	return look
 
 

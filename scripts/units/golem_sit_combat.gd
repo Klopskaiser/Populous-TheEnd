@@ -841,7 +841,7 @@ func _foes_around() -> Array[Unit]:
 	for u in g.path_service.get_units_in_radius(g.position, radius):
 		if u == g or u.state == Unit.State.DEAD or u.doomed or u.tribe_id == g.tribe_id:
 			continue
-		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
+		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
 		out.append(u)
 	return out
@@ -855,7 +855,7 @@ func _vehicles_around() -> Array:
 	if g.path_service == null:
 		return out
 	for u in g.path_service.get_units_in_radius(g.position, _scan_radius()):
-		if not (u is CrewedVehicle) or u is Airship or not is_instance_valid(u) or u.state == Unit.State.DEAD:
+		if not Golem.plain_vehicle(u) or u is Airship or not is_instance_valid(u) or u.state == Unit.State.DEAD:
 			continue
 		if u.tribe_id != g.tribe_id:
 			out.append(u)
@@ -1097,7 +1097,7 @@ func _land_on_friends(kind: StringName, at: Vector3, dmg: int) -> void:
 			var dz: float = u.position.z - bd.y
 			if dx * dx + dz * dz > r2 or not in_area(kind, u.position, at):
 				continue
-			if u is CrewedVehicle:
+			if Golem.plain_vehicle(u):
 				if g.crushes_own_vehicle(u):
 					(u as CrewedVehicle).take_crush_hit(g.position)
 			elif u.is_targetable() and not u.is_airborne():

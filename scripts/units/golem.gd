@@ -2275,6 +2275,9 @@ static func _debug_circle(c: Vector3, r: float, n: int = 40) -> PackedVector2Arr
 func take_damage(amount: int, attacker = null) -> void:
 	if amount > 0 and attacker != self and is_instance_valid(attacker) and attacker is Golem:
 		amount = int(round(float(amount) * (attacker as Golem).golem_damage_mult()))
+	# Steam tanks (Paket 3) do double damage against golems.
+	if amount > 0 and is_instance_valid(attacker) and attacker is SteamTank:
+		amount = int(round(float(amount) * Balance.STEAM_TANK_GOLEM_DAMAGE_MULT))
 	if state != State.DEAD and amount > 0:
 		var k: StringName = (attacker as Unit).unit_kind() if is_instance_valid(attacker) and attacker is Unit else &"other"
 		damage_taken[k] = int(damage_taken.get(k, 0)) + amount
@@ -2617,7 +2620,7 @@ func _foe_closing_in() -> bool:
 	var closing: bool = false
 	if path_service != null:
 		for u in path_service.get_units_in_radius(position, aggro_radius()):
-			if u == self or u.tribe_id == tribe_id or u is CrewedVehicle or not _crab_target_alive(u):
+			if u == self or u.tribe_id == tribe_id or Golem.plain_vehicle(u) or not _crab_target_alive(u):
 				continue
 			if u.state == Unit.State.THROWN or u.state == Unit.State.ROLL:
 				# Knocked away (her sit attacks throw and roll since 2026-11-20): it lands and comes back —
@@ -2641,7 +2644,7 @@ func _foe_in_aggro() -> bool:
 	if path_service == null:
 		return false
 	for u in path_service.get_units_in_radius(position, aggro_radius()):
-		if u != self and u.tribe_id != tribe_id and not (u is CrewedVehicle) and _crab_target_alive(u) \
+		if u != self and u.tribe_id != tribe_id and not Golem.plain_vehicle(u) and _crab_target_alive(u) \
 				and not u.is_airborne():
 			return true
 	return _crab_ship_near(aggro_radius()) != null
@@ -2659,7 +2662,7 @@ func _foe_in_sit_reach() -> bool:
 	if sit_combat == null:
 		sit_combat = GolemSitCombat.new(self)
 	for u in path_service.get_units_in_radius(position, sit_combat._scan_radius()):
-		if u == self or u.tribe_id == tribe_id or u is CrewedVehicle or not _crab_target_alive(u) \
+		if u == self or u.tribe_id == tribe_id or Golem.plain_vehicle(u) or not _crab_target_alive(u) \
 				or u.is_airborne():
 			continue
 		if _crab_reaches_deep(u):
@@ -3826,6 +3829,12 @@ func death_sfx_key() -> StringName:
 	return &"siege_death_burst" if _exploded else &"golem_death"
 
 
+## A crewed vehicle WITHOUT its own hit points (the attack goes to its crew or crushes
+## it); the steam tanks (CrewedVehicle.has_hull_health) are fought like any target.
+static func plain_vehicle(u) -> bool:
+	return u is CrewedVehicle and not (u as CrewedVehicle).has_hull_health()
+
+
 ## Health limit of a victim for the kill reward: a unit's max_health, -1 for a
 ## vehicle (it has no health) — read BEFORE the blow, the victim may be gone after.
 static func kill_hp_of(u) -> int:
@@ -4155,7 +4164,7 @@ func _tick_trample(delta: float) -> void:
 			return
 		if u == self or u.state == State.DEAD or u.tribe_id == tribe_id:
 			continue
-		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
+		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
 		if tramples_off(u):
 			continue   # a golem at least a quarter her height is not hurt by her feet (2026-11-23)
@@ -4581,7 +4590,7 @@ func _nearest_enemy_in_reach() -> Unit:
 		if u == self or u.tribe_id == tribe_id or u.state == State.DEAD \
 				or u.state == State.SIT:
 			continue
-		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
+		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
 		var d: float = reach_dist_to(u)   # to the rim of a big body (bugfix 2026-11-23)
 		# The shaman and whoever fights her count nearer (user spec 2026-12-06, attention_dist).
@@ -5159,7 +5168,7 @@ func _enemy_near_ordered_building() -> Unit:
 	for u in path_service.get_units_in_radius(centre, half + reach()):
 		if u == self or u.tribe_id == tribe_id or u.state == State.DEAD or u.state == State.SIT:
 			continue
-		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
+		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
 		if not _near_ordered_building(u):
 			continue
@@ -5220,7 +5229,7 @@ func _strikable_foe(u) -> bool:
 		return false
 	if u.tribe_id == tribe_id or u.state == State.DEAD or u.state == State.SIT or u.doomed:
 		return false
-	return u.is_targetable() and not u.is_airborne() and not (u is CrewedVehicle)
+	return u.is_targetable() and not u.is_airborne() and not Golem.plain_vehicle(u)
 
 
 ## The nearest enemy golem whose target circle lies within `radius` (to its rim) — null if none.
@@ -5363,7 +5372,7 @@ func _victims(kind: StringName, friends: bool = false) -> Array[Unit]:
 					inside = a * a + side * side <= lim2
 		if not inside:
 			continue
-		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
+		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue   # protected reserves, flyers, and devices (no HP) are out
 		out.append(u)
 	return out

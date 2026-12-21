@@ -79,6 +79,9 @@ FARBEN = {
     'stiel': '#B08A5C',         # Hammerstiel
     'stamm': '#8C6841',         # getragenes Holz
     'schnitt': '#DDBE8E',
+    'brett': '#E0BD72',         # gesaegte Bretter: helles, gelbliches Holz (Flaechen)
+    'brett_kante': '#C9A05A',   # Laengskanten der Bretter
+    'brett_hirn': '#B08547',    # Hirnholz an den Enden
     'horn': '#D6CDB0',          # Feuerkrieger: Hoerner (nicht zu nah am Tuch, sonst faerbt die Maske sie mit)
     'glut_rand': '#E9471C',     # Flammen: aussen, Mitte, Kern. Ohne Lichtstufen und ohne Linien gerendert
     'glut': '#FB8E22',
@@ -1136,6 +1139,50 @@ def stamm_bauen(skelett):
     return [ob]
 
 
+# zwei gesaegte Bretter unter dem rechten Arm (Trage-Sheets carry_boards, carry_boards_walk):
+# Mitte an der rechten Huefte, vorn tiefer (neigung, Grad), um die Laengsachse nach aussen
+# gerollt (roll, Grad), damit die breite Flaeche von vorn wie von der Seite zu sehen ist; die
+# beiden Bretter liegen um versatz gegeneinander verschoben aufeinander (das obere weiter hinten)
+BRETTER = {'mitte': (-0.24, 0.0, 1.03), 'neigung': 40.0, 'roll': 40.0, 'laenge': 1.40, 'breite': 0.20,
+           'dicke': 0.03, 'versatz': 0.05}
+
+
+def brett(bm, mitte, u, w, n, laenge, breite, dicke):
+    """Ein gesaegtes Brett, kantig: Flaechen (Material 0), Laengskanten (1), Hirnholz (2)."""
+    ecke = {}
+    for a in (-1, 1):
+        for b in (-1, 1):
+            for c in (-1, 1):
+                ecke[a, b, c] = bm.verts.new(mitte + u * (a * laenge / 2) + w * (b * breite / 2) + n * (c * dicke / 2))
+    for keys, mat in (
+            (((-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)), 0),
+            (((-1, -1, -1), (-1, 1, -1), (1, 1, -1), (1, -1, -1)), 0),
+            (((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)), 1),
+            (((-1, 1, -1), (-1, 1, 1), (1, 1, 1), (1, 1, -1)), 1),
+            (((-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1)), 2),
+            (((1, -1, -1), (1, 1, -1), (1, 1, 1), (1, -1, 1)), 2)):
+        bm.faces.new([ecke[k] for k in keys]).material_index = mat
+
+
+def bretter_bauen(skelett):
+    """Zwei gesaegte Bretter unter dem rechten Arm (nur in den Trage-Sheets der Bretter zu sehen)."""
+    b = BRETTER
+    t, r = math.radians(b['neigung']), math.radians(b['roll'])
+    u = V(0, -math.cos(t), -math.sin(t))                 # die Laenge entlang, vorn tiefer
+    w0 = V(1, 0, 0)
+    n0 = u.cross(w0)                                     # Flaechennormale ohne Rollen (oben)
+    n = n0 * math.cos(r) - w0 * math.sin(r)              # nach aussen (-X) gerollt
+    w = w0 * math.cos(r) + n0 * math.sin(r)              # die Breite: innere Kante oben
+    mitte = V(*b['mitte'])
+    bm = bmesh.new()
+    brett(bm, mitte + u * (b['versatz'] / 2), u, w, n, b['laenge'], b['breite'], b['dicke'])
+    brett(bm, mitte + n * (b['dicke'] + 0.002) - u * (b['versatz'] / 2), u, w, n, b['laenge'], b['breite'], b['dicke'])
+    ob = objekt('Bretter', bm, ['brett', 'brett_kante', 'brett_hirn'], glatt=False)
+    starr(ob, skelett, 'chest')
+    ob.hide_render = True
+    return [ob]
+
+
 # =============================================================================
 # Feuerkrieger: offener Helm mit Hoernern, Flammen statt Haenden
 # =============================================================================
@@ -1946,10 +1993,12 @@ def figur_bauen(name):
         teile += tasche_bauen(haut, skelett)
         teile += hammer_bauen(skelett)
         teile += stamm_bauen(skelett)
+        teile += bretter_bauen(skelett)
     elif name == 'brave':
-        # der Brave ist die Grundfigur: Haare und Lendenschurz, sonst nichts; der Stamm nur zum Tragen
+        # der Brave ist die Grundfigur: Haare und Lendenschurz, sonst nichts; Stamm und Bretter nur zum Tragen
         teile.append(haar_bauen(skelett, unter_helm=False))
         teile += stamm_bauen(skelett)
+        teile += bretter_bauen(skelett)
     else:
         teile.append(haar_bauen(skelett, unter_helm=False))
     log('  Teile:', ', '.join(o.name for o in teile))

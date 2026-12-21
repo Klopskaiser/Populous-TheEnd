@@ -144,6 +144,17 @@ func is_targetable() -> bool:
 	return false  # attackers go for the crew
 
 
+## True for a vehicle with its own hit points that is attacked itself (the steam
+## tanks, Paket 3): the many "a vehicle is no target, hit its crew" rules skip it.
+func has_hull_health() -> bool:
+	return false
+
+
+## True when boarded crew is housed INSIDE (removed from the world, the steam tanks).
+func houses_crew() -> bool:
+	return false
+
+
 ## NEUTRAL (2026-09-06): nobody aboard is able to serve — the vehicle is
 ## unmanned, or its whole crew sits under a preacher, panics, burns, tumbles or
 ## fights on foot beside it. A neutral vehicle is no attack target for anyone
@@ -721,7 +732,7 @@ func nearest_crew_target(from: Vector3, attacker_tribe: int) -> Unit:
 		if not is_instance_valid(m) or m.state == State.DEAD \
 				or m.tribe_id == attacker_tribe:
 			continue
-		if not m.is_targetable() or m.rides_airborne() or m.garrison_housed:
+		if not m.is_targetable() or m.rides_airborne() or m.garrison_housed or not m.in_world:
 			continue
 		var d: float = _flat_dist(from, m.position)
 		if d < best_d:

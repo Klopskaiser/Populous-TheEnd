@@ -97,13 +97,14 @@ func test_summon_spawns_a_golem_and_spends_a_charge() -> void:
 	var w: Dictionary = _make_world()
 	var spell: Spell = w.t0.get_spell(&"golem")
 	check(spell != null and spell is GolemSpell, "the default set carries the golem spell")
-	check(spell.max_charges == 2 and is_equal_approx(spell.charge_cost, 800.0)
-		and is_equal_approx(spell.cast_range, 10.0), "2 Ladungen, 800 Mana (2026-11-18, vorher 900), 10 m")
-	spell.charges = 2
+	check(spell.max_charges == 1 and is_equal_approx(spell.charge_cost, 800.0)
+		and is_equal_approx(spell.cast_range, 10.0),
+		"1 Ladung (2026-12-20, vorher 2), 800 Mana (2026-11-18, vorher 900), 10 m")
+	spell.charges = 1
 	var pop: int = w.t0.population()
 	var rate: float = w.t0.mana_rate()
 	check(spell.cast(w.t0, Vector3(50, 5, 50), w.ctx), "the cast succeeds")
-	check(spell.charges == 1, "one charge spent")
+	check(spell.charges == 0, "the one charge spent")
 	var golems: Array = _golems(w, 0)
 	check(golems.size() == 1, "exactly one golem appeared")
 	if golems.size() == 1:

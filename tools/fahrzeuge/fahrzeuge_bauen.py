@@ -27,6 +27,8 @@ import numpy as np
 from mathutils import Vector, Matrix
 
 HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER)
+import luftschiff_antrieb as antrieb      # Dampfantrieb des Luftschiffs (Kessel, Maschine, Schraube)
 QUELLE = os.path.join(HIER, 'quelle')
 ZIEL = os.path.normpath(os.path.join(HIER, '..', '..', 'assets', 'models', 'units'))
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -298,22 +300,27 @@ def ausgeben(datei, bildformat='JPEG'):
 
 def knoten_protokoll():
     for o in sorted(bpy.context.scene.objects, key=lambda x: x.name):
+        if o.type != 'MESH':
+            log('  Knoten %-10s (leer) Ort (%.3f %.3f %.3f)' % (o.name, *o.matrix_world.translation))
+            continue
         mn, mx = grenzen([o])
         log('  Knoten %-10s Eltern %-6s Ort (%.3f %.3f %.3f) Groesse (%.3f %.3f %.3f) Flaechen %d' % (
             o.name, o.parent.name if o.parent else '-', *o.matrix_world.translation,
             *(mx - mn), len(o.data.polygons)))
 
 
-def bilder(praefix, posen, ansichten=None):
-    """Vorschaubilder (Workbench) der gebauten Szene in mehreren Posen."""
+def bilder(praefix, posen, ansichten=None, mitte=None, groesse=None, einseitig=False):
+    """Vorschaubilder (Workbench) der gebauten Szene in mehreren Posen; mitte/groesse
+    (Blender) legen einen Ausschnitt fest, sonst wird alles gezeigt. Bildnamen
+    <praefix>_<pose>_<ansicht>.png."""
     if VORSCHAU is None:
         return
     os.makedirs(VORSCHAU, exist_ok=True)
     sc = bpy.context.scene
     objs = [o for o in sc.objects if o.type == 'MESH']
     mn, mx = grenzen(objs)
-    mitte = (mn + mx) / 2
-    groesse = max(mx - mn)
+    mitte = (mn + mx) / 2 if mitte is None else Vector(mitte)
+    groesse = max(mx - mn) if groesse is None else groesse
     sc.render.engine = 'BLENDER_WORKBENCH'
     sh = sc.display.shading
     sh.light = 'STUDIO'
@@ -321,6 +328,7 @@ def bilder(praefix, posen, ansichten=None):
     sh.show_cavity = True
     sc.render.resolution_x = 900
     sc.render.resolution_y = 700
+    sh.show_backface_culling = einseitig    # wie im Spiel: einseitige Materialien von hinten unsichtbar
     welt = bpy.data.worlds.new('w')
     sc.world = welt
     welt.color = (0.55, 0.6, 0.65)
@@ -674,6 +682,7 @@ def luftschiff_bauen():
                 o.data.materials.pop(index=i)
         log('  %-5s %d Flaechen, Materialien %s' % (o.name, len(o.data.polygons),
                                                    [m.name for m in o.data.materials]))
+    huelle_reparieren(rumpf, ballon)
 
     # Deckboden (die tiefsten Flaechen der Gondel) auf Airship.DECK_Y, Mitte auf den
     # Ursprung; das Rohmodell ist laengs (Blender y = Spiel z) symmetrisch.
@@ -688,14 +697,78 @@ def luftschiff_bauen():
     log('  gesamt %.2f breit, %.2f lang, %.2f..%.2f hoch; Ballon %.2f x %.2f, Unterkante %.2f' % (
         mx.x - mn.x, mx.y - mn.y, mn.z, mx.z, bmx.x - bmn.x, bmx.y - bmn.y, bmn.z))
 
+    # Dampfantrieb auf der Heckgalerie (luftschiff_antrieb.py, Masse in Spielkoordinaten).
+    antrieb._LOG[0] = log
+    teile, werte = antrieb.antrieb_bauen()
+    log('  Antrieb: Pulley dreht wie Flywheel (Anteil %.4f), Propeller.rotation.z = %.1f * Flywheel.rotation.x, '
+        'Riemen-v je Flywheel-Umdrehung %.4f, Kurbelradius %.3f, Pleuel %.3f, Welle y %.3f z %.3f, Kreuzkopf z %.3f' % (
+            werte['pulley_anteil'], werte['schraube_je_umdrehung'], werte['riemen_v_je_umdrehung'],
+            werte['kurbel_r'], werte['pleuel_l'], *werte['welle'], werte['kreuzkopf_z']))
+    antrieb.kontrolle(teile, [rumpf, ballon, teile['Engine']], ballon)
+    mn, mx = grenzen([o for o in bpy.context.scene.objects if o.type == 'MESH'])
+    log('  mit Antrieb %.2f breit, %.2f lang (Spiel z %.2f..%.2f), %.2f..%.2f hoch' % (
+        mx.x - mn.x, mx.y - mn.y, -mx.y, -mn.y, mn.z, mx.z))
+    dreiecke = 0
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH':
+            n = sum(len(p.vertices) - 2 for p in o.data.polygons)
+            dreiecke += n
+            log('  Dreiecke %-10s %5d' % (o.name, n))
+    log('  Dreiecke gesamt %d' % dreiecke)
+
     bpy.context.view_layer.update()
     knoten_protokoll()
     ausgeben('airship.glb', 'AUTO')
 
     # Workbench zeigt im Texturmodus nur die Textur; die Vorschau rendert deshalb nur
     # die Graustufen. Die Stammesfarben zeigt diag_vehicle_models.gd im Spiel-Renderer.
-    bilder('luftschiff', [('grau', lambda: None)],
-           {'vl': (35, 25), 'seite': (90, 0), 'oben': (0, 89)})
+    def stellung(theta):
+        return lambda: antrieb.maschine_stellen(teile, theta)
+
+    bilder('luftschiff', [('grau', stellung(0.0))],
+           {'vl': (35, 25), 'seite': (90, 0), 'oben': (0, 89), 'hl': (150, 30)}, einseitig=True)
+    heck = antrieb.B((0.0, 1.25, -1.70))
+    bilder('luftschiff_heck', [('ruhe', stellung(0.0)), ('dreh', stellung(2.0))],
+           {'hl': (145, 25), 'hr': (215, 25), 'seite': (90, 5), 'oben': (180, 70)},
+           mitte=heck, groesse=1.25, einseitig=True)
+    bilder('luftschiff_korb', [('ruhe', stellung(0.0))], {'vl': (30, 40), 'unten': (60, -30)},
+           mitte=antrieb.B((0.0, 0.75, 0.0)), groesse=2.4, einseitig=True)
+    bilder('luftschiff_maschine', [('t%03d' % g, stellung(math.radians(g))) for g in (0, 90, 180, 270)],
+           {'vr': (290, 50)}, mitte=antrieb.B((-0.22, 0.95, -1.62)), groesse=0.62, einseitig=True)
+    antrieb.maschine_stellen(teile, 0.0)
+
+
+def huelle_reparieren(rumpf, ballon):
+    """Texturfix 2026-12-20. Ursache der Ueberlagerung am Korb: Wand und Boden der Gondel
+    sind zweilagig ohne Dicke (Aussen- und Innenseite, Ober- und Unterseite liegen exakt
+    aufeinander, mit umgekehrter Normale und anderem Texturausschnitt), und alle Materialien
+    sind beidseitig (glTF doubleSided). So zeichnet die Grafikkarte an jeder Stelle zwei
+    Flaechen in derselben Tiefe: Z-Fighting. Die zweilagigen Materialien werden einseitig
+    (Rueckseiten unsichtbar); die Streben (einlagig, Normalen uneinheitlich) und der Ballon
+    bleiben beidseitig. Dazu bekommen alle Materialien Rauheit 0,9 statt 0 und keine
+    Glanztextur mehr (KHR_materials_specular): Rauheit 0 gab spiegelnde, flimmernde Lichter."""
+    doppelt = antrieb.huelle_doppelt(rumpf.data)
+    for i, mat in enumerate(rumpf.data.materials):
+        gesamt, paare = doppelt.get(i, (0, 0))
+        einseitig = gesamt > 0 and paare >= 0.75 * gesamt
+        mat.use_backface_culling = einseitig
+        log('  Huelle %-12s %3d Flaechen, %3d mit Gegenflaeche -> %s' % (
+            mat.name, gesamt, paare, 'einseitig' if einseitig else 'beidseitig'))
+    for mat in list(rumpf.data.materials) + list(ballon.data.materials):
+        baum = mat.node_tree
+        bsdf = next(n for n in baum.nodes if n.type == 'BSDF_PRINCIPLED')
+        for link in list(baum.links):
+            if link.to_node == bsdf and link.to_socket.name != 'Base Color':
+                baum.links.remove(link)
+        for n in list(baum.nodes):
+            if n.type == 'TEX_IMAGE' and not n.outputs['Color'].links and not n.outputs['Alpha'].links:
+                baum.nodes.remove(n)
+        bsdf.inputs['Roughness'].default_value = 0.9
+        bsdf.inputs['Metallic'].default_value = 0.0
+        for name in ('Specular IOR Level', 'Specular'):
+            if name in bsdf.inputs:
+                bsdf.inputs[name].default_value = 0.5
+                break
 
 
 try:

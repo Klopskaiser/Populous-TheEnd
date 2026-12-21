@@ -36,18 +36,18 @@ LIEGEND = ('airborne', 'dead_back', 'dead_front')
 # Sheets, die aus der Ruhepose heraus gespielt werden: Frame 1 muss sie sein.
 AUS_DER_RUHE = ('idle', 'punch', 'kick', 'shove', 'throw', 'cast', 'attack', 'jump')
 # Sheets mit aufrechter Figur: Größe und Stand werden gegen die Ruhepose gemessen.
-AUFRECHT = AUS_DER_RUHE + ('walk', 'carry', 'carry_walk')
+AUFRECHT = AUS_DER_RUHE + ('walk', 'carry', 'carry_walk', 'carry_boards', 'carry_boards_walk')
 # Zyklusdauer in Sekunden, die das Spiel erwartet (Unit.ATTACK_COOLDOWN,
 # Balance.FIREWARRIOR_FIRE_COOLDOWN).
 TAKT = {'punch': 0.8, 'kick': 0.8, 'shove': 0.8, 'throw': 1.5}
 ALLE = ['stand', 'idle', 'walk', 'sit', 'roll', 'airborne', 'dead_back', 'dead_front', 'drown']
 JE_EINHEIT = {
-    'brave': ALLE + ['punch', 'kick', 'shove', 'attack', 'jump', 'carry', 'carry_walk'],
+    'brave': ALLE + ['punch', 'kick', 'shove', 'attack', 'jump', 'carry', 'carry_walk', 'carry_boards', 'carry_boards_walk'],
     'warrior': ALLE + ['punch', 'kick'],
     'firewarrior': ALLE + ['throw', 'kick', 'shove'],
     'preacher': ALLE + ['cast', 'punch', 'shove'],
     'shaman': ALLE + ['cast', 'punch', 'kick', 'shove'],
-    'technician': ALLE + ['punch', 'kick', 'attack', 'jump', 'carry', 'carry_walk'],
+    'technician': ALLE + ['punch', 'kick', 'attack', 'jump', 'carry', 'carry_walk', 'carry_boards', 'carry_boards_walk'],
 }
 BEKANNT = set(sum(JE_EINHEIT.values(), []))
 GROESSE_TOLERANZ = 0.035            # Frame 1 gegen die Ruhepose

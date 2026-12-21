@@ -168,7 +168,10 @@ func test_spells_start_active() -> void:
 	tribe.set_spells(Spell.create_default_set())
 	for spell in tribe.spells:
 		check(spell.active, "%s starts active" % spell.id)
-	check(tribe.active_spell_count() == tribe.spells.size(), "all of them take mana")
+	# Zaubersperre (2026-12-20): the golem spell waits for a ritual chamber.
+	check(tribe.get_spell(&"golem").locked, "the golem spell is locked without a chamber")
+	check(tribe.active_spell_count() == tribe.spells.size() - 1,
+		"all the others take mana")
 
 
 ## With everything switched off the income has nowhere to go and is dropped -

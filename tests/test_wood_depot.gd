@@ -197,7 +197,7 @@ func test_holding_brave_puts_the_wood_into_the_clicked_rack() -> void:
 	var hut: Hut = w.building_manager.place(HUT_SCENE, w.tribe, Vector2i(30, 30), 0, true) as Hut
 	var depot: WoodDepot = _depot(w, Vector2i(44, 31))
 	var pile: WoodPile = wpm.create_pile_at(hut.entrance_world() + Vector3(1.0, 0, 0))
-	pile.set_amount(3)
+	pile.set_amount(Brave.CARRY_CAPACITY)   # one full load (2026-12-20: 2, was 3)
 	var brave: Brave = w.unit_manager.spawn_unit(
 		BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(36, 33))) as Brave
 	w.unit_manager.tick(TICK)
@@ -215,12 +215,12 @@ func test_holding_brave_puts_the_wood_into_the_clicked_rack() -> void:
 	check(brave.order_drop_wood(depot.delivery_point(), depot),
 		"Ablegen ins Regal befohlen")
 	ticks = 0
-	while depot.stored_wood() < 3 and ticks < MAX_TICKS:
+	while depot.stored_wood() < Brave.CARRY_CAPACITY and ticks < MAX_TICKS:
 		w.building_manager.tick(TICK)
 		w.unit_manager.tick(TICK)
 		brave.tick(TICK)
 		ticks += 1
-	check(depot.stored_wood() == 3, "und landet im Regal")
+	check(depot.stored_wood() == Brave.CARRY_CAPACITY, "und landet im Regal")
 	_free_world(w)
 
 # ============================================================================

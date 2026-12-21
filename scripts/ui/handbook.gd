@@ -177,6 +177,20 @@ static func image_tag(image: StringName) -> String:
 	return "[img=%dx%d]%s[/img]" % [IMAGE_SIZE, IMAGE_SIZE, path]
 
 
+## The rules both steam tanks share (handbook entry).
+static func tank_text(weapon: String) -> String:
+	return weapon + (" Fährt und schießt zugleich, aber nur mit %d Technikern; die Besatzung " \
+		+ "sitzt geschützt im Inneren. Wird wie eine Golemin von allen angegriffen (höchstens %d " \
+		+ "Nahkämpfer zugleich); Feuerkrieger und Bolzen machen halben Schaden, Katapultsteine, " \
+		+ "Kanonenkugeln und Feuerrammen kosten je eine von drei Schadensstufen. Bei 0 Leben " \
+		+ "explodiert er und schleudert die Besatzung tödlich heraus. Überfährt Fußvolk " \
+		+ "(%d Schaden je Sekunde) und macht doppelten Schaden an Goleminnen. Fährt auch " \
+		+ "rückwärts, etwa um beim Absetzen das Geschütz am Feind zu halten; Techniker geben ihm " \
+		+ "keinen Bonus. Gebaut in der " \
+		+ "Dampfmaschinenhalle.") % [Balance.STEAM_TANK_CREW, Balance.STEAM_TANK_MAX_MELEE,
+			int(Balance.STEAM_TANK_TRAMPLE_DPS)]
+
+
 static func _num(v: float) -> String:
 	if is_equal_approx(v, roundf(v)):
 		return str(int(roundf(v)))
@@ -196,7 +210,10 @@ static func game_page() -> String:
 		+ "Ein Stamm hat höchstens %d Einheiten.\n\n" % Balance.TRIBE_MAX_UNITS
 	t += _h("Holz")
 	t += "Holz ist die einzige Ressource zum Anfassen. Braves fällen Bäume und tragen das Holz " \
-		+ "zur Baustelle, zur Werkstatt oder in eine Holzstation. Ein Baum wächst in %d Stufen " \
+		+ "zur Baustelle, zur Werkstatt oder in eine Holzstation, höchstens %d Holz je Gang; " \
+		% Brave.CARRY_CAPACITY \
+		+ "sie gehen erst los, wenn die Ladung voll ist oder nicht mehr gebraucht wird. " \
+		+ "Ein Baum wächst in %d Stufen " \
 		% Balance.TREE_YIELDS.size() \
 		+ "(etwa %s s je Stufe): der Setzling bringt nichts, jede weitere Stufe ein Holz mehr. " \
 		% _num(Balance.TREE_GROWTH_TIME) \
@@ -320,8 +337,9 @@ static func _building_text(id: StringName) -> String:
 		&"training_hall":
 			return "Bildet Braves in %s s zu Technikern aus." % _num(Balance.TRAINING_HALL_TRAINING_TIME)
 		&"forester":
-			return "Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter." \
-				% Forester.WORKER_SLOTS
+			return ("Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter. " \
+				+ "Baubar, solange eine fertige Kaserne steht. Ohne fertige Försterei lädt der Zauber " \
+				+ "Baumwachstum nicht.") % Forester.WORKER_SLOTS
 		&"workshop":
 			return "Arbeiter bauen hier Katapulte und Feuerrammen aus angeliefertem Holz — " \
 				+ "welche, legen die Fertigungsschalter in der Werkstatt fest (gelten für alle Werkstätten; beide an: im Wechsel)."
@@ -329,7 +347,7 @@ static func _building_text(id: StringName) -> String:
 			return "Ausgemustert: wird nicht mehr gebaut. Bestehende Werkstätten bauen weiter Feuerrammen."
 		&"airship_wharf":
 			return "Nur Techniker arbeiten hier; sie fällen auch selbst Holz dafür. Sie bauen " \
-				+ "Luftschiffe und Bolzenwerfer (Fertigungsschalter wie bei der Werkstatt). " \
+				+ "Luftschiffe und den Bolzenwerfer Ausf. A (Fertigungsschalter wie bei der Werkstatt). " \
 				+ "Baubar, solange eine fertige Ausbildungshalle steht."
 		&"watchtower":
 			return "%d Plätze für Kampfeinheiten oder die Schamanin (keine Braves). Wer darin steht, " \
@@ -339,7 +357,48 @@ static func _building_text(id: StringName) -> String:
 				+ " Solange er besetzt ist, kann keine gegnerische " \
 				+ "Schamanin auf ein Ziel in %s m Umkreis zaubern." % _num(Watchtower.SPELL_WARD_RADIUS)
 		&"wood_depot":
-			return "Kleines Holzlager für %d Holz — kurze Wege beim Bauen." % WoodDepot.CAPACITY
+			return "Kleines Lager für %d Holz oder Bretter (gemischt) — kurze Wege beim Bauen." \
+				% WoodDepot.CAPACITY
+		&"sawmill":
+			return ("Eine Dampfmaschine treibt eine Gattersäge: bis zu %d Braves sägen aus je %d Holz " \
+				+ "ein Brett (%s Arbeitersekunden; mit %d Arbeitern %s s). Die Arbeiter holen das Holz " \
+				+ "selbst an den Eingang. Fertige Bretter kommen ins Lager (höchstens %d); ist es voll, " \
+				+ "trägt ein Arbeiter es ganz leer: zum Sammelpunkt, sonst zum nächsten Holzstapel oder " \
+				+ "zur Holzstation in der Nähe, sonst vor den Eingang. Braves, die per Rechtsklick auf " \
+				+ "ein volles Sägewerk geschickt werden, tragen ebenso. Der Schalter „Sägen an/aus“ hält " \
+				+ "die Säge an. Baubar, solange eine fertige Ausbildungshalle steht.") % [Balance.SAWMILL_WORKER_SLOTS,
+					Balance.SAWMILL_WOOD_PER_BOARD, _num(Balance.SAWMILL_WORK_PER_BOARD),
+					Balance.SAWMILL_WORKER_SLOTS,
+					_num(Balance.SAWMILL_WORK_PER_BOARD / float(Balance.SAWMILL_WORKER_SLOTS)),
+					Balance.SAWMILL_BOARD_STORAGE]
+		&"reinforced_watchtower":
+			return ("Wird aus Brettern gebaut und repariert. Doppelt so viele Lebenspunkte wie der " \
+				+ "Wachturm (%d), %d Plätze, %s m Sicht und ein Zauberbann von %s m; sonst wie der " \
+				+ "Wachturm. Baubar, solange ein fertiges Sägewerk steht.") % [
+					Balance.REINFORCED_WATCHTOWER_HP, Balance.REINFORCED_WATCHTOWER_CREW,
+					_num(Balance.FOG_SIGHT_REINFORCED_WATCHTOWER),
+					_num(Balance.REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS)]
+		&"steam_factory":
+			return ("Wird aus %d Brettern gebaut. Bis zu %d Techniker bauen hier Panzer aus " \
+				+ "Brettern: den Bolzenwerfer Ausf. B (%d Bretter) und den Dampfpanzer (%d Bretter); welche, " \
+				+ "legen die Fertigungsschalter fest. Ein Brett braucht %s Arbeitersekunden, halb so " \
+				+ "viel wie ein Holz in der Luftschiffwerft. Die Arbeiter holen die Bretter selbst, " \
+				+ "etwa aus dem Lager des Sägewerks. Kein Panzerlimit. Baubar, solange ein fertiges " \
+				+ "Sägewerk steht.") % [Balance.STEAM_FACTORY_BOARD_COST,
+					Balance.STEAM_FACTORY_WORKER_SLOTS, Balance.STEAM_TANK_CROSSBOW_BOARDS,
+					Balance.STEAM_TANK_CANNON_BOARDS, _num(Balance.STEAM_WORK_PER_BOARD)]
+		&"animal_farm":
+			return ("Bis zu %d Braves züchten Hirsche, Rehe und Affen: aus je %d Holz wird ein " \
+				+ "Fleisch (%s Arbeitersekunden). Vor der Farm lagern bis zu %d Holz, auf dem " \
+				+ "Fleischgestell bis zu %d Fleisch. Ein Fleisch gibt %d Leuten in den Hütten %s s " \
+				+ "lang mehr Nachwuchs: +%d %% unter %d Anhängern, sonst +%d %%. Der Bonus stapelt " \
+				+ "sich nicht; läuft er aus, wird neues Fleisch vom Gestell genommen, solange " \
+				+ "Hüttenbewohner ohne Bonus sind. Baubar, solange eine fertige Försterei steht.") % [
+					Balance.ANIMAL_FARM_WORKER_SLOTS, Balance.ANIMAL_FARM_WOOD_PER_MEAT,
+					_num(Balance.ANIMAL_FARM_WORK_PER_MEAT), Balance.ANIMAL_FARM_STOCK_WOOD,
+					Balance.ANIMAL_FARM_MEAT_STORAGE, Balance.MEAT_BUFF_PEOPLE,
+					_num(Balance.MEAT_BUFF_TIME), int(round(Balance.MEAT_BONUS_SMALL_TRIBE * 100.0)),
+					Balance.MEAT_BONUS_POPULATION, int(round(Balance.MEAT_BONUS_LARGE_TRIBE * 100.0))]
 		&"ritual_chamber":
 			return ("Braves gehen hinein und kommen nicht wieder heraus. Je %d Opfer gibt es eine Belohnung. " \
 				+ "Ein Schalter (gilt für alle Kammern) wählt: [b]Golemin[/b] — eine lebende Golemin oder " \
@@ -347,7 +406,7 @@ static func _building_text(id: StringName) -> String:
 				+ "automatisch Mana, bis wieder eine beschworen ist. [b]Mana[/b] — %d Mana gehen in einen zufälligen " \
 				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist. " \
 				+ "Baubar, solange ein fertiger Tempel oder " \
-				+ "Feuertempel steht.") % [
+				+ "Feuertempel steht. Ohne fertige Ritualkammer laden die Golemzauber nicht.") % [
 					Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
 					Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
 	return ""
@@ -409,7 +468,8 @@ static func buildings_page() -> String:
 		var note: String = shaman_speed_note(e["id"])
 		if note != "":
 			text += " [color=#9fd18b]%s[/color]" % note
-		t += _entry(String(e["name"]), "%d Holz" % int(e["wood_cost"]), text, e["id"])
+		t += _entry(String(e["name"]), "%d %s" % [int(e["wood_cost"]),
+			"Bretter" if bool(e.get("boards", false)) else "Holz"], text, e["id"])
 	t += _entry("Totem", "nur Karte Vulkanwelt", totem_text(), &"totem")
 	t += _entry("Reinkarnationsplatz", "nicht baubar",
 		"Hier kehrt die Schamanin nach ihrem Tod zurück. Er ist unverwundbar und kein Ziel; hat der Stamm " \
@@ -468,7 +528,7 @@ static func units_page() -> String:
 		+ "kommt alle %s s eins zurück. [b]Ein Blitz zerstört es sofort.[/b] Stürzt es ab, nehmen die " \
 		+ "Passagiere Schaden. Gebaut in der Luftschiffwerft.") % _num(Balance.AIRSHIP_HULL_REGEN_TIME),
 		&"airship")
-	t += _entry("Bolzenwerfer", "%s, Reichweite %s–%s m, %d Besatzung" % [lives_text(1),
+	t += _entry("Bolzenwerfer Ausf. A", "%s, Reichweite %s–%s m, %d Besatzung" % [lives_text(1),
 			_num(Balance.FLAK_MIN_RANGE), _num(Balance.FLAK_FIRE_RANGE), Balance.FLAK_MAX_CREW],
 		("Schnellfeuer-Armbrust auf Rädern. Zum Schießen wird sie abgestellt, zum Fahren wieder " \
 		+ "aufgenommen. Ein Bolzen macht %d Schaden und durchschlägt bis zu %d Einheiten oder Bäume " \
@@ -476,6 +536,23 @@ static func units_page() -> String:
 		+ "Ein Feuertreffer lässt sie sofort explodieren. " \
 		+ "Gebaut in der Luftschiffwerft.") % [Balance.FLAK_BOLT_DAMAGE, Balance.FLAK_BOLT_MAX_HITS,
 			Balance.FLAK_MAGAZINE], &"flak")
+	t += _entry("Bolzenwerfer Ausf. B", "%d Leben, Reichweite %s m, %d Techniker" % [
+			Balance.STEAM_TANK_CROSSBOW_HP, _num(Balance.STEAM_TANK_CROSSBOW_RANGE),
+			Balance.STEAM_TANK_CREW], tank_text("Ein Panzer mit Schnellfeuer-Armbrust im Drehturm " \
+			+ "(je %s° zu beiden Seiten): %d Schuss je Minute, %d im Magazin, %s s Nachladen." % [
+				_num(rad_to_deg(Balance.STEAM_TANK_CROSSBOW_TURRET_ARC)),
+				int(round(60.0 / Balance.STEAM_TANK_CROSSBOW_SHOT_INTERVAL)),
+				Balance.STEAM_TANK_CROSSBOW_MAGAZINE, _num(Balance.STEAM_TANK_CROSSBOW_RELOAD_TIME)]),
+		&"steam_tank_crossbow")
+	t += _entry("Dampfpanzer", "%d Leben, Reichweite %s m, %d Techniker" % [
+			Balance.STEAM_TANK_CANNON_HP, _num(Balance.STEAM_TANK_CANNON_RANGE),
+			Balance.STEAM_TANK_CREW], tank_text(("Eine Kanone auf einem Rücklaufschlitten " \
+			+ "(je %s° zu beiden Seiten): alle %s s eine Kugel, %d im Magazin, %s s Nachladen. " \
+			+ "Eine Kugel wirkt wie ein Katapultstein; wie das Katapult beschießt er Fahrzeuge direkt " \
+			+ "und holt Luftschiffe herunter.") % [
+				_num(rad_to_deg(Balance.STEAM_TANK_CANNON_TURRET_ARC)),
+				_num(Balance.STEAM_TANK_CANNON_SHOT_INTERVAL), Balance.STEAM_TANK_CANNON_MAGAZINE,
+				_num(Balance.STEAM_TANK_CANNON_RELOAD_TIME)]), &"steam_tank_cannon")
 	t += _h("Goleminnen")
 	t += golems_intro()
 	t += _entry("Golemin", "%d Leben, %s m groß (bis %s m), %s s Lebenszeit" % [Balance.GOLEM_HP,
@@ -723,7 +800,9 @@ static func spells_page() -> String:
 	var t: String = _h("Zauber")
 	t += "Zauber im Reiter „Zauber“ (Stern-Symbol) oder per Taste wählen und mit Linksklick zielen; Rechtsklick oder Esc " \
 		+ "bricht ab. Zauber mit Wirkbereich zeigen ihn am Mauszeiger. Kein Zauber hat eine Abklingzeit: " \
-		+ "jede gespeicherte Ladung ist sofort einsetzbar.\n\n"
+		+ "jede gespeicherte Ladung ist sofort einsetzbar. Die Golemzauber laden nur, solange eine fertige " \
+		+ "Ritualkammer steht, Baumwachstum nur mit einer fertigen Försterei; schon gespeicherte Ladungen " \
+		+ "bleiben einsetzbar.\n\n"
 	var by_id: Dictionary = {}
 	for s in Spell.create_player_set():
 		by_id[s.id] = s
@@ -731,8 +810,11 @@ static func spells_page() -> String:
 		var s: Spell = by_id.get(e["id"], null)
 		var facts: String = "Taste %s" % String(e.get("hotkey", ""))
 		if s != null:
-			facts = "%s Mana je Ladung, %d Ladungen, %s m Reichweite · %s" % [
-				_num(s.charge_cost), s.max_charges, _num(s.cast_range), facts]
+			facts = "%s Mana je Ladung, %d %s, %s m Reichweite · %s" % [
+				_num(s.charge_cost), s.max_charges,
+				"Ladung" if s.max_charges == 1 else "Ladungen", _num(s.cast_range), facts]
+		if e.has("requires"):
+			facts += " · lädt nur mit %s" % String(e["requires"])
 		t += _entry(String(e["name"]), facts, _spell_text(e["id"]),
 			SPELL_IMAGES.get(e["id"], &""))
 	return t

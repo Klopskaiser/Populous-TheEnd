@@ -143,6 +143,22 @@ static func icon(key: StringName) -> ImageTexture:
 			_draw_watchtower(img)
 		&"wood_depot":
 			_draw_wood_depot(img)
+		&"sawmill":
+			_draw_sawmill(img)
+		&"reinforced_watchtower":
+			_draw_reinforced_watchtower(img)
+		&"steam_factory":
+			_draw_steam_factory(img)
+		&"steam_tank_crossbow":
+			_draw_steam_tank(img, false)
+		&"steam_tank_cannon":
+			_draw_steam_tank(img, true)
+		&"animal_farm":
+			_draw_animal_farm(img)
+		&"meat":
+			_draw_meat(img)
+		&"boards":
+			_draw_boards(img)
 		&"lightning":
 			_draw_lightning(img)
 		&"swarm":
@@ -323,6 +339,111 @@ static func _draw_wood_depot(img: Image) -> void:
 		_rect(img, 6, y, 12, 3, C_LOG)
 		_rect(img, 6, y, 1, 3, C_LOG_END)
 		_rect(img, 17, y, 1, 3, C_LOG_END)
+
+
+## Paket 2: the Sägewerk — a chimney with steam, a boiler and a vertical saw frame
+## with its straight blade over a log.
+static func _draw_sawmill(img: Image) -> void:
+	const C_SAW: Color = Color(0.78, 0.8, 0.84)
+	const C_LOG: Color = Color(0.55, 0.36, 0.2)
+	_rect(img, 3, 6, 3, 9, I_DARK)            # chimney
+	_disc(img, 5, 4, 2, I_LIGHT)              # steam
+	_rect(img, 2, 14, 8, 5, I_DARK)           # boiler
+	_rect(img, 12, 5, 2, 15, I_GOLD)          # saw frame posts
+	_rect(img, 19, 5, 2, 15, I_GOLD)
+	_rect(img, 12, 5, 9, 2, I_GOLD)           # frame top
+	_rect(img, 16, 7, 1, 9, C_SAW)            # straight blade
+	_rect(img, 10, 16, 13, 3, C_LOG)          # log under the blade
+	_rect(img, 9, 20, 15, 1, I_DARK)          # bed
+
+
+## Paket 2: the verstärkter Wachturm — a broad shaft with board bands, a wide
+## platform under a pointed roof.
+static func _draw_reinforced_watchtower(img: Image) -> void:
+	const C_BOARD: Color = Color(0.9, 0.76, 0.5)
+	_rect(img, 7, 9, 10, 12, I_LIGHT)         # shaft
+	_rect(img, 7, 12, 10, 1, C_BOARD)         # board bands
+	_rect(img, 7, 16, 10, 1, C_BOARD)
+	_rect(img, 5, 7, 14, 2, I_GOLD)           # platform
+	_rect(img, 5, 5, 2, 2, I_GOLD)            # posts
+	_rect(img, 17, 5, 2, 2, I_GOLD)
+	for i in range(5):                        # pointed roof
+		_rect(img, 6 + i, 4 - i, 12 - 2 * i, 1, I_DARK)
+	_rect(img, 10, 17, 4, 4, I_DARK)          # doorway
+
+
+## Paket 3: the Dampfmaschinenhalle — a long hall with a gate and two tall chimneys.
+static func _draw_steam_factory(img: Image) -> void:
+	const C_BOARD: Color = Color(0.9, 0.76, 0.5)
+	_rect(img, 5, 3, 3, 9, I_DARK)            # chimneys
+	_rect(img, 15, 2, 3, 10, I_DARK)
+	_disc(img, 7, 2, 2, I_LIGHT)              # steam
+	_rect(img, 2, 11, 20, 10, I_LIGHT)        # hall
+	for i in range(4):                        # roof
+		_rect(img, 2 + i, 11 - i, 20 - 2 * i, 1, C_BOARD)
+	_rect(img, 8, 14, 8, 7, I_DARK)           # gate
+	_rect(img, 8, 14, 8, 1, I_GOLD)
+
+
+## Paket 3: a steam tank — hull, boiler with a spiked chimney, wheels and either the
+## crossbow (big front wheel) or the cannon barrel (two equal wheels).
+static func _draw_steam_tank(img: Image, cannon: bool) -> void:
+	const C_BOARD: Color = Color(0.72, 0.52, 0.3)
+	_rect(img, 4, 11, 15, 5, C_BOARD)         # hull
+	_rect(img, 5, 5, 2, 6, I_DARK)            # chimney
+	img.set_pixel(5, 4, I_DARK)
+	img.set_pixel(6, 4, I_DARK)
+	_rect(img, 4, 8, 5, 3, I_GOLD)            # boiler
+	if cannon:
+		_rect(img, 11, 8, 11, 2, I_DARK)      # barrel
+		_disc(img, 7, 18, 3, I_DARK)
+		_disc(img, 16, 18, 3, I_DARK)
+	else:
+		_rect(img, 12, 8, 2, 3, I_GOLD)       # crossbow stock and bow
+		_rect(img, 12, 7, 10, 1, I_LIGHT)
+		_rect(img, 20, 4, 1, 7, I_GOLD)
+		_disc(img, 16, 17, 4, I_DARK)         # big front wheel
+		_disc(img, 6, 19, 2, I_DARK)
+
+
+## Paket 3: the Tierfarm — a fenced paddock with a shed and a little deer.
+static func _draw_animal_farm(img: Image) -> void:
+	const C_DEER: Color = Color(0.62, 0.4, 0.22)
+	_rect(img, 2, 6, 8, 8, I_LIGHT)           # shed
+	for i in range(4):
+		_rect(img, 2 + i, 6 - i, 8 - 2 * i, 1, I_DARK)
+	_rect(img, 2, 18, 20, 1, I_GOLD)          # fence rails
+	_rect(img, 2, 15, 20, 1, I_GOLD)
+	for x in [2, 8, 14, 20]:
+		_rect(img, x, 14, 1, 6, I_GOLD)
+	_rect(img, 13, 9, 6, 3, C_DEER)           # deer body
+	_rect(img, 13, 12, 1, 3, C_DEER)
+	_rect(img, 18, 12, 1, 3, C_DEER)
+	_rect(img, 18, 6, 2, 3, C_DEER)           # head
+	img.set_pixel(19, 5, I_DARK)              # antler
+	img.set_pixel(20, 4, I_DARK)
+
+
+## Paket 3: a joint of meat (Tierfarm store, breeding buff).
+static func _draw_meat(img: Image) -> void:
+	const C_MEAT: Color = Color(0.72, 0.22, 0.2)
+	const C_FAT: Color = Color(0.95, 0.85, 0.75)
+	_disc(img, 10, 13, 6, C_MEAT)
+	_disc(img, 10, 13, 3, Color(0.85, 0.35, 0.3))
+	_rect(img, 15, 7, 6, 2, C_FAT)            # bone
+	_disc(img, 20, 6, 1, C_FAT)
+	_disc(img, 20, 9, 1, C_FAT)
+
+
+## Paket 2: a small stack of sawn boards (HUD readout, costs).
+static func _draw_boards(img: Image) -> void:
+	const C_BOARD: Color = Color(0.93, 0.8, 0.55)
+	const C_BOARD_DARK: Color = Color(0.62, 0.48, 0.28)
+	for row in range(4):
+		var y: int = 17 - row * 4
+		_rect(img, 3 + row, y, 18, 3, C_BOARD)
+		_rect(img, 3 + row, y + 2, 18, 1, C_BOARD_DARK)
+		_rect(img, 3 + row, y, 1, 3, C_BOARD_DARK)
 
 
 static func _draw_seedling(img: Image) -> void:

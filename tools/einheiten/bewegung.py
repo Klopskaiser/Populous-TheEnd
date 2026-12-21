@@ -499,6 +499,9 @@ def gehen(e, ph, trage=False):
     elif e == 'krieger':
         teile.append(arm(1, ab=14, dreh=24, vor=10 - 7 * c, beuge=46 - 5 * c))
         teile.append(arm(-1, ab=9, vor=-3 + 8 * c, beuge=12 + 4 * c, hand_dreh=12, hand_kipp=-18))
+    elif trage == 'bretter':                 # Bretter unter dem rechten Arm, die Linke schwingt frei
+        teile.append(arm(1, ab=9, vor=-20 * c, beuge=16 + 10 * max(0.0, -c)))
+        teile.append(arm_bretter())
     elif trage:
         teile.append(arme_tragen())
     elif e == 'brave':
@@ -775,6 +778,20 @@ def c_carry_walk(fig, e, i, n):
     return P(gehen(e, i / n, trage=True))
 
 
+def arm_bretter():
+    """Zwei Bretter unter dem rechten Arm: der Oberarm liegt darueber an, der Unterarm greift
+    vorn ueber die Bretter (einheit_bauen.BRETTER)."""
+    return arm(-1, ab=16, vor=6, beuge=30)
+
+
+def c_carry_boards(fig, e, i, n):
+    return P(pose(stand(e), arm_bretter()))
+
+
+def c_carry_boards_walk(fig, e, i, n):
+    return P(gehen(e, i / n, trage='bretter'))
+
+
 # --- Feuerkrieger und Priester -----------------------------------------------------------
 
 def c_throw(fig, e, i, n):
@@ -839,6 +856,7 @@ ALLE = [
     clip('dead_front', c_dead_front, art='liegt'),
 ]
 TRAGEN = {'Hammer': False, 'Stamm': True}
+TRAGEN_BRETTER = {'Hammer': False, 'Bretter': True}
 CLIPS = {
     'krieger': ALLE,
     'brave': ALLE + [
@@ -847,12 +865,16 @@ CLIPS = {
         clip('jump', c_jump, 2),
         clip('carry', c_carry, zeigen=TRAGEN),
         clip('carry_walk', c_carry_walk, 8, 10, zeigen=TRAGEN),
+        clip('carry_boards', c_carry_boards, 1, 1, zeigen=TRAGEN_BRETTER),
+        clip('carry_boards_walk', c_carry_boards_walk, 8, 10, zeigen=TRAGEN_BRETTER),
     ],
     'techniker': ALLE + [
         clip('attack', c_attack, 6, 6),
         clip('jump', c_jump, 2),
         clip('carry', c_carry, zeigen=TRAGEN),
         clip('carry_walk', c_carry_walk, 8, 10, zeigen=TRAGEN),
+        clip('carry_boards', c_carry_boards, 1, 1, zeigen=TRAGEN_BRETTER),
+        clip('carry_boards_walk', c_carry_boards_walk, 8, 10, zeigen=TRAGEN_BRETTER),
     ],
     'feuerkrieger': ALLE + [
         clip('shove', c_shove, 8, 10),

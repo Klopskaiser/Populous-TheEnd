@@ -3,6 +3,10 @@ class_name WoodPileManager extends Node
 ## Registry for all wood piles (child of Main). Deposit/take API for braves
 ## and construction sites; emits Events.stockpile_changed with the total wood
 ## lying around (shown in the HUD — there is no tribe wood stock).
+##
+## Bretter (Paket 2, 2026-12-20): piles hold wood and boards mixed. Every API
+## that moves or counts pieces takes an optional `boards` flag (false = wood,
+## the old behaviour); without it nothing changed for the wood paths.
 
 const PILE_SCENE: PackedScene = preload("res://scenes/wood_pile.tscn")
 ## A deposit merges into an existing pile within this radius (if it has space).
@@ -76,7 +80,7 @@ func area_piles(area: Rect2,
 	var margin: float = RING_RADIUS if ring_touch else 0.0
 	for pile in piles:
 		if not is_instance_valid(pile) or pile.amount <= 0 or pile.is_burning():
-			continue
+			continue   # (wood only: the fell order sweeps up logs, boards stay)
 		if TreeManager.point_in_area(Vector2(pile.position.x, pile.position.z), area, poly,
 				margin):
 			result.append(pile)
@@ -131,11 +135,18 @@ func total_wood() -> int:
 	return total
 
 
-## Drops wood on the ground at pos: fills nearby piles first, creates new
-## piles (max 5 each) for the rest. Wood dropped INTO the sea is lost — a
+func total_boards() -> int:
+	var total: int = 0
+	for pile in piles:
+		total += pile.boards
+	return total
+
+
+## Drops wood (or boards) on the ground at pos: fills nearby piles first, creates
+## new piles (max 5 pieces each) for the rest. Wood dropped INTO the sea is lost — a
 ## drowning carrier, a wreck's refund or tornado debris must never leave a pile
 ## floating on the water (phase 10a).
-func deposit(pos: Vector3, amount: int) -> void:
+func deposit(pos: Vector3, amount: int, boards: bool = false) -> void:
 	if is_flooded(pos):
 		return
 	while amount > 0:
@@ -143,14 +154,15 @@ func deposit(pos: Vector3, amount: int) -> void:
 		if pile == null:
 			pile = _create_pile(pos)
 		var put: int = mini(pile.space_left(), amount)
-		pile.set_amount(pile.amount + put)
+		pile.set_count(boards, pile.count_of(boards) + put)
 		amount -= put
 	_emit_total()
 
 
 ## Takes up to `want` wood from all piles within radius around pos; returns
 ## how much was actually taken. Empty piles are removed.
-func take_from_radius(pos: Vector3, radius: float, want: int) -> int:
+func take_from_radius(pos: Vector3, radius: float, want: int,
+		boards: bool = false) -> int:
 	if want <= 0:
 		return 0
 	var taken: int = 0
@@ -160,7 +172,7 @@ func take_from_radius(pos: Vector3, radius: float, want: int) -> int:
 			break
 		if Vector2(pile.position.x, pile.position.z).distance_to(flat) > radius:
 			continue
-		taken += _drain(pile, want - taken)
+		taken += _drain(pile, want - taken, boards)
 	if taken > 0:
 		_emit_total()
 	return taken
@@ -180,21 +192,21 @@ func create_pile_at(pos: Vector3, p_clickable: bool = true) -> WoodPile:
 
 
 ## Adds up to `amount` wood into one specific pile; returns how much fit.
-func add_to_pile(pile: WoodPile, amount: int) -> int:
+func add_to_pile(pile: WoodPile, amount: int, boards: bool = false) -> int:
 	if pile == null or not is_instance_valid(pile) or amount <= 0:
 		return 0
 	var put: int = mini(pile.space_left(), amount)
 	if put > 0:
-		pile.set_amount(pile.amount + put)
+		pile.set_count(boards, pile.count_of(boards) + put)
 		_emit_total()
 	return put
 
 
 ## Takes up to `want` wood from one specific pile.
-func take_from_pile(pile: WoodPile, want: int) -> int:
+func take_from_pile(pile: WoodPile, want: int, boards: bool = false) -> int:
 	if pile == null or not is_instance_valid(pile) or want <= 0:
 		return 0
-	var taken: int = _drain(pile, want)
+	var taken: int = _drain(pile, want, boards)
 	if taken > 0:
 		_emit_total()
 	return taken
@@ -205,14 +217,15 @@ func take_from_pile(pile: WoodPile, want: int) -> int:
 ## pointless). Pass exclude_radius 0.0 to search all piles. With a
 ## within_radius > 0, only piles within that range of within_pos count —
 ## workers must not trek across the island (or into an enemy base) for wood.
+## `boards` looks for piles holding boards instead of wood.
 func nearest_pile(pos: Vector3, exclude_pos: Vector3 = Vector3.INF,
 		exclude_radius: float = 0.0, within_pos: Vector3 = Vector3.INF,
-		within_radius: float = 0.0) -> WoodPile:
+		within_radius: float = 0.0, boards: bool = false) -> WoodPile:
 	var best: WoodPile = null
 	var best_dist: float = INF
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	for pile in piles:
-		if pile.amount <= 0:
+		if pile.count_of(boards) <= 0:
 			continue
 		var pile_flat: Vector2 = Vector2(pile.position.x, pile.position.z)
 		if exclude_radius > 0.0 and exclude_pos != Vector3.INF:
@@ -232,12 +245,12 @@ func nearest_pile(pos: Vector3, exclude_pos: Vector3 = Vector3.INF,
 	return best
 
 
-func wood_in_radius(pos: Vector3, radius: float) -> int:
+func wood_in_radius(pos: Vector3, radius: float, boards: bool = false) -> int:
 	var total: int = 0
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	for pile in piles:
 		if Vector2(pile.position.x, pile.position.z).distance_to(flat) <= radius:
-			total += pile.amount
+			total += pile.count_of(boards)
 	return total
 
 
@@ -248,7 +261,7 @@ func pile_with_space_near(pos: Vector3, radius: float) -> WoodPile:
 	var best_dist: float = radius * radius
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	for pile in piles:
-		if pile.space_left() <= 0:
+		if pile.space_left() <= 0 or pile.no_merge:
 			continue
 		var d: float = Vector2(pile.position.x, pile.position.z).distance_squared_to(flat)
 		if d <= best_dist:
@@ -259,28 +272,29 @@ func pile_with_space_near(pos: Vector3, radius: float) -> WoodPile:
 
 ## Total wood in piles that lie within radius of ANY of the given positions
 ## (each pile counted once). Used for the "wood near own buildings" HUD readout.
-func wood_near_positions(positions: Array[Vector3], radius: float) -> int:
+func wood_near_positions(positions: Array[Vector3], radius: float,
+		boards: bool = false) -> int:
 	if positions.is_empty():
 		return 0
 	var r2: float = radius * radius
 	var total: int = 0
 	for pile in piles:
-		if pile.amount <= 0:
+		if pile.count_of(boards) <= 0:
 			continue
 		var pf: Vector2 = Vector2(pile.position.x, pile.position.z)
 		for p in positions:
 			if pf.distance_squared_to(Vector2(p.x, p.z)) <= r2:
-				total += pile.amount
+				total += pile.count_of(boards)
 				break
 	return total
 
 
 # --- Internals -----------------------------------------------------------------------
 
-func _drain(pile: WoodPile, want: int) -> int:
-	var taken: int = mini(pile.amount, want)
-	pile.set_amount(pile.amount - taken)
-	if pile.amount <= 0:
+func _drain(pile: WoodPile, want: int, boards: bool = false) -> int:
+	var taken: int = mini(pile.count_of(boards), want)
+	pile.set_count(boards, pile.count_of(boards) - taken)
+	if pile.is_empty():
 		piles.erase(pile)
 		if pile.is_inside_tree():
 			pile.queue_free()
@@ -292,7 +306,7 @@ func _drain(pile: WoodPile, want: int) -> int:
 func _pile_with_space_near(pos: Vector3) -> WoodPile:
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	for pile in piles:
-		if pile.space_left() <= 0:
+		if pile.space_left() <= 0 or pile.no_merge:
 			continue
 		if Vector2(pile.position.x, pile.position.z).distance_to(flat) <= MERGE_RADIUS:
 			return pile
@@ -328,3 +342,4 @@ func _emit_total() -> void:
 	var events: Node = get_node_or_null("/root/Events")
 	if events != null:
 		events.stockpile_changed.emit(total_wood())
+		events.boards_changed.emit(total_boards())

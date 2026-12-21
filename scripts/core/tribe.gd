@@ -68,6 +68,14 @@ var produce_catapults: bool = true
 var produce_fire_rams: bool = true
 var produce_airships: bool = true
 var produce_flaks: bool = true
+## Tierfarm (2026-12-20 night): remaining seconds of every active meat buff. One buff
+## covers MEAT_BUFF_PEOPLE housed hut crew for MEAT_BUFF_TIME (tick_meat).
+var meat_buffs: PackedFloat32Array = PackedFloat32Array()
+## Breeding bonus of the huts this tick: bonus x share of the hut crew covered.
+var meat_breeding_bonus: float = 0.0
+## Dampfmaschinenhalle (Paket 3, 2026-12-20): one switch per tank; no tank limit.
+var produce_tank_crossbows: bool = true
+var produce_tank_cannons: bool = true
 
 var id: int = 0
 var color: Color = Color.WHITE
@@ -243,7 +251,16 @@ func owned_vehicle_count(kind: StringName) -> int:
 		&"fireram": return owned_fire_ram_count()
 		&"airship": return owned_airship_count()
 		&"flak": return owned_flak_count()
+		&"steam_tank_crossbow", &"steam_tank_cannon": return _owned_unit_kind_count(kind)
 	return 0
+
+
+func _owned_unit_kind_count(kind: StringName) -> int:
+	var count: int = 0
+	for u in units:
+		if is_instance_valid(u) and u.state != Unit.State.DEAD and u.unit_kind() == kind:
+			count += 1
+	return count
 
 
 func vehicle_cap(kind: StringName) -> int:
@@ -252,6 +269,8 @@ func vehicle_cap(kind: StringName) -> int:
 		&"fireram": return max_fire_rams
 		&"airship": return max_airships
 		&"flak": return max_flaks
+		# No tank limit (user answer 2026-12-20): only the unit hard cap applies.
+		&"steam_tank_crossbow", &"steam_tank_cannon": return Balance.TRIBE_MAX_UNITS
 	return 0
 
 
@@ -262,6 +281,8 @@ func produces(kind: StringName) -> bool:
 		&"fireram": return produce_fire_rams
 		&"airship": return produce_airships
 		&"flak": return produce_flaks
+		&"steam_tank_crossbow": return produce_tank_crossbows
+		&"steam_tank_cannon": return produce_tank_cannons
 	return false
 
 
@@ -269,15 +290,55 @@ func produces(kind: StringName) -> bool:
 ## be PLACED while a finished building of one of the listed kinds stands. If it
 ## falls, the kind is locked again; buildings already standing keep working.
 ## Keys and values are Building.asset_kind() identifiers.
+## Since 2026-12-20 the forester needs a barracks (Natur path: Kaserne -> Försterei).
 const BUILDING_PREREQUISITES: Dictionary = {
 	&"airship_wharf": [&"training_hall"],
 	&"ritual_chamber": [&"temple", &"firewarrior_camp"],
+	&"forester": [&"warrior_camp"],
+	# Bretter (Paket 2, 2026-12-20): the sawmill follows the training hall, the
+	# board tower the sawmill (it is the only source of boards).
+	&"sawmill": [&"training_hall"],
+	&"reinforced_watchtower": [&"sawmill"],
+	# Paket 3 (2026-12-20 night): steam tanks need boards, the farm the forester.
+	&"steam_factory": [&"sawmill"],
+	&"animal_farm": [&"forester"],
 }
+
+## Zaubersperre (Nutzervorgabe 2026-12-20): a spell CHARGES only while a finished
+## building of one of the listed kinds stands — same rule as BUILDING_PREREQUISITES.
+## Locked, it takes no mana (Spell.locked); charges already stored stay castable.
+## Keys are Spell.id, values Building.asset_kind() identifiers.
+const SPELL_PREREQUISITES: Dictionary = {
+	&"golem": [&"ritual_chamber"],
+	&"demon_golem": [&"ritual_chamber"],
+	&"genesis_golem": [&"ritual_chamber"],
+	&"angel_golem": [&"ritual_chamber"],
+	&"tree_growth": [&"forester"],
+}
+
+
+## Campaign missions (user spec 2026-12-20): the tech tree opens over the journey. With
+## `mission_limits` set the tribe may place only the kinds in `mission_buildings`
+## (Building.asset_kind(); the prerequisites above still apply on top). Its spells are
+## limited by the set it is handed (set_spells), so there is no second list for them.
+var mission_limits: bool = false
+var mission_buildings: Array[StringName] = []
 
 
 ## Whether this tribe may place a building of `kind` (asset_kind) right now.
 func building_unlocked(kind: StringName) -> bool:
-	var needs: Array = BUILDING_PREREQUISITES.get(kind, [])
+	if mission_limits and kind not in mission_buildings:
+		return false
+	return _has_ready_building(BUILDING_PREREQUISITES.get(kind, []))
+
+
+## Whether `spell_id` may charge right now (SPELL_PREREQUISITES).
+func spell_unlocked(spell_id: StringName) -> bool:
+	return _has_ready_building(SPELL_PREREQUISITES.get(spell_id, []))
+
+
+## True when `needs` is empty or a finished, living building of one of its kinds stands.
+func _has_ready_building(needs: Array) -> bool:
 	if needs.is_empty():
 		return true
 	for b in buildings:
@@ -287,12 +348,41 @@ func building_unlocked(kind: StringName) -> bool:
 	return false
 
 
+## Sets Spell.locked from SPELL_PREREQUISITES; one pass over the buildings. Called
+## at the start of every tick, so a lock follows the building within one tick.
+## Emits spell_charges_changed when a lock flips (the spell bar greys out).
+func refresh_spell_locks() -> void:
+	if spells.is_empty():
+		return
+	var standing: Dictionary = {}
+	for b in buildings:
+		if is_instance_valid(b) and b.health > 0 and not b.under_construction:
+			standing[b.asset_kind()] = true
+	var changed: bool = false
+	for spell in spells:
+		var needs: Array = SPELL_PREREQUISITES.get(spell.id, [])
+		var locked: bool = false
+		if not needs.is_empty():
+			locked = true
+			for kind in needs:
+				if standing.has(kind):
+					locked = false
+					break
+		if spell.locked != locked:
+			spell.locked = locked
+			changed = true
+	if changed:
+		_emit_spell_charges()
+
+
 func set_produces(kind: StringName, on: bool) -> void:
 	match kind:
 		&"siege": produce_catapults = on
 		&"fireram": produce_fire_rams = on
 		&"airship": produce_airships = on
 		&"flak": produce_flaks = on
+		&"steam_tank_crossbow": produce_tank_crossbows = on
+		&"steam_tank_cannon": produce_tank_cannons = on
 
 
 ## Applies a new growth mode (sidebar slider): manual crew overrides on huts
@@ -409,6 +499,7 @@ func tick(delta: float) -> void:
 	# New round of upkeep claims: the foresters re-book their share every tick.
 	_upkeep_rate_claimed = 0.0
 	_upkeep_rate_booked = 0.0
+	refresh_spell_locks()   # Zaubersperre (2026-12-20): before anything charges
 	var income: float = mana_rate() * delta
 	# Forester upkeep is a debt against the income, not against a pool: the
 	# foresters have to be paid before anything charges (their intended cost).
@@ -418,6 +509,62 @@ func tick(delta: float) -> void:
 		income -= pay
 	_distribute_mana(income)   # the remainder overflows and is lost
 	_emit_mana()
+	tick_meat(delta)
+
+
+## Meat buff (Tierfarm, user spec 2026-12-20 night): each meat gives MEAT_BUFF_PEOPLE
+## people housed in huts more breeding for MEAT_BUFF_TIME — +50 % below
+## MEAT_BONUS_POPULATION, +35 % from there on. It does not stack: no hut worker counts
+## twice, so new meat is only taken off the farm racks while the active buffs cover
+## fewer people than the huts house (also right when a buff runs out).
+func tick_meat(delta: float) -> void:
+	var kept: PackedFloat32Array = PackedFloat32Array()
+	for t in meat_buffs:
+		if t - delta > 0.0:
+			kept.append(t - delta)
+	meat_buffs = kept
+	var housed: int = housed_breeders()
+	if housed <= 0:
+		meat_breeding_bonus = 0.0
+		return
+	while meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE < housed:
+		if not _take_farm_meat():
+			break
+		meat_buffs.append(Balance.MEAT_BUFF_TIME)
+	var coverage: float = minf(1.0,
+		float(meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE) / float(housed))
+	var bonus: float = Balance.MEAT_BONUS_SMALL_TRIBE \
+		if population() < Balance.MEAT_BONUS_POPULATION else Balance.MEAT_BONUS_LARGE_TRIBE
+	meat_breeding_bonus = bonus * coverage
+
+
+## People housed in the tribe's huts (they breed).
+func housed_breeders() -> int:
+	var n: int = 0
+	for b in buildings:
+		if b is Hut and is_instance_valid(b) and b.health > 0:
+			n += (b as Hut).crew.size()
+	return n
+
+
+## One meat off the fullest farm rack; false when no farm has any.
+func _take_farm_meat() -> bool:
+	var best: AnimalFarm = null
+	for b in buildings:
+		if b is AnimalFarm and is_instance_valid(b) and b.health > 0 \
+				and (b as AnimalFarm).meat > 0 \
+				and (best == null or (b as AnimalFarm).meat > best.meat):
+			best = b as AnimalFarm
+	return best != null and best.take_meat()
+
+
+## Meat lying on all farm racks of the tribe.
+func stored_meat() -> int:
+	var n: int = 0
+	for b in buildings:
+		if b is AnimalFarm and is_instance_valid(b) and b.health > 0:
+			n += (b as AnimalFarm).meat
+	return n
 
 
 # --- Spell charges (phase 6) ---------------------------------------------------
@@ -429,6 +576,7 @@ func set_spells(p_spells: Array[Spell]) -> void:
 	spells = p_spells.duplicate()
 	spells.sort_custom(func(a: Spell, b: Spell) -> bool:
 		return a.charge_cost < b.charge_cost)
+	refresh_spell_locks()
 
 
 func get_spell(spell_id: StringName) -> Spell:

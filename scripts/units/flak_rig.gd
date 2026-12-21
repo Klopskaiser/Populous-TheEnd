@@ -37,6 +37,11 @@ const STRING_SNAP_TIME: float = 0.035
 ## The next bolt drops into the groove at this phase of the cocking cycle.
 const BOLT_DROP_PHASE: float = 0.9
 
+## Per-model knobs (set before setup): the steam tank's crossbow has longer limbs
+## (LIMB_RELAX 0.0933) and its pulley belongs to the engine, not to the cocking cycle.
+var limb_relax: float = LIMB_RELAX
+var drives_pulley: bool = true
+
 var turret: Node3D = null
 var crank: Node3D = null
 var rod: Node3D = null
@@ -121,7 +126,7 @@ func setup(model: Node3D) -> bool:
 		_flywheel_rest_x = flywheel.rotation.x
 	if piston != null:
 		_piston_rest_z = piston.position.z
-	if belt != null and belt.mesh != null and belt.mesh.get_surface_count() > 0:
+	if drives_pulley and belt != null and belt.mesh != null and belt.mesh.get_surface_count() > 0:
 		var src: BaseMaterial3D = belt.mesh.surface_get_material(0) as BaseMaterial3D
 		if src != null:
 			# Own copy per vehicle: the running belt scrolls its texture.
@@ -158,7 +163,7 @@ func setup(model: Node3D) -> bool:
 		_limb_side.append(signf(limb.position.x))
 		_nock_rest += limb.transform * (tip + strings[i].transform.basis.z) * 0.5
 		var relaxed: Transform3D = Transform3D(
-			Basis(Vector3.UP, limb.rotation.y - _limb_side[i] * LIMB_RELAX), limb.position)
+			Basis(Vector3.UP, limb.rotation.y - _limb_side[i] * limb_relax), limb.position)
 		_relaxed_z += (relaxed * tip).z * 0.5
 	_claw_off = _nock_rest.z - _z_rear
 	return true
@@ -226,9 +231,9 @@ func pose_cycle(phase: float, since_shot: float, bolt_ready: bool) -> void:
 	var tower_turns: float = phase * TOWER_PULLEY_RATIO
 	if tower_pulley != null:
 		tower_pulley.rotation.x = _tower_rest_x + TAU * fposmod(tower_turns, 1.0)
-	if pulley != null:
+	if pulley != null and drives_pulley:
 		pulley.rotation.x = _pulley_rest_x + TAU * fposmod(tower_turns * ENGINE_PULLEY_SHARE, 1.0)
-	if _belt_mat != null and turned != 0.0:
+	if _belt_mat != null and turned != 0.0 and drives_pulley:
 		_belt_v = fposmod(_belt_v - turned * TOWER_PULLEY_RATIO * BELT_UV_PER_TURN, 1.0)
 		_belt_mat.uv1_offset = Vector3(0.0, _belt_v, 0.0)
 	var draw: float = draw_at(phase, since_shot)
@@ -243,7 +248,7 @@ func pose_cycle(phase: float, since_shot: float, bolt_ready: bool) -> void:
 		nock.z = minf(nock.z, c.z + _claw_off)
 	for i in range(2):
 		var limb: Node3D = limbs[i]
-		limb.rotation.y = _limb_rest_y[i] - _limb_side[i] * LIMB_RELAX * (1.0 - draw)
+		limb.rotation.y = _limb_rest_y[i] - _limb_side[i] * limb_relax * (1.0 - draw)
 		var tip: Vector3 = _string_tip[i]
 		var to_nock: Vector3 = limb.transform.affine_inverse() * nock - tip
 		var z: Vector3 = to_nock.normalized()

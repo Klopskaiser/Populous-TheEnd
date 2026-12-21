@@ -1,0 +1,589 @@
+class_name MissionDirector extends Node
+
+## Runs a campaign mission (user spec 2026-12-20): world access for the mission's script,
+## the goal list, the spoken lines and the small cutscenes (start, end, rarely in
+## between). The script (MissionScript) says WHAT happens; this node knows HOW.
+##
+## Like SurvivalMode it gets every reference handed in and asks no autoload, so the
+## tests build it without a scene: tick() is the simulation step, advance() the step of
+## lines and cutscenes (real time, also while a frozen cutscene pauses the tree).
+##
+## Cutscenes are a list of steps, played one after the other:
+##   {"cam": Vector3, "boom": float, "time": float}  glide the view there
+##   {"say": line id}                                show and speak a line, wait for it
+##   {"wait": seconds}
+##   {"call": Callable}                              do something (spawn, order, goal)
+##   {"title": seconds}                              the mission's title card
+##   {"flash": seconds}                              a white flash over the picture
+## Skipping (space, enter, escape) still runs every remaining "call", so the world is
+## the same afterwards. While a cutscene runs the player gives no orders and the camera
+## takes no input. `freeze` pauses the world for its length.
+
+signal objectives_changed
+signal line_shown(speaker: String, text: String, seconds: float)
+signal line_cleared
+signal cutscene_started
+signal cutscene_ended
+signal title_card(heading: String, title: String, sub: String, seconds: float)
+signal flash(seconds: float)
+
+const PLAYER: int = 0
+## Pause between two lines, seconds.
+const LINE_GAP: float = 0.35
+## The glide back to the shaman after a cutscene, seconds.
+const RETURN_TIME: float = 0.9
+## Ring search for building plots and unit spots, cells.
+const PLACE_SEARCH: int = 14
+## Marker beam over a goal on the map.
+const MARKER_HEIGHT: float = 16.0
+const MARKER_RADIUS: float = 0.45
+const MARKER_COLOR: Color = Color(1.0, 0.82, 0.35, 0.55)
+
+var mission: MissionScript = null
+var td: TerrainData = null
+var nav: NavGrid = null
+var tribes: Array[Tribe] = []
+var unit_manager: UnitManager = null
+var building_manager: BuildingManager = null
+var commands: TribeCommands = null
+var tree_manager: TreeManager = null
+## GameState (the autoload in the game, an own instance in the tests).
+var game_state: Node = null
+## Optional, set by Main: missing in the tests. Camera rig and end screen are held
+## untyped on purpose: their scripts ask the GameState autoload, which the headless
+## test runner does not have, and this class is loaded by MatchConfig through the
+## catalog. Used of the rig: input_locked, boom(), set_view(); of the end screen:
+## victory_subtitle, defeat_subtitle.
+var camera: Node3D = null
+var fog: FogOfWar = null
+var voice: MissionVoice = null
+var end_screen: Control = null
+
+var player: Tribe = null
+var objectives: Array[MissionObjective] = []
+## Mission time in seconds (world time: stands still in a frozen cutscene).
+var time: float = 0.0
+## Every line shown so far, in order (the tests read it).
+var spoken: Array[StringName] = []
+## 0 = running, 1 = won, -1 = lost through the script (the shaman's death is the
+## ordinary defeat rule of GameState).
+var result: int = 0
+var cutscenes_played: int = 0
+
+var _lines: Dictionary = {}
+var _line_queue: Array[StringName] = []
+var _line_requested: Dictionary = {}
+var _line_left: float = 0.0
+var _line_active: bool = false
+
+var _cut_active: bool = false
+var _cut_freeze: bool = false
+var _cut_return: bool = true
+var _steps: Array = []
+var _step_index: int = 0
+var _step_time: float = 0.0
+var _step_length: float = 0.0
+var _cam_from: Vector3 = Vector3.ZERO
+var _cam_from_boom: float = 0.0
+var _cam_to: Vector3 = Vector3.ZERO
+var _cam_to_boom: float = 0.0
+var _cam_moving: bool = false
+var _saved_view: Vector3 = Vector3.ZERO
+var _saved_boom: float = 45.0
+var _pending_cutscenes: Array = []
+
+var _spawn_taken: Dictionary = {}
+var _marker: MeshInstance3D = null
+
+
+func _ready() -> void:
+	# Lines and cutscenes go on while a frozen cutscene pauses the tree.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func setup(p_mission: MissionScript, p_td: TerrainData, p_nav: NavGrid, p_tribes: Array[Tribe],
+		p_unit_manager: UnitManager, p_building_manager: BuildingManager,
+		p_commands: TribeCommands, p_game_state: Node,
+		p_tree_manager: TreeManager = null) -> void:
+	mission = p_mission
+	td = p_td
+	nav = p_nav
+	tribes = p_tribes
+	unit_manager = p_unit_manager
+	building_manager = p_building_manager
+	commands = p_commands
+	game_state = p_game_state
+	tree_manager = p_tree_manager
+	player = tribes[PLAYER]
+	mission.d = self
+	_lines = mission.lines()
+
+
+## Applies the mission's limits (shaman kinds, buildings, spells) and lets the script
+## put its world on the map. Returns the camera's start cell.
+func build() -> Vector2i:
+	var id: StringName = mission.mission_id()
+	for tribe in tribes:
+		var kind: StringName = MissionCatalog.shaman_kind(id, tribe.id)
+		if kind != &"":
+			tribe.shaman_kind = kind
+	# The tech tree opens over the journey: only what the mission names.
+	player.mission_limits = true
+	player.mission_buildings = mission.allowed_buildings()
+	var allowed: Array[StringName] = mission.allowed_spells()
+	var spells: Array[Spell] = []
+	for spell in Spell.create_player_set():
+		if spell.id in allowed:
+			spells.append(spell)
+	player.set_spells(spells)
+	# Tribes without a shaman of their own are scenery driven by the script: they
+	# never drop out of the match for having no unit left.
+	if game_state != null:
+		for tribe in tribes:
+			if tribe.id != PLAYER:
+				game_state.set_defeat_exempt(tribe.id, true)
+	return mission.build_world()
+
+
+func start() -> void:
+	mission.start()
+
+
+func _physics_process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	tick(delta)
+
+
+func _process(delta: float) -> void:
+	# The pause menu holds lines and cutscenes too; a frozen cutscene is our own pause.
+	if get_tree().paused and not (_cut_active and _cut_freeze):
+		return
+	advance(delta)
+
+
+## One simulation step of the mission.
+func tick(delta: float) -> void:
+	if mission == null or is_over():
+		return
+	time += delta
+	mission.tick(delta)
+
+
+func is_over() -> bool:
+	return result != 0 or (game_state != null and game_state.match_over)
+
+
+# --- World access for the script ------------------------------------------------------
+
+func cell_pos(cell: Vector2i) -> Vector3:
+	return nav.cell_to_world(cell)
+
+
+## A finished building of `tribe_id` on the first free plot around `cell` (its
+## top-left corner). `hp` > 0 gives it that much life instead of its own.
+func place(scene: PackedScene, tribe_id: int, cell: Vector2i, hp: int = 0) -> Building:
+	var probe: Building = scene.instantiate() as Building
+	var fp: Vector2i = probe.footprint
+	probe.free()
+	for radius in range(0, PLACE_SEARCH):
+		for c in ring_cells(cell, radius):
+			if not commands.can_place_at(c, fp):
+				continue
+			var b: Building = building_manager.place_start(scene, tribes[tribe_id], c)
+			if b != null and hp > 0:
+				b.max_health = hp
+				b.health = hp
+			return b
+	push_warning("Mission: kein Bauplatz bei %s" % cell)
+	return null
+
+
+## A unit of `tribe_id` on the first free walkable cell around `cell`.
+func spawn(scene: PackedScene, tribe_id: int, cell: Vector2i) -> Unit:
+	for radius in range(0, PLACE_SEARCH):
+		for c in ring_cells(cell, radius):
+			if _spawn_taken.has(c) or not nav.is_cell_walkable(c) \
+					or not commands.can_place_at(c, Vector2i.ONE):
+				continue
+			_spawn_taken[c] = true
+			return unit_manager.spawn_unit(scene, tribe_id, nav.cell_to_world(c))
+	push_warning("Mission: kein Platz für eine Einheit bei %s" % cell)
+	return null
+
+
+func spawn_group(scene: PackedScene, tribe_id: int, cell: Vector2i, count: int) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for i in range(count):
+		var u: Unit = spawn(scene, tribe_id, cell)
+		if u != null:
+			out.append(u)
+	return out
+
+
+## Mans a watchtower at once (no walk-in). Returns the crew.
+func man_tower(tower: Watchtower, scene: PackedScene, count: int) -> Array[Unit]:
+	var out: Array[Unit] = []
+	if tower == null:
+		return out
+	for i in range(count):
+		var u: Unit = unit_manager.spawn_unit(scene, tower.tribe_id, tower.edge_spawn_position())
+		if u != null and tower.admit_crew(u):
+			out.append(u)
+	return out
+
+
+## Removes the wild trees within `radius` metres of `cell` (a clearing, a village).
+func clear_trees(cell: Vector2i, radius: float) -> void:
+	if tree_manager != null:
+		tree_manager.destroy_in_radius(nav.cell_to_world(cell), radius)
+
+
+static func ring_cells(center: Vector2i, radius: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if radius == 0:
+		cells.append(center)
+		return cells
+	for dx in range(-radius, radius + 1):
+		cells.append(center + Vector2i(dx, -radius))
+		cells.append(center + Vector2i(dx, radius))
+	for dz in range(-radius + 1, radius):
+		cells.append(center + Vector2i(-radius, dz))
+		cells.append(center + Vector2i(radius, dz))
+	return cells
+
+
+## Alive and not a goner: a unit thrown to its death counts as dead at once.
+static func is_alive(u: Unit) -> bool:
+	return u != null and is_instance_valid(u) and u.state != Unit.State.DEAD and not u.doomed
+
+
+static func stands(b: Building) -> bool:
+	return b != null and is_instance_valid(b) and b.health > 0 and not b._destroyed
+
+
+## The living ones of `units`.
+static func living(units: Array[Unit]) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in units:
+		if is_alive(u):
+			out.append(u)
+	return out
+
+
+## The player's shaman while she lives, else null.
+func shaman() -> Unit:
+	return player.shaman if is_alive(player.shaman) else null
+
+
+static func flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Metres from the shaman to `pos` on the map; INF without her.
+func shaman_distance(pos: Vector3) -> float:
+	var s: Unit = shaman()
+	return flat_distance(s.position, pos) if s != null else INF
+
+
+## The player learns the ground around `pos` and the buildings on it (fog of war).
+func reveal(pos: Vector3, radius: float) -> void:
+	if fog != null:
+		fog.reveal_area(PLAYER, pos, radius)
+
+
+## For `seconds` the player sees the disc of `radius` metres around `pos` (a cutscene
+## showing a place nobody of his stands at).
+func see(pos: Vector3, radius: float, seconds: float) -> void:
+	if fog != null:
+		fog.add_eye(PLAYER, pos, radius, seconds)
+
+
+# --- Goals ------------------------------------------------------------------------------
+
+func add_objective(id: StringName, text: String, optional: bool = false) -> MissionObjective:
+	var existing: MissionObjective = objective(id)
+	if existing != null:
+		return existing
+	var o: MissionObjective = MissionObjective.new(id, text, optional)
+	objectives.append(o)
+	objectives_changed.emit()
+	return o
+
+
+func objective(id: StringName) -> MissionObjective:
+	for o in objectives:
+		if o.id == id:
+			return o
+	return null
+
+
+func objective_done(id: StringName) -> bool:
+	var o: MissionObjective = objective(id)
+	return o != null and o.state == MissionObjective.State.DONE
+
+
+func complete(id: StringName) -> void:
+	_settle(id, MissionObjective.State.DONE)
+
+
+func fail(id: StringName) -> void:
+	_settle(id, MissionObjective.State.FAILED)
+
+
+func _settle(id: StringName, state: MissionObjective.State) -> void:
+	var o: MissionObjective = objective(id)
+	if o == null or o.state == state:
+		return
+	o.state = state
+	objectives_changed.emit()
+
+
+func set_progress(id: StringName, count: int, total: int) -> void:
+	var o: MissionObjective = objective(id)
+	if o == null or (o.count == count and o.total == total):
+		return
+	o.count = count
+	o.total = total
+	objectives_changed.emit()
+
+
+## A beam of light over a goal on the map (one at a time).
+func set_marker(pos: Vector3) -> void:
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	if _marker == null:
+		_marker = MeshInstance3D.new()
+		_marker.name = "GoalMarker"
+		var mesh: CylinderMesh = CylinderMesh.new()
+		mesh.top_radius = MARKER_RADIUS
+		mesh.bottom_radius = MARKER_RADIUS
+		mesh.height = MARKER_HEIGHT
+		mesh.radial_segments = 12
+		_marker.mesh = mesh
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = MARKER_COLOR
+		_marker.material_override = mat
+		_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_marker)
+	_marker.visible = true
+	_marker.global_position = Vector3(pos.x, td.get_height(pos.x, pos.z) + MARKER_HEIGHT * 0.5, pos.z)
+
+
+func clear_marker() -> void:
+	if _marker != null:
+		_marker.visible = false
+
+
+# --- The end ----------------------------------------------------------------------------
+
+## The line under "Niederlage" when the shaman falls.
+func set_defeat_text(text: String) -> void:
+	if end_screen != null:
+		end_screen.set("defeat_subtitle", text)
+
+
+func win(subtitle: String) -> void:
+	if is_over():
+		return
+	result = 1
+	_line_queue.clear()   # nothing is said after the last word
+	if end_screen != null:
+		end_screen.set("victory_subtitle", subtitle)
+	if game_state != null:
+		game_state.declare_winner(PLAYER)
+
+
+func lose(subtitle: String) -> void:
+	if is_over():
+		return
+	result = -1
+	_line_queue.clear()
+	set_defeat_text(subtitle)
+	if game_state != null:
+		game_state.declare_winner(-1)
+
+
+# --- Lines ------------------------------------------------------------------------------
+
+## Queues a line (shown and spoken after the ones before it).
+func say(line_id: StringName) -> void:
+	if not _lines.has(line_id):
+		push_warning("Mission: unbekannte Zeile %s" % line_id)
+		return
+	_line_requested[line_id] = true
+	_line_queue.append(line_id)
+
+
+## Queues a line unless it was asked for before. Returns whether it was queued.
+func say_once(line_id: StringName) -> bool:
+	if _line_requested.has(line_id):
+		return false
+	say(line_id)
+	return true
+
+
+func was_said(line_id: StringName) -> bool:
+	return _line_requested.has(line_id)
+
+
+## Shows and speaks a line now; returns how long it takes.
+func _show_line(line_id: StringName) -> float:
+	var entry: Dictionary = _lines.get(line_id, {})
+	var speaker: String = String(entry.get("speaker", ""))
+	var text: String = String(entry.get("text", ""))
+	var seconds: float = MissionVoice.reading_time(text)
+	if voice != null:
+		seconds = voice.speak(mission.mission_id(), line_id, speaker, text)
+	_line_requested[line_id] = true
+	spoken.append(line_id)
+	line_shown.emit(speaker, text, seconds)
+	return seconds
+
+
+# --- Cutscenes --------------------------------------------------------------------------
+
+func in_cutscene() -> bool:
+	return _cut_active
+
+
+## Plays `steps` (see the class comment). `freeze` pauses the world meanwhile;
+## `return_camera` glides the view back to the shaman at the end. A cutscene asked for
+## while another runs follows it.
+func play_cutscene(steps: Array, freeze: bool = false, return_camera: bool = true) -> void:
+	if _cut_active:
+		_pending_cutscenes.append([steps, freeze, return_camera])
+		return
+	_cut_active = true
+	_cut_freeze = freeze
+	_cut_return = return_camera
+	_steps = steps.duplicate()
+	if return_camera:
+		_steps.append({"cam_return": true, "time": RETURN_TIME})
+	_step_index = -1
+	cutscenes_played += 1
+	# A line still on screen gives way; what is queued follows the cutscene.
+	if _line_active:
+		_line_active = false
+		line_cleared.emit()
+	if camera != null:
+		camera.set("input_locked", true)
+		_saved_view = camera.global_position
+		_saved_boom = float(camera.call("boom"))
+	if freeze and is_inside_tree():
+		get_tree().paused = true
+	cutscene_started.emit()
+	_next_step()
+
+
+## Ends the running cutscene at once; everything its remaining steps would have done
+## to the world still happens.
+func skip_cutscene() -> void:
+	if not _cut_active:
+		return
+	for i in range(_step_index + 1, _steps.size()):
+		var step: Dictionary = _steps[i]
+		if step.has("call"):
+			(step["call"] as Callable).call()
+	if voice != null:
+		voice.stop()
+	if camera != null and _cut_return:
+		camera.call("set_view", _return_target(), _saved_boom)
+	_finish_cutscene()
+
+
+## Step of lines and cutscenes, in real time.
+func advance(delta: float) -> void:
+	if _cut_active:
+		_advance_cutscene(delta)
+		return
+	if not _pending_cutscenes.is_empty():
+		var next: Array = _pending_cutscenes.pop_front()
+		play_cutscene(next[0], next[1], next[2])
+		return
+	if _line_active:
+		_line_left -= delta
+		if _line_left <= 0.0:
+			_line_active = false
+			line_cleared.emit()
+	if not _line_active and not _line_queue.is_empty():
+		_line_left = _show_line(_line_queue.pop_front()) + LINE_GAP
+		_line_active = true
+
+
+func _advance_cutscene(delta: float) -> void:
+	_step_time += delta
+	if _cam_moving and camera != null:
+		var t: float = clampf(_step_time / maxf(_step_length, 0.01), 0.0, 1.0)
+		t = t * t * (3.0 - 2.0 * t)
+		camera.call("set_view", _cam_from.lerp(_cam_to, t),
+			lerpf(_cam_from_boom, _cam_to_boom, t))
+	if _step_time >= _step_length:
+		_next_step()
+
+
+## Starts the next step that takes time; "call" steps run on the way.
+func _next_step() -> void:
+	_cam_moving = false
+	while true:
+		_step_index += 1
+		if _step_index >= _steps.size():
+			_finish_cutscene()
+			return
+		var step: Dictionary = _steps[_step_index]
+		_step_time = 0.0
+		if step.has("call"):
+			(step["call"] as Callable).call()
+			if not _cut_active:
+				return   # the call ended the mission or skipped
+			continue
+		if step.has("say"):
+			_step_length = _show_line(step["say"]) + LINE_GAP
+			return
+		if step.has("wait"):
+			_step_length = float(step["wait"])
+			return
+		if step.has("title"):
+			var id: StringName = mission.mission_id()
+			_step_length = float(step["title"])
+			title_card.emit(MissionCatalog.heading(id), MissionCatalog.title(id),
+				MissionCatalog.world_name(id), _step_length)
+			return
+		if step.has("flash"):
+			_step_length = float(step["flash"])
+			flash.emit(_step_length)
+			return
+		if step.has("cam") or step.has("cam_return"):
+			_step_length = float(step.get("time", 1.0))
+			if camera == null:
+				continue
+			_cam_from = camera.global_position
+			_cam_from_boom = float(camera.call("boom"))
+			_cam_to = _return_target() if step.has("cam_return") else step["cam"]
+			_cam_to_boom = _saved_boom if step.has("cam_return") \
+				else float(step.get("boom", _cam_from_boom))
+			_cam_moving = true
+			return
+
+
+## Where the view goes back to: the shaman, or where it was without her.
+func _return_target() -> Vector3:
+	var s: Unit = shaman()
+	return s.position if s != null else _saved_view
+
+
+func _finish_cutscene() -> void:
+	_cut_active = false
+	_cam_moving = false
+	_steps = []
+	if camera != null:
+		camera.set("input_locked", false)
+	if _cut_freeze and is_inside_tree():
+		get_tree().paused = false
+	_cut_freeze = false
+	line_cleared.emit()
+	cutscene_ended.emit()

@@ -37,6 +37,10 @@ const BRAVE_HP: int = 60
 const BRAVE_SPEED: float = 4.0
 ## Aggro-Radius unbeschäftigter Braves (kleine Dorfwache).
 const BRAVE_IDLE_AGGRO_RADIUS: float = 3.0
+## Tragekapazitaet jedes Arbeiters (Brave, Techniker) je Gang (Nutzervorgabe 2026-12-20: 3 -> 2;
+## spaeter ebenso 2 Bretter). Gilt gleich fuer Bauholz, Flaechenauftrag, Einzelbaum, Lager und
+## Nachschub: wer Holz sammelt, fuellt die Ladung, solange Quelle und Bedarf reichen (Brave.CARRY_CAPACITY).
+const WORKER_CARRY_CAPACITY: int = 2
 
 # --- Krieger ---
 const WARRIOR_HP: int = 120
@@ -2208,7 +2212,9 @@ const HYPNOSIS_DURATION: float = 30.0
 ## (775) und Supertornado (1100): 400 LP und drei Minuten Lebenszeit sind stark,
 ## aber der Golem ist beschiessbar und zeitlich begrenzt (Nutzerentscheidung).
 const SPELL_GOLEM_CHARGE_COST: float = 800.0   # 900 -> 800 (Nutzervorgabe 2026-11-18), am 2026-12-11 kurz 850, dann wieder 800
-const SPELL_GOLEM_MAX_CHARGES: int = 2
+## 2 -> 1 fuer alle vier Golemzauber (Nutzervorgabe 2026-12-20); seitdem laden sie nur mit fertiger
+## Ritualkammer (Tribe.SPELL_PREREQUISITES).
+const SPELL_GOLEM_MAX_CHARGES: int = 1
 const SPELL_GOLEM_CAST_RANGE: float = 10.0
 ## Zauber 14 "Daemonengolem beschwoeren" (2026-11-16): Ladungen und Reichweite wie
 ## der Golem, die Ladung kostet ein Drittel weniger (Nutzervorgabe 2026-11-16:
@@ -2630,6 +2636,121 @@ const WATCHTOWER_MAX_RAIDERS: int = 5
 ## Turm aus wirft. Abgeleitet, damit er beim Balancing mitwandert.
 const WATCHTOWER_SPELL_WARD_RADIUS: float = FIREWARRIOR_FIRE_RANGE + WATCHTOWER_RANGE_BONUS
 
+# --- Bretter, Saegewerk, verstaerkter Wachturm (Paket 2, Nutzervorgabe 2026-12-20) ---
+## Bretter sind das zweite Baumaterial: das Saegewerk saegt sie aus Holz. Sie liegen wie
+## Holz in Stapeln (gemischt mit Holz, zusammen WoodPile.MAX_AMOUNT Stueck), brennen und
+## fliegen mit dem Wirbelsturm. Ein Arbeiter traegt WORKER_CARRY_CAPACITY Bretter, nie
+## Holz und Bretter zugleich.
+## Saegewerk (nach der Ausbildungshalle): 7 x 7 Felder, Eingang Sued.
+const SAWMILL_FOOTPRINT: Vector2i = Vector2i(7, 7)   # war 6 x 4 (Nutzervorgabe 2026-12-20 abends: knapp unter dem Feuertempel 8 x 8)
+const SAWMILL_WOOD_COST: int = 12
+const SAWMILL_HP: int = 450
+## Arbeitsplaetze fuer Braves (wie die Werkstatt: sie wohnen drin, holen Holz).
+const SAWMILL_WORKER_SLOTS: int = 4
+## Aus so viel Holz wird ein Brett.
+const SAWMILL_WOOD_PER_BOARD: int = 2
+## Arbeitersekunden je Brett (4 Arbeiter: 5 s).
+const SAWMILL_WORK_PER_BOARD: float = 20.0
+## Bretterlager des Saegewerks (4 Stapel zu 5); voll = es wird nicht weitergesaegt.
+const SAWMILL_BOARD_STORAGE: int = 20
+## Holzvorrat, den die Arbeiter am Eingang bereithalten (zwei Bretter).
+const SAWMILL_STOCK_WOOD: int = 4
+## Auslieferung der Bretter (Nutzervorgabe 2026-12-20 spaet): ist das Lager voll, traegt
+## ein Arbeiter es ganz leer, Braves per Rechtsklick auf das volle Saegewerk ebenso. Ziel:
+## der gesetzte Sammelpunkt, sonst der naechste Holzstapel bzw. die naechste Holzstation in
+## dieser Reichweite (vom Eingang), sonst so weit vor dem Eingang.
+const SAWMILL_BOARD_HAUL_RANGE: float = 25.0
+const SAWMILL_FRONT_DROP: float = 3.0
+## So weit um eine Bretter-Baustelle suchen Arbeiter Bretter (Saegewerk, Holzstation).
+const BOARD_FETCH_RADIUS: float = 60.0
+## Verstaerkter Wachturm: eigenes Gebaeude (Bretter statt Holz), groesser und zaeher.
+const REINFORCED_WATCHTOWER_FOOTPRINT: Vector2i = Vector2i(3, 3)
+const REINFORCED_WATCHTOWER_BOARD_COST: int = 4
+## Doppelte Lebenspunkte des Wachturms.
+const REINFORCED_WATCHTOWER_HP: int = 600
+const REINFORCED_WATCHTOWER_CREW: int = 3
+## Zauberbann 15 m statt 12 m.
+const REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS: float = 15.0
+## Sicht 18 m statt 15 m (Nebel des Krieges).
+const FOG_SIGHT_REINFORCED_WATCHTOWER: float = 18.0
+
+# --- Dampfmaschinenhalle und Dampfpanzer (Paket 3, Nutzervorgabe 2026-12-20 nachts) ---
+## Bauzeit der Brettergebaeude: der Materialanteil je Brett ist halb so lang wie je Holz,
+## der Abschluss (BUILD_FINISH_TIME) bleibt (Building.build_work_seconds).
+const BUILD_WORK_PER_BOARD: float = BUILD_WORK_PER_WOOD * 0.5
+## Dampfmaschinenhalle (nach dem Saegewerk): 8 x 10 Felder, 15 Bretter, nur Techniker.
+const STEAM_FACTORY_FOOTPRINT: Vector2i = Vector2i(8, 10)
+const STEAM_FACTORY_BOARD_COST: int = 15
+const STEAM_FACTORY_HP: int = 750
+const STEAM_FACTORY_WORKER_SLOTS: int = 3   # 4 until 2026-12-21 (user spec)
+## Ein Brett wird doppelt so schnell verarbeitet wie ein Holz in den anderen Werkstaetten
+## Bezug ist die Werft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
+## Holz): 5 Arbeitersekunden je Brett.
+const STEAM_WORK_PER_BOARD: float = WHARF_WORK_PER_FLAK / float(FLAK_WOOD) * 0.5
+## Tierfarm (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 6 Arbeiter (Braves),
+## 3 Holz und 30 Arbeitersekunden je Fleisch, bis 25 Holz Vorrat vor dem Gebaeude, bis 10
+## Fleisch auf der Halde (im Modell sichtbar). Ein Fleisch gibt 10 einquartierten Leuten
+## 90 s lang mehr Vermehrungsrate: +50 % unter 200 Bevoelkerung, sonst +35 %; stackt nicht.
+const ANIMAL_FARM_WOOD_COST: int = 25
+const ANIMAL_FARM_FOOTPRINT: Vector2i = Vector2i(7, 5)
+const ANIMAL_FARM_HP: int = 450
+const ANIMAL_FARM_WORKER_SLOTS: int = 6
+const ANIMAL_FARM_WOOD_PER_MEAT: int = 3
+const ANIMAL_FARM_WORK_PER_MEAT: float = 30.0
+const ANIMAL_FARM_STOCK_WOOD: int = 25
+const ANIMAL_FARM_MEAT_STORAGE: int = 10
+const MEAT_BUFF_TIME: float = 90.0
+const MEAT_BUFF_PEOPLE: int = 10
+const MEAT_BONUS_SMALL_TRIBE: float = 0.5
+const MEAT_BONUS_LARGE_TRIBE: float = 0.35
+const MEAT_BONUS_POPULATION: int = 200
+## Kosten der beiden Dampfpanzer in Brettern.
+const STEAM_TANK_CROSSBOW_BOARDS: int = 5   # 4 until 2026-12-21 (user spec)
+const STEAM_TANK_CANNON_BOARDS: int = 6   # 5 until 2026-12-21 (user spec)
+## Gemeinsame Werte der Dampfpanzer: genau 4 Techniker (ohne 4 weder Fahren noch Schiessen),
+## Besatzung geschuetzt im Inneren, Tempo 3 m/s, Lebenspunkte und 3 Zerstoerungsstufen
+## wie ein Gebaeude, Explosion bei 0 LP (Besatzung stirbt), hoechstens 4 Nahkaempfer.
+const STEAM_TANK_CREW: int = 4
+const STEAM_TANK_SPEED: float = 3.0
+const STEAM_TANK_MAX_MELEE: int = 4
+## Halber Schaden durch Feuerkrieger und Bolzen (Bolzenwerfer, Bolzenpanzer).
+const STEAM_TANK_RANGED_DAMAGE_MULT: float = 0.5
+## Panzer machen gegen Golems doppelten Schaden.
+const STEAM_TANK_GOLEM_DAMAGE_MULT: float = 2.0
+## Trampelschaden an Einheiten unter dem Panzer: flach 8 je Sekunde (in Takten).
+const STEAM_TANK_TRAMPLE_DPS: float = 8.0
+const STEAM_TANK_TRAMPLE_TICK: float = 0.5
+## Zielsuche: so weit um den Panzer (Einheiten vor Gebaeuden), ueber der Reichweite.
+const STEAM_TANK_AGGRO_MARGIN: float = 3.0
+## Drehgeschwindigkeit des Turms (rad/s) und der Wanne beim Wenden.
+const STEAM_TANK_TURRET_TURN_RATE: float = 3.0
+const STEAM_TANK_TURN_RATE: float = 2.5
+## Fahren nur in Richtung der Wanne, vorwaerts oder rueckwaerts (Nutzervorgabe 2026-12-21):
+## steht sie quer, dreht der Panzer zuerst (Tempo x Ausrichtung). Rueckwaerts mit 60 % Tempo,
+## ohne Ziel nur fuer kurze Wege (bis 12 m) nach hinten; mit Ziel, wenn nur so der Turm es
+## erreicht (bis 30 m). Eine Wahl haelt mindestens 1,5 s.
+const STEAM_TANK_REVERSE_SPEED_SHARE: float = 0.6
+const STEAM_TANK_REVERSE_MAX_DIST: float = 12.0
+const STEAM_TANK_REVERSE_COMBAT_DIST: float = 30.0
+const STEAM_TANK_REVERSE_BEHIND_DOT: float = -0.35
+const STEAM_TANK_DRIVE_HOLD: float = 1.5
+## Bolzenpanzer: 150 Schuss/min, Magazin 25, 3 s Nachladen, 13 m, Turm +-100 Grad.
+const STEAM_TANK_CROSSBOW_HP: int = 500
+const STEAM_TANK_CROSSBOW_SHOT_INTERVAL: float = 60.0 / 150.0
+const STEAM_TANK_CROSSBOW_MAGAZINE: int = 25
+const STEAM_TANK_CROSSBOW_RELOAD_TIME: float = 3.0
+const STEAM_TANK_CROSSBOW_RANGE: float = 13.0
+const STEAM_TANK_CROSSBOW_TURRET_ARC: float = 1.7453293   # 100 Grad
+## Kanonenpanzer: 1 Schuss je 1,9 s, Magazin 3, 3 s Nachladen, 15 m, Turm +-80 Grad,
+## Schaden wie das Katapultgeschoss.
+const STEAM_TANK_CANNON_HP: int = 700
+const STEAM_TANK_CANNON_SHOT_INTERVAL: float = 1.9
+const STEAM_TANK_CANNON_MAGAZINE: int = 3
+const STEAM_TANK_CANNON_RELOAD_TIME: float = 3.0
+const STEAM_TANK_CANNON_RANGE: float = 15.0
+const STEAM_TANK_CANNON_MIN_RANGE: float = 3.0
+const STEAM_TANK_CANNON_TURRET_ARC: float = 1.3962634   # 80 Grad
+
 # --- Reinkarnationsplatz ---
 const REINCARNATION_SITE_HP: int = 750
 
@@ -2882,7 +3003,7 @@ const AI_FLATTEN_CELLS_PER_WORKER: int = 6
 const AI_SITE_WORKERS_MIN: int = 2
 const AI_SITE_WORKERS_MAX: int = 8
 ## Nach dem Fundament zaehlt nur Holznachschub: ein Traeger mehr je so vielen
-## fehlenden Holz (Brave.CARRY_CAPACITY 3 je Fuhre).
+## fehlenden Holz (Brave.CARRY_CAPACITY, seit 2026-12-20 2 je Fuhre).
 const AI_WOOD_PER_EXTRA_BUILDER: int = 6
 const AI_SITE_WORKERS_BUILD_MAX: int = 5
 ## Ab so vielen Arbeitern gilt eine Baustelle als versorgt (Tor fuer eine NEUE).
@@ -2956,6 +3077,19 @@ const AI_HOUSING_PRESSURE: float = 0.7
 ## plant.
 const AI_MIN_HOUSING_HEADROOM: int = 12
 const AI_TARGET_WATCHTOWERS: int = 2
+## Bretter (Paket 2, 2026-12-20): ein Saegewerk je KI, sobald die Ausbildungshalle steht
+## und der Stamm AI_FIRST_SHOPS_POP erreicht hat.
+const AI_TARGET_SAWMILLS: int = 1
+## Verstaerkte Wachtuerme zusaetzlich zu den normalen, sobald das Saegewerk steht und
+## genug Bretter auf Lager liegen (REINFORCED_WATCHTOWER_BOARD_COST).
+const AI_TARGET_REINFORCED_WATCHTOWERS: int = 2
+## Ohne Bretter-Baustelle saegt das KI-Saegewerk nur bis zu diesem Vorrat (spart Holz).
+const AI_SAWMILL_BOARD_RESERVE: int = 8
+## Paket 3 (2026-12-20 nachts): eine Dampfmaschinenhalle je KI, sobald das Saegewerk
+## steht und die 15 Bretter dafuer auf Lager liegen.
+const AI_TARGET_STEAM_FACTORIES: int = 1
+## Eine Tierfarm je KI, sobald die Foersterei steht und der Stamm AI_FIRST_SHOPS_POP hat.
+const AI_TARGET_ANIMAL_FARMS: int = 1
 ## AI_HUTS_PER_EXTRA_CAMP ist in 10g entfallen: die Lagerzahl kommt jetzt aus dem
 ## BRAVESTROM (AIState.camp_targets), nicht aus der Hüttenzahl — ein Lager bildet
 ## eine Einheit auf einmal aus, der Durchsatz ist also das Maß.
@@ -2998,6 +3132,9 @@ const AI_SHAMAN_SHARE_SHIFT: float = 0.10
 const AI_SHAMAN_SHARE_MIN: float = 0.10
 ## Fuchsmagierin: zweite Ritualkammer ab dieser Bevölkerung.
 const AI_RITUAL_SECOND_POP: int = 120
+## Zaubersperre (Nutzervorgabe 2026-12-20): die Golemzauber laden nur mit fertiger Ritualkammer.
+## Jede KI ohne Fuchsmagierin baut deshalb so viele Kammern als Schlüssel (opfert aber nicht).
+const AI_GOLEM_KEY_CHAMBERS: int = 1
 ## Opfer in der Schlange je Ritualkammer (einschließlich des laufenden).
 const AI_RITUAL_QUEUE_PER_CHAMBER: int = 2
 ## Höchstens so viele Braves schickt der Opfertakt je KI-Tick los.
@@ -3347,3 +3484,31 @@ const TOTEM_AI_LEAD: float = 60.0
 ## dass die Lavabomben der Ausbrueche in der Mitte (bis VolcanoZone.BOMB_FAR = 19 m um
 ## den Kegel) die Wartenden treffen koennen.
 const TOTEM_PLAIN_GAP: float = 4.0
+
+
+# --- Nebel des Krieges (Nutzervorgabe 2026-12-20, FogOfWar) ----------------------------
+## Jeder Stamm sieht nur, was seine Einheiten und Gebaeude sehen; gilt im Skirmish
+## (MatchConfig.fog_of_war), nicht im Ueberleben und nicht in den Sandkaesten. Sichtweiten
+## sind Radien in Metern ohne Sichtlinie (Huegel verdecken nichts).
+## Fusseinheiten (Brave, Krieger, Feuerkrieger, Prediger, Techniker).
+const FOG_SIGHT_UNIT: float = 10.0
+## Schamanin.
+const FOG_SIGHT_SHAMAN: float = 15.0
+## Wachturm (fertig gebaut), ab seiner Mitte.
+const FOG_SIGHT_WATCHTOWER: float = 15.0
+## Jedes andere eigene Gebaeude, auch Baustellen: so weit ueber seinen Grundriss hinaus.
+const FOG_SIGHT_BUILDING_MARGIN: float = 8.0
+## Fahrzeuge sehen so weit wie ihre Reichweite (Katapult SIEGE_FIRE_RANGE, Bolzenwerfer
+## FLAK_FIRE_RANGE), aber nie weniger als das (Feuerramme 5 m -> 10 m, Luftschiff).
+## Unbemannte Fahrzeuge sehen nichts.
+const FOG_SIGHT_VEHICLE_MIN: float = 10.0
+## Goleminnen: ihre Reichweite (Golem.reach, waechst mit), mindestens das. Spaeter je nach
+## Groesse (Vorschlag), vorerst nur die Reichweite.
+const FOG_SIGHT_GOLEM_MIN: float = 10.0
+## Kantenlaenge einer Sichtzelle in Metern (2 m: 144er-Karte = 72x72 Zellen je Stamm).
+const FOG_CELL_SIZE: float = 2.0
+## So oft wird die Sicht des Spielers neu berechnet (Sekunden); dazwischen blendet die
+## Anzeige weich ueber. Hoechstens ein Stamm je Physikschritt, der am laengsten faellige.
+const FOG_UPDATE_INTERVAL: float = 0.25
+## Die KI-Staemme entscheiden einmal je Sekunde: ihre Sicht reicht halb so oft.
+const FOG_UPDATE_INTERVAL_AI: float = 0.5

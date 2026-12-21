@@ -26,5 +26,7 @@ var ai_controllers: Array = []
 var survival: SurvivalMode = null
 ## The volcano world's rules, if the match runs on that map.
 var totem_world: TotemWorld = null
+## The fog of war (2026-12-20): explored land and building memories, if enabled.
+var fog: FogOfWar = null
 ## The camera rig (position, turn, zoom).
 var camera: Node3D = null

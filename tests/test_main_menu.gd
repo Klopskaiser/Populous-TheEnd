@@ -53,13 +53,16 @@ func test_root_page_leads_to_the_sub_menus() -> void:
 	check(not ("Startmission" in root), "the start mission left the root page")
 	check(not ("Survivalszenarien" in root), "so did the survival scenarios")
 	check("Neues Skirmish" in root and "Beenden" in root, "the rest stays")
-	check(_buttons(menu, MainMenu.CAMPAIGN_PAGE) == PackedStringArray(["Startmission", "Zurück"]),
-		"Kampagne: the start mission (%s)" % ", ".join(_buttons(menu, MainMenu.CAMPAIGN_PAGE)))
+	# Since 2026-12-20 the campaign missions (MissionCatalog) stand above the start mission.
+	check(_buttons(menu, MainMenu.CAMPAIGN_PAGE) == PackedStringArray([
+		"Die Werwölfin · Mission 1: Gejagt", "Startmission", "Zurück"]),
+		"Kampagne: the missions, then the start mission (%s)"
+			% ", ".join(_buttons(menu, MainMenu.CAMPAIGN_PAGE)))
 	check(_buttons(menu, MainMenu.SCENARIOS_PAGE)
 			== PackedStringArray(["Survivalszenarien", "Fahrzeugszenarien", "Zurück"]),
 		"Szenarios: survival and vehicle scenarios (%s)" % ", ".join(_buttons(menu, MainMenu.SCENARIOS_PAGE)))
 	check(_buttons(menu, MainMenu.VEHICLES_PAGE)
-			== PackedStringArray(["Katapult", "Feuerramme", "Bolzenwerfer", "Zurück"]),
+			== PackedStringArray(["Katapult", "Feuerramme", "Bolzenwerfer Ausf. A", "Zurück"]),
 		"Fahrzeugszenarien: one per ground vehicle (%s)" % ", ".join(_buttons(menu, MainMenu.VEHICLES_PAGE)))
 	menu.free()
 

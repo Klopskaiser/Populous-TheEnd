@@ -1016,7 +1016,9 @@ func test_manual_chop_leaves_piles() -> void:
 	_free_world(w)
 
 
-func test_manual_chop_one_piece_per_trip() -> void:
+## Since 2026-12-20 the single-tree order fills a full load (Brave.CARRY_CAPACITY,
+## 2) like every other gathering path; before it carried one piece per trip.
+func test_manual_chop_fills_the_load() -> void:
 	var w: Dictionary = _make_world()
 	var wpm: WoodPileManager = w.wood_pile_manager
 	var hut: Hut = w.building_manager.place(
@@ -1032,9 +1034,10 @@ func test_manual_chop_one_piece_per_trip() -> void:
 		brave.tick(TICK)
 		max_carried = maxi(max_carried, brave.carried_wood)
 		ticks += 1
-	check(max_carried == 1, "manual gather carries at most one wood at a time (got %d)" % max_carried)
+	check(max_carried == Brave.CARRY_CAPACITY,
+		"manual gather fills the load, no more (got %d)" % max_carried)
 	check(w.tree_manager.trees.is_empty(), "the tree was fully harvested")
-	check(wpm.total_wood() == 3, "all three wood delivered over separate trips")
+	check(wpm.total_wood() == 3, "all three wood delivered (a full load, then the rest)")
 	check(wpm.wood_in_radius(hut.entrance_world(), 5.0) == 3,
 		"the wood consolidated near the hut")
 	_free_world(w)

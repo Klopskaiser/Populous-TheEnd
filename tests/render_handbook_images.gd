@@ -42,6 +42,10 @@ const BUILDINGS: Dictionary = {
 	&"ritual_chamber": "res://scenes/buildings/ritual_chamber.tscn",
 	&"reincarnation_site": "res://scenes/buildings/reincarnation_site.tscn",
 	&"totem": "res://scenes/buildings/totem.tscn",
+	&"sawmill": "res://scenes/buildings/sawmill.tscn",
+	&"reinforced_watchtower": "res://scenes/buildings/reinforced_watchtower.tscn",
+	&"steam_factory": "res://scenes/buildings/steam_factory.tscn",
+	&"animal_farm": "res://scenes/buildings/animal_farm.tscn",
 }
 const MODELS: Dictionary = {
 	&"golem": "res://scenes/units/golem.tscn",
@@ -52,6 +56,8 @@ const MODELS: Dictionary = {
 	&"fireram": "res://scenes/units/fire_ram.tscn",
 	&"airship": "res://scenes/units/airship.tscn",
 	&"flak": "res://scenes/units/crossbow_flak.tscn",
+	&"steam_tank_crossbow": "res://scenes/units/steam_tank_crossbow.tscn",
+	&"steam_tank_cannon": "res://scenes/units/steam_tank_cannon.tscn",
 }
 const TREES: Dictionary = {
 	&"tree_standard": TreeResource.TreeType.STANDARD, &"tree_leaf": TreeResource.TreeType.LEAF,

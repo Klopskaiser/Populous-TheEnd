@@ -75,7 +75,7 @@ func flash_piles(piles: Array) -> void:
 		if pile == null or not is_instance_valid(pile):
 			continue
 		var p: WoodPile = pile as WoodPile
-		if p == null or p.amount <= 0:
+		if p == null or p.is_empty():
 			continue
 		add_mark(p.position, PILE_RADIUS)
 

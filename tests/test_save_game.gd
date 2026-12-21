@@ -425,3 +425,43 @@ func test_match_config_ai_survival_and_tracking_states() -> void:
 	gs.free()
 	gs2.free()
 	_free_world(w)
+
+
+## Bug fix 2026-12-21 (save round trip, a KI warrior moved to the middle of its cell): a unit
+## standing on an open building plot (still being graded, walkable) stays where it was. Only a
+## unit on a SOLID footprint (storming, thrown onto a roof) steps off.
+func test_unit_on_an_open_plot_keeps_its_place() -> void:
+	var a: Dictionary = _make_world()
+	var site: Building = a.bm.place(HUT_SCENE, a.tribes[1], Vector2i(60, 60), 0, false)
+	check(site != null and site.under_construction, "a hut site")
+	_tick_world(a)
+	var cell: Vector2i = site.footprint_rect().position + Vector2i(1, 1)
+	check(a.nav.is_cell_blocked_by_building(cell) and a.nav.is_cell_walkable(cell),
+		"its plot is open while it is graded")
+	var spot: Vector3 = _at(a, cell) + Vector3(0.3, 0.0, 0.2)
+	var u: Unit = a.um.spawn_unit(WARRIOR_SCENE, 1, spot)
+	# The other case: on a finished hut (solid footprint) a unit steps off.
+	var hut: Building = a.bm.place(HUT_SCENE, a.tribes[0], Vector2i(70, 60), 0, true)
+	var roof_cell: Vector2i = hut.footprint_rect().position + Vector2i(1, 1)
+	check(not a.nav.is_cell_walkable(roof_cell), "the finished hut's footprint is solid")
+	var roof: Unit = a.um.spawn_unit(FIREWARRIOR_SCENE, 0, _at(a, roof_cell))
+	roof.position = _at(a, roof_cell)   # (spawning may already push it off)
+	var data: Dictionary = GameSnapshot.capture(a.ctx)
+	var b: Dictionary = _make_world()
+	GameSnapshot.apply(data, b.ctx)
+	var back: Unit = null
+	for v in b.um.units:
+		if v.unit_kind() == u.unit_kind() and v.tribe_id == 1:
+			back = v
+	check(back != null, "the warrior is back")
+	if back != null:
+		check(Vector2(back.position.x, back.position.z).distance_to(Vector2(spot.x, spot.z)) < 0.01,
+			"on the open plot exactly where he stood (%s, saved %s)" % [back.position, spot])
+	var off: Unit = null
+	for v in b.um.units:
+		if v.unit_kind() == roof.unit_kind() and v.tribe_id == 0:
+			off = v
+	check(off != null and b.nav.is_cell_walkable(b.nav.world_to_cell(off.position)),
+		"the unit saved on the hut stands beside it")
+	_free_world(a)
+	_free_world(b)

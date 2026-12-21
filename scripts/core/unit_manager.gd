@@ -147,6 +147,9 @@ const FLAG_AIRBORNE: int = 32
 ## Walks through other units (the golem from level 1): takes no part in the
 ## separation pass at all — it is neither pushed nor does it push anyone.
 const FLAG_NO_COLLISION: int = 64
+## A vehicle that foot units pass through (steam tank, user spec 2026-12-20 night):
+## foot units ignore it in the separation pass; vehicles still keep their spacing.
+const FLAG_NO_UNIT_PUSH: int = 128
 ## Units the separation pass skips on BOTH sides (as the mover and as a neighbour).
 const SEPARATION_SKIP_FLAGS: int = FLAG_CREW_SEATED | FLAG_NO_COLLISION
 
@@ -865,6 +868,9 @@ func _rebuild_grid() -> void:
 ## outside the tree, so _ready never runs and the child is freed with it.
 func register_projectile(projectile: Node3D) -> void:
 	projectiles.append(projectile)
+	# Fog of war (2026-12-20): every projectile and spell effect shows only in the
+	# player's sight (FogView toggles the group).
+	projectile.add_to_group(FogOfWar.FX_GROUP)
 	add_child(projectile)
 
 
@@ -1003,6 +1009,8 @@ func _apply_separation(delta: float) -> void:
 					var flj: int = sflags[j]
 					if flj & SEPARATION_SKIP_FLAGS:
 						continue
+					if veh_r <= 0.0 and (flj & FLAG_NO_UNIT_PUSH) != 0:
+						continue   # foot units walk through a steam tank
 					if veh_r > 0.0 and (sveh[j] <= 0.0
 							or ((flj ^ fl) & FLAG_FLIES) != 0):
 						continue   # vehicles separate only vs same-layer vehicles

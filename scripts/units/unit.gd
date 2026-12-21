@@ -403,6 +403,12 @@ func ignores_unit_collision() -> bool:
 	return false
 
 
+## True for a vehicle foot units pass through while it keeps colliding with other
+## vehicles (steam tank; UnitManager.FLAG_NO_UNIT_PUSH). Static per kind.
+func passes_foot_units() -> bool:
+	return false
+
+
 func _compute_soa_flags() -> int:
 	var f: int = 0
 	if flies or _flight_len > 0.0:
@@ -419,6 +425,8 @@ func _compute_soa_flags() -> int:
 		f |= UnitManager.FLAG_PREACHER
 	if rides_airborne() or _flight_len > 0.0:
 		f |= UnitManager.FLAG_AIRBORNE
+	if passes_foot_units():
+		f |= UnitManager.FLAG_NO_UNIT_PUSH
 	return f
 
 
@@ -1888,6 +1896,10 @@ func note_harm(source) -> void:
 func is_held_out_of_world() -> bool:
 	if garrison_housed and garrison_target != null and is_instance_valid(garrison_target) \
 			and garrison_target.health > 0:
+		return true
+	# Crew housed inside a steam tank (Paket 3).
+	if siege_boarded and siege_engine != null and is_instance_valid(siege_engine) \
+			and siege_engine.state != State.DEAD and siege_engine.houses_crew():
 		return true
 	return state == State.RAID and raiding_building != null \
 		and is_instance_valid(raiding_building) and raiding_building.health > 0

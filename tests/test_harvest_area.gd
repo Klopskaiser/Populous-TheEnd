@@ -465,7 +465,8 @@ func test_area_order_collects_a_lying_pile() -> void:
 	var w: Dictionary = _make_world()
 	# Drop-off well outside the harvest area, so the collected wood leaves it.
 	w.bm.place(HUT_SCENE, w.tribe, Vector2i(40, 40), 0, true)
-	w.wpm.deposit(w.nav.cell_to_world(Vector2i(20, 20)), 3)
+	# One full load (2026-12-20: 2, was 3), so one pickup empties it.
+	w.wpm.deposit(w.nav.cell_to_world(Vector2i(20, 20)), Brave.CARRY_CAPACITY)
 	var area: Rect2 = _cell_rect(w, Vector2i(18, 18), Vector2i(22, 22))
 	var brave: Brave = _brave_at(w, Vector2i(21, 21))
 	var units: Array[Unit] = [brave] as Array[Unit]

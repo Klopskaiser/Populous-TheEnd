@@ -66,7 +66,7 @@ const FOLLOWER_ROWS: Array[Dictionary] = [
 	{"kind": &"preacher", "name": "Prediger", "active": true},
 	{"kind": &"siege", "name": "Belagerungswaffe", "active": true},
 	{"kind": &"fireram", "name": "Feuerrammen", "active": true},
-	{"kind": &"flak", "name": "Bolzenwerfer", "active": true},
+	{"kind": &"flak", "name": "Bolzenwerfer Ausf. A", "active": true},
 	{"kind": &"airship", "name": "Luftschiffe", "active": true},
 	{"kind": &"golem", "name": "Goleminnen", "active": true},
 	{"kind": &"shaman", "name": "Schamanin", "active": true},
@@ -82,7 +82,12 @@ const FORESTER_SCENE: PackedScene = preload("res://scenes/buildings/forester.tsc
 const WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/workshop.tscn")
 const AIRSHIP_WHARF_SCENE: PackedScene = preload("res://scenes/buildings/airship_wharf.tscn")
 const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
+const SAWMILL_SCENE: PackedScene = preload("res://scenes/buildings/sawmill.tscn")
+const REINFORCED_WATCHTOWER_SCENE: PackedScene = preload(
+	"res://scenes/buildings/reinforced_watchtower.tscn")
 const WOOD_DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
+const STEAM_FACTORY_SCENE: PackedScene = preload("res://scenes/buildings/steam_factory.tscn")
+const ANIMAL_FARM_SCENE: PackedScene = preload("res://scenes/buildings/animal_farm.tscn")
 
 # --- Injected references (setup) --------------------------------------------
 var _tribes: Array[Tribe] = []
@@ -121,6 +126,8 @@ var _cap_steppers: Array[Dictionary] = []
 ## Build buttons with a prerequisite (entry "requires"): greyed out while the
 ## player's tribe has none of the required buildings standing.
 var _gated_build_buttons: Array[Dictionary] = []
+## Campaign missions (2026-12-20): build cell per building id, for apply_mission_limits().
+var _build_cells: Dictionary = {}
 ## Per-tribe toggle (followers tab): military units auto-crew nearby ground vehicles.
 var _auto_recrew_check: CheckButton = null
 var _pause_menu: Control = null
@@ -135,6 +142,7 @@ var _crew_pause_button: Button = null
 var _crew_produce_checks: Array[CheckButton] = []
 var _crew_unload_button: Button = null   # airship "Absetzen an…" (unload arm)
 var _crew_tech_button: Button = null   # vehicles: "Mit Technikern besetzen"
+var _tank_dismount_button: Button = null   # steam tanks: "Techniker aussteigen"
 var _flak_anchor_button: Button = null   # crossbow flak: "Verankern: an/aus"
 var _golem_sit_button: Button = null   # golem "Hinsetzen" / "Aufstehen" (key V)
 var _handbook: Handbook = null   # opened from the pause menu (2026-12-06)
@@ -275,17 +283,35 @@ static func _base_build_entries() -> Array[Dictionary]:
 		{"id": &"training_hall", "name": "Ausbildungshalle", "scene": TRAINING_HALL_SCENE,
 			"icon": &"training_hall", "wood_cost": TrainingHall.WOOD_COST, "enabled": true},
 		{"id": &"forester", "name": "Försterei", "scene": FORESTER_SCENE,
-			"icon": &"forester", "wood_cost": Forester.WOOD_COST, "enabled": true},
+			"icon": &"forester", "wood_cost": Forester.WOOD_COST, "enabled": true,
+			"requires": "Kaserne"},
+		# Natur path (2026-12-20 night): meat for the breeding buff.
+		{"id": &"animal_farm", "name": "Tierfarm (Fleisch für mehr Nachwuchs)",
+			"scene": ANIMAL_FARM_SCENE, "icon": &"animal_farm",
+			"wood_cost": AnimalFarm.FARM_WOOD_COST, "enabled": true, "requires": "Försterei"},
 		# Combination shops (2026-12-11); the fire-ram workshop is retired.
 		{"id": &"workshop", "name": "Werkstatt (Katapulte, Feuerrammen)",
 			"scene": WORKSHOP_SCENE, "icon": &"workshop", "wood_cost": Workshop.WOOD_COST,
 			"enabled": true},
-		{"id": &"airship_wharf", "name": "Luftschiffwerft (Luftschiffe, Bolzenwerfer; nur Techniker)",
+		{"id": &"airship_wharf", "name": "Luftschiffwerft (Luftschiffe, Bolzenwerfer Ausf. A; nur Techniker)",
 			"scene": AIRSHIP_WHARF_SCENE, "icon": &"airship_wharf",
 			"wood_cost": AirshipWharf.WHARF_WOOD_COST, "enabled": true,
 			"requires": "Ausbildungshalle"},
 		{"id": &"watchtower", "name": "Wachturm", "scene": WATCHTOWER_SCENE,
 			"icon": &"watchtower", "wood_cost": Watchtower.WOOD_COST, "enabled": true},
+		# Bretter (Paket 2, 2026-12-20): the sawmill and the board tower.
+		{"id": &"sawmill", "name": "Sägewerk (sägt Bretter aus Holz)", "scene": SAWMILL_SCENE,
+			"icon": &"sawmill", "wood_cost": Sawmill.SAWMILL_WOOD_COST, "enabled": true,
+			"requires": "Ausbildungshalle"},
+		{"id": &"reinforced_watchtower", "name": "Verstärkter Wachturm (aus Brettern)",
+			"scene": REINFORCED_WATCHTOWER_SCENE, "icon": &"reinforced_watchtower",
+			"wood_cost": ReinforcedWatchtower.BOARD_COST, "boards": true, "enabled": true,
+			"requires": "Sägewerk"},
+		# Paket 3 (2026-12-20 night): the steam tank factory, built from boards.
+		{"id": &"steam_factory", "name": "Dampfmaschinenhalle (Dampfpanzer, Bolzenwerfer Ausf. B; nur Techniker)",
+			"scene": STEAM_FACTORY_SCENE, "icon": &"steam_factory",
+			"wood_cost": SteamFactory.FACTORY_BOARD_COST, "boards": true, "enabled": true,
+			"requires": "Sägewerk"},
 		{"id": &"wood_depot", "name": "Holzstation", "scene": WOOD_DEPOT_SCENE,
 			"icon": &"wood_depot", "wood_cost": WoodDepot.WOOD_COST, "enabled": true},
 	]
@@ -319,15 +345,20 @@ static func default_spell_entries() -> Array[Dictionary]:
 		{"id": &"hypnosis", "name": "Hypnose", "icon": &"hypnosis",
 			"max_charges": Balance.SPELL_HYPNOSIS_MAX_CHARGES, "hotkey": "´"},
 		{"id": &"golem", "name": "Golemin beschwören", "icon": &"golem",
-			"max_charges": Balance.SPELL_GOLEM_MAX_CHARGES, "hotkey": "X"},
+			"max_charges": Balance.SPELL_GOLEM_MAX_CHARGES, "hotkey": "X",
+			"requires": "Ritualkammer"},
 		{"id": &"demon_golem", "name": "Dämonengolemin beschwören", "icon": &"demon_golem",
-			"max_charges": Balance.SPELL_DEMON_GOLEM_MAX_CHARGES, "hotkey": "C"},
+			"max_charges": Balance.SPELL_DEMON_GOLEM_MAX_CHARGES, "hotkey": "C",
+			"requires": "Ritualkammer"},
 		{"id": &"genesis_golem", "name": "Genesisgolemin beschwören", "icon": &"genesis_golem",
-			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y"},
+			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y",
+			"requires": "Ritualkammer"},
 		{"id": &"tree_growth", "name": "Baumwachstum", "icon": &"tree_growth",
-			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N"},
+			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N",
+			"requires": "Försterei"},
 		{"id": &"angel_golem", "name": "Engelsgolemin beschwören", "icon": &"angel_golem",
-			"max_charges": Balance.SPELL_ANGEL_GOLEM_MAX_CHARGES, "hotkey": "M"},
+			"max_charges": Balance.SPELL_ANGEL_GOLEM_MAX_CHARGES, "hotkey": "M",
+			"requires": "Ritualkammer"},
 	]
 
 
@@ -767,9 +798,23 @@ func _make_build_cell(entry: Dictionary) -> Control:
 	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cost.add_theme_color_override("font_color",
 		UiTheme.TEXT if entry["enabled"] else UiTheme.TEXT_DIM)
-	cost.text = "%d Holz" % int(entry["wood_cost"])
+	cost.text = "%d %s" % [int(entry["wood_cost"]),
+		"Bretter" if bool(entry.get("boards", false)) else "Holz"]
 	cell.add_child(cost)
+	_build_cells[entry["id"]] = cell
 	return cell
+
+
+## Campaign missions (user spec 2026-12-20): the tech tree opens over the journey, so
+## the tabs show only what the mission allows. Buildings and spells outside the two
+## lists lose their cell; the rule itself sits in Tribe (mission_limits, set_spells).
+func apply_mission_limits(buildings: Array[StringName], spells: Array[StringName]) -> void:
+	for id in _build_cells:
+		(_build_cells[id] as Control).visible = id in buildings
+	for id in _spell_ui:
+		var cell: Control = (_spell_ui[id] as Dictionary).get("cell") as Control
+		if cell != null:
+			cell.visible = id in spells
 
 
 func _build_spell_tab() -> Control:
@@ -811,8 +856,9 @@ func _make_spell_cell(entry: Dictionary) -> Control:
 
 	var b: Button = Button.new()
 	b.icon = UiTheme.icon(entry["icon"])
-	b.tooltip_text = "%s  [%s]\nRechtsklick: Aufladen an/aus" \
+	var tip: String = "%s  [%s]\nRechtsklick: Aufladen an/aus" \
 		% [entry["name"], entry.get("hotkey", "")]
+	b.tooltip_text = tip
 	b.disabled = true   # enabled by set_spell_state once a charge is stored
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# PASS, not the default STOP: a Control with STOP ends the gui_input
@@ -871,7 +917,8 @@ func _make_spell_cell(entry: Dictionary) -> Control:
 		_on_spell_cell_input(event, spell_id))
 
 	_spell_ui[entry["id"]] = {"button": b, "pips": pips, "bar": bar_fill,
-		"cell": cell, "rate": bar_rate, "eta": eta,
+		"cell": cell, "rate": bar_rate, "eta": eta, "tip": tip,
+		"requires": String(entry.get("requires", "")),
 		"phase": 0.0, "period": CHARGE_SWEEP_MAX, "sweeping": false}
 	return cell
 
@@ -963,8 +1010,8 @@ func _build_followers_tab() -> Control:
 		func(t: Tribe) -> int: return t.max_airships,
 		func(t: Tribe, v: int) -> void: t.max_airships = v,
 		func(t: Tribe) -> int: return t.owned_airship_count())
-	_add_cap_stepper(vb, "Bolzenwerfer",
-		"Bolzenwerfer-Limit des Stammes: die Werften bauen keine Bolzenwerfer mehr,"
+	_add_cap_stepper(vb, "Bolzenwerfer Ausf. A",
+		"Limit des Stammes für den Bolzenwerfer Ausf. A: die Werften bauen keine mehr,"
 		+ " sobald so viele eigene existieren",
 		Tribe.MAX_FLAKS_LIMIT,
 		func(t: Tribe) -> int: return t.max_flaks,
@@ -1164,6 +1211,15 @@ func _build_crew_tab() -> Control:
 	UiTheme.style_button(_crew_tech_button)
 	_crew_tech_button.pressed.connect(_on_crew_technicians)
 	vb.add_child(_crew_tech_button)
+	# Steam tanks (user spec 2026-12-20 night): the whole crew steps out.
+	_tank_dismount_button = Button.new()
+	_tank_dismount_button.text = "Techniker aussteigen"
+	_tank_dismount_button.tooltip_text = "Die ganze Besatzung steigt aus. Ohne %d Techniker" \
+		% Balance.STEAM_TANK_CREW + " fährt und schießt der Panzer nicht."
+	_tank_dismount_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_button(_tank_dismount_button)
+	_tank_dismount_button.pressed.connect(_on_tank_dismount)
+	vb.add_child(_tank_dismount_button)
 
 	# Crossbow flak only (user spec 2026-12-12): stays set down until switched off,
 	# like the golem's "stationary".
@@ -1230,6 +1286,13 @@ func _on_crew_technicians() -> void:
 	var target: Object = _selected_crew_target()
 	if target is CrewedVehicle and _tribe_commands != null:
 		_tribe_commands.order_crew_technicians(_player_tribe(), target as CrewedVehicle)
+		_refresh_crew_tab()
+
+
+func _on_tank_dismount() -> void:
+	var target: Object = _selected_crew_target()
+	if target is SteamTank and _tribe_commands != null:
+		_tribe_commands.order_tank_dismount(_player_tribe(), target as SteamTank)
 		_refresh_crew_tab()
 
 
@@ -1315,6 +1378,28 @@ func _crew_view(target: Object) -> Dictionary:
 		var f: Forester = target as Forester
 		return {"members": f.occupants, "cap": Forester.WORKER_SLOTS,
 			"info": "Arbeiter: %d/%d" % [f.occupants.size(), Forester.WORKER_SLOTS]}
+	# Sägewerk (Paket 2): wood stock at the entrance, the board store and the saw.
+	if target is Sawmill:
+		var sm: Sawmill = target as Sawmill
+		var saw: String = "Sägen aus" if sm.paused \
+			else ("Lager wird geleert" if sm.emptying else ("Lager voll" if sm.store_full() else (
+				"sägt %.0f %%" % (sm.production_progress() * 100.0) if sm.production_active
+				else "wartet auf Holz")))
+		return {"members": sm.occupants, "cap": sm.worker_slots(),
+			"info": "Arbeiter: %d/%d   Holz: %d/%d   Bretter: %d/%d   %s" % [
+				sm.occupants.size(), sm.worker_slots(), sm.stock_wood(), sm.stock_target(),
+				sm.stored_boards(), Sawmill.BOARD_STORAGE, saw]}
+	# Tierfarm (2026-12-20 night): wood store, meat rack, the buff of the tribe.
+	if target is AnimalFarm:
+		var farm: AnimalFarm = target as AnimalFarm
+		var work: String = "pausiert" if farm.paused \
+			else ("Fleischlager voll" if farm.rack_full() else (
+				"züchtet %.0f %%" % (farm.production_progress() * 100.0) if farm.production_active
+				else "wartet auf Holz"))
+		return {"members": farm.occupants, "cap": farm.worker_slots(),
+			"info": "Arbeiter: %d/%d   Holz: %d/%d   Fleisch: %d/%d   %s   %s" % [
+				farm.occupants.size(), farm.worker_slots(), farm.stock_wood(), farm.stock_target(),
+				farm.meat, AnimalFarm.MEAT_STORAGE, work, meat_buff_text(farm.tribe)]}
 	# Every production shop (fire-ram workshop and wharf are Workshops): the
 	# product being stocked for / built and its tribe count.
 	if target is Workshop:
@@ -1323,22 +1408,27 @@ func _crew_view(target: Object) -> Dictionary:
 		var kinds: Array[String] = []
 		for k in ws.product_kinds():
 			if ws.tribe != null:
-				kinds.append("%s %d/%d%s" % [Workshop.kind_label(k),
-					ws.tribe.owned_vehicle_count(k), ws.tribe.vehicle_cap(k),
+				var cap: int = ws.tribe.vehicle_cap(k)
+				kinds.append("%s %s%s" % [Workshop.kind_label(k),
+					str(ws.tribe.owned_vehicle_count(k)) if cap >= Balance.TRIBE_MAX_UNITS
+						else "%d/%d" % [ws.tribe.owned_vehicle_count(k), cap],
 					"" if ws.tribe.produces(k) else " (aus)"])
 		return {"members": ws.occupants, "cap": ws.worker_slots(),
-			"info": "Arbeiter: %d/%d   Vorrat: %d/%d   Als Nächstes: %s   %s" % [
+			"info": "Arbeiter: %d/%d   %s: %d/%d   Als Nächstes: %s   %s" % [
 				ws.occupants.size(), ws.worker_slots(),
+				"Bretter" if ws.stock_uses_boards() else "Vorrat",
 				ws.stock_wood(), ws.stock_target(), Workshop.kind_label(kind),
 				"   ".join(kinds)]}
 	if target is Watchtower:
 		var t: Watchtower = target as Watchtower
-		return {"members": t.crew, "cap": Watchtower.CREW_CAPACITY,
-			"info": "Besatzung: %d/%d" % [t.crew.size(), Watchtower.CREW_CAPACITY]}
+		return {"members": t.crew, "cap": t.crew_capacity(),
+			"info": "Besatzung: %d/%d" % [t.crew.size(), t.crew_capacity()]}
 	if target is WoodDepot:
 		var d: WoodDepot = target as WoodDepot
 		return {"members": [], "cap": 0,
-			"info": "Lager: %d/%d Holz" % [d.stored_wood(), WoodDepot.CAPACITY]}
+			"info": ("Lager: %d/%d Holz" % [d.stored_wood(), WoodDepot.CAPACITY]) \
+				if d.stored_boards() <= 0 else "Lager: %d/%d (Holz %d, Bretter %d)" % [
+					d.stored_total(), WoodDepot.CAPACITY, d.stored_wood(), d.stored_boards()]}
 	if target is Airship:
 		var a: Airship = target as Airship
 		return {"members": a.crew, "cap": a.max_crew,
@@ -1375,6 +1465,16 @@ func _crew_view(target: Object) -> Dictionary:
 	return {"members": [], "cap": 0, "info": ""}
 
 
+## The tribe's meat buff for the info line: "Fleisch-Bonus +50 % für 20/34 Leute".
+static func meat_buff_text(t: Tribe) -> String:
+	if t == null or t.meat_buffs.is_empty():
+		return "Kein Fleisch-Bonus"
+	return "Fleisch-Bonus +%d %% für %d/%d Leute" % [
+		int(round(t.meat_breeding_bonus * 100.0)),
+		mini(t.meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE, t.housed_breeders()),
+		t.housed_breeders()]
+
+
 ## Short crew-rule hint per vehicle type for the crew tab's info line.
 func _vehicle_crew_hint(e: CrewedVehicle) -> String:
 	match e.unit_kind():
@@ -1386,7 +1486,19 @@ func _vehicle_crew_hint(e: CrewedVehicle) -> String:
 			var flak: CrossbowFlak = e as CrossbowFlak
 			return "(min. 1 fahren, 2 feuern) — Magazin %d/%d%s" % [
 				flak.ammo, CrossbowFlak.MAGAZINE, ", lädt nach" if flak.is_reloading() else ""]
+		&"steam_tank_crossbow", &"steam_tank_cannon":
+			return tank_hint(e as SteamTank)
 	return ""
+
+
+## Steam tank info: crew rule, hull, destruction stage, magazine.
+static func tank_hint(t: SteamTank) -> String:
+	var stage: String = ""
+	if t.destruction_stage() > 0:
+		stage = ", Schadensstufe %d/%d" % [t.destruction_stage(), SteamTank.STAGES]
+	return "(nur Techniker, %d zum Fahren und Schießen) — Leben %d/%d%s — Magazin %d/%d%s" % [
+		t.max_crew, t.health, t.max_health, stage, t.ammo, t.magazine,
+		", lädt nach" if t.is_reloading() else ""]
 
 
 ## What the technicians aboard are currently worth — empty without one. The
@@ -1395,7 +1507,7 @@ func _vehicle_crew_hint(e: CrewedVehicle) -> String:
 ## converted away).
 func _technician_hint(e: CrewedVehicle) -> String:
 	var n: int = e.technician_crew_count()
-	if n <= 0:
+	if n <= 0 or e is SteamTank:   # the tanks' technicians are just their crew (2026-12-21)
 		return ""
 	var speed_pct: int = int(round(e.technician_speed_bonus() * 100.0))
 	match e.unit_kind():
@@ -1475,14 +1587,23 @@ func _refresh_crew_tab() -> void:
 			btn.tooltip_text = "frei"
 	_crew_pause_button.visible = _crew_target_pausable(target)
 	if _crew_pause_button.visible:
-		_crew_pause_button.text = "Produktion fortsetzen" if target.paused \
-			else "Produktion pausieren"
+		if target is Sawmill:
+			_crew_pause_button.text = "Sägen an" if target.paused else "Sägen aus"
+		else:
+			_crew_pause_button.text = "Produktion fortsetzen" if target.paused \
+				else "Produktion pausieren"
 	_refresh_crew_produce(target)
 	if _crew_unload_button != null:
 		_crew_unload_button.visible = target is Airship \
 			and (target as Airship).boarded_count() > 0
+	if _tank_dismount_button != null:
+		_tank_dismount_button.visible = target is SteamTank
+		if target is SteamTank:
+			_tank_dismount_button.disabled = (target as SteamTank).crew.is_empty()
 	if _crew_tech_button != null:
 		_crew_tech_button.visible = target is CrewedVehicle
+		_crew_tech_button.text = "Techniker auffüllen" if target is SteamTank \
+			else "Mit Technikern besetzen"
 		if target is CrewedVehicle:
 			var v: CrewedVehicle = target as CrewedVehicle
 			var n: int = v.technician_swap_count()
@@ -1574,7 +1695,7 @@ func _refresh_flak_group(group: Array[CrossbowFlak]) -> void:
 			held += 1
 		if f._may_hold_anchor():
 			crewed += 1
-	_crew_title.text = "%d Bolzenwerfer" % group.size()
+	_crew_title.text = "%d × Bolzenwerfer Ausf. A" % group.size()
 	_crew_info.text = "%d verankert, %d mit Besatzung" % [held, crewed]
 	_crew_info.visible = true
 	for btn in _crew_slot_buttons:
@@ -1585,6 +1706,8 @@ func _refresh_flak_group(group: Array[CrossbowFlak]) -> void:
 		_crew_unload_button.visible = false
 	if _crew_tech_button != null:
 		_crew_tech_button.visible = false
+	if _tank_dismount_button != null:
+		_tank_dismount_button.visible = false
 	if _golem_sit_button != null:
 		_golem_sit_button.visible = false
 	if _ritual_mode_button != null:
@@ -1607,6 +1730,8 @@ func _refresh_crew_produce(target: Object) -> void:
 		kinds = (target as Workshop).product_kinds()
 		if target is AirshipWharf:
 			shop_word = "Luftschiffwerften"
+		elif target is SteamFactory:
+			shop_word = "Dampfmaschinenhallen"
 	for i in range(_crew_produce_checks.size()):
 		var c: CheckButton = _crew_produce_checks[i]
 		c.visible = i < kinds.size()
@@ -1793,7 +1918,8 @@ func _refresh_wood_near_base() -> void:
 	var positions: Array[Vector3] = []
 	for b: Building in _building_manager.get_buildings_of_tribe(_player_id):
 		positions.append(b.center_world())
-	_set_wood(_wood_pile_manager.wood_near_positions(positions, WOOD_NEAR_RADIUS))
+	_set_wood(_wood_pile_manager.wood_near_positions(positions, WOOD_NEAR_RADIUS),
+		_wood_pile_manager.wood_near_positions(positions, WOOD_NEAR_RADIUS, true))
 
 
 func _set_population(population: int, capacity: int) -> void:
@@ -1843,9 +1969,11 @@ func _player_growth_per_min() -> float:
 	return total
 
 
-func _set_wood(amount: int) -> void:
+## Boards (Paket 2) join the readout once the tribe has any lying at its base.
+func _set_wood(amount: int, boards: int = 0) -> void:
 	if _wood_label != null:
-		_wood_label.text = "Holz: %d" % amount
+		_wood_label.text = "Holz: %d" % amount if boards <= 0 \
+			else "Holz: %d   Bretter: %d" % [amount, boards]
 
 
 ## Mana is no longer banked (phase 10c) — a stored amount would always read 0.
@@ -1942,6 +2070,8 @@ func _refresh_spells() -> void:
 	if player == null:
 		return
 	if player.spells.is_empty():
+		if player.mission_limits:
+			return   # a mission without spells: the cells are hidden
 		for entry in default_spell_entries():
 			set_spell_state(entry["id"], 0, entry["max_charges"], 0.0, false)
 		return
@@ -1949,7 +2079,7 @@ func _refresh_spells() -> void:
 	for spell in player.spells:
 		set_spell_state(spell.id, spell.charges, spell.max_charges,
 			spell.charge_progress, alive and spell.charges > 0, spell.active,
-			player.seconds_to_next_charge(spell))
+			player.seconds_to_next_charge(spell), spell.locked)
 
 
 func _on_spell_pressed(spell_id: StringName) -> void:
@@ -2091,10 +2221,18 @@ func _set_portrait_anim(anim: StringName, base: StringName = &"idle") -> void:
 
 func set_spell_state(id: StringName, charges: int, max_charges: int,
 		charge_progress: float, castable: bool, active: bool = true,
-		remaining_s: float = INF) -> void:
+		remaining_s: float = INF, locked: bool = false) -> void:
 	if not _spell_ui.has(id):
 		return
 	var ui: Dictionary = _spell_ui[id]
+	# Zaubersperre (2026-12-20): a locked spell reads like a paused one (dimmed, no
+	# sweep) and its tooltip names the missing building, like a gated build button.
+	var requires: String = String(ui.get("requires", ""))
+	var button: Button = ui["button"]
+	if requires != "":
+		button.tooltip_text = "%s\n%s: %s" % [ui["tip"],
+			"Gesperrt — lädt erst mit" if locked else "Benötigt", requires]
+	active = active and not locked
 	var pips: Array = ui["pips"]
 	var st: Dictionary = pip_state(charges, max_charges, charge_progress)
 	var filled: int = st["filled"]

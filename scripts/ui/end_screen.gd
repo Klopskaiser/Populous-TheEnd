@@ -15,6 +15,8 @@ const RESULT_DELAY: float = Building.SINK_DURATION + 0.5
 ## Line under "Sieg!". A mode with its own victory condition (survival) sets
 ## its own text before the match is decided.
 var victory_subtitle: String = "Alle Feinde sind vernichtet."
+## Line under "Niederlage"; a mission sets its own (2026-12-20).
+var defeat_subtitle: String = "Dein Stamm wurde ausgelöscht."
 
 ## A decided match waiting for its overlay (see RESULT_DELAY).
 var _result_pending: bool = false
@@ -132,8 +134,7 @@ func present_result(winner_id: int) -> void:
 	_title.text = "Sieg!" if won else "Niederlage"
 	_title.add_theme_color_override("font_color",
 		UiTheme.GOLD_BRIGHT if won else Color(0.85, 0.25, 0.2))
-	_subtitle.text = victory_subtitle if won \
-		else "Dein Stamm wurde ausgelöscht."
+	_subtitle.text = victory_subtitle if won else defeat_subtitle
 	if winner_id == GameState.DRAW:
 		# Golem overdrive (2026-12-10): a golem reached 1 km and the world broke apart.
 		_title.text = "Unentschieden"

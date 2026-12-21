@@ -8,6 +8,8 @@ signal unit_died(unit: Node)
 signal building_destroyed(building: Node)
 ## Total wood lying around in piles (there is no per-tribe wood stock).
 signal stockpile_changed(total: int)
+## Boards lying around in piles changed (Paket 2; HUD readout "Bretter").
+signal boards_changed(total: int)
 signal mana_changed(tribe_id: int, amount: float)
 signal population_changed(tribe_id: int, population: int, capacity: int)
 ## Terrain heights changed in this cell rect (flattening, later Landbridge);

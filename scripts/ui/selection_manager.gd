@@ -758,6 +758,8 @@ func _pick_unit_at(screen_pos: Vector2, camera: Camera3D, tribe_id: int) -> Unit
 			continue
 		if tribe_id < 0 and not unit.is_targetable():
 			continue   # enemy pick: siege engines cannot be attacked directly
+		if tribe_id < 0 and _fog_hides(unit):
+			continue   # fog of war: an enemy out of sight cannot be picked
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)
 		if sprite.size.y <= 0.0:
 			continue
@@ -1122,6 +1124,8 @@ func _update_hover(screen_pos: Vector2) -> void:
 			var node: Node = hit.get("collider") as Node
 			if node != null and node.has_meta("building"):
 				building = node.get_meta("building") as Building
+				if building != null and not _fog_shows(building):
+					building = null   # fog of war: never seen, nothing to hover
 	if building == _hovered_building:
 		return
 	if _hovered_building != null and is_instance_valid(_hovered_building):
@@ -1290,7 +1294,7 @@ func cursor_badge(screen_pos: Vector2) -> int:
 		return GameCursor.Badge.WALK
 	if node.has_meta("wood_pile"):
 		var pile: WoodPile = node.get_meta("wood_pile") as WoodPile
-		return GameCursor.Badge.AXE if pile != null and pile.amount > 0 and not braves.is_empty() \
+		return GameCursor.Badge.AXE if pile != null and not pile.is_empty() and not braves.is_empty() \
 			else GameCursor.Badge.WALK
 	if node.has_meta("tree_resource"):
 		var tree: TreeResource = node.get_meta("tree_resource") as TreeResource
@@ -1305,6 +1309,8 @@ func cursor_badge(screen_pos: Vector2) -> int:
 		if building == null or building.health <= 0:
 			return GameCursor.Badge.WALK
 		if building.tribe_id != player_tribe_id:
+			if not _fog_shows(building):
+				return GameCursor.Badge.WALK   # fog of war: unseen
 			return GameCursor.Badge.SWORD if building.is_attackable() else GameCursor.Badge.WALK
 		if building.has_raiders():
 			for u in selected:
@@ -1466,6 +1472,18 @@ func _play_blocked_sound() -> void:
 
 ## Enemy (non-player) unit under the cursor, or null. Same sprite-rect pick as
 ## the selection (units have no collision bodies).
+## Fog of war (2026-12-20): is the enemy `unit` out of the player's sight?
+static func _fog_hides(unit: Unit) -> bool:
+	var fog: FogOfWar = FogOfWar.active
+	return fog != null and fog.hides_unit(unit)
+
+
+## Fog of war: may the player see (and order against) `building`?
+static func _fog_shows(building: Building) -> bool:
+	var fog: FogOfWar = FogOfWar.active
+	return fog == null or fog.player_shows_building(building)
+
+
 func _enemy_under_cursor(screen_pos: Vector2, camera: Camera3D) -> Unit:
 	return _pick_unit_at(screen_pos, camera, -1)
 
@@ -1485,7 +1503,8 @@ func enemy_device_at(screen_pos: Vector2, camera: Camera3D = null) -> Unit:
 	var best_dist: float = INF
 	for unit in _unit_manager.vehicles:   # every CrewedVehicle is in this short list
 		if not (unit is CrewedVehicle) or not is_instance_valid(unit) \
-				or unit.state == Unit.State.DEAD or unit.tribe_id == player_tribe_id:
+				or unit.state == Unit.State.DEAD or unit.tribe_id == player_tribe_id \
+				or _fog_hides(unit):
 			continue
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)
 		if sprite.size.y <= 0.0 or not sprite.grow(PICK_MARGIN_PX).has_point(screen_pos):
@@ -1510,7 +1529,7 @@ func enemy_golem_at(screen_pos: Vector2, camera: Camera3D = null) -> Unit:
 	var best_dist: float = INF
 	for unit in _unit_manager.vehicles:
 		if not (unit is Golem) or not is_instance_valid(unit) or unit.state == Unit.State.DEAD \
-				or unit.tribe_id == player_tribe_id:
+				or unit.tribe_id == player_tribe_id or _fog_hides(unit):
 			continue
 		var rect: Rect2 = _unit_screen_rect(unit, camera)
 		if rect.size.y <= 0.0 or not rect.grow(PICK_MARGIN_PX).has_point(screen_pos):
@@ -1532,7 +1551,7 @@ func _enemy_vehicle_under_cursor(screen_pos: Vector2, camera: Camera3D) -> Unit:
 	for unit in _unit_manager.vehicles:   # every CrewedVehicle is in this short list
 		if not (unit is CrewedVehicle) or not is_instance_valid(unit) \
 				or unit.state == Unit.State.DEAD or unit.tribe_id == player_tribe_id \
-				or not (unit as CrewedVehicle).auto_attackable():
+				or not (unit as CrewedVehicle).auto_attackable() or _fog_hides(unit):
 			continue
 		var sprite: Rect2 = _unit_screen_rect(unit, camera)
 		if sprite.size.y <= 0.0 or not sprite.grow(PICK_MARGIN_PX).has_point(screen_pos):
@@ -1606,6 +1625,8 @@ func _dispatch_enemy_building(hit: Dictionary) -> bool:
 	var building: Building = node.get_meta("building") as Building
 	if building == null or building.health <= 0:
 		return false
+	if not _fog_shows(building):
+		return false   # fog of war: an unseen enemy building is just ground — move there
 	if building.tribe_id == player_tribe_id:
 		return _dispatch_own_raided_building(building)
 	if not building.is_attackable():
@@ -1632,7 +1653,7 @@ func _dispatch_own_raided_building(building: Building) -> bool:
 	var engines: Array[Unit] = []
 	var rest: Array[Unit] = []
 	for u in selected:
-		if u is CrewedVehicle and not u is CrossbowFlak:
+		if u is CrewedVehicle and not u is CrossbowFlak and not u is SteamTankCrossbow:
 			engines.append(u)   # (the flak's bolts stop at own walls: it lines up instead)
 		else:
 			rest.append(u)
@@ -1657,7 +1678,7 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 		return false
 	if node.has_meta("wood_pile"):
 		var pile: WoodPile = node.get_meta("wood_pile") as WoodPile
-		if pile == null or pile.amount <= 0:
+		if pile == null or pile.is_empty():
 			return false
 		if queue_up:
 			# Weak: the pile may be gone before its turn comes (a freed lambda
@@ -1665,7 +1686,7 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 			var pile_ref: WeakRef = weakref(pile)
 			var pickup: Callable = func(u: Unit) -> void:
 				var p = pile_ref.get_ref()
-				if p != null and p.amount > 0:
+				if p != null and not p.is_empty():
 					_tribe_commands.order_pickup([u] as Array[Unit], p)
 			if not _queue_route_action(pickup, _is_brave, hit.position):
 				return false   # nobody can pick it up: a plain Shift waypoint

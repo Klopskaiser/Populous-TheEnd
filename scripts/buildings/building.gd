@@ -535,12 +535,32 @@ func work_speed() -> float:
 	return tribe.building_speed(asset_kind()) if tribe != null else 1.0
 
 
+## Building material (Bretter, Paket 2, user spec 2026-12-20): a building is
+## built and repaired EITHER with wood or with boards, never mixed. True for the
+## board buildings (verstärkter Wachturm); then `wood_cost`, `wood_delivered`,
+## `repair_wood`, the refunds and wood_incoming() all count BOARDS. Upgrades are
+## Height of the hover info bar (OVERLAY_Y); a taller building lifts it above its top.
+func overlay_y() -> float:
+	return OVERLAY_Y
+
+
+## wood-only (no board building has one).
+func builds_with_boards() -> bool:
+	return false
+
+
+## German material word for cost/progress readouts ("Holz" / "Bretter").
+func material_label() -> String:
+	return "Bretter" if builds_with_boards() else "Holz"
+
+
 ## Drops `amount` wood as ground piles at the delivery point (there is no tribe
 ## wood stock). Wood dropped into water is lost — same rule as any other pile.
+## A board building pays back boards.
 func _refund_wood(amount: int) -> void:
 	if amount <= 0 or wood_pile_manager == null:
 		return
-	wood_pile_manager.deposit(delivery_point(), amount)
+	wood_pile_manager.deposit(delivery_point(), amount, builds_with_boards())
 
 
 func _ready() -> void:
@@ -1132,7 +1152,8 @@ func _tick_repair_absorb(delta: float) -> void:
 	var need: int = repair_wood_missing()
 	if need <= 0:
 		return
-	var taken: int = wood_pile_manager.take_from_radius(delivery_point(), ABSORB_RADIUS, need)
+	var taken: int = wood_pile_manager.take_from_radius(delivery_point(), ABSORB_RADIUS, need,
+		builds_with_boards())
 	if taken > 0:
 		repair_wood += taken
 		wood_stalled = false
@@ -1285,10 +1306,17 @@ func _create_rally_marker() -> void:
 func _update_rally_marker() -> void:
 	if _rally_marker == null:
 		return
-	var show: bool = selected and rally_point != Vector3.ZERO
+	var at: Vector3 = rally_marker_point()
+	var show: bool = selected and at != Vector3.ZERO
 	_rally_marker.visible = show
 	if show:
-		_rally_marker.position = rally_point - position
+		_rally_marker.position = at - position
+
+
+## Where the rally marker stands while the building is selected (ZERO = hidden):
+## the rally point; the Sägewerk shows where its boards go.
+func rally_marker_point() -> Vector3:
+	return rally_point
 
 
 func _create_overlay() -> void:
@@ -1299,7 +1327,7 @@ func _create_overlay() -> void:
 	_overlay_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_overlay_sprite.set_draw_flag(SpriteBase3D.FLAG_DISABLE_DEPTH_TEST, true)
 	_overlay_sprite.pixel_size = 0.07
-	_overlay_sprite.position.y = OVERLAY_Y
+	_overlay_sprite.position.y = overlay_y()
 	_overlay_sprite.visible = false
 	add_child(_overlay_sprite)
 	# Crew-pip overlay just below the production bar (all crew buildings).
@@ -1310,7 +1338,7 @@ func _create_overlay() -> void:
 	_crew_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_crew_sprite.set_draw_flag(SpriteBase3D.FLAG_DISABLE_DEPTH_TEST, true)
 	_crew_sprite.pixel_size = 0.07
-	_crew_sprite.position.y = OVERLAY_Y - 0.6
+	_crew_sprite.position.y = overlay_y() - 0.6
 	_crew_sprite.visible = false
 	add_child(_crew_sprite)
 
@@ -1969,14 +1997,19 @@ func wood_needed_total() -> int:
 
 
 ## Wood already on its way: carried by workers, on claimed trees and lying in
-## piles near the entrance (those get absorbed automatically).
+## piles near the entrance (those get absorbed automatically). A board building
+## counts boards only: carried boards and boards at the entrance (a tree claim
+## is wood, it never pays a board site).
 func wood_incoming() -> int:
+	var boards: bool = builds_with_boards()
 	var total: int = 0
 	for worker in workers:
 		if is_instance_valid(worker):
-			total += worker.carried_wood + worker.claimed_tree_yield()
+			total += worker.carried_of(boards)
+			if not boards:
+				total += worker.claimed_tree_yield()
 	if wood_pile_manager != null:
-		total += wood_pile_manager.wood_in_radius(delivery_point(), ABSORB_RADIUS)
+		total += wood_pile_manager.wood_in_radius(delivery_point(), ABSORB_RADIUS, boards)
 	return total
 
 
@@ -2016,8 +2049,12 @@ func progress_cap() -> float:
 
 ## Build time (user spec 2026-12-15, Balance.BUILD_WORK_PER_WOOD / BUILD_FINISH_TIME): the
 ## worker-seconds of the wood share — shared by the workers.
+## A board building's material share takes half as long per board (BUILD_WORK_PER_BOARD,
+## user spec 2026-12-20 night); the finish stays the same.
 func build_work_seconds() -> float:
-	return Balance.BUILD_WORK_PER_WOOD * float(maxi(wood_cost, 0))
+	var per: float = Balance.BUILD_WORK_PER_BOARD if builds_with_boards() \
+		else Balance.BUILD_WORK_PER_WOOD
+	return per * float(maxi(wood_cost, 0))
 
 
 ## build_progress counts both parts in seconds of ONE worker over this total: the wood share,
@@ -2053,7 +2090,8 @@ func _absorb_piles() -> void:
 	var need: int = wood_needed_total()
 	if need <= 0:
 		return
-	var taken: int = wood_pile_manager.take_from_radius(delivery_point(), ABSORB_RADIUS, need)
+	var taken: int = wood_pile_manager.take_from_radius(delivery_point(), ABSORB_RADIUS, need,
+		builds_with_boards())
 	if taken > 0:
 		wood_delivered += taken
 		wood_stalled = false  # fresh wood on site: back to work

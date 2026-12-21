@@ -65,6 +65,14 @@ const KINDS: Dictionary = {
 		"size_a": 0.36, "size_b": 0.14, "spread": 0.2, "drift": 0.45, "wind": 0.3,
 		"color_a": Color(1.0, 0.85, 0.45, 1.0), "color_b": Color(1.0, 0.85, 0.45, 0.0),
 	},
+	# Coloured light falling out of a church window (temple, user spec 2026-12-20
+	# evening): big soft glows that drift a little outwards and sink, slowly, in the
+	# colour of the glass ("farbe" in the JSON) — calm, not rising like embers.
+	"glanz": {
+		"add": true, "shape": 4, "count": 5, "life": 4.5, "rise": 0.12, "ease": 1.0,
+		"fall": 0.45, "size_a": 0.6, "size_b": 0.3, "spread": 0.05, "drift": 0.4, "wind": 0.0,
+		"color_a": Color(1.0, 0.9, 0.6, 0.75), "color_b": Color(1.0, 0.9, 0.6, 0.0),
+	},
 }
 
 static var _data_cache: Dictionary = {}   # kind -> Array of emitters ([] = none)

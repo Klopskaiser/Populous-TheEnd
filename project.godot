@@ -6,10 +6,16 @@ config_version=5
 [application]
 
 config/name="Populous-TheEnd"
-config/version="1.1"
+config/version="1.2"
 run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
+
+[audio]
+
+; Campaign missions (2026-12-20): the system voice reads a line that has no
+; recording yet (MissionVoice, placeholder).
+general/text_to_speech=true
 
 [autoload]
 

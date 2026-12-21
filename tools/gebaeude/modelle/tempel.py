@@ -2,11 +2,14 @@
 
 Friedlicher Lehmrundbau auf einer flachen Steinplatte mit gebrochenen Ecken: weit
 ausladendes, glockig geschwungenes Strohdach auf einem Kranz von Holzpfosten, darauf eine
-achteckige Fachwerk-Laterne mit Lichtfenstern, kleinem zweitem Dach und bemaltem Knauf.
+achteckige Fachwerk-Laterne mit vier spitzbogigen Kirchenfenstern (Bleiruten, farbiges Glas;
+bis 2026-12-20 Glutfenster, Nutzervorgabe: unpassend), kleinem zweitem Dach und bemaltem Knauf.
 Vorn woelbt sich das Dach als runder Vorbau mit Traufschwung ueber einen Lehmgiebel mit
 Rundbogen; davor eine Stufe. An den vier gebrochenen Ecken der Platte stehen schlanke
 Gebetspfosten mit Holzhuetchen (kein Feuer: der Tempel ist friedlich, Licht gibt es
 nur in den vier Laternenfenstern; keine Farbe an den Ecken, das ist das Bild des Feuertempels).
+Arbeitseffekt: vor jedem Fenster faellt farbiges Licht (Effektart 'glanz', blau und gold wie das
+Glas, an allen Fenstern gleich), ruhig nach aussen und unten; aus dem Knauf steigt goldenes Licht.
 
 Aus dem Gebaeudeskript (scripts/buildings/temple.gd, training_building.gd, building.gd):
   - keine festen Punkte im Modell: Auszubildende stehen aussen an der Footprint-Kante,
@@ -44,6 +47,43 @@ def zeichen_sonne():
 
 
 zeichen_neu('stamm_sonne', zeichen_sonne)
+
+
+def tex_kirchenglas(rng):
+    """Kirchenfenster fuer genau ein Fenster (UV 0..1 ueber Breite und Hoehe): dunkle
+    Bleiruten am Rand, eine senkrechte und zwei waagrechte, dazwischen kraeftig farbiges Glas
+    (Blau, Rot, Gold, Gruen), in der Mitte eine goldene Scheibe. Bei 64 px und wenigen
+    Bildschirmpixeln liest es sich vor allem als bunt leuchtendes Fenster statt als Glut."""
+    blei = np.ones((N, N, 3)) * farbe(34, 30, 36)
+    farben = [[farbe(52, 92, 210), farbe(196, 44, 52)],
+              [farbe(226, 176, 52), farbe(44, 150, 78)],
+              [farbe(196, 44, 52), farbe(52, 92, 210)]]
+    spalte = (XX >= 0.5).astype(int)
+    zeile = np.clip((YY * 3).astype(int), 0, 2)
+    glas = np.zeros((N, N, 3))
+    for z in range(3):
+        for sp in range(2):
+            m = (zeile == z) & (spalte == sp)
+            glas[m] = farben[z][sp]
+    glas *= (1 + 0.16 * fbm(rng, 4, 3))[..., None]           # ungleich dickes Glas
+    glas = mische(glas, glas * 1.35, glatt(0.6, 1.0, 1 - np.abs(XX - 0.5) * 2))   # Mitte heller
+    r = np.hypot(XX - 0.5, (YY - 0.5) * 0.55)
+    glas = mische(glas, farbe(250, 214, 110), glatt(0.150, 0.135, r))
+    rand = np.minimum(np.minimum(XX, 1 - XX), np.minimum(YY, 1 - YY))
+    ruten = np.maximum.reduce([
+        glatt(0.085, 0.06, rand),
+        glatt(0.035, 0.02, np.abs(XX - 0.5)) * (r > 0.15),
+        glatt(0.03, 0.017, np.abs(YY - 1 / 3)) * (r > 0.15),
+        glatt(0.03, 0.017, np.abs(YY - 2 / 3)) * (r > 0.15),
+        glatt(0.025, 0.012, np.abs(r - 0.155)),
+    ])
+    return mische(glas, blei, ruten)
+
+
+textur_neu('tempel_kirchenglas', tex_kirchenglas, kachel_m=1.0, leucht=0.8)
+# Licht vor den Fenstern: an jedem Fenster dasselbe (Nutzervorgabe: kein Fenster einfarbig
+# in einer eigenen Farbe), Blau und Gold aus dem bunten Glas, leicht versetzt.
+GLANZ = [((0.50, 0.66, 1.0), -0.06, 0.8), ((1.0, 0.84, 0.45), 0.07, 0.6)]
 
 CY = 0.12                       # Mitte des Rundbaus (hinter der Footprint-Mitte)
 A12 = math.pi / 12              # Zwoelfeck: eine Kante zeigt nach vorn
@@ -101,6 +141,22 @@ def gebetspfosten(b, x, y):
         dreh(b, [(0.21, 1.10), (0.0, 1.36)], 'balken', seg=4)
 
 
+def fenster(b, ap, c, s, zm):
+    """Spitzbogiges Kirchenfenster auf der Laternenflaeche mit Abstand ap in Richtung (c, s):
+    ein Holzrahmen (etwas groesser, knapp vor der Wand), davor das Glas; die UV laufen genau
+    einmal ueber das Fenster (tex_kirchenglas)."""
+    def umriss(r, hx, z0, z1, spitze):
+        teile = [(-hx, z0), (hx, z0), (hx, z1), (0.72 * hx, z1 + 0.55 * spitze), (0.0, z1 + spitze),
+                 (-0.72 * hx, z1 + 0.55 * spitze), (-hx, z1)]
+        pts = [(r * c - s * l, r * s + c * l, z) for l, z in teile]
+        uvs = [((l + hx) / (2 * hx), (z - z0) / (z1 + spitze - z0)) for l, z in teile]
+        return pts, uvs
+    pts, _ = umriss(ap + 0.012, 0.185, zm - 0.27, zm + 0.22, 0.15)
+    poly(b, pts, 'balken', (c, s, 0))
+    pts, uvs = umriss(ap + 0.022, 0.15, zm - 0.24, zm + 0.21, 0.12)
+    poly(b, pts, 'tempel_kirchenglas', (c, s, 0), uvs)
+
+
 def tempel():
     b = Bau()
     mitte = Matrix.Translation((0, CY, 0))
@@ -132,14 +188,12 @@ def tempel():
             if k % 2 == 1:       # in den Achsen: Sonnenschild (vorn, hinten, beide Seiten)
                 scheibe(b, ((ap + 0.03) * c, (ap + 0.03) * s, Z_LATS + 0.32), 0.32, 'stamm_sonne',
                         (c, s, 0), seg=10, uv_rund=True)
-            else:                # in den Schraegen: schmales Fenster mit Lichtschein
-                r, hx, hz = ap + 0.02, 0.11, 0.23
-                poly(b, [(r * c + s * hx, r * s - c * hx, zm - hz), (r * c - s * hx, r * s + c * hx, zm - hz),
-                         (r * c - s * hx, r * s + c * hx, zm + hz), (r * c + s * hx, r * s - c * hx, zm + hz)],
-                     'glut', (c, s, 0))
-                # Arbeitseffekt: Lichtpunkte steigen aus den Laternenfenstern
-                effekt('temple', 'licht', ((r + 0.08) * c, CY + (r + 0.08) * s, zm), staerke=0.8,
-                       farbe=(1.0, 0.82, 0.42))
+            else:                # in den Schraegen: spitzbogiges Kirchenfenster
+                fenster(b, ap, c, s, zm)
+                # Arbeitseffekt: farbiges Licht faellt aus dem Fenster
+                r = ap + 0.10
+                for col, dz, st in GLANZ:
+                    effekt('temple', 'glanz', (r * c, CY + r * s, zm + dz), staerke=st, farbe=col)
         # Knauf in Stammesfarbe
         dreh(b, [(0.10, 4.30), (0.21, 4.64), (0.0, 5.02)], 'stamm_pfosten', seg=6)
     effekt('temple', 'licht', (0, CY, 4.70), staerke=1.2, farbe=(1.0, 0.82, 0.42))

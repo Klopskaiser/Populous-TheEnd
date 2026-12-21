@@ -1013,6 +1013,15 @@ func order_crew_technicians(tribe: Tribe, vehicle: CrewedVehicle) -> int:
 	return vehicle.crew_with_technicians()
 
 
+## "Techniker aussteigen" (steam tanks, user spec 2026-12-20 night): the whole crew
+## steps out of the hull. Returns how many left.
+func order_tank_dismount(tribe: Tribe, tank: SteamTank) -> int:
+	if tribe == null or tank == null or not is_instance_valid(tank) \
+			or tank.state == Unit.State.DEAD or tank.tribe_id != tribe.id:
+		return 0
+	return tank.dismount_crew()
+
+
 ## Assault order on an enemy building (7f siege bombardment + 7g melee storm /
 ## fireball siege): every unit type acts on it — melee units storm the entrance,
 ## firewarriors bombard, siege engines lob shots, braves storm on this explicit
@@ -1038,8 +1047,15 @@ func order_workshop(units: Array[Unit], workshop: Workshop) -> void:
 	if workshop == null or not is_instance_valid(workshop) or not workshop.is_usable():
 		return
 	var movers: Array[Unit] = []
+	# A FULL Sägewerk (user spec 2026-12-20 spät): braves carry its boards out to
+	# where it delivers them (Sawmill.board_drop_point) instead of joining.
+	var haul: bool = workshop is Sawmill and (workshop as Sawmill).store_full()
 	for unit in units:
 		if unit.state == Unit.State.DEAD or not _unit_active(unit):
+			continue
+		if haul and unit is Brave and unit.tribe_id == workshop.tribe_id \
+				and not (unit in workshop.occupants) \
+				and (unit as Brave).order_board_haul(workshop as Sawmill):
 			continue
 		if unit is Brave and unit.tribe_id == workshop.tribe_id \
 				and workshop.accepts_worker(unit as Brave):
@@ -1235,7 +1251,8 @@ func order_attack(units: Array[Unit], enemy: Unit) -> void:
 		# fire ram); the flak takes it too and turns it into its crew itself
 		# (CrossbowFlak.order_attack, crew member after crew member). Everyone
 		# else goes for the nearest crew member — the machine takes no damage.
-		if enemy is CrewedVehicle and not (enemy is Airship):
+		if enemy is CrewedVehicle and not (enemy is Airship) \
+				and not (enemy as CrewedVehicle).has_hull_health():
 			if not unit._may_target_vehicle(enemy) and not (unit is CrossbowFlak):
 				if unit is CrewedVehicle:
 					continue   # e.g. an airship: its deck crew picks its own targets

@@ -32,6 +32,12 @@
     "carry_walk": {
       "fps": 10
     },
+    "carry_boards": {
+      "fps": 1
+    },
+    "carry_boards_walk": {
+      "fps": 10
+    },
     "dead": {
       "fps": 1
     },

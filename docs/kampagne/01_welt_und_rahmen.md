@@ -1,209 +1,222 @@
 # Kampagne: Welt und Rahmen
 
-Stand 2026-12-19. Konzept, nichts davon ist gebaut. Dieses Dokument ist die gemeinsame Grundlage
-für die sechs Kampagnen (`10_…` bis `15_…`) und das Finale (`16_finale.md`). Alle Namen sind
-Vorschläge.
+Stand 2026-12-20, zweite Fassung. Die Geschichte stammt vom Auftraggeber (Vorgabe 2026-12-20);
+dieses Dokument ordnet sie in sechs Kampagnen und hält die Regeln fest, nach denen die Missionen
+entworfen werden. Nichts davon ist gebaut. Die Missionen stehen in `02_missionen.md`, die Welten
+in `03_welten.md`, der Fahrplan in `00_roadmap.md`. Die erste Fassung (eine Welt, Sechstel-Eid,
+Aufstand der Goleminnen) liegt in `alt_entwurf_1` und gilt nicht mehr.
 
-## 1. Die Welt
+## 1. Die Geschichte in Kurzform
 
-Die Welt heißt **die Scherbe**: eine runde Scheibe im All, das letzte flache Bruchstück einer
-größeren Welt. Die Sage erzählt, eine **Urtänzerin** habe die Welt flachgetanzt. Die Goleminnen
-sind ihre **Schritte**: Echos dieses Tanzes, deshalb tragen sie Schuhe an Händen, Füßen und Kopf.
-Sie sprechen nicht, sie stampfen (die „Stampfsprache“); nur wer sehr genau hinsieht, versteht sie.
+Die Welten sind Scheiben in einem riesigen Sonnensystem. Zwischen ihnen reisen können nur
+Schamaninnen; einen Teil ihres Stammes nehmen sie mit. Die Schamaninnen sind keine Verbündeten:
+sie bekämpfen einander um Platz und um die passenden Totems.
 
-Beim **Ersten Bruch** wurde eine gerufene Golemin einen Kilometer groß, und die Welt zerbrach.
-Die Überlebenden schworen den **Sechstel-Eid**: Das Wissen wird auf sechs Stämme verteilt, damit
-nie wieder eine Schamanin allein eine solche Riesin rufen kann. Deshalb leben die Stämme getrennt
-und misstrauen einander, und deshalb ist der Techtree zerstückelt. Eine gerufene Golemin hängt an
-einer **Manaleine** (ihr Unterhalt), und das **Achtzig-Schritt-Siegel** begrenzt ihr Wachstum auf
-80 m.
+Vier von ihnen, **Harpie, Fuchsmagierin, Lamia und Echse**, haben Visionen von ihren Göttinnen
+und bereiten je ein großes Ritual vor, um sie in die Welt zu holen.
 
-| Stamm | Heimat (Karte) | Schamanin | Sechstel |
+Die **Werwölfin** lebt allein in der Wildnis und weiß nicht, dass sie eine Schamanin ist. Die
+Anhänger der Harpie jagen sie (die Harpie selbst ist auf einer anderen Welt). Sie flieht,
+sabotiert, hilft dabei zufällig geschundenen Arbeitern der Harpie, und die schließen sich ihr an.
+Nach ein, zwei Kämpfen erfährt sie vom Ritual für die **Mondgöttin**. Die Harpie wird auf sie
+aufmerksam und schickt ihre ganze Armee. Die Wölfin entkommt, weil sie gerade noch den weiten
+Sprung gemeistert hat; bis dahin kam sie immer nur eine Welt weiter.
+
+Sie reist zur Lamia und zur Echse und sieht überall dasselbe: Visionen, Ritualvorbereitungen,
+Kämpfe um Totems. Sie bleibt misstrauisch. Es stellt sich heraus, dass die Göttinnen nur die
+Macht übernehmen wollen, sobald die Rituale sie herüberholen.
+
+Die **Feenkönigin** ist eine ausgestoßene Schamanin: ohne Gesicht geboren, als schlechtes Omen
+verstoßen, mit einem kleinen Stamm abgelegen. Die Wölfin sucht sie auf. Die Harpie verfolgt die
+Wölfin bis dorthin und verdächtigt die Feenkönigin, ihr Unterschlupf zu gewähren. Zusammen
+beschließen die beiden, die vier Rituale zu sabotieren.
+
+Bei Lamia und Echse gelingt das einmal (sie schaffen es im zweiten Versuch), bei der
+Fuchsmagierin endgültig, bei der Harpie gar nicht. Die Harpie vollendet ihr Ritual. Die Mondgöttin
+erscheint, eine Golemin, die ihre Anhänger verschlingt und auch vor ihr nicht haltmacht. Die
+Harpie flieht, während ihre Welt vernichtet wird, verbündet sich mit Wölfin und Feenkönigin und
+rettet Echse und Lamia, die von ihren Göttinnen genauso überrascht wurden.
+
+Die Fuchsmagierin opfert nach ihrem gescheiterten Ritual Anhänger, um eine Lösung zu finden, und
+stößt auf eine alte Passage: Vor den Göttinnen gab es **das Dunkle**, einen Parasiten, der
+einschlief, als es keine Götter mehr zum Anzapfen gab. Es erwacht nur, wenn alle vier Göttinnen da
+sind. Die anderen kommen zu ihr, drei Göttinnen im Schlepptau, ohne Gegenmittel. Also helfen alle,
+das vierte Ritual zu vollenden. Die vierte Göttin erscheint, das Dunkle erwacht, die Göttinnen
+werden schwach, und eine Macht, größer als das Sonnensystem, erhebt sich.
+
+Die Schamaninnen bieten den Göttinnen einen Handel an: Sie bringen das Dunkle wieder zum
+Schlafen, dafür schwören die Göttinnen ihnen Treue, als Ausgleich für Zerstörung und Verrat. Die
+Göttinnen haben kaum Zeit und stimmen zu. In einem letzten Ritual binden alle sechs Schamaninnen
+die Göttinnen als Goleminnen; dem Dunklen fehlt die Nahrung, es schläft wieder ein. So sind die
+Schamaninnen zu ihren Goleminnen gekommen.
+
+## 2. Schamaninnen und Göttinnen
+
+| Schamanin | Rolle in der Geschichte | Göttin | Im Spiel |
 |---|---|---|---|
-| Dornrudel | Tannmark (Große Insel, Flusstal) | **Varka**, Werwölfin | Wald und Krieg |
-| Windnieter | Kliffhorste (Plateau, Vier Rampen) | **Kirri Sturmfeder**, Harpie | Maschinen |
-| Perlenchor | Tausendbecken (Seenland, Inselreich) | **Naeris**, Lamia | Glaube und Wasser |
-| Glutsippe | Aschenschüssel (Vulkanwelt) | **Brasa**, Drachenmaid | Feuer und Totems |
-| Funkenzirkel | Spiegelmoor (Kontinent, Insel) | **Senna Flackerschweif**, Fuchsmagierin | Beschwörung |
-| Hof der Leichten Schritte | heimatlos, zieht umher | **Tülla**, Feenkönigin | „das Maß“ (keiner weiß mehr, was das ist) |
+| Werwölfin | Heldin wider Willen, misstraut den Göttinnen | keine | – |
+| Harpie | erste Gegnerin; ihr Ritual gelingt zuerst | Mondgöttin | Golemin (Vorgabe) |
+| Lamia | fromm, hört die Visionen am lautesten | Sternengöttin | Engelsgolemin (Vorschlag) |
+| Echse (Drachenmaid) | ehrgeizig, will ihrem Volk einen Platz erkämpfen | Sonnengöttin | Dämonengolemin (Vorschlag) |
+| Fuchsmagierin | Forscherin; ihr Ritual scheitert, sie findet die Passage | Erdgöttin | Genesisgolemin (Vorschlag) |
+| Feenkönigin | Ausgestoßene ohne Gesicht, Saboteurin | keine | – |
+| – | das Dunkle, älter als die Göttinnen | – | fünfte Golemin (in Arbeit) |
 
-Die **Totems** der Glutsippe halten die Vulkane ruhig: Wer hineingeht, tut dort Dienst und
-„singt die Erde in den Schlaf“ (im Spiel verschwindet der Brave). Die **Ritualkammer** des
-Funkenzirkels macht aus Freiwilligen Funken, also Mana. Beides wird ohne Grausamkeit erzählt.
+Die Zuordnung der drei letzten Göttinnen ist ein Vorschlag (Abschnitt 8). Eigennamen für die
+Schamaninnen sind nicht vergeben; die Texte sagen „die Wölfin“, „die Harpie“ und so weiter.
 
-**Tülla** ist selbst eine Golemin. Beim Ersten Bruch wurde sie als Einzige klein, statt zu
-zerspringen, bekam Flügel und lernte zu sprechen. Sie verbirgt das. Ihr Sechstel, das Maß, ist das
-Wissen, wie eine Golemin wieder klein wird.
+Jede Göttin verhält sich wie ihre Golemin und wird mit deren Regeln bekämpft oder vielmehr
+überlebt:
+- **Mondgöttin** (Golemin): wächst an jedem, den sie tötet. Wer kämpft, füttert sie.
+- **Sonnengöttin** (Dämonengolemin): wächst noch schneller und zerfiele bei 120 m, aber das
+  kostete zu viele Leben.
+- **Sternengöttin** (Engelsgolemin): die Schnellste; ab 30 m watet sie durchs Wasser.
+- **Erdgöttin** (Genesisgolemin): frisst das eigene Volk aus den Hütten und den Wald dazu.
 
-## 2. Die gemeinsame Bedrohung
+Erschlagen lässt sich keine. Das ist Absicht: bis zum Schluss gibt es gegen eine Göttin nur
+Weglaufen, Aufhalten und Nichtfüttern.
 
-**Ursache.** Senna will die Scherbe mit freundlichen Riesinnen beschützen und erfindet dafür den
-**Overdrive**. Er bricht das Achtzig-Schritt-Siegel. Jenseits von 80 m trinkt eine Golemin Mana
-direkt aus der Welt und braucht keine Schamanin mehr: die Leine reißt. Sennas Lieblingsgolemin
-**Solea** will nur weiterwachsen und weitertanzen; den Ersten Bruch hält sie für ein Märchen. In
-der **Nacht der Lossagung** zerschneidet sie die Leinen aller Goleminnen der Scherbe.
+## 3. Das Sonnensystem und das Reisen
 
-**Niemand ist böse.** Jede Schamanin behandelt Goleminnen als Werkzeug, aus verständlichen
-Gründen: Varka verheizt eine geliehene als Rammbock, Kirri spannt eine als Zugtier ein, Naeris
-predigt ihnen und hypnotisiert sie trotzdem, Brasa füttert eine mit ihrem eigenen Volk. Das zeigen
-die Kampagnen beiläufig; erst im Rückblick ergibt es den Grund, warum die Goleminnen gehen.
+- **Jede Karte ist eine Welt.** Jede Mission spielt auf einer eigenen, neuen Welt. Wiederverwendet
+  wird eine Welt nur, wenn die Geschichte es verlangt (derselbe Ort aus anderer Sicht oder zu
+  späterer Zeit). Die Liste steht in `03_welten.md`; neue Welten können danach in den Skirmish
+  übernommen werden.
+- **Nur Schamaninnen reisen.** Der Sprung nimmt mit, wer nahe bei ihr steht. Deshalb beginnt man
+  auf einer neuen Welt klein, und deshalb gibt es Missionen ohne Basis.
+- **Eine Welt weiter.** Der gewöhnliche Sprung reicht nur zur Nachbarwelt. So ist die Wölfin
+  bisher geflohen, ohne zu wissen, was sie tat. Der **weite Sprung** (Teleport) ist ein Zauber,
+  den sie am Ende ihrer Kampagne meistert. Im Spiel ist er ein Zauber mit teurer Ladung: Er lädt
+  aus Mana, also aus lebender Bevölkerung, und beendet die Mission. Wie viele Anhänger im Kreis
+  stehen, zählt als Ergebnis.
+- **Eine Welt kann untergehen.** Der Weltbruch ist im Spiel vorhanden. Wo eine Göttin erscheint,
+  bleibt von der Welt nichts.
 
-**Die vier Freien.**
-- **Solea**, Golemin im Overdrive. Ihre Größe ist die Uhr des Finales: bei 1 km zerbricht die
-  Scherbe (im Spiel vorhanden: Weltbruch).
-- **Die Barfüßige**, Golemin/Gigantin. Sie wandert und wächst an jedem, den sie zertritt.
-- **Die Hungrige**, Genesisgolemin. Sie frisst Hütten leer und Wälder kahl.
-- **Die Kurzlebige**, Dämonengolemin. Sie wächst schnell und zerfällt bei 120 m; sie hat nichts
-  zu verlieren.
+## 4. Sechs Kampagnen
 
-**Warum alle zusammenstehen müssen.** Kein Stamm kann eine Riesin von mehreren hundert Metern
-töten, und Töten ist auch nicht die Lösung. Das **Maßnehmen**, Tüllas Verkleinerungsritual,
-braucht alle sechs Sechstel. Scheitert es, folgt der Zweite Bruch.
+Eine durchgehende Geschichte mit wechselnder Sicht, je Schamanin fünf Missionen, zusammen 30.
+Die Kampagnen werden der Reihe nach spielbar; II und III dürfen in beliebiger Reihenfolge
+gespielt werden.
 
-**Vorzeichen in jeder Kampagne:** Sohlenabdrücke als Krater, zertretene Wälder, leere Hütten, eine
-Golemin, die beim Entlassen zögert, eine kleine geflügelte Gestalt am Bildrand (Tülla).
-
-## 3. Aufbau: vier Akte und ein Finale
-
-| Akt | Kampagne | Datei | Wird spielbar |
+| | Sicht | Titel | Inhalt |
 |---|---|---|---|
-| 1 | I Varka, „Das Rudel und der Wald“ | `10_varka.md` | von Anfang an (Einstieg, lehrt die Grundlagen) |
-| 2 | II Kirri, „Alles, was fliegt“ | `11_kirri.md` | nach Kampagne I |
-| 2 | III Naeris, „Das Wort im Wasser“ | `12_naeris.md` | nach Kampagne I |
-| 3 | IV Brasa, „Asche zu Asche“ | `13_brasa.md` | nach II und III |
-| 3 | V Senna, „Nur noch ein bisschen größer“ | `14_senna.md` | nach II und III |
-| 4 | VI Tülla, „Die Kleinste“ | `15_tuella.md` | nach IV und V |
-| – | Finale, „Das letzte Maß“ (3 Missionen) | `16_finale.md` | nach VI |
+| I | Werwölfin | Eine Welt weiter | Flucht, Sabotage, erste Anhänger, zwei Schlachten gegen die Leute der Harpie, der weite Sprung |
+| II | Lamia | Das Wort und das Wasser | Visionen der Sternengöttin, Totems gewinnen, Streit mit der Echse, Ritualplatz bauen |
+| III | Echse | Asche und Sonne | dasselbe von der anderen Seite: Sonnengöttin, Totemzug, Kampf um den Ritualplatz |
+| IV | Feenkönigin | Die ohne Gesicht | Besuch der Wölfin, Angriff der Harpie, Aufdeckung, Sabotage der Rituale |
+| V | Harpie | Der Mond kommt | Ritual verteidigen, die Mondgöttin erscheint, Flucht über zwei Welten, Bündnis, Rettung von Echse und Lamia |
+| VI | Fuchsmagierin | Was vor den Göttinnen war | Opfer für Wissen, die alte Passage, die Göttinnen im Schlepptau, viertes Ritual, der Pakt |
 
-Je Kampagne fünf Missionen, zusammen 33. Brasa und Tülla sind heute noch nicht spielbar
-(keine Gaben); sie liegen deshalb hinten.
+Die Wölfin ist nur in Kampagne I spielbar. Danach tritt sie als Figur auf: als Fremde bei der
+Lamia, als Verbündete der Feenkönigin, als Saboteurin gegen die Harpie, am Ende im Pakt.
 
-### Zeitleiste und geteilte Ereignisse
+### Zeitleiste
 
-Die Kampagnen spielen in denselben Wochen. Einige Ereignisse sieht man aus zwei Sichten; die
-beiden Missionen teilen sich Karte und Aufstellung.
+| Zeit | Ereignis | Missionen |
+|---|---|---|
+| 1 | Die Wölfin wird gejagt und findet Anhänger | I.1–I.4 |
+| 1 | Lamia und Echse bereiten ihre Rituale vor | II.1–II.3, III.1–III.4 |
+| 2 | Die Harpie kehrt zurück; die Wölfin springt weit | I.5 |
+| 3 | Die Wölfin landet bei der Lamia, die Jäger der Harpie hinterher | II.4 |
+| 3 | Ritualplätze werden fertig | II.5, III.5 |
+| 4 | Die Wölfin bei der Feenkönigin; die Harpie greift an | IV.1, IV.2 |
+| 5 | Aufdeckung: was die Göttinnen wollen | IV.3 |
+| 6 | Sabotage: Lamia (gelingt), Echse (gelingt, die Wölfin, nicht gespielt), Fuchsmagierin (endgültig) | IV.4, IV.5 |
+| 7 | Die Harpie vollendet ihr Ritual; die Mondgöttin erscheint | V.1, V.2 |
+| 7 | Die Fuchsmagierin sucht eine Lösung | VI.1, VI.2 |
+| 8 | Flucht der Harpie, Bündnis, Rettung von Echse und Lamia nach deren zweitem Versuch | V.3–V.5 |
+| 9 | Alle bei der Fuchsmagierin; das vierte Ritual; das Dunkle erwacht | VI.3, VI.4 |
+| 10 | Der Pakt und die Bindung | VI.5 |
 
-| Kürzel | Ereignis | Sichten | Fester Ausgang |
-|---|---|---|---|
-| A | **Holzkrieg.** Die Windnieter schlagen am Rand der Tannmark Holz für ihre Werft; das Dornrudel schlägt zurück. Karte Flusstal: Holzposten am Nordufer, das Rudel kommt von Süden über die Furten. | Varka 4, Kirri 2 | Der Posten wird aufgegeben, Kirri zieht mit ihren Katapulten ab. Im Kahlschlag finden beide riesige Sohlenabdrücke. |
-| B | **Geliehene Hände.** Naeris gewinnt einen Vorposten der Glutsippe am Rand der Aschenschüssel für ihren Glauben, ohne ein Gebäude zu zerstören. Dadurch bleibt dort ein Totem unbesetzt, und der Berg bricht aus. | Naeris 3, Brasa 2 | Der Vorposten gehört jetzt zum Perlenchor (samt Feuertempel). Brasa rettet den Rest ihrer Leute durch die Lava. Naeris erfährt erst später, was sie ausgelöst hat. |
-| C | **Luftbrücke.** Die Aschenschüssel wird unbewohnbar. Kirris Luftschiffe fliegen die Dörfer der Glutsippe aus; Brasa führt ihr Volk von Totem zu Totem zum Landeplatz. | Kirri 4, Brasa 4 | Die meisten werden gerettet. Kirri und Brasa sind seitdem widerwillige Verbündete. |
-| D | **Über achtzig.** Senna treibt Solea mit dem Overdrive über 80 m. Tülla schleicht ins Spiegelmoor, um das Siegel zu schützen, und kommt zu spät. | Senna 4, Tülla 2 | Das Siegel bricht. Tülla entkommt; Sennas Wachen haben „eine entlaufene kleine Golemin“ gesehen. |
-| N | **Nacht der Lossagung.** Solea zerschneidet alle Leinen. | Varka 5, Kirri 5, Naeris 5, Brasa 5, Senna 5, Tülla 3 | siehe unten |
+### Dieselbe Sache aus zwei Sichten
 
-Reihenfolge in der Welt: A → B → C → D → N → Tülla 4 und 5 → Finale. Senna 3 („Leihware“) liegt
-vor N: Senna verleiht Goleminnen an das Dornrudel und die Windnieter.
+Weil die Schamaninnen Feindinnen sind, kann man denselben Kampf von beiden Seiten spielen. Das
+spart Welten und Aufstellungen und ist erzählerisch gewollt.
 
-**Die Nacht der Lossagung aus sechs Sichten (fest):**
-- *Varka 5, „Die Geliehene“:* Varka belagert mit einer von Senna geliehenen Golemin eine Festung.
-  Mitten in der Mission reißt die Leine; aus der Belagerung wird eine Rettung. Die Golemin wird
-  zur Barfüßigen und verschwindet im Wald.
-- *Kirri 5, „Zugtier“:* Eine eingespannte Golemin zieht Kirris Werftholz. Die Leine reißt; eine
-  Linie aus Bolzenwerfern und Katapulten hält die Riesin auf, bis die Werft per Luftschiff
-  ausgeflogen ist.
-- *Naeris 5, „Die Hungrige“:* Eine Genesisgolemin frisst die Dörfer am Tausendbecken leer. Sie
-  ist nicht zu erschlagen; man räumt Hütten und schneidet ihr den Wald ab, bis sie einschläft.
-- *Brasa 5, „Die Kurzlebige“:* Eine Dämonengolemin in der Aschenschüssel. Jeder Tote lässt sie
-  wachsen; bei 120 m zerfällt sie. Brasa muss entscheiden, ob sie sie aushungert oder auf der
-  Ascheebene unter den Vulkanen groß werden und zerfallen lässt.
-- *Senna 5, „Die Leine reißt“:* Ohne Basis. Senna flieht vor ihrer eigenen Riesin; ihre schnelle
-  Wiederbelebung ist das Sicherheitsnetz.
-- *Tülla 3, „Zwischen den Schritten“:* Ohne Basis. Die Riesinnen halten Tülla für eine der
-  Ihren. Sie geht zwischen ihnen hindurch zu Solea; das Gespräch scheitert knapp, aber Tülla
-  weiß jetzt, was Solea will.
+| Ereignis | Sichten | Fester Ausgang |
+|---|---|---|
+| Streit am Totemgrund | II.3 (Lamia), III.3 (Echse) | Die Lamia hält das Totem am Wasser, die Echse das in der Asche; das dritte zerbricht unter dem Vulkan der Echse. |
+| Die erste Anrufung der Lamia | II.5 (sie baut den Platz), IV.4 (die Feenkönigin stört das Ritual) | Die Anrufung bricht ab. Der zweite Versuch gelingt später ungestört (V.5 zeigt die Folgen). |
+| Das Ritual der Fuchsmagierin | IV.5 (die Feenkönigin macht es zunichte), VI.1 (die Fuchsmagierin steht vor den Scherben) | Ihr Totem ist gesprungen; ein zweiter Versuch ist ohne Hilfe nicht möglich. |
 
-Danach: *Tülla 4, „Sechs Wege“* (sie holt die fünf Schamaninnen zum Rat auf die Vier Rampen und
-gesteht, was sie ist) und *Tülla 5, „Probe aufs Kleinwerden“* (die Barfüßige wird festgesetzt und
-als Erste verkleinert: der Beweis, dass es geht).
+Die Anrufung der Harpie (V.1) spielt man nur aus ihrer Sicht: Wölfin und Feenkönigin sind dort
+die Angreiferinnen, und sie scheitern.
 
-### Finale „Das letzte Maß“ (Eckpunkte)
-1. *Drei Fronten:* die Hungrige und die Kurzlebige binden, jede mit der Methode aus ihrer
-   Kampagne.
-2. *Maßsteine:* sechs Ritualsteine errichten und halten (Totem-Technik), jeder Stamm einen.
-3. *Ein Kilometer:* Soleas Größe ist die Uhr. Voller Techtree; jede Schamanin trägt ihre Gabe bei.
+## 5. Techtree über die Reise
 
-Ende: Solea wird klein und zieht, etwas beleidigt, an Tüllas Hof. Die Goleminnen werden der
-siebte Stamm. Seitdem kommt eine Golemin nur noch, wenn man sie bittet, und der Mana-Unterhalt ist
-ihr Lohn; das erklärt nachträglich den Skirmish. Läuft die Uhr ab, zerbricht die Scherbe
-(schlechtes Ende).
+Die Wölfin fängt bei null an: keine Anhänger, kein Zauber, kein Reinkarnationsplatz. Was sie und
+ihre ersten Leute lernen, ist der **Grundstock**, den ab Kampagne II jeder Stamm von Beginn an
+hat. Die anderen Schamaninnen bringen ihren Schwerpunkt mit; neue Zauber bekommen sie als
+**Visionen** ihrer Göttin. Die Goleminnen gibt es erst nach dem Pakt: sie sind die Belohnung der
+ganzen Reise.
 
-## 4. Techtree über die Reise
+Jede Mission legt fest, was erlaubt ist: Grundstock, das bis dahin Gelernte der Kampagne und
+Leihgaben dieser Mission (Erbeutetes, Hilfe anderer). Jede Mission bringt **ein** neues
+Element (Vorgabe 2026-12-20; ausnahmsweise zwei, wenn das eine ohne das andere sinnlos ist), und
+ihr Ziel verlangt genau dieses. Für Kampagne I ist das in `04_kampagne_1_woelfin.md` umgesetzt;
+die Tabellenzeilen II bis VI stammen aus dem Umriss davor und sind noch nicht darauf gekürzt.
+Schwarm stand im Umriss bei der Wölfin und ist dort herausgefallen; er muss später einen Platz
+finden.
 
-**Regel.** Jede Mission legt genau fest, was erlaubt ist:
-1. der **Grundstock** (Varkas Sechstel; ab Kampagne II in jeder Mission von Beginn an da),
-2. das **eigene Sechstel** der Kampagne, so weit es bis zu dieser Mission freigeschaltet ist,
-3. **Leihgaben** dieser einen Mission: fertige Gebäude, Fahrzeuge oder Einheiten eines anderen
-   Stammes, die man benutzen, aber nicht nachbauen kann.
-
-Jede Mission schaltet ungefähr ein Element frei, und ihr Ziel verlangt genau dieses Element.
-Den vollen Baum gibt es erst im Finale. Was erlaubt ist, hängt nicht davon ab, in welcher
-Reihenfolge man Akt 2 oder Akt 3 gespielt hat.
-
-| Kampagne | Zauber | Gebäude | Einheiten, Fahrzeuge | Hütte |
+| Kampagne | Zauber (zum ersten Mal) | Gebäude | Einheiten, Fahrzeuge | Sonstiges |
 |---|---|---|---|---|
-| I Varka (Grundstock) | Feuerball, Schwarm, Baumwachstum | Hütte, Holzstation, Kaserne, Förster, Wachturm | Brave, Krieger | Stufe 1–2 (Hütte, Große Hütte) |
-| II Kirri | Blitz, Tornado, Landbrücke | Ausbildungshalle, Werkstatt, Luftschiffwerft | Techniker; Katapult, Feuerramme, Bolzenwerfer, Luftschiff | – |
-| III Naeris | Hypnose, Absinken, Ebene | Tempel | Prediger | – |
-| IV Brasa | Erdbeben, Feuerregen, Vulkan | Feuertempel, Totem (nicht baubar, wird bedient) | Feuerkrieger | Stufe 3–4 (Langhaus, Wohnhaus) |
-| V Senna | Golemin, Dämonengolemin, Genesisgolemin | Ritualkammer | Overdrive | – |
-| VI Tülla | Supertornado | – | Leihgaben aller Stämme | Stufe 5 (Wohnpalast) |
+| I Werwölfin | Feuerball, Baumwachstum | Hütte, Kaserne, Försterei, Wachturm (Reinkarnationsplatz und Holzstation stellt das Skript) | Brave, Krieger | je Mission eine Neuerung (Vorgabe 2026-12-20); der Weltensprung ist nie ein Zauber in der Leiste |
+| II Lamia | Hypnose, Absinken, Ebene | Tempel | Prediger | Totemdienst an fremden Totems |
+| III Echse | Erdbeben, Vulkan, Feuerregen | Feuertempel | Feuerkrieger | Hütte Stufe 3–5, Totem der Vulkanwelt |
+| IV Feenkönigin | Tornado, Supertornado | – | kleiner Stamm, Leihgaben der Wölfin | Reichweite und Bautempo als Schlüssel |
+| V Harpie | Blitz, Landbrücke | Ausbildungshalle, Werkstatt, Luftschiffwerft | Techniker; Katapult, Feuerramme, Bolzenwerfer, Luftschiff | abrufbare Hilfe der Verbündeten |
+| VI Fuchsmagierin | alle 13 Zauber zugleich | Ritualkammer | – | nach dem Pakt: Golemin, Dämonen-, Genesis- und Engelsgolemin |
 
-Das sind alle 16 Zauber, 11 baubaren Gebäude, 4 Fahrzeuge und 5 Einheitentypen, jedes genau
-einmal. Der Reinkarnationsplatz ist immer da.
+Das sind alle 13 gewöhnlichen Zauber, alle baubaren Gebäude, alle Fahrzeuge und Einheiten. Im
+Skirmish bleibt alles frei, wie bisher.
 
-Hinweise:
-- Die Gabe der Lamia beschleunigt auch den Feuertempel. Der gehört zum Sechstel der Glutsippe;
-  Naeris bekommt ihn in Mission 3 und 4 als Leihgabe (Ereignis B).
-- Die Ritualkammer braucht im Spiel einen Tempel oder Feuertempel. In Sennas Kampagne steht
-  dafür ein geliehener Tempel des Perlenchors, oder die Voraussetzung entfällt in der Mission.
-- Abgeschlossene Kampagnen ändern nichts am Skirmish; dort bleibt alles frei.
+## 6. Was jede Mission leisten soll
 
-## 5. Was jede Mission leisten soll
+- Keine reine „vernichte den Gegner“-Partie; höchstens eine je Kampagne, und die mit einem Kniff.
+- Die erste Mission jeder Kampagne kommt ohne Basisbau aus und stellt die Schamanin und ihre Gabe
+  vor.
+- Die Gabe der Schamanin ist in jeder Kampagne mindestens zweimal der Schlüssel.
+- Totems sind das verbindende Element: Wer ein Ritual will, braucht Totems, muss sie holen,
+  halten und bedienen (ein Anhänger geht hinein und tut dort Dienst).
+- Ziele mit Zahlen (Startwerte fürs Balancing), klare Niederlage, keine Sackgassen.
+- In II, III und V arbeitet der Spieler auf ein Ritual hin, von dem er ab IV weiß, dass es ein
+  Fehler ist. Das ist gewollt: Man versteht die vier, bevor man ihnen in den Arm fällt.
 
-- Keine reine „vernichte den Gegner“-Partie. Höchstens eine solche Mission je Kampagne, und auch
-  die mit einem Kniff.
-- Mission 1 jeder Kampagne kommt ohne Basisbau aus und stellt die Schamanin und ihre Gabe vor.
-  Niemand baut zum sechsten Mal die erste Hütte; spätere Missionen starten mit einem Lager.
-- Die Gabe der Schamanin ist in jeder Kampagne mindestens zweimal der Schlüssel zur Lösung.
-- Ziele mit Zahlen (Startwerte fürs Balancing), klare Niederlagebedingung, keine Sackgassen.
-- Ton: Abenteuer mit Humor. Die Riesinnen mit Schuhen sind komisch und rührend zugleich.
+## 7. Grenzen der Engine und Bausteine
 
-## 6. Grenzen der Engine (für die Missionsentwürfe)
-
-Aus `anhang_technik_inventar.md`:
-- Höchstens **vier Stämme** je Karte (Blau = Spieler, Rot, Gelb, Grün).
-- **Keine Bündnisse.** Jeder andere Stamm ist Feind. „Verbündete“ sind deshalb bis zum Finale:
-  Einheiten und Gebäude, die das Skript dem Spieler übergibt, oder ein Stamm ohne KI, den man
-  nicht angreifen muss. Echte verbündete KI ist ein großer Umbau und dem Finale vorbehalten.
-- **Eine Schamanin je Stamm.** Andere Schamaninnen treten als Figuren ohne Zauber auf
-  (Eskorte, Schutzziel) oder als Gegnerinnen.
-- **Karten:** die neun vorhandenen, dazu vom Skript gesetzte Gebäude, Einheiten und
-  Geländeänderungen (heben, senken, Vulkan ohne Besitzer). Keine handgebauten Karten.
+Aus `anhang_technik_inventar.md` (geprüft am Code, Stand 2026-12-19):
+- Höchstens **vier Stämme** je Karte.
+- **Keine Bündnisse.** Bis V.3 braucht die Geschichte keine, weil alle Feindinnen sind. Danach
+  sind Verbündete entweder Figuren im eigenen Stamm (eine Schamanin ohne Zauber, die überleben
+  muss) oder eine abrufbare Hilfe mit Abklingzeit. Echte verbündete KI ist ein großer Umbau und
+  für keine Mission zwingend.
+- **Eine Schamanin je Stamm.** Auch im letzten Ritual stehen die anderen fünf als Figuren da.
+- **Welten:** Karten entstehen heute nur aus Generatoren (`MapGenerator`, eine Funktion je Karte),
+  das Aussehen je Karte aus `WorldLook.for_map`. Eine neue Welt ist also ein neuer Generator mit
+  eigenem Aussehen; Gebäude, Einheiten und Geländeänderungen setzt das Missionsskript.
 - **Steigendes Wasser** gibt es nicht; ersetzt wird es durch flächiges Absenken per Skript.
 - Herrenlose Goleminnen (eigener Stamm ohne KI), Wellen, Wächter-Muster, Totem-Logik und der
-  Weltbruch sind vorhanden und wiederverwendbar.
-
-### Bausteine
-
-Jede Mission nennt, welche Bausteine sie braucht.
+  Weltbruch sind vorhanden.
+- Drachenmaid und Feenkönigin sind wählbar, haben aber noch keine Gaben. Kampagne III und IV
+  setzen sie voraus.
 
 | Kürzel | Baustein | Aufwand |
 |---|---|---|
 | B01 | Zielzone erreichen (A nach B) | S |
-| B02 | Eskorte, Wächter-Muster (bestimmte Einheiten müssen überleben) | M |
+| B02 | Eskorte, Wächter-Muster (bestimmte Einheiten oder eine Mindestzahl müssen ankommen) | M |
 | B03 | Überleben auf Zeit, Wellen | S |
 | B04 | Holzziel mit Zeitlimit | S–M |
 | B05 | Feste Truppe, kein Basisbau | S |
-| B06 | Totem-Ritual außerhalb der Vulkanwelt-Regeln (neutrale Totems, Haltepunkte) | M |
+| B06 | Totemdienst als Missionsziel (neutrale Totems, Haltepunkte, Ritualfortschritt) | M |
 | B07 | Bestimmten Zauber einsetzen (N-mal oder auf ein Ziel) | S |
-| B08 | Gebäude oder Einheit beschützen | S |
+| B08 | Gebäude oder Einheit beschützen bzw. unzerstört einnehmen | S |
 | B09 | Bekehrungen zählen | S |
-| B10 | Feindliche Schamanin besiegen | S |
+| B10 | Feindliche Schamanin als Gegnerin mit Skript (statt Skirmish-KI) | M |
 | B11 | Passiver oder neutraler Stamm (ohne KI) | S–M |
 | B12 | Verbündete KI (Bündnisse) | L |
-| B13 | Mehrere Schamaninnen auf Spielerseite | L |
-| B14 | Herrenlose Boss-Golemin, auch mit Phasen | M |
-| B15 | Golemin eskortieren oder aufziehen (Größe als Ziel) | S–M |
+| B13 | Mehrere Schamaninnen auf Spielerseite mit eigenen Zaubern | L |
+| B14 | Göttin: herrenlose Golemin mit Missionsregeln (Startgröße, Ziele, Phasen) | M |
+| B15 | Golemin führen oder eskortieren | S–M |
 | B16 | Fahrzeug-Konvoi mit Wegpunkten | M |
 | B17 | Terrain-Rätsel (Landbrücke, Ebene, Absinken) | M |
 | B18 | Lava als Zeitdruck (Vulkane nach Zeitplan) | M |
@@ -213,7 +226,29 @@ Jede Mission nennt, welche Bausteine sie braucht.
 | B22 | Kampagnenfortschritt und Freischaltungen | M |
 | B23 | Briefing vor der Mission | S |
 | B24 | Sprechblasen und Dialog im Spiel | M |
-| B25 | Produktions-, Ausbau- oder Bevölkerungsziel | S |
-| B26 | Skriptereignisse (Spawn, Kamera, Übergabe von Einheiten) | M |
-| B27 | Neue Schamanin spielbar (Gaben der Drachenmaid oder Feenkönigin) | L |
+| B25 | Produktions-, Ausbau-, Bevölkerungs- oder Opferziel | S |
+| B26 | Skriptereignisse (Spawn, Kamera, Übergabe von Einheiten, feste Zauberladungen) | M |
+| B27 | Gaben der Drachenmaid bzw. der Feenkönigin | L |
 | B28 | Sonstiges, in der Mission beschrieben | – |
+| B29 | Neue Welt (Generator und Aussehen) | M je Welt |
+| B30 | Weiter Sprung (Zauber, der die Mission beendet und zählt, wer mitkommt) | S–M |
+| B31 | Abrufbare Hilfe einer verbündeten Schamanin (Knopf mit Abklingzeit) | M |
+| B32 | Entdeckung und Alarm (wer gesehen wird, löst Verstärkung aus) | M |
+
+## 8. Annahmen, die noch zu bestätigen sind
+
+1. **Göttinnen:** Sternengöttin = Engelsgolemin (Lamia), Sonnengöttin = Dämonengolemin (Echse),
+   Erdgöttin = Genesisgolemin (Fuchsmagierin). Die Genesisgolemin frisst das eigene Volk, das
+   passt zu den Opfern der Fuchsmagierin.
+2. **Der Sprung der Wölfin** (geklärt 2026-12-20): Am Totem im Dorf der Jäger durchflutet sie
+   Magie, und sie springt zum ersten Mal, eine Welt weit. Den weiten Sprung meistert sie am Ende
+   von Kampagne I. Keiner der beiden Sprünge steht in der Zauberleiste.
+3. **Die Feenkönigin in Kampagne IV:** Ihr fällt die Aufdeckung und die gespielte Sabotage zu;
+   die Wölfin begleitet sie als Figur. Denkbar wäre auch, in IV zwischen beiden zu wechseln.
+4. **Ohne Gesicht:** Die Göttinnen erscheinen als Goleminnen, also ebenfalls ohne Gesicht. Das
+   schlechte Omen der Feenkönigin bekäme damit im Nachhinein einen Sinn (sie wurde verstoßen, weil
+   sie aussieht wie das, was kommt). Nur ein Angebot.
+5. **Das Dunkle** ist größer als das Sonnensystem und steht nicht als Einheit auf der Karte. Das
+   Finale ist ein Ritual unter Zeitdruck, während am Himmel die Welten verlöschen; die fünfte
+   Golemin erscheint als Schatten am Himmel und nach dem Pakt als Belohnung oder Ausblick.
+6. **Namen** der Welten in `03_welten.md` sind Vorschläge.
