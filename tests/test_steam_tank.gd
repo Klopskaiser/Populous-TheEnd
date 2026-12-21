@@ -196,9 +196,49 @@ func test_fires_while_driving() -> void:
 	_free_world(w)
 
 
-## Attack-move (the AI's march and key F): the tank does not stop for what it sees,
-## it keeps driving and the gun takes the enemies it passes (user spec 2026-12-20).
-func test_attack_move_keeps_driving_and_firing() -> void:
+## Attack-move (user spec 2026-12-21, until then it never stopped): the tank drives up to
+## range - 1 m of the foe it meets, stands while the foe is in range, and when the foe
+## leaves the range it lets it go and carries on along its route.
+func test_attack_move_stops_in_range_and_moves_on() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w)
+	_man(w, tank)
+	var foe: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(6, 0, 13), 1)
+	foe.max_health = 100000
+	foe.health = 100000
+	foe.push_immune = true
+	foe.speed = 0.0
+	var start: Vector3 = tank.position
+	var dest: Vector3 = start + Vector3(30, 0, 0)
+	tank.order_move(dest, false, true)
+	var engaged: bool = false
+	for i in range(200):
+		_tick_world(w)
+		if tank.attack_target == foe and not tank._has_path() and tank.reach_dist_to(foe) <= tank.fire_range():
+			engaged = true
+			break
+	check(engaged, "it stopped for the foe in range")
+	var d: float = tank.reach_dist_to(foe)
+	check(d <= tank.fire_range() - Balance.ATTACK_MOVE_RANGE_MARGIN + 0.3 and d > tank.fire_range() - 3.0,
+		"it stands at range - 1 m (%.1f m, range %.1f)" % [d, tank.fire_range()])
+	var held: Vector3 = tank.position
+	_tick_world(w, 30)
+	check(tank.position.distance_to(held) < 0.5, "and holds there while the foe is in range")
+	check(tank.ammo < tank.magazine, "firing (ammo %d/%d)" % [tank.ammo, tank.magazine])
+	# The foe leaves the range (still within the aggro radius): no chase, the route goes on.
+	var away: Vector3 = Vector3(foe.position.x - tank.position.x, 0.0, foe.position.z - tank.position.z).normalized()
+	foe.position = tank.position + away * (tank.fire_range() + 1.5)
+	foe._snap_to_ground()
+	_tick_world(w, 10)
+	check(tank.attack_target != foe, "it let the foe go")
+	_tick_world(w, 400)
+	check(tank.position.x > held.x + 15.0,
+		"and drove on along its route (%.1f m on)" % (tank.position.x - held.x))
+	_free_world(w)
+
+
+## A plain move does not stop for anyone: the gun takes the passing foes on the way.
+func test_plain_move_keeps_driving_and_firing() -> void:
 	var w: Dictionary = _make_world()
 	var tank: SteamTank = _tank(w)
 	_man(w, tank)
@@ -207,12 +247,78 @@ func test_attack_move_keeps_driving_and_firing() -> void:
 	foe.health = 100000
 	foe.push_immune = true
 	var start: Vector3 = tank.position
-	tank.order_move(start + Vector3(16, 0, 0), false, true)
+	tank.order_move(start + Vector3(16, 0, 0))
 	_tick_world(w, 60)
 	check(tank.position.distance_to(start) > 4.0,
 		"it keeps driving (%.1f m)" % tank.position.distance_to(start))
 	check(tank.attack_target == null, "it did not switch to an attack on the foe")
 	check(tank.ammo < tank.magazine, "and shoots on the way (ammo %d/%d)" % [tank.ammo, tank.magazine])
+	_free_world(w)
+
+
+## A target inside the cannon's minimum range: the tank backs off until it can fire
+## (user report 2026-12-21: it drove up to close targets and stood there stuck).
+func test_cannon_backs_off_from_a_too_close_target() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK)
+	_man(w, tank)
+	tank._heading = Vector3(1, 0, 0)
+	tank.facing = Vector3(1, 0, 0)
+	var foe: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(2.5, 0, 0), 1)
+	foe.max_health = 100000
+	foe.health = 100000
+	foe.push_immune = true
+	foe.speed = 0.0
+	check(tank._flat_dist(tank._turret_pivot(), foe.position) < tank.min_range, "the foe starts too close")
+	var start: Vector3 = tank.position
+	var pin: Vector3 = foe.position
+	tank.order_attack(foe)
+	var backed: bool = false
+	for i in range(160):
+		_tick_world(w)
+		foe.position = pin   # a foe that stays put (a brave would walk after the tank)
+		backed = backed or tank.reversing
+	check(backed, "it backed up (the gun stays on the foe)")
+	check(tank.position.x < start.x - 1.0, "away from the foe (%.1f m)" % (start.x - tank.position.x))
+	check(tank._flat_dist(tank._turret_pivot(), foe.position) >= tank.min_range,
+		"out of the minimum range (%.1f m)" % tank._flat_dist(tank._turret_pivot(), foe.position))
+	check(tank.ammo < tank.magazine, "and then fired (ammo %d/%d)" % [tank.ammo, tank.magazine])
+	_free_world(w)
+
+
+## Straight routes like the golem's (user spec 2026-12-21): a slope the walk grid closes
+## (step under 2 m per metre) is driven straight over, a building is driven round.
+func test_drives_straight_over_slopes_but_round_buildings() -> void:
+	var w: Dictionary = _make_world()
+	var td: TerrainData = w.td
+	var tank: SteamTank = _tank(w)
+	_man(w, tank)
+	var c: Vector2i = w.nav.world_to_cell(tank.position)
+	# A ridge 1.8 m high, one cell wide, across the way: its flanks are no walking ground.
+	for z in range(c.y - 25, c.y + 26):
+		for x in [c.x + 8, c.x + 9]:
+			td.heights[z * td.verts + x] = 6.8
+	w.nav.update_region(Rect2i(c.x + 6, c.y - 26, 6, 53))
+	check(not w.nav.is_cell_walkable(Vector2i(c.x + 7, c.y)), "the ridge flank is closed to walkers")
+	var goal: Vector3 = w.nav.cell_to_world(Vector2i(c.x + 20, c.y))
+	check(tank._plan_path_to(goal), "a route is found")
+	check(tank._path.size() == 1, "straight over the ridge (%d waypoints)" % tank._path.size())
+	# A building across the line: the route goes round it, every leg a straight line.
+	w.nav.fill_solid_region(Rect2i(c.x + 13, c.y - 3, 3, 7), true)
+	check(tank._plan_path_to(goal), "a route round the building is found")
+	check(tank._path.size() >= 2, "it bends round the building (%d waypoints)" % tank._path.size())
+	var from: Vector3 = tank.position
+	var legs_clear: bool = true
+	for p in tank._path:
+		legs_clear = legs_clear and tank._straight_clear(from, p)
+		from = p
+	check(legs_clear, "every leg is a clear straight line")
+	tank.order_move(goal)
+	_tick_world(w, 400)
+	check(tank.position.distance_to(goal) < 2.0,
+		"and it gets there (%.1f m left)" % tank.position.distance_to(goal))
+	var cell_now: Vector2i = w.nav.world_to_cell(tank.position)
+	check(not w.nav.is_cell_hard_blocked(cell_now), "not inside the building")
 	_free_world(w)
 
 
@@ -397,15 +503,15 @@ func test_magazine_and_reload() -> void:
 
 
 func test_factory_costs_and_times() -> void:
-	# 4 and 5 boards until 2026-12-21 (user spec: 5 and 6).
+	# 4 and 5 boards until 2026-12-21 (user spec: 5 and 6, then the cannon tank 7).
 	check(Workshop.wood_for_kind(&"steam_tank_crossbow") == 5, "crossbow tank: 5 boards")
-	check(Workshop.wood_for_kind(&"steam_tank_cannon") == 6, "cannon tank: 6 boards")
+	check(Workshop.wood_for_kind(&"steam_tank_cannon") == 7, "cannon tank: 7 boards")
 	# Reference: the wharf, also technicians only (crossbow flak, 10 s per wood).
 	var per_wood: float = Workshop.work_for_kind(&"flak") / float(Workshop.wood_for_kind(&"flak"))
 	check_near(Workshop.work_for_kind(&"steam_tank_crossbow") / 5.0, per_wood * 0.5,
 		"a board takes half the time of a wood", 0.01)
 	var f: SteamFactory = SteamFactory.new()
-	check(f.wood_cost == 15 and f.builds_with_boards(), "the factory costs 15 boards")
+	check(f.wood_cost == 13 and f.builds_with_boards(), "the factory costs 13 boards (15 until 2026-12-21)")
 	check(f.worker_slots() == 3, "three workers (four until 2026-12-21)")
 	var tech: Brave = TECHNICIAN_SCENE.instantiate() as Brave
 	var brave: Brave = BRAVE_SCENE.instantiate() as Brave
@@ -424,7 +530,7 @@ func test_destroyed_factory_returns_the_boards_in_progress() -> void:
 	factory.production_active = true
 	factory.current_product = &"steam_tank_cannon"
 	factory.destroy()
-	check(w.wood_pile_manager.total_boards() == 6, "6 boards back on the ground (%d)" % \
+	check(w.wood_pile_manager.total_boards() == 7, "7 boards back on the ground (%d)" % \
 		w.wood_pile_manager.total_boards())
 	_free_world(w)
 
@@ -530,10 +636,10 @@ func test_turn_rate_limits_the_drive() -> void:
 	tank.facing = Vector3(1, 0, 0)
 	var start: Vector3 = tank.position
 	tank.order_move(start + Vector3(0, 0, 25))   # 90 degrees to the left/right
-	_tick_world(w, 4)   # 0.2 s: at most 0.5 rad turned
+	_tick_world(w, 4)   # 0.2 s: at most 0.3 rad turned
 	var turned: float = absf(SteamTank._signed_angle(Vector3(1, 0, 0), tank._model_heading()))
 	check(turned <= Balance.STEAM_TANK_TURN_RATE * 0.2 + 0.06,
-		"the hull turns at most 2.5 rad/s (%.2f rad in 0.2 s)" % turned)
+		"the hull turns at most %.1f rad/s (%.2f rad in 0.2 s)" % [Balance.STEAM_TANK_TURN_RATE, turned])
 	check(tank.position.distance_to(start) < 0.35,
 		"across the way it hardly moves while turning (%.2f m)" % tank.position.distance_to(start))
 	_tick_world(w, 120)
@@ -618,4 +724,116 @@ func test_cannon_shoots_vehicles_directly() -> void:
 	_man(w, bolts)
 	w.commands.order_attack([bolts] as Array[Unit], cat)
 	check(bolts.attack_target != cat, "the Bolzenpanzer is sent at the crew")
+	_free_world(w)
+
+
+# --- 2026-12-21 balancing: no self-damage, self-repair, unmanned vehicles off the caps ----
+
+## Right-click on a crew member next to its catapult (user report 2026-12-21: the order
+## on the vehicle hit the crew sprite and the Dampfpanzer shot the crew): for a selection
+## that may shoot the vehicle the pick becomes the vehicle; for others the crew stays.
+func test_right_click_on_crew_means_the_vehicle_for_the_cannon() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK)
+	_man(w, tank)
+	var cat: SiegeEngine = _spawn(w, SIEGE_SCENE, tank.position + Vector3(10, 0, 0), 1) as SiegeEngine
+	var b: Unit = _spawn(w, BRAVE_SCENE, cat.position + Vector3(-1, 0, 0), 1)
+	b.order_crew(cat)
+	var ticks: int = 0
+	while cat.boarded_count() < 1 and ticks < 2000:
+		_tick_world(w)
+		ticks += 1
+	check(b.siege_boarded and b.siege_engine == cat, "the brave serves on the catapult")
+	var sel: SelectionManager = SelectionManager.new()
+	sel.player_tribe_id = 0
+	sel.setup(w.unit_manager, w.commands)
+	sel.selected = [tank] as Array[Unit]
+	check(sel._crew_hull_for_selection(b) == cat, "the cannon gets the catapult")
+	var bolts: SteamTank = _spawn(w, CROSSBOW_TANK, tank.position + Vector3(0, 0, 6), 0) as SteamTank
+	sel.selected = [bolts] as Array[Unit]
+	check(sel._crew_hull_for_selection(b) == null, "the Bolzenpanzer keeps the crew member")
+	var brave: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(0, 0, -4), 0)
+	sel.selected = [brave] as Array[Unit]
+	check(sel._crew_hull_for_selection(b) == null, "a foot unit keeps the crew member")
+	sel.free()
+	_free_world(w)
+
+
+## User spec: the Dampfpanzer cannot hurt itself with its own cannon — friendly fire stays.
+func test_cannon_tank_never_hurts_itself() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK)
+	_man(w, tank)
+	var hp: int = tank.health
+	# Its own balls landing right beside it (minimum range) and on top of it.
+	for d in [0.0, 1.0, Balance.STEAM_TANK_CANNON_MIN_RANGE]:
+		var shot: SiegeShot = SiegeShot.new()
+		shot.spawns_lava = false
+		shot.iron_ball = true
+		shot.setup(tank.tribe_id, tank.position + Vector3(0, 2, 0), tank.position + Vector3(d, 0, 0),
+			tank, w.unit_manager, w.td, w.building_manager)
+		w.unit_manager.register_projectile(shot)
+		for t in range(40):
+			w.unit_manager.tick(TICK)
+	tank.take_damage(50, tank)
+	tank.take_stage_hit(tank)
+	tank.ignite(tank.position, tank)
+	check(tank.health == hp, "its own balls and hits leave the hull whole (%d/%d)" % [tank.health, hp])
+	# Friendly fire: another own tank's ball still costs a stage.
+	var other: SteamTank = _spawn(w, CANNON_TANK, tank.position + Vector3(0, 0, 12), 0) as SteamTank
+	var shot2: SiegeShot = SiegeShot.new()
+	shot2.spawns_lava = false
+	shot2.iron_ball = true
+	shot2.setup(other.tribe_id, other.position, tank.position, other, w.unit_manager, w.td,
+		w.building_manager)
+	w.unit_manager.register_projectile(shot2)
+	for t in range(60):
+		w.unit_manager.tick(TICK)
+	check(tank.health < hp, "a ball of another own tank still hurts (%d/%d)" % [tank.health, hp])
+	_free_world(w)
+
+
+## User spec: both tanks repair 5 HP/s out of combat — only with crew aboard.
+func test_crewed_tanks_repair_out_of_combat() -> void:
+	var w: Dictionary = _make_world()
+	for scene in [CROSSBOW_TANK, CANNON_TANK]:
+		var tank: SteamTank = _tank(w, scene)
+		var empty: SteamTank = _spawn(w, scene, tank.position + Vector3(0, 0, 15), 0) as SteamTank
+		_man(w, tank)
+		var foe: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(40, 0, 0), 1)
+		tank.take_damage(300, foe)
+		empty.take_damage(300, foe)
+		var low: int = tank.health
+		var empty_low: int = empty.health
+		# Within the delay nothing happens.
+		for i in range(int((Balance.STEAM_TANK_REGEN_DELAY - 1.0) / TICK)):
+			tank._tick_regen(TICK)
+			empty._tick_regen(TICK)
+		check(tank.health == low, "%s: no repair during the delay" % tank.unit_kind())
+		# Past the delay: 5 HP per second.
+		for i in range(int(1.0 / TICK) + int(4.0 / TICK)):
+			tank._tick_regen(TICK)
+			empty._tick_regen(TICK)
+		check(absi(tank.health - (low + 20)) <= 5,
+			"%s: about 5 HP/s after the delay (%d -> %d)" % [tank.unit_kind(), low, tank.health])
+		check(empty.health == empty_low, "%s: an empty tank does not repair" % tank.unit_kind())
+		# A shot of its own counts as combat.
+		var before: int = tank.health
+		tank._fire(tank.position + tank._model_heading() * 10.0)
+		for i in range(int(2.0 / TICK)):
+			tank._tick_regen(TICK)
+		check(tank.health == before, "%s: firing stops the repair" % tank.unit_kind())
+	_free_world(w)
+
+
+## User spec: unmanned siege vehicles do not count toward the tribe's caps.
+func test_unmanned_vehicles_do_not_count_toward_caps() -> void:
+	var w: Dictionary = _make_world()
+	var cat: CrewedVehicle = _spawn(w, SIEGE_SCENE, w.nav.cell_to_world(Vector2i(40, 40))) as CrewedVehicle
+	check(w.tribe.owned_vehicle_count(&"siege") == 0, "an empty catapult does not count")
+	var brave: Unit = _spawn(w, BRAVE_SCENE, cat.position + Vector3(1.5, 0, 0))
+	brave.order_crew(cat)
+	check(w.tribe.owned_vehicle_count(&"siege") == 1, "with a crew member on the way it counts")
+	brave.leave_crew()
+	check(w.tribe.owned_vehicle_count(&"siege") == 0, "empty again: no longer counted")
 	_free_world(w)

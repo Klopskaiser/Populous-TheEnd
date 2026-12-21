@@ -183,11 +183,17 @@ static func tank_text(weapon: String) -> String:
 		+ "sitzt geschützt im Inneren. Wird wie eine Golemin von allen angegriffen (höchstens %d " \
 		+ "Nahkämpfer zugleich); Feuerkrieger und Bolzen machen halben Schaden, Katapultsteine, " \
 		+ "Kanonenkugeln und Feuerrammen kosten je eine von drei Schadensstufen. Bei 0 Leben " \
-		+ "explodiert er und schleudert die Besatzung tödlich heraus. Überfährt Fußvolk " \
-		+ "(%d Schaden je Sekunde) und macht doppelten Schaden an Goleminnen. Fährt auch " \
-		+ "rückwärts, etwa um beim Absetzen das Geschütz am Feind zu halten; Techniker geben ihm " \
-		+ "keinen Bonus. Gebaut in der " \
+		+ "explodiert er und schleudert die Besatzung tödlich heraus; die eigene Waffe trifft ihn nie. " \
+		+ "Mit Besatzung repariert er sich außerhalb des Kampfes selbst (%s Leben je Sekunde, " \
+		+ "%s s nach dem letzten Treffer oder Schuss). Überfährt Fußvolk " \
+		+ "(%d Schaden je Sekunde) und macht doppelten Schaden an Goleminnen. Schwerfällig: " \
+		+ "fährt gerade über Hänge unter 2 m Stufe, durch Bäume und Fußvolk, nur Gebäude und " \
+		+ "Fahrzeuge umfährt er. Fährt auch rückwärts, etwa um beim Absetzen das Geschütz am " \
+		+ "Feind zu halten oder um aus der Mindestreichweite zu kommen. Beim Angriffsbefehl hält " \
+		+ "er 1 m innerhalb der Reichweite, bis das Ziel tot oder außer Reichweite ist, und fährt " \
+		+ "dann weiter. Techniker geben ihm keinen Bonus. Gebaut in der " \
 		+ "Dampfmaschinenhalle.") % [Balance.STEAM_TANK_CREW, Balance.STEAM_TANK_MAX_MELEE,
+			_num(Balance.STEAM_TANK_REGEN_RATE), _num(Balance.STEAM_TANK_REGEN_DELAY),
 			int(Balance.STEAM_TANK_TRAMPLE_DPS)]
 
 
@@ -372,10 +378,11 @@ static func _building_text(id: StringName) -> String:
 					_num(Balance.SAWMILL_WORK_PER_BOARD / float(Balance.SAWMILL_WORKER_SLOTS)),
 					Balance.SAWMILL_BOARD_STORAGE]
 		&"reinforced_watchtower":
-			return ("Wird aus Brettern gebaut und repariert. Doppelt so viele Lebenspunkte wie der " \
-				+ "Wachturm (%d), %d Plätze, %s m Sicht und ein Zauberbann von %s m; sonst wie der " \
+			return ("Wird aus Brettern gebaut und repariert. %d Lebenspunkte (der Wachturm " \
+				+ "%d), %d Plätze, %s m Sicht und ein Zauberbann von %s m; sonst wie der " \
 				+ "Wachturm. Baubar, solange ein fertiges Sägewerk steht.") % [
-					Balance.REINFORCED_WATCHTOWER_HP, Balance.REINFORCED_WATCHTOWER_CREW,
+					Balance.REINFORCED_WATCHTOWER_HP, Balance.WATCHTOWER_HP,
+					Balance.REINFORCED_WATCHTOWER_CREW,
 					_num(Balance.FOG_SIGHT_REINFORCED_WATCHTOWER),
 					_num(Balance.REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS)]
 		&"steam_factory":
@@ -395,7 +402,8 @@ static func _building_text(id: StringName) -> String:
 				+ "sich nicht; läuft er aus, wird neues Fleisch vom Gestell genommen, solange " \
 				+ "Hüttenbewohner ohne Bonus sind. Ist die Bevölkerung voll, ruht das Fleisch: der " \
 				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Baubar, solange eine fertige " \
-				+ "Försterei steht.") % [
+				+ "Försterei steht. Solange eine fertige Tierfarm steht, lädt der Zauber " \
+				+ "„Genesisgolemin beschwören“.") % [
 					Balance.ANIMAL_FARM_WORKER_SLOTS, Balance.ANIMAL_FARM_WOOD_PER_MEAT,
 					_num(Balance.ANIMAL_FARM_WORK_PER_MEAT), Balance.ANIMAL_FARM_STOCK_WOOD,
 					Balance.ANIMAL_FARM_MEAT_STORAGE, Balance.MEAT_BUFF_PEOPLE,
@@ -408,7 +416,8 @@ static func _building_text(id: StringName) -> String:
 				+ "automatisch Mana, bis wieder eine beschworen ist. [b]Mana[/b] — %d Mana gehen in einen zufälligen " \
 				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist. " \
 				+ "Baubar, solange ein fertiger Tempel oder " \
-				+ "Feuertempel steht. Ohne fertige Ritualkammer laden die Golemzauber nicht.") % [
+				+ "Feuertempel steht. Ohne fertige Ritualkammer laden Golemin, Dämonen- und Engelsgolemin " \
+				+ "nicht (die Genesisgolemin hängt an der Tierfarm).") % [
 					Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
 					Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
 	return ""
@@ -802,8 +811,9 @@ static func spells_page() -> String:
 	var t: String = _h("Zauber")
 	t += "Zauber im Reiter „Zauber“ (Stern-Symbol) oder per Taste wählen und mit Linksklick zielen; Rechtsklick oder Esc " \
 		+ "bricht ab. Zauber mit Wirkbereich zeigen ihn am Mauszeiger. Kein Zauber hat eine Abklingzeit: " \
-		+ "jede gespeicherte Ladung ist sofort einsetzbar. Die Golemzauber laden nur, solange eine fertige " \
-		+ "Ritualkammer steht, Baumwachstum nur mit einer fertigen Försterei; schon gespeicherte Ladungen " \
+		+ "jede gespeicherte Ladung ist sofort einsetzbar. Golemin, Dämonen- und Engelsgolemin laden nur, solange " \
+		+ "eine fertige Ritualkammer steht, die Genesisgolemin nur mit einer fertigen Tierfarm, Baumwachstum " \
+		+ "nur mit einer fertigen Försterei; schon gespeicherte Ladungen " \
 		+ "bleiben einsetzbar.\n\n"
 	var by_id: Dictionary = {}
 	for s in Spell.create_player_set():

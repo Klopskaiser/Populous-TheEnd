@@ -15672,3 +15672,40 @@ gebaut, mit Sprachausgabe (Platzhalter), Text, kleinen Zwischensequenzen und Zie
 - Ritualkammer 25 Holz statt 20 (`RITUAL_CHAMBER_WOOD_COST`); Bauzeit-Beispiel in Spec und Werteübersicht 54 / 14 / 6,5 s.
 - Tests: `test_animal_farm` (Werte, `test_big_tribe_gets_50_percent` mit genug Wohnraum, neu
   `test_meat_rests_while_the_tribe_is_full`), `test_ritual_chamber` (25 Holz).
+
+## 2026-12-21: Balancing Bretter, Panzer, Fahrzeuglimits, Genesis über die Tierfarm
+
+- Dampfmaschinenhalle 13 Bretter (vorher 15), Dampfpanzer 7 Bretter (vorher 6).
+- Brettergebäude haben das 2,5-Fache der LP, die das Holzgebäude gleicher Rolle für die gleichen Holzkosten hätte
+  (`BOARD_BUILDING_HP_MULT`, 1 Brett = 2 Holz): verstärkter Wachturm 1500 (Bezug Wachturm), Dampfmaschinenhalle 2708
+  (Bezug Luftschiffwerft). Regel geprüft in `test_boards.test_board_building_hp_rule`.
+- Panzer: kein Eigenschaden (`take_damage`/`take_stage_hit`/`ignite` übergehen `self`; Friendly Fire anderer eigener
+  Panzer bleibt), Selbstheilung 5 LP/s nach 8 s ohne Treffer, Schuss oder Überfahren, nur mit Besatzung an Bord
+  (`SteamTank._tick_regen`, `STEAM_TANK_REGEN_*`).
+- Halb besetzte Panzer: Auswahl im Code schon möglich, mit Kamera und `SelectionManager._pick_unit_at` für 0/1/2/4
+  Techniker nachgestellt (wählt jedes Mal den Panzer). Rückmeldung des Nutzers, wo es im Spiel hakt, steht aus.
+- Fahrzeuglimits zählen nur Fahrzeuge mit eigener Besatzung (an Bord oder unterwegs): `Tribe._crewed`,
+  `CrewedVehicle.has_own_crew` (ohne Pruning).
+- Genesisgolemin lädt mit fertiger Tierfarm statt Ritualkammer (`Tribe.SPELL_PREREQUISITES`, Seitenleiste,
+  Handbuch).
+- Tests: `test_steam_tank` (Kosten, neu `test_cannon_tank_never_hurts_itself`, `test_crewed_tanks_repair_out_of_combat`,
+  `test_unmanned_vehicles_do_not_count_toward_caps`), `test_spell_locks` (Genesis an der Tierfarm), `test_boards`,
+  `test_siege` (unbemanntes Katapult zählt nicht).
+
+### 2026-12-21: Schwerfällige Panzer, Angriffsbewegung, Rechtsklick auf Fahrzeugbesatzung
+
+- Rechtsklick auf ein Fahrzeug, Panzer schießt auf die Besatzung: kein Einzelfall. `_enemy_under_cursor` (angreifbare
+  Einheiten) lief vor dem Fahrzeug-Pick, die Besatzung neben dem Katapult gewann. Jetzt wird ein Besatzungsmitglied
+  zum Fahrzeug, wenn ein Ausgewählter das Fahrzeug selbst beschießen darf (`SelectionManager._crew_hull_for_selection`).
+- Panzer: Drehrate 1,5 rad/s; gerade Wege wie die Golemin (Stufe < 2 m, kein Wasser, Gebäude und geparkte Fahrzeuge
+  unter der Wanne sperren; `SteamTank._straight_clear`, `_plan_path_to`, `_straighten`, `_step_toward`;
+  `NavGrid.is_cell_hard_blocked`).
+- Dampfpanzer setzt bei einem Ziel innerhalb der Mindestreichweite zurück (`_back_off_from`). Offen: ein Nahkämpfer,
+  der hinterherläuft, bleibt in der Mindestreichweite.
+- Angriffsbewegung (Panzer, Luftschiff): Halt bei Reichweite − 1 m, Ziel außer Reichweite = 8 s übergehen, weiter auf
+  dem Weg (`ATTACK_MOVE_RANGE_MARGIN`, `ATTACK_MOVE_FLED_IGNORE_TIME`, `CrewedVehicle.ignore_fled_target`,
+  `Airship._engaged_unit`).
+- Tests: `test_steam_tank` (neu `test_attack_move_stops_in_range_and_moves_on`, `test_plain_move_keeps_driving_and_firing`
+  statt `test_attack_move_keeps_driving_and_firing`, `test_cannon_backs_off_from_a_too_close_target`,
+  `test_drives_straight_over_slopes_but_round_buildings`, `test_right_click_on_crew_means_the_vehicle_for_the_cannon`),
+  `test_airship` (neu `test_attack_move_holds_at_reach_minus_one_and_lets_fled_go`). Im Spiel nicht geprüft.

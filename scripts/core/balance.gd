@@ -2666,8 +2666,13 @@ const BOARD_FETCH_RADIUS: float = 60.0
 ## Verstaerkter Wachturm: eigenes Gebaeude (Bretter statt Holz), groesser und zaeher.
 const REINFORCED_WATCHTOWER_FOOTPRINT: Vector2i = Vector2i(3, 3)
 const REINFORCED_WATCHTOWER_BOARD_COST: int = 4
-## Doppelte Lebenspunkte des Wachturms.
-const REINFORCED_WATCHTOWER_HP: int = 600
+## Lebenspunkte der Brettergebaeude (Nutzervorgabe 2026-12-21): das 2,5-Fache dessen, was das
+## Holzgebaeude gleicher Rolle fuer die gleichen Kosten in Holz haette (1 Brett = SAWMILL_WOOD_PER_BOARD
+## Holz). Bezug des verstaerkten Wachturms ist der Wachturm (300 LP / 4 Holz = 75 LP je Holz):
+## 4 Bretter = 8 Holz x 75 x 2,5 = 1500 (bis 2026-12-21 600, doppelter Wachturm). Geprueft in
+## test_boards.gd (test_board_building_hp_rule).
+const BOARD_BUILDING_HP_MULT: float = 2.5
+const REINFORCED_WATCHTOWER_HP: int = 1500
 const REINFORCED_WATCHTOWER_CREW: int = 3
 ## Zauberbann 15 m statt 12 m.
 const REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS: float = 15.0
@@ -2678,10 +2683,12 @@ const FOG_SIGHT_REINFORCED_WATCHTOWER: float = 18.0
 ## Bauzeit der Brettergebaeude: der Materialanteil je Brett ist halb so lang wie je Holz,
 ## der Abschluss (BUILD_FINISH_TIME) bleibt (Building.build_work_seconds).
 const BUILD_WORK_PER_BOARD: float = BUILD_WORK_PER_WOOD * 0.5
-## Dampfmaschinenhalle (nach dem Saegewerk): 8 x 10 Felder, 15 Bretter, nur Techniker.
+## Dampfmaschinenhalle (nach dem Saegewerk): 8 x 10 Felder, 13 Bretter (bis 2026-12-21 15), nur
+## Techniker. Lebenspunkte nach BOARD_BUILDING_HP_MULT, Bezug die Luftschiffwerft (ebenfalls nur
+## Techniker, 750 LP / 18 Holz): 13 Bretter = 26 Holz x 41,67 x 2,5 = 2708 (bis 2026-12-21 750).
 const STEAM_FACTORY_FOOTPRINT: Vector2i = Vector2i(8, 10)
-const STEAM_FACTORY_BOARD_COST: int = 15
-const STEAM_FACTORY_HP: int = 750
+const STEAM_FACTORY_BOARD_COST: int = 13   # 15 until 2026-12-21 (user spec)
+const STEAM_FACTORY_HP: int = 2708   # 750 until 2026-12-21 (user spec, BOARD_BUILDING_HP_MULT)
 const STEAM_FACTORY_WORKER_SLOTS: int = 3   # 4 until 2026-12-21 (user spec)
 ## Ein Brett wird doppelt so schnell verarbeitet wie ein Holz in den anderen Werkstaetten
 ## Bezug ist die Werft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
@@ -2707,7 +2714,7 @@ const MEAT_BONUS_LARGE_TRIBE: float = 0.5   # 0.35 until 2026-12-21 (user spec)
 const MEAT_BONUS_POPULATION: int = 200
 ## Kosten der beiden Dampfpanzer in Brettern.
 const STEAM_TANK_CROSSBOW_BOARDS: int = 5   # 4 until 2026-12-21 (user spec)
-const STEAM_TANK_CANNON_BOARDS: int = 6   # 5 until 2026-12-21 (user spec)
+const STEAM_TANK_CANNON_BOARDS: int = 7   # 5, then 6 until 2026-12-21 (user spec)
 ## Gemeinsame Werte der Dampfpanzer: genau 4 Techniker (ohne 4 weder Fahren noch Schiessen),
 ## Besatzung geschuetzt im Inneren, Tempo 3 m/s, Lebenspunkte und 3 Zerstoerungsstufen
 ## wie ein Gebaeude, Explosion bei 0 LP (Besatzung stirbt), hoechstens 4 Nahkaempfer.
@@ -2718,6 +2725,18 @@ const STEAM_TANK_MAX_MELEE: int = 4
 const STEAM_TANK_RANGED_DAMAGE_MULT: float = 0.5
 ## Panzer machen gegen Golems doppelten Schaden.
 const STEAM_TANK_GOLEM_DAMAGE_MULT: float = 2.0
+## Angriffsbewegung der Panzer und Luftschiffe (Nutzervorgabe 2026-12-21): an das naechste Ziel bis
+## Reichweite - ATTACK_MOVE_RANGE_MARGIN heranfahren, stehen bleiben, bis es tot oder ausser Reichweite
+## ist, dann weiter auf dem Pfad. Ein Ziel, das die Reichweite verlaesst, wird so lange nicht wieder
+## angesteuert (ATTACK_MOVE_FLED_IGNORE_TIME, CrewedVehicle.ignore_fled_target) — kein Hinterherjagen.
+## Der Abstand gilt auch fuer befohlene Angriffe des Panzers (SteamTank._engage_point).
+const ATTACK_MOVE_RANGE_MARGIN: float = 1.0
+const ATTACK_MOVE_FLED_IGNORE_TIME: float = 8.0
+## Selbstheilung der Panzer (Nutzervorgabe 2026-12-21; vorher heilten sie gar nicht): ausserhalb
+## des Kampfes wie Einheiten (REGEN_DELAY ohne Treffer, eigenen Schuss oder Ueberfahren), dann
+## STEAM_TANK_REGEN_RATE Leben je Sekunde — nur mit Besatzung an Bord (SteamTank._tick_regen).
+const STEAM_TANK_REGEN_DELAY: float = REGEN_DELAY
+const STEAM_TANK_REGEN_RATE: float = 5.0
 ## Trampelschaden an Einheiten unter dem Panzer: flach 8 je Sekunde (in Takten).
 const STEAM_TANK_TRAMPLE_DPS: float = 8.0
 const STEAM_TANK_TRAMPLE_TICK: float = 0.5
@@ -2725,7 +2744,16 @@ const STEAM_TANK_TRAMPLE_TICK: float = 0.5
 const STEAM_TANK_AGGRO_MARGIN: float = 3.0
 ## Drehgeschwindigkeit des Turms (rad/s) und der Wanne beim Wenden.
 const STEAM_TANK_TURRET_TURN_RATE: float = 3.0
-const STEAM_TANK_TURN_RATE: float = 2.5
+const STEAM_TANK_TURN_RATE: float = 1.5   # 2.5 until 2026-12-21 (user spec: heavier)
+## Gerade Wege wie die Golemin (Nutzervorgabe 2026-12-21): der Panzer faehrt die gerade Linie, solange
+## auf ihr keine Gelaendestufe von STEAM_TANK_STRAIGHT_MAX_STEP Metern oder mehr auf einem Meter Weg
+## liegt; Hang-Sperren des Rasters, Baeume und Einheiten halten ihn dort nicht auf, Gebaeude, geparkte
+## Fahrzeuge, Wasser und der Rand schon (SteamTank._straight_clear). Sonst die normale Wegsuche,
+## danach gerade gezogen (SteamTank._straighten).
+const STEAM_TANK_STRAIGHT_MAX_STEP: float = 2.0
+## Zu nahes Ziel (unter der Mindestreichweite der Kanone): der Panzer setzt zurueck, bis es so weit
+## jenseits der Mindestreichweite liegt (SteamTank._back_off_from, Nutzervorgabe 2026-12-21).
+const STEAM_TANK_MIN_RANGE_BACKOFF: float = 2.0
 ## Fahren nur in Richtung der Wanne, vorwaerts oder rueckwaerts (Nutzervorgabe 2026-12-21):
 ## steht sie quer, dreht der Panzer zuerst (Tempo x Ausrichtung). Rueckwaerts mit 60 % Tempo,
 ## ohne Ziel nur fuer kurze Wege (bis 12 m) nach hinten; mit Ziel, wenn nur so der Turm es

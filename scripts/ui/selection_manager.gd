@@ -1181,6 +1181,12 @@ func _command_move(screen_pos: Vector2, queue_up: bool, aggressive: bool = false
 	# Right-click on an enemy unit = attack order (units have no physics body, so
 	# this is a screen-space pick like _click_select, not a raycast).
 	var enemy: Unit = _enemy_under_cursor(screen_pos, camera)
+	# A crew member pick on its own vehicle means the vehicle to those who may shoot
+	# at it (user report 2026-12-21: right-click on a catapult, the Dampfpanzer shot
+	# the crew next to it); TribeCommands still sends everyone else at the crew.
+	var crew_hull: Unit = _crew_hull_for_selection(enemy)
+	if crew_hull != null:
+		enemy = crew_hull
 	if enemy != null and _tribe_commands != null:
 		_tribe_commands.order_attack(selected, enemy)
 		enemy.flash_target_ring()   # red blink marks the attack target
@@ -1539,6 +1545,24 @@ func enemy_golem_at(screen_pos: Vector2, camera: Camera3D = null) -> Unit:
 			best_dist = dist
 			best = unit
 	return best
+
+
+## The ground vehicle `picked` serves on (boarded crew), when a selected unit may target
+## that vehicle itself (Unit._may_target_vehicle: catapult, fire ram, Dampfpanzer) — else
+## null and the crew member stays the target. Airships keep their own rules (golems,
+## catapults: TribeCommands.order_attack).
+func _crew_hull_for_selection(picked: Unit) -> Unit:
+	if picked == null or not picked.siege_boarded:
+		return null
+	var v = picked.siege_engine
+	if not (v is CrewedVehicle) or v is Airship or not is_instance_valid(v) \
+			or v.state == Unit.State.DEAD or not (v as CrewedVehicle).auto_attackable():
+		return null
+	for u in selected:
+		if u != null and is_instance_valid(u) and u.tribe_id != v.tribe_id \
+				and u._may_target_vehicle(v):
+			return v
+	return null
 
 
 ## Enemy airship under the cursor (dedicated pass — the generic enemy pick

@@ -109,6 +109,10 @@ var _auto_building = null
 ## True while flying an AUTO approach (not a player route): arriving stands
 ## to fight instead of popping the kept waypoint queue.
 var _auto_approach: bool = false
+## Attack-move hold (user spec 2026-12-21): the enemy the ship last stood in reach of.
+## Once nothing is in reach any more it counts as fled (ignore_fled_target) and the ship
+## carries on along its route instead of chasing it.
+var _engaged_unit: Unit = null
 
 
 ## Holds the ship for a deck spell (2026-12-10): an AUTO approach — the deck crew
@@ -727,12 +731,20 @@ func _tick_auto_engage(delta: float) -> void:
 	# past the stop line; that micro-positioning (targets churn, separation
 	# nudges) was the attack-move STUTTER, and buys nothing since every crew
 	# member fires/converts on the ship-centred reach anyway.
-	if state == State.IDLE and (_best_enemy(reach, not has_pr) != null \
-			or (has_pr and _deck_preacher_channeling())):
-		return
+	if state == State.IDLE:
+		var held: Unit = _best_enemy(reach, not has_pr)
+		if held != null or (has_pr and _deck_preacher_channeling()):
+			if held != null:
+				_engaged_unit = held
+			return
+		# Attack-move (user spec 2026-12-21): the enemy it stood at left the reach —
+		# let it go and carry on, do not chase it (the next one on the way is fair game).
+		if _engaged_unit != null and attack_moving():
+			ignore_fled_target(_engaged_unit)
+		_engaged_unit = null
 	var stop_at: Vector3
 	var dist: float
-	var target: Unit = _best_enemy(aggro, has_fw)
+	var target: Unit = _best_enemy(aggro, has_fw, true)
 	if target != null:
 		if not has_pr:
 			reach += Golem.ranged_reach_bonus(target)   # firewarriors reach farther at a golem (2026-11-23)
@@ -757,7 +769,11 @@ func _tick_auto_engage(delta: float) -> void:
 			return
 		stop_at = b.center_world()
 		dist = b.footprint_distance_to(Vector2(position.x, position.z))
-	if dist <= reach * ENGAGE_STOP_FRAC:
+	# Stop at range - 1 m (user spec 2026-12-21; reach * ENGAGE_STOP_FRAC until then).
+	var stop_reach: float = maxf(reach - Balance.ATTACK_MOVE_RANGE_MARGIN, 1.0)
+	if dist <= stop_reach:
+		if target != null:
+			_engaged_unit = target
 		if state == State.MOVE:
 			# In reach: stand and fight (the kept route resumes later).
 			_auto_approach = false
@@ -776,9 +792,9 @@ func _tick_auto_engage(delta: float) -> void:
 	# the ship arrive_eps SHORT of that — still ~1 m OUTSIDE reach — so it never
 	# entered firing range, re-planned another sub-arrive_eps hop every _engage_scan
 	# and stepped forward in tiny choppy stutters. Subtracting arrive_eps makes the
-	# ship actually fly INTO reach; the in-flight ENGAGE_STOP_FRAC check above then
+	# ship actually fly INTO reach; the in-flight stop_reach check above then
 	# halts it with slack to spare instead of right on the edge.
-	var rest_gap: float = maxf(reach * ENGAGE_STOP_FRAC - arrive_eps(), 1.0)
+	var rest_gap: float = maxf(stop_reach - arrive_eps(), 1.0)
 	_plan_path_to(position + dir.normalized() * (dir.length() - rest_gap))
 	_auto_approach = true
 	_set_state(State.MOVE)
@@ -1038,7 +1054,8 @@ func _set_deck_anim(u, base: StringName) -> void:
 ## reserve) — they are prioritised through the building scan instead.
 ## `golem_bonus`: an enemy golem counts within radius + Golem.ranged_reach_bonus (firewarriors on the deck,
 ## user spec 2026-11-23).
-func _best_enemy(radius: float, golem_bonus: bool = false) -> Unit:
+## `skip_fled`: leave out the enemies an attack-move let go (is_fled_target).
+func _best_enemy(radius: float, golem_bonus: bool = false, skip_fled: bool = false) -> Unit:
 	var best: Unit = null
 	var best_pri: int = -1
 	var best_d: float = INF
@@ -1053,6 +1070,8 @@ func _best_enemy(radius: float, golem_bonus: bool = false) -> Unit:
 			position, radius + path_service.max_target_radius(), tribe_id, SCAN_MAX_CANDIDATES):
 		if u.state == State.SIT:
 			continue   # sitting converts keep sitting (a preacher aboard works)
+		if skip_fled and is_fled_target(u):
+			continue
 		var d: float = UnitManager.rim_dist(position, u)
 		if d > radius:
 			continue
@@ -1067,6 +1086,8 @@ func _best_enemy(radius: float, golem_bonus: bool = false) -> Unit:
 			if not (is_instance_valid(v) and v is Golem) or v.tribe_id == tribe_id or v.state == State.DEAD:
 				continue
 			if v.state == State.SIT or not v.is_targetable():
+				continue
+			if skip_fled and is_fled_target(v):
 				continue
 			var dg: float = UnitManager.rim_dist(position, v)
 			if dg <= radius or dg > radius + Golem.ranged_reach_bonus(v):

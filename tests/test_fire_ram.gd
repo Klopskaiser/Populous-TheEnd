@@ -129,7 +129,7 @@ func test_fire_ram_workshop_produces_a_ram() -> void:
 	while rams == 0 and ticks < MAX_TICKS:
 		_tick_world(w)
 		ticks += 1
-		rams = w.tribe.owned_fire_ram_count()
+		rams = w.tribe._owned_unit_kind_count(&"fireram")
 	check(rams == 1, "one fire ram rolled out")
 	# 1 housed worker: 40 worker-seconds = ~400 ticks (+ walk-in slack).
 	check(ticks <= int(FireRamWorkshop.WORK_PER_RAM / TICK) + 200,
@@ -146,12 +146,13 @@ func test_caps_are_independent_per_vehicle_type() -> void:
 	w.wood_pile_manager.deposit(ram_ws.delivery_point(), 10)
 	w.wood_pile_manager.deposit(cat_ws.delivery_point(), 10)
 	w.tribe.max_fire_rams = 1
-	_spawn_ram(w, 0, Vector3(40, 0, 40))
+	# Crewed: unmanned vehicles do not count toward the caps (user spec 2026-12-21).
+	_board_crew(w, _spawn_ram(w, 0, Vector3(40, 0, 40)))
 	check(w.tribe.owned_fire_ram_count() == 1, "one own ram exists")
 	check(w.tribe.owned_catapult_count() == 0, "rams never count as catapults")
 	check(not ram_ws.can_start_production(), "ram cap blocks the ram workshop")
 	check(cat_ws.can_start_production(), "the catapult workshop is unaffected")
-	w.unit_manager.spawn_unit(SIEGE_SCENE, 0, Vector3(44, 0, 40))
+	_board_crew(w, w.unit_manager.spawn_unit(SIEGE_SCENE, 0, Vector3(44, 0, 40)))
 	check(w.tribe.owned_catapult_count() == 1, "catapults keep their own count")
 	check(w.tribe.owned_fire_ram_count() == 1, "catapults never count as rams")
 	_free_world(w)

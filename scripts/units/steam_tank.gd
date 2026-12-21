@@ -13,7 +13,9 @@ class_name SteamTank extends GroundVehicle
 ##   through remove_crew, which puts it back beside the hull.
 ## - Hit points and three destruction stages like a building (has_hull_health): the
 ##   stage shows as flames like the fire ram's lives; at 0 HP it explodes
-##   (CrewedVehicle._death_blast) and the crew is hurled out with lethal damage.
+##   (CrewedVehicle._death_blast) and the crew is hurled out with lethal damage. Out of
+##   combat a crewed tank repairs itself (_tick_regen, user spec 2026-12-21); its own
+##   shots never hurt it (take_damage, take_stage_hit, ignite skip `self`).
 ## - Attackable like a golem by every unit (is_targetable), at most
 ##   STEAM_TANK_MAX_MELEE melee attackers at once. Firewarriors and bolts do half
 ##   damage; a fire-ram burst, a catapult stone or a cannon ball costs one stage
@@ -37,8 +39,12 @@ const STAGE_SAME_IMPACT: float = 0.6
 const STAGES: int = 3
 ## The turret fires once it points this close (rad) at the aim point.
 const AIM_TOLERANCE: float = 0.07
-## While driving up to a target it closes in this far inside its range.
-const CLOSE_IN_MARGIN: float = 1.5
+## While driving up to a target it closes in this far inside its range (1.5 until
+## 2026-12-21; since then range - 1 m like the attack-move rule).
+const CLOSE_IN_MARGIN: float = Balance.ATTACK_MOVE_RANGE_MARGIN
+## Sample distance along a straight line (m) and the angles (rad) tried when backing off.
+const STRAIGHT_STEP: float = 0.5
+const BACK_OFF_ANGLES: Array[float] = [0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]
 ## Line-of-fire checks are cached this long for the same target (s).
 const LINE_CHECK_INTERVAL: float = 0.25
 ## Opportunistic targets (on the move) are re-picked at this interval (s).
@@ -106,6 +112,8 @@ var _opportunity: Unit = null
 var _opportunity_building = null
 var _opportunity_timer: float = 0.0
 var _closing_in: bool = false
+## Attack-move: the current auto target was reached (stood in range) at least once.
+var _hold_reached: bool = false
 var _line_ok: bool = true
 var _line_key: int = 0
 var _line_timer: float = 0.0
@@ -160,11 +168,12 @@ func is_targetable() -> bool:
 	return state != State.DEAD
 
 
-## Attack-move and the idle scan: on the move the tank does NOT stop for what it
-## sees (user spec 2026-12-20: it drives and shoots at the same time) — the gun takes
-## the passing enemies itself (_tick_gun). Standing, it engages like other vehicles.
+## Attack-move and the idle scan (user spec 2026-12-21; until then it never stopped on
+## the move): on an attack-move it drives up to range - 1 m of the nearest target, stands
+## until the target is dead or out of range, then carries on along its route (_engage_point).
+## On a plain move it does not stop; the gun takes the passing enemies (_tick_gun).
 func _engage_on_sight(delta: float) -> bool:
-	if state == State.MOVE:
+	if state == State.MOVE and not move_aggressive:
 		return false
 	return super._engage_on_sight(delta)
 
@@ -239,9 +248,24 @@ func accepts_crew_unit(unit) -> bool:
 	return unit != null and is_instance_valid(unit) and unit.unit_kind() == &"technician"
 
 
-## No healing on its own: damage stays like on a building.
-func _tick_regen(_delta: float) -> void:
-	pass
+## Self-repair out of combat (user spec 2026-12-21; until then damage stayed like on a
+## building): STEAM_TANK_REGEN_DELAY seconds without a hit, a shot of its own or a trample
+## hit, then STEAM_TANK_REGEN_RATE HP per second — only with crew aboard (an empty tank
+## does not mend itself). The fire stages go out on their own as the HP come back.
+func _tick_regen(delta: float) -> void:
+	if state == State.DEAD:
+		return
+	_no_combat_timer += delta
+	if health >= max_health or health <= 0 or boarded_count() <= 0:
+		_regen_frac = 0.0
+		return
+	if _no_combat_timer < Balance.STEAM_TANK_REGEN_DELAY:
+		return
+	_regen_frac += Balance.STEAM_TANK_REGEN_RATE * delta
+	if _regen_frac >= 1.0:
+		var heal: int = int(_regen_frac)
+		_regen_frac -= float(heal)
+		health = mini(health + heal, max_health)
 
 
 func _model_heading() -> Vector3:
@@ -252,8 +276,10 @@ func _model_heading() -> Vector3:
 
 ## Hull hit. Firewarriors and bolts do half damage; catapult stones and cannon balls
 ## cost one stage per impact (whatever their shock damage); everything else lands as is.
+## Never its own weapon (user spec 2026-12-21): a tank's own ball or bolt cannot hurt it;
+## other own tanks and catapults still do (friendly fire).
 func take_damage(amount: int, attacker = null) -> void:
-	if state == State.DEAD or amount <= 0:
+	if state == State.DEAD or amount <= 0 or attacker == self:
 		return
 	if attacker != null and is_instance_valid(attacker):
 		if attacker is SiegeEngine or attacker is SteamTankCannon:
@@ -267,7 +293,7 @@ func take_damage(amount: int, attacker = null) -> void:
 
 ## One destruction stage (a third of the hit points), at most one per impact.
 func take_stage_hit(attacker = null) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or attacker == self:
 		return
 	if _clock - _last_stage_hit < STAGE_SAME_IMPACT:
 		return
@@ -301,7 +327,7 @@ func destruction_stage() -> int:
 ## Fire spells, lava, fireball bolts and the fire ram's flames: one stage per source
 ## and attack (the fire ram's key per burst), and never twice for one impact.
 func ignite(_source_pos: Vector3, source = null) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or source == self:
 		return
 	var key: String = ""
 	if source != null and is_instance_valid(source):
@@ -733,6 +759,7 @@ func _nearest_enemy_building(max_range: float, in_arc: bool = false):
 
 
 func _fire(aim: Vector3) -> void:
+	_no_combat_timer = 0.0   # firing is combat: no self-repair meanwhile
 	ammo -= 1
 	_since_shot = 0.0
 	_shot_cooldown = shot_interval()
@@ -848,6 +875,21 @@ func _engage_point(point: Vector3, delta: float, key_obj) -> void:
 	var dist: float = _flat_dist(position, point)
 	if key_obj is Unit:
 		dist = reach_dist_to(key_obj)
+	# Attack-move hold (user spec 2026-12-21): an auto target that was reached and then
+	# left the range is let go — the tank drives on along its route, it does not chase.
+	if _hold_reached and not _target_ordered and key_obj is Unit and attack_moving() \
+			and dist > fire_range():
+		_hold_reached = false
+		ignore_fled_target(key_obj)
+		_end_attack()
+		_retarget_or_idle()
+		return
+	# Too close for the gun (the cannon's minimum range): back off until it can fire
+	# (user spec 2026-12-21: it used to drive up and stand there stuck).
+	if _flat_dist(_turret_pivot(), point) < min_range:
+		_closing_in = false
+		_back_off_from(point, delta)
+		return
 	var reach: float = fire_range() - (CLOSE_IN_MARGIN if _closing_in else 0.0)
 	var blocked: bool = needs_line and dist <= fire_range() and not _line_clear(
 		point if not (key_obj is Unit) else _lead_aim(key_obj), key_obj)
@@ -856,10 +898,30 @@ func _engage_point(point: Vector3, delta: float, key_obj) -> void:
 		_approach(point, delta)
 		return
 	_closing_in = false
+	_hold_reached = true
 	if _has_path():
 		_clear_path()
 	if not turret_reaches(point):
 		_face_point(point)   # the hull turns (_slew_heading); the turret follows
+
+
+## Drives away from `point` until it lies STEAM_TANK_MIN_RANGE_BACKOFF beyond the minimum
+## range: straight away first, else a little to either side (a building behind). The
+## drive direction logic keeps the gun on the target, so it backs up.
+func _back_off_from(point: Vector3, delta: float) -> void:
+	var away: Vector3 = Vector3(position.x - point.x, 0.0, position.z - point.z)
+	if away.length_squared() < 0.0001:
+		away = -_model_heading()
+	away = Vector3(away.x, 0.0, away.z).normalized()
+	var want: float = min_range + Balance.STEAM_TANK_MIN_RANGE_BACKOFF
+	for a in BACK_OFF_ANGLES:
+		var dir: Vector3 = away.rotated(Vector3.UP, a)
+		var dest: Vector3 = point + dir * want
+		if terrain_data != null:
+			dest.y = terrain_data.get_height(dest.x, dest.z)
+		if _straight_clear(position, dest):
+			_approach(dest, delta)
+			return
 
 
 ## Orders on an enemy crewed vehicle without hit points go to its crew (like the
@@ -896,6 +958,7 @@ func _may_target_vehicle(enemy: Unit) -> bool:
 
 ## Every lock-on goes through here: the cannon swaps a deck passenger for its hull.
 func _begin_attack(enemy: Unit) -> void:
+	_hold_reached = false
 	super._begin_attack(_hull_for(enemy))
 
 
@@ -956,6 +1019,8 @@ func _nearest_enemy_unit(max_range: float, in_arc: bool = false) -> Unit:
 			continue
 		if in_arc and not turret_reaches(u.position):
 			continue
+		if not in_arc and is_fled_target(u):
+			continue   # attack-move: it left the range, the tank drives on (the gun may still fire)
 		var clear: bool = true
 		if needs_line and d <= fire_range() and best_clear and d >= best_d:
 			continue
@@ -1004,6 +1069,103 @@ func _tick_trample(delta: float) -> void:
 				or absf(side) > chassis_half_width + TRAMPLE_MARGIN:
 			continue
 		u.take_damage(dmg, self)
+		_no_combat_timer = 0.0   # running enemies over is combat as well
+
+
+# --- Straight routes (user spec 2026-12-21, like the golem's) ---------------------------
+
+## May the tank drive the straight line from `a` to `b`? Ground all the way, no water, no
+## step of STEAM_TANK_STRAIGHT_MAX_STEP or more within a metre (Golem.giant_line_clear),
+## and no building or parked vehicle under the hull — sampled along the centre line and
+## both hull sides. Slopes the grid closes, trees and units do not stop it.
+func _straight_clear(a: Vector3, b: Vector3) -> bool:
+	if terrain_data == null or nav_grid == null:
+		return false
+	if not Golem.giant_line_clear(terrain_data, a, b, Balance.STEAM_TANK_STRAIGHT_MAX_STEP):
+		return false
+	var flat: Vector3 = Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var dist: float = flat.length()
+	var side: Vector3 = Vector3.ZERO
+	if dist > 0.0001:
+		side = Vector3(-flat.z, 0.0, flat.x) / dist * chassis_half_width
+	var steps: int = maxi(1, int(ceil(dist / STRAIGHT_STEP)))
+	# The cells under the start are never an obstacle: a tank that rolled out of the
+	# factory onto its footprint, or was shoved against a wall, must drive away.
+	var own: Dictionary = {}
+	for off in [Vector3.ZERO, side, -side]:
+		own[nav_grid.world_to_cell(a + off)] = true
+	for i in range(1, steps + 1):
+		var p: Vector3 = a.lerp(b, float(i) / float(steps))
+		for off in [Vector3.ZERO, side, -side]:
+			var cell: Vector2i = nav_grid.world_to_cell(p + off)
+			if not own.has(cell) and nav_grid.is_cell_hard_blocked(cell):
+				return false
+	return true
+
+
+## Vehicle body path: the straight line when it is clear, else the vehicle grid's path
+## pulled straight (only the bends a building, the water or a cliff force are kept).
+func _plan_path_to(target: Vector3, allow_partial: bool = false) -> bool:
+	if _straight_clear(position, target):
+		var goal: Vector3 = target
+		if terrain_data != null:
+			goal.y = terrain_data.get_height(goal.x, goal.z)
+		_path = PackedVector3Array([goal])
+		_path_index = 0
+		return true
+	if not super._plan_path_to(target, allow_partial):
+		return false
+	_path = _straighten(_path)
+	_path_index = 0
+	return true
+
+
+## From each point on, every waypoint the tank reaches in one straight line is skipped
+## (Golem._straighten with the tank's line test).
+func _straighten(path: PackedVector3Array) -> PackedVector3Array:
+	if path.size() < 2 or terrain_data == null:
+		return path
+	var out: PackedVector3Array = PackedVector3Array()
+	var anchor: Vector3 = position
+	var i: int = 0
+	var last: int = path.size() - 1
+	while i <= last:
+		var far: int = i
+		if _straight_clear(anchor, path[last]):
+			far = last
+		else:
+			var lo: int = i
+			var hi: int = last - 1
+			while lo < hi:
+				var mid: int = (lo + hi + 1) / 2
+				if _straight_clear(anchor, path[mid]):
+					lo = mid
+				else:
+					hi = mid - 1
+			far = lo
+		out.append(path[far])
+		anchor = path[far]
+		i = far + 1
+	return out
+
+
+## The last metres to a target (combat approach) by the same rule: a step is dropped only
+## where the straight line is not clear (Unit._step_toward asks the walkability grid).
+func _step_toward(point: Vector3, delta: float) -> void:
+	if terrain_data == null or nav_grid == null:
+		super._step_toward(point, delta)
+		return
+	var flat: Vector2 = Vector2(position.x, position.z)
+	var to_target: Vector2 = Vector2(point.x, point.z) - flat
+	if to_target.length_squared() > 0.000001:
+		facing = Vector3(to_target.x, 0.0, to_target.y).normalized()
+	var next: Vector2 = flat.move_toward(Vector2(point.x, point.z),
+		_slope_speed(_slope_ahead(to_target)) * delta)
+	var next3: Vector3 = Vector3(next.x, position.y, next.y)
+	if not _straight_clear(position, next3):
+		return
+	position = next3
+	_snap_to_ground()
 
 
 # --- Visuals ---------------------------------------------------------------------------

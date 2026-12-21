@@ -705,6 +705,51 @@ func crew_count() -> int:
 	return crew.size()
 
 
+## Attack-move (user spec 2026-12-21, tanks and airships): a target that left the range
+## while the vehicle stood fighting it is not taken up again for a while, so the vehicle
+## carries on along its route instead of chasing it. Instance id -> UnitManager.game_ms.
+var _fled_until: Dictionary = {}
+
+
+func ignore_fled_target(u) -> void:
+	if u == null or not is_instance_valid(u):
+		return
+	if _fled_until.size() > 32:
+		for k in _fled_until.keys():
+			if int(_fled_until[k]) <= UnitManager.game_ms:
+				_fled_until.erase(k)
+	_fled_until[u.get_instance_id()] = UnitManager.game_ms \
+		+ int(Balance.ATTACK_MOVE_FLED_IGNORE_TIME * 1000.0)
+
+
+func is_fled_target(u) -> bool:
+	if u == null or not is_instance_valid(u) or _fled_until.is_empty():
+		return false
+	var until: int = int(_fled_until.get(u.get_instance_id(), -1))
+	if until < 0:
+		return false
+	if UnitManager.game_ms >= until:
+		_fled_until.erase(u.get_instance_id())
+		return false
+	return true
+
+
+## True on an attack-move with a route left to drive (the hold-and-resume rule above).
+func attack_moving() -> bool:
+	return move_aggressive and not waypoint_queue.is_empty()
+
+
+## Whether a living member of the owner is assigned (boarded or on its way). No pruning,
+## so the tribe's vehicle caps may ask it from anywhere (Tribe._crewed, user spec
+## 2026-12-21: unmanned vehicles do not count toward the caps).
+func has_own_crew() -> bool:
+	for m in crew:
+		if is_instance_valid(m) and m.state != State.DEAD and m.siege_engine == self \
+				and m.tribe_id == tribe_id:
+			return true
+	return false
+
+
 ## Boarded members currently ABLE to serve: only those actually at their post
 ## (see _crew_serves below). Pacified (SIT under a preacher),
 ## panicking, tumbling, burning-without-fire-resistance AND individually fighting

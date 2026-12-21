@@ -676,12 +676,16 @@ func test_workshop_pause_and_max_cap() -> void:
 	check(not ws.can_start_production(), "paused workshop starts nothing")
 	ws.paused = false
 
-	# Per-tribe cap: EVERY own catapult counts, manned or not.
+	# Per-tribe cap: own catapults WITH crew count (user spec 2026-12-21: unmanned ones do not).
 	var engine: SiegeEngine = w.unit_manager.spawn_unit(
 		SIEGE_SCENE, 0, w.nav.cell_to_world(Vector2i(80, 80))) as SiegeEngine
-	check(w.tribe.owned_catapult_count() == 1, "an UNMANNED own catapult counts")
+	check(w.tribe.owned_catapult_count() == 0, "an UNMANNED own catapult does not count")
+	var default_cap: int = w.tribe.max_catapults
+	w.tribe.max_catapults = 1
+	check(ws.can_start_production(), "an unmanned catapult does not block the cap")
+	w.tribe.max_catapults = default_cap   # (the combo shop would switch to rams meanwhile)
 	_board_crew(w, engine)
-	check(w.tribe.owned_catapult_count() == 1, "boarding does not change the count")
+	check(w.tribe.owned_catapult_count() == 1, "with crew it counts")
 	w.tribe.max_catapults = 1
 	check(not ws.can_start_production(), "cap reached -> production auto-stops")
 	w.tribe.max_catapults = 2

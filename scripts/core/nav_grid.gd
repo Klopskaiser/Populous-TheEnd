@@ -478,6 +478,16 @@ func _block_walkable(origin: Vector2i) -> bool:
 	return true
 
 
+## A cell a straight-driving tank may not cross (SteamTank._straight_clear, user spec
+## 2026-12-21): out of the map, a building footprint (open plots excepted) or a parked
+## vehicle. Slopes, trees and units are NOT asked — that is the point.
+func is_cell_hard_blocked(cell: Vector2i) -> bool:
+	if not terrain.in_bounds(cell):
+		return true
+	return (_building_cells.has(cell) and not _open_plot_cells.has(cell)) \
+		or _vehicle_obstacles.has(cell)
+
+
 ## find_path for vehicles: same contract, on the eroded vehicle grid. Start/
 ## target snap to the nearest VEHICLE-passable cell; empty when no wide-enough
 ## route exists (the engine then stays put).

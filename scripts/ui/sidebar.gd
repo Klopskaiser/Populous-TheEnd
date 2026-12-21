@@ -352,7 +352,7 @@ static func default_spell_entries() -> Array[Dictionary]:
 			"requires": "Ritualkammer"},
 		{"id": &"genesis_golem", "name": "Genesisgolemin beschwören", "icon": &"genesis_golem",
 			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y",
-			"requires": "Ritualkammer"},
+			"requires": "Tierfarm"},
 		{"id": &"tree_growth", "name": "Baumwachstum", "icon": &"tree_growth",
 			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N",
 			"requires": "Försterei"},
@@ -991,28 +991,28 @@ func _build_followers_tab() -> Control:
 	# the workshop's own tab (2026-12-11 evening, _crew_produce_checks).
 	_add_cap_stepper(vb, "Katapulte",
 		"Katapult-Limit des Stammes: die Werkstätten bauen keine Katapulte mehr,"
-		+ " sobald so viele eigene existieren",
+		+ " sobald so viele eigene mit Besatzung existieren (leere zählen nicht)",
 		Tribe.MAX_CATAPULTS_LIMIT,
 		func(t: Tribe) -> int: return t.max_catapults,
 		func(t: Tribe, v: int) -> void: t.max_catapults = v,
 		func(t: Tribe) -> int: return t.owned_catapult_count())
 	_add_cap_stepper(vb, "Feuerrammen",
 		"Feuerrammen-Limit des Stammes: die Werkstätten bauen keine Feuerrammen"
-		+ " mehr, sobald so viele eigene existieren",
+		+ " mehr, sobald so viele eigene mit Besatzung existieren (leere zählen nicht)",
 		Tribe.MAX_FIRE_RAMS_LIMIT,
 		func(t: Tribe) -> int: return t.max_fire_rams,
 		func(t: Tribe, v: int) -> void: t.max_fire_rams = v,
 		func(t: Tribe) -> int: return t.owned_fire_ram_count())
 	_add_cap_stepper(vb, "Luftschiffe",
 		"Luftschiff-Limit des Stammes: die Werften bauen keine Luftschiffe mehr,"
-		+ " sobald so viele eigene existieren",
+		+ " sobald so viele eigene mit Besatzung existieren (leere zählen nicht)",
 		Tribe.MAX_AIRSHIPS_LIMIT,
 		func(t: Tribe) -> int: return t.max_airships,
 		func(t: Tribe, v: int) -> void: t.max_airships = v,
 		func(t: Tribe) -> int: return t.owned_airship_count())
 	_add_cap_stepper(vb, "Bolzenwerfer Ausf. A",
 		"Limit des Stammes für den Bolzenwerfer Ausf. A: die Werften bauen keine mehr,"
-		+ " sobald so viele eigene existieren",
+		+ " sobald so viele eigene mit Besatzung existieren (leere zählen nicht)",
 		Tribe.MAX_FLAKS_LIMIT,
 		func(t: Tribe) -> int: return t.max_flaks,
 		func(t: Tribe, v: int) -> void: t.max_flaks = v,
