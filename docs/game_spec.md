@@ -1415,7 +1415,7 @@ vier wie die bisherige Schamanin.
   im Baumenü (der Schalter „Ritualkammer (experimentell)“ in den Optionen ist entfallen; ein alter
   Eintrag `ritual_chamber` in `user://settings.cfg` wird beim nächsten Speichern entfernt);
   die KI baut sie nie (seit Phase 10n die Fuchsmagierin, seit 2026-12-20 jede KI eine als Schlüssel der
-  Golemzauber, die ohne fertige Kammer nicht laden; §6 „Zaubersperre“). **20 Holz, 3×3**, Ablauf wie ein Ausbildungsgebäude, aber **heraus
+  Golemzauber, die ohne fertige Kammer nicht laden; §6 „Zaubersperre“). **25 Holz** (bis 2026-12-21 20, `RITUAL_CHAMBER_WOOD_COST`), **3×3**, Ablauf wie ein Ausbildungsgebäude, aber **heraus
   kommt niemand** — der Brave ist nach **1 s** weg. Mana: **nach Zeit wie jedes Ausbildungsgebäude, mal
   `RITUAL_CHAMBER_MANA_MULT` 2** = 1,2/s, also wie bisher 1,2 je Opfer (Nutzervorgabe 2026-12-11); eine
   schnellere Kammer macht das Opfer billiger (0,5 s: 0,6). Bis dahin war die Rate so skaliert, dass ein
@@ -1453,7 +1453,7 @@ vier wie die bisherige Schamanin.
   Holzanteil fertig ist. Er läuft, solange mindestens ein Arbeiter baut, und wird durch mehr
   Arbeiter **nicht** kürzer — man kann nicht 20 Braves hineinstecken und das Gebäude steht sofort.
   Bauzeit = 4 s + 2 s × Holz / Arbeiter: Wachturm (4 Holz) mit 1 / 5 / 20 Arbeitern 12 / 5,6 /
-  4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (20) 44 / 12 / 6 s. `build_progress` bleibt
+  4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (25, bis 2026-12-21 20) 54 / 14 / 6,5 s. `build_progress` bleibt
   0..1 und umfasst beide Teile in Sekunden eines Arbeiters (`Building.build_total_seconds`,
   Holzanteil `build_wood_share`, `progress_cap` füllt nur ihn); die Arbeiter rufen
   `Building.add_build_work`, der Abschluss läuft im Tick der Baustelle (`_tick_build_finish`,
@@ -2050,9 +2050,14 @@ Natur-Richtung: Kaserne → Försterei → Tierfarm.
 - **Produktion:** **3 Holz → 1 Fleisch**, **30 Arbeitersekunden** je Fleisch. Fleisch ist keine eigene Ressource:
   es liegt sichtbar im Fleischlager des Modells, **höchstens 10** (Lager voll = die Arbeit ruht).
 - **Buff:** jedes Fleisch gibt **10 einquartierten Leuten** (Hüttenbesatzung) für **1,5 min** mehr
-  Vermehrungsrate: **+50 %** bei unter 200 Bevölkerung, **+35 %** ab 200. Der Buff **stapelt nicht** (ein Bewohner
+  Vermehrungsrate: **+75 %** bei unter 200 Bevölkerung, **+50 %** ab 200 (bis 2026-12-21 +50/+35 %,
+  `MEAT_BONUS_SMALL_TRIBE` / `MEAT_BONUS_LARGE_TRIBE`). Der Buff **stapelt nicht** (ein Bewohner
   ist höchstens einmal gebufft). Läuft ein Buff aus und sind noch Bewohner ungebufft, wird das nächste Fleisch
   automatisch **zuerst aus den Lagern der Tierfarmen** genommen.
+- **Fleisch ruht bei voller Bevölkerung (Nutzervorgabe 2026-12-21):** ist der Wohnraum voll oder das
+  Einheitenlimit erreicht, machen die Hütten keine Braves; dann laufen die Buffs nicht ab und es wird kein neues
+  Fleisch genommen (`Tribe.meat_paused`, früher Ausstieg in `Tribe.tick_meat`). Die Infozeile zeigt „(ruht,
+  Bevölkerung voll)“.
 - **Umsetzung (2026-12-20 nachts):** `AnimalFarm` erbt von `Workshop` (Arbeiter, Holz holen) und produziert wie
   das Sägewerk. Das Holz, das die Arbeiter am Eingang ablegen, kommt auf die fünf Stapelplätze des Modells
   (`WOOD_SLOTS`, 5 × 5 Holz). Das Fleisch ist ein Zähler `meat` und zeigt die Knoten `meat_01..meat_10`. Der Buff

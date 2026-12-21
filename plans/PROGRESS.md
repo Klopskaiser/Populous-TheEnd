@@ -15662,3 +15662,13 @@ gebaut, mit Sprachausgabe (Platzhalter), Text, kleinen Zwischensequenzen und Zie
   Sägewerk mit Brettern, verstärkter Wachturm, Dampfmaschinenhalle mit Dampfpanzer und
   Bolzenwerfer Ausf. B, Luftschiff mit Dampfantrieb, Tierfarm mit Tieren, Nebel des Krieges, Kampagne Stufe 1
   (Mission I.1), dazu die Fixes der Einträge oben (u. a. Spielstand-Rundlauf).
+
+## 2026-12-21: Tierfarm-Bonus erhöht, Fleisch ruht bei voller Bevölkerung, Ritualkammer 25 Holz
+
+- Fleisch-Bonus +75 % unter 200 Bevölkerung, +50 % ab 200 (vorher +50/+35 %, `Balance.MEAT_BONUS_*`).
+- Neu `Tribe.meat_paused()` (Wohnraum voll oder Einheitenlimit): `tick_meat` steigt dann früh aus, die Buffs laufen
+  nicht ab und es wird kein Fleisch genommen. Infozeile der Seitenleiste mit „(ruht, Bevölkerung voll)“, Handbuchtext
+  ergänzt.
+- Ritualkammer 25 Holz statt 20 (`RITUAL_CHAMBER_WOOD_COST`); Bauzeit-Beispiel in Spec und Werteübersicht 54 / 14 / 6,5 s.
+- Tests: `test_animal_farm` (Werte, `test_big_tribe_gets_50_percent` mit genug Wohnraum, neu
+  `test_meat_rests_while_the_tribe_is_full`), `test_ritual_chamber` (25 Holz).

@@ -513,11 +513,15 @@ func tick(delta: float) -> void:
 
 
 ## Meat buff (Tierfarm, user spec 2026-12-20 night): each meat gives MEAT_BUFF_PEOPLE
-## people housed in huts more breeding for MEAT_BUFF_TIME — +50 % below
-## MEAT_BONUS_POPULATION, +35 % from there on. It does not stack: no hut worker counts
-## twice, so new meat is only taken off the farm racks while the active buffs cover
-## fewer people than the huts house (also right when a buff runs out).
+## people housed in huts more breeding for MEAT_BUFF_TIME — +75 % below
+## MEAT_BONUS_POPULATION, +50 % from there on (+50/+35 % until 2026-12-21). It does not
+## stack: no hut worker counts twice, so new meat is only taken off the farm racks while
+## the active buffs cover fewer people than the huts house (also right when a buff runs
+## out). While the tribe is full (meat_paused) the huts breed nothing, so the meat is not
+## wasted: running buffs stand still and no new meat is taken (user spec 2026-12-21).
 func tick_meat(delta: float) -> void:
+	if meat_paused():
+		return
 	var kept: PackedFloat32Array = PackedFloat32Array()
 	for t in meat_buffs:
 		if t - delta > 0.0:
@@ -536,6 +540,12 @@ func tick_meat(delta: float) -> void:
 	var bonus: float = Balance.MEAT_BONUS_SMALL_TRIBE \
 		if population() < Balance.MEAT_BONUS_POPULATION else Balance.MEAT_BONUS_LARGE_TRIBE
 	meat_breeding_bonus = bonus * coverage
+
+
+## True while the huts cannot breed (housing or unit cap reached, Hut.production_progress):
+## the meat buffs stand still then (tick_meat).
+func meat_paused() -> bool:
+	return population() >= housing_capacity() or at_unit_cap()
 
 
 ## People housed in the tribe's huts (they breed).

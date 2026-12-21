@@ -1469,10 +1469,10 @@ func _crew_view(target: Object) -> Dictionary:
 static func meat_buff_text(t: Tribe) -> String:
 	if t == null or t.meat_buffs.is_empty():
 		return "Kein Fleisch-Bonus"
-	return "Fleisch-Bonus +%d %% für %d/%d Leute" % [
+	return "Fleisch-Bonus +%d %% für %d/%d Leute%s" % [
 		int(round(t.meat_breeding_bonus * 100.0)),
 		mini(t.meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE, t.housed_breeders()),
-		t.housed_breeders()]
+		t.housed_breeders(), " (ruht, Bevölkerung voll)" if t.meat_paused() else ""]
 
 
 ## Short crew-rule hint per vehicle type for the crew tab's info line.

@@ -2690,7 +2690,8 @@ const STEAM_WORK_PER_BOARD: float = WHARF_WORK_PER_FLAK / float(FLAK_WOOD) * 0.5
 ## Tierfarm (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 6 Arbeiter (Braves),
 ## 3 Holz und 30 Arbeitersekunden je Fleisch, bis 25 Holz Vorrat vor dem Gebaeude, bis 10
 ## Fleisch auf der Halde (im Modell sichtbar). Ein Fleisch gibt 10 einquartierten Leuten
-## 90 s lang mehr Vermehrungsrate: +50 % unter 200 Bevoelkerung, sonst +35 %; stackt nicht.
+## 90 s lang mehr Vermehrungsrate: +75 % unter 200 Bevoelkerung, sonst +50 % (bis 2026-12-21
+## +50/+35 %); stackt nicht. Bei voller Bevoelkerung ruht das Fleisch (Tribe.meat_paused).
 const ANIMAL_FARM_WOOD_COST: int = 25
 const ANIMAL_FARM_FOOTPRINT: Vector2i = Vector2i(7, 5)
 const ANIMAL_FARM_HP: int = 450
@@ -2701,8 +2702,8 @@ const ANIMAL_FARM_STOCK_WOOD: int = 25
 const ANIMAL_FARM_MEAT_STORAGE: int = 10
 const MEAT_BUFF_TIME: float = 90.0
 const MEAT_BUFF_PEOPLE: int = 10
-const MEAT_BONUS_SMALL_TRIBE: float = 0.5
-const MEAT_BONUS_LARGE_TRIBE: float = 0.35
+const MEAT_BONUS_SMALL_TRIBE: float = 0.75   # 0.5 until 2026-12-21 (user spec)
+const MEAT_BONUS_LARGE_TRIBE: float = 0.5   # 0.35 until 2026-12-21 (user spec)
 const MEAT_BONUS_POPULATION: int = 200
 ## Kosten der beiden Dampfpanzer in Brettern.
 const STEAM_TANK_CROSSBOW_BOARDS: int = 5   # 4 until 2026-12-21 (user spec)
@@ -3339,7 +3340,7 @@ const AIRSHIP_HULL_REGEN_TIME: float = 30.0
 # Mana in einen der beiden Golemzauber. Nur mit dem Optionsschalter baubar.
 
 const RITUAL_CHAMBER_FOOTPRINT: Vector2i = Vector2i(3, 3)
-const RITUAL_CHAMBER_WOOD_COST: int = 20
+const RITUAL_CHAMBER_WOOD_COST: int = 25   # 20 until 2026-12-21 (user spec)
 ## Annahme (nicht vorgegeben): so viel Leben wie die Ausbildungshalle.
 const RITUAL_CHAMBER_HP: int = 450
 const RITUAL_CHAMBER_TRAINING_TIME: float = 1.0

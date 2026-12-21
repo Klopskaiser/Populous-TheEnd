@@ -172,8 +172,8 @@ Der Eingang liegt stets auf der Südseite; beim Platzieren kann gedreht werden
 **Bauzeit** (seit 2026-12-15): **2 Arbeitersekunden je Holz**, geteilt durch die
 Arbeiter, plus **4 s Abschluss** am Ende, den mehr Arbeiter nicht verkürzen
 (`BUILD_WORK_PER_WOOD`, `BUILD_FINISH_TIME`). Wachturm (4 Holz) mit 1 / 5 / 20
-Arbeitern 12 / 5,6 / 4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (20) 44 / 12 /
-6 s. Hüttenausbau nur 4 Holz × 2 = **8 Arbeitersekunden**, ohne Abschluss. Abriss
+Arbeitern 12 / 5,6 / 4,4 s, Kaserne (10) 24 / 8 / 5 s, Ritualkammer (25) 54 / 14 /
+6,5 s. Hüttenausbau nur 4 Holz × 2 = **8 Arbeitersekunden**, ohne Abschluss. Abriss
 unverändert. Vorher pauschal 5 Arbeitersekunden je Gebäude.
 
 > **HP-Spalte auf Stand 2026-09-08** (+50 % gegenüber der Vorversion). Die
@@ -194,7 +194,7 @@ unverändert. Vorher pauschal 5 Arbeitersekunden je Gebäude.
 | **Sägewerk** | 7×7 | 12 | 450 | Seit 2026-12-20. Braucht eine fertige **Ausbildungshalle**. 4 Braves sägen aus **2 Holz 1 Brett** (20 Arbeitersekunden; 4 Arbeiter 5 s). Lager **20 Bretter**; voll: ein Arbeiter trägt es ganz leer zum Sammelpunkt, sonst zum nächsten Holzstapel/zur Holzstation in 25 m, sonst 3 m vor den Eingang (Rechtsklick mit Braves auf ein volles Sägewerk ebenso). „Sägen aus“ = Stillstand. Zerstört: Lager und Material in Arbeit bleiben liegen. |
 | **Verstärkter Wachturm** | 3×3 | **4 Bretter** | 600 | Seit 2026-12-20. Braucht ein fertiges **Sägewerk**. Wie der Wachturm, aber **3 Plätze**, **18 m Sicht**, **Zauberbann 15 m**; Abreißer 5. Bau und Reparatur nur mit Brettern. |
 | **Dampfmaschinenhalle** | 8×10 | **15 Bretter** | 750 | Seit 2026-12-20. Braucht ein fertiges **Sägewerk**. **3 Techniker** bauen Bolzenpanzer (5 Bretter, 25 Arbeitersekunden) und Kanonenpanzer (6 Bretter, 30 Arbeitersekunden): 5 Arbeitersekunden je Brett. Kein Panzerlimit, Fertigungsschalter je Panzer. |
-| **Tierfarm** | 7×5 | 25 | 450 | Seit 2026-12-20. Braucht eine fertige **Försterei**. **6 Braves**: **3 Holz → 1 Fleisch** in 30 Arbeitersekunden; bis 25 Holz Vorrat vor der Farm, bis **10 Fleisch** auf dem Gestell. Ein Fleisch: **10 Hüttenbewohner 90 s +50 %** Nachwuchs (ab 200 Anhängern +35 %), stapelt nicht; neues Fleisch wird genommen, solange Bewohner ungebufft sind. |
+| **Tierfarm** | 7×5 | 25 | 450 | Seit 2026-12-20. Braucht eine fertige **Försterei**. **6 Braves**: **3 Holz → 1 Fleisch** in 30 Arbeitersekunden; bis 25 Holz Vorrat vor der Farm, bis **10 Fleisch** auf dem Gestell. Ein Fleisch: **10 Hüttenbewohner 90 s +75 %** Nachwuchs (ab 200 Anhängern +50 %; bis 2026-12-21 +50/+35 %), stapelt nicht; ruht bei voller Bevölkerung (Buff läuft nicht ab, kein Verbrauch); neues Fleisch wird genommen, solange Bewohner ungebufft sind. |
 | **Holzstation** | 1×1 | 1 | 180 | Lager für **25 Holz** (5 Stapel à 5, der fünfte in der Mitte; bis 2026-12-06 20 Holz). Untätige Braves tragen das Holz eines Genesisgolems in 24 m Reichweite hinein (bis 4 je Station), aber erst nach Baustellen, Ausbauten und Werkstätten in seiner Nähe. |
 | **Reinkarnationsplatz** | 3×3 | — | 750 | Respawn-Ort der Schamanin; Braves beten hier (Mana-Bonus). Kann **nicht von Einheiten gestürmt** werden (nur Beschuss/Zauber). Erscheint die Schamanin, wird der Kreis auf mindestens 1 m über das Meer gehoben und der Umkreis von 7 m auf seine Höhe eingeebnet (Böschung 1 m je Meter, andere Gebäude bleiben). Zum Kartenstart erscheint die Schamanin ebenso aus dem Kreis, nach **2 s** (`SHAMAN_START_SPAWN_DELAY`). |
 

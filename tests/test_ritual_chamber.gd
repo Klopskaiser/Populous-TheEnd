@@ -93,7 +93,7 @@ func _living_units_of(w: Dictionary) -> int:
 
 
 func test_numbers() -> void:
-	check(RitualChamber.WOOD_COST == 20, "20 wood")
+	check(RitualChamber.WOOD_COST == 25, "25 wood (20 until 2026-12-21)")
 	check(RitualChamber.FOOTPRINT == Vector2i(3, 3), "3x3")
 	check_near(RitualChamber.TRAINING_TIME, 1.0, "1 s inside")
 	var c: RitualChamber = CHAMBER_SCENE.instantiate() as RitualChamber
@@ -117,7 +117,7 @@ func test_build_menu_always_has_it() -> void:
 			found = e
 	check(not found.is_empty() and found["enabled"], "always buildable (no option since 2026-11-22)")
 	check(found.get("scene") == Sidebar.RITUAL_CHAMBER_SCENE, "pointing at its scene")
-	check(int(found.get("wood_cost", 0)) == 20, "for 20 wood")
+	check(int(found.get("wood_cost", 0)) == 25, "for 25 wood")
 
 
 func test_two_sacrifices_credit_one_kill_to_an_own_golem() -> void:
