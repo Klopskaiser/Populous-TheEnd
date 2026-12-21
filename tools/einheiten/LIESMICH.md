@@ -8,6 +8,10 @@ kommen auch Feuerkrieger und Priester (im Spiel `preacher`) aus ihr, nach je sec
 Vorlagenbildern des Auftraggebers; damit stammt keine Fußeinheit mehr aus dem Generator. Figur,
 Bewegungen und Sheets kommen aus Code (Blender), es wird keine fremde Grafik geladen. Der Ordner liegt unter `tools\` mit `.gdignore`, Godot importiert hier nichts.
 
+Seit 2026-12-20 gibt es eine Kopie dieser Baukette im Repo gymnastikschuh (`D:\game\gymnastikschuh\einheiten`,
+mit einer LIESMICH zu den Rechenmethoden; Ergebnisse dort in `einheiten\out`). Beide liefern pixelgleiche Sheets; eine
+Änderung an der einen Fassung muss von Hand in die andere.
+
 | Datei | Inhalt |
 |---|---|
 | `einheit_bauen.py` | Blender: Körper, Skelett, Ausrüstung, Bilder, Sheets |
@@ -104,12 +108,24 @@ aus `assets\units` (etwa `shaman`); Leichen und Flug zeigt es gedreht, wie sie i
   für die Lappen des Lendenschurzes. Gewichte des Körpers aus Blender (Bone Heat), Kleidung
   übernimmt sie vom Körper (`Haut.gewichte`), starre Teile hängen an einem Knochen (`starr`).
 - **Für alle gleich:** Gesicht, Haar (unter dem Helm enger), Gürtel, Lendenschurz.
-- **Brave:** nichts weiter. In den Trage-Sheets liegt ein Stamm auf der rechten Schulter.
+- **Brave:** nichts weiter. In den Trage-Sheets liegt ein Stamm auf der rechten Schulter, in
+  `carry_boards`/`carry_boards_walk` stattdessen zwei Bretter unter dem rechten Arm (siehe unten).
 - **Krieger:** Helm mit Kamm und Hörnern, Brustpanzer mit gezacktem Saum, Riemen, Schulterfell,
   Rundschild am linken Unterarm, Schwert (Klinge 55 cm) in der rechten Faust.
 - **Techniker:** helles Stirnband, dunkle Lederschürze mit Halsband, Armstulpen, Werkzeugtasche
   hinten rechts, Hammer in der rechten Faust. In den Trage-Sheets ist der Hammer weg und ein
-  Stamm liegt auf der rechten Schulter (`zeigen` in `CLIPS`).
+  Stamm liegt auf der rechten Schulter (`zeigen` in `CLIPS`); in den Brett-Sheets ist der Hammer
+  ebenso weg und die Bretter sind zu sehen.
+- **Bretter** (`bretter_bauen`, Maße in `BRETTER`, seit 2026-12-20): zwei gesägte Bretter, je
+  1,40 × 0,20 × 0,03 m, kantig als Quader mit drei Farben (Fläche `brett`, Längskante
+  `brett_kante`, Hirnholz `brett_hirn`, helles gelbliches Holz, nicht die Stammesfarbe). Sie liegen
+  um 5 cm längs versetzt aufeinander unter dem rechten Arm, Mitte an der rechten Hüfte (1,03 m),
+  vorn 40° tiefer, und sind 40° um die Längsachse nach außen gerollt, damit die breite Fläche von
+  vorn wie von der Seite zu sehen ist. Starr an `chest`, sie drehen also mit dem Oberkörper. Der
+  rechte Oberarm liegt darüber, der Unterarm greift vorn auf die Bretter (`bewegung.arm_bretter`).
+  Länger oder flacher passt nicht: um die Achse sind 0,65 m frei, schräg (45°-Ansichten) zählen
+  Seitenabstand und Länge zusammen; auf der Schulter stießen sie oben an die Zelle. So bleiben in
+  den Schrägansichten 2 px Rand, eingepasst wird nichts.
 - **Feuerkrieger:** offener Helm (Kuppel bis zur Stirn, Stirnreif, Nasenschutz, Bügel, große
   gebogene Hörner), Lendenschurz, und um jede Faust eine Flamme (`Flamme`, `flammen_bauen`).
   Eine dritte Flamme sitzt zwischen den Händen: die Flammensäule im Idle und der wachsende
@@ -169,6 +185,7 @@ relativ zum Elternknochen. Ein Clip ist eine Funktion `(figur, einheit, bild, an
 | `attack` | 6 × 6 | Techniker, Brave | Techniker: Hämmern vor sich (Bauen, Reparieren). Brave: „Lufthammer“, die rechte Faust hämmert wie mit einem unsichtbaren Hammer zweimal je Durchlauf auf die vorgehaltene Linke (Hacken, Bauen, Pflanzen) |
 | `jump` | 2 | Techniker, Brave | Bild 1 Ruhepose, Bild 2 in der Luft, Knie hoch angezogen, Arme oben. Das Spiel wählt das Bild nach der Hüpfhöhe (`UnitRenderer.HOP_RATE`, `HOP_HEIGHT`) |
 | `carry`, `carry_walk` | 1, 8 × 10 | Techniker, Brave | Stamm auf der Schulter, stehend und gehend |
+| `carry_boards`, `carry_boards_walk` | 1, 8 × 10 | Techniker, Brave | seit 2026-12-20: zwei Bretter unter dem rechten Arm, stehend und gehend; beim Gehen schwingt der linke Arm frei. Im Spiel in `assets\units\brave` und `technician`, Manifest mit `carry_boards` (fps 1) und `carry_boards_walk` (fps 10); der Platzhalter (`PlaceholderSprites.BOARD_CARRIER_KINDS`) nimmt den des Stamms. Umschalten tut die Spiellogik (`Brave`) |
 
 **Flug (`art='flug'`):** gerendert wie die Leichen, die Figur liegt aber in der Luft:
 `liegen(-45 − 360·i/n, …, mitte=False)` dreht sie je Bild um die Hochachse durch die Hüfte
@@ -228,6 +245,14 @@ weniger als 2 px frei sind (`ANGESCHNITTEN`).
 - Der Feuerkrieger schlägt im Spiel nie mit der Faust, der Priester tritt nie
   (`Balance.FIREWARRIOR_*_CHANCE`, `PREACHER_KICK_CHANCE`); `punch` bzw. `kick` sind trotzdem
   gerendert, falls sich das ändert.
+- Bretter (2026-12-20): `-- brave sheets carry_boards,carry_boards_walk` und dasselbe für
+  `techniker`, nach `assets\units\brave` und `technician` kopiert (nur die vier neuen PNGs und
+  `manifest.json`). Zur Probe sind `stand`, `idle`, `walk`, `carry`, `carry_walk` mit dem neuen Code
+  neu gerendert: Bildpunkt für Bildpunkt gleich mit den Sheets im Spiel (das versteckte Teil
+  `Bretter` ändert nichts). Kein Bild angeschnitten, nichts eingepasst; `sheets_pruefen.py`: beide
+  in Ordnung. Angesehen als Standbilder und im GIF, nicht in einer laufenden Partie. Die Haltung ist
+  ohne Abnahme entstanden. Die Kopie der Baukette in `gymnastikschuh\einheiten` ist **nicht**
+  nachgezogen.
 
 ## Werwölfin (`wolf.py`, Einheit `werwoelfin`)
 
@@ -898,6 +923,13 @@ Einheit).
   Hausausbauten, Konzept in `plans\10n_shaman_kinds.md`) und Wählbarkeit.
 
 ## Stolpersteine
+
+- Mengen von Blender-Elementen (`{e for e in bm.edges …}`) haben keine feste Reihenfolge: `set.pop()` zieht nach
+  Speicheradresse. Bis 2026-12-20 begann `fuchs.randschleifen` so jede Randschleife woanders, und die Fransen am Poncho
+  der Drachenmaid (jeder dritte Randpunkt) saßen bei jedem Lauf anders. Seitdem wird nach Index sortiert; die Sheets
+  sind von Lauf zu Lauf pixelgleich. Wer Elemente aus einer Menge nimmt, sortiert sie vorher.
+  Drachenmaid und Feenkönigin sind am 2026-12-20 danach neu gerendert und eingespielt (die Feenkönigin damit auch auf dem
+  Ballettschuh-Golem vom 2026-12-19, 18:16); die Fuchsmagierin im Spiel weicht davon in 4 Pixeln ab und blieb, wie sie ist.
 
 - Gleichmäßige Wandstärke (`dicke(..., gleich=True)`) zieht an Schalen mit geglätteten Rändern
   Stacheln. Helm und Brustpanzer nehmen deshalb `gleich=False`.

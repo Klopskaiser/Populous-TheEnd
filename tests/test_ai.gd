@@ -506,6 +506,12 @@ func test_endless_building_scaling() -> void:
 	# before expanding, so the "full base" must include it for this check.
 	w.building_manager.place(preload("res://scenes/buildings/forester.tscn"),
 		tribe, Vector2i(56, 58), 0, true)
+	# Since 2026-12-20 every AI builds a ritual chamber after the temple: the golem
+	# spells only charge while one stands (Tribe.SPELL_PREREQUISITES).
+	check(ai._next_building_scene(ai.build_tick_cache()) == AIController.RITUAL_CHAMBER_SCENE,
+		"after the temple the AI builds the ritual chamber as the golem key")
+	check(w.building_manager.place(AIController.RITUAL_CHAMBER_SCENE,
+		tribe, Vector2i(64, 58), 0, true) != null, "chamber placed")
 	# 10h Teil 2: jede noch ausbaubare Huette ohne Regal bekommt zuerst eines — das
 	# finanziert ihre Ausbaustufen ohne einen einzigen KI-Befehl. Steht VOR den
 	# Werkstaetten (Wohnraum vor Fahrzeugen), also hier abarbeiten.

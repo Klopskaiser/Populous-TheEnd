@@ -114,8 +114,14 @@ static func map_ids() -> PackedStringArray:
 	return PackedStringArray(["island", "plateau", "seenland", ISLAND_LARGE,
 		"flusstal", "kontinent", "inselreich", "rampen", VOLCANO_WORLD])
 
+## Worlds of the campaign missions (2026-12-20): generated like the maps, but not in
+## map_ids() - the skirmish menu does not offer them.
+static func mission_map_ids() -> PackedStringArray:
+	return PackedStringArray([WorldDornwildnis.MAP_ID])
+
 static func display_name(map_id: String) -> String:
 	match map_id:
+		WorldDornwildnis.MAP_ID: return "Dornwildnis"
 		"island": return "Insel"
 		ISLAND_LARGE: return "Große Insel"
 		"seenland": return "Seenland"
@@ -130,7 +136,8 @@ static func display_name(map_id: String) -> String:
 ## "bergpass" (removed 2026-12-07) keeps its size so a save from it still fits its heights.
 static func map_size(map_id: String) -> int:
 	match map_id:
-		"seenland", "flusstal", ISLAND_LARGE, "bergpass", VOLCANO_WORLD: return LARGE_SIZE
+		"seenland", "flusstal", ISLAND_LARGE, "bergpass", VOLCANO_WORLD, \
+				WorldDornwildnis.MAP_ID: return LARGE_SIZE
 		"kontinent", "inselreich", "rampen": return HUGE_SIZE
 	return STANDARD_SIZE
 
@@ -161,6 +168,7 @@ static func generate(td: TerrainData, map_id: String, p_seed: int) -> void:
 		"inselreich": _gen_inselreich(td, p_seed)
 		"rampen": _gen_rampen(td, p_seed)
 		VOLCANO_WORLD: _gen_vulkanwelt(td, p_seed)
+		WorldDornwildnis.MAP_ID: WorldDornwildnis.generate(td, p_seed)
 		_: td.generate_island(p_seed)
 
 

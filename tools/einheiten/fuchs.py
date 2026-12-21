@@ -444,11 +444,14 @@ def randschleifen(ob):
     rand = {e for e in bm.edges if e.is_boundary}
     schleifen = []
     while rand:
-        e = rand.pop()
+        # feste Reihenfolge (seit 2026-12-20): set.pop() zog eine Kante nach Speicheradresse, Anfang und Lauf
+        # jeder Schleife wechselten von Lauf zu Lauf (die Fransen der Drachenmaid sassen jedes Mal anders)
+        e = min(rand, key=lambda x: x.index)
+        rand.discard(e)
         kette = [e.verts[0], e.verts[1]]
         while True:
             v = kette[-1]
-            weiter = [x for x in v.link_edges if x in rand]
+            weiter = sorted((x for x in v.link_edges if x in rand), key=lambda x: x.index)
             if not weiter:
                 break
             rand.discard(weiter[0])

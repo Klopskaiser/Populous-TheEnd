@@ -74,7 +74,11 @@ func start_placement(scene: PackedScene) -> void:
 	if probe == null:
 		return
 	_build_footprint = probe.footprint
+	var kind: StringName = probe.asset_kind()
 	probe.free()
+	# Campaign missions (2026-12-20): what the mission does not allow gets no ghost.
+	if _tribe != null and _tribe.mission_limits and kind not in _tribe.mission_buildings:
+		return
 	_build_scene = scene
 	_create_ghost()
 

@@ -166,6 +166,8 @@ var _stress_spell_index: int = 0
 ## The main menu's background battle (MatchConfig.Mode.MENU_BATTLE, user spec
 ## 2026-12-12): no HUD, no input, orbiting camera, silent; MenuBattle drives it.
 var _menu_mode: bool = false
+## Fog of war of this match (always present; disabled outside skirmish).
+var _fog: FogOfWar = null
 
 
 func _ready() -> void:
@@ -196,7 +198,8 @@ func _ready() -> void:
 	# Map (phase 7i): skirmish uses the chosen map; other modes use the default
 	# island. The map decides the grid size (128 or 256) and its heightmap.
 	var map_id: String = config.map_id if config.mode == MatchConfig.Mode.SKIRMISH \
-		or config.mode == MatchConfig.Mode.SURVIVAL else MapGenerator.DEFAULT_MAP
+		or config.mode == MatchConfig.Mode.SURVIVAL \
+		or config.mode == MatchConfig.Mode.MISSION else MapGenerator.DEFAULT_MAP
 	GameState.map_id = map_id
 	var td: TerrainData = MapGenerator.create_terrain(map_id, GameState.ISLAND_SEED)
 	if loading:
@@ -262,6 +265,14 @@ func _ready() -> void:
 		if config.mode != MatchConfig.Mode.SKIRMISH:
 			for spell in tribe.spells:
 				spell.charges = 1
+	# Fog of war (user spec 2026-12-20): per-tribe sight, on in skirmish only.
+	_fog = FogOfWar.new()
+	_fog.name = "FogOfWar"
+	add_child(_fog)
+	_fog.player_tribe = GameState.PLAYER_TRIBE
+	_fog.setup(td.size, tribes, _unit_manager, _building_manager,
+		config.fog_of_war and not _menu_mode)
+	FogOfWar.active = _fog
 	_selection.setup(_unit_manager, _tribe_commands, _build_menu, _spell_targeting,
 		_building_manager)
 	_ring_renderer.setup(_selection)
@@ -296,6 +307,12 @@ func _ready() -> void:
 		decor.name = "GroundDecor"
 		add_child(decor)
 		decor.setup(td, _terrain, _building_manager, GameState.ISLAND_SEED)
+	# Fog of war on screen (2026-12-20): darkening, hiding enemies and effects, ghosts.
+	if DisplayServer.get_name() != "headless" and _fog.enabled:
+		var fog_view: FogView = FogView.new()
+		fog_view.name = "FogView"
+		add_child(fog_view)
+		fog_view.setup(_fog, _unit_manager, _building_manager)
 	# Range rings for ranged units, toggled with G (phase 7f).
 	var ranges: RangeRenderer = RangeRenderer.new()
 	ranges.name = "RangeRenderer"
@@ -404,6 +421,8 @@ func _ready() -> void:
 		MatchConfig.Mode.SKIRMISH:
 			camera_anchor = _setup_skirmish(tribes, nav)
 			GameState.start_win_tracking()
+			# Start knowledge (2026-12-20): the enemy reincarnation sites are known.
+			_fog.reveal_start_sites()
 		MatchConfig.Mode.SURVIVAL:
 			# Tracking first: _setup_survival shields the wave tribe from it.
 			GameState.start_win_tracking()
@@ -411,7 +430,13 @@ func _ready() -> void:
 				camera_anchor = _setup_golem_survival(tribes, nav)
 			else:
 				camera_anchor = _setup_survival(tribes, nav)
+		MatchConfig.Mode.MISSION:
+			# Campaign mission (2026-12-20): tracking first, the director shields
+			# the scripted tribes from it.
+			GameState.start_win_tracking()
+			camera_anchor = _setup_mission(config, tribes, nav)
 
+	_fog.refresh_all()
 	# Start the camera over the player's base (skirmish) or the island centre.
 	_camera_rig.global_position = nav.cell_to_world(camera_anchor)
 
@@ -498,6 +523,7 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 			add_child(ai)
 			ai.setup(tribe, _tribe_commands, _unit_manager, _building_manager,
 				_tree_manager, nav, anchor)
+			ai.fog = _fog
 			ai.apply_personality(AIPersonality.from_id(personalities[tribe.id]))
 			print("KI %d: Persönlichkeit %s" % [tribe.id, ai.personality.display_name()])
 	if MapGenerator.has_totems(GameState.map_id):
@@ -690,6 +716,47 @@ func _setup_survival(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 		% SurvivalMode.WAVE_COUNT
 	print("Überleben: %d Spawnpunkte, erste Welle in %.0f s" % [
 		survival.spawn_cells.size(), survival.first_wave_delay])
+	return anchor
+
+
+## Campaign mission (user spec 2026-12-20): the MissionDirector builds the mission's
+## world from its script and runs goals, lines and cutscenes; MissionVoice speaks,
+## MissionHud shows. The side bar offers only what the mission allows.
+func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
+	var director: MissionDirector = MissionDirector.new()
+	director.name = "MissionDirector"
+	add_child(director)
+	director.setup(MissionCatalog.create(config.mission_id), GameState.terrain_data, nav,
+		tribes, _unit_manager, _building_manager, _tribe_commands, GameState, _tree_manager)
+	director.camera = _camera_rig
+	director.fog = _fog
+	director.end_screen = _end_screen
+	var voice: MissionVoice = MissionVoice.new()
+	voice.name = "MissionVoice"
+	director.add_child(voice)
+	director.voice = voice
+	var hud: MissionHud = MissionHud.new()
+	hud.name = "MissionHud"
+	$UI.add_child(hud)
+	# Below the end screen, which has to cover everything once the mission is decided.
+	$UI.move_child(hud, _end_screen.get_index())
+	hud.setup(director)
+	var anchor: Vector2i = director.build()
+	var player: Tribe = tribes[GameState.PLAYER_TRIBE]
+	var spell_ids: Array[StringName] = []
+	for spell in player.spells:
+		spell_ids.append(spell.id)
+	_sidebar.apply_mission_limits(player.mission_buildings, spell_ids)
+	# Picture check of the mission's screen (`-- mission-shots=<folder>`, MissionShots).
+	if MissionShots.requested_folder() != "" and DisplayServer.get_name() != "headless":
+		var shots: MissionShots = MissionShots.new()
+		shots.name = "MissionShots"
+		shots.folder = MissionShots.requested_folder()
+		add_child(shots)
+	# The opening cutscene starts once the camera stands over the start (end of _ready).
+	director.start.call_deferred()
+	print("Mission %s: %s (%s)" % [config.mission_id, MissionCatalog.title(config.mission_id),
+		MissionCatalog.world_name(config.mission_id)])
 	return anchor
 
 
@@ -1455,6 +1522,7 @@ func _snapshot_context(with_scenario: bool = false) -> SnapshotContext:
 		ctx.camera = _camera_rig
 		ctx.survival = get_node_or_null("SurvivalMode") as SurvivalMode
 		ctx.totem_world = get_node_or_null("TotemWorld") as TotemWorld
+		ctx.fog = _fog
 		for child in get_children():
 			if child is AIController:
 				ctx.ai_controllers.append(child)
@@ -1512,6 +1580,7 @@ func _setup_from_save(data: Dictionary, tribes: Array[Tribe], nav: NavGrid) -> V
 		add_child(ai)
 		ai.setup(tribes[id], _tribe_commands, _unit_manager, _building_manager,
 			_tree_manager, nav, ai_data.get("anchor", Vector2i.ZERO))
+		ai.fog = _fog
 		ai.load_state(ai_data)
 		print("KI %d: Persönlichkeit %s (geladen)" % [id, ai.personality.display_name()])
 	if data.has("survival"):
@@ -1537,6 +1606,11 @@ func _setup_from_save(data: Dictionary, tribes: Array[Tribe], nav: NavGrid) -> V
 		_add_totem_world(tribes, anchors, ai_ids).load_state(td_state)
 	if data.has("tracking"):
 		GameState.load_tracking(data["tracking"])
+	# Fog of war (2026-12-20): explored land and memories as saved, sight recomputed.
+	if data.has("fog"):
+		_fog.load_state(data["fog"], restored["buildings"])
+	else:
+		_fog.refresh_all()
 	print("Spielstand geladen: %d Einheiten, %d Gebäude, Spielzeit %s" % [
 		units.size(), (restored["buildings"] as Array).size(),
 		TribeStats.format_time(GameState.match_time)])

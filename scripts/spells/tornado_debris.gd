@@ -24,6 +24,8 @@ enum Phase {LIFT, CARRY, FLING, SLIDE}
 var done: bool = false
 ## Wood carried; > 0 settles into a pile on landing, 0 = a sapling that vanishes.
 var wood: int = 0
+## Boards carried with the wood (Paket 2: a whirled-up mixed pile keeps both).
+var boards: int = 0
 var vanish: bool = false
 var terrain_data: TerrainData = null
 var wood_pile_manager: WoodPileManager = null
@@ -149,11 +151,21 @@ func _tick_slide(delta: float) -> void:
 		_settle()
 
 
-## Comes to rest: drop the carried wood as a pile at the resting spot.
+## Boards riding along (set right after setup, before the chunk enters the tree).
+func set_boards(p_boards: int) -> void:
+	boards = maxi(p_boards, 0)
+	if boards > 0:
+		vanish = false
+
+
+## Comes to rest: drop the carried wood (and boards) as a pile at the resting spot.
 func _settle() -> void:
 	done = true
-	if not vanish and wood > 0 and wood_pile_manager != null and not _in_water(position):
-		wood_pile_manager.deposit(position, wood)
+	if not vanish and wood_pile_manager != null and not _in_water(position):
+		if wood > 0:
+			wood_pile_manager.deposit(position, wood)
+		if boards > 0:
+			wood_pile_manager.deposit(position, boards, true)
 
 
 func _ground(pos: Vector3) -> float:
@@ -179,6 +191,6 @@ func _ready() -> void:
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sprite.pixel_size = WoodPile.SPRITE_PIXEL_SIZE
-	sprite.texture = WoodPile._make_texture(maxi(wood, 1))
+	sprite.texture = WoodPile._make_texture(wood if wood + boards > 0 else 1, boards)
 	sprite.position.y = float(WoodPile.SPRITE_H) * WoodPile.SPRITE_PIXEL_SIZE * 0.5
 	add_child(sprite)

@@ -61,7 +61,7 @@ def main():
                 blatt.paste(z, (k * H, 0))
         auf_grund(blatt, 3).save(os.path.join(ziel, '%s_%s.png' % (einheit, anim)))
     # GIF: 20 Bilder je Sekunde, 6 Sekunden
-    reihenfolge = ['stand', 'idle', 'walk', 'cast', 'punch', 'kick', 'shove', 'attack', 'jump', 'carry', 'carry_walk', 'sit', 'roll',
+    reihenfolge = ['stand', 'idle', 'walk', 'cast', 'punch', 'kick', 'shove', 'attack', 'jump', 'carry', 'carry_walk', 'carry_boards', 'carry_boards_walk', 'sit', 'roll',
                    'drown', 'airborne', 'fly', 'dead_back', 'dead_front']
     anims = [a for a in reihenfolge if a in alle]
     fach = 2

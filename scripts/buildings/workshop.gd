@@ -74,6 +74,8 @@ const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const FIRE_RAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
 const AIRSHIP_SCENE: PackedScene = preload("res://scenes/units/airship.tscn")
 const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
+const TANK_CROSSBOW_SCENE: PackedScene = preload("res://scenes/units/steam_tank_crossbow.tscn")
+const TANK_CANNON_SCENE: PackedScene = preload("res://scenes/units/steam_tank_cannon.tscn")
 
 const C_WALL: Color = Color(0.45, 0.33, 0.2)
 const C_ROOF: Color = Color(0.32, 0.22, 0.12)
@@ -141,6 +143,8 @@ static func scene_for_kind(kind: StringName) -> PackedScene:
 		&"fireram": return FIRE_RAM_SCENE
 		&"airship": return AIRSHIP_SCENE
 		&"flak": return FLAK_SCENE
+		&"steam_tank_crossbow": return TANK_CROSSBOW_SCENE
+		&"steam_tank_cannon": return TANK_CANNON_SCENE
 	return SIEGE_SCENE
 
 
@@ -149,6 +153,9 @@ static func wood_for_kind(kind: StringName) -> int:
 		&"fireram": return Balance.FIRERAM_WOOD
 		&"airship": return Balance.WHARF_AIRSHIP_WOOD
 		&"flak": return Balance.FLAK_WOOD
+		# Boards (SteamFactory.stock_uses_boards).
+		&"steam_tank_crossbow": return Balance.STEAM_TANK_CROSSBOW_BOARDS
+		&"steam_tank_cannon": return Balance.STEAM_TANK_CANNON_BOARDS
 	return CATAPULT_WOOD
 
 
@@ -157,6 +164,10 @@ static func work_for_kind(kind: StringName) -> float:
 		&"fireram": return Balance.FIRERAM_WORK_PER_RAM
 		&"airship": return Balance.WHARF_WORK_PER_AIRSHIP
 		&"flak": return Balance.WHARF_WORK_PER_FLAK
+		&"steam_tank_crossbow":
+			return Balance.STEAM_TANK_CROSSBOW_BOARDS * Balance.STEAM_WORK_PER_BOARD
+		&"steam_tank_cannon":
+			return Balance.STEAM_TANK_CANNON_BOARDS * Balance.STEAM_WORK_PER_BOARD
 	return WORK_PER_CATAPULT
 
 
@@ -166,7 +177,9 @@ static func kind_label(kind: StringName) -> String:
 		&"siege": return "Katapulte"
 		&"fireram": return "Feuerrammen"
 		&"airship": return "Luftschiffe"
-		&"flak": return "Bolzenwerfer"
+		&"flak": return "Bolzenwerfer Ausf. A"
+		&"steam_tank_crossbow": return "Bolzenwerfer Ausf. B"
+		&"steam_tank_cannon": return "Dampfpanzer"
 	return String(kind)
 
 
@@ -335,9 +348,16 @@ func _dispatch_fetch(brave: Brave) -> void:
 ## (they are that workshop's protected stock — user anti-theft rule).
 func stock_wood() -> int:
 	var total: int = 0
+	var boards: bool = stock_uses_boards()
 	for pile in _available_stock_piles():
-		total += pile.amount
+		total += pile.count_of(boards)
 	return total
+
+
+## The stock material: wood, or boards for a board building (the Dampfmaschinenhalle,
+## Paket 3) — its workers fetch boards (Brave._job_uses_boards) and production takes them.
+func stock_uses_boards() -> bool:
+	return builds_with_boards()
 
 
 ## Entrance-radius piles this workshop may actually use: skips those owned by
@@ -347,7 +367,7 @@ func _available_stock_piles() -> Array:
 	if wood_pile_manager == null:
 		return out
 	for pile in wood_pile_manager.piles_in_radius(delivery_point(), ABSORB_RADIUS):
-		if pile.amount > 0 and not _pile_reserved_by_peer(pile):
+		if pile.count_of(stock_uses_boards()) > 0 and not _pile_reserved_by_peer(pile):
 			out.append(pile)
 	return out
 
@@ -381,8 +401,15 @@ func wants_more_stock_wood() -> bool:
 	var incoming: int = 0
 	for b in occupants:
 		if is_instance_valid(b):
-			incoming += b.carried_wood + b.claimed_tree_yield()
+			incoming += b.carried_of(stock_uses_boards()) + b.claimed_tree_yield()
 	return stock_wood() + incoming < stock_target()
+
+
+## Whether a worker standing OUTSIDE should go fetch stock wood (Brave.
+## _choose_workshop_task) rather than walk back in: the workshop fetches only
+## between products (the Sägewerk overrides this and fetches while sawing).
+func wants_outside_fetch() -> bool:
+	return not production_active and wants_more_stock_wood()
 
 
 # --- Production ----------------------------------------------------------------------
@@ -437,11 +464,12 @@ func _tick_active(delta: float) -> void:
 		for pile in _available_stock_piles():
 			if taken >= need:
 				break
-			taken += wood_pile_manager.take_from_pile(pile, need - taken)
+			taken += wood_pile_manager.take_from_pile(pile, need - taken,
+				stock_uses_boards())
 		if taken < need:
 			# Race lost (someone absorbed the piles): put the rest back.
 			if taken > 0:
-				wood_pile_manager.deposit(delivery_point(), taken)
+				wood_pile_manager.deposit(delivery_point(), taken, stock_uses_boards())
 			return
 		production_active = true
 		work_done = 0.0
@@ -659,10 +687,22 @@ func eject_occupants(killed: bool) -> void:
 
 
 func destroy() -> void:
+	# The material of a product in progress lies at the entrance again (new
+	# buildings, user spec 2026-12-20: no stored wood or boards are lost).
+	if production_active and returns_material_on_destroy() and wood_pile_manager != null \
+			and product_wood() > 0:
+		wood_pile_manager.deposit(delivery_point(), product_wood(), stock_uses_boards())
 	production_active = false
 	work_done = 0.0
 	_release_all_occupants()
 	super.destroy()
+
+
+## Whether destroy() puts the material of the product in progress back on the
+## ground. Off for the old workshops (their rule: lost with the building); the
+## Sägewerk, Dampfmaschinenhalle and Tierfarm turn it on.
+func returns_material_on_destroy() -> bool:
+	return false
 
 
 func _release_all_occupants() -> void:

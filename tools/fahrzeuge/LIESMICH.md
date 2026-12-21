@@ -66,6 +66,62 @@ als `Hull` mit ihren Texturen. Das Spiel multipliziert die graue Hülle mit der 
 Größe wie geliefert (`LUFTSCHIFF_MASSSTAB` 1,0: 2,4 m breit, 2,85 m lang, 3,85 m hoch). Export
 mit `bildformat='AUTO'`, damit die PNGs PNG bleiben. Keine eigene Fahne: der Ballon ist sie.
 
+*Texturfix (2026-12-20).* Am Korb überlagerten sich die Texturen. Ursache: Wände und Boden der
+Gondel sind im Rohmodell zweilagig ohne Dicke. Außen- und Innenseite (bzw. Ober- und Unterseite)
+liegen genau aufeinander, mit umgekehrter Normale und anderem Texturausschnitt, und alle
+Materialien waren beidseitig (`doubleSided`). So zeichnete die Grafikkarte an jeder Stelle zwei
+Flächen in derselben Tiefe (Z-Fighting). `huelle_reparieren` sucht je Material die Flächen mit einer
+Gegenfläche (umgekehrte Normale, unter 5 mm Abstand; `luftschiff_antrieb.huelle_doppelt`) und
+macht Materialien mit mindestens 75 % solcher Flächen einseitig: Wand `tx150` (12 von 16) und
+Boden `tx138` (4 von 4). Die Streben `tx160` (einlagig, Normalen uneinheitlich) und der Ballon
+bleiben beidseitig. Alle Rohmaterialien hatten außerdem Rauheit 0 und eine Glanztextur
+(`KHR_materials_specular`), das gab spiegelnde, flimmernde Lichter; jetzt Rauheit 0,9 ohne
+Glanztextur. `quelle\airship.glb` bleibt unverändert.
+
+*Dampfantrieb (2026-12-20).* Nutzervorgabe: dampfbetrieben wie Dampfpanzer und Bolzenwerfer. Die
+Teile baut `luftschiff_antrieb.py` (von `fahrzeuge_bauen.py` importiert, kein eigener Aufruf; Texturen
+und Baukasten aus `bolzenwerfer_turm_bauen.py` und `dampfpanzer_bauen.py` abgeschrieben, Maße oben im
+Modul in Spielkoordinaten). Hinter der Heckwand hängt eine Heckgalerie (z −1,37 … −1,95, 0,88 m breit,
+Oberkante y 0,635) auf zwei Auslegerbalken unter dem Deckboden (Oberkante 0,595, also 5 mm unter
+dem Boden, nie koplanar). Darauf stehen ein Kessel (Radius 0,17, Haube, Messingbänder, Dampfdom,
+Feuertür mit Glut nach hinten) mit eisernem Schornstein und gezackter Krone (Spitzen bei y 2,00, in
+der Mündung ein Funkengitter, zwei Spannstangen zu den Heckstreben) sowie eine liegende
+Dampfmaschine: Zylinder vor der Kurbel, Kolben mit Kreuzkopf, Pleuel, Kurbelwelle mit Schwungrad
+und Riemenscheibe. Der Riemen läuft außen rechts (x −0,49) hoch auf die obere Welle in einem Bock;
+ein Kegelradgetriebe treibt die Vierblattschraube hinten (Radius 0,42, Nabe y 1,45, z −2,04).
+Passagierplätze und Ballon bleiben frei: das Skript prüft, dass kein Vertex des Antriebs im
+Deckraum der Gondel (|x| < 0,69, z > −1,355, y 0,6 … 2,2) oder im Ballonkasten liegt; die
+Schornsteinmündung hat 0,61 m Abstand zur Hülle, der höchste Punkt (y 2,00) liegt 0,43 m unter der
+Ballonunterkante. Maße mit Antrieb: 2,41 × 3,57 × 3,85 m (z −2,15 … +1,42; Gondel und Ballon
+bleiben mittig). Dreiecke: 2 730, davon 2 622 für den Antrieb.
+
+| Knoten | Ursprung (Spielkoordinaten) | Bewegung |
+|---|---|---|
+| `Engine` | Modellursprung | fest: Galerie, Ausleger, Kessel, Schornstein, Zylinder, Gleitbahnen, Lagerböcke, Bock, Getriebe, Dampfrohr, Spannstangen |
+| `Flywheel` | Achse der Kurbelwelle (−0,33; 0,95; −1,79) | dreht um x; positiv = oben nach vorn. Trägt Kurbelscheibe und Zapfen (in Ruhe vorn bei z −1,74) und die untere Riemenscheibe. |
+| `Pulley` | obere Welle (−0,49; 1,45; −1,90) | dreht um x wie `Flywheel` (gleich große Scheiben, Anteil 1,0) |
+| `Propeller` | Nabe (0; 1,45; −2,04) | dreht um z: `rotation.z = 2,0 × Flywheel.rotation.x` (`KEGEL_UEBERSETZUNG`) |
+| `Piston` | Kreuzkopf (−0,20; 0,95; −1,57) | gleitet in z, Ruhelage = vorderer Totpunkt |
+| `ConRod` | Kurbelzapfen (−0,20; 0,95; −1,74) | Lage und Neigung aus dem Kurbelwinkel, sonst löst es sich von der Kurbel |
+| `Belt` | Modellursprung | fest; Textur läuft in v |
+| `Chimney` | leer, Schornsteinmündung (0,18; 1,92; −1,64) | Ort der Dampfwolken |
+
+Kurbeltrieb wie beim Dampfpanzer, mit `t = Flywheel.rotation.x`, `r = 0,05`, `L = 0,17`:
+`Piston.position.z = −1,57 − (r(1 − cos t) + L − sqrt(L² − r² sin² t))`,
+`ConRod.position = (−0,20; 0,95 − r sin t; −1,79 + r cos t)`, `ConRod.rotation.x = −asin(r sin t / L)`.
+Das Bauskript stellt diese Rechnung in 36 Schritten nach und misst den Versatz zwischen Pleuel,
+Zapfen und Kreuzkopf (0 mm), danach den Freigang aller bewegten Teile über eine Umdrehung
+(kleinster Abstand 6 mm). Riementextur: `uv.y −= t / 2π × 2,6400` (eine Umdrehung der Kurbelwelle;
+ändert sich mit Riemenlänge oder Scheibenradius, Protokollzeile „Riemen“). Das Spiel bewegt die
+Teile noch nicht; ohne Spielcode steht der Antrieb still.
+
+Texturen: `texturen_luftschiff\*.png` (gerechnet, ohne Farbprofil). Blender-Bilder mit
+Rückseitenausblendung wie im Spiel: `bilder_luftschiff\luftschiff_*` (ganzes Schiff, Heck in Ruhe und
+gedreht, Korb, Maschine in vier Kurbelstellungen). Spiel-Renderer: `diag_vehicle_models.gd` mit dem
+Ordner `tools\fahrzeuge\bilder_luftschiff` (Bilder 7 und 8). Die Nahaufnahmen `g_*.png` dort stammen
+aus einem einmaligen Hilfsskript (Spiel-Renderer, Maschine bei t = 2,0 rad mit den Formeln oben) und
+werden nicht neu erzeugt. Das Protokoll ist `bau_protokoll.txt` wie bei Katapult und Feuerramme.
+
 **Katapult und Feuerramme.** Vorderseite +Z, Boden bei y = 0, ein Wimpel `Flag` für die Stammesfarbe (im
 Rohmodell gibt es keinen), Texturen auf 1024 Pixel verkleinert.
 
@@ -131,7 +187,9 @@ bash tools/fahrzeuge/bauen_und_zeigen.sh
 ### Aufbau
 
 Lafette auf vier Bohlenrädern mit Eisenreifen, hinten ein Deck mit der Dampfmaschine: stehender
-Kessel mit Schlot, Zylinder, Schwungrad und Riemenscheibe. Vorn auf einem Drehkranz der Turm mit
+Kessel mit Schlot, Zylinder, Schwungrad und Riemenscheibe. Der Schlot trägt seit 2026-12-20 die
+gezackte Eisenkrone der Dampfpanzer (Funktion `schornstein`, Zackenspitzen bei `SCHLOT_Y1` 1,40,
+`Chimney` innen in der Krone bei `SCHLOT_MUENDUNG` 1,35); vorher hatte er einen Messingkragen. Vorn auf einem Drehkranz der Turm mit
 der Armbrust: Trommel, zwei Wangen, Schaft, zwei Wurfarme mit Eisenbändern in einer Klammer,
 darüber das offene Magazin. Der Riemen läuft auf die Turmscheibe hinter dem Turm; Winkelgetriebe
 und Schnecke führen (unsichtbar) durch die Turmachse auf die Kurbel in der linken Wange. Die Kurbel
@@ -243,3 +301,149 @@ Ruhelage hinterer Totpunkt) bleibt zum Vergleich. Es schreibt nur noch nach
 `texturen_bolzenwerfer\`, Protokoll `bau_protokoll_bolzenwerfer.txt`. Aufruf wie oben im Abschnitt
 „Bauen“ mit `bolzenwerfer_bauen.py`. Sein Vertrag (Federweg 0,168 rad, Riementextur 6,9093 je
 Spannradumdrehung, Knoten `CockWheel`) passt nicht mehr zu `FlakRig`.
+
+
+## Dampfpanzer (seit 2026-12-20)
+
+Zwei Dampfpanzer, ganz aus Code wie der Bolzenwerfer (Texturen, `Teil`, `dreh`, `kasten` usw. sind
+aus `bolzenwerfer_turm_bauen.py` übernommen). Nur Modelle; Spielcode, Werte und Szenen gibt es
+noch nicht.
+
+- `dampfpanzer_bauen.py` mit dem Argument `bolzen`, `kanone` oder `alle` (dazu `nur-modell`, dann
+  ohne Blender-Bilder). Bequemer: `bash tools/fahrzeuge/dampfpanzer_bauen.sh [bolzen|kanone|alle]
+  [nur-bauen]` startet Blender, wartet auf „fertig“, importiert und rendert die Optik-Diagnose
+  `tests\diag_steam_tank_models.gd` (ohne `--headless`) nach `bilder_dampfpanzer\`.
+- Ausgang `assets\models\units\steam_tank_crossbow.glb` und `steam_tank_cannon.glb`, Texturen
+  `texturen_dampfpanzer\`, Protokoll `bau_protokoll_dampfpanzer.txt`, Bilder `bilder_dampfpanzer\`
+  (`blender_*` aus Blender, die übrigen aus dem Spielrenderer, dazu `messwerte.txt`).
+
+### Aufbau
+
+Beide haben einen geschlossenen Bohlenrumpf mit Eisenkanten und Sehschlitzen (die Besatzung sitzt
+innen), vorn einen Rammbalken mit fünf Eisenspitzen, einen Kessel mit gezackt gekröntem
+Schornstein, Bohlenräder mit Eisenreifen und Dornen, eine liegende Dampfmaschine (Zylinder fest an
+der Rumpfwand, Kolben mit Kreuzkopf, Pleuel auf den Kurbelzapfen der Schwungradwelle) und
+Riemen von der Kurbelwelle auf Antriebsscheiben an einer Radachse. Die Waffe sitzt auf einem
+Drehturm mit Neigeknoten. Der Rumpf des Bolzenwerferpanzers ist seit der dritten Runde 0,20 m
+höher (Dach 1,45), damit die Armbrust über die großen Vorderräder ragt; der Schornstein endet
+trotzdem bei 3,00 m.
+
+| | Bolzenwerferpanzer | Kanonenpanzer |
+|---|---|---|
+| Maße B × L × H | 2,30 × 3,30 × 3,00 m | 2,60 × 3,70 × 3,00 m |
+| Räder (Radius = Achshöhe, Dornen) | vorn 0,90 (+0,07), hinten 0,35 (+0,05) | viermal 0,725 (+0,065) |
+| Dreiecke | 5654 | 6912 |
+| Schornsteine | einer, gerade | zwei (`Chimney`, `Chimney2`), seitlich schräg aus dem Kessel, dann senkrecht |
+| Waffe | Armbrust mit Spanntrieb und Klappmagazin | Bombarde im Holzschlitten auf einer Rohrwiege, Kugelmagazin für drei Kugeln |
+| Schwenk / Neigung | ±100° / −15° … +10° | ±80° / −15° … +10° |
+
+Die Maße gelten über alles, also mit Dornen, Naben und Rammspitzen.
+
+### Knoten
+
+```
+Body, Wheel_FL/FR/RL/RR, Flywheel, Pulley, PulleyDrive, Belt, Piston, ConRod, Flag, Chimney (Kanone: Chimney2)
+Turret                    leer, Turmachse auf dem Kranz, dreht um y
+  TurretBody              Trommel, Lagerbock bzw. Wangen, Schildzapfen
+  Elevation               Neigeknoten, Ursprung in der Neigeachse, dreht um x
+    Bolzen: Crank, Rod, Slider, Limb_L > String_L, Limb_R > String_R, Bolt, Magazine > MagazineBolts, Muzzle
+    Kanone: Sled > {Barrel > {Muzzle, BreechHatch}, BallMagazine > {Ball_1, Ball_2, Ball_3, MagazineLid}}
+```
+
+- **Räder:** wie bei den anderen Fahrzeugen; positive Drehung um x rollt vorwärts. Andere
+  Scheiben heißen bewusst nicht `Wheel…`.
+- **Riemen:** `Pulley` sitzt auf der Kurbelwelle, `PulleyDrive` auf der Vorderachse (Bolzen) bzw.
+  der Hinterachse (Kanone) und dreht mit dem Anteil `ANTRIEB_ANTEIL` (Bolzen 0,5455, Kanone
+  0,5417). Die Riementextur läuft je Umdrehung der Kurbelwellenscheibe um `RIEMEN_V_JE_UMDREHUNG`
+  in v (Bolzen 3,2986, Kanone 3,5478; im Spiel `uv.y -= Winkel / 2π × Wert`).
+- **Dampfmaschine:** Der Zylinder liegt in z vor der Kurbel (Bolzen rechts außen bei x −0,89,
+  Kanone beidseits bei x ±0,935). Ruhelage: Kurbelzapfen zeigt nach vorn, der Kolben steht am
+  vorderen Totpunkt. Mit `t = Flywheel.rotation.x`, Kurbelradius `r = 0,06` und Pleuellänge `L`
+  (Bolzen 0,24, Kanone 0,28):
+  `Piston.position.z = z0 − (r(1 − cos t) + L − sqrt(L² − r² sin² t))`, näherungsweise
+  `z0 + r(cos t − 1)` wie in `FlakRig.pose_engine` (`PISTON_STROKE` 0,06; Fehler höchstens 7,5 mm).
+  `ConRod` hat seinen Ursprung im Kurbelzapfen: `ConRod.position = (x, y_Welle − r sin t,
+  z_Welle + r cos t)`, `ConRod.rotation.x = −asin(r sin t / L)`. FlakRig bewegt `ConRod` nicht;
+  ohne diese zwei Zeilen löst sich das Pleuel von der Kurbel.
+- **Neigung:** `Elevation.rotation.x = −Neigung` (Neigung positiv = Mündung hoch). Achse Bolzen
+  y 1,88 z 0,30, Kanone y 1,51 z 0,35.
+- **Kanone:** Rückstoß über `Sled.position.z -= Rücklauf` (0 … 0,35 m). Weil `Sled` unter
+  `Elevation` hängt, läuft der Schlitten entlang der geneigten Rohrachse. `Barrel` bewegt sich
+  nicht gegen den Schlitten; `Muzzle` hängt am Rohr (z 1,27 in Ruhe).
+- **Kugelmagazin (Kanone):** `BallMagazine` ist eine offene Holzrinne auf dem hinteren Teil des
+  Schlittens, über der Pulverkammer. Sie steigt unter 45° nach hinten an und macht den Rücklauf
+  mit. Ihr unteres Ende ist offen: Der Boden endet 4,4 cm hinter `Ball_1`, nur die Seitenbretter
+  führen ihn weiter. `Ball_1` liegt über dem Ladeloch auf der geschlossenen `BreechHatch`. Zwei
+  Eisenstützen tragen das Rinnenende auf einem Reif hinter dem Loch; das Zündloch sitzt seitlich.
+  Ursprung von `BallMagazine` ist die Mitte von `Ball_1`, relativ zu `Sled` bei (0, 0,495, −0,400).
+  `Ball_1` (nächster Schuss), `Ball_2` und `Ball_3` sind Kugeln mit Radius 0,09. Sie haben ihren
+  Ursprung in der Kugelmitte und liegen relativ zu `BallMagazine` bei (0, 0, 0), (0, 0,131,
+  −0,131) und (0, 0,262, −0,262). Je Schuss rutscht eine Kugel um `NACHRUTSCH` (0, −0,131, 0,131)
+  nach, das sind 0,185 m entlang der Rinne.
+  - **Zustand mit n Kugeln:** `Ball_1` bis `Ball_n` sind sichtbar und stehen in Ruhelage, die
+    übrigen sind versteckt.
+  - **Nach einem Schuss:** `Ball_1` verschwindet. `Ball_2` bis `Ball_n+1` gleiten um `NACHRUTSCH`
+    auf den Platz davor. Danach setzt das Spiel sie auf ihre Ruhelage zurück und versteckt die
+    letzte, sodass Knotennummer und Platz wieder übereinstimmen.
+  - **Nachladen (im Spiel 3 s):** `MagazineLid` ist die Klappe über der Einfüllmündung am oberen
+    Ende. Ihr Ursprung liegt im Scharnier, relativ zu `BallMagazine` bei (0, 0,475, −0,380), Achse
+    lokal x. Offen gilt `MagazineLid.rotation.x = −1,40` (`LID_TILT`). Ablauf: Klappe auf, die
+    Kugeln erscheinen von oben (`Ball_3` zuerst), Klappe zu.
+- **Ladeluke (Kanone):** Oben in der Pulverkammer liegt unter `Ball_1` ein Ladeloch, relativ zu
+  `Barrel` von z −0,52 bis −0,30, ±54° um die Rohrachse (Sektoren 6 bis 8 des Rohrprofils, die
+  `dreh` mit `ohne` auslässt). Darunter liegt ein dunkler Schacht: Die Rohrhaut ist nur eine
+  Fläche, ohne ihn sähe man durch das Rohr hindurch.
+  - `BreechHatch` (Kind von `Barrel`) ist eine gewölbte Eisenklappe und öffnet als Fallklappe
+    nach innen, sodass `Ball_1` durchfällt. Nach oben aufgehen kann sie nicht, denn dabei würde
+    sie durch `Ball_1` schwenken.
+  - Scharnier relativ zu `Barrel` bei (0,117, 0,093, −0,410), Achse lokal z (längs zum Rohr).
+    Zu gilt `rotation.z = 0`, offen `BreechHatch.rotation.z = +1,05`.
+  - Die freie Kante liegt an einem festen Randstreifen (216 bis 226°), sonst passte die Klappe
+    nicht durch das Loch. Das Scharnier sitzt 4 mm innerhalb der Schachtwand.
+  - Ablauf im Spiel: Luke auf, `Ball_1` verschwindet nach unten, Luke zu, dann rutschen die
+    anderen nach.
+- **Schornsteine (Kanone):** Sie kommen bei x ±0,25, z −1,35 schräg seitlich aus dem Kessel
+  (Richtung (±0,45, 0,80, −0,25), 0,32 m), knicken an einem Kugelgelenk und steigen dann senkrecht
+  bis 3,00 m. Die Zackenkrone bleibt. `Chimney` liegt bei (0,401, 2,95, −1,434), `Chimney2` bei
+  (−0,401, 2,95, −1,434), innen in der Krone.
+- **Bolzenwerferpanzer:** Die Armbrust folgt dem Vertrag des Bolzenwerfers, damit `FlakRig` sie
+  bewegen kann. FlakRig rechnet im Raum des gemeinsamen Elternknotens; das ist hier `Elevation`.
+  Die Diagnose stellt die Spannphasen mit `FlakRig.setup` und `pose_cycle` selbst. Werte (Spielkoordinaten in Ruhe): Kurbel
+  auf der Neigeachse, Radius 0,137, Pleuel 0,40 bei x 0,14, Schieberzapfen y 1,98, vorn z 0,057
+  (Ruhelage), hinten z −0,228, Hub 0,284, Kerbe z 0,191. Die Sehne liegt bei Phase 0,4677 in der
+  Kerbe. Das Magazin hat sein Scharnier vorn unten (y 2,125 z 0,60) und klappt um 0,85 rad hoch;
+  `MagazineBolts` hat den Ursprung am Boden und wird in y skaliert.
+- **Abweichungen von FlakRig** (stehen auch in der Protokollzeile „Vertrag“): `LIMB_RELAX` 0,0933
+  statt 0,0683. Es gibt keine `TowerPulley` und keine `Anchor*`. `Pulley` und `Belt` treiben hier
+  die Räder; `pose_cycle` sollte sie beim Spannen nicht drehen.
+
+### Freigang
+
+Das Skript schwenkt den Turm in 5°-Schritten nach beiden Seiten bis zur Vorgabe (`BZ_SCHWENK` 100,
+`KN_SCHWENK` 80). Bei jedem Schritt prüft es fünf Neigungen (tief, halb, null, halb, hoch). Beim
+Kanonenpanzer kommen drei Rücklaufstellungen samt offener Klappe dazu, beim Bolzenwerferpanzer fünf
+Spannphasen samt hochgeklapptem Magazin. Wird die Vorgabe nicht erreicht, steht im Protokoll
+„VORGABE NICHT ERREICHT“. Mit BVH-Bäumen prüft es,
+ob ein Turmteil ein festes Teil berührt (8 mm Zugabe je Seite) oder den Turmkörper berührt (1,5 mm
+je Seite, ohne die gewollt durchgesteckten Schildzapfen). Die Räder gehen dabei als Hüllzylinder
+bis zur Dornspitze ein, weil sie sich drehen. Der erste Winkel mit Berührung begrenzt den
+Schwenkbereich. Stand: frei bis ±100° (Bolzen) und ±80° (Kanone). Dazu prüft es beim
+Kanonenpanzer Schlitten und Rohr gegen die eigene Wiege über den ganzen Rücklauf (frei; Prellklotz
+12 mm hinter dem Schlitten). Außerdem prüft es die Kugeln beim Nachrutschen gegen Rinne, Rohr,
+Schlitten und Klappe, und die Klappe beim Öffnen gegen Rinne, `Ball_3` und Rohr (frei). Die
+Ladeluke prüft es geschlossen gegen `Ball_1` und die Rinne. Geöffnet (vier Stellungen) prüft es sie
+ohne Zugabe auf echte Durchdringung mit Rohr, Rinne, Schlitten und `Ball_2`, ohne den
+Scharnierbereich (frei). Den kleinsten Abstand zum Rohr außerhalb von 6 cm um das Scharnier
+schreibt es ins Protokoll (5,0 mm).
+Beim Bolzenwerferpanzer misst es die echten Abstände von Kurbel und Pleuel über eine Umdrehung
+(Kurbel ≥ 8 mm, Pleuel ≥ 11,5 mm zum Turmkörper).
+
+### Stolpersteine
+
+- Radius = Achshöhe meint den Reifen ohne Dornen; die Dornen ragen 5 bis 7 cm unter den Boden
+  (y < 0), genau wie beim Rollen.
+- Den Wimpel sieht man von hinten nur als Kante; er liegt in der Ebene x = konstant.
+- Ein neues Teil am Turm muss in `info['neig']` stehen (oder am `TurretBody` hängen), sonst
+  behandelt die Freigangprüfung es als fest.
+- Die Rücklauf-Richtung ist −z in der geneigten Wiege, nicht in der Welt: `Sled.position` nie in
+  Weltkoordinaten setzen.

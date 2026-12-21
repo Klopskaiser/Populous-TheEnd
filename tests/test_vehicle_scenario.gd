@@ -21,6 +21,6 @@ func test_one_scenario_per_ground_vehicle() -> void:
 func test_labels() -> void:
 	check(MatchConfig.vehicle_label(MatchConfig.VEHICLE_CATAPULT) == "Katapult", "catapult label")
 	check(MatchConfig.vehicle_label(MatchConfig.VEHICLE_FIRE_RAM) == "Feuerramme", "fire ram label")
-	check(MatchConfig.vehicle_label(MatchConfig.VEHICLE_FLAK) == "Bolzenwerfer", "bolt thrower label")
+	check(MatchConfig.vehicle_label(MatchConfig.VEHICLE_FLAK) == "Bolzenwerfer Ausf. A", "bolt thrower label")
 	check(MatchConfig.vehicle_battle(MatchConfig.VEHICLE_FLAK).mode_label()
-		== "Fahrzeugszenario (Bolzenwerfer)", "mode label names the vehicle")
+		== "Fahrzeugszenario (Bolzenwerfer Ausf. A)", "mode label names the vehicle")

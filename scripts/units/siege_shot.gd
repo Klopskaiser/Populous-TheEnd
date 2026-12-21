@@ -46,6 +46,14 @@ const MIN_ROLL_DURATION: float = 1.0
 const LAVA_RADIUS: float = 0.8
 
 var done: bool = false
+## Flight of this shot: horizontal speed and arc height. The catapult keeps SPEED and
+## ARC_HEIGHT; the steam tank's cannon (Paket 3) fires a faster, flatter iron ball.
+var speed: float = SPEED
+var arc_height: float = ARC_HEIGHT
+## False for the cannon ball: no lava puddle at the impact (iron, not a fireball).
+var spawns_lava: bool = true
+## Look of the cannon ball: a dark iron sphere instead of the fireball (no embers).
+var iron_ball: bool = false
 var tribe_id: int = 0
 var target_pos: Vector3 = Vector3.ZERO
 ## True when the shot was AIMED at an airship: a miss fizzles in the air
@@ -137,10 +145,10 @@ func setup(p_tribe_id: int, from: Vector3, to: Vector3, p_shooter,
 func tick(delta: float) -> void:
 	if done:
 		return
-	_travelled += SPEED * delta
+	_travelled += speed * delta
 	var t: float = clampf(_travelled / _total, 0.0, 1.0)
 	position = _start.lerp(target_pos, t)
-	position.y += sin(t * PI) * ARC_HEIGHT
+	position.y += sin(t * PI) * arc_height
 	if _check_air_intercept():
 		return
 	_tick_look(delta, t)
@@ -251,6 +259,8 @@ func _building_at_impact():
 ## `wreck_buildings` off (the shot itself already damaged a building) the
 ## puddle never adds building lava contact on top.
 func _spawn_lava(wreck_buildings: bool) -> void:
+	if not spawns_lava:
+		return
 	var surge: LavaSurge = LavaSurge.new()
 	surge.setup(Vector3(target_pos.x,
 		terrain_data.get_height(target_pos.x, target_pos.z) if terrain_data != null
@@ -335,6 +345,18 @@ func _ready() -> void:
 		add_child(ball)
 		return
 	var sphere: SphereMesh = SphereMesh.new()
+	if iron_ball:
+		# The cannon ball (Paket 3): a dark iron sphere, no glow and no embers.
+		sphere.radius = 0.2
+		sphere.height = 0.4
+		ball.mesh = sphere
+		var iron: StandardMaterial3D = StandardMaterial3D.new()
+		iron.albedo_color = Color(0.16, 0.16, 0.17)
+		iron.metallic = 0.6
+		iron.roughness = 0.45
+		ball.material_override = iron
+		add_child(ball)
+		return
 	sphere.radius = 0.45
 	sphere.height = 0.9
 	ball.mesh = sphere
@@ -373,6 +395,8 @@ func _tick_trail(delta: float) -> void:
 		return
 	if _ball != null and not _ball.visible:
 		return   # the stone has not left the arm yet
+	if iron_ball:
+		return   # the cannon ball leaves no embers
 	for i in range(_trail.size() - 1, -1, -1):
 		var ember: MeshInstance3D = _trail[i]
 		if not is_instance_valid(ember):

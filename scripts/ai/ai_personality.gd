@@ -275,10 +275,12 @@ func _set_share(kind: StringName, value: float) -> void:
 			share_preacher = value
 
 
-## Ritual chambers wanted at this population (0 without the fox mage).
+## Ritual chambers wanted at this population. Without the fox mage still
+## AI_GOLEM_KEY_CHAMBERS since 2026-12-20: the golem spells only charge while a
+## finished chamber stands (Tribe.SPELL_PREREQUISITES); only she sacrifices.
 func ritual_target(population: int) -> int:
 	if ritual_chambers <= 0:
-		return 0
+		return Balance.AI_GOLEM_KEY_CHAMBERS
 	return mini(ritual_chambers, 1 if population < Balance.AI_RITUAL_SECOND_POP else 2)
 
 

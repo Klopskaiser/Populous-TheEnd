@@ -38,16 +38,27 @@ const C_BARK: Color = Color(0.47, 0.31, 0.18)
 const C_BARK_DARK: Color = Color(0.29, 0.19, 0.11)
 const C_CUT: Color = Color(0.82, 0.65, 0.42)
 const C_CUT_RING: Color = Color(0.64, 0.47, 0.29)
+## Sawn boards: pale yellowish planks with sharp corners and a darker end grain.
+const C_BOARD_LIGHT: Color = Color(0.93, 0.80, 0.55)
+const C_BOARD: Color = Color(0.84, 0.69, 0.43)
+const C_BOARD_DARK: Color = Color(0.62, 0.48, 0.28)
+const C_BOARD_END: Color = Color(0.74, 0.58, 0.34)
 
 static var _texture_cache: Dictionary = {}
 
 ## How long a pile burns before it is consumed (fire spells / lava).
 const BURN_TIME: float = 1.5
 
+## Wood (logs) in the pile.
 var amount: int = 0
+## Boards in the pile (Paket 2); amount + boards <= MAX_AMOUNT.
+var boards: int = 0
 ## Depot stock piles are not right-click targets (the depot's own click body
 ## must win); they become clickable again once the depot is destroyed.
 var clickable: bool = true
+## A sawmill's board store (Paket 2): ground deliveries never merge into it, so
+## wood dropped at the sawmill entrance cannot eat the board storage.
+var no_merge: bool = false
 ## Burn countdown (> 0 while alight); the WoodPileManager removes it at the end.
 var _burn_time: float = 0.0
 
@@ -56,7 +67,21 @@ var _click_body: StaticBody3D = null
 
 
 func space_left() -> int:
-	return MAX_AMOUNT - amount
+	return MAX_AMOUNT - amount - boards
+
+
+## Pieces of both kinds together.
+func total() -> int:
+	return amount + boards
+
+
+func is_empty() -> bool:
+	return amount + boards <= 0
+
+
+## Wood (`p_boards` false) or boards (true) in the pile.
+func count_of(p_boards: bool) -> int:
+	return boards if p_boards else amount
 
 
 # --- Burning (fire spells / lava) ---------------------------------------------
@@ -89,8 +114,21 @@ func burn_tick(delta: float) -> bool:
 
 
 func set_amount(value: int) -> void:
-	amount = clampi(value, 0, MAX_AMOUNT)
+	amount = clampi(value, 0, MAX_AMOUNT - boards)
 	_update_visual()
+
+
+func set_boards(value: int) -> void:
+	boards = clampi(value, 0, MAX_AMOUNT - amount)
+	_update_visual()
+
+
+## Sets wood or boards (the other kind stays).
+func set_count(p_boards: bool, value: int) -> void:
+	if p_boards:
+		set_boards(value)
+	else:
+		set_amount(value)
 
 
 func _ready() -> void:
@@ -129,7 +167,7 @@ func _update_visual() -> void:
 	# The whole pile grows with its wood count. The sprite's feet sit at the
 	# pile origin (offset == half height), so uniform scaling keeps the base on
 	# the ground while the pile gets visibly bigger.
-	var t: float = clampf(float(amount - 1) / float(MAX_AMOUNT - 1), 0.0, 1.0)
+	var t: float = clampf(float(total() - 1) / float(MAX_AMOUNT - 1), 0.0, 1.0)
 	scale = Vector3.ONE * lerpf(SCALE_MIN, SCALE_MAX, t)
 	if not is_inside_tree():
 		return
@@ -143,21 +181,27 @@ func _update_visual() -> void:
 		_sprite.pixel_size = SPRITE_PIXEL_SIZE
 		_sprite.position.y = float(SPRITE_H) * SPRITE_PIXEL_SIZE * 0.5
 		add_child(_sprite)
-	_sprite.texture = _make_texture(amount)
+	_sprite.texture = _make_texture(amount, boards)
 
 
-## Pixel-art stack: one log per wood unit (cached per amount, shared by all piles
-## and the tornado debris; tinting happens on the sprite, never on the texture).
-static func _make_texture(p_amount: int) -> ImageTexture:
-	var n: int = clampi(p_amount, 0, LOG_PIXELS.size())
-	if _texture_cache.has(n):
-		return _texture_cache[n]
+## Pixel-art stack: one log per wood unit, one plank pair per board (cached per
+## content, shared by all piles and the tornado debris; tinting happens on the
+## sprite, never on the texture). Boards lie at the bottom, the logs on top.
+static func _make_texture(p_amount: int, p_boards: int = 0) -> ImageTexture:
+	var nb: int = clampi(p_boards, 0, LOG_PIXELS.size())
+	var n: int = clampi(p_amount + nb, 0, LOG_PIXELS.size())
+	var key: Vector2i = Vector2i(n, nb)
+	if _texture_cache.has(key):
+		return _texture_cache[key]
 	var img: Image = Image.create(SPRITE_W, SPRITE_H, false, Image.FORMAT_RGBA8)
 	var shift: Vector2i = Vector2i(_centre_shift(n), 0)
 	for i in range(n):
-		_draw_log(img, LOG_PIXELS[i] + shift, i)
+		if i < nb:
+			_draw_board(img, LOG_PIXELS[i] + shift, i)
+		else:
+			_draw_log(img, LOG_PIXELS[i] + shift, i)
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
-	_texture_cache[n] = tex
+	_texture_cache[key] = tex
 	return tex
 
 
@@ -197,6 +241,31 @@ static func _draw_log(img: Image, at: Vector2i, index: int) -> void:
 				elif h % 11 == 0:
 					c = c.lightened(0.10)
 			img.set_pixel(at.x + x, at.y + y, c)
+
+
+## One board seen from the side: two flat sawn planks on top of each other in the
+## log's slot (sharp corners, pale wood, a straight grain line, darker end grain on
+## the left), so a board reads as cut timber next to the round logs.
+static func _draw_board(img: Image, at: Vector2i, index: int) -> void:
+	for plank in range(2):
+		var top: int = 1 + plank * 3     # planks on rows 1-2 and 4-5 of the slot
+		for y in range(2):
+			for x in range(LOG_LEN):
+				var c: Color = C_BOARD_LIGHT if y == 0 else C_BOARD
+				if x == 0:
+					c = C_BOARD_END
+				elif y == 1 and x == LOG_LEN - 1:
+					c = C_BOARD_DARK
+				else:
+					var h: int = _hash(x + at.x, y + top + at.y, index + 17)
+					if h % 9 == 0:
+						c = c.darkened(0.12)   # grain streak
+				img.set_pixel(at.x + x, at.y + top + y, c)
+		# shadow line under each plank
+		for x in range(1, LOG_LEN):
+			var sy: int = at.y + top + 2
+			if sy < at.y + LOG_THICK:
+				img.set_pixel(at.x + x, sy, C_BOARD_DARK)
 
 
 static func _hash(x: int, y: int, z: int) -> int:

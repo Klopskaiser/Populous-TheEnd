@@ -251,7 +251,7 @@ func test_flies_straight_across_water() -> void:
 
 # --- Deck combat ---------------------------------------------------------------------------
 
-func test_deck_firewarrior_fires_with_bonus_reach_only_standing() -> void:
+func test_deck_firewarrior_fires_with_bonus_reach() -> void:
 	var w: Dictionary = _make_world()
 	var ship: Airship = _spawn_ship(w, 0, w.nav.cell_to_world(Vector2i(60, 60)))
 	var fw: Unit = _board(w, ship, FIREWARRIOR_SCENE)
@@ -268,6 +268,35 @@ func test_deck_firewarrior_fires_with_bonus_reach_only_standing() -> void:
 		ticks += 1
 	check(victim.health < victim.max_health or victim.state == Unit.State.DEAD,
 		"the deck firewarrior hits a target at 10 m (8 + 3 reach)")
+	_free_world(w)
+
+
+## User spec 2026-12-20: the deck firewarriors fire while the ship flies too (a
+## passive move flies on and does not stop for it); a deck preacher converts
+## only while the ship stands, so the same pass converts nobody.
+func test_deck_firewarrior_fires_while_flying_preacher_does_not_convert() -> void:
+	var w: Dictionary = _make_world()
+	var ship: Airship = _spawn_ship(w, 0, w.nav.cell_to_world(Vector2i(40, 60)))
+	_board(w, ship, FIREWARRIOR_SCENE)
+	_board(w, ship, PREACHER_SCENE)
+	# 6 m beside the flight line: inside fire reach (8 + 3) and convert reach (5 + 3).
+	var victim: Unit = w.unit_manager.spawn_unit(
+		BRAVE_SCENE, 1, w.nav.cell_to_world(Vector2i(60, 66)))
+	victim.max_health = 10000
+	victim.health = 10000
+	ship.order_move(w.nav.cell_to_world(Vector2i(90, 60)), false, false)
+	var hit_in_flight: bool = false
+	var sat: bool = false
+	var ticks: int = 0
+	while ship.state == Unit.State.MOVE and ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+		if ship.state == Unit.State.MOVE and victim.health < victim.max_health:
+			hit_in_flight = true
+		sat = sat or victim.state == Unit.State.SIT
+	check(hit_in_flight, "the deck firewarrior hits the enemy while the ship flies past")
+	check(ship.position.x > 85.0, "the passive move flies on to its goal")
+	check(not sat and victim.tribe_id == 1, "the deck preacher does not convert from a moving ship")
 	_free_world(w)
 
 

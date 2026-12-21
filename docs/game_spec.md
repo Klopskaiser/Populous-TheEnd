@@ -318,6 +318,53 @@ steht also bei jedem Start gleich.
   Optionen, Beenden. Die Direktstarts (`-- startmission`, `-- survival` …) bleiben.
 - Prüfung: `tests/test_main_menu.gd`.
 
+### Kampagnenmissionen und Mission I.1 „Gejagt“ (Nutzervorgabe 2026-12-20)
+
+Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einstieg `00_roadmap.md`, Kampagne I in
+`04_kampagne_1_woelfin.md`). Hier steht, was gebaut ist.
+
+- **Modus:** `MatchConfig.Mode.MISSION` (zuletzt angehängt, Wert 7) mit `mission_id`; `MatchConfig.mission(id)`.
+  Welt, Zahl der Stämme und Schamaninnen kommen aus `MissionCatalog`; Nebel des Krieges ist an; kein Spielstand
+  (`can_save()` false). Start über Hauptmenü, Kampagne, oder `-- mission=wolf_1`.
+- **Katalog:** `MissionCatalog` (`scripts/missions/mission_catalog.gd`): je Mission Kampagne, Nummer, Titel, Welt,
+  Karten-ID, Stämme, Schamanin je Stamm (leer = keine) und das Skript (`create`).
+- **Missionswelten** sind eigene Karten und im Skirmish nicht wählbar: `MapGenerator.mission_map_ids()`. Erste
+  Welt: `WorldDornwildnis` (`scripts/missions/worlds/`, 288 Zellen, benannte Orte über `sites()`); Aussehen in
+  `WorldLook.for_map`. Steckbrief in `docs/kampagne/04_kampagne_1_woelfin.md`.
+- **Regie:** `MissionDirector` (Knoten, von `Main._setup_mission` angelegt) führt das Skript (`MissionScript`,
+  eine Unterklasse je Mission): Gebäude und Einheiten setzen (`place`, `spawn`, `man_tower`, `clear_trees`), Ziele
+  (`MissionObjective`: offen, erreicht, gescheitert, Nebenziel, Fortschritt „(2/5)“), Textzeilen (`say`,
+  `say_once`), Zwischensequenzen (`play_cutscene`), Zielmarke auf der Karte (`set_marker`), Sieg und Niederlage
+  (`win`, `lose` über `GameState.declare_winner`). Stämme ohne eigene Schamanin sind von der Niederlagenprüfung
+  ausgenommen; die Niederlage des Spielers bleibt die gewöhnliche Regel (keine lebende Einheit).
+- **Sperren:** „Gebäude und Zauber kommen über die Reise dazu, eines je Mission.“ `Tribe.mission_limits` mit
+  `mission_buildings` begrenzt, was der Spieler setzen darf (`building_unlocked`, Baumenü); Zauber hat er nur die,
+  die das Skript nennt (`allowed_spells`). Die Seitenleiste blendet alles andere aus
+  (`Sidebar.apply_mission_limits`). Der Weltensprung ist nie ein Zauber in der Leiste.
+- **Zwischensequenzen** (Anfang, Ende, selten dazwischen): Liste von Schritten `cam` (Kamerafahrt), `say`, `wait`,
+  `call`, `title` (Titelkarte), `flash`. Währenddessen schwarze Balken, keine Befehle, Kamera gesperrt
+  (`CameraRig.input_locked`, `set_view`). Leertaste, Enter oder Esc überspringen; alle `call`-Schritte laufen
+  trotzdem. Was die Kamera zeigt, sieht der Spieler trotz Nebel (`FogOfWar.add_eye`, `reveal_area`).
+- **Anzeige:** `MissionHud`: Zielliste oben rechts (Hauptziele, darunter Nebenziele), Textbox unten in der Mitte
+  mit Sprecher, Titelkarte, Lichtblitz.
+- **Sprachausgabe:** `MissionVoice`. Aufnahme unter `assets/audio/voice/<mission>/<zeile>.ogg` (auch .wav, .mp3),
+  sonst liest die Sprachausgabe des Systems den Text als Platzhalter (deutsche Stimme, Tonhöhe je Sprecher;
+  Projekteinstellung `audio/general/text_to_speech`). Ohne Aufnahme bleibt die Zeile
+  `1,4 s + 0,062 s je Zeichen`, mindestens 2,4 s stehen.
+- **Mission I.1 „Gejagt“** (`MissionWolf1`): die Werwölfin allein, ohne Zauber, ohne Gebäude, ohne
+  Reinkarnationsplatz. Ziele: dem Jagdtrupp (3 Krieger, 2 Feuerkrieger; verfolgt sie auf 40 m, nicht über den
+  Kamm) über den Dornkamm entkommen; die Jagdhalle von Federhang niederreißen und alle Bewaffneten des Dorfes
+  besiegen; zum Totem gehen. Nebenziel: die Holzfällerhütte niederreißen (sonst rüstet die Halle nach 150 s und
+  dann alle 90 s einen Jäger aus, höchstens zwei). Missionswerte als Konstanten im Skript: `HALL_HP` 240,
+  `TOWER_HP` 90, `LUMBER_HP` 120 (sie stürmt allein mit `RAID_DPS_PER_RAIDER`), `FEAR_RADIUS` 10 m (Unbewaffnete
+  fliehen in Panik vor ihr, nur Bewaffnete kämpfen), `HUNT_SIGHT`, `REINFORCE_*`, `TOTEM_REACH` 7 m. Niederlage:
+  sie stirbt.
+- Prüfung: `tests/test_mission.gd`, `tests/test_world_dornwildnis.gd`; Probelauf mit Bot
+  `tests/diag_mission_wolf1.gd`; Bildprüfung `-- mission=wolf_1 mission-shots=<ordner>` (`MissionShots`, nicht
+  headless).
+- Offen: Spielstand in der Mission, Kampagnenfortschritt und Übergang zur nächsten Mission, eigenes Aussehen der
+  Leute der Harpie, sichtbarer Sprung am Ende, Aufnahmen statt Platzhalterstimme.
+
 ### Fahrzeugszenarien (Nutzervorgabe 2026-12-12)
 
 - „Szenarios“ → **„Fahrzeugszenarien“** (`MainMenu._build_vehicles_page`, Seite `VEHICLES_PAGE`): je ein
@@ -414,6 +461,57 @@ steht also bei jedem Start gleich.
 - Prüfung: `tests/test_game_cursor.gd` (Bilder, Symbolwahl); Optik `tests/diag_cursor_look.gd -- <bild.png>`
   (Bogen aller Bilder, läuft headless); in einer echten Partie `tests/diag_cursor_badge.gd` (Symbol über Baum,
   Ausbildungslager, Baustelle, Haus, Gegner, Boden).
+
+### Nebel des Krieges (Nutzervorgabe 2026-12-20)
+
+Jeder Stamm sieht nur, was seine Einheiten und Gebäude sehen. Grundsätzlich an: in **jedem Skirmish** (ohne
+Menüschalter, `MatchConfig.fog_of_war`, im Spielstand; alte Skirmish-Stände bekommen ihn beim Laden) und für die
+künftige Kampagne. **Aus** im Überleben, in der Startmission, den Sandkästen, den Fahrzeugszenarien und der
+Menü-Kampfszene. Kern: `scripts/core/fog_of_war.gd` (`FogOfWar`, Kind von Main, `FogOfWar.active`); Darstellung
+`scripts/ui/fog_view.gd` (`FogView`) und `shaders/fog_of_war.gdshader`; Tests `tests/test_fog_of_war.gd`,
+Messung `tests/benchmark_fog.gd`.
+
+- **Sichtweiten** (Radien ab der Einheit, ohne Sichtlinie: Hügel verdecken nichts; Werte `Balance.FOG_*`):
+  Fußeinheiten 10 m (`FOG_SIGHT_UNIT`), Schamanin 15 m (`FOG_SIGHT_SHAMAN`), fertiger Wachturm 15 m ab der Mitte
+  (`FOG_SIGHT_WATCHTOWER`), jedes andere eigene Gebäude und jede Baustelle 8 m über den Grundriss hinaus
+  (`FOG_SIGHT_BUILDING_MARGIN`, Nutzerwahl 2026-12-20). Fahrzeuge so weit wie ihre Reichweite, mindestens 10 m
+  (`FOG_SIGHT_VEHICLE_MIN`): Katapult 16 m, Bolzenwerfer 14 m, Feuerramme 10 m (Reichweite 5 m), Luftschiff 10 m;
+  ein unbemanntes Fahrzeug sieht nichts. Goleminnen ihre Reichweite (`Golem.reach`, wächst mit), mindestens 10 m
+  (`FOG_SIGHT_GOLEM_MIN`, Nutzerwahl 2026-12-20). Eingebaut sind sie nur über `FogOfWar.sight_of`.
+- **Drei Zustände je Stelle:** unerkundet (nie gesehen), erkundet (einmal gesehen), sichtbar (jetzt gesehen).
+  Verlässt die Sicht eine Stelle, deckt sich der Nebel wieder zu (Nutzervorgabe 2026-12-20): **Gelände, Bäume und
+  zuletzt gesehene Gebäude bleiben, feindliche Einheiten, Fahrzeuge, Goleminnen, Zaubereffekte und Geschosse sieht
+  man nur mit aktiver Sicht.**
+- **Darstellung (Spieler):** unerkundet fast schwarz (Deckkraft 0,92), erkundet abgedunkelt (0,55), sichtbar normal
+  (`FogOfWar.DARK_*`). Eine bildschirmfüllende Schicht liest die Tiefe jedes Pixels, rechnet die Weltposition zurück
+  und dunkelt nach dem Sichtgitter des Spielers ab — Gelände, Bäume, Gebäude und Meer gleich; der Himmel bleibt.
+  Die letzten zwei Gitter werden über das Auffrischintervall überblendet, der Rand der Sicht gleitet. Feindliche
+  Sprites blendet der `UnitRenderer` aus (Transform auf null, auch der Schatten), Fahrzeuge und Goleminnen `FogView`
+  je Bild, ebenso alles in der Gruppe `FogOfWar.FX_GROUP` (jedes Geschoss und jeder Zaubereffekt über
+  `UnitManager.register_projectile`, nach seinem Ursprung), dazu Statussymbole, Sterne und Wasserspritzer.
+  Feindliche Einheiten außer Sicht lassen sich nicht anwählen oder angreifen; ein nie gesehenes Feindgebäude ist
+  für Zeiger, Rechtsklick und Hover nur Boden (`SelectionManager._fog_hides/_fog_shows`).
+- **Minimap ebenso:** dieselbe Abdunklung (außerhalb der Scheibe durchsichtig), Feindgebäude erst nach Sichtung,
+  Geister zerstörter als Quadrat, Feindeinheiten nur in Sicht.
+- **Gedächtnis der Gebäude** (RTS-üblich; Vorschlag des Auftrags 2026-12-20, so umgesetzt): ein einmal gesehenes
+  Feindgebäude bleibt bekannt (Mitte, Stamm, angreifbar, Reinkarnationsplatz). Wird es außer Sicht zerstört, bleibt
+  es als **Geist** (Kopie seiner Modelle beim Spieler, Eintrag bei der KI), bis der Stamm die Stelle wieder sieht.
+  Fällt ein Stamm, vergessen alle seine Gebäude (sein Ausscheiden ist öffentlich). Solange es steht, zeigt ein
+  gemerktes Gebäude im Nebel seinen **aktuellen** Zustand (Schaden, Ausbau) — kein eingefrorenes Bild.
+- **Startwissen** (Nutzerwahl 2026-12-20): jeder Stamm kennt von Anfang an die Reinkarnationsplätze der Gegner
+  (`FogOfWar.reveal_start_sites`): gemerkt, ihr Grundriss erkundet, die Umgebung bleibt dunkel.
+- **Technik:** Sichtgitter mit 2-m-Zellen (`FOG_CELL_SIZE`; 144er-Karte 72×72) als LA8-Bilder je Stamm; jede
+  Sichtquelle ist ein nativer `Image.blit_rect_mask` eines zwischengespeicherten Kreises bzw. Gebäudeumrisses,
+  Einheiten auf derselben Zelle mit gleicher oder kleinerer Sicht werden übersprungen. Neu berechnet wird nie je
+  Bild, sondern höchstens ein Stamm je Physikschritt, der am längsten fällige: der Spieler alle 0,25 s
+  (`FOG_UPDATE_INTERVAL`), die KIs alle 0,5 s (`FOG_UPDATE_INTERVAL_AI`). Gemessen (`benchmark_fog.gd`, 288er-Karte,
+  4 × 1000 Braves): 1,3 ms je Auffrischung in den Basen, 2,1 ms über die Karte verteilt, zusammen rund 13–21 ms je
+  Sekunde.
+- **Bewusst nicht:** keine Sichtlinie über Hügel; Geländeverformungen und Bäume im Nebel zeigen den aktuellen
+  Stand; Geräusche aus dem Nebel bleiben hörbar; die Stammesbalken der Seitenleiste bleiben. Nach dem Laden zeigt
+  ein Geist sich nur auf der Minimap (sein Modell gibt es nicht mehr).
+- **Vorschläge, offen:** Sichtweite der Goleminnen je nach Größe (statt nur Reichweite); große Goleminnen über den
+  Nebel hinaus sichtbar machen.
 
 ## 4. Einheiten & Steuerung
 
@@ -810,7 +908,8 @@ noch nicht (`AIGolems` kennt sie nicht).
 - **+20 % Bewegung** (`ANGEL_GOLEM_MOVE_SPEEDUP`): Lauftempo × 1,2; Haltungswechsel (Bücken, Krebsgang,
   Hinsetzen und Aufstehen) dauern 1 / 1,2 so lang. Angriffe, Takt und Drehen wie die normale Golemin dieser
   Größe.
-- Zauber: Kosten, Ladungen und Reichweite wie „Golemin beschwören" (800 Mana, 2 Ladungen, 10 m).
+- Zauber: Kosten, Ladungen und Reichweite wie „Golemin beschwören" (800 Mana, seit 2026-12-20 1 Ladung statt 2,
+  10 m; lädt nur mit fertiger Ritualkammer, §6 „Zaubersperre“).
 
 **Gemerkte Vorschläge für später (Nutzer 2026-12-19, noch nicht umgesetzt):**
 - wächst **nur durch Opfer in der Ritualkammer**: jedes Opfer, ob für Mana oder für andere Golems, zählt für
@@ -861,6 +960,20 @@ Auswahlring sind unverändert. Prüfung: `tests/test_flak.gd`.
 - **Luftschiff:** Die Feuerkrieger an Deck beschießen das befohlene Gebäude schon vorher zuerst, solange es
   in Reichweite ist, auch wenn Einheiten näher stehen (`Airship._tick_deck_firewarrior`). Getestet in
   `test_airship.gd` (`test_deck_firewarriors_keep_to_the_ordered_building`).
+
+### Luftschiff: Angriff im Flug (Nutzervorgabe 2026-12-20)
+- Die **Feuerkrieger an Deck** werfen jetzt auch, während das Luftschiff fliegt, nicht mehr nur im Stand.
+  Ziele, Reichweite (8 + 3 m) und Nachladezeit bleiben wie bisher; die Reihenfolge ist weiter: befohlene
+  Einheit, befohlenes Gebäude, sonst freies Feuer auf Einheiten, zuletzt Gebäude in Reichweite.
+- Ein **normaler Flugbefehl** hält dafür nicht an: das Schiff fliegt weiter und die Feuerkrieger
+  beschießen, was unterwegs in Reichweite kommt. Der **Angriffsmarsch** hält wie bisher an, sobald ein Ziel in
+  Reichweite ist.
+- **Prediger** an Deck bekehren weiter nur, solange das Schiff steht (die Bekehrung ist ein Kanal, der beim
+  Losfliegen abbricht). Die **Schamanin** hält das Schiff zum Zaubern wie bisher an (`halt_for_deck_cast`).
+- Code: `Airship._tick_deck_combat` (Prediger nur bei `state != MOVE`). Test:
+  `test_airship.gd`, `test_deck_firewarrior_fires_while_flying_preacher_does_not_convert`.
+- Für die **Dampfpanzer** (Paket 3) gilt später dasselbe Prinzip, dort schießt aber das Fahrzeug selbst
+  im Fahren.
 
 ### Bolzenwerfer (Nutzervorgabe 2026-12-11)
 Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FLAK_*`). Hieß bis
@@ -1167,7 +1280,9 @@ vier wie die bisherige Schamanin.
   (gebaut in `tools/einheiten`, `echse.py`, `echse_clips.py`; die Flamme steckt im Sprite). Nur Aussehen,
   ihre Idle ruht wie bei den anderen; ansehen mit `-- shamans=dragon_maid` oder
   `tests/diag_shaman_looks.gd -- <ordner> dragon_maid`. Die Feenkönigin ist am selben Tag auf dem
-  geänderten Ballettgolem neu gerendert (Flügel unverändert).
+  geänderten Ballettgolem neu gerendert (Flügel unverändert). Am 2026-12-20 sind beide noch einmal neu gerendert und
+  eingespielt: die Feenkönigin auf dem zuletzt gebauten Ballettgolem (2026-12-19, 18:16), die Drachenmaid mit fest
+  sitzenden Poncho-Fransen (Baukette jetzt reproduzierbar, `tools/einheiten/LIESMICH.md`, „Stolpersteine“).
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner
@@ -1239,6 +1354,21 @@ vier wie die bisherige Schamanin.
 
 - **Holz** ist die **einzige physische Ressource**. Braves sammeln es von **wilden Bäumen**;
   es wird für Bau und Ausbau von Gebäuden benötigt.
+- **Einheitliche Holzfuhren (Nutzervorgabe 2026-12-20):** ein Arbeiter (Brave, Techniker) trägt
+  höchstens **2 Holz** je Gang (`Balance.WORKER_CARRY_CAPACITY`, `Brave.CARRY_CAPACITY`; vorher 3),
+  später ebenso 2 Bretter. Die Ladung wird **immer ausgenutzt**: Bauholz und normales Sammeln
+  unterscheiden sich in der Fuhrengröße nicht mehr.
+  - **Baustelle, Ausbau, Reparatur, Werkstatt:** der Arbeiter hackt weiter, bis die Ladung voll ist
+    oder der Bau nicht mehr braucht, als er schon trägt (`Brave._job_wants_more_from_me`). Vorher
+    fragte er nach jedem Hieb `_job_wants_wood`, und die Baustelle zählte dabei seinen **eigenen**
+    restlichen Baum (`claimed_tree_yield`) schon als unterwegs: mit mehreren Arbeitern gingen die
+    letzten mit je einem Holz los. Ist der Baum vor voller Ladung leer, oder liegt nur ein kleiner
+    Stapel, holt er sich den Rest am nächsten Stapel oder Baum beim Bau (`_top_up_for_job`), statt
+    eine halbe Fuhre zu tragen. Bäume auf dem Bauplatz werden wie bisher ganz gefällt.
+  - **Einzelbaum-Rechtsklick:** füllt die Ladung jetzt ebenfalls (vorher ein Stück je Gang) und nimmt
+    dafür den Nachbarbaum, wenn der erste leer ist. Flächenauftrag und Nachschub wie bisher, nur mit 2.
+  - Die KI rechnet ihre Trupps über `Brave.CARRY_CAPACITY` und passt sich damit von selbst an.
+  - Prüfung: `tests/test_wood_loads.gd`.
 - **Hütten (Huts):** **7 Holz**, Platz für **10** Bevölkerung — und **ausbaubar in vier
   Stufen bis zum Wohnpalast** (Phase 10f):
 
@@ -1284,7 +1414,8 @@ vier wie die bisherige Schamanin.
 - **Ritualkammer (Nutzervorgabe 2026-11-16, `RitualChamber`):** seit 2026-11-22 **immer**
   im Baumenü (der Schalter „Ritualkammer (experimentell)“ in den Optionen ist entfallen; ein alter
   Eintrag `ritual_chamber` in `user://settings.cfg` wird beim nächsten Speichern entfernt);
-  die KI baut sie nie. **20 Holz, 3×3**, Ablauf wie ein Ausbildungsgebäude, aber **heraus
+  die KI baut sie nie (seit Phase 10n die Fuchsmagierin, seit 2026-12-20 jede KI eine als Schlüssel der
+  Golemzauber, die ohne fertige Kammer nicht laden; §6 „Zaubersperre“). **20 Holz, 3×3**, Ablauf wie ein Ausbildungsgebäude, aber **heraus
   kommt niemand** — der Brave ist nach **1 s** weg. Mana: **nach Zeit wie jedes Ausbildungsgebäude, mal
   `RITUAL_CHAMBER_MANA_MULT` 2** = 1,2/s, also wie bisher 1,2 je Opfer (Nutzervorgabe 2026-12-11); eine
   schnellere Kammer macht das Opfer billiger (0,5 s: 0,6). Bis dahin war die Rate so skaliert, dass ein
@@ -1681,7 +1812,8 @@ vier wie die bisherige Schamanin.
   - Die Werkstatt bleibt Sache der Braves.
 - **Bauvoraussetzungen („muss stehen“, `Tribe.BUILDING_PREREQUISITES`, `Tribe.building_unlocked`):**
   - Die Luftschiffwerft braucht eine fertige Ausbildungshalle, die Ritualkammer einen fertigen Tempel
-    oder Feuertempel.
+    oder Feuertempel, seit 2026-12-20 die Försterei eine fertige Kaserne (Nutzervorgabe, Naturzweig
+    Kaserne → Försterei; §6 „Zaubersperre“).
   - Fällt die Voraussetzung, ist der Bau wieder gesperrt; bereits stehende Gebäude arbeiten weiter.
   - Das Baumenü graut den Knopf aus (Tooltip „Gesperrt — benötigt …“), `TribeCommands.place_building`
     lehnt ab.
@@ -1702,7 +1834,7 @@ benutzbar und nicht gestürmt). Die Effekte sind reine Optik und ändern keine R
 | Hütte (alle fünf Stufen) | Besatzung drin ist und Braves entstehen (nicht pausiert, nicht am Bevölkerungs- oder Einheitenlimit) | Rauch aus Dachspitze, Rauchhaube, First oder Kamin |
 | Kaserne | ein Brave drin ausgebildet wird | Flamme und dünner Rauch am Feuerbecken, Staub am Übungspfahl |
 | Feuertempel | wie Kaserne | Flammen auf den fünf Feuerschalen, Funken aus der großen Schale |
-| Tempel | wie Kaserne | goldene Lichtpunkte aus den Laternenfenstern und am Knauf |
+| Tempel | wie Kaserne | seit 2026-12-20 abends: ruhiges blau-goldenes Licht (`glanz`) fällt aus den vier Kirchenfenstern der Laterne (bunt verglast mit Bleiruten, an allen Fenstern gleich; vorher Glutfenster mit aufsteigenden Lichtpunkten), goldene Lichtpunkte am Knauf |
 | Ausbildungshalle | wie Kaserne | Rauch aus dem Schornstein, Funken am Amboss |
 | Ritualkammer | wie Kaserne | violette Lichtpunkte über dem Altar |
 | Försterei | bezahlte Arbeiter einen Setzling ziehen oder pflanzen (nicht, wenn das Gebiet voll ist) | Blätter und grüne Lichtpunkte über dem Beet |
@@ -1723,6 +1855,219 @@ benutzbar und nicht gestürmt). Die Effekte sind reine Optik und ändern keine R
 - **Modelle dazu angepasst:** Die Werkstatt hat seit der Kombiwerkstatt eine Esse im Dach und im
   Hof vorn eine Feuerramme im Bau (das Katapult steht dahinter). Die Werft hat vorn links einen
   Bolzenwerfer im Bau mit Dampfkessel; das Trockengestell steht mit einer Tuchbahn hinter der Helling.
+
+### Bretter, Sägewerk und verstärkter Wachturm (Nutzervorgabe 2026-12-20, Paket 2)
+Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz, das zweite Baumaterial.
+- **Bretter als Material:** sie liegen in denselben Stapeln wie Holz (`WoodPile.amount` = Holz, neu
+  `WoodPile.boards`), **gemischt**, zusammen höchstens `WoodPile.MAX_AMOUNT` (5) Stück. Das Sprite zeichnet je Brett
+  zwei flache helle Planken mit Stirnholz unter die Stämme (`WoodPile._draw_board`). Bretter **brennen** mit dem
+  Stapel und **fliegen mit dem Wirbelsturm** (`TornadoDebris.boards`). Jede Stapel-API des `WoodPileManager`
+  (`deposit`, `take_from_radius`, `take_from_pile`, `add_to_pile`, `wood_in_radius`, `nearest_pile`,
+  `wood_near_positions`) hat einen optionalen Schalter `boards`; ohne ihn ist alles wie vorher (Holz). Die Holzstation
+  lagert beides gemischt (`store_wood(n, boards)`, `stored_boards`, `stored_total`, Kapazität 25 Stück).
+  HUD: „Holz: n   Bretter: m“, sobald Bretter an der Basis liegen (`Events.boards_changed`).
+- **Tragen:** höchstens 2 Bretter je Gang wie beim Holz, **nie Holz und Bretter zugleich** (`Brave.carries_boards`,
+  `carried_of`, `_begin_load` legt eine Ladung der anderen Sorte vorher ab). Eigene Tragebilder `carry_boards` und
+  `carry_boards_walk` (Brave und Techniker). Ein Rechtsklick auf einen Stapel nimmt zuerst Holz, aus einem reinen
+  Bretterstapel Bretter.
+- **Baumaterial je Gebäude** (`Building.builds_with_boards`): ein Gebäude kostet entweder Holz oder Bretter, nie
+  beides. Bei einem Brettergebäude zählen `wood_cost`, `wood_delivered`, `repair_wood`, die Rückgabe beim Abriss und
+  `wood_incoming()` Bretter; die Arbeiter holen sie nur aus Stapeln mit Brettern im Umkreis von
+  `Balance.BOARD_FETCH_RADIUS` (60 m) um die Baustelle — Sägewerkslager und Holzstationen eingeschlossen — und
+  fällen dafür keinen Baum (`Brave._best_board_pile`). Ohne Bretter steht die Baustelle still wie ohne Holz. Holz an
+  der Tür zählt nicht. Ausbauten gibt es für Brettergebäude nicht.
+- **Sägewerk** (`Sawmill` erbt von `Workshop`, `asset_kind` `sawmill`): 7 × 7 (bis 2026-12-20 abends 6 × 4; Nutzervorgabe: knapp unter dem Feuertempel mit 8 × 8), **12 Holz**, 450 LP, baubar mit
+  fertiger **Ausbildungshalle** (`Tribe.BUILDING_PREREQUISITES`). **4 Plätze für Braves** (wohnen drin wie in der
+  Werkstatt). **2 Holz → 1 Brett**, **20 Arbeitersekunden** je Brett (4 Arbeiter 5 s). Die Arbeiter halten 4 Holz
+  am Eingang bereit; während gesägt wird, holen die übrigen schon Holz nach (einer bleibt an der Säge,
+  `wants_outside_fetch`). Fertige Bretter kommen ins **Lager (20)**: echte Stapel auf vier festen Plätzen auf dem
+  Bretterstapel des Modells (nicht anklickbar, `no_merge`: Lieferungen am Eingang mischen sich nicht hinein). Lager
+  voll = die Säge ruht. **„Sägen an/aus“** ist der Pausenschalter im Besatzungsreiter (`Building.paused`).
+  Zerstört bleibt das Lager als normale Stapel liegen. Werte `Balance.SAWMILL_*`.
+- **Verstärkter Wachturm** (`ReinforcedWatchtower` erbt von `Watchtower`, eigenes Gebäude und Modell): 3 × 3,
+  **4 Bretter**, **600 LP** (doppelt), **3 Plätze** (Dreieck mit 0,6 m Radius auf 5,6 m Höhe), **18 m Sicht** statt
+  15, **Zauberbann 15 m** statt 12, Abreißer bleiben 5, Reichweitenbonus +3 m bleibt. Baubar mit fertigem
+  Sägewerk. Die Turmwerte sind dafür virtuell geworden (`crew_capacity`, `spell_ward_radius`, `sight_radius`,
+  `platform_stand_y`); die Infoleiste steht über dem 7,3 m hohen Turm (`Building.overlay_y`).
+  Maße des alten Wachturms zum Vergleich: 2 × 2, runder Steinschaft Ø ≈ 2 m bis 3,95 m, Plattform 4,45–4,75 m
+  (Ø ≈ 2,1 m), Brüstung und Pfosten bis ≈ 5,4 m. Neuer Turm: Schaft Ø 2,9 m, Plattform-Oberkante 5,6 m (Ø 3,0 m),
+  Zinnen bis 6,45 m, Eckpfosten mit Spitzkappen bis 7,3 m; kein Spitzdach (es verdeckte aus der Spielkamera die
+  hintere Besatzung).
+- **Modelle** aus `tools/gebaeude` (`modelle/saegewerk.py` Aufruf `saege`, `modelle/wachturm2.py` Aufruf `turm2`):
+  Sägewerk mit stehendem Kessel, liegendem Zylinder, Schwungrad und Pleuel auf ein **Bundgatter mit geraden
+  Blättern** (keine Kreissäge), Blochwagen mit Stamm; Effekte Rauch, Dampf, Sägestaub; beide mit Innenskelett.
+  Seit 2026-12-20 abends ist das Sägewerk 7 × 7: die Halle steht um 1,15 vergrößert hinten
+  (6,8 × 6,9 × 4,8 m, Schornstein 4,77 m, knapp unter dem Feuertempel mit 7,6 × 7,8 × 4,95 m), davor ein Holzplatz
+  mit verlängerten Schienen, Stammholz-Polter und Sägebock (`_holzplatz`). Die Lagerplätze `Sawmill.BOARD_SLOTS`
+  liegen weiter auf dem Bretterstapel (Oberkante `BOARD_STACK_TOP` 0,47 m).
+- **Säge in Bewegung, sichtbarer Arbeiter** (Nutzervorgabe 2026-12-20 abends): solange `Sawmill.is_working()`,
+  dreht die Dampfmaschine das Schwungrad, die Kurbel treibt das Gatter auf und ab, Kreuzkopf und Pleuel laufen mit
+  (`SawmillLook`, Kind „Look“ des Sägewerks; 1,1 Umdrehungen/s, läuft in gut einer Sekunde an und aus). Ein Brave
+  geht dabei eine feste Runde: Stamm am Polter holen, am Blochwagen schieben (4 s), Bretter zum Stapel tragen,
+  zurück. Er steht für einen der Arbeiter drinnen, ist nur im `UnitRenderer` angemeldet (Stammesfarbe, Blickrichtungen,
+  Nebel wie eine echte Einheit) und weder im Stamm noch im `UnitManager`: nicht wählbar, nicht angreifbar, nicht
+  gezählt, nicht gespeichert, ohne Zufall. Die Teile sind eigene Knoten im Modell (`saege_gatter`, `saege_welle`,
+  `saege_pleuel_gatter`, `saege_kreuzkopf`, `saege_pleuel_dampf`).
+- **Stamm fährt zur Säge (Nutzervorgabe 2026-12-20 nachts):** der Stamm auf dem Blochwagen ist kürzer (1,50 m
+  Hallenmaß statt 2,14, Ø 0,50) und liegt auf Lagerböcken 0,66 m hoch, so dass er durch das Gatterfenster läuft.
+  Er erscheint, wenn der Arbeiter mit dem Stamm am Wagen ankommt (`SawmillLook.DELIVERY_LEG`), und fährt bis kurz
+  vor der nächsten Lieferung 2,047 m Richtung Säge, bis sein Ende hinter den Blättern ist; dann ist er gesägt und
+  verschwindet (`LOG_SPARE` 2 s vor der nächsten). Der Wagen schiebt bis an die Speisewalze (0,661 m), wartet dort,
+  bis der Stamm durch die Säge ist, und rollt erst dann in 1,8 s zurück (Nutzervorgabe 2026-12-21: vorher fuhr er
+  zu früh zurück; `SawmillLook.log_state`, Knoten `saege_stamm`, `saege_wagen`). Eine Runde des Arbeiters dauert gut
+  12 s (`loop_duration`). Ohne sichtbaren Arbeiter kommen die Stämme im selben Takt.
+- **KI:** ein Sägewerk ab `AI_FIRST_SHOPS_POP`, sobald eine Ausbildungshalle steht (`AI_TARGET_SAWMILLS`);
+  besetzt und beliefert wie eine Werkstatt. Ohne Bretterbaustelle sägt sie nur bis `AI_SAWMILL_BOARD_RESERVE` (8)
+  Bretter (schaltet „Sägen aus“). Bis zu `AI_TARGET_REINFORCED_WATCHTOWERS` (2) verstärkte Türme zusätzlich zu den
+  normalen, aber nur mit 4 Brettern auf Lager. Holztrupps zählen Brettergebäude nicht als Holzbedarf.
+- Prüfung: `tests/test_boards.gd`.
+
+- **Auslieferung der Bretter (Nutzervorgabe 2026-12-20 spät):** ist das Lager voll, steigt **ein Arbeiter** aus und
+  trägt es **ganz leer** (`Sawmill.emptying`, `_tick_emptying`, `Brave._tick_board_haul`), die übrigen sägen
+  weiter; danach geht er wieder hinein. **Rechtsklick mit Braves auf ein volles Sägewerk** lässt sie die Bretter
+  ebenso hinaustragen (`TribeCommands.order_workshop` → `Brave.order_board_haul`), statt einzusteigen; danach
+  stehen sie. Ziel (`Sawmill.board_drop_point`): ein vom Spieler gesetzter **Sammelpunkt** (Rechtsklick mit
+  gewähltem Sägewerk; `rally_set`, Abstand > 1,5 m vom Standardpunkt an der Tür), sonst die nächste
+  **Holzstation** mit Platz bzw. der nächste **Holzstapel** in `SAWMILL_BOARD_HAUL_RANGE` (25 m) vom Eingang (nicht
+  das eigene Lager, nicht der Holzvorrat am Eingang), sonst `SAWMILL_FRONT_DROP` (3 m) **vor dem Eingang**. Die
+  Sammelpunkt-Fahne des gewählten Sägewerks zeigt dieses Ziel (`Building.rally_marker_point`). Spielstand:
+  `emptying` am Sägewerk, `board_haul` am Brave (Rechtsklick-Träger).
+- **Zerstörung (Nutzervorgabe 2026-12-20 spät):** Holz und Bretter der internen Lager gehen nicht verloren. Das
+  Bretterlager bleibt als normale Stapel **auf dem Boden** liegen (sie lagen auf dem Bretterstapel des Modells);
+  das Material eines gerade entstehenden Produkts liegt wieder am Eingang (`Workshop.returns_material_on_destroy`:
+  Sägewerk, Dampfmaschinenhalle, Tierfarm; die alten Werkstätten behalten ihre Regel). Das Fleischlager der Tierfarm
+  geht mit der Farm verloren.
+
+### Dampfmaschinenhalle und Dampfpanzer (Nutzervorgabe 2026-12-20 nachts, Paket 3)
+- **Namen (Nutzervorgabe 2026-12-21):** der Panzer mit Kanone heißt im Spiel nur **Dampfpanzer** (vorher
+  Kanonenpanzer), der Panzer mit Bolzenwerfer **Bolzenwerfer Ausf. B** (vorher Bolzenpanzer), der fahrbare
+  Bolzenwerfer der Werft **Bolzenwerfer Ausf. A**. Nur die angezeigten Namen (`Workshop.kind_label`, Handbuch,
+  Seitenleiste, `MatchConfig.vehicle_label`); Klassen und Kennungen bleiben (`SteamTankCannon`/`steam_tank_cannon`,
+  `SteamTankCrossbow`/`steam_tank_crossbow`, `CrossbowFlak`/`flak`). Ältere Abschnitte nutzen die alten Namen.
+Technik-Richtung, Fortsetzung von Paket 2.
+- **Bauzeit der Brettergebäude:** der Materialanteil ist je Brett **halb so lang** wie je Holz
+  (`BUILD_WORK_PER_BOARD` = `BUILD_WORK_PER_WOOD` / 2); der feste Abschluss (`BUILD_FINISH_TIME`) bleibt gleich.
+  Gilt für alle Brettergebäude (verstärkter Wachturm, Dampfmaschinenhalle).
+- **Dampfmaschinenhalle** (`SteamFactory`, `asset_kind` `steam_factory`, Modell `steam_factory.glb`): 8 × 10,
+  **15 Bretter**, baubar mit fertigem **Sägewerk**, **3 Arbeiterplätze, nur Techniker** (bis 2026-12-21: 4). Baut die beiden
+  Dampfpanzer aus Brettern. **Produktionszeit:** ein Brett wird doppelt so schnell verarbeitet wie ein Holz in den
+  anderen Werkstätten. Bezug ist die Luftschiffwerft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
+  Holz) → `STEAM_WORK_PER_BOARD` 5 Arbeitersekunden je Brett (Bolzenpanzer 25, Kanonenpanzer 30; mit 3 Technikern
+  gut 8 s bzw. 10 s). Die Werkstatt
+  liegt bei 12 s je Holz (60 s / 5 Holz); wer das als Bezug will, ändert nur `STEAM_WORK_PER_BOARD`. Kein
+  Stückzahl-Limit (`Tribe.vehicle_cap` = `TRIBE_MAX_UNITS`). Fertigungsschalter je Panzer
+  (`produce_tank_crossbows`, `produce_tank_cannons`, Spielstand „produce“ mit 6 Einträgen).
+- **Umsetzung (2026-12-20 nachts):** Die Halle erbt von `Workshop`; Vorrat und Produktion zählen Bretter
+  (`Workshop.stock_uses_boards`). Ein fertiger Panzer nimmt freie Techniker am Tor auf
+  (`SteamFactory._recruit_auto_crew`) und sperrt das Tor nicht (`exit_blocked` false: Fußvolk geht hindurch, der
+  nächste Panzer wird vom Fahrzeugabstand weggeschoben). Bewegte Teile beim Bauen: `SteamFactoryLook`
+  (Schwungrad, Balancier aus der Viergelenkkette, Pleuel, Kolben, Dampfhammer).
+- **Dampfpanzer mit Bolzenwerfer** (`SteamTankCrossbow`): **5 Bretter** (bis 2026-12-21: 4), **500 LP**, Turm **±100°**, Neigung
+  −15 … +10°, **150 Schuss/min**, Magazin **25**, **3 s** Nachladen, Reichweite **13 m**, Schaden wie die Bolzen des
+  Bolzenwerfers.
+- **Dampfpanzer mit Kanone** (`SteamTankCannon`): **6 Bretter** (bis 2026-12-21: 5), **700 LP**, Turm **±80°**, Neigung −15 … +10°,
+  **1 Schuss alle 1,9 s**, Magazin **3** (Kugelmagazin am Rohr, nach 3 Schuss Nachladen mit Animation), **3 s**
+  Nachladen, Reichweite **15 m**, Schaden wie das Katapultgeschoss.
+- **Beide:** Tempo **3 m/s**. Sie fahren und schießen zugleich (das Fahrzeug selbst schießt, Turm schwenkt).
+- **Nachbesserungen (Nutzervorgaben 2026-12-21):**
+  - **Keine Techniker-Boni:** die Techniker sind die Besatzung, kein Bonus wie bei den anderen Fahrzeugen: kein
+    Tempozuschlag (`SteamTank.technician_speed_bonus` 0), keine Resistenzen (`crew_aura_for` leer), kein Hinweis
+    in der Seitenleiste.
+  - **Kanonenpanzer greift Fahrzeuge direkt an** wie das Katapult (`SteamTank.hits_vehicles`, nur die Kanone):
+    ein Angriffsbefehl auf Katapult, Feuerramme oder Bolzenwerfer geht auf die Maschine selbst statt auf die
+    Besatzung, und die Suche nimmt bemannte feindliche Fahrzeuge (`_vehicle_target_ok`, `_may_target_vehicle`).
+    Unbemannte bleiben neutral und kein Ziel. Der Bolzenpanzer schießt weiter auf die Besatzung.
+  - **Bolzenpanzer trifft sich nicht mehr selbst:** der Bolzen startet innerhalb des eigenen Rumpfkreises und traf
+    den Panzer; `FlakBolt._consider` überspringt jetzt den Schützen selbst (eigene Besatzung wie bisher).
+  - **Gebäude am Weg:** ohne Einheit in Reichweite nimmt das Geschütz beim Fahren das nächste feindliche Gebäude,
+    das der Turm ohne Wenden erreicht (`_nearest_enemy_building`, `_opportunity_building`); der Bewegungsbefehl
+    bleibt.
+  - **Fahren nach der Wanne, Drehrate 2,5 rad/s:** bisher drehte nur das Modell mit `STEAM_TANK_TURN_RATE`, die
+    Fahrt folgte dem Weg sofort. Jetzt fährt der Panzer nur in Richtung der Wanne, vorwärts oder rückwärts: Tempo ×
+    Ausrichtung (`SteamTank._slope_speed`), quer zum Weg dreht er zuerst.
+  - **Rückwärtsfahren** (`reversing`, `_pick_drive_direction`): mit Ziel fürs Geschütz (Zielpunkt oder
+    Angriffsziel, bis 30 m Weg) die Richtung, in der der Turm es erreicht, also beim Absetzen vom Feind rückwärts;
+    sonst rückwärts nur für kurze Wege nach hinten (bis 12 m, `STEAM_TANK_REVERSE_*`), lange Wege wendet er.
+    Rückwärts 60 % Tempo, eine Wahl hält 1,5 s; nach dem Anhalten bleibt die Wanne, wie sie steht. Die Maschine
+    läuft rückwärts mit. Spielstand: Wannenrichtung und `reversing` im Eintrag „tank“.
+- **Besatzung:** genau **4 Techniker**, nur Techniker steigen ein. Ohne 4 Mann weder Fahren noch Schießen. Knöpfe
+  „Techniker auffüllen“ und „Techniker aussteigen“. Die Besatzung ist **geschützt und unsichtbar** (wie in einem
+  Gebäude einquartiert): sie kann nicht angegriffen werden, Treffer am Panzer treffen sie nicht.
+- **Leben und Zerstörung wie bei Gebäuden:** Lebenspunkte und **3 Zerstörungsstufen**, gezeigt wie bei der
+  Feuerramme durch Flammen; mit der 3. Stufe (0 LP) **explodiert** der Panzer, die Besatzung wird
+  herausgeschleudert und erleidet **tödlichen Schaden**.
+- **Angreifbar wie die Golemin** von allen Einheiten, höchstens **4 Nahkämpfer gleichzeitig**. **Halber Schaden**
+  durch Feuerkrieger und Bolzenwerfer (bzw. wie an Gebäuden festgelegt). **Feuerramme, Kanonentreffer und
+  Katapulttreffer** ziehen je eine **Schadensstufe** ab (wie an Gebäuden). Golems machen normalen Schaden; Panzer
+  machen gegen Golems **doppelten** Schaden.
+- **Trampeln:** flach **8 Schaden je Sekunde** an Einheiten unter dem Panzer. Keine Kollision mit Einheiten, aber
+  mit Gebäuden und Fahrzeugen.
+- **Umsetzung (2026-12-20 nachts):** `SteamTank` erbt von `GroundVehicle` (Besatzung, Räder, Wegsuche, Werkstatt)
+  und meldet sich mit `has_hull_health()` / `houses_crew()` als Panzer; an den fahrzeugtypischen Stellen
+  (Angriff auf die Besatzung umlenken, Golem-Zielfilter `Golem.plain_vehicle`, Bolzen-Treffer) gilt er damit als
+  gewöhnliches Ziel. Die Besatzung verlässt beim Einsteigen die Welt (`UnitManager.remove_from_world`) und kommt
+  beim Aussteigen neben dem Rumpf zurück (`remove_crew`); der Waisen-Abgleich lässt sie in Ruhe
+  (`Unit.is_held_out_of_world`). Schaden: `SteamTank.take_damage` (Katapult/Kanone → `take_stage_hit` = ein
+  Drittel der LP, höchstens einmal je Einschlag; Feuerkrieger, Bolzenwerfer, Bolzenpanzer ×0,5); Feuer
+  (`ignite`/`scorch`, je Quelle) und Golem-Zerquetschen kosten eine Stufe. Golemin nimmt ×2 vom Panzer
+  (`STEAM_TANK_GOLEM_DAMAGE_MULT`). Fußvolk geht durch den Panzer (`passes_foot_units`,
+  `UnitManager.FLAG_NO_UNIT_PUSH`), Fahrzeuge halten Abstand. Turm: `_slew_heading`, Ziel nach Gelegenheit alle
+  0,3 s, Vorhalt mit Geschossgeschwindigkeit. Die Kanone schießt eine Eisenkugel (`SiegeShot` mit `iron_ball`,
+  ohne Lava). Knöpfe im Besatzungsreiter: „Techniker auffüllen“ (`crew_with_technicians`) und „Techniker
+  aussteigen“ (`TribeCommands.order_tank_dismount`). KI: eine Halle, sobald Sägewerk und 15 Bretter da sind
+  (`AI_TARGET_STEAM_FACTORIES`), Arbeiter und Besatzung nur Techniker (`AIController._crew_tank`). Tests:
+  `tests/test_steam_tank.gd`.
+- **Fahren und Schießen (Fehlerbehebung 2026-12-20 spät):** Im Spiel blieben die Panzer bei der Angriffsbewegung
+  (Taste F, Marsch der KI) für jeden gesichteten Feind stehen und schossen auf der Anfahrt zu einem fernen
+  Angriffsziel nicht auf Feinde am Weg. Jetzt: in Bewegung hält `SteamTank._engage_on_sight` den Panzer nicht an
+  (er fährt weiter, der Turm nimmt, was er im Schwenkbereich erreicht); ist das Angriffsziel noch außer Reichweite,
+  schießt `_tick_gun` auf Gelegenheitsziele im Schwenkbereich (`_nearest_enemy_unit(..., in_arc)`). Stehend greift
+  er weiter wie andere Fahrzeuge an. Die Tests ticken seitdem über `UnitManager.tick_units` wie das Spiel.
+- **Rauch (Nutzervorgabe 2026-12-20 spät):** nur mit voller Besatzung (4 Techniker; ohne sie steht auch die
+  Maschine). Stehend mindestens so stark wie der stationäre Bolzenwerfer beim Feuern (dort 14 rad/s = 2,2 Wolken/s,
+  0,16 → 0,55 m, weiß): `SMOKE_CALM_*` 2,6 Wolken/s je Schornstein, 0,22 → 0,75 m, hellgrau. Beim **Fahren oder
+  Feuern** schwarz und stärker: `SMOKE_HOT_*` 4,2 Wolken/s, 0,32 → 1,1 m, fast schwarz, 2 s Lebensdauer.
+  Übergang weich (`SteamTank._smoke_heat`, rauf 4/s, runter 0,8/s); jede Wolke behält ihre Farbe.
+  `SteamTankParts.tick_smoke` (zeitgesteuert statt je Schwungradumdrehung); das Luftschiff behält `tick_puffs`.
+- **Kanonenpanzer schießt auf Luftschiffe (Nutzervorgabe 2026-12-20 nachts):** wie das Katapult.
+  `SteamTank.hits_airships` (nur `SteamTankCannon`): die Suche nimmt feindliche bemannte Luftschiffe auf, ein Befehl
+  auf einen Passagier an Deck und jede Zielaufschaltung gehen auf den Rumpf (`_hull_for`, `_begin_attack`,
+  `_may_target_vehicle`); gezielt wird auf die Flughöhe, die Kugel ist ein `air_shot` (platzt am Rumpf, ein Fehlschuss
+  verpufft in der Luft, keine Bodenwirkung). Zwei Treffer holen das Schiff herunter. Der Bolzenpanzer lässt
+  Luftschiffe weiter in Ruhe.
+- **Kanonenpanzer: Laden durch die Ladeluke (Nutzervorgabe 2026-12-20 spät):** die Kugeln liegen in einer
+  **unten offenen Rinne**; die unterste liegt auf der **Ladeluke** im Rohr (`BreechHatch`, Fallklappe ins Rohr,
+  Scharnier längs, offen `rotation.z` +1,05). Nach jedem Schuss: Luke auf (0,15–0,3 s), Kugel fällt ins Rohr
+  (0,3–0,45 s), Luke zu (0,45–0,6 s), die übrigen rutschen nach (0,6–0,95 s) (`SteamTankCannon._pose_loading`,
+  `LOAD_*`). Die Rinne zeigt deshalb Munition − 1 Kugeln (eine liegt im Rohr). Beim Nachladen füllt sich die Rinne
+  bei offenem Deckel, danach wird die erste Kugel ebenso geladen. Die beiden Schornsteine kommen seitlich schräg
+  aus dem Kessel, knicken und steigen senkrecht auf 3 m (Mündungen bei x ±0,40, z −1,43, weiter hinten als zuvor).
+
+### Tierfarm (Nutzervorgabe 2026-12-20 nachts, Natur-Richtung)
+Natur-Richtung: Kaserne → Försterei → Tierfarm.
+- `AnimalFarm`, `asset_kind` `animal_farm`, Modell `animal_farm.glb`, **7 × 5** (breiter als tief), **25 Holz**,
+  baubar mit fertiger **Försterei**. **6 Arbeiter** (Braves). Vor dem Gebäude lagern bis zu **25 Holz**.
+- **Produktion:** **3 Holz → 1 Fleisch**, **30 Arbeitersekunden** je Fleisch. Fleisch ist keine eigene Ressource:
+  es liegt sichtbar im Fleischlager des Modells, **höchstens 10** (Lager voll = die Arbeit ruht).
+- **Buff:** jedes Fleisch gibt **10 einquartierten Leuten** (Hüttenbesatzung) für **1,5 min** mehr
+  Vermehrungsrate: **+50 %** bei unter 200 Bevölkerung, **+35 %** ab 200. Der Buff **stapelt nicht** (ein Bewohner
+  ist höchstens einmal gebufft). Läuft ein Buff aus und sind noch Bewohner ungebufft, wird das nächste Fleisch
+  automatisch **zuerst aus den Lagern der Tierfarmen** genommen.
+- **Umsetzung (2026-12-20 nachts):** `AnimalFarm` erbt von `Workshop` (Arbeiter, Holz holen) und produziert wie
+  das Sägewerk. Das Holz, das die Arbeiter am Eingang ablegen, kommt auf die fünf Stapelplätze des Modells
+  (`WOOD_SLOTS`, 5 × 5 Holz). Das Fleisch ist ein Zähler `meat` und zeigt die Knoten `meat_01..meat_10`. Der Buff
+  liegt beim Stamm: `Tribe.meat_buffs` (Restzeiten), `Tribe.tick_meat` nimmt Fleisch vom vollsten Gestell, solange
+  `10 × Buffs < Hüttenbewohner`; `meat_breeding_bonus` = Bonus × abgedeckter Anteil, `Hut._spawn_rate_factor` =
+  Besatzung × (1 + Bonus). „Ab 200“ heißt Bevölkerung ≥ 200 → +35 %. KI: eine Farm mit fertiger Försterei
+  (`AI_TARGET_ANIMAL_FARMS`). Tests: `tests/test_animal_farm.gd`.
+- **Tiere (Nutzervorgabe 2026-12-20 nachts):** solange die Farm arbeitet (`is_working`, 2 s Nachlauf zwischen zwei
+  Fleisch), grasen Hirsch und Rehe mit dem Kopf (Kopf runter 0,8 s, fressen 3 s mit kleinem Nicken, hoch 0,7 s,
+  umschauen 2,2 s; je Tier versetzt), ein Affe hüpft zweimal auf dem Kletterbaum (0,25 m) und ruht, dem anderen
+  pendelt der Schwanz (±20°). Ohne Betrieb oder pausiert liegen alle Tiere und schlafen, ohne Bewegung
+  (`<tier>_schlaf`-Knoten). `AnimalFarmLook` (Kind „Look“, rein optisch, ohne Zufall). Weil das Innenskelett beim
+  Stufenwechsel alle Teile wieder einblendet, setzen Look und `_refresh_meat` die Sichtbarkeit jedes Bild neu und
+  richten sich nach dem Hauptmodell (ist die Hülle weg, sind auch Tiere und Fleisch weg). Modell: Affen ohne
+  Löcher, schlanker, mit Schnauze (`tools/gebaeude/modelle/tierfarm.py`).
 
 ## 6. Magiesystem
 
@@ -1812,10 +2157,10 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 | 10 | **Absinken** | 320 | 3 | 11 m | Senkt das Zielgebiet ab (nie unter den Meeresboden). |
 | 11 | **Supertornado** | 1100 | 1 | 12 m | Doppelt so breiter Trichter (4,4 m am Boden, **7,5 m an der Mündung**), 12 m hoch, 16 s, dazu zwei normale Tornados als Satelliten. Die Trichter-Aufweitung ist dieselbe Regel wie beim Tornado und wächst damit automatisch mit. |
 | 12 | **Hypnose** | 220 | 3 | 10 m | Bekehrt gegnerische Anhänger im **4 × 4 m**-Quadrat **vorübergehend (30 s, seit 2026-12-11 auch beim Laufen und Kämpfen genau 30 s)** zum eigenen Stamm: sie sind normal steuerbar und kämpfen für den Kontrolleur, Bevölkerung und Manaerzeugung wandern mit. Ein Zeichen über dem Kopf (Spirale, 2,25 m) zeigt die Fremdkontrolle — bei **allen** hypnotisierten Einheiten, egal wessen, und es ist das **einzige** Statussymbol, das der Brand nicht verdrängt (es sagt, wessen Einheit das ist). **Nur die Schamanin ist immun** — Prediger nicht; ein **Ragdoll** (in der Luft tödlich getroffen) ist ebenfalls kein Ziel, sonst holte der Stammeswechsel ihn aus seinem Sturz und er stürbe nie. Eine Bekehrung durch einen Prediger gewinnt und ist endgültig. Wer damit die **letzten** Einheiten eines Stammes nimmt, beendet ihn. |
-| 13 | **Golem beschwören** | 800 | 2 | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, **seit 2026-12-05 auch je Sitzangriff ein eigener Sound und Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`): fehlt die eigene Datei, spielt die der Kategorie, zuletzt `golem_strike` — **Tritt** `golem_kick` (dazu der Schlag gegen Luftschiffe `golem_swat`), **Handschlag** `golem_slam` (Trommeln `golem_drum`, Handschlag seitlich im Sitzen `golem_sit_hand_slam`, Handstampfer hinten `golem_sit_clap`), **Stampfer** `golem_stomp` (Fuß-Stampfer `golem_sit_stomp`, Doppelstampfer `golem_sit_double_stomp`, Po-Klatscher `golem_sit_hop`), **Wischer** `golem_sit_wipe` (Bein strecken im Sitzen `golem_sit_kick`, ebenso das Strecken beim Wachsen im Sitz); **Schritte** (2026-12-05, `GolemSteps`, `Golem._tick_steps`): jeder Aufsetzer eines Fußes im Gang (`golem_step`) und eines Fußes oder einer Hand im Krebsgang (`golem_crab_step` / `golem_crab_hand`, Rückfall `golem_crab_step` → `golem_step`; Drehen bleibt stumm). Wann ein Glied aufsetzt, liest das Spiel aus dem Clip selbst (Knochen `leftFoot`/`rightFoot`/`leftHand`/`rightHand`, je Modell und Clip einmal; Hand und Gegenfuß zugleich klingen als ein Schritt). Lautstärke nach der Höhe: **unter 30 m stumm, linear bis 80 m auf 1, darüber nicht lauter** (`Balance.GOLEM_STEP_SILENT_HEIGHT`/`GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`, `AudioManager.play_sfx(…, volume)`) —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
-| 14 | **Dämonengolem beschwören** | 600 | 2 | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
-| 15 | **Genesisgolem beschwören** | 650 | 2 | 10 m | Beschwört einen **Genesisgolem** (siehe §4) — Ablauf wie Zauber 13 (`GenesisGolemSpell` erbt von `GolemSpell`). Hotkey **Y** (`cast_spell_15`). Wie der Dämonengolem seit 2026-11-21 bei allen Stämmen. Sounds `spell_voice_genesis_golem` / `spell_genesis_golem` (fehlen: stumm). |
-| 16 | **Baumwachstum** (2026-12-06) | 170 | 3 | 10 m | Öffnet einen Wachstumskreis (8 m Durchmesser, 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **doppelt so schnell**, und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×2, ×4, ×8), jeder läuft für sich ab — die Dauer verlängert sich nicht. Kosten 15 % unter dem Tornado. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem 4-m-Kreis. Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
+| 13 | **Golem beschwören** | 800 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, **seit 2026-12-05 auch je Sitzangriff ein eigener Sound und Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`): fehlt die eigene Datei, spielt die der Kategorie, zuletzt `golem_strike` — **Tritt** `golem_kick` (dazu der Schlag gegen Luftschiffe `golem_swat`), **Handschlag** `golem_slam` (Trommeln `golem_drum`, Handschlag seitlich im Sitzen `golem_sit_hand_slam`, Handstampfer hinten `golem_sit_clap`), **Stampfer** `golem_stomp` (Fuß-Stampfer `golem_sit_stomp`, Doppelstampfer `golem_sit_double_stomp`, Po-Klatscher `golem_sit_hop`), **Wischer** `golem_sit_wipe` (Bein strecken im Sitzen `golem_sit_kick`, ebenso das Strecken beim Wachsen im Sitz); **Schritte** (2026-12-05, `GolemSteps`, `Golem._tick_steps`): jeder Aufsetzer eines Fußes im Gang (`golem_step`) und eines Fußes oder einer Hand im Krebsgang (`golem_crab_step` / `golem_crab_hand`, Rückfall `golem_crab_step` → `golem_step`; Drehen bleibt stumm). Wann ein Glied aufsetzt, liest das Spiel aus dem Clip selbst (Knochen `leftFoot`/`rightFoot`/`leftHand`/`rightHand`, je Modell und Clip einmal; Hand und Gegenfuß zugleich klingen als ein Schritt). Lautstärke nach der Höhe: **unter 30 m stumm, linear bis 80 m auf 1, darüber nicht lauter** (`Balance.GOLEM_STEP_SILENT_HEIGHT`/`GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`, `AudioManager.play_sfx(…, volume)`) —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
+| 14 | **Dämonengolem beschwören** | 600 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
+| 15 | **Genesisgolem beschwören** | 650 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört einen **Genesisgolem** (siehe §4) — Ablauf wie Zauber 13 (`GenesisGolemSpell` erbt von `GolemSpell`). Hotkey **Y** (`cast_spell_15`). Wie der Dämonengolem seit 2026-11-21 bei allen Stämmen. Sounds `spell_voice_genesis_golem` / `spell_genesis_golem` (fehlen: stumm). |
+| 16 | **Baumwachstum** (2026-12-06) | 170 | 3 (seit 2026-12-20 nur mit Försterei) | 10 m | Öffnet einen Wachstumskreis (8 m Durchmesser, 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **doppelt so schnell**, und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×2, ×4, ×8), jeder läuft für sich ab — die Dauer verlängert sich nicht. Kosten 15 % unter dem Tornado. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem 4-m-Kreis. Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
 
 **Nachtrag 2026-12-06 (Nutzervorgaben):**
 - **Wirkbereich bei der Zielwahl** (`SpellTargeting.area_rings`): am Mauszeiger liegt zusätzlich ein
@@ -2021,6 +2366,39 @@ Eigene Regeln (`TotemWorld`, Werte `Balance.TOTEM_*`):
 Reihenfolge im Menü: Insel, Plateau, Seenland, Große Insel, Flusstal, Kontinent, Inselreich, Vier Rampen, Vulkanwelt.
 Prüfung: `tests/test_maps.gd`.
 
+### Zaubersperre, eine Golem-Ladung, Försterei hinter der Kaserne (Nutzervorgabe 2026-12-20)
+Erster Schritt zu drei Ausbaurichtungen (Magie → Goleminnen, Technik → Fahrzeuge, Natur → Försterei und
+später Tierzucht) und etwas Balancing.
+- **Eine Ladung je Golemzauber:** Golemin, Dämonen-, Genesis- und Engelsgolemin halten nur noch **1 Ladung**
+  (`Balance.SPELL_GOLEM_MAX_CHARGES` 2 → 1, die anderen drei erben den Wert). Kosten bleiben.
+- **Zaubersperre** (`Tribe.SPELL_PREREQUISITES`, `Tribe.spell_unlocked`, `Spell.locked`): ein Zauber **lädt
+  nur**, solange ein **fertiges** Gebäude der genannten Art steht (gleiche Regel wie die Bauvoraussetzungen:
+  lebt, keine Baustelle). Die vier Golemzauber brauchen eine **Ritualkammer**, Baumwachstum eine **Försterei**.
+  - Gesperrt nimmt der Zauber kein Mana (`Spell.wants_mana`), sein Anteil geht an die übrigen wie bei einem
+    abgeschalteten Zauber. **Schon gespeicherte Ladungen bleiben einsetzbar** und der angefangene Balken bleibt
+    stehen; fällt die Kammer, ist also eine geladene Golemin nicht verloren.
+  - `Tribe.refresh_spell_locks()` setzt die Sperren zu Beginn jedes `Tribe.tick` (ein Durchlauf über die Gebäude)
+    und in `set_spells`; kippt eine, kommt `spell_charges_changed`. Nicht im Spielstand, sie ergibt sich nach dem
+    Laden im ersten Tick neu.
+  - Szenarien, die Ladungen direkt setzen (Überleben füllt sie je Welle auf, Debug-Schamanin, Menükampf), bleiben
+    spielbar: Ladungen sind nicht gesperrt, nur das Laden.
+  - **Zauberleiste:** ein gesperrter Zauber ist gedimmt wie ein abgeschalteter, ohne Ratenbalken und Restzeit;
+    der Tooltip nennt „Gesperrt — lädt erst mit: Ritualkammer“ bzw. „Försterei“ (Eintrag `requires` in
+    `Sidebar.default_spell_entries`). Das Handbuch nennt die Bedingung in der Faktenzeile und bei Försterei und
+    Ritualkammer.
+- **Försterei hinter der Kaserne** (`Tribe.BUILDING_PREREQUISITES`): baubar nur, solange eine fertige Kaserne
+  steht; Baumenü graut aus („Benötigt: Kaserne“).
+- **KI:**
+  - Jede KI baut **eine Ritualkammer** als Schlüssel für die Golemzauber (`Balance.AI_GOLEM_KEY_CHAMBERS`,
+    `AIPersonality.ritual_target`), auf derselben Sprosse wie die Fuchsmagierin direkt nach dem Tempel; die
+    Sprosse blockiert die Leiter nicht, solange kein Tempel oder Feuertempel fertig ist. **Opfern** tut weiterhin
+    nur die Fuchsmagierin (`ritual_chambers` > 0, `_tick_ritual`).
+  - Die Försterei-Sprossen warten auf eine fertige Kaserne (`counts["forester_unlocked"]`), ohne die Leiter zu
+    blockieren.
+  - In der Ladeplanung (`_tick_spell_charging`) zählt ein gesperrter Zauber als voll: die KI spart nicht auf ihn
+    und rechnet ihn nicht ins Zeitbudget.
+- Prüfung: `tests/test_spell_locks.gd`.
+
 ## 7. Skirmish-KI
 
 - Die KI nutzt **exakt dieselben Mechaniken** wie der Spieler (keine Cheats, gleiche
@@ -2179,6 +2557,20 @@ Welle (`_attack_target_position`) und Zaubervorstoß gehen dorthin, sonst wie bi
 gemessen baute in 20 min Seenland keine KI eine (auch nicht mit fast 1000 Anhängern). Ab `AI_FIRST_SHOPS_POP` (100)
 Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor der Lager-Skalierung.
 
+**Nebel des Krieges (Nutzervorgabe 2026-12-20, `AIController.fog`):** die KI schummelt bei der Sicht nicht. Ihre
+Ziel-, Angriffs-, Zauber- und Golementscheidungen sehen feindliche Einheiten nur in der Sicht ihres Stammes
+(`_sees`) und feindliche Gebäude nur, wenn sie sie einmal gesehen hat (`_knows`, Gedächtnis von `FogOfWar`, §3).
+Betroffen: Bedrohung im Dorf (`_detect_threat`), Wellen- und Vorstoßziel (`_nearest_target_of`,
+`_raid_target_raw`), Zielstamm (`_tribe_target_distances`), Arenagröße und Gegneranker (`_arena_span`, aus dem
+Gedächtnis), Zauberziele und Zauberwert (`_cast_spells`, `_spell_value_at`, `_nearest_enemy_building`,
+`_enemy_buildings_near`) und das Sitzen der Goleminnen (`AIGolems.foes_in_sit_reach`). Reihenfolge der Ziele:
+bekannte angreifbare Gebäude und Geister zerstörter, dann sichtbare Einheiten, zuletzt der gemerkte
+Reinkarnationsplatz — dorthin marschiert die Welle, wenn sie nichts anderes kennt, und sieht unterwegs mehr. Ohne
+Nebel (Überleben, Tests mit `fog == null`) gilt alles wie vorher. Nicht gefiltert: der Zauberbann gegnerischer
+Wachtürme (`_warded`, eine Spielregel, kein Ziel) und die eigene Zielsuche der Einheiten (ihre Aggro-Radien liegen
+innerhalb ihrer Sicht). `tests/diag_ai_match.gd` läuft seitdem mit Nebel (`fog=0` schaltet ihn ab) und druckt die
+gemerkten Gebäude je Stamm und die Sichtkosten.
+
 **Siegbedingungen (Phase 10d):**
 
 - Der **Reinkarnationsplatz ist unverwundbar** — kein Schaden von Einheiten, Zaubern,
@@ -2277,7 +2669,10 @@ und Gebäude die Golems (`_hunt_target`).
   Golem-Größe/Stufe/Kills/Einstellungen/Sitzen, Genesis-Stufe/Erfahrung/Holz,
   Fahrzeugschäden), Stämme (Mana, Schuld, Zauberladungen/-schalter, Wachstum, Fahrzeug-
   limits, Statistik, ausgeschieden), KI-Zustand + Persönlichkeit, MatchConfig, Spielzeit,
-  Sieg-/Schutzstatus, Überleben-Wellenstand, Kamera.
+  Sieg-/Schutzstatus, Überleben-Wellenstand, Kamera; mit Nebel des Krieges (seit 2026-12-20, §3) je Stamm
+  das Erkundet-Bild, das Gebäudegedächtnis samt Geistern und die Fälligkeit der nächsten Auffrischung (die
+  Sicht wird beim Laden neu gestempelt, ohne das Erkundet-Bild zu verändern; der Fingerabdruck enthält eine
+  Nebel-Zeile je Stamm).
 - **Was bewusst NICHT** (vereinfacht): alles Fliegende/Brennende — Projektile, Zauber-
   wirkungen in der Luft (Tornado, Schwarm, Feuerregen, Lavaströme), Brand, Panik, Würfe/
   Rollen, Leichen, zeitlich begrenzte Buffs, laufende Kämpfe/Zielbindungen (Einheiten suchen
@@ -2295,6 +2690,11 @@ und Gebäude die Golems (`_hunt_target`).
   sind kein Kill. Standbild: `& $GODOT --path D:\game\Populous-TheEnd res://scenes/main.tscn -- endscreen-shot=<png>`
   (ohne `--headless`).
 
+- **Fehlerbehebung 2026-12-21 (Rundlauf wich sporadisch ab):** eine Einheit auf einem offenen Bauplatz (wird noch
+  eingeebnet, `NavGrid.set_plot_open`, begehbar) sprang beim Laden auf die Mitte ihrer Zelle. Die Regel „wer auf
+  einem Grundriss gespeichert wurde, tritt herunter“ (`GameSnapshot._restore_unit_bindings`) fragte nur
+  `is_cell_blocked_by_building`; die Suche nach der nächsten begehbaren Zelle fand dann dieselbe Zelle. Jetzt nur bei
+  einer nicht begehbaren Zelle. Test `test_unit_on_an_open_plot_keeps_its_place` (auch der Gegenfall auf dem Dach).
 - **Ergänzung 2026-12-10:** Zum Spielstand gehören der verbrannte Boden (`terrain.scorch`, auch im Fingerabdruck),
   `Tribe.totem_sacrifices` und auf der Vulkanwelt die Uhren von `TotemWorld` (`totem_world`: Restzeiten, Unruhe,
   Zähler, Zeitgeber der Mitte, Zufallszustand). Laufende Ausbrüche sind wie alle Zaubereffekte nicht gespeichert.

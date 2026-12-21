@@ -137,7 +137,7 @@ static func min_economy_braves(population: int,
 ##  * After foundation_done the site only needs enough hands to keep the WOOD
 ##    coming: Balance.BUILD_WORK_PER_WOOD 2 worker-seconds per wood (plus the
 ##    BUILD_FINISH_TIME no extra hand shortens), while one trip carries at most
-##    CARRY_CAPACITY 3 wood.
+##    CARRY_CAPACITY wood (2 since 2026-12-20).
 ## The result stays BELOW Building.MAX_WORKERS (10) on purpose: the remaining
 ## slots are left to the passive BuildingManager._recruit_workers, so the two
 ## systems never crowd each other out.
@@ -245,12 +245,17 @@ static func vehicle_caps(braves: int) -> Dictionary:
 ## "hut_sites", "warrior_camp", "firewarrior_camp", "temple", "forester",
 ## "workshop", "fireram_workshop" (retired 2026-12-11, no longer built),
 ## "airship_wharf", "training_hall", "training_hall_ready" (finished halls),
-## "watchtower", "wood_depot",
+## "watchtower", "wood_depot", "sawmill", "reinforced_watchtower",
 ## "forward_depot"; plus the situation: "braves", "population",
 ## "housing_capacity" (int) and "wood_thin", "grove_far" (bool).
+## "forester_unlocked" (bool, default true; a finished barracks since 2026-12-20).
 ## Shaman layer (phase 10n, AIPersonality.apply_shaman): "early_temple",
 ## "early_vehicles", "ritual_unlocked" (bool), "ritual_chamber", "ritual_target",
 ## "extra_foresters", "extra_shops" (int), "camp_speeds" (kind -> float).
+## Bretter (Paket 2, 2026-12-20): "sawmill_unlocked", "reinforced_unlocked" (bool),
+## "boards_stored" (int, boards in the own sawmills' stores).
+## Paket 3: "steam_factory_unlocked" (bool), "steam_factory" (int);
+## "animal_farm_unlocked" (bool), "animal_farm" (int).
 ## Returns the kind identifier, or &"" for "nothing to build".
 static func next_building_kind(counts: Dictionary) -> StringName:
 	var braves: int = int(counts.get("braves", 0))
@@ -268,7 +273,11 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	# scaling ones come after housing further down, because forester_target grows
 	# with the tribe and would otherwise outrank housing forever (a 200-brave
 	# tribe wants four foresters and would never build another hut again).
-	if bool(counts.get("wood_thin", false)) and int(counts.get("forester", 0)) < 1:
+	# Since 2026-12-20 only with a finished barracks ("forester_unlocked"); like the
+	# ritual rung it does not block the ladder while the barracks is still a site.
+	var forester_open: bool = bool(counts.get("forester_unlocked", true))
+	if bool(counts.get("wood_thin", false)) and int(counts.get("forester", 0)) < 1 \
+			and forester_open:
 		return &"forester"
 	# The best grove is far off: a forward rack so the crews stop walking the
 	# whole way home with every load.
@@ -340,7 +349,8 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 			var early_wharf: StringName = wharf_rung(counts)
 			if early_wharf != &"":
 				return early_wharf
-	# Fox mage (phase 10n): ritual chambers right after the temple. Unlike the wharf
+	# Ritual chambers right after the temple: the fox mage's for sacrifices, since 2026-12-20
+	# one for every AI as the key to the golem spells (Tribe.SPELL_PREREQUISITES). Unlike the wharf
 	# this rung never blocks the ladder: while no temple or fire temple is finished
 	# (Tribe.BUILDING_PREREQUISITES) the AI builds on and comes back later.
 	if int(counts.get("ritual_chamber", 0)) < int(counts.get("ritual_target", 0)) \
@@ -364,12 +374,29 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 			var first_wharf: StringName = wharf_rung(counts)
 			if first_wharf != &"":
 				return first_wharf
+	# Bretter (Paket 2): one sawmill once the tribe is established and a training
+	# hall stands (the wharf rung builds that hall); never blocks the ladder.
+	if population >= Balance.AI_FIRST_SHOPS_POP and bool(counts.get("sawmill_unlocked", false)) \
+			and int(counts.get("sawmill", 0)) < Balance.AI_TARGET_SAWMILLS:
+		return &"sawmill"
+	# Paket 3 (2026-12-20 night): one steam tank factory once the sawmill stands and
+	# the boards for the hall lie in store (a site without boards would only stall).
+	if population >= Balance.AI_FIRST_SHOPS_POP \
+			and bool(counts.get("steam_factory_unlocked", false)) \
+			and int(counts.get("steam_factory", 0)) < Balance.AI_TARGET_STEAM_FACTORIES \
+			and int(counts.get("boards_stored", 0)) >= Balance.STEAM_FACTORY_BOARD_COST:
+		return &"steam_factory"
+	# Natur (2026-12-20 night): one animal farm once the forester stands.
+	if population >= Balance.AI_FIRST_SHOPS_POP \
+			and bool(counts.get("animal_farm_unlocked", false)) \
+			and int(counts.get("animal_farm", 0)) < Balance.AI_TARGET_ANIMAL_FARMS:
+		return &"animal_farm"
 	var camp_kind: StringName = missing_camp_kind(counts)
 	if camp_kind != &"":
 		return camp_kind
 	# Scaling foresters (see the first-forester note above): behind housing, so
 	# they grow the wood supply without ever blocking population growth.
-	if bool(counts.get("wood_thin", false)) \
+	if bool(counts.get("wood_thin", false)) and forester_open \
 			and int(counts.get("forester", 0)) < forester_target(braves,
 				int(counts.get("extra_foresters", 0))):
 		return &"forester"
@@ -398,6 +425,12 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	if int(counts.get("watchtower", 0)) \
 			< int(counts.get("watchtower_target", Balance.AI_TARGET_WATCHTOWERS)):
 		return &"watchtower"
+	# Board towers (Paket 2) on top of the normal ones, only with the boards for one
+	# already in store — one site at a time (planned count includes the site).
+	if bool(counts.get("reinforced_unlocked", false)) \
+			and int(counts.get("reinforced_watchtower", 0)) < Balance.AI_TARGET_REINFORCED_WATCHTOWERS \
+			and int(counts.get("boards_stored", 0)) >= Balance.REINFORCED_WATCHTOWER_BOARD_COST:
+		return &"reinforced_watchtower"
 	if int(counts.get("airship_wharf", 0)) < shops \
 			and _may_add_shop(counts, int(counts.get("airship_wharf", 0))):
 		var wharf: StringName = wharf_rung(counts)

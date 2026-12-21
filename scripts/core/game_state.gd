@@ -182,6 +182,15 @@ func declare_draw() -> void:
 	match_ended.emit(DRAW)
 
 
+## A scripted end (campaign missions, 2026-12-20): the mission's own goal is reached or
+## lost — match_ended fires with `tribe_id` as the winner (once, like any other end).
+func declare_winner(tribe_id: int) -> void:
+	if match_over:
+		return
+	match_over = true
+	match_ended.emit(tribe_id)
+
+
 ## Any surviving tribe id (for the defeat case; -1 when everyone is gone).
 func _last_survivor() -> int:
 	for tribe in tribes:

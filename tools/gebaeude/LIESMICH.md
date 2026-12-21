@@ -111,6 +111,9 @@ Hütte 4, Palisadenriegel durch die Kasernenwand und frei endende Querfirste der
 | `workshop` | 104 (35) | 0 / 7 | Halle mit Bindungen, Quergiebel von Torhaus und Zwerchgiebel bis zum Hallensparren |
 | `airship_wharf` | 90 (30) | 0 / 19 (Helling-Pfosten durchs Deck, Streben in den Hüllenstreben) | Schuppen, Helling-Unterbau mit Ringen, Streben zur Gondel, Kranmast mit Ausleger |
 | `training_hall` | 62 (21) | 0 / 0 | Halle mit Bindungen, Sparren, First; Schornstein ohne Balken |
+| `sawmill` | 39 (13) | 0 / 12 (Pfosten und Wandbalken an der Stelle der Hüllenpfosten, offener Schuppen) | Pfostenbau: Vorderpfosten, Pfosten an Rückwand und Seitenwänden, Schwelle und Riegel, Rahm vorn, Wandrahm hinten, Sparren unter dem Pultdach, Gattersäulen mit Gatterhaupt |
+| `reinforced_watchtower` | 100 (34) | 4 / 4 (die vier Eckpfosten-Stümpfe über dem Deck, offen und durchs Deck) | acht Pfostenketten über fünf Ebenen, Ringe, vier Treppen-Diagonalen, Streben zum Deckring, vier Deckbalken, vier Eckpfosten-Stümpfe |
+| `animal_farm` | 42 (14) | 0 / 0 | Scheune: Schwellen auf dem Sockel (vorn bis an die Torpfosten), Eck-, Bund- und Torpfosten, Rahm, Zange, drei Sparrenpaare in zwei Stücken, First, Königspfosten; Zaun, Trog, Heu, Kletterbaum, Fleischgestell, Fleisch und Tiere ohne Balken |
 | `reincarnation_site` | Steinkreis | – | vier Zähne als eigene Knoten (`zahn_225`, `zahn_315`, `zahn_45`, `zahn_135`, in dieser Reihenfolge weg), Zerstörung 0/1/2/3, Bau 4/3/2/1 weg; Schale bleibt; zusammen weiter 268 Dreiecke |
 
 ## Arbeitseffekte (seit 2026-12-11)
@@ -262,12 +265,16 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 | `huette` | `hut.glb`, `hut1` … `hut4` | 4 × 4 | 196 / 226 / 248 / 195 / 259 | `stamm_huette` (Dachwinkel über Punkt) | `huette_tuer`, `huette_fenster` |
 | `kaserne` | `warrior_camp.glb` | 5 × 5 | 382 | `stamm_axt` | `kaserne_palisade` |
 | `feuertempel` | `firewarrior_camp.glb` | 8 × 8 | 391 | `stamm_feuerschale` | – (`feuertempel_fachwerk` = Material auf `fachwerk`) |
-| `tempel` | `temple.glb` | 6 × 6 | 383 | `stamm_sonne` | – |
+| `tempel` | `temple.glb` | 6 × 6 | 415 | `stamm_sonne` | `tempel_kirchenglas` (seit 2026-12-20 abends statt `glut`: Kirchenfenster, Effekt `glanz`) |
 | `foersterei` | `forester.glb` | 2 × 4 | 274 | `stamm_baum` | `foersterei_block`, `foersterei_beet` |
 | `werkstatt` | `workshop.glb` | 7 × 4 | 422 | `stamm_rad` | `werkstatt_rad` |
 | `werft` | `airship_wharf.glb` | 8 × 8 | 530 | `stamm_ballon` | – |
 | `reinkarnation` | `reincarnation_site.glb` | 3 × 3 | 268 | `stamm_mond` | `reinkarnation_licht` (leuchtet 0,30), `reinkarnation_zahn`, Anstrich `stamm_reinkarnation_rand` |
 | `halle` | `training_hall.glb` | 4 × 4 | 367 | `stamm_hammer` | – |
+| `saegewerk` (Auftrag `saege`) | `sawmill.glb` | 7 × 7 | 1090 | `stamm_saege` | `saegewerk_stahl`, `saegewerk_kupfer`, `saegewerk_brett`, `saegewerk_rad`, `saegewerk_kessel` |
+| `wachturm2` (Auftrag `turm2`) | `reinforced_watchtower.glb` | 3 × 3 | 504 | `stamm_auge` (wie Wachturm) | – |
+| `dampfhalle` (Auftrag `dampf`) | `steam_factory.glb` | 8 × 10 | 1506 (Hülle 1276, fünf bewegte Teile 230) | `stamm_zahnrad` | `dampfhalle_wand` (Bretterwand), `dampfhalle_luefter`, `dampfhalle_rad`, `dampfhalle_kupfer`, `dampfhalle_stahl`, `dampfhalle_kessel`, `dampfhalle_riemen`, `dampfhalle_kohle` |
+| `tierfarm` (Auftrag `tier`) | `animal_farm.glb` | 7 × 5 | 1294 (Hülle 539, Hirsch 167, Rehe je 103, Affen je 116, zehn Fleischstücke je 15) | `stamm_hufeisen` | `tierfarm_rehfell`, `tierfarm_geweih`, `tierfarm_affenfell`, `tierfarm_affengesicht`, `tierfarm_fleisch`, `tierfarm_streu`, `tierfarm_heu` |
 
 - Hütte: der Grundriss wächst nicht (Wände höchstens ±1,85 m, Braves stehen an der Grenze), nur
   die Höhe; Silhouetten: Kegel, Kegel mit Haube und Vordach, steiles Langhaus mit Giebelhörnern,
@@ -309,9 +316,345 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 - Innenskelett: seit 2026-12-10 haben alle Dorfgebäude eins (Abschnitt „Innenskelett“, Tabelle
   „Skelette der Dorfgebäude“).
 
+## Sägewerk und verstärkter Wachturm (seit 2026-12-20)
+
+Zwei neue Gebäude für die Bretter-Wirtschaft (Nutzervorgabe 2026-12-20: Sägewerk kostet 12 Holz,
+vier Arbeitsplätze; verstärkter Wachturm kostet 4 Bretter, eigenes, größeres Modell). Gebaut
+und ins Projekt geschrieben werden sie einzeln, ohne die übrigen Modelle anzufassen:
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- saege D:\game\Populous-TheEnd\tools\gebaeude\bilder
+```
+
+(`turm2` statt `saege` für den Turm; zum Ausprobieren `bash tools/gebaeude/werkbank_bauen.sh saegewerk`
+bzw. `wachturm2`.) Prüfbilder `bilder\saege_*`, `bilder\turm2_*` aus Blender; die Diagnose
+`tests\diag_building_models.gd` kennt die beiden noch nicht (dafür fehlen die Spielszenen).
+
+**Sägewerk** (`modelle\saegewerk.py` → `sawmill.glb`, Footprint 7 × 7, 1 175 Dreiecke, vor dem Stamm-Umbau 1090; seit
+2026-12-20 abends, vorher 6 × 4 mit 838): Die Halle wird in den alten Maßen gebaut (`_halle`) und
+mit `S` = 1,15 vergrößert um (`DX`, `DY`) = (0,10, 1,20) nach hinten geschoben; `T()` rechnet
+Effekte und Skelett mit (`_SkelettT`). Davor ein Holzplatz (`_holzplatz`): Schienen bis an die
+Vorderkante, rechts ein Polter aus fünf Stämmen, links ein Sägebock. Schornstein vor dem
+Vergrößern 4,15 m, also 4,77 m (knapp unter dem Feuertempel, 4,95 m). Maße 6,78 × 6,92 × 4,80 m.
+Die alten Maße unten gelten für die Halle vor dem Vergrößern. Offener
+Bretterschuppen mit Pultdach (vorn 3,40 m, hinten 2,40 m; Rückwand, linke Wand und rechts eine
+halbe Wand aus Brettern). Das Dach steigt nach vorn an und endet vorn bei y = −0,30 m, damit die
+Standardkamera das Gatter bis zum Gatterhaupt sieht; ein Satteldach hätte es bis auf 0,5 m
+verdeckt. Darin ein Bundgatter (gerade Säge, keine Kreissäge): zwei Gattersäulen bis 2,86 m,
+Gatterhaupt bis 3,06 m, Streben, darin der Gatterrahmen mit vier senkrechten Blättern
+(`saegewerk_stahl`). Davor ein Blochwagen auf Schienen (Schienen laufen längs Y durch das
+Gatter) mit zwei Lagerböcken und Rungen, darauf ein Stamm (seit 2026-12-21 Ø 0,50 m, 1,50 m lang,
+vorher Ø 0,58 m und 2,14 m, Hallenmaß); vor und hinter dem Gatter je eine eiserne Speisewalze zwischen
+den Streben der Säulen, dahinter Schnittware. Antrieb rechts
+daneben: Welle längs Y bei x = 0,08 m, z = 0,70 m, vorn das Schwungrad (Ø 1,24 m, zur Kamera),
+hinten eine Kurbel, deren Pleuelstange senkrecht zum Treibarm des Gatterrahmens (1,55 m)
+hochgeht. Auf der Rückseite des Schwungrads greift die Pleuelstange der Dampfmaschine an
+(liegender Zylinder mit Schieberkasten auf einem Steinbett, Kreuzkopf, Kolbenstange). Rechts
+hinten der stehende Kessel (Ø 1,16 m, bis 2,30 m) auf gemauertem Feuerkasten mit Feuertür
+(`glut`, nach Süden), kupfernes Dampfrohr, Schornstein bis 4,30 m (unter der Infoleiste) mit
+Kupferkranz und dunklem Schlund. Vorn links ein Stapel heller Bretter (`saegewerk_brett`, drei
+Lagen auf Stapellatten), vorn rechts ein Wasserfass, hinten links ein Spänehaufen. Maße
+5,90 × 4,00 × 4,32 m (Dach 0,04 m über die linke Footprintkante).
+- Farbmarker: `stamm_saege` (gerade Handsäge mit Griff) vorn und rechts (leicht nach Südosten)
+  am Kessel, an der linken Wand und an der Rückwand; das Stirnbrett unter der Dachvorderkante als
+  `stamm_bruestung`. Kein `stamm_dach`, ein Pultdach hat keinen First.
+- Effekte: `rauch` am Schornstein (0,9), weißer Dampf (`rauch`, Farbe 0,93/0,93/0,90, 0,45) am
+  Schieberkasten, `staub` (1,0), wo die Blätter in den Stamm gehen.
+- Animation (seit 2026-12-20 abends): die bewegten Teile sind eigene Objekte mit Ursprung im
+  Modellursprung, in Ruhestellung gebaut (`TEILE`): `saege_gatter` (Gatterrahmen, Blätter,
+  Treibarm; hebt sich), `saege_welle` (Welle, Kurbel, Schwungrad; dreht um die Achse längs Y),
+  `saege_pleuel_gatter`, `saege_kreuzkopf` (mit Kolbenstange in Überlänge, 0,75 m),
+  `saege_pleuel_dampf`. Gatterkurbel `KR` = 0,16 m bei `KW0` = 115°, Dampfkurbel `KRD` = 0,25 m
+  bei `KWD0` = 25°; das Gatter läuft 0,30 m (Hallenmaß) unter die Ruhestellung, der Rahmen beginnt
+  deshalb erst bei 0,49 m. Das Spiel rechnet die Kurbeltriebe in
+  `scripts/buildings/sawmill_look.gd` aus denselben Maßen nach; ändert sich hier ein Maß, dort
+  mitziehen (`tests/test_boards.gd` prüft die Bewegungsbereiche). Der Zerfall rechnet je Netz im
+  Netzraum, die Teile zerfallen also mit.
+- Stamm und Blochwagen (seit 2026-12-21, Nutzervorgabe: der Stamm fährt beim Sägen zur Säge, ein neuer
+  erscheint, wenn der Arbeiter Holz abliefert): zwei weitere Teile, wie die übrigen mit Ursprung im
+  Modellursprung, das Spiel verschiebt sie nur. Gebaut in der **Startstellung**: das Vorderende des
+  Stamms liegt 0,08 m (Modell) vor den Blättern. Der alte feste Stamm auf dem Wagen ist entfernt, im
+  Rumpf `sawmill` muss nichts ausgeblendet werden.
+
+  | Knoten | Inhalt | Richtung (Godot, Modellraum) | Weg (Modell-m) |
+  |---|---|---|---|
+  | `saege_stamm` | Stamm (Rinde, Hirnholz an beiden Enden), 24 Dreiecke | (0, 0, −1), zum Gatter und nach hinten | **2,047** (`STAMM_WEG` 1,78 × 1,15): dann liegt das Hinterende 0,06 m hinter den Blättern, das Vorderende 0,06 m vor der Rückwand |
+  | `saege_wagen` | Bett, vier Räder, zwei Lagerböcke mit Rungen, 86 Dreiecke | (0, 0, −1) | höchstens **0,661** (`WAGEN_WEG` 0,575 × 1,15), dann steht der vordere Bock vor der Speisewalze; weiter darf er nicht (Bett und Räder träfen Unterriegel und Schwelle des Gatters) |
+
+  Vorschlag fürs Spiel: Stamm über die Sägezeit linear von 0 bis 2,047 m schieben, Wagen
+  `min(Weg, 0,661)`; ist der Stamm durch, ausblenden und beide auf 0 zurücksetzen, sobald der Arbeiter
+  neues Holz bringt. Der Stamm liegt 0,66 m (Halle) hoch, damit er durch das Gatterfenster passt: über dem
+  Unterriegel in dessen oberster Stellung (Oberkante 0,63 m), unter dem Oberriegel in dessen unterster
+  (2,10 m); die Blätter schneiden ihn in jeder Stellung über die ganze Höhe. Der Staub-Effekt sitzt auf
+  der neuen Stammhöhe. Prüfbilder `bilder\saege_stamm_start`, `_mitte`, `_ende` (schräg) und `_seite`
+  (Schnitt von Osten, Gatter unten bzw. `_gatter_oben`). `tests\diag_sawmill_look.gd` macht dazu
+  `saege_stamm_start` / `saege_stamm_ende` im Spiel-Renderer, startet am 2026-12-21 aber nicht: mit
+  `-s` bricht das Laden der Spielskripte ab (`Could not resolve class "Workshop"` in
+  `scripts/buildings/animal_farm.gd`), auch mit der unveränderten Diagnose; der Ladecheck läuft durch.
+- Dreiecke: Rumpf 867, Teile 88 + 76 + 8 + 18 + 8 + 24 + 86, zusammen 1 175 (vorher 1 090).
+
+**Verstärkter Wachturm** (`modelle\wachturm2.py` → `reinforced_watchtower.glb`, Footprint 3 × 3,
+504 Dreiecke): im Stil von `turm()`, alle Drehkörper Zwölfecke mit `a0` = 15°, damit Tür und
+Schilde flach nach Süden, Norden, Osten und Westen liegen. Steinschaft mit Sockel (Ø 2,92 m am
+Fuß, 2,52 m bei 2,40 m), darüber bis 4,85 m Verschalung aus senkrechten Brettern (Ø 2,56 → 2,44 m)
+mit drei Eisenbändern (2,36, 3,55, 4,70 m), Holzkragen bis 5,30 m mit acht Kopfbändern, Deckkante
+und Deck. **Deck-Oberkante 5,60 m**, Deckradius 1,50 m (Ø 3,0 m), Brüstung bei r = 1,46 m (innen
+an den Flächen 1,41 m, Ø 2,82–2,92 m) für drei Einheiten im Dreieck mit 0,6 m Radius. Brüstung
+0,50 m (`stamm_bruestung`), darüber sechs Zinnen bis 6,45 m und vier Eckpfosten (45°, 135° …) mit
+bemalten Spitzkappen (`stamm_pfosten`) bis **7,30 m** Gesamthöhe. Tür mit Rundbogen nach Süden,
+vier Scharten im Stein, drei in der Verschalung. Schilde `stamm_auge` (wie am Wachturm) am Schaft
+vorn über der Tür und hinten, viermal außen an der Brüstung. Keine Effekte.
+- Kein Dach über dem Deck: ein Spitzdach auf Stützen hätte die Besatzung aus der Spielkamera
+  (55°) verdeckt; nachgerechnet verschwand die hintere Einheit ganz hinter der vorderen
+  Dachflanke. Deshalb ist auch das Deck des alten Wachturms offen.
+- Die Infoleiste des Spiels steht fest bei 4,4 m (`Building.OVERLAY_Y`), beim verstärkten Turm
+  also auf der Verschalung unter dem Kragen.
+
+## Dampfmaschinenhalle (seit 2026-12-20)
+
+Produktionsstätte der Dampfpanzer (Nutzervorgabe 2026-12-20: Grundriss 10 × 8 längs, Hallenausgang,
+aus dem die Panzer rollen, zwei bis drei große Schornsteine, ein paar bewegte Teile beim Produzieren).
+Panzer und Spielcode fehlen noch; es gibt nur das Modell. Bauen und ins Projekt schreiben:
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- dampf D:\game\Populous-TheEnd\tools\gebaeude\bilder
+```
+
+(zum Ausprobieren `bash tools/gebaeude/werkbank_bauen.sh dampfhalle`). Prüfbilder `bilder\dampf_*`.
+
+Überarbeitet am selben Abend (Nutzer: „passt mit den Ziegeln nicht zum Rest, mach Steine und Bretter
+draus, mehr Bretter“; die Front beim Kessel war zu undefiniert, die breite Glutfront schwer zu lesen; die
+Schornsteine wirkten rangepappt). Seitdem keine Ziegel mehr (`dampfhalle_ziegel` entfallen), statt des
+Kesselhauses ein stehender Kessel auf gemauertem Feuerkasten und zwei eingebundene Bruchsteinschornsteine
+statt drei loser.
+
+Zweite Überarbeitung am späten Abend (Nutzer: „jetzt ist ein Schornstein zu wenig“, „die breite
+Glutfront an der Tür ist geblieben“, „der Kessel kann größer“): wieder drei Schornsteine, alle
+eingebunden (zweite Hallenesse durchs Ostdach); im Torschlund keine Glut mehr, stattdessen Laufkran
+mit Kette und Werkzeugbrett; Kessel 1,5-mal so breit und höher.
+
+**Modell** (`modelle\dampfhalle.py` → `steam_factory.glb`, Footprint 8 × 10, Maße 7,95 × 9,69 × 8,21 m,
+von x −4,00 bis 3,95 und y −4,97 bis 4,72). Sechs Knoten: die Hülle `steam_factory` (1276 Dreiecke)
+und die bewegten Teile (zusammen 230). Aufbau von links nach rechts, wie die Kamera es von Süden sieht:
+- **Werkhalle** links, 4,40 × 8,00 m (x −3,75 … 0,65, y −4,30 … 3,70), Traufe 3,90 m. Bruchsteinsockel
+  (`stein`) bis 1,00 m, Steinpfeiler an den vier Ecken und beiderseits des Tors, darüber Bretterwände:
+  Pfosten (`balken`) an den Jochgrenzen (2 m); Bretter, Rahm, Schwelle, Riegel und je Joch ein Fenster
+  mit Holzrahmen und Kreuzsprossen stecken in `dampfhalle_wand` (Sockel bis Traufe = eine Kachel, ein
+  Joch = eine Kachelbreite). Giebel aus `bretter`.
+  Satteldach aus Schindeln (35°) mit Lüftungsaufsatz längs des Firsts (Lamellen `dampfhalle_luefter`),
+  First 5,85 m, Dachüberstand 0,25 m bis an die Footprintkante.
+- **Hallentor** im Südgiebel: lichte Öffnung **3,60 × 3,20 m** (x −3,35 … 0,25) zwischen zwei Steinpfeilern,
+  das Rolltor aufgewickelt als Eisenrolle über der Öffnung (Unterkante 3,21 m). Dahinter ein 2,0 m
+  tiefer dunkler Hallenschlund ohne Glut mit einem genieteten Panzerrumpf auf Böcken (ohne Bezug zum
+  Spiel, nur Kulisse), darüber ein Laufkran quer unter der Decke (Katze, Kette, Haken über dem Rumpf),
+  an der linken Wand ein Werkzeugbrett. Davor ein Plattenvorplatz bis an die Kante (y −4,97),
+  der nach rechts in den Hammerhof übergeht.
+- **Drei Schornsteine** aus Bruchstein (`schlot()`: Rechteckringe mit `stumpf()` wie in `halle.py`,
+  auskragender Kranz, dunkler Schlund ohne Glut). Zwei **Hallenessen** stehen in der Halle ab dem Boden
+  und gehen durchs Dach: hinten auf der Westseite (x −2,95, y 2,60, **7,00 m**) und in der Mitte auf der
+  Ostseite (x −0,15, y −1,30, **7,60 m**). Der breite Fuß (0,96 m) reicht bis 5,00 m, also über den
+  höchsten Dachanschluss (4,80 m), darüber Schulter, verjüngter Schaft, Kranz. Beide stehen zwischen
+  zwei Bindern des Skeletts und meiden die Laterne. Der **Kesselschornstein** (x 2,95,
+  y 4,10, **8,20 m**) hat einen breiten Sockel (1,50 × 1,24 m bis 1,55 m), Schulter bis 2,15 m, Schaft,
+  Kranz; der Feuerkasten des Kessels ist über einen gemauerten Fuchs angeschlossen, und das eiserne
+  Rauchrohr (Ø 0,28 m) führt vom Kesselscheitel in den Schaft (4,10 m).
+- **Kessel** rechts hinten (Mitte x 2,40, y 2,30): stehend, genietet (`dampfhalle_kessel`, Ø 2,00 m bis
+  3,86 m), auf gemauertem Feuerkasten (Zehneck, Ø 2,44 m, 0,90 m hoch, eine Fläche genau nach Süden).
+  Darin eine kleine Feuertür: eiserner Rahmen 0,50 × 0,52 m, Glut nur 0,28 × 0,28 m, Flügel offen nach
+  links. Oben ein Dampfdom aus Kupfer (bis 4,32 m), seitlich das Kupferrohr zum Zylinder. Von der
+  Spielkamera liegt die Tür über dem Balancier (deshalb so weit hinten). Rechts davor, hinter dem
+  Lagerbock des Schwungrads, ein Kohlehaufen mit Schaufel.
+- **Balancier-Dampfmaschine** rechts in der Mitte im Freien, alle Teile in Ebenen parallel zur Front:
+  stehender Zylinder (x 1,20, Ø 0,48 m bis 1,92 m) auf Steinsockel mit Schieberkasten und Kupferrohr
+  vom Kessel, zwei Holzböcke mit Lager, darauf der Balancier, Pleuel zur Kurbel am Schwungrad
+  (Ø 1,70 m). Hinter dem Rad die Riemenscheibe (Ø 0,70 m) und ein Treibriemen (fest), der schräg
+  hoch durch einen dunklen Schlitz in der Ostwand in die Halle läuft; die Scheibe drinnen ist nicht
+  gebaut.
+- **Dampfhammer** rechts vorn im Hof: zwei schräge Gussständer, Führungen, Querhaupt bis 2,85 m,
+  Zylinder bis 3,62 m, Kupferrohr von der Hallenwand; darunter Schabotte, Amboss und ein glühendes
+  Werkstück. Daneben eine Esse aus Bruchstein mit Glut, dahinter ein Stapel Panzerplatten.
+
+**Bewegte Teile** (eigene Knoten, Ursprung im Modellursprung, in Ruhestellung gebaut; das Spiel muss
+um den Drehpunkt drehen, also T(p)·R·T(−p)). Blender-Koordinaten; im Spiel x = x, y = z, z = −y.
+Ruhestellung: Kurbelzapfen bei 0° (östlich der Welle auf Wellenhöhe), Balancier waagerecht, Bär oben.
+
+| Knoten | Dreiecke | Drehpunkt / Achse | Bewegung |
+|---|---|---|---|
+| `dampf_schwungrad` | 116 | Achse parallel zu Y durch (3,05, ·, 1,00) | volle Drehung, Winkel φ von +x nach +z gezählt; Kurbelzapfen (r 0,25) in Ruhe bei (3,30, −0,51, 1,00) |
+| `dampf_balancier` | 44 | Achse parallel zu Y durch (2,00, ·, 3,00) | wippt −12,9° … +14,6° (+ = Ostende hoch); Arme 0,80 m (West, Kolben) und 1,05 m (Ost, Pleuel) |
+| `dampf_pleuel` | 12 | oben am Balancier-Ostende (3,05, −0,51, 3,00), unten am Kurbelzapfen | ebene Bewegung in der x-z-Ebene, Länge 2,0156 m; Lage aus den beiden Gelenkpunkten |
+| `dampf_kolben` | 18 | – | senkrecht, Δz = −0,80 · sin θ, also −0,20 … +0,18 m |
+| `dampf_baer` | 40 | – | senkrecht nach unten 0 … −0,50 m; bei −0,50 liegt das Gesenk auf dem Werkstück |
+
+- Kopplung: das Schwungrad treibt alles. Aus φ folgt θ über das Gelenkviereck (Ostende des Balanciers
+  E = (2,00 + 1,05 cos θ, 3,00 + 1,05 sin θ), Kurbelzapfen K = (3,05 + 0,25 cos φ, 1,00 + 0,25 sin φ),
+  |E − K| = 2,0156); bei kleinen Winkeln reicht θ ≈ asin(0,25 sin φ / 1,05). Der Hammer sollte
+  einmal je Umdrehung schlagen, langsam heben und schnell fallen; im Schlag die Funken am Amboss.
+- Durchdringung über einen ganzen Zyklus geprüft (24 Stellungen, Hammer mitgekoppelt): es berühren
+  sich nur die gewollten Gelenke (Zapfen in Pleuel, Kreuzkopf und Balancier, Kolbenstangen in Zylinder
+  und Querhaupt, Welle im Lagerbock, Riemen an der Scheibe).
+
+**Effekte:** `rauch` an beiden Hallenessen (je 1,3) und am Kesselschornstein (1,5), weißer Dampf (`rauch`,
+Farbe 0,93/0,93/0,90) am Maschinenzylinder (0,5), am Hammerzylinder (0,45) und am Dampfdom (0,35),
+`funken` am Amboss (0,8), `flamme` auf der Esse (0,5).
+
+**Farbmarker:** `stamm_zahnrad` (Zahnrad mit acht Zähnen und Nabenloch) am Torgiebel über dem
+Firmenbrett, an der Westwand auf dem Sockel unter dem mittleren Pfosten (höher verdeckt ihn aus der
+Spielkamera der Dachüberstand), am Hallengiebel hinten, am Kessel nach Süden und nach Ostsüdost
+(r 0,40, 2,30 m hoch) und
+am Sockel des Kesselschornsteins nach Osten. Das
+Firmenbrett über dem Tor ist `stamm_bruestung`, der First des Lüftungsaufsatzes `stamm_dach`
+(`first_m` 0,32 auf Schindeln).
+
+**Skelett:** 114 Balken, in Stufe 3 fallen 38 (Laterne, First, obere Sparrenstücke); Prüfung 0 draußen,
+0 zu nah. Halle: Pfosten je Joch und an den Ecken (je Geschoss geteilt), Schwelle und Riegel an den
+Längswänden und am Rückgiebel (vorn ist das Tor), Rähm, Zangen (vorn als Torsturz über dem
+Hallenschlund), Sparren in zwei Stücken, Laternenpfosten, Laternensparren, First, Laternenpfetten,
+Königspfosten im Rückgiebel. Die Pfeiler und Pfosten greifen höchstens 0,10 m nach innen, das
+Skelett hält 0,22 m Abstand. Schornsteine, Kessel, Maschine, Hammer und Esse zerfallen mit der Hülle.
+
+## Tierfarm (seit 2026-12-20)
+
+Endgebäude des Natur-Zweigs (Kaserne → Försterei → Tierzucht, Nutzervorgabe 2026-12-20): verarbeitet
+angeliefertes Holz zu einem befristeten Buff auf die Vermehrungsrate. Spielcode, Szene und Werte fehlen
+noch; es gibt nur das Modell. Bauen und ins Projekt schreiben:
+
+```powershell
+& "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- tier D:\game\Populous-TheEnd\tools\gebaeude\bilder
+```
+
+(zum Ausprobieren `bash tools/gebaeude/werkbank_bauen.sh tierfarm`). Prüfbilder `bilder\tier_*` aus
+Blender; im Spiel-Renderer `tests\diag_animal_farm_look.gd -- <ordner>` (ohne `--headless`, Bilder
+`farm_*`: schräg vorn, Spielkamera nah und im Standardzoom mit Ausschnitt, Draufsicht, Ost, Nordwest
+in Rot, Zerstörungsstufen 0–3 nebeneinander und Stufe 2 und 3 nah, alle Tiere um 90° gedreht,
+Arbeitseffekte; dazu `messwerte.txt` mit Lage und Unterkante der Tierknoten). Die Diagnose lädt das GLB
+roh und baut Stammesfarbe, Skelett und Effekte wie `Building._try_load_custom_model`.
+
+**Modell** (`modelle\tierfarm.py` → `animal_farm.glb`, Footprint 7 × 5, breiter als tief, Eingang −Y;
+Maße 7,00 × 4,80 × 4,00 m, von x −3,48 bis 3,52 (seit 2026-12-21 hängt der Schwanz von Affe 2 außen am Zaun) und y −2,38 bis 2,42; zweite Fassung nach den
+Nutzervorgaben 2026-12-20 nachts: Hirsche und Affen statt Schafen und Schweinen, Fleischlager, freier Hof
+für das Holzlager). Bei ungerader Breite liegt die Eingangszelle mittig vor dem Footprint (x = 0); dort
+treffen Hofweg, Holzlager und Pferchgatter zusammen.
+- **Scheune** links (Wände x −3,28 … −0,78, y −0,75 … 2,20): senkrechte Bretter auf einem Feldsteinsockel
+  (0,30 m), Eckpfosten, Giebel nach Süden, steiles Strohdach (First 3,55 m, Traufe 1,70 m) mit
+  `stamm_dach` am First und Windbrettern. Vorn das Scheunentor (1,24 × 1,62 m, dunkel, beide Flügel flach
+  an die Wand geschlagen) mit Sturz, darüber die Heuluke mit heraushängendem Heu. Hinten rechts auf dem
+  Dach ein Feldsteinkamin bis 4,00 m (Wohnteil des Hirten, dunkler Schlund).
+- **Hof** aus Spänen vor Scheune und Fleischlager (y −2,38 … −1,14, vor der Scheune bis −0,74), ohne
+  modellierten Holzstapel: hier setzt das Spiel die Stapel des Holzlagers (bis 25 Holz) selbst, wie das
+  Sägewerk seine Bretter. Vorschlag für fünf Plätze, `HOLZ_PLAETZE` im Modul (Stapelmitte, je ein
+  `WoodPile` mit bis zu 5 Holz; Abstand 0,85 m, Tor, Pferch und Scheune bleiben frei):
+
+  | Platz | Blender (x, y) | Spiel (x, z) |
+  |---|---|---|
+  | 1 | (−0,40, −1,95) | (−0,40, 1,95) |
+  | 2 | (−1,25, −1,95) | (−1,25, 1,95) |
+  | 3 | (−2,10, −1,95) | (−2,10, 1,95) |
+  | 4 | (−2,95, −1,95) | (−2,95, 1,95) |
+  | 5 | (−2,95, −1,25) | (−2,95, 1,25) |
+
+  Platz 1 liegt links neben der Eingangszelle, die Plätze 2–4 in einer Reihe vor dem Scheunentor (der
+  Gang zwischen Reihe und Scheunenwand bleibt gut 0,7 m breit), Platz 5 vor der linken Scheunenecke. Im Spiel
+  mit der Ausrichtung drehen wie `Sawmill._slot_world`.
+- **Fleischlager** rechts vorn (x 1,05 … 3,38, y −1,72): zwei Pfosten, eine Stange auf 1,25 m mit zehn
+  Fleischstücken, darüber ein schmales Strohvordach, das erst über der Stange beginnt und nach hinten
+  reicht (nach vorn gezogen verdeckte es das Fleisch aus der Spielkamera). Die Stücke sind eigene Knoten
+  `meat_01` … `meat_10` (je 15 Dreiecke, `tierfarm_fleisch`), **Nummer = Füllreihenfolge** von links nach
+  rechts, Ursprung am Aufhängepunkt (x = 1,22 + 0,22·(n−1), y −1,72, z 1,25; Netz hängt 0,36 m nach
+  unten). Nur Anzeige des Lagerstands (bis 10), keine Ressource: das Spiel blendet so viele ein, wie auf
+  Lager sind.
+- **Pferch** rechts dahinter (x −0,25 … 3,30, y −1,10 … 2,20): Pfähle (0,82 m) mit zwei Riegeln, vorn
+  links ein geschlossenes Gatter mit Mittelholm und Strebe zwischen zwei höheren Torpfosten mit bemalter
+  Kappe (`stamm_pfosten`); Boden helle Streu (`tierfarm_streu`), hinten ein Futtertrog voll Heu und ein
+  Heuhaufen, hinten links ein Kletterbaum (Rindenpfahl mit Plattform auf 1,31 m und Aststummel).
+
+**Tiere** (Nutzervorgabe: einzeln bewegbar, z. B. grasen und wackeln): jedes Tier ist ein eigener Knoten
+mit **Ursprung unter dem Tier** (am Boden, bei den Affen auf der Sitzfläche), Blick lokal +X, in
+Ruhelage, weich schattiert (`TIER_GLATT` 75°), etwas größer als echt, damit sie aus der Spielkamera
+lesbar bleiben. Das Spiel kann sie also direkt am Knoten drehen, wippen oder versetzen, ohne einen
+Drehpunkt zu kennen (anders als die Teile von Sägewerk und Dampfhalle, deren Ursprung im Modellursprung
+liegt). Zerfall und Bau gehen trotzdem: der Shader und `BuildingSkeleton._sample_surface` rechnen beide im
+Netzraum, die Splitter setzt das Spiel mit `global_transform` in die Welt (geprüft in `farm_7_zerfall`).
+Lage im Modell (Blender-Koordinaten; im Spiel x = x, y = z, z = −y), Blick in Grad (0 = +X, 90 = Norden):
+
+| Knoten | Ort (x, y, z) | Blick | Höhe | Dreiecke (mit Kindknoten) |
+|---|---|---|---|---|
+| `tier_hirsch_1` | (2,15, 0,20, 0) | 165° | 1,64 m (mit Geweih) | 87 + 118 (vorher 167) |
+| `tier_reh_1` | (0,80, −0,45, 0) | 20° | 1,01 m | 87 + 54 (vorher 103) |
+| `tier_reh_2` | (1,30, 1,22, 0) | 90° (frisst am Trog) | 1,01 m | 87 + 54 (vorher 103) |
+| `tier_affe_1` | (0,22, 1,58, 1,31) | −65° (auf dem Kletterbaum) | 0,61 m sitzend | 203 (vorher 116) |
+| `tier_affe_2` | (3,30, 0,55, 0,82) | −90° (auf dem Zaunpfahl, Blick zur Kamera) | 0,61 m sitzend | 165 + 48 (vorher 116) |
+| `tier_hirsch_1_schlaf` | (2,15, 0,20, 0) | 165° | 0,73 m (Geweih) | 213 |
+| `tier_reh_1_schlaf` | (0,80, −0,45, 0) | 20° | 0,31 m | 149 |
+| `tier_reh_2_schlaf` | (1,38, 1,15, 0) | 185° (vor dem Trog, Kopf nach Westen) | 0,31 m | 149 |
+| `tier_affe_1_schlaf` | (0,22, 1,58, 1,31) | 45° (diagonal auf der Plattform) | 0,20 m | 148 |
+| `tier_affe_2_schlaf` | (2,84, 1,72, 0,50) | −20° (eingekuschelt im Heuhaufen) | 0,20 m | 148 |
+
+Hirsch: Rumpf als geschlossener Drehkörper (`tierfarm_rehfell`), heller Spiegel, Stummelschwanz, vier
+schlanke Beine; Hals (schräg, 55°, 0,50 m) und Kopf (Schlauch aus Sechsecken: Hinterkopf, Augen, schmales
+Maul) mit Ohren und Geweih aus Stangen mit Enden (`tierfarm_geweih`) bilden den Kindknoten `_kopf`. Reh:
+derselbe Bau 0,84-fach ohne Geweih. Affe (seit 2026-12-21 neu, `AFFE_S` = 1,3): sitzend, schlanker Rumpf,
+runder Kopf (`tierfarm_affenfell`), helles Gesicht mit vorstehender Schnauze und schräg nach vorn
+stehenden Henkelohren (`tierfarm_affengesicht`), Arme auf den Knien, Knie hoch, Füße nach vorn; Affe 1
+mit eingerolltem Schwanz auf der Plattform, Affe 2 mit seitlich herabhängendem Schwanz (Kindknoten).
+Alle Teile aus `glied()` (geschlossener Schlauch mit Deckeln) bzw. geschlossenen Drehkörpern: das Fell
+hat keine offene Kante mehr. Die alten Affen hatten Löcher, weil Arme, Beine und Schwanz offene
+Kanthölzer waren (`tierfarm_affenfell` ist einseitig) und `dreh(..., a0=…)` ohne `a1 = a0 + 2π` nur
+330° herumläuft (Spalt vorn am Kopf; derselbe Spalt lag unten im Rumpf der Hirsche, auch behoben).
+
+**Arbeitsanimation und Schlaf** (Nutzervorgabe 2026-12-20 nachts, Modell seit 2026-12-21). Das Spiel
+bewegt die Knoten; alle Kindknoten stehen in Ruhe ohne Drehung (Basis = Einheitsmatrix) unter ihrem
+Tier. Achsen in Godot-Lokalkoordinaten (Blender x → x, z → y, y → −z), Winkel mit Vorzeichen:
+
+| Knoten (Eltern) | Ursprung (Godot lokal im Tier) | Bewegung |
+|---|---|---|
+| `tier_hirsch_1_kopf` (`tier_hirsch_1`) | Halsgelenk (0,30, 0,58, 0) | Grasen: Drehung um lokal **z**, **−87°** (−1,52 rad): Maul 3 cm über dem Boden, 1,0 m vor dem Ursprung; das Geweih zeigt dann nach vorn |
+| `tier_reh_1_kopf` (`tier_reh_1`) | Halsgelenk (0,252, 0,487, 0) | Grasen: um lokal **z**, **−86°** (−1,50 rad) |
+| `tier_reh_2_kopf` (`tier_reh_2`) | Halsgelenk (0,252, 0,487, 0) | frisst am Trog: um lokal **z**, **−48°** (Maul auf dem Heu, 0,30 m); bis −86° taucht es ins Heu und bleibt im Trog verborgen |
+| `tier_affe_1` (Modell) | Sitzfläche auf der Plattform | Hüpfen: den ganzen Knoten 0,2–0,3 m entlang **+y** heben; nichts liegt unter dem Ursprung, der eingerollte Schwanz bleibt auf der Plattform |
+| `tier_affe_2_schwanz` (`tier_affe_2`) | Schwanzwurzel (−0,0975, 0,065, 0) | Pendeln um lokal **x** (Blickachse des Affen), sinnvoll **±20°** (geprüft bis ±25°: frei von Pfahl und beiden Riegeln); positiv schwingt er nach außen (Osten) |
+| `<tier>_schlaf` (Modell) | unter dem liegenden Tier | Pause/kein Betrieb: `visible` statt des wachen Tiers, ohne Animation; nie beide zugleich |
+
+Grasen: Hals und Kopf drehen starr um das Halsgelenk im Brustkorb; die Halswurzel bleibt dabei im Rumpf.
+Ein höheres Gelenk erreicht den Boden mit diesem kurzen Hals nicht. Winkel gemessen (Blender, tiefster
+Punkt des Kopfnetzes bei 0,03 m): Hirsch 87,7°, Rehe 86,9°. Schlafend: Hirsch und Rehe liegen mit
+untergeschlagenen Vorderläufen, ein Hinterlauf seitlich nach vorn, Hals lang nach vorn, Kinn auf dem
+Boden, Ohren angelegt; die Affen liegen eingerollt auf der Seite, Kopf an den Bauch gezogen, Schwanz um
+den Körper (Affe 1 auf der Plattform des Kletterbaums, Affe 2 im Heuhaufen, ein Zaunpfahl taugt nicht).
+Aus Spielkamera-Sicht sind wach höchstens 1 592 Dreiecke zu sehen, schlafend 1 496; das GLB hat
+2 399 (vorher 1 294).
+
+Prüfbilder aus Blender (`bilder\tier_pose_*`, `tier_*_allein_*`, `tier_*_seite_*`, `tier_affe_2_schwanz_±15`,
+`tier_affe_1_huepft`, `tier_*_schlaf_*`) stammen aus einem Hilfsskript, das das fertige GLB lädt und die
+Knoten stellt; es liegt nicht im Projekt. Im Spiel-Renderer zeigt `tests\diag_animal_farm_look.gd` die
+Posen (`farm_14_arbeit_pose`, `farm_15_arbeit_pose_seite`, `farm_16_schlaf`, `farm_17_schlaf_standard`);
+alle übrigen Bilder der Diagnose zeigen nur die wachen Tiere.
+
+Diagnose: zusätzlich `farm_12_lager` (vier Fleischstücke, fünf volle `WoodPile` auf den
+Vorschlagsplätzen) und `farm_13_lager_standard` mit Ausschnitt; `messwerte.txt` nennt auch die
+Fleischknoten.
+
+**Effekte:** `rauch` am Kamin (0,6), `blatt` in Heufarbe (0,86/0,74/0,38) über dem Trog (0,7), `staub`
+im Pferch (0,6). Keine neue Effektart.
+
+**Farbmarker:** `stamm_hufeisen` (Hufeisen, offen nach oben, sechs Nagellöcher) vorn an den
+Windbrettern unter dem First (an der Giebelwand verdeckten Heuluke und Torsturz es aus der Spielkamera
+halb), am Giebel hinten und an beiden Längswänden; `stamm_dach` am First, `stamm_pfosten` an den
+Torpfosten des Gatters.
+
+**Skelett:** 42 Balken, in Stufe 3 fallen 14 (First, Königspfosten, obere Sparrenstücke und ein Teil der
+unteren); Prüfung 0 draußen, 0 zu nah (Abstand 0,13 m innerhalb der Wände).
+
 ## Vertrag mit dem Spiel
 
 - Meter, Ursprung am Boden in der Mitte des Footprints, Eingang +Z (in Blender: −Y, Z oben).
+- Bewegliche Knoten, die das Spiel animiert: entweder Ursprung im Modellursprung, in Ruhe- bzw.
+  Startstellung gebaut, das Spiel verschiebt oder dreht mit eigenen Maßen (Sägewerk `saege_*`,
+  Dampfhalle), oder eigener Drehpunkt als Ursprung (Tierfarm: Tiere am Boden bzw. auf der Sitzfläche,
+  Kindknoten `_kopf` im Halsgelenk und `_schwanz` an der Wurzel, Basis in Ruhe = Einheitsmatrix).
+  Blender-Achsen werden im GLB zu Godot-Achsen x → x, z → y, y → −z; eine Drehung um Blender +Y ist
+  im Spiel eine Drehung um −Z. Knoten, die das Spiel wechselweise zeigt (`<tier>_schlaf`), dürfen sich
+  im Raum überlappen.
 - Footprints aus `balance.gd`: Werkstatt **3 × 6** (schmale Front), Turm 2 × 2, Ritualkammer 3 × 3.
   Zierteile dürfen etwas überstehen (Rammbock vorn 0,44 m, Turmdeck 0,04 m), wie bei den alten Modellen.
 - **Kein `Flag`:** das Stammeszeichen ist der Farbmarker (Nutzervorgabe 2026-12-06). Ein Modell

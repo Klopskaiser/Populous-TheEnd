@@ -10,6 +10,9 @@ class_name WoodDepot extends Building
 ## Only ONE destruction stage (user spec): the depot stays fully usable at any
 ## damage and there is no repairable in-between state — health 0 destroys it
 ## and the stock keeps lying around as normal (clickable) piles.
+##
+## Bretter (Paket 2, user spec 2026-12-20): wood and boards may be stored mixed —
+## the piles hold both, CAPACITY counts pieces of either kind.
 
 const WOOD_COST: int = Balance.WOOD_DEPOT_WOOD_COST
 const FOOTPRINT: Vector2i = Balance.WOOD_DEPOT_FOOTPRINT
@@ -65,7 +68,7 @@ func _click_body_height() -> float:
 func _prune_stock() -> void:
 	var kept: Array = []
 	for pile in _stock_piles:
-		if is_instance_valid(pile) and pile.amount > 0:
+		if is_instance_valid(pile) and not pile.is_empty():
 			kept.append(pile)
 	_stock_piles = kept
 
@@ -78,13 +81,30 @@ func stored_wood() -> int:
 	return total
 
 
+func stored_boards() -> int:
+	_prune_stock()
+	var total: int = 0
+	for pile in _stock_piles:
+		total += pile.boards
+	return total
+
+
+## Pieces of both kinds on the rack.
+func stored_total() -> int:
+	_prune_stock()
+	var total: int = 0
+	for pile in _stock_piles:
+		total += pile.total()
+	return total
+
+
 func storage_left() -> int:
-	return CAPACITY - stored_wood()
+	return CAPACITY - stored_total()
 
 
-## Stores up to `amount` wood into the rack; returns how much fit. Fills the
-## existing stock piles first, then opens new slots (max STOCK_SLOTS).
-func store_wood(amount: int) -> int:
+## Stores up to `amount` wood (or boards) into the rack; returns how much fit.
+## Fills the existing stock piles first, then opens new slots (max STOCK_SLOTS).
+func store_wood(amount: int, boards: bool = false) -> int:
 	if wood_pile_manager == null or amount <= 0 or not is_usable():
 		return 0
 	_prune_stock()
@@ -92,21 +112,21 @@ func store_wood(amount: int) -> int:
 	for pile in _stock_piles:
 		if amount <= 0:
 			break
-		var put: int = wood_pile_manager.add_to_pile(pile, amount)
+		var put: int = wood_pile_manager.add_to_pile(pile, amount, boards)
 		stored += put
 		amount -= put
 	while amount > 0 and _stock_piles.size() < STOCK_SLOTS:
 		var pile: WoodPile = wood_pile_manager.create_pile_at(
 			_pile_slot_pos(_free_slot()), false)
 		_stock_piles.append(pile)
-		var put: int = wood_pile_manager.add_to_pile(pile, amount)
+		var put: int = wood_pile_manager.add_to_pile(pile, amount, boards)
 		stored += put
 		amount -= put
 	return stored
 
 
 ## Takes up to `want` wood out of the rack; returns how much was taken.
-func take_stored(want: int) -> int:
+func take_stored(want: int, boards: bool = false) -> int:
 	if wood_pile_manager == null or want <= 0:
 		return 0
 	_prune_stock()
@@ -114,7 +134,7 @@ func take_stored(want: int) -> int:
 	for pile in _stock_piles.duplicate():
 		if taken >= want:
 			break
-		taken += wood_pile_manager.take_from_pile(pile, want - taken)
+		taken += wood_pile_manager.take_from_pile(pile, want - taken, boards)
 	return taken
 
 
@@ -156,13 +176,16 @@ func _tick_active(delta: float) -> void:
 	for pile in wood_pile_manager.piles_in_radius(center_world(), ADOPT_RADIUS):
 		if pile in _stock_piles or pile.is_burning():
 			continue
-		var space: int = storage_left()
-		if space <= 0:
-			return
-		var taken: int = wood_pile_manager.take_from_pile(pile,
-			mini(pile.amount, space))
-		if taken > 0:
-			store_wood(taken)
+		for kind: bool in [false, true]:
+			var space: int = storage_left()
+			if space <= 0:
+				return
+			if not is_instance_valid(pile) or pile.count_of(kind) <= 0:
+				continue
+			var taken: int = wood_pile_manager.take_from_pile(pile,
+				mini(pile.count_of(kind), space), kind)
+			if taken > 0:
+				store_wood(taken, kind)
 
 
 ## The wood is physically there: destroyed depot leaves its stock lying around

@@ -779,7 +779,9 @@ func test_trees_are_felled_before_the_plot_is_graded() -> void:
 		bm.tick(TICK)
 		for brave in braves:
 			brave.tick(TICK)
-			if brave.task == Brave.Task.FLATTEN:
+			# Only while a tree still stands: the last tree can fall in the middle of
+			# this loop, and a brave ticked after that may grade at once (legal).
+			if brave.task == Brave.Task.FLATTEN and hut.has_site_trees():
 				graded_early = true
 		ticks += 1
 	check(not hut.has_site_trees(), "the trees on the plot were felled (took %d ticks)" % ticks)

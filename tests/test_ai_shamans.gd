@@ -129,7 +129,8 @@ func test_fox_mage_layer() -> void:
 	f.apply_shaman(ShamanKind.FOX_MAGE)
 	check(f.ritual_target(40) == 1 and f.ritual_target(Balance.AI_RITUAL_SECOND_POP) == 2,
 		"one chamber, a second from %d followers" % Balance.AI_RITUAL_SECOND_POP)
-	check(AIPersonality.aggressive().ritual_target(500) == 0, "without her: none")
+	check(AIPersonality.aggressive().ritual_target(500) == Balance.AI_GOLEM_KEY_CHAMBERS,
+		"without her: only the golem key (2026-12-20, before none)")
 
 
 func test_lamia_layer() -> void:

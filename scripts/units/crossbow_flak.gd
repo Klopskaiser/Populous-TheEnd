@@ -483,7 +483,7 @@ func order_attack(enemy: Unit) -> void:
 		return
 	if enemy is Airship or enemy.rides_airborne():
 		return
-	if enemy is CrewedVehicle:
+	if enemy is CrewedVehicle and not (enemy as CrewedVehicle).has_hull_health():
 		var v: CrewedVehicle = enemy as CrewedVehicle
 		if v.crew_rides_on_deck() or v.tribe_id == tribe_id:
 			return
@@ -941,7 +941,8 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 	for u in cands:
 		if u == null or not is_instance_valid(u) or u == self:
 			continue
-		if u.state == State.DEAD or u.tribe_id == tribe_id or u is CrewedVehicle:
+		if u.state == State.DEAD or u.tribe_id == tribe_id \
+				or (u is CrewedVehicle and not (u as CrewedVehicle).has_hull_health()):
 			continue
 		if not u.is_targetable() or u.rides_airborne() or u.garrison_housed:
 			continue

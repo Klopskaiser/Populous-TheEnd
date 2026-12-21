@@ -1715,6 +1715,9 @@ func test_ai_builds_workshop_after_temple() -> void:
 	w.building_manager.place(
 		preload("res://scenes/buildings/temple.tscn"), w.tribe,
 		Vector2i(56, 62), 0, true)
+	# Since 2026-12-20 the ritual chamber (golem key) comes right after the temple.
+	check(w.building_manager.place(AIController.RITUAL_CHAMBER_SCENE, w.tribe,
+		Vector2i(38, 60), 0, true) != null, "ritual chamber placed")
 	# 10h Teil 2: davor kommen noch die Huetten-Regale (Wohnraum vor Fahrzeugen) —
 	# jede noch ausbaubare Huette ohne Regal bekommt eines, gedeckelt auf
 	# AI_MAX_HUT_RACKS. Hier abarbeiten, dann muss die Werkstatt folgen.

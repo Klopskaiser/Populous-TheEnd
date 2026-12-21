@@ -333,7 +333,8 @@ func foes_in_sit_reach(g: Golem) -> int:
 	for u in _ai.unit_manager.get_units_in_radius(g.position, g.sit_reach_radius()):
 		if u.tribe_id == g.tribe_id or u.state == Unit.State.DEAD or u.doomed:
 			continue
-		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle:
+		if not u.is_targetable() or u.is_airborne() or u is CrewedVehicle \
+				or not _ai._sees(u):
 			continue
 		n += 1
 	return n

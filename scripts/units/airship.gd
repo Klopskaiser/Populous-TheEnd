@@ -11,9 +11,11 @@ class_name Airship extends CrewedVehicle
 ##   individually targetable units — but only RANGED attacks can touch them
 ##   (Unit.is_airborne rules). Boarding: stand within board_range (1.5 m) of
 ##   the ground shadow. Empty airships are boardable by any tribe (takeover).
-## - Crew combat ONLY WHILE STANDING: firewarriors fire and preachers convert
-##   from the deck with +AIRSHIP_RANGE_BONUS reach (watchtower pattern); the
-##   shaman casts from deck with the same bonus (Shaman.order_cast). Buildings
+## - Crew combat from the deck with +AIRSHIP_RANGE_BONUS reach (watchtower
+##   pattern): firewarriors fire standing AND under way (user spec 2026-12-20),
+##   preachers convert only while the ship stands (a conversion is a channel);
+##   the shaman casts from deck with the same bonus and stops the ship for it
+##   (Shaman.order_cast, halt_for_deck_cast). Buildings
 ##   can only be attacked by firewarriors (no melee from the air). On an
 ##   explicit attack order only crew that CAN act on the target does — a
 ##   warrior-only airship never has anything to attack.
@@ -68,6 +70,19 @@ const ENGAGE_STOP_FRAC: float = 0.8
 const DECK_SCAN_INTERVAL: float = 0.2
 
 ## Hull hits taken (fireball-spell bolts + catapult air-intercepts).
+## Steam engine (2026-12-20 night, tools/fahrzeuge/LIESMICH.md "Luftschiff"): crank
+## 0.05 m, rod 0.17 m, upper pulley 1:1, belt texture 2.64 per turn, propeller x2.
+const ENGINE_PULLEY_SHARE: float = 1.0
+const ENGINE_BELT_UV_PER_TURN: float = 2.64
+const ENGINE_CONROD_LENGTH: float = 0.17
+const ENGINE_CRANK_RADIUS: float = 0.05
+const ENGINE_SPEED_IDLE: float = 3.0
+const ENGINE_SPEED_MOVING: float = 10.0
+var _engine_parts: SteamTankParts = null
+var _engine_angle: float = 0.0
+var _engine_speed: float = 0.0
+var _engine_last_pos: Vector3 = Vector3.ZERO
+
 var _hull_hits: int = 0
 ## Fractional accumulator of the technician hull repair (pattern: FireRam._life_regen_frac).
 var _hull_regen_frac: float = 0.0
@@ -840,9 +855,10 @@ func _building_priority(b) -> int:
 	return 0
 
 
-## Deck combat (watchtower pattern): only while the ship is STANDING; every
-## boarded firewarrior fires (reach +3) and every boarded preacher converts
-## (reach +3). An explicitly ordered target is preferred while valid; a
+## Deck combat (watchtower pattern): every boarded firewarrior fires (reach +3)
+## — standing and, since 2026-12-20 (user spec), also while the ship flies —
+## and every boarded preacher converts (reach +3), but only while the ship
+## stands. An explicitly ordered target is preferred while valid; a
 ## warrior/brave crew idles (nothing it can do from the deck).
 func _tick_deck_combat(delta: float) -> void:
 	# Stale sticky targets are dropped BEFORE the standing check: a dead
@@ -856,16 +872,15 @@ func _tick_deck_combat(delta: float) -> void:
 	if attack_building != null and (not is_instance_valid(attack_building)
 			or attack_building.health <= 0):
 		attack_building = null
-	if state == State.MOVE:
+	var moving: bool = state == State.MOVE
+	if moving:
 		# A moving ship never channels: drop the deck preachers' conversion
 		# channel so their sitting targets stand up instead of sticking to a
-		# ship that is flying away.
+		# ship that is flying away. The firewarriors keep firing (below).
 		for m in crew:
 			if is_instance_valid(m) and m.station_channeling:
 				m.station_channeling = false
 				_set_deck_anim(m, &"idle")
-		_deck_elapsed = 0.0
-		return
 	if path_service == null:
 		return
 	# Throttle the per-crew target scans (the only ungated per-frame combat
@@ -886,7 +901,8 @@ func _tick_deck_combat(delta: float) -> void:
 			&"firewarrior":
 				_tick_deck_firewarrior(m, step)
 			&"preacher":
-				_tick_deck_preacher(m, step)
+				if not moving:
+					_tick_deck_preacher(m, step)
 			_:
 				pass   # warriors/braves/shaman: passengers only
 
@@ -1135,6 +1151,22 @@ func _nearest_reincarnation_site():
 
 # --- Visuals (own 3D model, in-game only) -------------------------------------------
 
+## Steam engine on the rear gallery (user spec 2026-12-20 night: "dampfbetrieben";
+## model nodes from tools/fahrzeuge/luftschiff_antrieb.py): idles while hovering,
+## runs fast while moving; steam puffs from the chimney. Purely visual.
+func _tick_engine(delta: float) -> void:
+	if _engine_parts == null:
+		return
+	var moving: bool = position.distance_squared_to(_engine_last_pos) > 0.0001
+	_engine_last_pos = position
+	var want: float = ENGINE_SPEED_MOVING if moving else ENGINE_SPEED_IDLE
+	_engine_speed = move_toward(_engine_speed, want, delta * 6.0)
+	var turned: float = _engine_speed * delta
+	_engine_angle += turned
+	_engine_parts.pose_engine(_engine_angle)
+	_engine_parts.tick_puffs(self, delta, turned, visible)
+
+
 func _create_model() -> void:
 	var root: Node3D = Node3D.new()
 	root.name = "Model"
@@ -1147,6 +1179,9 @@ func _create_model() -> void:
 	if custom != null:
 		root.add_child(custom)
 		_flag_mesh = custom.find_child("Flag", true, false) as MeshInstance3D
+		_engine_parts = SteamTankParts.new()
+		_engine_parts.setup(custom, ENGINE_PULLEY_SHARE, ENGINE_BELT_UV_PER_TURN,
+			ENGINE_CONROD_LENGTH, ENGINE_CRANK_RADIUS)
 		_finish_model(root)
 		_setup_ground_shadow(root, _model_footprint(custom))
 		return
@@ -1258,6 +1293,7 @@ func _tick_visual(delta: float) -> void:
 		return
 	if _model != null and state != State.DEAD:
 		_model.position.y = hover_bob_y()
+		_tick_engine(delta)
 	if _ground_shadow != null and terrain_data != null:
 		var ground: float = maxf(terrain_data.get_height(position.x, position.z),
 			TerrainData.SEA_LEVEL)

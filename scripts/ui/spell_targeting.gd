@@ -361,10 +361,10 @@ func _update_wards(delta: float) -> void:
 	var im: ImmediateMesh = _ward_mesh.mesh as ImmediateMesh
 	im.clear_surfaces()
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)   # one surface for all towers
-	var r: float = Watchtower.SPELL_WARD_RADIUS
 	for t in towers:
 		if not is_instance_valid(t):
 			continue
+		var r: float = (t as Watchtower).spell_ward_radius()
 		var c: Vector3 = t.center_world()
 		var ring_color: Color = C_WARD_RING
 		if _ward_flash.has(t):

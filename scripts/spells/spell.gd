@@ -26,6 +26,11 @@ var charges: int = 0
 ## income for the others — the stored charges stay castable and the partial
 ## fill below is KEPT, so re-enabling resumes where it left off.
 var active: bool = true
+## Zaubersperre (Nutzervorgabe 2026-12-20): true while the tribe lacks the building
+## this spell needs (Tribe.SPELL_PREREQUISITES, refreshed every tick by
+## Tribe.refresh_spell_locks). A locked spell takes no mana, like a switched-off one;
+## stored charges stay castable and the partial fill is kept.
+var locked: bool = false
 ## Mana already paid toward the NEXT charge. Survives deactivation.
 var charge_mana: float = 0.0
 ## 0..1 partial fill of the next charge (drives the sidebar bar and pips),
@@ -33,10 +38,10 @@ var charge_mana: float = 0.0
 var charge_progress: float = 0.0
 
 
-## True while the tribe should pay mana into this spell: switched on and not
-## already at max_charges. A full spell costs nothing (user spec).
+## True while the tribe should pay mana into this spell: switched on, not locked
+## and not already at max_charges. A full spell costs nothing (user spec).
 func wants_mana() -> bool:
-	return active and not is_full()
+	return active and not locked and not is_full()
 
 
 ## Adds up to `amount` mana, capped by what this spell can still store, and

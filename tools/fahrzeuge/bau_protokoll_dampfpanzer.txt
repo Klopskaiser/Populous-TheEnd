@@ -1,0 +1,47 @@
+Dampfpanzer (kanone)
+Texturen geschrieben nach D:\game\Populous-TheEnd\tools\fahrzeuge\texturen_dampfpanzer
+  Riemen: Laenge 2.933 m, 12 Kacheln, v je Umdrehung der Kurbelwellenscheibe 3.5478, je Umdrehung der Antriebsscheibe 6.3758
+kanone -> steam_tank_cannon.glb
+  Knoten BallMagazine  Eltern Sled       Ort Spiel (0.000 2.045 -0.050) Dreiecke  184  holz_glatt, holz, eisenband, eisen
+  Knoten Ball_1        Eltern BallMagazine Ort Spiel (0.000 2.045 -0.050) Dreiecke   36  eisen
+  Knoten Ball_2        Eltern BallMagazine Ort Spiel (0.000 2.176 -0.181) Dreiecke   36  eisen
+  Knoten Ball_3        Eltern BallMagazine Ort Spiel (0.000 2.307 -0.312) Dreiecke   36  eisen
+  Knoten Barrel        Eltern Sled       Ort Spiel (0.000 1.780 0.350) Dreiecke  560  eisen, staebe, dunkel, messing
+  Knoten Belt          Eltern -          Ort Spiel (0.000 0.000 -0.000) Dreiecke  184  riemen
+  Knoten Body          Eltern -          Ort Spiel (0.000 0.000 -0.000) Dreiecke 2554  holz, eisen, eisenband, kessel, dunkel, glut, holz_glatt, stahl, messing, zifferblatt
+  Knoten BreechHatch   Eltern Barrel     Ort Spiel (0.117 1.873 -0.060) Dreiecke   80  eisen, dunkel, messing
+  Knoten Chimney       (leer) Eltern -          Ort Spiel (0.401 2.950 -1.434)
+  Knoten Chimney2      (leer) Eltern -          Ort Spiel (-0.401 2.950 -1.434)
+  Knoten ConRod        Eltern -          Ort Spiel (0.000 1.000 -0.190) Dreiecke  136  eisen, messing
+  Knoten Elevation     Eltern Turret     Ort Spiel (0.000 1.510 0.350) Dreiecke  272  holz, eisenband, eisen, holz_glatt
+  Knoten Flag          Eltern -          Ort Spiel (0.000 0.000 -0.000) Dreiecke    2  flag
+  Knoten Flywheel      Eltern -          Ort Spiel (0.000 1.000 -0.250) Dreiecke  516  eisen, messing
+  Knoten MagazineLid   Eltern BallMagazine Ort Spiel (0.000 2.520 -0.430) Dreiecke   60  holz, eisen, messing
+  Knoten Muzzle        (leer) Eltern Barrel     Ort Spiel (0.000 1.780 1.270)
+  Knoten Piston        Eltern -          Ort Spiel (0.000 1.000 0.090) Dreiecke  104  eisen, messing
+  Knoten Pulley        Eltern -          Ort Spiel (0.000 1.000 -0.250) Dreiecke  200  eisen, messing
+  Knoten PulleyDrive   Eltern -          Ort Spiel (0.000 0.725 -1.060) Dreiecke  232  eisen, messing
+  Knoten Sled          Eltern Elevation  Ort Spiel (0.000 1.550 0.350) Dreiecke  180  holz_glatt, holz, eisenband, eisen
+  Knoten Turret        (leer) Eltern -          Ort Spiel (0.000 1.300 0.350)
+  Knoten TurretBody    Eltern Turret     Ort Spiel (0.000 1.300 0.350) Dreiecke  404  holz, eisenband, eisen, messing, holz_glatt
+  Knoten Wheel_FL      Eltern -          Ort Spiel (1.120 0.725 1.060) Dreiecke  284  eisenband, bohlenscheibe, holz_glatt, eisen, stahl
+  Knoten Wheel_FR      Eltern -          Ort Spiel (-1.120 0.725 1.060) Dreiecke  284  eisenband, bohlenscheibe, holz_glatt, eisen, stahl
+  Knoten Wheel_RL      Eltern -          Ort Spiel (1.120 0.725 -1.060) Dreiecke  284  eisenband, bohlenscheibe, holz_glatt, eisen, stahl
+  Knoten Wheel_RR      Eltern -          Ort Spiel (-1.120 0.725 -1.060) Dreiecke  284  eisenband, bohlenscheibe, holz_glatt, eisen, stahl
+  gesamt 6912 Dreiecke; 2.600 breit (x -1.300..1.300), 3.700 lang (z -1.850..1.850), 3.000 hoch (Oberkante; Dornen unten bis y -0.065)
+  Rad Wheel_FL: Radius 0.725 = Achshoehe 0.725, Dornen bis 0.790, Breite 0.22
+  Rad Wheel_FR: Radius 0.725 = Achshoehe 0.725, Dornen bis 0.790, Breite 0.22
+  Rad Wheel_RL: Radius 0.725 = Achshoehe 0.725, Dornen bis 0.790, Breite 0.22
+  Rad Wheel_RR: Radius 0.725 = Achshoehe 0.725, Dornen bis 0.790, Breite 0.22
+  Riemen: Scheibe Kurbelwelle r 0.130, Antriebsscheibe (Achse hinten) r 0.240, Uebersetzung 0.5417; RIEMEN_V_JE_UMDREHUNG (Kurbelwellenscheibe) 3.5478
+  Dampfmaschine: Zylinder liegend in z (Achse y 1.000, x +-0.935, z 0.150..0.370) vor der Kurbel; Kurbelwelle y 1.000 z -0.250, Kurbelradius 0.060 (Kolbenweg 0.120), Pleuel 0.280; Kreuzkopf in Ruhe z 0.090 (vorderer Totpunkt), laeuft nach -z: Piston.position.z = 0.090 - (r(1-cos t) + L - sqrt(L^2 - r^2 sin^2 t)), naeherungsweise 0.090 + 0.060 (cos t - 1) (Fehler hoechstens 6.4 mm); ConRod.position = (x, 1.000 - r sin t, -0.250 + r cos t), ConRod.rotation.x = -asin(r sin t / L), t = Flywheel.rotation.x
+  Neigung: Knoten Elevation (Kind von Turret), Achse = lokale x-Achse durch (0 1.510 0.350), Bereich -15..+10 Grad (positiv = hoch); Spiel: Elevation.rotation.x = -Neigung
+  Kanone: Neigeachse y 1.510 z 0.350; Schlitten (Sled) Boden 0.040 ueber der Achse, Rohrachse y 1.780, Muendung z 1.270, Rohr aussen bis Radius 0.245; Ruecklauf 0.35 m entlang -z der Wiege, Prellklotz 0.012 hinter dem Schlitten bei vollem Ruecklauf; Gleitbalken x 0.155..0.245, z -0.95..0.32 relativ
+  Freigang: Schwenkbereich frei bis +-80 Grad (Vorgabe +-80; Neigung -15..+10 Grad, Ruecklauf 0..0.35 m, Kugelmagazin mit Klappe zu/offen)
+  Ruecklauf 0..0.35 m: Schlitten/Rohr gegen Wiege (Elevation): frei
+  Kugelmagazin: Kugeln beim Nachrutschen, Klappe und Ladeluke beim Oeffnen gegen Rinne, Rohr, Schlitten: frei
+  Ladeluke offen (0..1.05 rad): kleinster Abstand zum Rohr (ohne Scharnierbereich 6 cm) 5.0 mm
+  Vertrag kanone: SCHWENK_GRAD 80  NEIGUNG_GRAD -15..+10  KOLBEN_HUB 0.060 (Kurbelradius, FlakRig PISTON_STROKE)  PLEUEL_L 0.280  RIEMEN_V_JE_UMDREHUNG 3.5478  ANTRIEB_ANTEIL 0.5417  Turmachse (0.000 1.300 0.350)  Neigeachse (y 1.510 z 0.350)  RUECKLAUF 0.35 (Sled.position.z -= Ruecklauf)  KUGELMAGAZIN 3 (BallMagazine Kind von Sled bei (0.000 0.495 -0.400) relativ zu Sled; Ball_1..Ball_3 Kinder von BallMagazine bei (0.000 0.000 -0.000), (0.000 0.131 -0.131), (0.000 0.262 -0.262), Ball_1 = naechster Schuss; Kugelradius 0.090; NACHRUTSCH (-0.000 -0.131 0.131) je Schuss = 0.185 m entlang der Rinne, Rinne 45 Grad steigend nach hinten; MagazineLid Kind von BallMagazine, Scharnier bei (0.000 0.475 -0.380), Achse lokal x, offen MagazineLid.rotation.x = -1.40 (LID_TILT); Nachladen im Spiel 3 s)  LADELUKE (BreechHatch Kind von Barrel, Scharnier bei (0.117 0.093 -0.410) relativ zu Barrel, Achse lokal z (laengs zum Rohr), zu = rotation 0, offen BreechHatch.rotation.z = +1.05 (Fallklappe nach innen); Ladeloch z -0.520..-0.300 relativ zu Barrel, Ball_1 liegt darueber)  SCHORNSTEINE (Muendung, Modellraum) Chimney (0.401 2.950 -1.434), Chimney2 (-0.401 2.950 -1.434)
+  geschrieben D:\game\Populous-TheEnd\assets\models\units\steam_tank_cannon.glb 823016 Bytes
+  Vorschau nach D:\game\Populous-TheEnd\tools\fahrzeuge\bilder_dampfpanzer
+fertig

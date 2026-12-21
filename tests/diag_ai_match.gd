@@ -9,6 +9,7 @@ extends SceneTree
 ##   godot --headless -s res://tests/diag_ai_match.gd -- map=insel sim=1200 report=300
 ##   ... -- personalities=aggressive,economic,defensive,economic seed=7
 ##   ... -- shamans=werewolf,harpy,fox_mage,lamia   (Phase 10n, sonst klassisch)
+##   ... -- fog=0   (ohne Nebel des Krieges; seit 2026-12-20 wie im Skirmish mit Nebel)
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
 ## 20 Braves, Baeume um den Anker), Zauber wie im Skirmish: voller Satz, leer.
@@ -29,7 +30,9 @@ func _initialize() -> void:
 	var kinds: Array[String] = []
 	var shamans: Array[String] = []
 	var tribe_count: int = 4
+	var with_fog: bool = true
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("fog="): with_fog = a.trim_prefix("fog=") != "0"
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")
 		elif a.begins_with("sim="): sim = float(a.trim_prefix("sim="))
 		elif a.begins_with("report="): report = float(a.trim_prefix("report="))
@@ -63,6 +66,9 @@ func _initialize() -> void:
 	root.add_child(tm); root.add_child(wpm); root.add_child(um); root.add_child(bm)
 	tm.spawn_trees(240 * (td.size * td.size) / (128 * 128), seed_value)
 	var anchors: Array[Vector2i] = MapGenerator.spawn_anchors(td, map_id, tribe_count)
+	# Fog of war (2026-12-20): every AI decides on its tribe's sight, as in the skirmish.
+	var fog: FogOfWar = FogOfWar.new()
+	fog.setup(td.size, tribes, um, bm, with_fog)
 	var ais: Array[AIController] = []
 	for i in range(tribe_count):
 		tribes[i].set_spells(Spell.create_player_set())
@@ -71,10 +77,14 @@ func _initialize() -> void:
 		_setup_base(tribes[i], anchors[i], tc, bm, um, tm, nav)
 		var ai: AIController = AIController.new()
 		ai.setup(tribes[i], tc, um, bm, tm, nav, anchors[i])
+		ai.fog = fog
 		if i < kinds.size() and "personality" in ai:
 			ai.apply_personality(AIPersonality.from_id(StringName(kinds[i])))
 		ais.append(ai)
-	print("Karte %s, %.0f s, %d KIs, Seed %d" % [map_id, sim, tribe_count, seed_value])
+	fog.reveal_start_sites()
+	fog.refresh_all()
+	print("Karte %s, %.0f s, %d KIs, Seed %d, Nebel %s" % [map_id, sim, tribe_count, seed_value,
+		"an" if with_fog else "aus"])
 	for ai in ais:
 		print("  KI %d: %s, Schamanin %s" % [ai.tribe.id, _personality_name(ai),
 			ShamanKind.display_name(ai.tribe.shaman_kind)])
@@ -82,17 +92,32 @@ func _initialize() -> void:
 	var report_frames: int = int(report / TICK)
 	var ai_accum: float = 0.0
 	var t0: int = Time.get_ticks_msec()
+	var fog_us: int = 0
+	var fog_worst_us: int = 0
 	for f in range(frames):
 		um.tick_units(TICK)
 		um.tick(TICK); bm.tick(TICK); tm.tick(TICK)
 		for t in tribes: t.tick(TICK)
+		var fog_t: int = Time.get_ticks_usec()
+		fog.tick(TICK)
+		var fog_dt: int = Time.get_ticks_usec() - fog_t
+		fog_us += fog_dt
+		fog_worst_us = maxi(fog_worst_us, fog_dt)
 		ai_accum += TICK
 		if ai_accum >= 1.0:
 			ai_accum -= 1.0
 			for ai in ais: ai.tick_ai()
 		if (f + 1) % report_frames == 0:
 			_report(float(f + 1) * TICK, ais, tribes)
+			if with_fog:
+				var mems: Array[String] = []
+				for t in tribes:
+					mems.append("%d" % fog.memory_of(t.id).size())
+				print("  Nebel: gemerkte Feindgebaeude je Stamm %s; Sicht im Schnitt %.2f ms/Bild,"
+					% [",".join(mems), float(fog_us) / 1000.0 / float(f + 1)]
+					+ " schlimmstes Bild %.2f ms" % [float(fog_worst_us) / 1000.0])
 	print("Laufzeit %.1f s real" % (float(Time.get_ticks_msec() - t0) / 1000.0))
+	fog.free()
 	quit(0)
 
 
@@ -169,6 +194,13 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 			ShamanKind.display_name(tribe.shaman_kind), int(kinds.get("ritual_chamber", 0)),
 			tribe.ritual_sacrifices, int(ai.sacrifices_ordered), c.golems.size(),
 			int(kinds.get("forester", 0))])
+		# Bretter (Paket 2): sawmills with their store, board towers, boards lying around.
+		var stored: int = 0
+		for b in tribe.buildings:
+			if is_instance_valid(b) and b is Sawmill:
+				stored += (b as Sawmill).stored_boards()
+		print("        Saegewerk %d (Lager %d Bretter) | verst. Turm %d" % [
+			int(kinds.get("sawmill", 0)), stored, int(kinds.get("reinforced_watchtower", 0))])
 		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s | Bann: %s" % [
 			", ".join(casts) if not casts.is_empty() else "-",
 			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0),

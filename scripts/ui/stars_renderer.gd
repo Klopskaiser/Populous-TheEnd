@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 			break
 		if unit.health > int(float(unit.max_health) * Unit.BADLY_HURT_FRAC):
 			continue   # healthy: has_stars() would say no (cheap pre-check, perf 2026-12-07)
-		if unit.has_stars():
+		if unit.has_stars() and not (FogOfWar.active != null and FogOfWar.active.hides_unit(unit)):
 			# A THROWN unit is drawn LYING (the UnitRenderer rolls the airborne
 			# pose), so its head is barely off the ground — the stars follow it
 			# down instead of circling a metre of empty air. Corpses never get

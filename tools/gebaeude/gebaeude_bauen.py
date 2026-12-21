@@ -1240,7 +1240,7 @@ STEINKREISE = {}
 # mit effekt() neben dem Bauteil, zu dem sie gehoeren (Schornstein, Feuerschale, Beet); sie
 # gehen als <modell>_effekte.json neben das GLB (Spielkoordinaten wie beim Skelett). Das Spiel
 # zeichnet sie selbst (scripts/buildings/building_work_fx.gd), am Modell aendert sich nichts.
-EFFEKT_ARTEN = ('rauch', 'funken', 'flamme', 'staub', 'licht', 'blatt')
+EFFEKT_ARTEN = ('rauch', 'funken', 'flamme', 'staub', 'licht', 'blatt', 'glanz')
 EFFEKTE = {}            # Modellname -> Liste der Effektpunkte
 
 

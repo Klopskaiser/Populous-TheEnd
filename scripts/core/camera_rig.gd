@@ -42,9 +42,32 @@ func _ready() -> void:
 	_apply_boom()
 
 
+## Cutscenes of the campaign missions (2026-12-20): while locked the rig takes no pan,
+## turn or zoom input; MissionDirector moves it through set_view().
+var input_locked: bool = false
+
+
+func boom() -> float:
+	return _boom
+
+
+## Puts the view at `pos` (ground point) and `p_boom` metres out, at once. Works while
+## the tree is paused too (a frozen cutscene), so it follows the ground itself.
+func set_view(pos: Vector3, p_boom: float) -> void:
+	global_position.x = pos.x
+	global_position.z = pos.z
+	_boom = p_boom
+	if is_node_ready():
+		_apply_boom()
+	_clamp_to_terrain()
+
+
 func _process(delta: float) -> void:
 	if orbit_speed != 0.0:
 		rotation.y = wrapf(rotation.y + orbit_speed * delta, -PI, PI)
+		_clamp_to_terrain()
+		return
+	if input_locked:
 		_clamp_to_terrain()
 		return
 	_handle_rotation(delta)
@@ -68,7 +91,7 @@ func start_orbit(speed: float, boom: float, pitch: float, side_shift: float = 0.
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if orbit_speed != 0.0:
+	if orbit_speed != 0.0 or input_locked:
 		return
 	if event.is_action_pressed("camera_zoom_in"):
 		_zoom(-1)

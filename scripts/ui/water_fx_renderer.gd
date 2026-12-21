@@ -91,6 +91,8 @@ func _process(delta: float) -> void:
 				break
 			if not unit.water_splash_active():
 				continue
+			if FogOfWar.active != null and FogOfWar.active.hides_unit(unit):
+				continue   # fog of war
 			_place(count, unit.position, unit.water_splash_radius(), y)
 			count += 1
 	if _building_manager != null:
@@ -99,6 +101,8 @@ func _process(delta: float) -> void:
 				break
 			if not is_instance_valid(b) or not b.water_splash_active():
 				continue
+			if FogOfWar.active != null and not FogOfWar.active.player_shows_building(b):
+				continue   # fog of war
 			_place(count, b.position, b.water_splash_radius(), y)
 			count += 1
 	multimesh.visible_instance_count = count

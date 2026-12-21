@@ -132,6 +132,11 @@ func _ready() -> void:
 	if args.has("startmission"):
 		_launch.call_deferred(MatchConfig.start_mission())
 		return
+	# `-- mission=wolf_1`: a campaign mission directly (2026-12-20, MissionCatalog id).
+	for arg in args:
+		if arg.begins_with("mission="):
+			_launch.call_deferred(MatchConfig.mission(StringName(arg.get_slice("=", 1))))
+			return
 	if args.has("debugbattle"):
 		_launch.call_deferred(MatchConfig.debug_battle())
 		return
@@ -294,6 +299,15 @@ func _build_vehicles_page() -> Control:
 ## "Kampagne" (user spec 2026-12-12): the start mission.
 func _build_campaign_page() -> Control:
 	var vb: VBoxContainer = _make_page("Kampagne")
+	# The campaign missions (user spec 2026-12-20, MissionCatalog), in their order.
+	for id in MissionCatalog.ids():
+		var mission_id: StringName = id
+		var button: Button = _add_button(vb, "%s: %s" % [
+			MissionCatalog.heading(mission_id), MissionCatalog.title(mission_id)],
+			func() -> void: _launch(MatchConfig.mission(mission_id)))
+		button.tooltip_text = "%s\nWelt: %s" % [MissionCatalog.brief(mission_id),
+			MissionCatalog.world_name(mission_id)]
+	vb.add_child(HSeparator.new())
 	_add_button(vb, "Startmission", _start_mission)
 	vb.add_child(HSeparator.new())
 	_add_button(vb, "Zurück", func() -> void: _show_page(0))

@@ -276,7 +276,7 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 	var trees: TreeManager = null
 	if path_service is UnitManager:
 		for v in (path_service as UnitManager).vehicles:
-			if is_instance_valid(v) and v is Golem:
+			if is_instance_valid(v) and (v is Golem or v is SteamTank):
 				_consider(v, a, seg, seg_len, v.target_radius(), found)
 		trees = (path_service as UnitManager).tree_manager
 	if trees != null:
@@ -302,10 +302,10 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 			continue
 		_touched[u.get_instance_id()] = true
 		var own: bool = u.tribe_id == shooter_tribe   # friendly fire: half (2026-12-12)
-		if u is Golem:
+		if u is Golem or u is SteamTank:
 			u.take_damage(Unit.projectile_damage(DAMAGE, own), _attacker())
 			hits += 1
-			done = true   # a golem stops the bolt
+			done = true   # a golem (and a steam tank's hull) stops the bolt
 			_emit_hit(u.position)
 			return
 		if float(entry[2]) > HIT_RADIUS:
@@ -331,8 +331,11 @@ func _consider(u, a: Vector3, seg: Vector2, seg_len: float, radius: float,
 		return
 	if _touched.has(u.get_instance_id()):
 		return
-	if shooter != null and is_instance_valid(shooter) and u.siege_engine == shooter:
-		return   # the own crew stands beside the flak
+	if shooter != null and is_instance_valid(shooter) \
+			and (u == shooter or u.siege_engine == shooter):
+		# The own crew stands beside the flak; a steam tank's bolt starts inside its own
+		# hull circle and shot the tank itself (user report 2026-12-21).
+		return
 	if u.rides_airborne() or u.garrison_housed:
 		return   # airship deck and tower platform are out of the line of fire
 	var rel: Vector2 = Vector2(u.position.x - a.x, u.position.z - a.z)

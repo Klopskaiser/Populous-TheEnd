@@ -62,7 +62,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 		# Spell "Baumwachstum" (2026-12-06): the open growth zones with their timers.
 		"tree_zones": ctx.tree_manager.growth_zones.duplicate(true) if ctx.tree_manager != null else [],
 		"piles": piles.map(func(p: WoodPile) -> Dictionary:
-			return {"pos": p.position, "amount": p.amount, "clickable": p.clickable}),
+			return {"pos": p.position, "amount": p.amount, "boards": p.boards,
+				"clickable": p.clickable, "no_merge": p.no_merge}),
 		"buildings": buildings.map(func(b: Building) -> Dictionary:
 			return _capture_building(b, unit_index, pile_index)),
 		"units": units.map(func(u: Unit) -> Dictionary:
@@ -76,6 +77,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 		data["totem_world"] = ctx.totem_world.save_state()
 	if ctx.game_state != null:
 		data["tracking"] = ctx.game_state.save_tracking()
+	if ctx.fog != null and ctx.fog.enabled:
+		data["fog"] = ctx.fog.save_state(building_index)
 	if ctx.camera != null and ctx.camera.has_method("save_view"):
 		data["camera"] = ctx.camera.save_view()
 	return data
@@ -113,7 +116,7 @@ static func _saved_piles(ctx: SnapshotContext) -> Array[WoodPile]:
 	if ctx.wood_pile_manager == null:
 		return out
 	for p in ctx.wood_pile_manager.piles:
-		if is_instance_valid(p) and not p.is_queued_for_deletion() and p.amount > 0:
+		if is_instance_valid(p) and not p.is_queued_for_deletion() and not p.is_empty():
 			out.append(p)
 	return out
 
@@ -191,6 +194,13 @@ static func _capture_building(b: Building, unit_index: Dictionary, pile_index: D
 		d["occupants"] = _occupants((b as Forester).occupants, unit_index, &"forester_inside")
 	if b is WoodDepot:
 		d["stock"] = _indices((b as WoodDepot)._stock_piles, pile_index)
+	elif b is Sawmill:
+		d["stock"] = _indices((b as Sawmill)._board_piles, pile_index)
+		if (b as Sawmill).emptying:
+			d["emptying"] = true
+	elif b is AnimalFarm:
+		d["stock"] = _indices((b as AnimalFarm)._slot_piles, pile_index)
+		d["meat"] = (b as AnimalFarm).meat
 	if b is ReincarnationSite:
 		var site: ReincarnationSite = b as ReincarnationSite
 		d["site"] = [site.respawn_timer, site.respawn_pending, site._saw_followers,
@@ -233,12 +243,17 @@ static func _capture_unit(u: Unit, unit_index: Dictionary, building_index: Dicti
 		var brave: Brave = u as Brave
 		if brave.carried_wood > 0:
 			d["wood"] = brave.carried_wood
+			if brave.carries_boards:
+				d["boards"] = true
 			if brave.carry_hold:
 				d["carry_hold"] = true
 		var job = brave.job
 		if job != null and is_instance_valid(job) and building_index.has(job) \
 				and not (job is Workshop):
 			d["job"] = building_index[job]
+		var mill = brave.board_haul_mill()
+		if mill != null and brave.job == null and building_index.has(mill):
+			d["board_haul"] = building_index[mill]   # carrying a Sägewerk's boards out
 	if u is Golem:
 		var golem: Golem = u as Golem
 		d["golem"] = _capture_golem(golem)
@@ -252,6 +267,12 @@ static func _capture_unit(u: Unit, unit_index: Dictionary, building_index: Dicti
 		d["hull_hits"] = (u as Airship)._hull_hits
 	elif u is CrossbowFlak and (u as CrossbowFlak).anchor_held:
 		d["anchor_held"] = true
+	elif u is SteamTank:
+		# Hit points ride in "health"; the stages follow from them. Magazine state:
+		# Hull heading and driving direction (2026-12-21: the hull steers the drive).
+		var tk: SteamTank = u as SteamTank
+		var hd: Vector3 = tk._model_heading()
+		d["tank"] = [tk.ammo, tk._reload_left, atan2(hd.x, hd.z), tk.reversing]
 	# A walking route (the one that is not part of a binding above).
 	if u.state == Unit.State.MOVE and not u.waypoint_queue.is_empty() \
 			and not d.has("crew_of") and not d.has("garrison_go") and not d.has("job"):
@@ -299,11 +320,12 @@ static func _capture_tribe(t: Tribe) -> Dictionary:
 		"max_airships": t.max_airships,
 		"max_flaks": t.max_flaks,
 		"produce": [t.produce_catapults, t.produce_fire_rams, t.produce_airships,
-			t.produce_flaks],
+			t.produce_flaks, t.produce_tank_crossbows, t.produce_tank_cannons],
 		"eliminated": t.eliminated,
 		"ritual_sacrifices": t.ritual_sacrifices,
 		"totem_sacrifices": t.totem_sacrifices,
 		"ritual_feeds_golems": t.ritual_feeds_golems,
+		"meat_buffs": Array(t.meat_buffs),
 		"ai_personality_name": t.ai_personality_name,
 		"shaman_kind": String(t.shaman_kind),
 		"spells": spells,
@@ -413,6 +435,10 @@ static func _restore_piles(list: Array, ctx: SnapshotContext) -> Array:
 		var pile: WoodPile = ctx.wood_pile_manager.create_pile_at(d.get("pos", Vector3.ZERO),
 			bool(d.get("clickable", true)))
 		ctx.wood_pile_manager.add_to_pile(pile, int(d.get("amount", 0)))
+		ctx.wood_pile_manager.add_to_pile(pile, int(d.get("boards", 0)), true)
+		pile.no_merge = bool(d.get("no_merge", false))
+		if pile.no_merge:
+			pile.position.y = (d.get("pos", Vector3.ZERO) as Vector3).y   # on the sawmill's stack
 		out.append(pile)
 	return out
 
@@ -539,6 +565,16 @@ static func _restore_unit(d: Dictionary, ctx: SnapshotContext) -> Unit:
 		# The crew boards after the units are restored; the flak checks its crew in its
 		# tick (_tick_mode) and sets down from there.
 		(u as CrossbowFlak).anchor_held = bool(d.get("anchor_held", false))
+	elif u is SteamTank:
+		var tank: SteamTank = u as SteamTank
+		var mag: Array = d.get("tank", [tank.magazine, 0.0])
+		if mag.size() >= 2:
+			tank.ammo = clampi(int(mag[0]), 0, tank.magazine)
+			tank._reload_left = maxf(float(mag[1]), 0.0)
+		if mag.size() >= 4:
+			var a: float = float(mag[2])
+			tank._heading = Vector3(sin(a), 0.0, cos(a))
+			tank.reversing = bool(mag[3])
 	if d.has("hypnosis"):
 		var hyp: Array = d["hypnosis"]
 		var origin: int = int(hyp[0])
@@ -641,25 +677,37 @@ static func _restore_unit_bindings(u: Unit, d: Dictionary, units: Array, buildin
 					brave.order_upgrade(job)
 				elif job.health < job.max_health:
 					brave.order_repair(job)
-		if d.has("wood"):
+		if d.has("board_haul"):
+			var mill: Building = _building_at(buildings, int(d["board_haul"]))
+			if mill is Sawmill:   # (its store piles are linked only after the units)
+				brave.resume_board_haul(mill as Sawmill)
+		if d.has("wood") and brave.board_haul_mill() != null:
+			brave.carried_wood = int(d["wood"])   # the load in hand goes to the drop point
+			brave.carries_boards = bool(d.get("boards", false))
+		elif d.has("wood"):
 			if brave.job != null or bool(d.get("carry_hold", false)):
 				# A worker keeps his load (he delivers it first, Brave._choose_job_task);
 				# so does a brave holding wood on the player's order.
 				brave.carried_wood = int(d["wood"])
+				brave.carries_boards = bool(d.get("boards", false))
 				brave.carry_hold = bool(d.get("carry_hold", false))
 			else:
 				# Anyone else carries it to the nearest site or pile (the loose
 				# delivery of a picked-up pile) — the errand it was on is not saved.
 				brave.carried_wood = int(d["wood"])
+				brave.carries_boards = bool(d.get("boards", false))
 				brave._set_state(Unit.State.GATHER)
 				brave._start_loose_deliver()
 	if d.has("job"):
 		housed = true   # a builder may stand on his own site's footprint
 	if not housed and ctx.nav_grid != null and not u.flies:
 		# A unit saved on a footprint (storming a building, thrown onto a roof)
-		# steps off it.
+		# steps off it. Not from an open plot (a site still being graded is
+		# walkable): there the search found the same cell and snapped the unit to
+		# its middle (save round trip mismatch, 2026-12-21).
 		var cell: Vector2i = ctx.nav_grid.world_to_cell(u.position)
-		if ctx.nav_grid.is_cell_blocked_by_building(cell):
+		if ctx.nav_grid.is_cell_blocked_by_building(cell) \
+				and not ctx.nav_grid.is_cell_walkable(cell):
 			var near: Vector2i = ctx.nav_grid.nearest_walkable_cell(cell)
 			if near.x >= 0:
 				var w: Vector3 = ctx.nav_grid.cell_to_world(near)
@@ -728,6 +776,22 @@ static func _restore_building_people(b: Building, d: Dictionary, units: Array, p
 			if p != null:
 				stock.append(p)
 		(b as WoodDepot)._stock_piles = stock
+	elif b is Sawmill:
+		var boards: Array = []
+		for i in d.get("stock", []):
+			var p = piles[int(i)] if int(i) >= 0 and int(i) < piles.size() else null
+			if p != null:
+				boards.append(p)
+		(b as Sawmill)._board_piles = boards
+		(b as Sawmill).emptying = bool(d.get("emptying", false))
+	elif b is AnimalFarm:
+		var slots: Array = []
+		for i in d.get("stock", []):
+			var p = piles[int(i)] if int(i) >= 0 and int(i) < piles.size() else null
+			if p != null:
+				slots.append(p)
+		(b as AnimalFarm)._slot_piles = slots
+		(b as AnimalFarm).meat = clampi(int(d.get("meat", 0)), 0, AnimalFarm.MEAT_STORAGE)
 
 
 static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
@@ -746,10 +810,14 @@ static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
 		t.produce_fire_rams = bool(produce[1])
 		t.produce_airships = bool(produce[2])
 		t.produce_flaks = bool(produce[3])
+	if produce.size() >= 6:
+		t.produce_tank_crossbows = bool(produce[4])
+		t.produce_tank_cannons = bool(produce[5])
 	t.eliminated = bool(d.get("eliminated", false))
 	t.ritual_sacrifices = int(d.get("ritual_sacrifices", 0))
 	t.totem_sacrifices = int(d.get("totem_sacrifices", 0))
 	t.ritual_feeds_golems = bool(d.get("ritual_feeds_golems", true))
+	t.meat_buffs = PackedFloat32Array(d.get("meat_buffs", []))
 	t.ai_personality_name = String(d.get("ai_personality_name", ""))
 	t.shaman_kind = StringName(String(d.get("shaman_kind", String(ShamanKind.CLASSIC))))
 	for s in d.get("spells", []):
@@ -816,6 +884,8 @@ static func fingerprint(data: Dictionary) -> PackedStringArray:
 	for key in ["survival", "totem_world", "tracking"]:
 		if data.has(key):
 			lines.append("%s %s" % [key, _norm(data[key])])
+	if data.has("fog"):
+		lines.append_array(FogOfWar.fingerprint_lines(data["fog"]))
 	return lines
 
 

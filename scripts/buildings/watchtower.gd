@@ -79,6 +79,28 @@ func has_occupants() -> bool:
 	return not crew.is_empty()
 
 
+# --- Tower values (virtual: the verstärkter Wachturm overrides them, Paket 2) ----
+
+## Crew slots.
+func crew_capacity() -> int:
+	return CREW_CAPACITY
+
+
+## Radius of the spell ward around a manned tower.
+func spell_ward_radius() -> float:
+	return SPELL_WARD_RADIUS
+
+
+## Fog-of-war sight radius of the finished tower (from its centre).
+func sight_radius() -> float:
+	return Balance.FOG_SIGHT_WATCHTOWER
+
+
+## Height above the base the crew stand at (top of the platform).
+func platform_stand_y() -> float:
+	return PLATFORM_STAND_Y
+
+
 func crew_count() -> int:
 	_prune_crew()
 	return crew.size()
@@ -86,7 +108,7 @@ func crew_count() -> int:
 
 func has_crew_room() -> bool:
 	_prune_crew()
-	return is_usable() and crew.size() < CREW_CAPACITY
+	return is_usable() and crew.size() < crew_capacity()
 
 
 # --- Spell ward (phase 10m, user spec 2026-12-07) -------------------------------
@@ -112,7 +134,8 @@ func spell_ward_covers(point: Vector3) -> bool:
 	var c: Vector3 = center_world()
 	var dx: float = point.x - c.x
 	var dz: float = point.z - c.z
-	return dx * dx + dz * dz <= SPELL_WARD_RADIUS * SPELL_WARD_RADIUS
+	var r: float = spell_ward_radius()
+	return dx * dx + dz * dz <= r * r
 
 
 ## Only own combat units and the shaman may garrison (no braves / siege).
@@ -128,7 +151,7 @@ func admit_crew(unit) -> bool:
 	_prune_crew()
 	if unit in crew:
 		return true
-	if not is_usable() or crew.size() >= CREW_CAPACITY:
+	if not is_usable() or crew.size() >= crew_capacity():
 		return false
 	if not _crew_eligible(unit):
 		return false
@@ -142,17 +165,17 @@ func admit_crew(unit) -> bool:
 func crew_slot_position(index: int) -> Vector3:
 	var c: Vector3 = center_world()
 	var off_x: float = -0.45 if index == 0 else 0.45
-	return Vector3(c.x + off_x, c.y + PLATFORM_STAND_Y, c.z)
+	return Vector3(c.x + off_x, c.y + platform_stand_y(), c.z)
 
 
 ## Admits own units waiting at the entrance (State.GARRISON, garrison_reached).
 ## Runs in the building tick so removing them from the world does not mutate the
 ## live units list mid-iteration (same rationale as the training queue).
 func _admit_arrived_crew() -> void:
-	if unit_manager == null or crew.size() >= CREW_CAPACITY:
+	if unit_manager == null or crew.size() >= crew_capacity():
 		return
 	for u in unit_manager.get_units_in_radius(center_world(), interact_range() + 0.5):
-		if crew.size() >= CREW_CAPACITY:
+		if crew.size() >= crew_capacity():
 			break
 		if u.state == Unit.State.GARRISON and u.garrison_target == self \
 				and u.garrison_reached:
@@ -378,14 +401,17 @@ func _create_visuals() -> void:
 	super._create_visuals()
 	if _has_custom_model:
 		return
-	var span: float = float(FOOTPRINT.x)
+	# Instance footprint and platform height: the verstärkter Wachturm reuses this
+	# placeholder at its own size (Paket 2).
+	var span: float = float(footprint.x)
+	var k: float = platform_stand_y() / PLATFORM_STAND_Y
 
 	var shaft: MeshInstance3D = MeshInstance3D.new()
 	var sbox: BoxMesh = BoxMesh.new()
-	sbox.size = Vector3(span * 0.6, 4.2, span * 0.6)
+	sbox.size = Vector3(span * 0.6, 4.2 * k, span * 0.6)
 	shaft.mesh = sbox
 	shaft.material_override = _make_material(C_SHAFT)
-	shaft.position.y = 2.1
+	shaft.position.y = 2.1 * k
 	_mesh_root.add_child(shaft)
 
 	var platform: MeshInstance3D = MeshInstance3D.new()
@@ -393,7 +419,7 @@ func _create_visuals() -> void:
 	pbox.size = Vector3(span * 0.9, 0.7, span * 0.9)
 	platform.mesh = pbox
 	platform.material_override = _make_material(C_PLATFORM)
-	platform.position.y = 4.4
+	platform.position.y = 4.4 * k
 	_mesh_root.add_child(platform)
 
 	# Crenellations: four small merlons at the platform corners.
@@ -404,7 +430,7 @@ func _create_visuals() -> void:
 			mbox.size = Vector3(0.28, 0.5, 0.28)
 			merlon.mesh = mbox
 			merlon.material_override = _make_material(C_PLATFORM)
-			merlon.position = Vector3(sx, 5.0, sz)
+			merlon.position = Vector3(sx, 5.0 * k, sz)
 			_mesh_root.add_child(merlon)
 
 	# Dark doorway at the base, south side.

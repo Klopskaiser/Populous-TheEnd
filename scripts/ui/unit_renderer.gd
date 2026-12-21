@@ -383,6 +383,12 @@ func _ready() -> void:
 
 ## `owner`: the unit's tribe, when the caller knows it before Tribe.add_unit has
 ## set unit.tribe (UnitManager.register) — the shaman's look depends on it.
+## Fog of war (2026-12-20): per render slot, 1 = an enemy out of the player's sight,
+## drawn as nothing. Re-checked when the unit moves or the player's sight changes.
+var _fog_hidden: PackedByteArray = PackedByteArray()
+var _fog_version_seen: int = -1
+
+
 func register_unit(unit: Unit, owner: Tribe = null) -> void:
 	if unit._render_index >= 0:
 		return
@@ -390,6 +396,9 @@ func register_unit(unit: Unit, owner: Tribe = null) -> void:
 		push_warning("UnitRenderer: capacity of %d units reached" % MAX_UNITS)
 		return
 	unit._render_index = _units.size()
+	if _fog_hidden.size() < MAX_UNITS:
+		_fog_hidden.resize(MAX_UNITS)
+	_fog_hidden[unit._render_index] = 0
 	unit._render_kind = unit.sprite_kind(owner)
 	unit._render_pos = Vector3.INF
 	unit._render_frame = -1
@@ -431,6 +440,7 @@ func unregister_unit(unit: Unit) -> void:
 	_placed_physics_frame = -1
 	if moved != unit:
 		moved._render_index = index
+		_fog_hidden[index] = 0   # re-checked: _render_pos is invalidated just below
 		moved._render_pos = Vector3.INF
 		moved._render_frame = -1
 		moved._blob_hidden = false   # re-hidden by the frame pass if DEAD
@@ -484,11 +494,56 @@ func _process(_delta: float) -> void:
 		return
 	_placed_physics_frame = physics_frame
 	_hop_slots.clear()
+	var fog: FogOfWar = FogOfWar.active
+	if fog != null and not fog.enabled:
+		fog = null
+	var fog_changed: bool = fog != null and fog.version != _fog_version_seen
+	if fog != null:
+		_fog_version_seen = fog.version
 	for i in range(_units.size()):
 		var unit: Unit = _units[i]
+		if fog != null and _fog_hidden_now(unit, fog, fog_changed):
+			continue
 		if unit.hop_visual:
 			_hop_slots.append(i)
 		_place(unit, hop_offset)
+
+
+## Fog of war: true while the enemy `unit` is out of the player's sight (its sprite and
+## blob are collapsed to nothing). Asks the fog only when the unit moved or the sight
+## changed; switching back to visible forces _place to rewrite the transforms.
+func _fog_hidden_now(unit: Unit, fog: FogOfWar, fog_changed: bool) -> bool:
+	var i: int = unit._render_index
+	var was: bool = _fog_hidden[i] != 0
+	if unit.tribe_id == fog.player_tribe:
+		if was:   # converted to the player while hidden
+			_fog_hidden[i] = 0
+			unit._render_pos = Vector3.INF
+			unit._blob_hidden = false
+		return false
+	if not fog_changed and unit.position == unit._render_pos and not was:
+		return false
+	if not fog_changed and was and unit.position == _fog_hidden_pos(unit):
+		return true
+	var hide: bool = fog.hides_unit(unit)
+	if hide:
+		if not was:
+			_fog_hidden[i] = 1
+			var zero: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO)
+			_multimesh.set_instance_transform(i, zero)
+			_blob_multimesh.set_instance_transform(i, zero)
+		unit._render_pos = unit.position   # remembered to skip the next check while still
+		return true
+	if was:
+		_fog_hidden[i] = 0
+		unit._render_pos = Vector3.INF   # back in sight: _place writes everything again
+		unit._blob_hidden = false
+	return false
+
+
+## The position a hidden unit was last checked at (kept in _render_pos while hidden).
+static func _fog_hidden_pos(unit: Unit) -> Vector3:
+	return unit._render_pos
 
 
 ## Writes the unit's sprite and blob transform when its drawn position changed.

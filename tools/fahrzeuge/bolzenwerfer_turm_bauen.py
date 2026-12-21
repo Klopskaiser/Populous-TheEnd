@@ -114,6 +114,8 @@ KESSEL_X, KESSEL_Z, KESSEL_R = -0.13, -0.70, 0.23
 KESSEL_Y1 = 0.98
 SCHLOT_Y1 = 1.40
 SCHLOT_R = 0.078
+SCHLOT_ZAHN = 0.07          # gezackte Krone wie bei den Dampfpanzern: Zackenspitzen bei SCHLOT_Y1
+SCHLOT_MUENDUNG = SCHLOT_Y1 - 0.05      # Knoten Chimney, innen in der Krone (wie bei den Dampfpanzern)
 MAG_X = 0.085               # Magazin: halbe Breite, Hoehe, Laenge
 MAG_Y0, MAG_Y1 = 0.94, 1.22
 MAG_Z1 = 0.90
@@ -737,6 +739,27 @@ def auszug(t, umriss, vec, mat):
         t.flaeche([tuple(p) for p in viereck], box_uv(viereck, k, du, dv), mat, tuple(aussen))
 
 
+
+def schornstein(t, y0, y1, r, zahn_h=SCHLOT_ZAHN, zaehne=8):
+    """Eiserner Schornstein mit Fussflansch, Band und gezackter Krone (Zackenspitzen bei y1), wie
+    in dampfpanzer_bauen.py; im lokalen Rahmen des Kessels (Achse x = z = 0)."""
+    rk = r + 0.045
+    yk = y1 - zahn_h
+    dreh(t, [(r + 0.025, y0), (r + 0.025, y0 + 0.03), (r, y0 + 0.035), (r * 0.94, yk - 0.07)], 'eisen', seg=10)
+    dreh(t, [(r * 0.94, yk - 0.07), (rk, yk), (rk, yk + 0.012), (rk - 0.014, yk + 0.012), (rk - 0.014, yk - 0.03)],
+         'eisen', seg=10)
+    scheibe(t, (0, yk - 0.03, 0), rk - 0.014, (0, 1, 0), 'dunkel', seg=10)
+    ym = (y0 + yk) / 2
+    rb = r * 0.97 + 0.01
+    dreh(t, [(rb, ym - 0.03), (rb, ym + 0.03)], 'eisenband', seg=10, v_fit=True, u_rep=4)
+    for i in range(zaehne):
+        a0, a1 = 2 * math.pi * i / zaehne, 2 * math.pi * (i + 1) / zaehne
+        am = (a0 + a1) / 2
+        p0 = (rk * math.cos(a0), yk - 0.005, rk * math.sin(a0))
+        p1 = (rk * math.cos(a1), yk - 0.005, rk * math.sin(a1))
+        sp = ((rk + 0.015) * math.cos(am), y1, (rk + 0.015) * math.sin(am))
+        auszug(t, [p0, p1, sp], (-math.cos(am) * 0.014, 0, -math.sin(am) * 0.014), 'eisen')
+
 def zug(t, pfad, schnitte, mat, oben=(0, 1, 0), enden=True):
     """Rechteckquerschnitt (Breite quer, Hoehe entlang `oben`) entlang eines Pfads;
     schnitte = [(breite, hoehe), ...] je Pfadpunkt. Maserung laengs."""
@@ -889,12 +912,7 @@ def rumpf_bauen():
                  (r * 0.40, KESSEL_Y1 + 0.12), (SCHLOT_R + 0.02, KESSEL_Y1 + 0.125)], 'kessel', seg=14, u_rep=3)
         for y in (DECK_Y + 0.13, KESSEL_Y1 - 0.05):
             dreh(t, [(r, y - 0.03), (r + 0.014, y - 0.024), (r + 0.014, y + 0.024), (r, y + 0.03)], 'messing', seg=14)
-        y0 = KESSEL_Y1 + 0.115
-        dreh(t, [(SCHLOT_R + 0.025, y0), (SCHLOT_R + 0.025, y0 + 0.03), (SCHLOT_R, y0 + 0.035),
-                 (SCHLOT_R - 0.008, SCHLOT_Y1 - 0.10)], 'eisen', seg=10)
-        dreh(t, [(SCHLOT_R - 0.008, SCHLOT_Y1 - 0.10), (SCHLOT_R + 0.04, SCHLOT_Y1 - 0.03), (SCHLOT_R + 0.04, SCHLOT_Y1),
-                 (SCHLOT_R + 0.012, SCHLOT_Y1), (SCHLOT_R + 0.012, SCHLOT_Y1 - 0.05)], 'messing', seg=10)
-        scheibe(t, (0, SCHLOT_Y1 - 0.05, 0), SCHLOT_R + 0.012, (0, 1, 0), 'dunkel', seg=10)
+        schornstein(t, KESSEL_Y1 + 0.115, SCHLOT_Y1, SCHLOT_R)
         zyl(t, (-0.11, KESSEL_Y1 + 0.06, 0.08), (-0.11, KESSEL_Y1 + 0.17, 0.08), 0.028, 'messing', seg=6)
         zyl(t, (-0.11, KESSEL_Y1 + 0.17, 0.08), (-0.11, KESSEL_Y1 + 0.21, 0.08), 0.042, 'messing', seg=6, r2=0.012)
         with trafo(t, Matrix.Rotation(math.radians(35), 4, 'Y')):
@@ -1302,7 +1320,7 @@ def bauen():
                                      (0, 0.05, -1))
     teile['Anchor_Rear'] = anker_bauen('Anchor_Rear', SPORN_GELENK, SPORN_ZIEL, SPORN_L, (0, 1, 0), sporn=True)
     teile['Flag'] = fahne_bauen()
-    teile['Chimney'] = leer('Chimney', (KESSEL_X, SCHLOT_Y1, KESSEL_Z))
+    teile['Chimney'] = leer('Chimney', (KESSEL_X, SCHLOT_MUENDUNG, KESSEL_Z))
     # Turm
     teile['Turret'] = leer('Turret', tuple(PIVOT))
     teile['TurretBody'] = turmkoerper_bauen()
