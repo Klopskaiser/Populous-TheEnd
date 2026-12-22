@@ -78,6 +78,8 @@ var _stage_timer: float = 0.0
 var _pickup_timer: float = 0.0
 ## Rider entries: {unit, time: float, angle: float}.
 var _riders: Array = []
+## The same for animals (user spec 2026-12-22: whirled like the units): {animal, time, angle}.
+var _animal_riders: Array = []
 ## Per not-yet-captured siege engine: seconds continuously within the influence
 ## radius (the grace timer). Reset when it leaves before SIEGE_GRACE_TIME.
 var _siege_timers: Dictionary = {}
@@ -157,6 +159,7 @@ func tick(delta: float) -> void:
 		_pick_up_units()
 		_shred_trees_and_scatter_piles()
 	_tick_riders(delta)
+	_tick_animal_riders(delta)
 	_affect_siege_engines(delta)
 	_affect_airships()
 
@@ -257,19 +260,51 @@ func _pick_up_units() -> void:
 			continue   # could not be thrown (e.g. died)
 		u.throw_carrier = self
 		_riders.append({"unit": u, "time": 0.0, "angle": randf() * TAU})
-	_fling_animals()
+	_pick_up_animals()
 
 
-## Animals in the funnel (plans/10p stage 2) do not ride it: they are flung out at once,
-## up to the throw ceiling, and take FALL_DAMAGE on landing (then they tumble on).
-func _fling_animals() -> void:
-	var up: float = sqrt(2.0 * Unit.THROW_GRAVITY * Balance.LIFT_MAX_HEIGHT)
+## Animals in the funnel ride it like the units (user spec 2026-12-22; before, it flung them
+## out at once): up the wall to the tip, dragged along, flung out, FALL_DAMAGE on landing.
+func _pick_up_animals() -> void:
 	for a in AnimalHarm.near(position, radius_at_height(top_height)):
 		if a.state == Animal.State.FLY or not _inside_cone(a.position):
 			continue
-		var out: Vector3 = Vector3(a.position.x - position.x, 0.0, a.position.z - position.z)
-		out = out.normalized() if out.length_squared() > 0.000001 else a.facing
-		AnimalHarm.throw(a, out * FLING_SPEED + Vector3.UP * up, FALL_DAMAGE)
+		if AnimalHarm.carry(a, self, FALL_DAMAGE):
+			_animal_riders.append({"animal": a, "time": 0.0, "angle": randf() * TAU})
+
+
+func _tick_animal_riders(delta: float) -> void:
+	if _animal_riders.is_empty():
+		return
+	var kept: Array = []
+	for r in _animal_riders:
+		var a: Animal = r.animal
+		if a.state != Animal.State.FLY or a.carrier != self:
+			continue
+		r.time += delta
+		r.angle += SPIN_SPEED * delta
+		AnimalHarm.carry_to(a, _rider_spot(r.time, r.angle),
+			Vector3(cos(r.angle + PI * 0.5), 0.0, sin(r.angle + PI * 0.5)))
+		if r.time >= LIFT_TIME + CARRY_TIME:
+			_fling_animal(a, r.angle)
+		else:
+			kept.append(r)
+	_animal_riders = kept
+
+
+func _fling_animal(a: Animal, angle: float) -> void:
+	AnimalHarm.fling_from_carry(a, Vector3(cos(angle), 0.0, sin(angle)) * FLING_SPEED
+		+ Vector3.UP * FLING_UP)
+
+
+## Where a rider is `time` seconds after it was caught, at `angle` around the axis. Riders
+## whirl on the funnel wall, so their circle WIDENS with the cone (user request) — it used
+## to pinch to half a metre at the tip, which read as a spike rather than a twister.
+func _rider_spot(time: float, angle: float) -> Vector3:
+	var lift: float = clampf(time / LIFT_TIME, 0.0, 1.0)
+	var spiral_r: float = radius_at_height(lift * top_height) * 0.8
+	return Vector3(position.x + cos(angle) * spiral_r, position.y + lift * top_height,
+		position.z + sin(angle) * spiral_r)
 
 
 ## Riders spiral up to the tip, ride along briefly, then get flung outward.
@@ -284,15 +319,7 @@ func _tick_riders(delta: float) -> void:
 			continue
 		r.time += delta
 		r.angle += SPIN_SPEED * delta
-		var lift: float = clampf(r.time / LIFT_TIME, 0.0, 1.0)
-		# Riders whirl on the funnel wall, so their circle WIDENS with the cone
-		# (user request) — it used to pinch to half a metre at the tip, which
-		# read as a spike rather than a twister.
-		var spiral_r: float = radius_at_height(lift * top_height) * 0.8
-		u.position = Vector3(
-			position.x + cos(r.angle) * spiral_r,
-			position.y + lift * top_height,
-			position.z + sin(r.angle) * spiral_r)
+		u.position = _rider_spot(r.time, r.angle)
 		u._sync_soa_pos()
 		u.facing = Vector3(cos(r.angle + PI * 0.5), 0.0, sin(r.angle + PI * 0.5))
 		if r.time >= LIFT_TIME + CARRY_TIME:
@@ -429,6 +456,11 @@ func _release_all_riders() -> void:
 				and u.throw_carrier == self:
 			_fling(u, r.angle)
 	_riders.clear()
+	for r in _animal_riders:
+		var a: Animal = r.animal
+		if a.state == Animal.State.FLY and a.carrier == self:
+			_fling_animal(a, r.angle)
+	_animal_riders.clear()
 	# Captured siege engines that never reached the tip explode where they are.
 	for r in _siege_riders:
 		var e = r.unit

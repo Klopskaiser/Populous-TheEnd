@@ -15,6 +15,7 @@ extends SceneTree
 ##   godot --headless -s res://tests/balance_lab.gd
 ##   godot --headless -s res://tests/balance_lab.gd -- scenario=krieger_vs_feuerkrieger
 ##   godot --headless -s res://tests/balance_lab.gd -- reps=9 seconds=120 csv=1
+##   godot --headless -s res://tests/balance_lab.gd -- scenario=armee_ohne_feuerrammen shaman_a=lamia
 ##
 ## WÄHRUNG: Einheiten kosten kein Holz, sondern **Braves und Ausbildungszeit**
 ## (Holz kostet nur das Gebäude bzw. der Fahrzeugrumpf). Die Effizienz wird
@@ -506,6 +507,10 @@ func _fight(scenario: Dictionary, rep_seed: int, seconds: float,
 				td.set_vertex_height(vx, vz, GROUND_HEIGHT)
 	var nav: NavGrid = NavGrid.new(td)
 	var tribes: Array[Tribe] = [Tribe.new(0), Tribe.new(1)]
+	# Schamanin je Seite (2026-12-22): nur ihre Stammesgaben, sie selbst steht nicht auf dem Feld.
+	var args: Dictionary = _parse_args()
+	tribes[0].shaman_kind = StringName(String(args.get("shaman_a", String(ShamanKind.CLASSIC))))
+	tribes[1].shaman_kind = StringName(String(args.get("shaman_b", String(ShamanKind.CLASSIC))))
 	var um: UnitManager = UnitManager.new()
 	um.setup(td, nav, tribes)
 	var commands: TribeCommands = TribeCommands.new()
@@ -596,6 +601,8 @@ func _fight(scenario: Dictionary, rep_seed: int, seconds: float,
 		um._apply_combat_groups(TICK)
 		um._apply_idle_regroup(TICK)
 		um._tick_projectiles(TICK)
+		for tribe in tribes:
+			tribe.tick_healing(TICK)   # Lamia (Tribe.always_regen)
 		# Alle 30 Ticks (1 s) prüfen, ob eine Seite ausgelöscht ist.
 		if t % 30 == 29:
 			closest = minf(closest, _closest_gap(tribes))

@@ -25,12 +25,18 @@ const RADIUS_PER_SCALE: float = TreeManager.TREE_RING_PER_SCALE
 const MIN_RADIUS: float = TreeManager.TREE_RING_MIN
 ## Wood piles have no growth stage — one radius, just clearing the log sprite.
 const PILE_RADIUS: float = WoodPileManager.RING_RADIUS
+## Rings around a grown animal.
+const ANIMAL_RADIUS_DEER: float = 1.1
+const ANIMAL_RADIUS_MONKEY: float = 0.8
+## They stand on open slopes, where a flat ring would sink half into the ground.
+const ANIMAL_RING_LIFT: Vector3 = Vector3(0.0, 0.35, 0.0)
 const BLINKS: int = Balance.TREE_MARK_BLINKS
 const BLINK_TIME: float = Balance.TREE_MARK_BLINK_TIME
 const TOTAL_TIME: float = float(BLINKS) * 2.0 * BLINK_TIME
 
 var _multimesh: MultiMesh = null
-## Active marks as [position: Vector3, radius: float, age: float]. POSITIONS ARE
+## Active marks as [position: Vector3, radius: float, age: float], an animal's with the
+## Animal (RefCounted) as fourth entry. POSITIONS ARE
 ## COPIED, the tree is not referenced: a tree felled mid-blink must not leave a
 ## dangling reference behind, and the ring belongs to the spot anyway.
 var _marks: Array[Array] = []
@@ -78,6 +84,25 @@ func flash_piles(piles: Array) -> void:
 		if p == null or p.is_empty():
 			continue
 		add_mark(p.position, PILE_RADIUS)
+
+
+## The same receipt for animals an order was just accepted on (right-click, hunt area; user
+## request 2026-12-21). The ring follows the animal while it blinks: it may already run.
+func flash_animals(animals: Array[Animal]) -> void:
+	for a in animals:
+		if a == null or not a.is_alive():
+			continue
+		var known: bool = false
+		for m in _marks:
+			if m.size() > 3 and m[3] == a:
+				m[2] = 0.0
+				known = true
+		if not known and _marks.size() < MAX_MARKS:
+			_marks.append([a.position + ANIMAL_RING_LIFT, animal_radius(a), 0.0, a])
+
+
+static func animal_radius(a: Animal) -> float:
+	return (ANIMAL_RADIUS_MONKEY if a.is_monkey() else ANIMAL_RADIUS_DEER) * a.size_scale()
 
 
 ## Re-flashing the same spot RESTARTS its blink instead of stacking a second
@@ -128,6 +153,8 @@ func advance(delta: float) -> void:
 		if age >= TOTAL_TIME:
 			continue   # expired: drops out of the list
 		m[2] = age
+		if m.size() > 3 and (m[3] as Animal).is_alive():
+			m[0] = (m[3] as Animal).position + ANIMAL_RING_LIFT
 		kept.append(m)
 		if not mark_visible(age) or count >= MAX_MARKS:
 			continue

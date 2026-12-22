@@ -1040,7 +1040,10 @@ func _tick_raid(delta: float) -> void:
 	if has_entrance_threat():
 		_eject_raiders_to_fight()
 		return
-	_raid_damage_frac += RAID_DPS_PER_RAIDER * float(raiders.size()) * delta
+	var strength: float = 0.0
+	for r in raiders:
+		strength += r.raid_damage_mult
+	_raid_damage_frac += RAID_DPS_PER_RAIDER * strength * delta
 	var whole: int = int(_raid_damage_frac)
 	if whole > 0:
 		_raid_damage_frac -= float(whole)

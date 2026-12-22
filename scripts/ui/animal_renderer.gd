@@ -29,6 +29,11 @@ const UNIT_FOOT_PX: float = 7.0
 ## sheets are rendered lying already (tools/einheiten/tiere_clips.py).
 const ROLLED_ANIMS: Array[StringName] = []
 const MAX_ATLAS_WIDTH: int = 4096
+## Plague animals (spell Stampede, 2026-12-22) are the same sprites with a sick reddish tint.
+const TINT_WILD: Color = Color(1.0, 1.0, 1.0)
+const TINT_PLAGUE: Color = Color(1.0, 0.62, 0.55)
+## Instances per sprite kind at the start; doubled when more animals need drawing.
+const START_SLOTS: int = 64
 ## Blob shadow diameter per sprite kind (metres).
 const BLOB_SIZE: Dictionary = {&"deer": 0.9, &"stag": 1.0, &"monkey": 0.55}
 ## Spread of the animation phase between animals (ms), so a herd does not chew in step.
@@ -45,8 +50,10 @@ uniform float depth_bias;
 uniform float centre_y;
 
 varying vec2 uv_offset;
+varying vec3 tint;
 
 void vertex() {
+	tint = COLOR.rgb;
 	uv_offset = INSTANCE_CUSTOM.xy;
 	// INSTANCE_CUSTOM.z: 0 = upright, +1 / -1 = turned 90 degrees (lying poses, later).
 	float roll = INSTANCE_CUSTOM.z;
@@ -73,7 +80,7 @@ void fragment() {
 	if (tex.a < 0.5) {
 		discard;
 	}
-	ALBEDO = tex.rgb;
+	ALBEDO = tex.rgb * tint;
 }
 """
 
@@ -170,8 +177,9 @@ func _build_kind(kind: StringName) -> Dictionary:
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	mm.use_colors = true
 	mm.mesh = quad
-	mm.instance_count = Balance.ANIMAL_MAX
+	mm.instance_count = START_SLOTS
 	mm.visible_instance_count = 0
 	var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	node.name = "Animals_%s" % kind
@@ -183,7 +191,7 @@ func _build_kind(kind: StringName) -> Dictionary:
 	blobs.transform_format = MultiMesh.TRANSFORM_3D
 	var b: float = float(BLOB_SIZE.get(kind, 0.8))
 	blobs.mesh = UnitRenderer.make_blob_mesh(Vector2(b, b))
-	blobs.instance_count = Balance.ANIMAL_MAX
+	blobs.instance_count = START_SLOTS
 	blobs.visible_instance_count = 0
 	var blob_node: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	blob_node.name = "AnimalBlobs_%s" % kind
@@ -196,8 +204,8 @@ func _build_kind(kind: StringName) -> Dictionary:
 func _register(a: Animal) -> void:
 	var k: Dictionary = _kinds[a.sprite_kind()]
 	var slots: Array[Animal] = k.slots
-	if slots.size() >= Balance.ANIMAL_MAX:
-		return
+	if slots.size() >= (k.mm as MultiMesh).instance_count:
+		_grow(k)
 	a._render_slot = slots.size()
 	a._render_kind = a.sprite_kind()
 	slots.append(a)
@@ -206,6 +214,18 @@ func _register(a: Animal) -> void:
 	a._render_hidden = false
 	(k.mm as MultiMesh).visible_instance_count = slots.size()
 	(k.blobs as MultiMesh).visible_instance_count = slots.size()
+
+
+## Twice the instances for a kind. Setting the count empties the buffers: every animal of
+## the kind is written again in the next _process.
+func _grow(k: Dictionary) -> void:
+	var count: int = (k.mm as MultiMesh).instance_count * 2
+	for mesh: MultiMesh in [k.mm, k.blobs]:
+		mesh.instance_count = count
+	for b: Animal in k.slots:
+		b._render_pos = Vector3.INF
+		b._render_frame = -1
+		b._render_hidden = false
 
 
 ## Frees `a`'s slot: the last animal of the kind moves into it.
@@ -255,7 +275,7 @@ func _process(_delta: float) -> void:
 		var mm: MultiMesh = k.mm
 		var blobs: MultiMesh = k.blobs
 		var slot: int = a._render_slot
-		if fog != null and not fog.player_sees(a.position):
+		if fog != null and not fog.sees_animal(fog.player_tribe, a.position):
 			if not a._render_hidden:
 				a._render_hidden = true
 				var zero: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO), Vector3.ZERO)
@@ -287,10 +307,16 @@ func _process(_delta: float) -> void:
 		var phase: int = (a.id * 7919) % PHASE_SPREAD_MS
 		var elapsed: float = float(now_ms - a.anim_start_ms + phase) * 0.001
 		var frame: int = int(elapsed * float(info[2]) * a.anim_rate()) % int(info[1])
+		if anim == Animal.ANIM_ATTACK:   # one blow from its start, no phase, held at the end
+			frame = mini(int(float(now_ms - a.anim_start_ms) * 0.001 * float(info[2])), int(info[1]) - 1)
 		var global_frame: int = int(info[0]) + frame
 		if global_frame == a._render_frame:
 			continue
+		var fresh: bool = a._render_frame < 0   # a new slot: its colour is still unset
 		a._render_frame = global_frame
 		var uv: Vector2 = (k.uvs as PackedVector2Array)[global_frame]
 		var roll: float = -1.0 if anim in ROLLED_ANIMS else 0.0
+		if a.plague != a._render_tint or fresh:
+			a._render_tint = a.plague
+			mm.set_instance_color(slot, TINT_PLAGUE if a.plague else TINT_WILD)
 		mm.set_instance_custom_data(slot, Color(uv.x, uv.y, roll, a._render_size))

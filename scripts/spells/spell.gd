@@ -128,7 +128,14 @@ static func create_player_set() -> Array[Spell]:
 	set.append(GenesisGolemSpell.new())   # Zauber 15 (2026-11-17), also the player's alone
 	set.append(TreeGrowthSpell.new())     # Zauber 16 "Baumwachstum" (2026-12-06), the AI too
 	set.append(AngelGolemSpell.new())     # Zauber 17 "Engelsgolemin" (2026-12-19); the AI since 2026-12-21
+	set.append(GodVisionSpell.new())      # Zauber 18 "Göttervision" (2026-12-22), not used by the AI
+	set.append(StampedeSpell.new())       # Zauber 19 "Stampede" (2026-12-22), not used by the AI yet
 	return set
+
+
+## True for a spell without a range limit (Göttervision): no range ring, "unbegrenzt".
+func unlimited_range() -> bool:
+	return is_inf(cast_range)
 
 
 ## Zuendet einen Zaubereffekt VERZOEGERT (Phase 10k-Nachtrag). Die Schamanin ist

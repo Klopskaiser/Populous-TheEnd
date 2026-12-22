@@ -28,8 +28,6 @@ const CAST_STALL_RANGE_SLACK: float = 0.75
 const KILL_BONUS_SHARE: float = Balance.SHAMAN_KILL_MANA_MINUTE_SHARE
 
 var pending_spell: Spell = null
-## Fraction carried between ticks of the werewolf's always-on healing (10n).
-var _always_regen_frac: float = 0.0
 var pending_target: Vector3 = Vector3.ZERO
 var pending_ctx: SpellContext = null
 ## Optional locked target (enemy device): while set, pending_target is refreshed
@@ -148,24 +146,53 @@ func swim_sink_frac() -> float:
 	return super.swim_sink_frac()
 
 
-## The werewolf heals ALWAYS, even in a fight, on top of the normal out-of-combat
-## healing (Tribe.shaman_always_regen).
+## The werewolf's kills heal her (user spec 2026-12-22): WEREWOLF_KILL_HEAL at once and
+## WEREWOLF_KILL_HEAL_OVER_TIME over WEREWOLF_KILL_HEAL_DURATION. Every enemy unit she struck
+## last counts, also with a spell of hers; own people do not.
+func on_kill(victim: Unit) -> void:
+	super.on_kill(victim)
+	if tribe == null or tribe.shaman_kind != ShamanKind.WEREWOLF or state == State.DEAD or doomed \
+			or victim.tribe_id == tribe_id or victim.last_harm_tribe != tribe_id:
+		return
+	health = mini(health + Balance.WEREWOLF_KILL_HEAL, max_health)
+	_kill_heals.append(Vector2(Balance.WEREWOLF_KILL_HEAL_DURATION,
+		float(Balance.WEREWOLF_KILL_HEAL_OVER_TIME) / Balance.WEREWOLF_KILL_HEAL_DURATION))
+	_clear_soa_hold()   # the healing runs in the object tick
+
+
+## The heals over time still running, one per kill (x = seconds left, y = life per second);
+## they run side by side like the demon golem's (Golem._heal_stacks).
+var _kill_heals: Array[Vector2] = []
+var _kill_heal_frac: float = 0.0
+
+
 func _tick_regen(delta: float) -> void:
 	super._tick_regen(delta)
-	if tribe == null or state == State.DEAD or health >= max_health:
+	if not _kill_heals.is_empty():
+		_tick_kill_heals(delta)
+
+
+func _tick_kill_heals(delta: float) -> void:
+	if state == State.DEAD:
+		_kill_heals.clear()
 		return
-	var rate: float = tribe.shaman_always_regen()
-	if rate <= 0.0:
-		return
-	_always_regen_frac += rate * delta
-	if _always_regen_frac >= 1.0:
-		var heal: int = int(_always_regen_frac)
-		_always_regen_frac -= float(heal)
+	for i in range(_kill_heals.size() - 1, -1, -1):
+		var h: Vector2 = _kill_heals[i]
+		_kill_heal_frac += h.y * minf(delta, h.x)
+		h.x -= delta
+		if h.x <= 0.0001:
+			_kill_heals.remove_at(i)
+		else:
+			_kill_heals[i] = h
+	# The epsilon keeps the last point from getting lost in the float sum.
+	var heal: int = int(_kill_heal_frac + 0.001)
+	if heal >= 1:
+		_kill_heal_frac = maxf(_kill_heal_frac - float(heal), 0.0)
 		health = mini(health + heal, max_health)
 
 
-## A hurt werewolf keeps her object tick: held by a kernel (melee stand, walk)
-## she would skip _tick_regen and not heal in exactly the fight it is meant for.
+## A werewolf healing from a kill keeps her object tick: held by a kernel (melee stand,
+## walk) she would skip _tick_regen and not heal in exactly the fight it is meant for.
 func _has_pending_buff_work() -> bool:
 	if super._has_pending_buff_work():
 		return true
@@ -175,7 +202,7 @@ func _has_pending_buff_work() -> bool:
 		return true   # (the flying harpy too: the kernels walk on the ground)
 	if breathes_fire():
 		return true   # the dragon maid's breath runs in her own tick (one unit, the cost does not matter)
-	return health < max_health and tribe != null and tribe.shaman_always_regen() > 0.0
+	return not _kill_heals.is_empty()
 
 
 ## The shaman shrugs off the swarm's panic effect (not its damage).
@@ -214,6 +241,22 @@ func breathes_fire() -> bool:
 func effective_burn_dps() -> float:
 	var dps: float = super.effective_burn_dps()
 	return minf(dps, Balance.BUFF_FIRE_RESIST_DPS_CAP) if breathes_fire() else dps
+
+
+## Animals (plans/10p stage 3b): the dragon maid breathes at them from her breath's range
+## (FlameBurst hits animals in the jet); every other shaman strikes in melee.
+func _hunt_reach() -> float:
+	if breathes_fire():
+		return FlameBurst.RANGE * BREATH_HOLD_FRAC
+	return super._hunt_reach()
+
+
+func _hunt_in_reach(a: Animal, delta: float) -> void:
+	if not breathes_fire():
+		super._hunt_in_reach(a, delta)
+		return
+	_hunt_striking = true
+	_breathe_at(a.position)
 
 
 ## The breath is no melee: she takes no seat in a brawl and fights from range.
@@ -310,9 +353,10 @@ func _breathe_at(point: Vector3) -> void:
 	_breath_check = 0.0   # first area check right away
 	_breath_seq += 1
 	_breath_struck.clear()
+	_show_breath_jet()
 	_no_combat_timer = 0.0
 	anim_base_name = attack_anim
-	anim_start_ms = Time.get_ticks_msec()   # the sheet's jet with the flames
+	anim_start_ms = Time.get_ticks_msec() - BREATH_ANIM_OPEN_MS   # her mouth opens with the flames
 	if is_inside_tree():
 		var audio: Node = get_node_or_null("/root/AudioManager")
 		if audio != null and audio.has_sfx(&"fireram_burst"):
@@ -329,6 +373,7 @@ func _tick_breath(delta: float) -> void:
 		return
 	if state == State.DEAD:
 		_breath_time = 0.0
+		_hide_breath_jet()
 		return
 	_breath_time -= delta
 	_breath_check -= delta
@@ -338,9 +383,57 @@ func _tick_breath(delta: float) -> void:
 		forward = forward.normalized() if forward.length_squared() > 0.000001 else Vector3(0, 0, 1)
 		FlameBurst.apply(self, position, forward, _breath_struck, _breath_flamed, true,
 			tree_manager, wood_pile_manager)
-	if _breath_time <= 0.0:
+	if _breath_time > 0.0:
+		_hold_breath_pose()
+		_place_breath_jet()
+	else:
+		_hide_breath_jet()
 		_breath_time = 0.0
 		_breath_reload = Balance.FIRERAM_COOLDOWN_FULL_CREW
+
+
+## The flames of the breath in the world (user spec 2026-12-22: visible like the fire ram's;
+## the sprite only shows the spark at her mouth). In-game only, built with the first breath.
+var _breath_jet: FlameJet = null
+## Her mouth in the breath sheets: height and distance in front of her (metres at 2,2 m).
+const BREATH_MOUTH_HEIGHT: float = 1.65
+const BREATH_MOUTH_FORWARD: float = 0.45
+## The sheet's frames with the open mouth: from this time on, for so long. They repeat while
+## the breath lasts (1,1 s; the whole sheet runs 0,8 s and shows them only 0,3 s).
+const BREATH_ANIM_OPEN_MS: int = 300
+const BREATH_ANIM_OPEN_SPAN_MS: int = 300
+
+
+## Keeps the sprite's mouth open: back to the first open frame when the last one is over.
+func _hold_breath_pose() -> void:
+	if anim_base_name != BREATH_ANIM:
+		return
+	var now: int = Time.get_ticks_msec()
+	if now - anim_start_ms >= BREATH_ANIM_OPEN_MS + BREATH_ANIM_OPEN_SPAN_MS:
+		anim_start_ms = now - BREATH_ANIM_OPEN_MS
+
+
+func _show_breath_jet() -> void:
+	if not is_inside_tree():
+		return
+	if _breath_jet == null:
+		_breath_jet = FlameJet.create(self, FlameJet.BREATH_QUADS)
+	_place_breath_jet()
+	_breath_jet.visible = true
+
+
+func _place_breath_jet() -> void:
+	if _breath_jet == null:
+		return
+	var forward: Vector3 = Vector3(facing.x, 0.0, facing.z)
+	forward = forward.normalized() if forward.length_squared() > 0.000001 else Vector3(0, 0, 1)
+	_breath_jet.place_breath(position, forward, terrain_data, BREATH_MOUTH_HEIGHT,
+		BREATH_MOUTH_FORWARD, Balance.FIRERAM_FLAME_DURATION - _breath_time, _breath_time)
+
+
+func _hide_breath_jet() -> void:
+	if _breath_jet != null:
+		_breath_jet.visible = false
 
 
 # --- Casting ---------------------------------------------------------------------
@@ -647,6 +740,7 @@ func _anim_base() -> StringName:
 
 func _die() -> void:
 	_breath_time = 0.0   # a dead dragon maid breathes no more fire
+	_hide_breath_jet()
 	_grant_kill_bonus()
 	_cancel_cast()
 	super._die()
@@ -659,9 +753,6 @@ func _die() -> void:
 ## the shaman of a big tribe is worth accordingly more. No bonus without a
 ## (living) attacker — e.g. drowning after a self-inflicted roll.
 func _grant_kill_bonus() -> void:
-	# The fox mage's death is worth nothing to her killer (10n).
-	if tribe != null and not tribe.shaman_kill_bonus_allowed():
-		return
 	var killer = last_attacker
 	if killer == null or not is_instance_valid(killer):
 		return

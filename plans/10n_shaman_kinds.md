@@ -348,3 +348,14 @@ Nutzervorgabe 2026-12-21, ersetzt das Konzept vom 2026-12-16. Einzelheiten und B
   Sägewerk ×2; Reparatur von Dampfpanzer und Bolzenwerfer Ausf. B 10 statt 5 Leben/s.
 - Keine eigene KI-Schicht (erst Wirkung messen). Tests: `test_shaman_fairy_dragon.gd`, Ergänzungen in
   `test_shaman_movement.gd`, `test_build_time.gd`, `test_steam_tank.gd`, `test_shaman_kinds.gd`.
+
+## Nachtrag 2026-12-22: Gaben von Lamia, Werwölfin und Fuchsmagierin geändert
+
+Nutzervorgabe; Einzelheiten in `docs/game_spec.md` §4. Ersetzt F3, F11 und F12 oben.
+
+- **Lamia:** alle Mitglieder des Stammes samt ihr selbst heilen immer 2 Leben/s, auch im Kampf (außerhalb 7);
+  der Bekehrschutz entfällt.
+- **Werwölfin:** je Kill 20 Leben (10 sofort, 10 über 5 s) statt der Dauerheilung; +20 % statt +15 % Tempo.
+- **Fuchsmagierin:** ihr Tod bringt dem Gegner wieder den Kill-Bonus.
+- **Harpie:** auch die Dampfmaschinenhalle arbeitet doppelt so schnell.
+- **Drachenmaid:** die Flammen ihres Atems sind in der Welt zu sehen (`FlameJet`).

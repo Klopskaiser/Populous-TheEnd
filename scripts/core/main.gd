@@ -178,6 +178,8 @@ var _menu_mode: bool = false
 var _fog: FogOfWar = null
 ## Neutral animals of the world (2026-12-21); null on maps without (WorldLook.animal_density).
 var _animals: AnimalManager = null
+## Units of a save in its order, until the animals are there too (GameSnapshot.restore_hunts).
+var _restored_units: Array = []
 var _status_fx: StatusFxRenderer = null
 
 
@@ -266,11 +268,16 @@ func _ready() -> void:
 	spell_ctx.wood_pile_manager = _wood_pile_manager
 	_tribe_commands.spell_context = spell_ctx
 	_building_manager.spell_context = spell_ctx   # the reincarnation circle levels its surroundings (2026-12-06)
+	# Göttervision (2026-12-22) only works in the fog of war: without it no tribe gets it.
+	var fog_on: bool = config.fog_of_war and not _menu_mode
 	for tribe in tribes:
 		# Every tribe gets the full set — since 2026-11-21 the AI too (user spec: it summons
 		# all three golems itself, AIGolems); before, the demon and Genesis golems were the
 		# human player's alone.
-		tribe.set_spells(Spell.create_player_set())
+		var spell_set: Array[Spell] = Spell.create_player_set()
+		if not fog_on:
+			spell_set.assign(spell_set.filter(func(s: Spell) -> bool: return s.id != &"god_vision"))
+		tribe.set_spells(spell_set)
 		# Every spell begins with one stored charge — EXCEPT in skirmish, where
 		# both sides start with empty charges and must build mana up first.
 		if config.mode != MatchConfig.Mode.SKIRMISH:
@@ -284,6 +291,7 @@ func _ready() -> void:
 	_fog.setup(td.size, tribes, _unit_manager, _building_manager,
 		config.fog_of_war and not _menu_mode)
 	FogOfWar.active = _fog
+	spell_ctx.fog = _fog   # Göttervision (2026-12-22)
 	_selection.setup(_unit_manager, _tribe_commands, _build_menu, _spell_targeting,
 		_building_manager)
 	_ring_renderer.setup(_selection)
@@ -459,12 +467,14 @@ func _ready() -> void:
 
 ## Neutral animals (user spec 2026-12-21): as many herds as the world's look asks for,
 ## settled after the bases, so they keep clear of the buildings and units already there.
-## Missions always (their world decides), skirmish only with MatchConfig.animals
-## (prepared, off for now). Immigration only where the match asks for it
+## Missions always (their world decides), skirmish with MatchConfig.animals (on by
+## default, menu switch). Immigration only where the match asks for it
 ## (AnimalManager.immigration_wanted). A save brings its animals along (`saved`, GameSnapshot
-## "animals"); one without settles them anew from the seed. Drawn only with a screen.
+## "animals"); one without settles them anew from the seed. Drawn only with a screen. The
+## manager is there in every match, empty where no herds are wanted (animals_wanted): the
+## spell Stampede brings its own animals (2026-12-22).
 func _setup_animals(look: WorldLook, td: TerrainData, nav: NavGrid, saved: Dictionary = {}) -> void:
-	if not AnimalManager.animals_wanted(GameState.match_config, look, _menu_mode):
+	if _menu_mode:
 		return
 	_animals = AnimalManager.new()
 	_animals.name = "AnimalManager"
@@ -475,13 +485,15 @@ func _setup_animals(look: WorldLook, td: TerrainData, nav: NavGrid, saved: Dicti
 		_status_fx.animal_manager = _animals   # burning animals get flames
 	if saved.has("animals"):
 		_animals.load_state(saved["animals"])
+		GameSnapshot.restore_hunts(saved, _restored_units)
+		_restored_units = []
 	elif GameState.match_config.mode == MatchConfig.Mode.DEBUG_BATTLE:
 		_animals.spawn_herds_in_area(nav.cell_to_world(TerrainData.center_cell(td)),
 			DEBUG_ANIMAL_AREA, DEBUG_ANIMALS)
-	else:
+	elif AnimalManager.animals_wanted(GameState.match_config, look, _menu_mode):
 		_animals.spawn_herds(AnimalManager.herd_count(td, look.animal_density))
 	print("Tiere: %d in %d Rudeln (Platz für %d)" % [_animals.animals.size(), _animals.herds.size(),
-		_animals.capacity])
+		_animals.animal_cap()])
 	if DisplayServer.get_name() != "headless":
 		var renderer: AnimalRenderer = AnimalRenderer.new()
 		renderer.name = "AnimalRenderer"
@@ -1614,6 +1626,7 @@ func load_game(slot: String = SaveGame.QUICKSAVE_SLOT) -> String:
 func _setup_from_save(data: Dictionary, tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 	var restored: Dictionary = GameSnapshot.apply(data, _snapshot_context())
 	var units: Array = restored["units"]
+	_restored_units = units
 	var config: MatchConfig = GameState.match_config
 	if config.mode != MatchConfig.Mode.DEBUG_BATTLE and config.mode != MatchConfig.Mode.STRESS_TEST:
 		GameState.start_win_tracking()

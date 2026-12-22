@@ -186,3 +186,35 @@ func test_breath_does_not_reach_the_air() -> void:
 	s.order_attack(foe)
 	check(s.attack_target != foe, "she does not take a target in the air")
 	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-22: ihre Flammen sind in der Welt zu sehen (FlameJet), vom Maul zum Boden.
+func test_breath_shows_flames_in_the_world() -> void:
+	check(is_equal_approx(FlameJet.breath_height(0.0, 1.65), 1.65), "the jet starts at her mouth")
+	check(FlameJet.breath_height(0.3, 1.65) < 1.65 and FlameJet.breath_height(0.3, 1.65) > 0.0, "falls")
+	check(is_zero_approx(FlameJet.breath_height(FlameJet.BREATH_GROUND_SHARE, 1.65))
+		and is_zero_approx(FlameJet.breath_height(1.0, 1.65)), "and runs along the ground")
+	var w: Dictionary = _make_world(ShamanKind.DRAGON_MAID)
+	var s: Shaman = _spawn(w, SHAMAN_SCENE, Vector3(60, 5, 60)) as Shaman
+	s._breathe_at(Vector3(63, 5, 60))
+	check(s._breath_jet == null, "outside the tree (headless worlds) nothing is drawn")
+	s._breath_jet = FlameJet.create(s, FlameJet.BREATH_QUADS)
+	s._breath_jet.visible = true
+	s._breath_time = 0.5
+	s._place_breath_jet()
+	check(s._breath_jet.multimesh.instance_count == FlameJet.BREATH_QUADS, "a chain of tongues")
+	for i in range(FlameJet.BREATH_QUADS):
+		for share in [0.0, 0.5, 1.0]:
+			var at: float = lerpf(Shaman.BREATH_MOUTH_FORWARD, FlameBurst.RANGE, share)
+			check(absf(FlameJet.breath_across(i, at, share)) <= FlameBurst.half_width(at),
+				"tongue %d stays in the burning cone at %.1f m" % [i, at])
+	# The open mouth of the sheet repeats while the breath lasts.
+	s.anim_base_name = Shaman.BREATH_ANIM
+	s.anim_start_ms = Time.get_ticks_msec() - 700
+	s._hold_breath_pose()
+	check(absi(Time.get_ticks_msec() - s.anim_start_ms - Shaman.BREATH_ANIM_OPEN_MS) < 50,
+		"past the open frames the sheet goes back to the first of them")
+	s.take_damage(99999)
+	s.tick(TICK)
+	check(not s._breath_jet.visible, "her death puts the flames out")
+	_free_world(w)

@@ -84,6 +84,9 @@ FARBEN = {
     'brett': '#E0BD72',         # gesaegte Bretter: helles, gelbliches Holz (Flaechen)
     'brett_kante': '#C9A05A',   # Laengskanten der Bretter
     'brett_hirn': '#B08547',    # Hirnholz an den Enden
+    'fleisch': '#A5402E',       # Jagdbeute: Keule, Fettrand am Anschnitt, Knochen
+    'fett': '#D99A84',
+    'knochen': '#E6E2DA',
     'horn': '#D6CDB0',          # Feuerkrieger: Hoerner (nicht zu nah am Tuch, sonst faerbt die Maske sie mit)
     'glut_rand': '#E9471C',     # Flammen: aussen, Mitte, Kern. Ohne Lichtstufen und ohne Linien gerendert
     'glut': '#FB8E22',
@@ -1143,6 +1146,32 @@ def stamm_bauen(skelett):
     return [ob]
 
 
+def keule_bauen(skelett):
+    """Eine Wildkeule auf der rechten Schulter (Jagdbeute, nur in den Trage-Sheets carry_meat und
+    carry_meat_walk zu sehen): vorn der Knochen in der Hand, hinten der dicke Anschnitt."""
+    m = V(-0.235, 0.0, 1.550)
+    bm = bmesh.new()
+    #            y      hoch   Radius
+    fleisch = [(-0.130, 0.000, 0.040), (-0.070, 0.004, 0.066), (0.020, 0.012, 0.100), (0.120, 0.022, 0.130),
+               (0.215, 0.026, 0.140), (0.290, 0.022, 0.128), (0.325, 0.018, 0.112)]
+    loft(bm, [ring(m + V(0, y, z), V(1, 0, 0), V(0, 0, 1), r * 0.92, r, 18) for y, z, r in fleisch],
+         deckel=(True, False), mat=0)
+    y, z, r = fleisch[-1]
+    loft(bm, [ring(m + V(0, y, z), V(1, 0, 0), V(0, 0, 1), r * 0.92, r, 18),
+              ring(m + V(0, y + 0.012, z), V(1, 0, 0), V(0, 0, 1), r * 0.70, r * 0.76, 18)], deckel=(False, False), mat=1)
+    loft(bm, [ring(m + V(0, y + 0.012, z), V(1, 0, 0), V(0, 0, 1), r * 0.70, r * 0.76, 18),
+              ring(m + V(0, y + 0.014, z), V(1, 0, 0), V(0, 0, 1), r * 0.26, r * 0.26, 18)], deckel=(False, False), mat=0)
+    loft(bm, [ring(m + V(0, y + 0.014, z), V(1, 0, 0), V(0, 0, 1), r * 0.26, r * 0.26, 18),
+              ring(m + V(0, y + 0.020, z), V(1, 0, 0), V(0, 0, 1), 0.004, 0.004, 18)], deckel=(False, True), mat=2)
+    glied(bm, [m + V(0, -0.330, -0.004), m + V(0, -0.110, 0)], [(0.024, 0.024), (0.027, 0.027)], V(0, 0, 1), seg=12, mat=2)
+    for x in (0.022, -0.022):                                                             # Gelenkkopf
+        kugel(bm, m + V(x, -0.345, -0.004), (0.036, 0.034, 0.036), seg=12, mat=2)
+    ob = objekt('Keule', bm, ['fleisch', 'fett', 'knochen'], scharf=50)
+    starr(ob, skelett, 'chest')
+    ob.hide_render = True
+    return [ob]
+
+
 # zwei gesaegte Bretter unter dem rechten Arm (Trage-Sheets carry_boards, carry_boards_walk):
 # Mitte an der rechten Huefte, vorn tiefer (neigung, Grad), um die Laengsachse nach aussen
 # gerollt (roll, Grad), damit die breite Flaeche von vorn wie von der Seite zu sehen ist; die
@@ -2015,11 +2044,13 @@ def figur_bauen(name):
         teile += hammer_bauen(skelett)
         teile += stamm_bauen(skelett)
         teile += bretter_bauen(skelett)
+        teile += keule_bauen(skelett)
     elif name == 'brave':
         # der Brave ist die Grundfigur: Haare und Lendenschurz, sonst nichts; Stamm und Bretter nur zum Tragen
         teile.append(haar_bauen(skelett, unter_helm=False))
         teile += stamm_bauen(skelett)
         teile += bretter_bauen(skelett)
+        teile += keule_bauen(skelett)
     else:
         teile.append(haar_bauen(skelett, unter_helm=False))
     log('  Teile:', ', '.join(o.name for o in teile))

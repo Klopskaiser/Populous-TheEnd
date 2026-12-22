@@ -49,7 +49,7 @@ const C_BELT: Color = Color(0.5, 0.44, 0.55)     # shaman belt/trim
 ## Casters get the "cast" animation (see CLAUDE.md par. 3).
 const CASTER_KINDS: Array[StringName] = [&"shaman", &"preacher"]
 
-## Kinds that carry sawn boards: they get "carry_boards" / "carry_boards_walk"
+## Kinds that carry sawn boards or hunted meat (carry_meat / carry_meat_walk): they get "carry_boards" / "carry_boards_walk"
 ## (standing / walking with two boards under the arm). Every other kind falls
 ## back to idle in the renderer, which is fine because only these ever carry.
 const BOARD_CARRIER_KINDS: Array[StringName] = [&"brave", &"technician"]
@@ -164,7 +164,7 @@ static func _anims_for(kind: StringName) -> Array[StringName]:
 		&"punch", &"kick", &"shove", &"dead", &"sit", &"roll",
 		&"airborne", &"drown", &"stand"]
 	if kind in BOARD_CARRIER_KINDS:
-		anims.append_array([&"carry_boards", &"carry_boards_walk"])
+		anims.append_array([&"carry_boards", &"carry_boards_walk", &"carry_meat", &"carry_meat_walk"])
 	if kind in CASTER_KINDS:
 		anims.append(&"cast")
 	if kind == &"shaman":
@@ -224,7 +224,7 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 
 static func _anim_fps(anim: StringName) -> float:
 	match anim:
-		&"walk", &"carry_walk", &"carry_boards_walk":
+		&"walk", &"carry_walk", &"carry_boards_walk", &"carry_meat_walk":
 			return 8.0
 		&"attack":
 			return 6.0
@@ -287,10 +287,10 @@ static func _build_frames(kind: StringName, anim: StringName, view: StringName) 
 			bobs = [0, 0]
 		# The board variants reuse the log-carrying placeholder; the real
 		# look comes from the rendered sheets (tools/einheiten).
-		&"carry", &"carry_boards":
+		&"carry", &"carry_boards", &"carry_meat":
 			images = [_frame_carry(paint_view, 0), _frame_carry(paint_view, 1)]
 			bobs = [0, 1]
-		&"carry_walk", &"carry_boards_walk":
+		&"carry_walk", &"carry_boards_walk", &"carry_meat_walk":
 			images = [
 				_frame_carry_walk(paint_view, 0), _frame_carry(paint_view, 0),
 				_frame_carry_walk(paint_view, 1), _frame_carry(paint_view, 0),

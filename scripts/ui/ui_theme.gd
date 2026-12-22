@@ -189,6 +189,10 @@ static func icon(key: StringName) -> ImageTexture:
 			_draw_angel_golem(img)
 		&"tree_growth":
 			_draw_tree_growth(img)
+		&"god_vision":
+			_draw_god_vision(img)
+		&"stampede":
+			_draw_stampede(img)
 		&"shaman":
 			_draw_shaman(img)
 		&"pause":
@@ -695,6 +699,50 @@ static func _draw_tree_growth(img: Image) -> void:
 	_rect(img, 17, 8, 6, 1, I_GOLD)
 	_rect(img, 18, 7, 4, 1, I_GOLD)
 	_rect(img, 19, 5, 2, 1, I_GOLD)
+
+
+static func _draw_god_vision(img: Image) -> void:
+	# Spell "Göttervision" (2026-12-22): an open eye with a golden iris and rays above it.
+	const C_WHITE: Color = Color(0.96, 0.94, 0.86)
+	const C_IRIS: Color = Color(0.36, 0.62, 0.92)
+	for y in range(ICON_SIZE):
+		for x in range(ICON_SIZE):
+			# Almond: two circle arcs meeting at the corners (x 2 and 21, y 14).
+			var dx: float = float(x) - 11.5
+			var dy: float = float(y) - 14.0
+			var half: float = 6.0 * (1.0 - (dx * dx) / (10.0 * 10.0))
+			if absf(dy) <= half + 0.8 and absf(dx) <= 10.0:
+				img.set_pixel(x, y, I_DARK if absf(dy) > half - 0.6 else C_WHITE)
+	_disc(img, 12, 14, 4, C_IRIS)
+	_disc(img, 12, 14, 2, I_DARK)
+	img.set_pixel(11, 13, C_WHITE)
+	_rect(img, 11, 2, 2, 3, I_GOLD)          # Strahlen
+	_rect(img, 5, 4, 2, 2, I_GOLD)
+	_rect(img, 17, 4, 2, 2, I_GOLD)
+	_rect(img, 2, 7, 2, 1, I_GOLD)
+	_rect(img, 20, 7, 2, 1, I_GOLD)
+
+
+static func _draw_stampede(img: Image) -> void:
+	# Spell "Stampede" (2026-12-22): a running deer with antlers and the dust behind it.
+	const C_FUR: Color = Color(0.66, 0.42, 0.22)
+	const C_DUST: Color = Color(0.80, 0.70, 0.50)
+	_rect(img, 7, 10, 10, 5, C_FUR)          # Rumpf
+	_rect(img, 15, 7, 3, 5, C_FUR)           # Hals
+	_rect(img, 17, 6, 4, 3, C_FUR)           # Kopf
+	_rect(img, 16, 2, 1, 4, I_GOLD)          # Geweih
+	_rect(img, 19, 2, 1, 4, I_GOLD)
+	_rect(img, 14, 3, 2, 1, I_GOLD)
+	_rect(img, 20, 3, 2, 1, I_GOLD)
+	for i in range(5):                       # Laeufe im Sprung
+		img.set_pixel(16 + i / 2, 15 + i, C_FUR)
+		img.set_pixel(14 + i / 2, 15 + i, C_FUR)
+		img.set_pixel(9 - i / 2, 15 + i, C_FUR)
+		img.set_pixel(7 - i / 2, 15 + i, C_FUR)
+	img.set_pixel(19, 7, I_DARK)             # Auge
+	_disc(img, 3, 18, 2, C_DUST)             # Staub
+	_disc(img, 3, 12, 1, C_DUST)
+	_rect(img, 2, 21, 20, 1, I_DARK)         # Boden
 
 
 static func _draw_shaman(img: Image) -> void:

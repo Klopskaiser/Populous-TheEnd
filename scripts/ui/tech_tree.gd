@@ -77,6 +77,8 @@ const NODES: Array = [
 	{"id": &"steam_tank_cannon", "kind": Kind.VEHICLE, "col": 5, "row": 8, "label": "Dampfpanzer",
 		"from": &"steam_factory"},
 	{"id": &"reinforced_watchtower", "kind": Kind.BUILDING, "col": 6, "row": 6, "label": "Verstärkter\nWachturm"},
+	{"id": &"god_vision", "kind": Kind.SPELL, "col": 6, "row": 7, "label": "Götter-\nvision",
+		"from": &"reinforced_watchtower"},
 ]
 
 const KIND_NAMES: Array[String] = ["Gebäude", "Einheit", "Fahrzeug", "Zauber"]
@@ -290,6 +292,8 @@ static func node_tooltip(n: Dictionary, shaman: StringName = &"") -> String:
 			lines.append("%d %s" % [int(e.get("wood_cost", 0)), "Bretter" if bool(e.get("boards", false)) else "Holz"])
 			var req: String = requirement_text(id)
 			lines.append("Braucht: " + req if req != "" else "Sofort baubar")
+			if id == &"animal_farm":
+				lines.append(hunt_note())
 		Kind.UNIT:
 			lines.append(String(n["label"]).replace("-\n", "").replace("\n", " "))
 			var from: StringName = n["from"]
@@ -313,6 +317,12 @@ static func node_tooltip(n: Dictionary, shaman: StringName = &"") -> String:
 		if note != "":
 			lines.append(note)
 	return "\n".join(lines)
+
+
+## Hunted meat needs no building; one sentence at the farm, whose meat is the stronger one.
+static func hunt_note() -> String:
+	return "Schwächer, aber ohne Tierfarm: von Braves gejagte Tiere geben +%d %% Nachwuchs." \
+		% int(round(Balance.HUNT_MEAT_BONUS * 100.0))
 
 
 static var _spell_costs: Dictionary = {}
@@ -363,6 +373,8 @@ static func page_text() -> String:
 					made.append(String(p["label"]).replace("-\n", "").replace("\n", " "))
 			if not made.is_empty():
 				line += ": " + ", ".join(made)
+			if n["id"] == &"animal_farm":
+				line += ". " + hunt_note()
 			t += "   " + line + "\n"
 		t += "\n"
 	return t

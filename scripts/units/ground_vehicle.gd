@@ -18,6 +18,36 @@ class_name GroundVehicle extends CrewedVehicle
 # --- Hooks ---------------------------------------------------------------------------
 
 ## Crew needed to fire / to keep the attack going (each vehicle's MIN_*_CREW).
+# --- Animals (plans/10p stage 3b) -------------------------------------------------------
+
+## Every ground vehicle attacks an animal with its own weapon (_hunt_in_reach of the
+## subclass): catapult, fire ram, Bolzenwerfer and both steam tanks.
+func can_hunt_animals() -> bool:
+	return true
+
+
+## Without a driving crew (or neutral) the hunt ends, like a march or a fight.
+func _hunt_busy(_delta: float) -> bool:
+	if is_neutral() or active_crew_count() < _min_move_crew():
+		_end_hunt()
+		return true
+	return false
+
+
+## Vehicles drive their vehicle grid only (no straight foot line), re-planned at most every
+## HUNT_REPATH_INTERVAL.
+func _hunt_walk(dest: Vector3, delta: float) -> bool:
+	_hunt_walking = true
+	_hunt_repath -= delta
+	if not _has_path() or _hunt_repath <= 0.0:
+		_hunt_repath = Balance.HUNT_REPATH_INTERVAL
+		if not _plan_path_to(dest, true):
+			return false
+	if _advance_path(delta):
+		_clear_path()
+	return true
+
+
 func _min_fire_crew() -> int:
 	return 1
 

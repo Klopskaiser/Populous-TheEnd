@@ -782,6 +782,24 @@ func _shoot_point(target_pos: Vector3, delta: float, approach: bool,
 	_fire(target_pos)
 
 
+## Animals (plans/10p stage 3b): it sets down and shoots bolts at it (FlakBolt hits
+## animals on its line); it packs up before it drives on.
+func _hunt_reach() -> float:
+	return fire_range() * 0.9
+
+
+func _hunt_walk(dest: Vector3, delta: float) -> bool:
+	if not _ready_to_drive():
+		_hunt_walking = false
+		return true   # packing up first
+	return super._hunt_walk(dest, delta)
+
+
+func _hunt_in_reach(a: Animal, delta: float) -> void:
+	_hunt_striking = true
+	_shoot_point(a.position, delta, false)
+
+
 func _fire(target_pos: Vector3) -> void:
 	ammo -= 1
 	_since_shot = 0.0

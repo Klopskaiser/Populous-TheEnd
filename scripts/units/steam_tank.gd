@@ -326,7 +326,11 @@ func _apply_hull_damage(amount: int, attacker) -> void:
 	health -= amount
 	_no_combat_timer = 0.0
 	if attacker != null and is_instance_valid(attacker):
-		last_attacker = attacker
+		# Fire reaches the hull with its source as the attacker (lava, fireball, volcano:
+		# spell nodes, not units; user report 2026-12-21): only a unit is remembered,
+		# the tribe credit (note_harm) takes any source.
+		if attacker is Unit:
+			last_attacker = attacker
 		note_harm(attacker)
 	if health <= 0:
 		health = 0
@@ -699,6 +703,12 @@ func _tick_gun(delta: float) -> void:
 	_gun_aim = Vector3.INF
 	if active_crew_count() < CREW:
 		return
+	# Hunting an animal (plans/10p stage 3b): the turret takes it once it is in range.
+	if state == State.HUNT and hunt_animal != null and hunt_animal.is_alive() \
+			and not hunt_animal.is_corpse() \
+			and _flat_dist(position, hunt_animal.position) <= fire_range():
+		_fire_at_point(hunt_animal.position)
+		return
 	var aim: Vector3 = Vector3.INF
 	if state == State.ATTACK and _unit_target_attackable(attack_target) \
 			and attack_target.tribe_id != tribe_id \
@@ -741,6 +751,29 @@ func _tick_gun(delta: float) -> void:
 	if needs_line and not _line_clear(aim, _gun_target):
 		return
 	_fire(aim)
+
+
+## The gun at a bare point (an animal): turret, reach, magazine and line like any shot.
+func _fire_at_point(aim: Vector3) -> void:
+	_gun_aim = aim
+	if _flat_dist(_turret_pivot(), aim) < min_range:
+		return
+	if not turret_reaches(aim) or not _aimed_at(aim):
+		return
+	if _reload_left > 0.0 or ammo <= 0 or _shot_cooldown > 0.0:
+		return
+	if needs_line and not _line_clear(aim, null):
+		return
+	_fire(aim)
+
+
+## Animals: the hull drives into range and turns to it; the gun does the rest (_tick_gun).
+func _hunt_reach() -> float:
+	return fire_range() * 0.9
+
+
+func _hunt_in_reach(_a: Animal, _delta: float) -> void:
+	_hunt_striking = true
 
 
 ## `u` untyped on purpose: the kept opportunity may have been freed since the last scan,

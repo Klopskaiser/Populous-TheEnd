@@ -109,8 +109,7 @@ var _life_regen_frac: float = 0.0
 ## `facing` itself snaps instantly everywhere in the codebase).
 var _heading: Vector3 = Vector3(0, 0, 1)
 ## Flame billboard chain (in-game only, lazily built).
-var _flame_cone: MultiMeshInstance3D = null
-var _flame_mm: MultiMesh = null
+var _flame_cone: FlameJet = null
 
 
 func _init() -> void:
@@ -472,6 +471,16 @@ func _burn_point(target_pos: Vector3, delta: float, approach: bool,
 ## the ram fires the instant the threat clears the minimum range). Refuses to
 ## move without a driving crew, and never reverses onto a cell it cannot occupy
 ## (water/cliff/narrow ledge) — a cornered ram just holds and keeps aiming.
+## Animals (plans/10p stage 3b): a flame burst at it (FlameBurst hits animals in the cone).
+func _hunt_reach() -> float:
+	return FIRE_RANGE * HOLD_RANGE_FRAC
+
+
+func _hunt_in_reach(a: Animal, delta: float) -> void:
+	_hunt_striking = true
+	_burn_point(a.position, delta, false, _flat_dist(position, a.position))
+
+
 func _reverse_from(threat_pos: Vector3, delta: float) -> void:
 	if active_crew_count() < MIN_MOVE_CREW:
 		return
@@ -669,39 +678,15 @@ func _create_model() -> void:
 	_finish_model(root)
 
 
-## Lazily built flame overlay: a chain of upright 2D fire billboards marching
-## along the beam centreline (phase 10a — the old three emissive boxes read as
-## a solid 3D wedge). One MultiMesh = one draw call, alpha-scissored so it stays
-## in the opaque pass, and it shares its material with every other flame in the
-## game via StatusFxRenderer.flame_material() (each quad its own flicker seed).
+## Lazily built flame overlay: a chain of upright 2D fire billboards marching along the
+## beam centreline (phase 10a; FlameJet, shared with the dragon maid's breath).
 func _show_flame_cone(show: bool) -> void:
 	if not is_inside_tree():
 		return
 	if _flame_cone == null:
 		if not show:
 			return
-		var quad: QuadMesh = QuadMesh.new()
-		quad.size = Vector2(1.0, 1.0)
-		# Anchor at the bottom edge so the flame rises out of the ground.
-		quad.center_offset = Vector3(0.0, 0.5, 0.0)
-		quad.material = StatusFxRenderer.flame_material()
-		_flame_mm = MultiMesh.new()
-		_flame_mm.transform_format = MultiMesh.TRANSFORM_3D
-		_flame_mm.use_custom_data = true
-		_flame_mm.mesh = quad
-		_flame_mm.instance_count = FLAME_QUADS
-		var seed: float = StatusFxRenderer.flame_seed(self)
-		for i in range(FLAME_QUADS):
-			_flame_mm.set_instance_custom_data(i,
-				Color(fposmod(seed + 0.29 * float(i), 1.0), 0, 0, 0))
-		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		mmi.name = "FlameCone"
-		mmi.multimesh = _flame_mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Placed in world space each visual tick so the beam follows the ground.
-		mmi.top_level = true
-		add_child(mmi)
-		_flame_cone = mmi
+		_flame_cone = FlameJet.create(self, FLAME_QUADS)
 	_flame_cone.visible = show
 
 
@@ -715,21 +700,8 @@ func _tick_visual(delta: float) -> void:
 		return
 	if _flame_cone == null or not _flame_cone.visible or terrain_data == null:
 		return
-	var now_ms: int = Time.get_ticks_msec()
-	var s: float = 0.85 + 0.3 * absf(sin(float(now_ms) * 0.02))
-	var fwd: Vector3 = Vector3(sin(rotation.y), 0.0, cos(rotation.y))
-	for i in range(FLAME_QUADS):
-		var d: float = NOZZLE_OFFSET \
-			+ FIRE_RANGE * (float(i) + 0.5) / float(FLAME_QUADS)
-		var cx: float = position.x + fwd.x * d
-		var cz: float = position.z + fwd.z * d
-		var cy: float = terrain_data.get_height(cx, cz) + FLAME_LIFT
-		var grow: float = lerpf(FLAME_QUAD_MIN, FLAME_QUAD_MAX,
-			float(i) / float(FLAME_QUADS - 1))
-		var scale: float = grow * s
-		_flame_mm.set_instance_transform(i, Transform3D(
-			Basis.IDENTITY.scaled(Vector3(scale, scale, scale)),
-			Vector3(cx, cy, cz)))
+	_flame_cone.place_beam(position, Vector3(sin(rotation.y), 0.0, cos(rotation.y)), terrain_data,
+		NOZZLE_OFFSET, FIRE_RANGE, FLAME_LIFT, FLAME_QUAD_MIN, FLAME_QUAD_MAX)
 
 
 ## Every technician after the first makes the ram 5 % faster still (user spec 2026-11-21).

@@ -9,6 +9,7 @@ extends SceneTree
 ##   godot --headless -s res://tests/diag_ai_match.gd -- map=insel sim=1200 report=300
 ##   ... -- personalities=aggressive,economic,defensive,economic seed=7
 ##   ... -- shamans=werewolf,harpy,fox_mage,lamia   (Phase 10n, sonst klassisch)
+##   ... -- animals=0   (ohne Tiere; seit 2026-12-21 wie im Skirmish mit Tieren und KI-Jagd)
 ##   ... -- fog=0   (ohne Nebel des Krieges; seit 2026-12-20 wie im Skirmish mit Nebel)
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
@@ -35,8 +36,10 @@ func _initialize() -> void:
 	var shamans: Array[String] = []
 	var tribe_count: int = 4
 	var with_fog: bool = true
+	var with_animals: bool = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("fog="): with_fog = a.trim_prefix("fog=") != "0"
+		if a.begins_with("animals="): with_animals = a.trim_prefix("animals=") != "0"
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")
 		elif a.begins_with("sim="): sim = float(a.trim_prefix("sim="))
 		elif a.begins_with("report="): report = float(a.trim_prefix("report="))
@@ -87,6 +90,19 @@ func _initialize() -> void:
 		ais.append(ai)
 	fog.reveal_start_sites()
 	fog.refresh_all()
+	FogOfWar.active = fog
+	# Loaded at runtime: AnimalManager uses the autoloads, which this script precedes.
+	var am: Node = null
+	var animal_us: int = 0
+	var density: float = WorldLook.for_map(map_id).animal_density
+	if with_animals and density > 0.0:
+		var script: GDScript = load("res://scripts/core/animal_manager.gd")
+		am = script.new()
+		root.add_child(am)
+		am.set_physics_process(false)
+		am.setup(td, nav, um, bm, tm, seed_value)
+		am.spawn_herds(script.herd_count(td, density))
+		print("Tiere: %d in %d Rudeln" % [am.alive_count(), am.herds.size()])
 	print("Karte %s, %.0f s, %d KIs, Seed %d, Nebel %s" % [map_id, sim, tribe_count, seed_value,
 		"an" if with_fog else "aus"])
 	for ai in ais:
@@ -103,6 +119,10 @@ func _initialize() -> void:
 		um.tick(TICK); bm.tick(TICK); tm.tick(TICK)
 		for t in tribes: t.tick(TICK)
 		var fog_t: int = Time.get_ticks_usec()
+		if am != null:
+			am.tick(TICK)
+			animal_us += Time.get_ticks_usec() - fog_t
+			fog_t = Time.get_ticks_usec()
 		fog.tick(TICK)
 		var fog_dt: int = Time.get_ticks_usec() - fog_t
 		fog_us += fog_dt
@@ -113,6 +133,16 @@ func _initialize() -> void:
 			for ai in ais: ai.tick_ai()
 		if (f + 1) % report_frames == 0:
 			_report(float(f + 1) * TICK, ais, tribes)
+			if am != null:
+				var hunts: Array[String] = []
+				for ai in ais:
+					hunts.append("KI %d %d/%d" % [ai.tribe.id, ai.tribe.hunt_meat_delivered,
+						ai.hunts_ordered])
+				print("  Tiere: %d leben, %.3f ms/Bild; Fleisch/Jagden %s" % [am.alive_count(),
+					float(animal_us) / 1000.0 / float(f + 1), ", ".join(hunts)])
+				for ai in ais:
+					if not ai.dbg_hunt_ends.is_empty():
+						print("  Jagden KI %d: %s" % [ai.tribe.id, ai.dbg_hunt_ends])
 			if with_fog:
 				var mems: Array[String] = []
 				for t in tribes:

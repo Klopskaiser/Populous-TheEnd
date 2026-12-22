@@ -405,13 +405,17 @@ static func ring_cells(center: Vector2i, radius: int) -> Array[Vector2i]:
 	return cells
 
 
-## Alive and not a goner: a unit thrown to its death counts as dead at once.
-static func is_alive(u: Unit) -> bool:
-	return u != null and is_instance_valid(u) and u.state != Unit.State.DEAD and not u.doomed
+## Alive and not a goner: a unit thrown to its death counts as dead at once. Untyped on
+## purpose (bug report 2026-12-22): scripts keep their units after they fell, and handing
+## a freed one to a typed parameter aborts the call. living() then came back empty and
+## the village guard counted as beaten after its first dead.
+static func is_alive(u: Variant) -> bool:
+	return is_instance_valid(u) and u.state != Unit.State.DEAD and not u.doomed
 
 
-static func stands(b: Building) -> bool:
-	return b != null and is_instance_valid(b) and b.health > 0 and not b._destroyed
+## Untyped like is_alive: a torn down building is freed.
+static func stands(b: Variant) -> bool:
+	return is_instance_valid(b) and b.health > 0 and not b._destroyed
 
 
 ## The living ones of `units`.

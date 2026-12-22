@@ -74,6 +74,10 @@ var terrain_data: TerrainData = null
 ## Enemy building target (phase 7g, firewarrior siege); mutually exclusive with
 ## `target`. Untyped: may be freed when the building collapses.
 var target_building = null
+## Animal mode (plans/10p stage 3: a firewarrior attacking an animal): the ball homes
+## on its chest, deals the direct damage and the splash spares it (no double hit).
+## Animals roll no dice: no knock-over, no uppercut.
+var target_animal: Animal = null
 var done: bool = false
 
 ## Building hits count as reaching the target within this range (buildings are
@@ -133,6 +137,9 @@ func tick(delta: float) -> void:
 	if target_building != null:
 		_tick_building(delta)
 		return
+	if target_animal != null:
+		_tick_animal(delta)
+		return
 	if _target_alive():
 		_dest = _aim_point()
 		if target.is_airborne():
@@ -146,6 +153,49 @@ func tick(delta: float) -> void:
 		_look.step(global_position)
 	if position.distance_to(_dest) <= HIT_RANGE or _age >= _max_age:
 		_impact()
+
+
+func setup_animal(p_shooter, a: Animal, from: Vector3) -> void:
+	shooter = p_shooter
+	strength_mult = _shooter_strength(p_shooter)
+	target_animal = a
+	position = from
+	_launch_from = from
+	_dest = _animal_aim(a)
+	_max_age = maxf(MAX_LIFETIME, from.distance_to(_dest) / SPEED + 1.0)
+
+
+## The animal's chest (deer 0.6 m, monkey 0.35 m over the ground, plus its lift in the air).
+static func _animal_aim(a: Animal) -> Vector3:
+	return a.position + Vector3(0.0, (0.35 if a.is_monkey() else 0.6) + a.lift, 0.0)
+
+
+func _tick_animal(delta: float) -> void:
+	if target_animal.is_alive() and not target_animal.is_corpse():
+		_dest = _animal_aim(target_animal)
+	var was: Vector3 = position
+	position = position.move_toward(_dest, _speed * delta)
+	if not _follow_ground_or_block(was):
+		done = true
+		return
+	if _look != null:
+		_look.step(global_position)
+	if position.distance_to(_dest) <= HIT_RANGE or _age >= _max_age:
+		_impact_animal()
+
+
+func _impact_animal() -> void:
+	done = true
+	var a: Animal = target_animal
+	if a == null or not a.is_alive() or a.is_corpse() \
+			or position.distance_to(_animal_aim(a)) > HIT_RANGE * 2.0:
+		return   # it got away (or died on the way): the ball fizzles like at a freed unit
+	if is_inside_tree():
+		var events: Node = get_node_or_null("/root/Events")
+		if events != null:
+			events.combat_hit.emit(&"fireball", position)
+	AnimalHarm.hurt(a, _scaled(Unit.FIREBALL_DAMAGE), shooter, _launch_from)
+	_apply_blast()
 
 
 func _tick_building(delta: float) -> void:
@@ -361,7 +411,8 @@ func _apply_blast() -> void:
 			dmg = maxi(1, int(roundf(float(dmg) * Balance.FIREWARRIOR_AIRBORNE_MULT)))
 		u.take_damage(dmg, shooter)
 	# Animals in the blast take the splash as well, damage only (plans/10p stage 2).
-	AnimalHarm.damage_in_radius(position, Balance.FW_FIREBALL_BLAST_RADIUS, base, shooter)
+	AnimalHarm.damage_in_radius(position, Balance.FW_FIREBALL_BLAST_RADIUS, base, shooter,
+		target_animal)
 
 
 ## Lift chance scaled by the target's remaining health: a battered unit is thrown

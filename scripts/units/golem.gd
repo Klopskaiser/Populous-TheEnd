@@ -601,6 +601,61 @@ func pending_kill_heal() -> float:
 	return left
 
 
+# --- Animals (plans/10p stage 3b) -------------------------------------------------------
+
+## A golem attacks an animal with her standing attacks: the kick when it stands in a leg's
+## lane, the stomp when it stands in her stomp circle (the landing hits every animal in the
+## zone, _strike_animals). Not while she sits. Her trample still hits them on the way.
+func can_hunt_animals() -> bool:
+	return not is_sit_locked()
+
+
+## A blow on its way, a stance change or a stretch: wait for it.
+func _hunt_busy(delta: float) -> bool:
+	if _pending_attack != &"" or is_switching_stance() or is_stretching():
+		_attack_cooldown -= delta
+		return true
+	return false
+
+
+func _hunt_reach() -> float:
+	var r: float = _kick_extent().x * 0.8
+	if stomp_enabled:
+		r = maxf(r, stomp_radius() * 0.8)
+	return maxf(r, Balance.HUNT_MELEE_REACH)
+
+
+func _hunt_in_reach(a: Animal, delta: float) -> void:
+	_attack_cooldown -= delta
+	if _attack_cooldown > 0.0:
+		return
+	if stance != STANCE_STAND:
+		if stance_settled():
+			_begin_stance(STANCE_STAND)   # up from the crouch a stomp left her in
+		return
+	if not is_turned_to_facing():
+		return   # still turning toward it
+	var frame: Array[Vector3] = _heading_frame()
+	var kind: StringName = &""
+	var keep: float = kick_side
+	for side in [kick_side, -kick_side]:
+		kick_side = side
+		if _in_hit_zone(ATTACK_KICK, a.position, frame[0], frame[1]):
+			kind = ATTACK_KICK
+			break
+	if kind == &"":
+		kick_side = keep
+		if can_stomp() and _in_hit_zone(ATTACK_STOMP, a.position, frame[0], frame[1]):
+			kind = ATTACK_STOMP
+	if kind == &"":
+		_hunt_walk(a.position, delta)   # in no zone yet: a step closer
+		return
+	_hunt_striking = true
+	if kind == ATTACK_KICK:
+		_kick_leg_locked = true   # the leg whose lane holds the animal
+	_wind_up(kind)
+
+
 func _is_combatant() -> bool:
 	return true
 

@@ -71,6 +71,9 @@ var produce_flaks: bool = true
 ## Tierfarm (2026-12-20 night): remaining seconds of every active meat buff. One buff
 ## covers MEAT_BUFF_PEOPLE housed hut crew for MEAT_BUFF_TIME (tick_meat).
 var meat_buffs: PackedFloat32Array = PackedFloat32Array()
+## The same for hunted meat (plans/10p stage 4): weaker (HUNT_MEAT_BONUS) and only for the
+## people the farm buffs leave uncovered.
+var hunt_buffs: PackedFloat32Array = PackedFloat32Array()
 ## Breeding bonus of the huts this tick: bonus x share of the hut crew covered.
 var meat_breeding_bonus: float = 0.0
 ## Dampfmaschinenhalle (Paket 3, 2026-12-20): one switch per tank; no tank limit.
@@ -327,6 +330,7 @@ const SPELL_PREREQUISITES: Dictionary = {
 	&"genesis_golem": [&"animal_farm"],
 	&"angel_golem": [&"ritual_chamber"],
 	&"tree_growth": [&"forester"],
+	&"god_vision": [&"reinforced_watchtower"],   # Göttervision (user spec 2026-12-22)
 }
 
 
@@ -449,12 +453,6 @@ func shaman_respawn_time() -> float:
 	return Balance.SHAMAN_RESPAWN_TIME
 
 
-## Whether killing this tribe's shaman pays the killer the mana bonus (not for
-## the fox mage).
-func shaman_kill_bonus_allowed() -> bool:
-	return shaman_kind != ShamanKind.FOX_MAGE
-
-
 ## Whether this tribe's golems have the golem overdrive (Balance.GOLEM_OVERDRIVE_*): the fox
 ## mage's boon (user spec 2026-12-15, before that an options switch), also while she is dead.
 func golem_overdrive() -> bool:
@@ -466,19 +464,10 @@ func shaman_brings_wood() -> bool:
 	return shaman_kind == ShamanKind.HARPY
 
 
-## Life per second the shaman heals ALWAYS, even in a fight (werewolf).
-func shaman_always_regen() -> float:
-	return Balance.WEREWOLF_REGEN if shaman_kind == ShamanKind.WEREWOLF else 0.0
-
-
-## Extra out-of-combat healing (life/s) of this tribe's foot units (lamia).
-func regen_bonus() -> float:
-	return Balance.LAMIA_REGEN_BONUS if shaman_kind == ShamanKind.LAMIA else 0.0
-
-
-## Factor on the time an ENEMY preacher needs to convert one of ours (lamia).
-func convert_time_mult() -> float:
-	return Balance.LAMIA_CONVERT_TIME_MULT if shaman_kind == ShamanKind.LAMIA else 1.0
+## Life per second every member of the tribe heals ALWAYS, even in a fight (lamia,
+## user spec 2026-12-22), on top of the out-of-combat healing (tick_healing).
+func always_regen() -> float:
+	return Balance.LAMIA_REGEN if shaman_kind == ShamanKind.LAMIA else 0.0
 
 
 ## Wood a hut upgrade costs less for this tribe (fairy queen: 1, user spec 2026-12-21).
@@ -539,6 +528,32 @@ func tick(delta: float) -> void:
 	_distribute_mana(income)   # the remainder overflows and is lost
 	_emit_mana()
 	tick_meat(delta)
+	tick_healing(delta)
+
+
+## Fraction of a life point the lamia's healing has built up (always_regen).
+var _heal_frac: float = 0.0
+
+
+## The lamia's healing: whole life points for everyone who counts as population (herself
+## included; no golems, no vehicles), wherever they are — fighting, walking, housed in a
+## building or a vehicle. It runs here and not in Unit._tick_regen because the hold kernels
+## skip the object tick of a fighting unit; one pass every half second costs less than
+## taking every hurt fighter out of them.
+func tick_healing(delta: float) -> void:
+	var rate: float = always_regen()
+	if rate <= 0.0:
+		return
+	_heal_frac += rate * delta
+	var heal: int = int(_heal_frac)
+	if heal < 1:
+		return
+	_heal_frac -= float(heal)
+	for u in units:
+		if not is_instance_valid(u) or u.health >= u.max_health or u.health <= 0 \
+				or not u.counts_population or u.state == Unit.State.DEAD or u.doomed:
+			continue
+		u.health = mini(u.health + heal, u.max_health)
 
 
 ## Meat buff (Tierfarm, user spec 2026-12-20 night): each meat gives MEAT_BUFF_PEOPLE
@@ -548,27 +563,54 @@ func tick(delta: float) -> void:
 ## the active buffs cover fewer people than the huts house (also right when a buff runs
 ## out). While the tribe is full (meat_paused) the huts breed nothing, so the meat is not
 ## wasted: running buffs stand still and no new meat is taken (user spec 2026-12-21).
+## Hunted meat (hunt_buffs, plans/10p stage 4) runs on the same clock. The racks do not
+## count it: farm meat is the stronger one and covers first, hunted meat the rest.
 func tick_meat(delta: float) -> void:
 	if meat_paused():
 		return
-	var kept: PackedFloat32Array = PackedFloat32Array()
-	for t in meat_buffs:
-		if t - delta > 0.0:
-			kept.append(t - delta)
-	meat_buffs = kept
+	meat_buffs = _run_down(meat_buffs, delta)
+	hunt_buffs = _run_down(hunt_buffs, delta)
 	var housed: int = housed_breeders()
-	if housed <= 0:
-		meat_breeding_bonus = 0.0
-		return
 	while meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE < housed:
 		if not _take_farm_meat():
 			break
 		meat_buffs.append(Balance.MEAT_BUFF_TIME)
-	var coverage: float = minf(1.0,
-		float(meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE) / float(housed))
+	meat_breeding_bonus = farm_meat_bonus(housed) + hunt_meat_bonus(housed)
+
+
+## The buffs still running after `delta` seconds.
+static func _run_down(buffs: PackedFloat32Array, delta: float) -> PackedFloat32Array:
+	var kept: PackedFloat32Array = PackedFloat32Array()
+	for t in buffs:
+		if t - delta > 0.0:
+			kept.append(t - delta)
+	return kept
+
+
+## Of `housed` hut people (housed_breeders) those under a farm meat buff.
+func farm_meat_people(housed: int) -> int:
+	return mini(meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE, housed)
+
+
+## Those under a hunted meat buff: only people the farm meat leaves uncovered.
+func hunt_meat_people(housed: int) -> int:
+	return mini(hunt_buffs.size() * Balance.MEAT_BUFF_PEOPLE, housed - farm_meat_people(housed))
+
+
+## Share of the breeding bonus that comes from farm meat (bonus x share of people covered).
+func farm_meat_bonus(housed: int) -> float:
+	var people: int = farm_meat_people(housed)
+	if people <= 0:
+		return 0.0
 	var bonus: float = Balance.MEAT_BONUS_SMALL_TRIBE \
 		if population() < Balance.MEAT_BONUS_POPULATION else Balance.MEAT_BONUS_LARGE_TRIBE
-	meat_breeding_bonus = bonus * coverage
+	return bonus * float(people) / float(housed)
+
+
+## Share of the breeding bonus that comes from hunted meat, the same for every tribe size.
+func hunt_meat_bonus(housed: int) -> float:
+	var people: int = hunt_meat_people(housed)
+	return Balance.HUNT_MEAT_BONUS * float(people) / float(housed) if people > 0 else 0.0
 
 
 ## True while the huts cannot breed (housing or unit cap reached, Hut.production_progress):
@@ -584,6 +626,45 @@ func housed_breeders() -> int:
 		if b is Hut and is_instance_valid(b) and b.health > 0:
 			n += (b as Hut).crew.size()
 	return n
+
+
+## Hunted meat handed in at the reincarnation site (plans/10p stage 3), forfeited meat
+## included.
+var hunt_meat_delivered: int = 0
+
+
+## A brave brought a killed animal home (Brave._deliver_prey): one meat, whatever its size.
+## It becomes a buff at once — there is no store. It is forfeited while the running buffs
+## (farm and hunt) already cover every hut worker or the meat rests (meat_paused).
+func deliver_hunt_meat() -> void:
+	hunt_meat_delivered += 1
+	var housed: int = housed_breeders()
+	if meat_paused() or farm_meat_people(housed) + hunt_meat_people(housed) >= housed:
+		return
+	hunt_buffs.append(Balance.MEAT_BUFF_TIME)
+	meat_breeding_bonus = farm_meat_bonus(housed) + hunt_meat_bonus(housed)
+
+
+## Would one more hunted meat become a buff? Not while the meat rests or every hut worker is
+## covered by the running buffs and the meat on its way: prey being carried and animals being
+## hunted by braves, one meat each. An area hunt waits meanwhile (Brave._tick_hunt_area).
+func hunt_meat_wanted() -> bool:
+	var housed: int = housed_breeders()
+	if housed <= 0 or meat_paused():
+		return false
+	var open: int = housed - farm_meat_people(housed) - hunt_meat_people(housed)
+	if open <= 0:
+		return false
+	var coming: int = 0
+	var hunted: Dictionary = {}
+	for u in units:
+		if not is_instance_valid(u) or not (u is Brave) or u.state != Unit.State.HUNT:
+			continue
+		if (u as Brave).hunt_prey:
+			coming += 1
+		elif u.hunt_animal != null:
+			hunted[u.hunt_animal] = true   # several hunters on one animal bring one meat
+	return open > (coming + hunted.size()) * Balance.MEAT_BUFF_PEOPLE
 
 
 ## One meat off the fullest farm rack; false when no farm has any.

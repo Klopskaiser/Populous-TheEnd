@@ -177,6 +177,23 @@ class TickCache extends RefCounted:
 			out.append(unit)
 		return out
 
+	## Pops the still-idle brave nearest to `pos` that can walk there (a hunter), or [].
+	func take_idle_near(pos: Vector3, nav: NavGrid) -> Array[Unit]:
+		var out: Array[Unit] = []
+		var best: Unit = null
+		var best_d: float = INF
+		for unit in _idle_braves:
+			if not Brave.is_free_worker(unit) or (unit as Brave).job != null:
+				continue
+			var d: float = unit.position.distance_squared_to(pos)
+			if d < best_d and nav.same_island(unit.position, pos):
+				best_d = d
+				best = unit
+		if best != null:
+			_idle_braves.erase(best)
+			out.append(best)
+		return out
+
 	## Same for firewarriors. One shared pool for towers AND airships: they used
 	## to build separate lists and could order the same firewarrior twice (the
 	## boarding order then overwrote the garrison march).
@@ -643,6 +660,8 @@ func tick_ai() -> void:
 	_staff_foresters(cache)
 	_staff_workshops(cache)
 	_tick_sawmills(cache)
+	# Before the training, which takes every idle brave: three hunters at most.
+	_tick_hunt(cache, threat)
 	# Routes part of the brave stream into training at the source, so _tick_train
 	# has fewer per-brave orders to give. Runs in EVERY state (a BUILD-state tribe
 	# still wants its first warriors) but is skipped under a SERIOUS threat:
@@ -1374,6 +1393,106 @@ func _tick_forward_haul(cache: TickCache) -> void:
 		for unit in haulers:
 			_haul_crew.append(unit)
 		return
+
+
+# --- Hunt (plans/10p stage 5) ------------------------------------------------------
+
+## Braves out hunting: {"unit": Brave, "animal": Animal, "since": tick}. Not saved: a
+## loaded AI sends new ones.
+var _hunters: Array[Dictionary] = []
+## Hunts ordered so far (diagnostics, tests).
+var hunts_ordered: int = 0
+## How the hunts ended (diagnostics): reason -> count.
+var dbg_hunt_ends: Dictionary = {}
+
+
+## Sends single braves after animals near the own reincarnation site, one per animal, while
+## hut people are without meat and the economy crew is complete. Knows only animals in the
+## tribe's sight, leaves every herd two grown ones to breed, and does not hunt while the
+## village is threatened (hunters without prey are called back).
+func _tick_hunt(cache: TickCache, threat: Dictionary) -> void:
+	_prune_hunters(not threat.is_empty())
+	if _tick_count % Balance.AI_HUNT_TICK_INTERVAL != 0 or not threat.is_empty():
+		return
+	if AnimalHarm.manager() == null or commands == null or nav_grid == null \
+			or tribe.meat_paused():
+		return
+	var housed: int = tribe.housed_breeders()
+	var uncovered: int = housed - tribe.farm_meat_people(housed) - tribe.hunt_meat_people(housed) \
+		- _hunters.size() * Balance.MEAT_BUFF_PEOPLE
+	var spare: int = cache.brave_count - _min_economy(cache)
+	while _hunters.size() < Balance.AI_HUNT_MAX_HUNTERS and spare > 0 \
+			and uncovered >= Balance.AI_HUNT_MIN_UNCOVERED and cache.idle_left() > 0:
+		var quarry: Animal = _hunt_quarry()
+		if quarry == null:
+			return
+		var hunter: Array[Unit] = cache.take_idle_near(quarry.position, nav_grid)
+		if hunter.is_empty() or commands.order_attack_animal(hunter, quarry, false) == 0:
+			return
+		_hunters.append({"unit": hunter[0], "animal": quarry, "since": _tick_count})
+		hunts_ordered += 1
+		spare -= 1
+		uncovered -= Balance.MEAT_BUFF_PEOPLE
+
+
+## Drops hunters whose hunt is over. `call_off` (the village is threatened) and a hunt that
+## takes too long end it for those who carry no prey yet.
+func _prune_hunters(call_off: bool) -> void:
+	var kept: Array[Dictionary] = []
+	for h in _hunters:
+		var b = h["unit"]   # untyped: may be freed
+		if not is_instance_valid(b) or b.state == Unit.State.DEAD or b.tribe_id != tribe.id:
+			_note_hunt_end(&"hunter lost")
+			continue
+		var late: bool = _tick_count - int(h["since"]) > Balance.AI_HUNT_TIMEOUT_TICKS
+		if b.hunt_animal != null and (call_off or late):
+			b._end_hunt()
+			_note_hunt_end(&"called off" if call_off else &"too long")
+			continue
+		if b.hunt_animal != null or b.hunt_prey:
+			h["prey"] = b.hunt_prey
+			kept.append(h)
+		elif bool(h.get("prey", false)):
+			_note_hunt_end(&"brought home or prey lost")
+		else:
+			_note_hunt_end(&"quarry lost" if (h["animal"] as Animal).is_alive() else &"quarry dead")
+	_hunters = kept
+
+
+func _note_hunt_end(reason: StringName) -> void:
+	dbg_hunt_ends[reason] = int(dbg_hunt_ends.get(reason, 0)) + 1
+
+
+## The nearest animal to the own reincarnation site (else the base anchor) this tribe may
+## hunt now, or null.
+func _hunt_quarry() -> Animal:
+	var home: Vector3 = nav_grid.cell_to_world(base_anchor)
+	for b in tribe.buildings:
+		if is_instance_valid(b) and b is ReincarnationSite and b.health > 0:
+			home = b.delivery_point()
+			break
+	var best: Animal = null
+	var best_d: float = INF
+	for a in AnimalHarm.near(home, Balance.AI_HUNT_RADIUS):
+		var d: float = _flat_span(home, a.position)
+		if d >= best_d or a.hunters > 0 or not a.is_grown() or a.is_tumbling():
+			continue
+		if AnimalHarm.unhunted_grown(a.herd) <= Balance.AI_HUNT_HERD_KEEP:
+			continue
+		if not AnimalHarm.visible_to(tribe.id, a.position) \
+				or not nav_grid.same_island(home, a.position) or _enemy_near(a.position):
+			continue
+		best_d = d
+		best = a
+	return best
+
+
+## Does an enemy this tribe sees stand near `pos`?
+func _enemy_near(pos: Vector3) -> bool:
+	for u in unit_manager.get_units_in_radius(pos, Balance.AI_HUNT_ENEMY_RADIUS):
+		if u.tribe_id != tribe.id and u.state != Unit.State.DEAD and _sees(u):
+			return true
+	return false
 
 
 # --- TRAIN -------------------------------------------------------------------------

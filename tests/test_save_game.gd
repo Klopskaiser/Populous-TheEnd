@@ -187,6 +187,8 @@ func _populate(w: Dictionary) -> Dictionary:
 	t0.upgrades_allowed = false
 	t0.kills_by_golems = 3
 	t0.kills_other = 12
+	t0.meat_buffs = PackedFloat32Array([41.25])
+	t0.hunt_buffs = PackedFloat32Array([88.5, 7.0])
 	t1.units_lost = 15
 	t1.mana = 7.5
 	return {"hut": hut, "camp": camp, "site": site, "tower": tower, "catapult": catapult,
@@ -232,6 +234,8 @@ func test_round_trip_through_a_file_restores_the_world() -> void:
 
 	var t0: Tribe = b.tribes[0]
 	var t1: Tribe = b.tribes[1]
+	check(t0.meat_buffs.size() == 1 and t0.hunt_buffs == PackedFloat32Array([88.5, 7.0]),
+		"farm and hunt meat buffs are back")
 	check((restored["units"] as Array).size() == (data["units"] as Array).size(),
 		"every unit came back")
 	check(t0.population() == a.tribes[0].population() and t1.population() == a.tribes[1].population(),

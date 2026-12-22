@@ -6,8 +6,9 @@ und bringen das Fleisch zum Reinkarnationsplatz. Dafür gibt es einen schwächer
 Tierfarm, ohne neues Gebäude und ohne Fleisch als liegende Ressource. Neue Tiere entstehen nur durch
 Vermehrung.
 
-Status: **Stufe 1, 1b und 2 umgesetzt 2026-12-21** (Zuwanderungsschalter, Leben, Erschöpfung, `hurt`/`animal_killed`;
-Brennen, Fliegen, Rollen, Ertrinken, Leiche; Flächen- und Trampelschaden aller Quellen); Stufe 3 bis 6 offen.
+Status: **Alle Stufen (1 bis 6) umgesetzt 2026-12-21** (Zuwanderungsschalter, Leben, Erschöpfung, `hurt`/`animal_killed`;
+Brennen, Fliegen, Rollen, Ertrinken, Leiche; Flächen- und Trampelschaden aller Quellen; Jagd- und Angriffsauftrag aller
+Einheiten außer dem Luftschiff; Jagdfleisch-Buff; KI-Jagd und Skirmish-Schalter; Fleischtrage-Sheet, Jagd im Spielstand, Gebietsjagd); Optik-Abnahme durch den Nutzer offen.
 
 ## Ist-Stand (Code gelesen 2026-12-21)
 
@@ -159,6 +160,18 @@ das Performance?
 
 ## Stufe 3 — Jagd- und Angriffsauftrag
 
+**Stufe 3a umgesetzt 2026-12-21:** eigener Zustand `Unit.State.HUNT` (angehängt, keine Kampfgruppe, kein
+SoA-Halt), `Unit.order_attack_animal`, `_tick_hunt`/`_hunt_walk`, Brave mit Beute (`hunt_prey`,
+`_prey_drop_building`, `Tribe.deliver_hunt_meat` zählt nur), Feuerkrieger mit `Fireball.setup_animal`,
+Rechtsklick in `SelectionManager._command_animal`, Tests in `tests/test_animal_hunt.gd`. Abweichung: der
+Abbruch hängt zentral an `Unit._set_state` (jeder Wechsel aus HUNT außer dem harmlosen Stolperer).
+**Stufe 3b umgesetzt 2026-12-21:** Haken `_hunt_busy`/`_hunt_in_reach`/`_hunt_reach` in `Unit`; Golemin
+(Tritt in der Beinspur, sonst Stampfen, `_wind_up`), `GroundVehicle` (fährt nur auf dem Fahrzeugraster, Ende
+ohne Besatzung), Katapult `_bombard_point`, Feuerramme `_burn_point`, Bolzenwerfer `_shoot_point` (packt
+vorher zusammen), Dampfpanzer über `_tick_gun`/`_fire_at_point`, Drachenmaid `_breathe_at`. Das Luftschiff
+bleibt außen vor (`can_hunt_animals` false). Tests in `tests/test_animal_hunt.gd` (jede Waffe tötet einen
+Hirsch aus der Reichweite).
+
 - **Keine automatischen Ziele.** Leerlauf-Aggro, Kampf-Scans und die KI-Zielwahl sehen Tiere weiter
   nicht. Tiere kommen nicht in `UnitManager.units` und nicht in die `CombatGroup`.
 - **Rechtsklick auf ein Tier** (Kollisionsebene `AnimalManager.COLLISION_LAYER` gibt es schon):
@@ -182,7 +195,13 @@ das Performance?
 - **Abbruch:** Ein neuer Befehl, Tod, Panik, Wurf oder Bekehrung: Die Beute ist weg, Fleisch liegt nie
   herum. Ein Brave mit Beute fällt keine Bäume und trägt kein Holz.
 
-## Stufe 4 — Jagdfleisch-Buff
+## Stufe 4 — Jagdfleisch-Buff (umgesetzt 2026-12-21)
+
+Umgesetzt in `Tribe.deliver_hunt_meat`/`tick_meat`, `HUNT_MEAT_BONUS`, Spielstand, Seitenleiste
+(`Sidebar.hunt_buff_text` bei Tierfarm, Reinkarnationsplatz und Hütten mit laufendem Jagdbuff), Handbuch und
+Technikbaum. Abweichung: statt einer Art je Eintrag eine eigene Liste `Tribe.hunt_buffs` neben `meat_buffs`, damit
+alte Spielstände ohne Umrechnung laden. Festgelegt: Jagdfleisch hält kein Farmfleisch auf dem Gestell zurück.
+Tests in `tests/test_animal_farm.gd`, `test_animal_hunt.gd`, `test_save_game.gd`. Sichtprüfung im Spiel offen.
 
 - Genau wie das Farmfleisch: **1 Fleisch = 10 einquartierte Leute für 90 s**, jedes Tier gibt
   **1 Fleisch**. Der Bonus beträgt **+25 %**, egal wie groß die Bevölkerung ist
@@ -198,7 +217,13 @@ das Performance?
 - Seitenleiste: eigene Zeile für das Jagdfleisch neben dem Farmfleisch. Handbuch und Technikbaum
   bekommen einen Satz dazu.
 
-## Stufe 5 — KI und Skirmish
+## Stufe 5 — KI und Skirmish (umgesetzt 2026-12-21)
+
+Umgesetzt: `AIController._tick_hunt` (`AI_HUNT_*`), `MatchConfig.animals` im Skirmish an, Menüschalter
+„Wilde Tiere“, Direktstart `no_animals`, `tests/diag_ai_match.gd` mit Tieren. „Wirtschaftsziel erreicht“ heißt: mehr
+Braves als `_min_economy`. Abweichungen: je Tier geht ein Brave allein (reicht laut Messung), und die KI jagt
+nur, wenn Hüttenleute ohne Fleisch sind. **Fehler aus Stufe 3 behoben:** im Nebel gelang keine Rehjagd (0 von 10,
+das Reh lief aus der Sicht); jetzt Fährte bis 30 m und 8 m mehr Sicht auf Tiere (10 von 10).
 
 - **KI (einfach):** Ist das Wirtschaftsziel erreicht und steht ein Rudel nah an der Basis (etwa
   60 m vom Platz entfernt), schickt sie 2 bis 3 Braves los. Sie lässt jedem Rudel zwei erwachsene
@@ -207,7 +232,13 @@ das Performance?
   Schalter im Skirmish-Menü. Die Vulkanwelt bleibt ohne Tiere. Die Dichte auf kleinen Karten
   (144er: etwa 2 Rudel) wird nach dem ersten Spieltest geprüft.
 
-## Stufe 6 — Optik, Tests, Messung, Spezifikation
+## Stufe 6 — Optik, Tests, Messung, Spezifikation (umgesetzt 2026-12-21)
+
+Umgesetzt: Sheets `carry_meat`/`carry_meat_walk` (Brave, Techniker; `keule_bauen` in `tools/einheiten`),
+`GameSnapshot.restore_hunts`, dazu auf Nutzerwunsch das Kommando „Tiere jagen“ (Taste `L`) und der weiße Ring.
+**Messung** (`tests/benchmark_animals.gd`: 80 Tiere mitten unter 400 kämpfenden Kriegern, Feuersturm, Lavafluss):
+Schritt 9,26 ms mit gegen 8,95 ms ohne Tiere, davon `AnimalManager.tick` 0,87 ms. Bedienung im echten Spiel mit
+Eingabeereignissen geprüft: `tests/diag_hunt_look.gd`.
 
 - **Brave trägt Beute:** zunächst das Holztrage-Sheet. Ein eigenes Sheet aus `tools\einheiten`
   kommt später.

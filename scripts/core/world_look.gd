@@ -80,7 +80,7 @@ static func for_map(map_id: String) -> WorldLook:
 		# Animals (2026-12-21): about a dozen herds of deer and monkeys in the forest.
 		look.animal_density = 0.00018
 	elif map_id in MapGenerator.map_ids():
-		# Skirmish maps (2026-12-21): prepared, used only with MatchConfig.animals.
+		# Skirmish maps (2026-12-21): used with MatchConfig.animals (on by default).
 		look.animal_density = Balance.ANIMAL_DENSITY_SKIRMISH
 	return look
 

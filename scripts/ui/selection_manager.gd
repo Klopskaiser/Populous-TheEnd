@@ -29,6 +29,9 @@ const MIN_PICK_SIZE_PX: float = 14.0
 
 const BUILDING_MASK: int = 2   # building click bodies
 const TERRAIN_MASK: int = 1
+## Animal click bodies (AnimalManager.COLLISION_LAYER; spelled out here because UI and unit
+## scripts compile before the autoloads AnimalManager uses — tests/test_animals checks it).
+const ANIMAL_MASK: int = 16
 
 ## True while the user is holding a (potential) box-select drag. The CameraRig
 ## suspends edge scrolling then: the camera panning mid-drag shifted the
@@ -67,11 +70,21 @@ var _unload_airship: Airship = null
 ## other armed modes this one is DRAWN with the left button, so a left-click
 ## press must not disarm it — see the release branch in _unhandled_input.
 static var harvest_arm_active: bool = false
+## The same rectangle for "Tiere jagen" (key L, user request 2026-12-21).
+static var hunt_arm_active: bool = false
+
+
+## Is one of the two drawn area orders armed (fell / hunt)?
+static func area_arm_active() -> bool:
+	return harvest_arm_active or hunt_arm_active
+
 
 const BOX_FILL: Color = Color(0.4, 0.8, 1.0, 0.15)
 const BOX_LINE: Color = Color(0.4, 0.8, 1.0, 0.9)
 const HARVEST_FILL: Color = Color(0.35, 0.9, 0.4, 0.15)
 const HARVEST_LINE: Color = Color(0.35, 0.9, 0.4, 0.9)
+const HUNT_FILL: Color = Color(1.0, 0.6, 0.25, 0.15)
+const HUNT_LINE: Color = Color(1.0, 0.6, 0.25, 0.9)
 
 ## White confirmation rings for accepted fell orders (assigned by Main; stays
 ## null in headless tests, where every flash is a no-op).
@@ -151,8 +164,8 @@ func _process(_delta: float) -> void:
 	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_dragging = false
 		drag_active = false
-		if harvest_arm_active:
-			_fire_harvest(_drag_rect(_drag_current), _drag_max_dist,
+		if area_arm_active():
+			_fire_area(_drag_rect(_drag_current), _drag_max_dist,
 				Input.is_key_pressed(KEY_SHIFT))
 		elif _drag_max_dist >= DRAG_THRESHOLD_PX:
 			_box_select(_drag_rect(_drag_current))
@@ -190,11 +203,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				# click-select, box-select and double-click are all covered.
 				# EXCEPTION: the harvest rectangle is drawn WITH the left button
 				# and stays armed until its own release (or Esc / right-click).
-				if not harvest_arm_active:
+				if not area_arm_active():
 					cancel_armed_modes()
 				# Double click on an own unit / building: select every unit of
 				# that kind / building of that type currently on screen.
-				if mb.double_click and not harvest_arm_active:
+				if mb.double_click and not area_arm_active():
 					_dragging = false
 					drag_active = false
 					_double_click_select(mb.position)
@@ -209,11 +222,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_dragging = false
 				drag_active = false
 				_drag_max_dist = maxf(_drag_max_dist, _drag_start.distance_to(mb.position))
-				if harvest_arm_active:
+				if area_arm_active():
 					# The armed release NEVER selects: the braves that just got the
 					# order must stay selected (a box select would replace them
 					# with whatever happens to stand in the grove).
-					_fire_harvest(_drag_rect(mb.position), _drag_max_dist, mb.shift_pressed)
+					_fire_area(_drag_rect(mb.position), _drag_max_dist, mb.shift_pressed)
 				# Once a real box was drawn (max extent counts, not just the
 				# release point), it stays a box — a fast out-and-back drag must
 				# never degrade into a deselecting ground click.
@@ -226,7 +239,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if unload_arm_active:
 				_fire_unload(mb.position)
 				return
-			if harvest_arm_active:
+			if area_arm_active():
 				# Rectangle aborted — no order at all (unlike the attack-move arm,
 				# where the right-click IS the trigger).
 				cancel_armed_modes()
@@ -244,7 +257,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
 		_update_hover(mm.position)
-		if attack_arm_active or harvest_arm_active:
+		if attack_arm_active or area_arm_active():
 			queue_redraw()   # the armed cursor marker follows the mouse
 		if _dragging:
 			_drag_current = mm.position
@@ -277,6 +290,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			cancel_armed_modes()   # armed modes are mutually exclusive
 			harvest_arm_active = true
 			queue_redraw()
+	elif event.is_action_pressed("hunt_area_arm"):
+		# Key L arms the hunt rectangle the same way.
+		_prune_selection()
+		if not selected_wood_workers().is_empty():
+			cancel_armed_modes()
+			hunt_arm_active = true
+			queue_redraw()
 	elif event.is_action_pressed("select_all_warrior_camps"):
 		_select_all_of_type(func(b: Building) -> bool: return b is WarriorCamp)
 	elif event.is_action_pressed("select_all_temples"):
@@ -284,7 +304,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("select_all_firewarrior_camps"):
 		_select_all_of_type(func(b: Building) -> bool: return b is FirewarriorCamp)
 	elif event.is_action_pressed("ui_cancel") \
-			and (attack_arm_active or unload_arm_active or harvest_arm_active):
+			and (attack_arm_active or unload_arm_active or area_arm_active()):
 		cancel_armed_modes()
 		get_viewport().set_input_as_handled()
 
@@ -297,6 +317,7 @@ func cancel_armed_modes() -> void:
 	attack_arm_active = false
 	unload_arm_active = false
 	harvest_arm_active = false
+	hunt_arm_active = false
 	_unload_airship = null
 	if _spell_targeting != null and _spell_targeting.is_active():
 		_spell_targeting.cancel()
@@ -337,21 +358,35 @@ func _fire_unload(screen_pos: Vector2) -> void:
 	ship.flash_ring()
 
 
-## Executes the armed harvest rectangle: the four screen corners are put on the
+## Executes the armed rectangle (fell or hunt): the four screen corners are put on the
 ## ground, and the resulting world quad plus its hull become the standing area
 ## order. Below the drag threshold it was a click, not a rectangle — then this
 ## only DISARMS, so a stray click can never turn into a giant standing order.
 ## `queue_up` (Shift held on release, 2026-11-26): the area order waits behind what
 ## each brave is doing (Unit.queue_order) instead of replacing it.
-func _fire_harvest(screen_rect: Rect2, drag_dist: float, queue_up: bool = false) -> void:
+func _fire_area(screen_rect: Rect2, drag_dist: float, queue_up: bool = false) -> void:
+	var hunt: bool = hunt_arm_active
 	harvest_arm_active = false
+	hunt_arm_active = false
 	queue_redraw()
 	if drag_dist < DRAG_THRESHOLD_PX or _tribe_commands == null:
 		return
 	_prune_selection()
-	var braves: Array[Unit] = selected_harvesters()
+	var braves: Array[Unit] = selected_wood_workers() if hunt else selected_harvesters()
 	if braves.is_empty():
 		return
+	var drawn: Array = _drawn_area(screen_rect)
+	if drawn.is_empty():
+		return
+	if hunt:
+		_order_hunt_area(braves, drawn[0], drawn[1], queue_up)
+	else:
+		_order_fell_area(braves, drawn[0], drawn[1], queue_up)
+
+
+## The ground under a screen rectangle as [hull: Rect2, corners: PackedVector2Array], or []
+## when there is none (a near corner at the horizon, drawn over the void only).
+func _drawn_area(screen_rect: Rect2) -> Array:
 	# TL, TR, BR, BL — screen-to-ground is a projective map, so this cyclic order
 	# survives any camera rotation; only uneven terrain can break convexity, and
 	# TribeCommands.harvest_job_shape drops the quad in that case.
@@ -368,7 +403,7 @@ func _fire_harvest(screen_rect: Rect2, drag_dist: float, queue_up: bool = false)
 	var near_l: Vector3 = _screen_to_ground(screen[3])
 	var near_r: Vector3 = _screen_to_ground(screen[2])
 	if near_l == Vector3.INF or near_r == Vector3.INF or camera == null:
-		return   # a near corner ray points at/above the horizon: no order at all
+		return []   # a near corner ray points at/above the horizon: no order at all
 	var eye: Vector3 = camera.global_position
 	var ground_pts: Array[Vector3] = [
 		_visible_far_corner(screen[3], screen[0], near_l, eye),
@@ -388,7 +423,30 @@ func _fire_harvest(screen_rect: Rect2, drag_dist: float, queue_up: bool = false)
 		area = TribeCommands.crop_to_disc(hull,
 			Vector2(td.disc_center(), td.disc_center()), td.disc_radius() + 1.0)
 		if area.size.x <= 0.0 and area.size.y <= 0.0:
-			return   # drawn entirely over the void
+			return []   # drawn entirely over the void
+	return [area, corners]
+
+
+## "Tiere jagen": the braves hunt the area out (TribeCommands.order_hunt_area); a white ring
+## blinks around every animal the player sees in it.
+func _order_hunt_area(braves: Array[Unit], area: Rect2, corners: PackedVector2Array,
+		queue_up: bool) -> void:
+	var shape: Array = TribeCommands.harvest_job_shape(area, corners)
+	if (shape[0] as Rect2).size.x <= 0.0:
+		return
+	if queue_up:
+		var hunt_area: Callable = func(target: Unit) -> void:
+			_tribe_commands.order_hunt_area([target] as Array[Unit], area, corners)
+		for u in braves:
+			var unit: Unit = u
+			unit.queue_order(hunt_area.bind(unit))
+	elif _tribe_commands.order_hunt_area(braves, area, corners) <= 0:
+		return
+	_flash_animals(AnimalHarm.in_area(shape[0], shape[1], player_tribe_id))
+
+
+func _order_fell_area(braves: Array[Unit], area: Rect2, corners: PackedVector2Array,
+		queue_up: bool) -> void:
 	if queue_up:
 		var shape_q: Array = TribeCommands.harvest_job_shape(area, corners)
 		if (shape_q[0] as Rect2).size.x <= 0.0:
@@ -458,7 +516,7 @@ func _visible_far_corner(near_px: Vector2, far_px: Vector2, near_ground: Vector3
 ## The plane point is NOT pulled onto the rim any more (bug 2026-11-26): the radial
 ## clamp turned the drawn edge into a chord through the disc, and the trees between
 ## that chord and the rim — inside the rectangle on screen — neither blinked nor
-## got felled. _fire_harvest crops the hull to the disc instead.
+## got felled. _drawn_area crops the hull to the disc instead.
 func _screen_to_ground(screen_pos: Vector2) -> Vector3:
 	var hit: Dictionary = _raycast(screen_pos, TERRAIN_MASK)
 	if not hit.is_empty() and not _is_void(hit.position):
@@ -494,6 +552,12 @@ func _flash_trees(trees: Array) -> void:
 func _flash_piles(piles: Array) -> void:
 	if tree_mark != null:
 		tree_mark.flash_piles(piles)
+
+
+## ... and for animals an order was accepted on (user request 2026-12-21).
+func _flash_animals(animals: Array[Animal]) -> void:
+	if tree_mark != null:
+		tree_mark.flash_animals(animals)
 
 
 ## The pile registry lives on the UnitManager (the SelectionManager is only
@@ -532,13 +596,24 @@ func _draw() -> void:
 		draw_string(get_theme_default_font(), mouse + Vector2(26, -10),
 			"Holz fällen", HORIZONTAL_ALIGNMENT_LEFT, -1,
 			get_theme_default_font_size(), green)
+	# Armed hunt rectangle: the same in orange.
+	if hunt_arm_active:
+		var mouse: Vector2 = get_global_mouse_position()
+		draw_arc(mouse + Vector2(14, -14), 8.0, 0.0, TAU, 20, HUNT_LINE, 2.0)
+		draw_line(mouse + Vector2(14, -22), mouse + Vector2(14, -6), HUNT_LINE, 2.0)
+		draw_line(mouse + Vector2(6, -14), mouse + Vector2(22, -14), HUNT_LINE, 2.0)
+		draw_string(get_theme_default_font(), mouse + Vector2(26, -10),
+			"Tiere jagen", HORIZONTAL_ALIGNMENT_LEFT, -1,
+			get_theme_default_font_size(), HUNT_LINE)
 	if not _dragging:
 		return
 	if _drag_start.distance_to(_drag_current) < DRAG_THRESHOLD_PX:
 		return
 	var rect: Rect2 = _drag_rect(_drag_current)
-	draw_rect(rect, HARVEST_FILL if harvest_arm_active else BOX_FILL, true)
-	draw_rect(rect, HARVEST_LINE if harvest_arm_active else BOX_LINE, false, 1.5)
+	draw_rect(rect, HARVEST_FILL if harvest_arm_active else HUNT_FILL if hunt_arm_active
+		else BOX_FILL, true)
+	draw_rect(rect, HARVEST_LINE if harvest_arm_active else HUNT_LINE if hunt_arm_active
+		else BOX_LINE, false, 1.5)
 
 
 func _drag_rect(end_pos: Vector2) -> Rect2:
@@ -1206,6 +1281,11 @@ func _command_move(screen_pos: Vector2, queue_up: bool, aggressive: bool = false
 		# (user report).
 		ship.flash_target_ring()
 		return
+	# An animal under the cursor (plans/10p stage 3): braves hunt it, the other fighters
+	# kill it; whoever cannot take that order (golems, vehicles) walks to it. A plain
+	# armed attack-move stays a march order.
+	if not aggressive and _tribe_commands != null and _command_animal(screen_pos, queue_up):
+		return
 	var from: Vector3 = camera.project_ray_origin(screen_pos)
 	var dir: Vector3 = camera.project_ray_normal(screen_pos)
 	var space: PhysicsDirectSpaceState3D = camera.get_world_3d().direct_space_state
@@ -1270,7 +1350,7 @@ func _command_move(screen_pos: Vector2, queue_up: bool, aggressive: bool = false
 ## draw their own marker); WALK where the click is a plain move.
 func cursor_badge(screen_pos: Vector2) -> int:
 	_prune_selection()
-	if selected.is_empty() or _dragging or attack_arm_active or harvest_arm_active \
+	if selected.is_empty() or _dragging or attack_arm_active or area_arm_active() \
 			or unload_arm_active:
 		return GameCursor.Badge.NONE
 	if (_build_menu != null and _build_menu.is_active()) \
@@ -1289,6 +1369,10 @@ func cursor_badge(screen_pos: Vector2) -> int:
 		return GameCursor.Badge.SWORD
 	if _enemy_vehicle_under_cursor(screen_pos, camera) != null:
 		return GameCursor.Badge.SWORD
+	if _animal_under_cursor(screen_pos) != null:
+		for u in selected:
+			if u.can_hunt_animals():
+				return GameCursor.Badge.SWORD
 	var hit: Dictionary = _raycast(screen_pos, 0xFFFFFFFF)
 	if hit.is_empty() or _is_void(hit.position):
 		return GameCursor.Badge.NONE
@@ -1569,6 +1653,49 @@ func _crew_hull_for_selection(picked: Unit) -> Unit:
 ## skips non-targetable vehicles), or null. A NEUTRAL ship (nobody serving
 ## aboard) is no attack target: it is skipped here so the click falls through to
 ## the plain move (or, before this, to the crew/takeover order).
+## The living animal the player sees under the cursor (its click body on
+## ANIMAL_MASK), or null.
+func _animal_under_cursor(screen_pos: Vector2) -> Animal:
+	var hit: Dictionary = _raycast(screen_pos, ANIMAL_MASK)
+	var node: Node = hit.get("collider") as Node
+	if node == null or not node.has_meta("animal"):
+		return null
+	var a: Animal = node.get_meta("animal") as Animal
+	if a == null or not a.is_alive() or a.is_corpse() \
+			or not AnimalHarm.visible_to(player_tribe_id, a.position):
+		return null
+	return a
+
+
+## Right-click on an animal: true when at least one selected unit took the order.
+func _command_animal(screen_pos: Vector2, queue_up: bool) -> bool:
+	var a: Animal = _animal_under_cursor(screen_pos)
+	if a == null:
+		return false
+	var hunters: Array[Unit] = []
+	var rest: Array[Unit] = []
+	for u in selected:
+		if u.can_hunt_animals():
+			hunters.append(u)
+		else:
+			rest.append(u)
+	if queue_up:
+		if hunters.is_empty():
+			return false
+		var hunt: Callable = func(target: Unit) -> void:
+			_tribe_commands.order_attack_animal([target] as Array[Unit], a)
+		for u in hunters:
+			var unit: Unit = u
+			unit.queue_order(hunt.bind(unit))
+	elif _tribe_commands.order_attack_animal(hunters, a) == 0:
+		return false   # nobody could: a plain move onto the spot
+	_flash_animals([a] as Array[Animal])   # white ring: the order was accepted
+	if not rest.is_empty():
+		_tribe_commands.order_move(rest, a.position, queue_up)
+	_play_golem_attack_sound()
+	return true
+
+
 func _enemy_vehicle_under_cursor(screen_pos: Vector2, camera: Camera3D) -> Unit:
 	var best: Unit = null
 	var best_dist: float = INF

@@ -613,6 +613,33 @@ func order_chop(units: Array[Unit], tree: TreeResource) -> int:
 	return assigned
 
 
+# --- Area hunt (key L, user request 2026-12-21) --------------------------------
+
+## Standing hunt order over a drawn area: every selected brave hunts the animals in it one
+## after the other and brings the prey home (Brave.order_hunt_area). Everyone else is
+## ignored, like in order_chop_area. Returns the number of braves put on the job.
+func order_hunt_area(units: Array[Unit], area: Rect2,
+		polygon: PackedVector2Array = PackedVector2Array()) -> int:
+	var shape: Array = harvest_job_shape(area, polygon)
+	if (shape[0] as Rect2).size.x <= 0.0:
+		return 0
+	var assigned: int = 0
+	var herds: Dictionary = {}   # tribe -> herds it sees in the area
+	for unit in units:
+		if unit == null or not is_instance_valid(unit) or not (unit is Brave) \
+				or unit.state == Unit.State.DEAD or not _unit_active(unit):
+			continue
+		if not herds.has(unit.tribe_id):
+			var list: PackedInt32Array = PackedInt32Array()
+			for a in AnimalHarm.in_area(shape[0], shape[1], unit.tribe_id):
+				if a.herd >= 0 and not list.has(a.herd):
+					list.append(a.herd)
+			herds[unit.tribe_id] = list
+		if (unit as Brave).order_hunt_area(shape[0], shape[1], herds[unit.tribe_id]):
+			assigned += 1
+	return assigned
+
+
 # --- Area harvest (key B, phase 10e) ------------------------------------------
 
 const HARVEST_AREA_MIN_SIDE: float = Balance.HARVEST_AREA_MIN_SIDE
@@ -1258,6 +1285,26 @@ func order_man_hut(units: Array[Unit], hut: Hut) -> void:
 ## Right-click attack: selected units melee the clicked enemy. Units distribute
 ## intelligently — if the ordered target is already at its 3-attacker limit, a
 ## unit picks another free enemy near it instead of piling on a fourth.
+## Right-click on an animal (plans/10p stage 3, user spec 2026-12-21): braves hunt it and
+## bring the prey home, every other unit with an attack kills it (no meat). Units that
+## take no such order (Unit.can_hunt_animals) are skipped. Returns how many took it.
+## `follow_herd` false: a brave whose quarry someone else killed stops instead of taking
+## the next of the herd (the AI spares the herds, AIController._tick_hunt).
+func order_attack_animal(units: Array[Unit], a: Animal, follow_herd: bool = true) -> int:
+	if a == null or not a.is_alive() or a.is_corpse():
+		return 0
+	var n: int = 0
+	for unit in units:
+		if unit == null or not is_instance_valid(unit) \
+				or unit.state == Unit.State.DEAD or not _unit_active(unit):
+			continue
+		if unit.order_attack_animal(a):
+			if unit is Brave:
+				(unit as Brave).hunt_follow_herd = follow_herd
+			n += 1
+	return n
+
+
 func order_attack(units: Array[Unit], enemy: Unit) -> void:
 	if enemy == null or not is_instance_valid(enemy) or enemy.state == Unit.State.DEAD:
 		return

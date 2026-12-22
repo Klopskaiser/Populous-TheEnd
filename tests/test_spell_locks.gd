@@ -81,6 +81,10 @@ func test_golem_spells_hold_one_charge() -> void:
 				"sidebar: %s one pip, needs the ritual chamber" % e["id"])
 		elif e["id"] == &"tree_growth":
 			check(String(e.get("requires", "")) == "Försterei", "sidebar: tree growth needs the forester")
+		elif e["id"] == &"god_vision":
+			# Göttervision (2026-12-22, test_god_vision.gd).
+			check(String(e.get("requires", "")) == "Verstärkter Wachturm",
+				"sidebar: Göttervision needs the reinforced watchtower")
 		else:
 			check(not e.has("requires"), "sidebar: %s has no prerequisite" % e["id"])
 

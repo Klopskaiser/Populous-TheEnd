@@ -86,8 +86,8 @@ func test_spell_is_the_players_alone_and_costs_what_the_golem_costs() -> void:
 		and spell.max_charges == golem.max_charges
 		and is_equal_approx(spell.cast_range, golem.cast_range),
 		"600 against the golem's 800 (2026-12-11 back from 650 / 850); same charges and range")
-	check(Spell.create_default_set().size() + 4 == Spell.create_player_set().size(),
-		"the full set (every tribe in the game, the AI too since 2026-11-21) is the default set plus the demon and the Genesis golem, tree growth (2026-12-06) and the angel golem (2026-12-19)")
+	check(Spell.create_default_set().size() + 6 == Spell.create_player_set().size(),
+		"the full set (every tribe in the game, the AI too since 2026-11-21) is the default set plus the demon and the Genesis golem, tree growth (2026-12-06), the angel golem (2026-12-19), Göttervision and Stampede (2026-12-22)")
 	spell.charges = 1
 	check(spell.cast(w.t0, Vector3(50, 5, 50), w.ctx), "the cast succeeds")
 	check(spell.charges == 0, "one charge spent")

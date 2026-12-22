@@ -187,7 +187,7 @@ func test_the_swarm_stings_them() -> void:
 	_free(w)
 
 
-func test_the_tornado_flings_them() -> void:
+func test_the_tornado_whirls_them_up() -> void:
 	var w: Dictionary = _world()
 	var deer: Animal = _beast(w, Vector3(40.5, 5, 40.5))
 	check(TornadoSpell.new().execute(w.t0, Vector3(40, 5, 40), w.ctx), "setup: the tornado")
@@ -195,7 +195,7 @@ func test_the_tornado_flings_them() -> void:
 	vortex._redirect = 999.0
 	vortex._drift = Vector3.ZERO
 	check(_run_until(w, func() -> bool: return deer.state == Animal.State.FLY) < MAX_TICKS,
-		"the deer in its path is flung up")
+		"the deer in its path is whirled up")
 	check(deer.fall_damage == TornadoVortex.FALL_DAMAGE, "with the tornado's fall damage")
 	_free(w)
 

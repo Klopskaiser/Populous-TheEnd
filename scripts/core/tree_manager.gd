@@ -1014,11 +1014,14 @@ func harvest_tree(tree: TreeResource) -> int:
 ## An animal eats one unit of wood off the tree before a birth (user spec 2026-12-21,
 ## AnimalManager): like harvest_tree, but without the chopping sound and without
 ## yielding the wood to anyone. The tree drops a growth stage; its last wood removes it.
+## A plague animal eats `bites` = 2 (user spec 2026-12-22), or what is left of it.
 ## Returns the wood eaten (0: nothing to eat, burning or gone). Callers re-validate.
-func browse_tree(tree: TreeResource) -> int:
+func browse_tree(tree: TreeResource, bites: int = 1) -> int:
 	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_burning():
 		return 0
-	var wood: int = tree.harvest_one()
+	var wood: int = 0
+	for i in range(bites):
+		wood += tree.harvest_one()   # 0 once it is felled
 	if tree.felled_flag:
 		_remove_tree(tree)
 	return wood
