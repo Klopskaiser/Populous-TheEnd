@@ -493,6 +493,28 @@ func test_a_calm_herd_with_room_gets_a_young_one() -> void:
 	_free(w)
 
 
+## User spec 2026-12-22: ferns count for the animals (room and cover), and they feed on
+## those that hold wood, never on young ones.
+func test_ferns_feed_the_animals() -> void:
+	var fern: TreeResource.TreeType = TreeResource.TreeType.FERN
+	var w: Dictionary = _world()
+	for i in range(8):
+		w.tm.spawn_tree(Vector2i(30 + i * 2, 90), 1 + i % 4, fern)
+	check(w.am.animal_cap() == 4, "eight ferns of any size carry four animals (%d)" % w.am.animal_cap())
+	check(w.am._trees_near(w.nav.cell_to_world(Vector2i(36, 90))) == 8, "and are cover like trees")
+	_free(w)
+	w = _world()
+	w.am.fixed_capacity = 10
+	var h: int = _deer_herd(w, 2)
+	var plant: TreeResource = w.tm.spawn_tree(Vector2i(63, 60), 3, fern)
+	check(w.am.start_feeding(h) == null, "a young fern without wood is no food")
+	plant.set_stage(4)
+	var mother: Animal = w.am.start_feeding(h)
+	check(mother != null and mother.feed_tree == plant, "the full-grown one is")
+	check(w.tm.browse_tree(plant) == 1 and not w.tm.has_tree_at(Vector2i(63, 60)), "eaten it is gone")
+	_free(w)
+
+
 func test_no_young_without_a_tree_to_eat_from() -> void:
 	var w: Dictionary = _world()
 	w.am.fixed_capacity = 10
@@ -671,6 +693,37 @@ func test_a_full_herd_splits_and_the_half_moves_off() -> void:
 	_free(w)
 
 
+func test_a_monkey_herd_holds_six_and_needs_four_trees() -> void:
+	check(Balance.ANIMAL_SPAWN_TREES_MONKEY == 4, "monkeys settle where four trees stand")
+	var w: Dictionary = _world()
+	_grove(w)
+	w.am.fixed_capacity = 20
+	var h: int = w.am.add_animal(Animal.Kind.MONKEY, w.nav.cell_to_world(Vector2i(59, 59))).herd
+	for i in range(4):
+		w.am.add_animal(Animal.Kind.MONKEY, w.nav.cell_to_world(Vector2i(60 + i % 2, 61 - i / 2)), h)
+	check(_feed_young(w, h) != null and (w.am.herds[h] as Array).size() == 6 and w.am.herds.size() == 1,
+		"five monkeys and a young one stay together")
+	_free(w)
+
+
+func test_a_herd_without_room_splits_later() -> void:
+	var w: Dictionary = _world()
+	_lone_tree(w, Vector2i(62, 62), 3)   # to eat from, but no second place with two trees
+	w.am.fixed_capacity = 20
+	var h: int = _deer_herd(w, Balance.ANIMAL_DEER_HERD_MAX - 1)
+	check(_feed_young(w, h) != null and w.am.herds.size() == 1, "no place to go: the herd stays whole")
+	w.am._birth_timers[h] = 0.0
+	w.am._tick_population(DT)
+	check(w.am.herds.size() == 1 and (w.am.herds[h] as Array).size() == Balance.ANIMAL_DEER_HERD_MAX + 1,
+		"still none at the next birth time")
+	_grove(w)   # the forest has grown
+	w.am._birth_timers[h] = 0.0
+	w.am._tick_population(DT)
+	check(w.am.herds.size() == 2 and (w.am.herds[1] as Array).size() >= 2, "with trees around it splits after all")
+	check((w.am.herds[h] as Array).size() <= Balance.ANIMAL_DEER_HERD_MAX, "and is small enough to breed again")
+	_free(w)
+
+
 func _centre_of(herd: Array) -> Vector3:
 	var c: Vector3 = Vector3.ZERO
 	for b: Animal in herd:
@@ -692,7 +745,7 @@ func test_the_population_grows_to_the_capacity_and_stops() -> void:
 	check(w.am.alive_count() > start, "the herds grew (%d -> %d)" % [start, w.am.alive_count()])
 	var largest: bool = true
 	for herd in w.am.herds:
-		largest = largest and (herd as Array).size() <= Balance.ANIMAL_MONKEY_HERD_MAX + 2
+		largest = largest and (herd as Array).size() <= Balance.ANIMAL_MONKEY_HERD_MAX + 3
 	check(largest, "no herd grows past its largest size (it splits)")
 	_free(w)
 

@@ -233,6 +233,10 @@ func ignite(_source_pos: Vector3, source = null) -> void:
 	_apply_fire_hit(source)
 
 
+func takes_fire_from(source) -> bool:
+	return not _seen_attacks.has(_attack_key_for(source))
+
+
 ## A giant's blow costs the ram ONE of its lives, like a fire hit (the lives are
 ## the ram's damage model — it has no other): three blows wreck it.
 func take_crush_hit(_source_pos: Vector3 = Vector3.ZERO) -> void:

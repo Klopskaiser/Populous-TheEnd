@@ -101,6 +101,8 @@ var _ferns: Array[Array] = []
 var _fern_nodes: Array[MultiMeshInstance3D] = []
 ## Mushroom sites per cell of map area (WorldLook.mushroom_density; 0 = none).
 var mushroom_density: float = 0.0
+## Skirmish map whose MapFlora zones they keep to (WorldLook.mushroom_zones; "" = anywhere).
+var mushroom_zones: String = ""
 var _mushrooms: Array[Array] = []
 var _mushroom_nodes: Array[MultiMeshInstance3D] = []
 ## Discs kept free of stones and ferns (props): [x, z, radius].
@@ -137,7 +139,7 @@ func setup(p_data: TerrainData, p_terrain: Terrain, p_building_manager: Building
 	_ferns = fern_list(data, _seed, fern_density)
 	if not _ferns.is_empty():
 		_fern_nodes = _create_mesh_nodes(FERN_MODEL, "fern", "Ferns")
-	_mushrooms = mushroom_list(data, _seed, mushroom_density)
+	_mushrooms = mushroom_list(data, _seed, mushroom_density, mushroom_zones)
 	if not _mushrooms.is_empty():
 		_mushroom_nodes = _create_mesh_nodes(MUSHROOM_MODEL, "mushroom", "Mushrooms")
 	_place_stones()
@@ -570,8 +572,11 @@ static func fern_list(td: TerrainData, p_seed: int, density: float) -> Array[Arr
 
 ## The map's mushrooms, laid out like the ferns: hashed sites in the grass band where
 ## their own patch noise is high, one to three groups per site. Brown boletes are the
-## most common, then the honey fungus, fly agarics the rarest.
-static func mushroom_list(td: TerrainData, p_seed: int, density: float) -> Array[Array]:
+## most common, then the honey fungus, fly agarics the rarest. With `zones` (a skirmish
+## map) they keep to that map's sections and stand as single groups, now and then two:
+## fewer is more (user request 2026-12-22).
+static func mushroom_list(td: TerrainData, p_seed: int, density: float,
+		zones: String = "") -> Array[Array]:
 	var out: Array[Array] = []
 	if density <= 0.0:
 		return out
@@ -590,6 +595,10 @@ static func mushroom_list(td: TerrainData, p_seed: int, density: float) -> Array
 		if patch < MUSHROOM_PATCH_THRESHOLD:
 			continue
 		var count: int = 1 + int(hash01(i, 4, p_seed + 603) * 2.99)
+		if zones != "":
+			if hash01(i, 15, p_seed + 607) >= MapFlora.share(zones, MapFlora.MUSHROOM, td, cell, p_seed):
+				continue
+			count = 2 if hash01(i, 4, p_seed + 603) < 0.2 else 1
 		var cx: float = (float(x) + hash01(i, 5, p_seed + 604)) * TerrainData.CELL_SIZE
 		var cz: float = (float(z) + hash01(i, 6, p_seed + 605)) * TerrainData.CELL_SIZE
 		var v: float = hash01(i, 11, p_seed + 606)

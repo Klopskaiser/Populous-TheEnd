@@ -249,9 +249,9 @@ func _draw() -> void:
 
 	# Trees (dark green), then buildings (squares), then units (dots on top).
 	if _tree_manager != null:
-		for tree: TreeResource in _tree_manager.trees:
-			_draw_point(_to_map(tree.position, s, world), center, radius,
-				Color(0.15, 0.3, 0.12), 1.0)
+		_refresh_trees(int(s), world)
+		if _tree_tex != null:
+			draw_texture_rect(_tree_tex, Rect2(Vector2.ZERO, Vector2(s, s)), false)
 	# Fog of war (2026-12-20): never seen dark, seen before dimmed; enemy buildings only
 	# once seen (ghosts of the destroyed ones included), enemy units only in sight.
 	var fog: FogOfWar = _active_fog()
@@ -284,6 +284,51 @@ func _draw() -> void:
 		var m: Vector2 = _to_map(_camera_rig.global_position, s, world)
 		if _inside(m, center, radius):
 			draw_circle(m, 4.0, Color(1, 1, 1, 0.9), false, 1.5)
+
+
+## The trees as one picture (2026-12-22: up to 8000 of them, one draw_rect each was too
+## many): one pixel per tree at the size of the map on screen, painted anew when trees came
+## or went, at most every TREE_INTERVAL.
+const TREE_INTERVAL: float = 2.0
+const COLOR_TREE: Color = Color(0.15, 0.3, 0.12)
+var _tree_tex: ImageTexture = null
+var _tree_version: int = -1
+var _tree_edge: int = 0
+var _tree_age_ms: int = 0
+
+
+func _refresh_trees(edge: int, world: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	if edge <= 0 or (_tree_tex != null and edge == _tree_edge and (_tree_version == _tree_manager.version
+			or now - _tree_age_ms < int(TREE_INTERVAL * 1000.0))):
+		return
+	_tree_version = _tree_manager.version
+	_tree_age_ms = now
+	var img: Image = tree_image(_tree_manager.trees, edge, world, round_mask)
+	if _tree_tex != null and edge == _tree_edge:
+		_tree_tex.update(img)
+	else:
+		_tree_tex = ImageTexture.create_from_image(img)
+	_tree_edge = edge
+
+
+## `edge` x `edge` pixels, transparent but for the trees (no undergrowth). Static, testable.
+static func tree_image(trees: Array[TreeResource], edge: int, world: float,
+		round_map: bool) -> Image:
+	var img: Image = Image.create_empty(edge, edge, false, Image.FORMAT_RGBA8)
+	img.fill(Color(COLOR_TREE, 0.0))
+	var bytes: PackedByteArray = img.get_data()
+	var k: float = float(edge) / world
+	var mid: float = float(edge) * 0.5
+	for tree in trees:
+		if tree.is_undergrowth():
+			continue
+		var x: float = tree.position.x * k
+		var z: float = tree.position.z * k
+		if round_map and Vector2(x - mid, z - mid).length() > mid:
+			continue
+		bytes[(clampi(int(z), 0, edge - 1) * edge + clampi(int(x), 0, edge - 1)) * 4 + 3] = 255
+	return Image.create_from_data(edge, edge, false, Image.FORMAT_RGBA8, bytes)
 
 
 func _to_map(world_pos: Vector3, s: float, world: float) -> Vector2:

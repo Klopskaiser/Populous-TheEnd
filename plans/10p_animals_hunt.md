@@ -213,7 +213,8 @@ Tests in `tests/test_animal_farm.gd`, `test_animal_hunt.gd`, `test_save_game.gd`
   `Hut._spawn_rate_factor` bleibt unverändert, weil es nur `meat_breeding_bonus` liest.
 - **Abgegebenes Fleisch** wird sofort zu einem Eintrag, ohne Vorrat und ohne Lager. Decken die
   laufenden Buffs schon alle Hüttenleute ab, oder steht der Buff wegen voller Bevölkerung still,
-  **verfällt** es (Nutzervorgabe 2026-12-21).
+  **verfällt** es (Nutzervorgabe 2026-12-21). **Seit 2026-12-22 überholt:** es erneuert dann den ältesten
+  Jagdbuff auf 90 s und verfällt nur, wenn Farmfleisch alle versorgt; die Pause der Gebietsjagd entfällt.
 - Seitenleiste: eigene Zeile für das Jagdfleisch neben dem Farmfleisch. Handbuch und Technikbaum
   bekommen einen Satz dazu.
 

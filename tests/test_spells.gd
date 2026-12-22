@@ -2335,7 +2335,7 @@ func test_cast_walk_goal_in_a_footprint_stays_in_range() -> void:
 				30.0 if (dx + dz) % 2 == 0 else 5.0)
 	w.nav.update_region(Rect2i(c - Vector2i(4, 4), Vector2i(9, 9)))
 	check(not w.nav.is_cell_walkable(c), "the stand-off cell is blocked (test precondition)")
-	var goal: Vector3 = shaman._reachable_spot_in_range(so,
+	var goal: Vector3 = shaman._reachable_spot_in_range(so, target,
 		spell.cast_range * Shaman.APPROACH_RANGE_FRACTION)
 	check(Vector2(goal.x - target.x, goal.z - target.z).length()
 			<= spell.cast_range * Shaman.APPROACH_RANGE_FRACTION + 0.01,

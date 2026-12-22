@@ -309,7 +309,10 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 			continue
 		if u is TreeResource:
 			_touched[u.get_instance_id()] = true
+			var fern: bool = (u as TreeResource).is_undergrowth()
 			if trees.damage_tree(u):   # one stage, no wood; may free the tree
+				if fern:
+					continue   # cut down in passing, the bolt loses nothing (2026-12-22)
 				hits += 1
 				if hits >= MAX_HITS:
 					done = true

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnr2u6y4s7aq4"
-path="res://.godot/imported/training_hall_stamm_pfosten.png-759e018c5c95ba89d1ea901c6f80f294.ctex"
+uid="uid://b0a3nxa2m3ldm"
+path="res://.godot/imported/training_hall_halle_kammrad.png-b90391bad828c5d9043d0164ca7b64ba.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "0c63a6e68e5c7c208e98f20324b79ab8"
+"md5": "f399e21293b3da1aba499784218558c4"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_stamm_pfosten.png"
-dest_files=["res://.godot/imported/training_hall_stamm_pfosten.png-759e018c5c95ba89d1ea901c6f80f294.ctex"]
+source_file="res://assets/models/buildings/training_hall_halle_kammrad.png"
+dest_files=["res://.godot/imported/training_hall_halle_kammrad.png-b90391bad828c5d9043d0164ca7b64ba.ctex"]
 
 [params]
 

@@ -70,6 +70,16 @@ static func flow_speed(slope: float) -> float:
 		* clampf(1.0 + Balance.LAVA_SLOPE_BIAS * slope, 0.0, 3.0)
 
 
+## Does molten lava of `radius` around `at` touch `u`? Man-sized units count by the point they
+## stand on, golems and vehicles by their body (Unit.body_covers, user spec 2026-12-22): the
+## lava's point nearest to the body's middle lies under it.
+static func disc_touches(u: Unit, at: Vector3, radius: float) -> bool:
+	var to: Vector3 = Vector3(u.position.x - at.x, 0.0, u.position.z - at.z)
+	if to.x * to.x + to.z * to.z <= radius * radius:
+		return true
+	return u.body_covers(at + to.limit_length(radius))
+
+
 ## Ignites everything flammable inside one radius around `at`: units (lava
 ## knows no friends; airborne ones pass over it), trees and wood piles.
 ## `source` throttles repeat ignition per lava instance (Unit.ignite).
@@ -77,10 +87,10 @@ static func ignite_all(um: UnitManager, at: Vector3, radius: float,
 		source: Node3D) -> void:
 	if um == null:
 		return
-	for u in um.get_units_in_radius(at, radius):
-		if u.state == Unit.State.DEAD or u.is_airborne():
+	for u in um.get_units_touching(at, radius, true):
+		if u.state == Unit.State.DEAD or u.is_airborne() or not disc_touches(u, at, radius):
 			continue   # airborne units (thrown, airship deck) pass over the lava
-		u.ignite(at, source)
+		u.lava_contact(at, source)
 	AnimalHarm.ignite_in_radius(at, radius)   # animals on the ground too (plans/10p stage 2)
 	if um.tree_manager != null:
 		um.tree_manager.ignite_in_radius(at, radius)

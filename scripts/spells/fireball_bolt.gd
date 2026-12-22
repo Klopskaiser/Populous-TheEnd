@@ -115,6 +115,14 @@ func _update_chase() -> void:
 	if Vector2(pos.x - _anchor.x, pos.z - _anchor.z).length() 			> Balance.FIREBALL_CHASE_MAX_DRIFT:
 		chase_target = null   # ran out of the aimed area: keep the fixed point
 		return
+	if chase_target is Golem:
+		# She is hit at her body, not at her middle (user spec 2026-12-22): the ball bursts
+		# where it reaches her hit circle.
+		var back: Vector3 = Vector3(_start.x - pos.x, 0.0, _start.z - pos.z)
+		pos += back.limit_length((chase_target as Golem).hit_radius())
+		if terrain_data != null:
+			pos.y = terrain_data.get_height(pos.x, pos.z)
+		_total = maxf(Vector2(pos.x - _start.x, pos.z - _start.z).length(), 0.1)
 	target_pos = pos
 
 
@@ -123,6 +131,9 @@ func _explode() -> void:
 	# The impact IS the spell's sound (phase 10b). Throttled because a firestorm
 	# rains twelve bolts through this very class.
 	SpellAudio.play_effect(self, &"fireball", target_pos, 60)
+	if stone_look:
+		# A firestorm stone shatters like the catapult's (look only, 2026-12-22).
+		ImpactBurst.spawn(self, target_pos, ImpactBurst.Style.STONE, BURST_POWER, terrain_data)
 	if unit_manager == null:
 		return
 	# Fire sets nearby trees and wood piles alight (phase 7d).
@@ -132,11 +143,10 @@ func _explode() -> void:
 		unit_manager.wood_pile_manager.ignite_in_radius(target_pos, splash_radius)
 	# ONE query over the wider push radius; the damage test below narrows it
 	# back down to the splash radius.
-	for u in unit_manager.get_units_in_radius(target_pos, maxf(splash_radius, push_radius)):
+	for u in unit_manager.get_units_touching(target_pos, maxf(splash_radius, push_radius)):
 		if u.state == Unit.State.DEAD or (u.tribe_id == tribe_id and not friendly_fire):
 			continue
-		var flat_d: float = Vector2(u.position.x - target_pos.x,
-			u.position.z - target_pos.z).length()
+		var flat_d: float = UnitManager.body_dist(target_pos, u)   # a golem: to her hit circle
 		var away: Vector3 = Vector3(u.position.x - target_pos.x, 0.0,
 			u.position.z - target_pos.z)
 		if flat_d > splash_radius:
@@ -250,6 +260,9 @@ const STONE_LOOK_RADIUS: float = 0.42
 ## Tumble of the falling stone (rad/s) and its size next to the one lying in the
 ## catapult's bucket — the same enlargement the catapult's own shot flies with.
 const STONE_SPIN: float = 7.0
+## Size of the shattering stone (ImpactBurst): dozens rain down, each a little smaller
+## than the catapult's.
+const BURST_POWER: float = 1.1
 
 ## The firestorm rains the CATAPULT's projectile (user spec 2026-12-10): with this
 ## set the bolt flies as the catapult stone (SiegeShot.catapult_stone) trailing

@@ -359,28 +359,50 @@ func test_farm_meat_covers_first_and_hunted_meat_the_rest() -> void:
 	_free_world(w)
 
 
-func test_hunted_meat_is_forfeited_when_everyone_is_covered() -> void:
+## User spec 2026-12-22: with everyone covered, meat renews the oldest hunt buff.
+func test_hunted_meat_renews_the_oldest_buff_when_everyone_is_covered() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	t.deliver_hunt_meat()
+	t.tick_meat(30.0)
+	t.deliver_hunt_meat()
+	t.tick_meat(20.0)
+	check(is_equal_approx(t.hunt_buffs[0], 40.0) and is_equal_approx(t.hunt_buffs[1], 70.0),
+		"two buffs cover all 18, 40 s and 70 s left (%s)" % t.hunt_buffs)
+	t.deliver_hunt_meat()
+	check(t.hunt_buffs.size() == 2 and is_equal_approx(t.hunt_buffs[0], 90.0)
+		and is_equal_approx(t.hunt_buffs[1], 70.0), "the oldest is back at 90 s, no third one (%s)" % t.hunt_buffs)
+	t.deliver_hunt_meat()
+	check(is_equal_approx(t.hunt_buffs[1], 90.0), "the next meat renews the other one (%s)" % t.hunt_buffs)
+	check(is_equal_approx(t.meat_breeding_bonus, 0.25), "the bonus itself does not grow")
+	_free_world(w)
+
+
+func test_hunted_meat_beside_farm_meat_renews_and_is_forfeited_when_the_farm_feeds_all() -> void:
 	var w: Dictionary = _hunt_world()
 	var t: Tribe = w.tribe
 	var farm: AnimalFarm = _staffed_farm(w, 0)
-	for i in range(3):
-		t.deliver_hunt_meat()
-	check(t.hunt_buffs.size() == 2 and t.hunt_meat_delivered == 3, "the third one finds nobody")
-	t.tick_meat(91.0)
-	farm.meat = 2
+	farm.meat = 1
 	t.tick_meat(0.1)
 	t.deliver_hunt_meat()
-	check(t.hunt_buffs.is_empty() and t.meat_buffs.size() == 2, "farm meat covers all: forfeited")
-	t.tick_meat(91.0)
-	check(t.hunt_buffs.is_empty() and is_equal_approx(t.meat_breeding_bonus, 0.0),
-		"nothing was stored for later")
+	t.tick_meat(20.0)
+	t.deliver_hunt_meat()
+	check(t.meat_buffs.size() == 1 and t.hunt_buffs.size() == 1 and is_equal_approx(t.hunt_buffs[0], 90.0),
+		"farm meat for ten, the hunt buff of the other eight is renewed (%s)" % t.hunt_buffs)
+	farm.meat = 1
+	t.tick_meat(10.0)
+	check(t.meat_buffs.size() == 2, "now farm meat covers all")
+	var left: float = t.hunt_buffs[0]
+	t.deliver_hunt_meat()
+	check(t.hunt_buffs.size() == 1 and is_equal_approx(t.hunt_buffs[0], left), "forfeited: nothing renewed")
+	check(t.hunt_meat_delivered == 3, "though it counts as delivered")
 	_free_world(w)
 	var empty: Tribe = Tribe.new(0)
 	empty.deliver_hunt_meat()
 	check(empty.hunt_buffs.is_empty(), "without hut people there is no buff either")
 
 
-func test_hunted_meat_rests_and_is_forfeited_while_the_tribe_is_full() -> void:
+func test_hunted_meat_rests_but_still_counts_while_the_tribe_is_full() -> void:
 	var w: Dictionary = _hunt_world()
 	var t: Tribe = w.tribe
 	t.deliver_hunt_meat()
@@ -392,12 +414,14 @@ func test_hunted_meat_rests_and_is_forfeited_while_the_tribe_is_full() -> void:
 	t.tick_meat(200.0)
 	check(t.hunt_buffs.size() == 1 and is_equal_approx(t.hunt_buffs[0], left), "the clock stands still")
 	t.deliver_hunt_meat()
-	check(t.hunt_buffs.size() == 1, "meat brought now is forfeited, though eight are uncovered")
+	check(t.hunt_buffs.size() == 2, "meat brought now covers the uncovered eight")
+	t.deliver_hunt_meat()
+	check(t.hunt_buffs.size() == 2 and is_equal_approx(t.hunt_buffs[0], 90.0), "the next one renews the oldest")
 	check(Sidebar.hunt_buff_text(t).contains("ruht"), "the line says it rests: %s" % \
 		Sidebar.hunt_buff_text(t))
 	_hut(w, Vector2i(50, 50), 0)
 	t.tick_meat(10.0)
-	check(is_equal_approx(t.hunt_buffs[0], left - 10.0), "with new room it runs on")
+	check(is_equal_approx(t.hunt_buffs[0], 80.0), "with new room it runs on")
 	_free_world(w)
 
 
@@ -416,7 +440,8 @@ func test_hunt_buffs_survive_the_snapshot_and_old_saves_load() -> void:
 
 
 func test_hunted_meat_is_explained() -> void:
-	check(Handbook.buildings_page().contains("+25 % Nachwuchs"), "handbook")
+	check(Handbook.buildings_page().contains("+25 % Nachwuchs")
+		and Handbook.buildings_page().contains("den ältesten Jagdbonus wieder auf 90 s"), "handbook")
 	check(TechTree.node_tooltip(TechTree.node_by_id(&"animal_farm")).contains("+25 % Nachwuchs")
 		and TechTree.page_text().contains(TechTree.hunt_note()), "tech tree")
 

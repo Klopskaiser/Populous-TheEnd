@@ -227,11 +227,12 @@ func _fill_the_crater() -> void:
 func _ignite_covered_units() -> void:
 	if unit_manager == null:
 		return
-	for u in unit_manager.get_units_in_radius(position, CRATER_REACH):
-		if u.state == Unit.State.DEAD or u.is_airborne():
+	for u in unit_manager.get_units_touching(position, CRATER_REACH, true):
+		if u.state == Unit.State.DEAD or u.is_airborne() \
+				or not LavaCommon.disc_touches(u, position, CRATER_REACH):
 			continue   # airborne units (thrown, airship deck) pass over the lava
 		u.note_harm(self)   # kill statistics: the crater's fire counts for the caster
-		u.ignite(position)
+		u.lava_contact(position)
 	AnimalHarm.ignite_in_radius(position, CRATER_REACH)   # plans/10p stage 2
 
 

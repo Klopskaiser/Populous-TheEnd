@@ -2178,6 +2178,14 @@ const WATERFALL_SCROLL_SPEED: float = 1.6
 # =============================================================================
 
 const LAVA_CONTACT_DAMAGE: int = 20
+## Kontakt mit fluessiger Lava (Nutzervorgabe 2026-12-22): ein Treffer je LAVA_DAMAGE_INTERVAL Sekunden,
+## solange der Kontakt dauert, ohne Obergrenze — LAVA_CONTACT_DAMAGE, Golems LAVA_GOLEM_CONTACT_DAMAGE
+## (auch gehaertete). Solange ruht der Brand; danach brennt die Einheit BURN_DURATION weiter.
+## Fahrzeuge: hoechstens ein Treffer je Intervall (und wie bisher einer je Lavaquelle).
+const LAVA_GOLEM_CONTACT_DAMAGE: int = 40
+const LAVA_DAMAGE_INTERVAL: float = 1.0
+## So lange nach der letzten Kontaktpruefung gilt der Kontakt noch (laenger als LAVA_CONTACT_INTERVAL).
+const LAVA_TOUCH_GRACE: float = 0.4
 const BURN_DURATION: float = 4.0
 ## Gesamtschaden über die Brenndauer.
 const BURN_TOTAL_DAMAGE: int = 60
@@ -2399,13 +2407,14 @@ const LIGHTNING_BUILDING_STAGES: int = 2
 # --- Insektenschwarm ---
 const SWARM_LIFETIME: float = 10.0
 const SWARM_RADIUS: float = 3.0
-const SWARM_DPS: int = 5
+const SWARM_DPS: int = 10   # 5 -> 10 (Nutzervorgabe 2026-12-22)
 ## Flugtempo (m/s, Nutzervorgabe 2026-12-11: 1,5 -> 3,0) — noch langsamer als ein Brave (4,0), wer
 ## flieht, entkommt also; wer kaempft oder arbeitet, nicht.
 const SWARM_SPEED: float = 3.0
 ## Zielverhalten (Nutzervorgabe 2026-12-11): der Schwarm zieht zur groessten Menschenmenge im
 ## Umkreis SWARM_SEEK_RADIUS — egal welchen Stammes, auch zu den eigenen Leuten (die er weiter nicht
-## sticht). "Menschen" sind Einheiten zu Fuss: keine Golems, Fahrzeuge oder Flieger. Eine Menge sind
+## sticht). "Menschen" sind Einheiten zu Fuss: keine Golems, Fahrzeuge oder Flieger. Seit 2026-12-22
+## zaehlen Tiere mit (Nutzervorgabe: sie gelten als Gegner). Eine Menge sind
 ## mindestens SWARM_SEEK_MIN_UNITS im Stichradius um eine von hoechstens SWARM_SEEK_SAMPLES geprueften
 ## Einheiten; ohne Menge treibt er wie bisher zufaellig. SWARM_SEEK_PULL ist der Anteil der Richtung
 ## zur Menge, der Rest bleibt Zufall (er "tendiert", er zielt nicht).
@@ -2422,11 +2431,15 @@ const TORNADO_RADIUS: float = 2.2
 ## Alle X Sekunden +1 Zerstörungsstufe am überstrichenen Gebäude.
 const TORNADO_STAGE_INTERVAL: float = 2.0
 const TORNADO_FALL_DAMAGE: int = 30        # 1/2 Brave-Leben
+## Schaden je Sekunde an ungehaerteten Golems, deren Trefferkreis den Bodenkreis des Trichters
+## beruehrt (Nutzervorgabe 2026-12-22; sie werden nicht hochgewirbelt).
+const TORNADO_GOLEM_DPS: float = 20.0
 
 # --- Supertornado (großer Haupt-Trichter; Satelliten = normaler Tornado) ---
 const SUPERTORNADO_RADIUS: float = 4.4                 # doppelt so breit (2 x 2.2)
 const SUPERTORNADO_TOP_HEIGHT: float = 12.0            # 12 m hoch
 const SUPERTORNADO_LIFETIME: float = 16.0              # 16 s
+const SUPERTORNADO_GOLEM_DPS: float = 30.0             # wie TORNADO_GOLEM_DPS, nur der Haupt-Trichter
 const SUPERTORNADO_SATELLITE_COUNT: int = 2
 const SUPERTORNADO_SATELLITE_DIST: float = 6.0         # Spawn-Abstand der kleinen
 
@@ -3040,8 +3053,9 @@ const TREE_YIELDS: Array[int] = [0, 1, 2, 3, 4]
 const TREE_REPRO_SAMPLE_SHARE: float = 0.12
 
 ## Parameter je Baumtyp, indiziert per TreeResource.TreeType (STANDARD/LEAF/
-## BAMBOO/PALM). "home" ist der Heimatboden des Typs ("grass" = Grasband,
-## TerrainData.is_grass; "sand" = Strand, TerrainData.is_sand). growth_*/repro_*
+## BAMBOO/PALM/THORN/FERN). "home" ist der Heimatboden des Typs ("grass" = Grasband,
+## TerrainData.is_grass; "sand" = Strand, TerrainData.is_sand; "not_sand" = alles
+## andere). growth_*/repro_*
 ## sind Multiplikatoren auf Wachstum/Vermehrung auf dem Heimatboden (home) und
 ## abseits davon (off); Faktor 0 heißt Pause bzw. keine Sprossen. max_stage
 ## begrenzt Wachstum UND Ertrag (Bambus: Stufe 2 = max. 2 Holz, Palme: Stufe 3 =
@@ -3083,7 +3097,39 @@ const TREE_TYPE_PARAMS: Array[Dictionary] = [
 	  "max_stage": 2, "min_spacing": 1, "density_limit": 99, "home_only": true,
 	  "model": "models/decor/thorn_bush.glb", "blocks": 1,
 	  "stage_scales": [0.45, 0.75, 1.0] },
+	# Farn (Nutzervorgabe 2026-12-22): Unterwuchs, überall außer auf Sand (auch nicht am Fuß des
+	# Grasbands, der noch wie Sand aussieht: ab GroundDecor.GRASS_MIN_HEIGHT). Wächst immer
+	# doppelt so schnell wie die Tanne und vermehrt sich doppelt so schnell; stehen andere
+	# Bäume in der Nähe (FERN_TREE_RADIUS), halbiert sich die Chance (FERN_TREE_FACTOR).
+	# Nur die höchste Stufe trägt Holz, und zwar eins ("yields"). "undergrowth": zählt nicht
+	# als Wald (TreeResource.is_undergrowth), nimmt also den Bäumen weder Platz noch
+	# Vermehrung und hat eine eigene Obergrenze (FERN_CAP_FACTOR).
+	{ "home": "not_sand", "growth_home": 2.0, "growth_off": 0.0, "repro_home": 2.0, "repro_off": 0.0,
+	  "max_stage": 4, "min_spacing": 1, "density_limit": 6, "home_only": true,
+	  "model": "models/decor/ferns.glb", "undergrowth": true, "yields": [0, 0, 0, 0, 1],
+	  "stage_scales": [0.3, 0.5, 0.75, 1.0, 1.25] },
 ]
+## Farn: Umkreis in Zellen (Quadrat), in dem ein anderer Baum die Vermehrung hemmt, und der
+## Faktor darauf.
+const FERN_TREE_RADIUS: int = 5
+const FERN_TREE_FACTOR: float = 0.5
+## Obergrenze der wilden Bäume auf den Skirmish-Karten (Nutzervorgabe 2026-12-22) nach
+## Kartengröße: klein (144), mittel (288), riesig (432). Vorher überall 1000: die großen
+## Karten waren damit nach 10 min bei 1-2 % der Fläche am Ende, die Insel hört von selbst
+## bei 970 auf (9 %). Kampagnenwelten bleiben vorerst bei TreeManager.MAX_TREES, dort sind
+## die Zahlen ein Richtwert.
+const TREE_MAX_SMALL: int = 1000
+const TREE_MAX_MEDIUM: int = 4000
+const TREE_MAX_HUGE: int = 8000
+## Auf mittleren und riesigen Karten gilt die Obergrenze anteilig je Feld dieser Kantenlänge
+## (Zellen), nach dessen begehbarer Fläche: Wald wächst dort nach, wo er fehlt, und kein
+## Hain nimmt dem Rest der Karte den Platz.
+const TREE_REGION_CELLS: int = 72
+## Obergrenze der Farne = Wurzel der Baumobergrenze mal diesem Faktor (Nutzervorgabe
+## 2026-12-22): 474 / 949 / 1342. Sie zählt neben der der Bäume.
+const FERN_CAP_FACTOR: float = 15.0
+## So lange brauchen Arbeiter für einen Farn ohne Holz auf dem Bauplatz (s).
+const FERN_CLEAR_TIME: float = 0.8
 ## Startbestand (Map-Gen): Typ-Anteile der Wildverteilung auf Gras-Zellen
 ## (Fels bleibt immer Standard) plus reine Laub-/Bambus-Haine. Auf Sand-Zellen
 ## ist der Anteil TREE_PALM_SHARE eine Palme, der Rest Standard; dazu kleine
@@ -3716,7 +3762,7 @@ const FOG_UPDATE_INTERVAL_AI: float = 0.5
 const ANIMAL_DEER_HERD_MIN: int = 2
 const ANIMAL_DEER_HERD_MAX: int = 4
 const ANIMAL_MONKEY_HERD_MIN: int = 3
-const ANIMAL_MONKEY_HERD_MAX: int = 5
+const ANIMAL_MONKEY_HERD_MAX: int = 6   # 5 bis 2026-12-22 (Nutzervorgabe)
 ## Anteil der Affenhorden an allen Rudeln (sie brauchen dichteren Wald, siehe unten).
 const ANIMAL_MONKEY_SHARE: float = 0.45
 ## Obergrenze (Nutzervorgabe 2026-12-22): ein Tier je ANIMAL_TREES_PER_ANIMAL Baeume der Welt
@@ -3724,6 +3770,9 @@ const ANIMAL_MONKEY_SHARE: float = 0.45
 ## und Zuwanderung; lebende Tiere bleiben, auch wenn der Wald schwindet. Vorher fest 80 Tiere
 ## und 4 je Rudel.
 const ANIMAL_TREES_PER_ANIMAL: float = 2.0
+## Mehr wilde Tiere traegt keine Welt (2026-12-22): so viele, wie 1000 Baeume ernaehren. Seit
+## die grossen Karten bis 8000 Baeume haben, waeren es sonst Tausende (Rechenzeit).
+const ANIMAL_CAP_MAX: int = 500
 ## Plagetiere (Zauber Stampede, Nutzervorgabe 2026-12-22): vierfache Obergrenze, siebenfache
 ## Vermehrungs- und Wachstumsrate (am selben Tag vorher 4/4 und 8/10, mit langsameren Grundraten), doppelte Lebenspunkte. Sie fliehen vor niemandem (ausser
 ## brennend), meiden keine Gebaeude und nehmen den naechsten Baum mit Holz, egal wem er dient.
@@ -3735,6 +3784,8 @@ const PLAGUE_HEALTH_FACTOR: int = 2
 ## schlaegt. Es gibt auf, wenn der Gegner weiter weg ist als der Leinenradius (m, auch ab dem
 ## Ort des Angriffs) oder PLAGUE_FIGHT_TIME Sekunden lang kein Schlag faellt.
 const PLAGUE_DAMAGE: int = MELEE_PUNCH
+## Affen treffen mit jedem Schlag wie ein Tritt des Braves (Nutzervorgabe 2026-12-22).
+const PLAGUE_DAMAGE_MONKEY: int = MELEE_KICK
 const PLAGUE_FIGHT_COOLDOWN: float = ATTACK_COOLDOWN
 const PLAGUE_FIGHT_LEASH: float = 20.0
 const PLAGUE_FIGHT_TIME: float = 8.0
@@ -3795,7 +3846,7 @@ const ANIMAL_SPAWN_UNIT_CLEAR: float = 26.0
 ## (bis zur Kappung) fuer das Ziel.
 const ANIMAL_TREE_RADIUS: float = 8.0
 const ANIMAL_SPAWN_TREES_DEER: int = 2
-const ANIMAL_SPAWN_TREES_MONKEY: int = 5
+const ANIMAL_SPAWN_TREES_MONKEY: int = 4   # 5 bis 2026-12-22 (Nutzervorgabe)
 const ANIMAL_TREE_SCORE_CAP: int = 6
 ## Lebenspunkte (Nutzervorgabe 2026-12-21, zum Vergleich: Brave 60, Krieger 120). Schaden
 ## geht nur ueber AnimalManager.hurt; nur Plagetiere wehren sich (PLAGUE_*). Flug, Purzeln, Brennen und
@@ -3827,27 +3878,31 @@ const HUNT_TRACK_RADIUS: float = 30.0
 const HUNT_AREA_STRAY: float = 70.0
 const HUNT_SHARE_PENALTY: float = 30.0
 const HUNT_AREA_SEARCH: float = 0.5
-## Solange kein weiteres Fleisch gebraucht wird, warten die Jaeger eines Gebiets (Nutzervorgabe
-## 2026-12-21, Tribe.hunt_meat_wanted) und fragen alle so viele Sekunden nach.
-const HUNT_AREA_WAIT: float = 1.0
 ## So viele Meter weiter als alles andere sieht ein Stamm Tiere (FogOfWar.sees_animal): Rehe
 ## fliehen bei 11 m, Einheiten sehen 10 m, sonst waeren sie nie anzuklicken.
 const ANIMAL_SIGHT_BONUS: float = 8.0
 ## Jagdfleisch (plans/10p Stufe 4, Nutzervorgabe 2026-12-21): ein abgegebenes Tier = 1 Fleisch,
 ## wirkt sofort wie Farmfleisch (MEAT_BUFF_PEOPLE Huettenleute, MEAT_BUFF_TIME s), aber nur mit
-## +25 % und unabhaengig von der Bevoelkerungsgroesse (Tribe.deliver_hunt_meat).
+## +25 % und unabhaengig von der Bevoelkerungsgroesse. Sind alle versorgt, setzt es den aeltesten
+## Jagdbuff wieder auf MEAT_BUFF_TIME (Nutzervorgabe 2026-12-22, Tribe.deliver_hunt_meat).
 const HUNT_MEAT_BONUS: float = 0.25
 const ANIMAL_BIRTH_TIME_MIN: float = 90.0
 const ANIMAL_BIRTH_TIME_MAX: float = 150.0   # 180 bis 2026-12-22 (Nutzervorgabe)
 ## Chance, dass zugleich eine zweite Mutter aufbricht, nach Rudelgroesse (lebende Tiere, Junge
-## mitgezaehlt; Nutzervorgabe 2026-12-22): Index = Groesse, darueber gilt der letzte Wert.
-const ANIMAL_SECOND_MOTHER_CHANCE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.3, 0.5]
+## mitgezaehlt; Nutzervorgabe 2026-12-22): Index = Groesse, darueber gilt der letzte Wert. Ab
+## 5 Tieren betrifft das nur Affen (Rehrudel haben hoechstens 4); am selben Tag vorher 30/50/80 %
+## bei 4/5/6. Mit der dritten Mutter vermehren sich Affen bei viel Wald staerker als Rehe
+## (gerechnet 39 gegen 34 % Zuwachs je Geburtstakt).
+const ANIMAL_SECOND_MOTHER_CHANCE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.2, 1.0]
+## Ebenso fuer eine dritte Mutter, wenn die zweite aufbricht.
+const ANIMAL_THIRD_MOTHER_CHANCE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 1.0]
 ## Jungtiere wachsen in dieser Zeit (s) von ANIMAL_YOUNG_SCALE auf volle Groesse; erst dann
 ## pflanzen sie sich fort, und ein junger Hirsch traegt erst dann Geweih.
 const ANIMAL_GROW_TIME: float = 150.0   # 300 bis 2026-12-22 (Nutzervorgabe)
 const ANIMAL_YOUNG_SCALE: float = 0.6
 ## Ein Rudel ueber seiner Hoechstgroesse teilt sich: die Haelfte der Erwachsenen zieht 30 bis
 ## 60 m weiter (Baeume, kein Gebaeude, kein anderes Rudel in 24 m) und bildet ein neues Rudel.
+## Findet sich kein Platz, versucht es das bei jedem Geburtstakt wieder (Nutzervorgabe 2026-12-22).
 const ANIMAL_SPLIT_DISTANCE_MIN: float = 30.0
 const ANIMAL_SPLIT_DISTANCE_MAX: float = 60.0
 ## Zuwanderung: lebt weniger als die Haelfte der tragbaren Tiere (bejagt), wandert alle 240 s

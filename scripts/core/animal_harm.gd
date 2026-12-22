@@ -54,6 +54,14 @@ static func damage_in_radius(at: Vector3, radius: float, amount: int, attacker: 
 	return 0 if m == null else m.damage_in_radius(at, radius, amount, attacker, skip)
 
 
+## Panics the animals on the ground within `radius` of `at` (the swarm): they run from it, plague
+## animals too (AnimalManager.scare_in_radius).
+static func scare_in_radius(at: Vector3, radius: float) -> void:
+	var m: Object = manager()
+	if m != null:
+		m.scare_in_radius(at, radius)
+
+
 ## Sets the animals on the ground within `radius` of `at` alight (AnimalManager.ignite;
 ## `contact` false: no contact hit, like Unit.scorch). Returns how many.
 static func ignite_in_radius(at: Vector3, radius: float, attacker: Node = null,

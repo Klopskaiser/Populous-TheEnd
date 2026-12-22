@@ -4,7 +4,8 @@ class_name CameraRig extends Node3D
 ##   CameraRig (this, yaw)  ->  Pitch (Node3D)  ->  Camera3D (pulled back by boom)
 ##
 ## Controls: WASD pan (camera-relative), screen-edge scroll, Q/E yaw rotation,
-## mouse-wheel zoom (boom distance clamped). The rig's Y follows the terrain
+## mouse-wheel zoom (boom distance clamped; close in the camera tilts towards a side
+## view, see near_boom). The rig's Y follows the terrain
 ## height beneath it so the camera stays above the ground.
 
 @export var pan_speed: float = 40.0
@@ -20,6 +21,18 @@ class_name CameraRig extends Node3D
 ## are calibrated against this farthest boom (test_audio_priority).
 @export var far_boom_factor: float = 1.3
 @export var pitch_degrees: float = -55.0
+## Near range below min_boom (user request 2026-12-22, for the campaign's cutscenes, on
+## the wheel too): from min_boom in to near_boom the camera tilts from pitch_degrees to
+## near_pitch_degrees and looks near_focus_height metres above the ground instead of at
+## the feet, so the figures are seen from the side. From min_boom outwards the view is
+## the one it always was. near_boom 0 (or min_boom and more) switches the range off.
+@export var near_boom: float = 4.0
+@export var near_pitch_degrees: float = -20.0
+@export var near_focus_height: float = 1.0
+@export var near_zoom_step: float = 0.5
+## The tilted camera keeps this far above the ground (metres); on a slope that rises
+## behind it it tilts less, at most back to pitch_degrees.
+@export var near_ground_clearance: float = 0.8
 @export var height_offset: float = 0.0      # extra Y above terrain
 @export var edge_scroll_enabled: bool = true
 
@@ -49,6 +62,14 @@ var input_locked: bool = false
 
 func boom() -> float:
 	return _boom
+
+
+## How far into the near range the view at `p_boom` is: 0 from min_boom outwards, 1 at
+## near_boom, eased at both ends. Pure, so it is testable without a node.
+static func near_share(p_boom: float, near: float, lo: float) -> float:
+	if near <= 0.0 or near >= lo or p_boom >= lo:
+		return 0.0
+	return smoothstep(0.0, 1.0, (lo - p_boom) / (lo - near))
 
 
 ## Puts the view at `pos` (ground point) and `p_boom` metres out, at once. Works while
@@ -166,17 +187,25 @@ func _zoom(dir: int) -> void:
 			_boom = maxf(_boom / OVERDRIVE_ZOOM_FACTOR, far_boom)
 			_apply_boom()
 			return
-	_boom = next_boom(_boom, dir, zoom_step, min_boom, max_boom, far_boom_factor)
+	_boom = next_boom(_boom, dir, zoom_step, min_boom, max_boom, far_boom_factor,
+		near_boom, near_zoom_step)
 	_apply_boom()
+	_apply_tilt()
 
 
 ## Boom after one wheel tick (`dir` +1 = out, -1 = in). Between `lo` and `hi` it
 ## moves in `step`s; from `hi` one more tick out reaches the far stage `hi * far`,
-## and one tick in from there goes back to `hi`. Pure, so it is testable without
-## a node.
+## and one tick in from there goes back to `hi`. With 0 < `near` < `lo` it goes on
+## below `lo` in `near_step`s down to `near` (the tilted near range); `lo` itself is
+## always a stop, both ways. Pure, so it is testable without a node.
 static func next_boom(boom: float, dir: int, step: float, lo: float, hi: float,
-		far: float) -> float:
+		far: float, near: float = 0.0, near_step: float = 0.5) -> float:
 	var far_boom: float = maxf(hi, hi * far)
+	if near > 0.0 and near < lo:
+		if dir < 0 and boom <= lo + 0.001:
+			return maxf(boom - near_step, near)
+		if dir > 0 and boom < lo - 0.001:
+			return minf(boom + near_step, lo)
 	if dir > 0:
 		if boom >= hi - 0.001:
 			return far_boom
@@ -203,6 +232,51 @@ func load_view(data: Dictionary) -> void:
 func _apply_boom() -> void:
 	# Camera sits behind the pitch pivot along its local +Z, then looks forward.
 	_camera.position = Vector3(0.0, 0.0, _boom)
+
+
+## Tilts the camera for the near range (see near_boom). Outside of it nothing is
+## touched, except once on the way out, which restores the ordinary view.
+var _tilted: bool = false
+
+
+func _apply_tilt() -> void:
+	var share: float = near_share(_boom, near_boom, min_boom)
+	if share <= 0.0 and not _tilted:
+		return
+	_tilted = share > 0.0
+	_pitch.position.y = near_focus_height * share
+	var pitch: float = lerpf(pitch_degrees, near_pitch_degrees, share)
+	if _tilted and not _clear_of_ground(pitch):
+		# Steepen until the ground behind is out of the way (bisection: smooth while
+		# the view moves over uneven ground).
+		var flat: float = pitch
+		pitch = pitch_degrees
+		for i in range(8):
+			var mid: float = (flat + pitch) * 0.5
+			if _clear_of_ground(mid):
+				pitch = mid
+			else:
+				flat = mid
+	_pitch.rotation_degrees.x = pitch
+
+
+## Whether the camera at `pitch` degrees, and the way from it to the point it looks at,
+## stays near_ground_clearance above the ground (less near the focus point itself).
+func _clear_of_ground(pitch: float) -> bool:
+	var td: TerrainData = GameState.terrain_data
+	if td == null:
+		return true
+	var angle: float = deg_to_rad(-pitch)
+	var back: Vector3 = global_transform.basis.z
+	var focus: Vector3 = global_position + Vector3(0.0, _pitch.position.y, 0.0)
+	for t: float in [0.4, 0.7, 1.0]:
+		var p: Vector3 = focus + back * (cos(angle) * _boom * t)
+		p.y += sin(angle) * _boom * t
+		var at: Vector2 = TerrainData.clamp_into_world(td, p.x, p.z)
+		var ground: float = maxf(td.get_height(at.x, at.y), TerrainData.SEA_LEVEL)
+		if p.y < ground + near_ground_clearance * t:
+			return false
+	return true
 
 
 func _handle_rotation(delta: float) -> void:
@@ -295,3 +369,4 @@ func _clamp_to_terrain() -> void:
 		td, global_position.x, global_position.z)
 	var ground: float = td.get_height(sample.x, sample.y)
 	global_position.y = maxf(ground, TerrainData.SEA_LEVEL) + height_offset
+	_apply_tilt()

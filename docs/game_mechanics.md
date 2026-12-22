@@ -37,11 +37,17 @@ halb so lang wie je Holz (`BUILD_WORK_PER_BOARD` 1 Arbeitersekunde), der feste A
   Elternbaum gezogen. Chance je Ziehung `0,004 × n^1,5` (n = Nachbarn im 17×17-Feld),
   höchstens 20 %, dann × Baumartfaktor und × Faktor des Zaubers Baumwachstum. Über der
   Dichtegrenze (6, Bambus 18) gibt es keinen Spross.
+- **Obergrenze** (seit 2026-12-22, Skirmish-Karten): **1000** Bäume auf kleinen, **4000** auf mittleren, **8000** auf
+  riesigen Karten, dort anteilig je 72 × 72 Zellen; Farne Wurzel daraus × 15 (474 / 949 / 1342). Kampagne: 1000.
+  Wilde Tiere: eins je zwei Bäume oder Farne, höchstens **500**.
 - **Baumarten:** Tanne überall; Laubbaum auf Gras Wachstum × 1,5, sonst × 0,75; Bambus nur auf
   Gras, höchstens 2 Holz, Vermehrung × 3; **Palme** (seit 2026-12-11) nur auf Sand, Wachstum
   × 1,5, höchstens 3 Holz. Am Kartenstart sind 75 % der Bäume auf Sand Palmen.
-  **Dornbusch** (seit 2026-12-21, nur Kampagnenwelten): wächst und sprosst nicht, 2 Holz, sperrt
-  3 × 3 Zellen für Wege und Bauplätze, bis Braves ihn roden oder Feuer ihn abbrennt.
+  **Dornbusch** (seit 2026-12-21, Kampagne und seit 2026-12-22 einige Skirmish-Karten): wächst und sprosst
+  nicht, 2 Holz, sperrt 3 × 3 Zellen für Wege und Bauplätze, bis Braves ihn roden oder Feuer ihn abbrennt.
+  **Farn** (seit 2026-12-22): überall außer auf Sand, Wachstum × 2, Vermehrung × 2 (× 1 mit einem anderen Baum
+  im Umkreis von 5 Zellen), 1 Holz nur auf der höchsten Stufe; darunter von Fällaufträgen unberührt. Hält
+  niemanden auf, Arbeiter räumen ihn vom Bauplatz. Zählt nicht in die Obergrenze der Bäume.
 
 ### Mana
 Mana lädt **passiv** und skaliert allein mit der eigenen Bevölkerung — seit
@@ -165,21 +171,22 @@ beim Grasen, 32 m beim Start; 26 m zu Einheiten beim Start (`ANIMAL_BUILDING_AVO
 Dichte je Welt `WorldLook.animal_density`: Dornwildnis 0,00018 Rudel/m² (rund 11 Rudel); Skirmish-Karten außer der
 Vulkanwelt 0,00015 (`ANIMAL_DENSITY_SKIRMISH`), abschaltbar im Skirmish-Menü („Wilde Tiere“, `MatchConfig.animals`).
 Im Nebel sind Tiere 8 m weiter zu sehen als alles andere (`ANIMAL_SIGHT_BONUS`), Jäger folgen der Fährte bis 30 m
-(`HUNT_TRACK_RADIUS`). Taste `L` „Tiere jagen“: Rechteck, Rudel daraus bis 70 m darum (`HUNT_AREA_*`), Pause, solange kein Fleisch gebraucht wird. KI: höchstens 3 Jäger, Umkreis 60 m, lässt jedem Rudel 2 erwachsene Tiere (`AI_HUNT_*`).
+(`HUNT_TRACK_RADIUS`). Taste `L` „Tiere jagen“: Rechteck, Rudel daraus bis 70 m darum (`HUNT_AREA_*`), ohne Pause, bis kein Tier mehr da ist; sind alle versorgt, setzt Jagdfleisch den ältesten Jagdbuff wieder auf 90 s, es verfällt nur, wenn Farmfleisch alle versorgt (seit 2026-12-22). KI: höchstens 3 Jäger, Umkreis 60 m, lässt jedem Rudel 2 erwachsene Tiere (`AI_HUNT_*`).
 
 **Plagetiere** (Zauber Stampede, `PLAGUE_*`, seit 2026-12-22): Obergrenze ×4, Vermehrung und Wachstum ×7, Lebenspunkte
-×2 (60 / Affe 40), keine Flucht außer brennend, nächster Baum egal wo; wer sie angreift, wird gebissen (6 Schaden alle
+×2 (60 / Affe 40), keine Flucht außer brennend, nächster Baum egal wo; wer sie angreift, wird gebissen (6, Affen 8 Schaden alle
 0,8 s, Leine 20 m). Junge sind Plage, wenn ein Elternteil es ist, und kosten **2 Holz** (hat der Baum
 nur noch eins, dann eins). Fleisch geben sie nur in 1 von 10 Fällen.
 
 Vermehrung: die Welt trägt 1 Tier je 2 Bäume (`ANIMAL_TREES_PER_ANIMAL`; Lebende bleiben). Darunter
-alle 90–150 s je Rudel ein Junges, bei 4 Tieren zu 30 %, ab 5 zu 50 % zwei zugleich (`ANIMAL_BIRTH_TIME_*`,
-`ANIMAL_SECOND_MOTHER_CHANCE`; zwei Erwachsene, ruhig, kein Gebäude in 20 m). Vorher frisst
+alle 90–150 s je Rudel ein Junges, bei 4 Tieren zu 20 % zwei, bei 5 zwei (zu 50 % drei), ab 6 drei zugleich (ab 5 nur Affen)
+(`ANIMAL_BIRTH_TIME_*`, `ANIMAL_SECOND_MOTHER_CHANCE`, `ANIMAL_THIRD_MOTHER_CHANCE`; zwei Erwachsene, ruhig, kein Gebäude in 20 m). Vorher frisst
 die Mutter 8 s an einem Baum mit Holz in 8 m (`ANIMAL_FEED_TIME`, `ANIMAL_FEED_RADIUS`, `ANIMAL_FEED_REACH` 1,6 m):
 der Baum verliert **1 Holz** (eine Stufe, das letzte fällt ihn); ohne solchen Baum, bei Flucht oder beanspruchtem Baum
 kein Junges. Das Junge wächst in
-150 s von 60 % auf volle Größe (`ANIMAL_GROW_TIME`, `ANIMAL_YOUNG_SCALE`). Über der Höchstgröße teilt sich das
-Rudel, die Hälfte zieht 30–60 m weiter (`ANIMAL_SPLIT_DISTANCE_*`). Keine Zuwanderung (tot ist tot); nur mit
+150 s von 60 % auf volle Größe (`ANIMAL_GROW_TIME`, `ANIMAL_YOUNG_SCALE`). Über der Höchstgröße (Rehe 4, Affen 6) teilt sich das
+Rudel, die Hälfte zieht 30–60 m weiter (`ANIMAL_SPLIT_DISTANCE_*`), wo Bäume stehen (Rehe 2, Affen 4 in 8 m); ohne Platz
+versucht es das bei jedem Geburtstakt wieder. Keine Zuwanderung (tot ist tot); nur mit
 `MatchConfig.animal_immigration` (nie im Skirmish) wandert unter 50 % der Tragfähigkeit alle 240 s ein kleines Rudel
 ungesehen ein (`ANIMAL_IMMIGRATION_*`).
 
@@ -381,10 +388,12 @@ sowie von selbst beim Hinablaufen sehr steiler Hänge (Stolpern).
   danach Schwung-Roller. Landung **im Wasser = Sofort-Tod**.
 
 **Brand** — Auslöser für Einheiten: **nur Lavakontakt** (Vulkan, Lavaströme).
-- Erstkontakt mit Lava kostet sofort **20 HP**, dann brennt die Einheit:
-  **80 HP über 4 s** (für Braves und Feuerkrieger immer noch tödlich, wenn
-  nichts dazwischenkommt). Erneuter Lavakontakt frischt den Brand auf,
-  stapelt aber nicht.
+- Lavakontakt kostet sofort und dann **jede Sekunde 20 HP** (Goleminnen **40**, auch
+  gehärtete; seit 2026-12-22, ohne Obergrenze). Nach dem Kontakt brennt die Einheit:
+  **60 HP über 4 s** (für Braves und Feuerkrieger immer noch tödlich, wenn
+  nichts dazwischenkommt). Solange sie in der Lava steht, ruht
+  der Brand. Bei Goleminnen zählt der Trefferkreis, bei Fahrzeugen der Rumpf;
+  Fahrzeuge nehmen höchstens einen Treffer je Sekunde und einen je Lavaquelle.
 - Brand **löst Panik aus** (für die Brenndauer): die Einheit rennt brennend
   umher. Die panik-immune Schamanin brennt stehend und bleibt steuerbar.
 - **Feuerregen** zündet Einheiten seit Phase 10k **doch** an (er ist die
@@ -454,17 +463,17 @@ sonst vor angehobenen Gebäuden (Vulkan) stehen, statt zu zaubern.
 
 | Taste | Zauber | Mana/Ladung | Max. Ladungen | Reichweite | Effekt |
 |---|---|---|---|---|---|
-| 1 | **Feuerball** | 25 | 4 | 10 m | Direkttreffer 20 HP (r ≤ 1,0 m), Fläche 15 HP (r ≤ 3,0 m), bis 3,5 m nur Schub (seit 2026-12-11; vorher 0,8 / 2,5 / 3,2 m, Fläche 10 HP). Gemessen samt Sturz: direkt ~45, Fläche ~28 Schaden. **Verfolgt** ein Ziel in 2 m um den Zielpunkt (bis 6 m Drift). Getroffene werden zurückgeschleudert und gewirbelt (direkt 4 m, Fläche 2 m Höhe), landen im Rollzustand. |
+| 1 | **Feuerball** | 25 | 4 | 10 m | Direkttreffer 20 HP (r ≤ 1,0 m), Fläche 15 HP (r ≤ 3,0 m), bis 3,5 m nur Schub (seit 2026-12-11; vorher 0,8 / 2,5 / 3,2 m, Fläche 10 HP). Gemessen samt Sturz: direkt ~45, Fläche ~28 Schaden. **Verfolgt** ein Ziel in 2 m um den Zielpunkt (bis 6 m Drift). Getroffene werden zurückgeschleudert und gewirbelt (direkt 4 m, Fläche 2 m Höhe), landen im Rollzustand. Goleminnen werden seit 2026-12-22 von allen Schadenszaubern am Trefferkreis getroffen, bis dorthin zählt auch die Reichweite. |
 | 2 | **Blitz** | 200 | 4 | 13 m | Einheit: **240 HP** (4× Brave; Angrenzende rollen kurz). Gebäude: **+2 Zerstörungsstufen**. |
-| 3 | **Schwarm** | 90 | 4 | 10 m | Insektenschwarm (10 s, r = 3 m, **3 m/s**, seit 2026-12-11 vorher 1,5), der zur **größten Menschenmenge** in 10 m zieht (mind. 3 Leute zu Fuß im Stichradius, **egal welchen Stammes**, auch die eigenen; 75 % Zug, 25 % Zufall; ohne Menge zufällig): Gegner geraten in **Panik (6 s)** und erleiden 5 HP/s. Schamanin ist gegen die Panik immun. |
+| 3 | **Schwarm** | 90 | 4 | 10 m | Insektenschwarm (10 s, r = 3 m, **3 m/s**, seit 2026-12-11 vorher 1,5), der zur **größten Menge aus Menschen und Tieren** in 10 m zieht (mind. 3 Leute zu Fuß oder Tiere im Stichradius, **egal welchen Stammes**, auch die eigenen; 75 % Zug, 25 % Zufall; ohne Menge zufällig): Gegner geraten in **Panik (6 s)** und erleiden **10 HP/s** (seit 2026-12-22, vorher 5), Tiere fliehen (auch Plagetiere), Fahrzeuge und Panzer bleiben unberührt. Schamanin ist gegen die Panik immun. |
 | 4 | **Landbrücke** | 140 | 4 | 10 m | Kein Schaden. Hebt Terrain in breiter Linie (Halbbreite 1,6 m) an: über Wasser auf Küstenniveau, sonst auf Zielpunkt-Niveau; bei Höhendifferenz entsteht eine begehbare Schräge. |
-| 5 | **Tornado** | 220 | 3 | 11 m | Windhose (10 s, r = 2,2 m), wandert zufällig; Gebäude **+1 Stufe alle 2 s**. Einheiten werden hochgewirbelt und weggeschleudert (Sturzschaden 30 HP + Rollschaden; ins Wasser = Tod). |
+| 5 | **Tornado** | 220 | 3 | 11 m | Windhose (10 s, r = 2,2 m), wandert zufällig; Gebäude **+1 Stufe alle 2 s**. Einheiten werden hochgewirbelt und weggeschleudert (Sturzschaden 30 HP + Rollschaden; ins Wasser = Tod). Ungehärtete Goleminnen am Bodenkreis: **20 HP/s** (seit 2026-12-22). |
 | 6 | **Erdbeben** | 360 | 2 | 12 m | Hebt/senkt Terrain entlang einer zufälligen Verwerfung (r = 7 m); Gebäude **+2 Stufen**, Einheiten 15 HP, Lava in der Spalte. |
 | 7 | **Vulkan** | 1500 | 1 | 12 m | Teuerster Zauber: hebt einen Vulkankegel mit **echtem Krater** (r = 7 m, Rand bei 0,55 × R, Kratertiefe 1,5 m), **eine** Lavawelle (8 s), die den Krater zu einem Plateau **auffüllt**; dazu **9 Feuerbälle** (Katapultgeschosse, 5–12 m ab dem Bergfuß = 12–19 m ab der Mitte, alle 0,25–0,75 s); aktive Zone 20 s. |
 | 8 | **Feuerregen** | 775 | 2 | 12 m | **Verbotszone** über **20 s**: Bälle in zufälligen Abständen (Ø 0,3 s) auf Zufallspunkte im Gebiet (r = 7,2 m), je 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden je Ball**. **Trifft auch eigene Einheiten und Gebäude** (kennt keine Freunde). Wer außen herum zusieht (bis 11,5 m) und **Gegner** ist, gerät in **Panik**. |
 | 9 | **Ebene** | 280 | 3 | 10 m | Ebnet das Zielquadrat (9×9 m) exakt ein, harte Kanten. |
 | 0 | **Absinken** | 320 | 3 | 11 m | Senkt das Zielgebiet (r = 6 m) um bis zu 3 m ab — nie unter den Meeresboden. |
-| 11 | **Supertornado** | 1100 | 1 | 12 m | Doppelt so breite (r = 4,4 m) und 12 m hohe Windhose über 16 s, mit **2 Satelliten**-Tornados im Abstand von 6 m. |
+| 11 | **Supertornado** | 1100 | 1 | 12 m | Doppelt so breite (r = 4,4 m) und 12 m hohe Windhose über 16 s, mit **2 Satelliten**-Tornados im Abstand von 6 m. Ungehärtete Goleminnen: **30 HP/s** (Satelliten je 20). |
 | 12 | **Hypnose** | 240 | 2 | 10 m | Übernimmt für **30 s** alle feindlichen Einheiten im **4×4-m**-Quadrat: sie gehorchen dem Zauberer und tragen ein Zeichen über dem Kopf. **Prediger können sie bekehren** — das gewinnt und ist dauerhaft. Der Stammeswechsel ist der **volle** (Bevölkerung, Manaerzeugung, Selektion wandern mit), wer also die **letzten** Einheiten eines Stammes hypnotisiert, beendet ihn. **Immun:** die Schamanin und Wachturm-Besatzung. Nach Ablauf fällt die Einheit zurück — außer der Ursprungsstamm ist inzwischen ausgeschieden, dann bleibt sie. |
 | 13 | **Golemin beschwören** | 800 | 1 | 10 m | Golemin, **4,7 m**, **800 LP**, 3,5 m/s, lebt **180 s + 6 s je Kill + 20 s je Stufe**; je Kill +15 LP und +5 Lebensobergrenze, je Stufenaufstieg (auch Wachstumsstufe, nicht Overdrive) **+100 LP sofort** (2026-12-11) (bis 1000; ein zerstörtes Gebäude zählt als Kill). **Stufen 1–7 nach 5, 11, 18, 25, 33, 42, 62 Kills:** je Stufe Körper +20 % (Stufe 7 nur +20 % auf Stufe 6: **16,9 m**), Flächen/Reichweite +10 %, +3 LP/s, +5 Schaden (Trommeln +8). Ab Stufe 1 trampeln und durch Einheiten laufen (wie alle Goleminnen ab ihrer ersten Stufe, `GOLEM_TRAMPLE_STAGE`); **ab Stufe 6** keine Lebenszeit mehr, Luftschlag gegen Luftschiffe (ohne Vorrang: ein Schiff zählt wie 7 Einheiten, 2026-12-10); **Stufe 7 = Gigantin:** trampelt Gebäude, trifft Fahrzeuge, gerade Wege. Danach je Wachstumsstufe +8 % Größe (21, 22, 23 … Kills je Stufe), +40 LP, +3 LP/s, +1,5 Ziele; 30 m nach 264 Kills, **80 m (Maximum) nach 912 Kills:** gehärtet, +120 LP, +10 LP/s — 2000 LP, 100 LP/s. Optional **Golem-Overdrive** (Optionen, 2026-12-10, nur die normale Golemin): ab 3000 Kills alle 150 Kills +8 % Größe, +1 Schaden je Angriff (nicht Trampeln), +2 Ziele, +100 LP, +10 LP/s; Takt, Drehen, Haltungswechsel und Hinsetzen werden nur bis 120 m langsamer (Tempodeckel für alle Goleminnen, 2026-12-21); ab 150 m trifft sie auch Eigenes (kein Kill); bei **1 km (7950 Kills)** explodiert sie (ohne Schaden, kein Kill), dann zerbricht die Welt und die Partie endet **unentschieden**. Für alle drei Goleminnen (Stand 2026-12-07; Einzelheiten und Herleitung in `docs/game_spec.md` §4, Werte aller Größen drucken `tests/diag_golem_values.gd` / `diag_demon_golem_values.gd`): kein Anhänger, immun gegen Bekehrung/Hypnose/Panik/Wurf/Rollen, Dauerheilung ab 6 LP/s auch im Kampf. **Unterhalt** solange sie lebt: 8 % des Brutto-Manaeinkommens + 2 Mana/s (Genesis 5 % + 2/s), vor dem Laden der Zauber. **Ab 30 m:** Sitzen (Taste V), Boden einebnen, ertrinkt nicht und watet durchs Wasser. **Gerade Wege** (Gigantin, Dämon und Genesis ab 30 m): Gebäude, Bäume und Hänge halten nicht auf, nur Meer, Kartenrand und Stufen über **15 %** der Körperhöhe auf einem Meter Weg (seit 2026-12-07, vorher 20 %). Gebäudeschaden über Lebenspunkte (halber Einheitenschaden). Trampelschaden = Körperhöhe / 2,67 m (80 m: 30). Brand 15/s, Blitz doppelt, Katapult-Volltreffer bis 80 — gehärtet (Brand 5/s, einfacher Blitz, Katapult höchstens 40) nur die ausgewachsene Golemin (80 m) und die Genesisgolemin ab 100 m. Panel seit 2026-12-21: **Stufe x/28** (Stufe + Wachstumsstufen, mit Overdrive x/61). **Tempodeckel 120 m** (alle Goleminnen, 2026-12-21): Takt, Ausholen, Haltungswechsel, Hinsetzen, Krebsgang und Drehen werden bis 120 m langsamer (Takt 3,0 s bei 80 m, 3,64 s ab 120 m), darüber nicht; Laufen unverändert. |
 | 14 | **Dämonengolemin beschwören** | 600 | 1 | 10 m | Beschworen mit der ersten Wachstumsstufe: **5 m, 520 LP**, keine Lebenszeit, keine Stufen. Je Wachstumsstufe **+3 m**, +20 LP, +0,5 LP/s, +2 Ziele (ab 60 m +1 je zwei Stufen); Kills je Stufe 4, 4, 6, 6 … bis 22 (Stufe über 60 m), danach je Paar 2 weniger. Kill heilt die Lebensobergrenze des Opfers (Hälfte sofort, Rest über 5 s), jede Stufe zusätzlich 90 + 135 über 5 s. Alles 15 % schneller als die Golemin gleicher Größe; 25 % breiter. Trampelt und läuft durch Einheiten sofort (seit 2026-12-12; vorher erst ab 30 m durch Einheiten); ab 20 m Luftschlag; ab 30 m Riesenpaket (Gebäude niedertrampeln, Fahrzeuge, gerade Wege). Nie gehärtet. **Bei 120 m zerfällt sie** (478 Kills); lebend höchstens 119 m (1280 LP, 25,5 LP/s). Panel „Stufe x/40“; mit dem Tempodeckel (120 m) in jeder Größe 15 % schneller (Takt höchstens 3,09 s). |
@@ -493,7 +502,7 @@ einsehbar und frei umbelegbar (persistent in `user://settings.cfg`). Defaults:
 | **Shift + Rechtsklick** | Wegpunkt anhängen (Routen/Patrouillen) |
 | **W / A / S / D** | Kamera bewegen |
 | **Q / E** | Kamera drehen |
-| **Mausrad** | Zoom |
+| **Mausrad** | Zoom (unter 8 m bis 4 m neigt sich die Kamera zur Seitenansicht) |
 | **F** | Angriffsbewegung scharfstellen (nächster Rechtsklick = Attack-Move) |
 | **P** | Patrouille an/aus |
 | **G** | Reichweiten anzeigen |

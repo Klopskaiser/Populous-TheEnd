@@ -707,6 +707,17 @@ func body_hit_radius() -> float:
 	return collision_radius()
 
 
+## Area spells, lava and the tornado hit her body too, not her middle (user spec 2026-12-22): her
+## body circle, seated or in the crab stand the wider target circle.
+func hit_radius() -> float:
+	return maxf(collision_radius(), target_radius())
+
+
+## Every second in lava costs her twice what it costs others (user spec 2026-12-22), hardened or not.
+func lava_contact_damage() -> int:
+	return Balance.LAVA_GOLEM_CONTACT_DAMAGE
+
+
 ## A catapult's DIRECT hit — the stone lands inside his body circle — hurts more
 ## the bigger he is: from the plain shock damage at the starting size linearly up
 ## to GOLEM_SIEGE_DAMAGE_MAX just below 100 m. The full-grown golem takes at most

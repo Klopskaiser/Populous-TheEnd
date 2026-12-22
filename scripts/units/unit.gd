@@ -3184,6 +3184,24 @@ func body_hit_radius() -> float:
 	return 0.0
 
 
+## Radius of the hit circle that area spells and lava measure to (user spec 2026-12-22): the
+## golem's body; 0 = the point she stands on, as for every man-sized unit and the vehicles.
+func hit_radius() -> float:
+	return 0.0
+
+
+## How far the body can reach from its position (the coarse bound for body_covers).
+func body_extent() -> float:
+	return hit_radius()
+
+
+## Does this unit's body cover the world point `at` (flat)? Lava contact asks this for the
+## bodies larger than a point: golems (hit circle) and vehicles (hull rectangle).
+func body_covers(at: Vector3) -> bool:
+	var r: float = hit_radius()
+	return r > 0.0 and Vector2(at.x - position.x, at.z - position.z).length_squared() <= r * r
+
+
 ## Damage a lightning bolt does to this unit (the golem takes double).
 func lightning_damage(base: int) -> int:
 	return base
@@ -3222,6 +3240,47 @@ func ignite(source_pos: Vector3, _source = null) -> void:
 		start_panic(source_pos, BURN_DURATION)
 
 
+## Seconds until lava may hurt this unit again, and how long the last contact still counts.
+var _lava_wait: float = 0.0
+var _lava_touch: float = 0.0
+
+
+## Contact with molten lava (LavaSurge, LavaFlow, the volcano's vent), called at every contact
+## check while it lasts (user spec 2026-12-22): one hit per Balance.LAVA_DAMAGE_INTERVAL, without
+## a limit. The burn rests meanwhile (_tick_burning) and runs its full course afterwards.
+## Fire resistance keeps its cap: the first touch costs the full hit, then its burn rate.
+func lava_contact(source_pos: Vector3, source = null) -> void:
+	if state == State.DEAD:
+		return
+	note_harm(source)
+	if damage_probe.is_valid():
+		damage_probe.call(self, 0, source)
+	_clear_soa_hold()   # burn damage/panic re-assert need the object tick (C2)
+	var fresh: bool = not is_burning()
+	var due: bool = _lava_wait <= 0.0
+	if due:
+		# In a lasting contact the overshoot carries over: exactly one hit a second on average.
+		_lava_wait = (_lava_wait if _lava_touch > 0.0 else 0.0) + Balance.LAVA_DAMAGE_INTERVAL
+	_lava_touch = Balance.LAVA_TOUCH_GRACE
+	_burn_time = BURN_DURATION
+	if fresh:
+		_play_sfx(&"unit_burning", 200)
+	if due:
+		var hit: int = lava_contact_damage()
+		if not fresh and is_fire_resistant():
+			hit = mini(hit, int(round(BUFF_FIRE_RESIST_DPS * Balance.LAVA_DAMAGE_INTERVAL)))
+		take_damage(hit)
+		if state == State.DEAD:
+			return
+	if not is_fire_panic_immune():
+		start_panic(source_pos, BURN_DURATION)
+
+
+## Damage of one lava hit (the golem takes more).
+func lava_contact_damage() -> int:
+	return LAVA_CONTACT_DAMAGE
+
+
 ## Flame contact (fire ram): burn + panic exactly like lava, but WITHOUT the
 ## one-time contact hit — the ram's damage is the burn alone. Re-scorching
 ## refreshes the burn (no stacking). CrewedVehicle overrides this with a real
@@ -3244,7 +3303,11 @@ func _tick_burning(delta: float) -> void:
 	if _burn_time <= 0.0 or state == State.DEAD:
 		return
 	_burn_time -= delta
-	_burn_frac += effective_burn_dps() * delta
+	_lava_wait -= delta
+	if _lava_touch > 0.0:
+		_lava_touch -= delta   # standing in lava: its hits (lava_contact) instead of the burn
+	else:
+		_burn_frac += effective_burn_dps() * delta
 	var whole: int = int(_burn_frac)
 	if whole > 0:
 		_burn_frac -= float(whole)
@@ -3910,6 +3973,11 @@ func attack_multiplier() -> float:
 func effective_burn_dps() -> float:
 	var dps: float = burn_damage_per_second()
 	return minf(dps, BUFF_FIRE_RESIST_DPS) if buff_mask & BUFF_FIRE_RESIST != 0 else dps
+
+
+## Does fire hurt this unit at most BUFF_FIRE_RESIST_DPS a second (the buff; the dragon maid)?
+func is_fire_resistant() -> bool:
+	return buff_mask & BUFF_FIRE_RESIST != 0
 
 
 ## True when FIRE must not panic this unit. Deliberately separate from

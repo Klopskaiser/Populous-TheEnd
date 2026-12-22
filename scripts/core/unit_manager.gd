@@ -712,6 +712,26 @@ static func rim_dist(from: Vector3, u: Unit) -> float:
 	return maxf(Vector2(from.x - u.position.x, from.z - u.position.z).length() - u.target_radius(), 0.0)
 
 
+## Flat distance from `from` to `u`'s hit circle (Unit.hit_radius, never negative): what area
+## spells measure (user spec 2026-12-22). For everyone but the golems the plain distance.
+static func body_dist(from: Vector3, u: Unit) -> float:
+	return maxf(Vector2(from.x - u.position.x, from.z - u.position.z).length() - u.hit_radius(), 0.0)
+
+
+## All units an area effect of `radius` around `pos` touches: get_units_in_radius plus the golems
+## whose hit circle reaches in though their middle lies outside. `with_hulls`: also the vehicles
+## that might reach in (coarse, by Unit.body_extent; the caller tests body_covers).
+func get_units_touching(pos: Vector3, radius: float, with_hulls: bool = false) -> Array[Unit]:
+	var result: Array[Unit] = get_units_in_radius(pos, radius)
+	for u in vehicles:
+		if not is_instance_valid(u) or u.state == Unit.State.DEAD or not (with_hulls or u is Golem):
+			continue
+		var d: float = Vector2(u.position.x - pos.x, u.position.z - pos.z).length()
+		if d > radius and d <= radius + u.body_extent() and not result.has(u):
+			result.append(u)
+	return result
+
+
 func tick(delta: float) -> void:
 	_max_target_radius = -1.0
 	_rebuild_grid()

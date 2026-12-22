@@ -12,6 +12,7 @@ func _init() -> void:
 	charge_cost = Balance.SPELL_SUPERTORNADO_CHARGE_COST
 	max_charges = Balance.SPELL_SUPERTORNADO_MAX_CHARGES
 	cast_range = Balance.SPELL_SUPERTORNADO_CAST_RANGE
+	reaches_body = true
 	effect_delay = Balance.SPELL_EFFECT_DELAY_LATE
 
 
@@ -23,6 +24,7 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 	main.setup(tribe.id, target, ctx.unit_manager, ctx.terrain_data,
 		ctx.building_manager, Balance.SUPERTORNADO_RADIUS,
 		Balance.SUPERTORNADO_TOP_HEIGHT, Balance.SUPERTORNADO_LIFETIME)
+	main.golem_dps = Balance.SUPERTORNADO_GOLEM_DPS
 	main.sfx_id = id   # only the main funnel roars; the satellites stay silent
 	ctx.unit_manager.register_projectile(main)
 	# Two normal-sized satellite tornados around it.

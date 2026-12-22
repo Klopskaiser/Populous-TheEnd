@@ -267,6 +267,17 @@ und Vergleich der Faktoren 1,0/1,3/1,5: `tests/diag_shaman_scale_look.gd` (ohne 
 - **Feuerregen**: die Geschosse sehen aus wie das des Katapults, ein brennender, sich überschlagender Stein mit
   Feuerschweif (`FireballBolt.stone_look`, Modell aus `SiegeShot.catapult_stone()`). Nur das Aussehen; Schaden,
   Brand und Streuung des Feuerregens sind unverändert, es entstehen keine Lavapfützen.
+- **Einschlag der Steine** (Nutzervorgabe 2026-12-22: „etwas mehr Wums“, wenig Leistung): Katapultstein,
+  Vulkanbomben, Steine des Feuerregens und die Kugel des Dampfpanzers zerspringen beim Aufschlag
+  (`ImpactBurst`, `shaders/impact_burst.gdshader`): kurzer Blitz, neun Brocken, die sich überschlagen, einmal
+  hüpfen und liegen bleiben, 26 glühende Funken, Staub am Boden, nach 1,5 s vorbei. Der Stein bricht glühend auf
+  und kühlt ab, die Eisenkugel wirft kalte Erde hoch und schlägt weniger Funken; im Wasser spritzt es nur. Größe:
+  Katapult 1,5, Dampfpanzer 1,3, Feuerregen 1,1 (`BURST_POWER*`). Trifft das Geschoss ein Gebäude, sitzt der
+  Einschlag an der Wand zum Schützen (`wall_point`), beim Luftschiff am Rumpf. Nur Aussehen: Lavapfütze, Druckwelle
+  und Schaden sind unverändert, der Feuerball der Schamanin auch. Kosten: ein Netz mit rund 140 Dreiecken und ein
+  gemeinsames Material, alle Bewegung im Shader, kein Licht, keine Partikelknoten; 40 Einschläge zugleich ergeben
+  einen einzigen zusätzlichen Zeichenaufruf (`MAX_ALIVE` 40). Im Nebel des Krieges nur in Sicht. Prüfung:
+  `tests/test_impact_burst.gd`, Optik `tests/diag_impact_look.gd`.
 - **Brennen** (Nutzervorgabe 2026-12-12: „sieht noch sehr grob aus, gerade wenn es größer skaliert"): die
   spielweite Flamme auf Einheiten, Golems, Fahrzeugen, brennenden Bäumen und im Kegel der Feuerramme bleibt ein
   2D-Billboard, wird aber von `shaders/flame.gdshader` gezeichnet statt aus dem 14 × 18 Pixel großen Platzhalter:
@@ -308,14 +319,36 @@ steht also bei jedem Start gleich.
   28 518 Büschel, 557 Steine, kein messbarer Unterschied in der Bildzeit (integrierte Radeon).
 - **Farne** (Nutzervorgabe 2026-12-21): drei Netze aus `assets/models/decor/ferns.glb`
   (`tools/gebaeude/modelle/wildnis.py`), als MultiMesh wie die Steine (`GroundDecor.fern_list`). Nur auf Karten,
-  deren `WorldLook.fern_density` über 0 liegt (Dornwildnis 0,02 Stellen je Zelle, rund 1 350 Farne; Skirmish-Karten
-  0). Sie wachsen im Grasband, wo ein eigenes Fleckenrauschen über `FERN_PATCH_THRESHOLD` liegt, eins bis vier je
+  deren `WorldLook.fern_density` über 0 liegt (Dornwildnis 0,02 Stellen je Zelle, rund 1 350 Farne). Auf den
+  Skirmish-Karten sind Farne seit 2026-12-22 eine Baumart (§5 „Farn“), keine Deko. Sie wachsen im Grasband, wo ein eigenes Fleckenrauschen über `FERN_PATCH_THRESHOLD` liegt, eins bis vier je
   Stelle, Größe 0,75 bis 1,25.
 - **Pilze** (Nutzervorgabe 2026-12-21): drei Gruppen aus `assets/models/decor/mushrooms.glb` (Steinpilze,
   Fliegenpilze, ein Hallimasch-Büschel; `tools/gebaeude/modelle/wildnis.py`), gesetzt wie die Farne, aber in
   eigenen, kleineren Flecken (`GroundDecor.mushroom_list`, `MUSHROOM_*`, eine bis drei Gruppen je Stelle). Nur
   wo `WorldLook.mushroom_density` über 0 liegt (Dornwildnis 0,008). Bewusst etwas zu groß (Hut bis 0,34 m),
-  sonst sind sie aus der Spielkamera nicht zu sehen.
+  sonst sind sie aus der Spielkamera nicht zu sehen. Seit 2026-12-22 auch auf Skirmish-Karten, dort aber sparsam
+  (Nutzervorgabe „weniger ist mehr“): eine Gruppe je Stelle, selten zwei, und nur in den Zonen der Karte
+  (`WorldLook.mushroom_zones`, unten).
+- **Abschnitte der Skirmish-Karten** (Nutzervorgabe 2026-12-22: ungleichmäßig verteilt, nicht jede Karte trägt
+  alles): `MapFlora` legt je Karte fest, was wächst (`PLANS`) und wo (`share`). Farne und Dornbüsche sind echte
+  Bäume und werden beim Start von Skirmish und Überleben gesetzt (nach den Basen, aus dem Kartenseed gehasht),
+  Pilze sind Bodendeko.
+
+  | Karte | Farne | Dornbüsche | Pilze |
+  |---|---|---|---|
+  | Insel | 40, eine Seite des Inneren | – (Basen zu eng) | wenige |
+  | Plateau | – | 4 Dickichte zwischen den Plateaus | – |
+  | Seenland | 150 rund um den See | – | West- und Ostufer |
+  | Große Insel | 130 im Westen | 7 Dickichte im Osten | im Westen |
+  | Flusstal | 140 am Fluss | 6 Dickichte am trockenen Rand | Nordosten |
+  | Kontinent | 180 im Westen | 9 Dickichte im Osten, fern der Bergkämme | im Westen |
+  | Inselreich | 180, auf jeder Insel | eins auf der neutralen Mitte | wenige, mehr auf der Mitte |
+  | Vier Rampen | – | – | – (Fels und enge Wege) |
+  | Vulkanwelt | 50 an den vier Seen | 8 um die Ascheebene, nicht auf den Wegen zu den Totems | – |
+
+  Ein Dickicht hat zwei bis fünf Büsche, nur auf Gras, mindestens `THORN_BASE_CLEAR` (32, kleine Karten 20) Zellen
+  von jeder Basis und nur, wo acht Zellen ringsum offener Boden sind: Pässe, Furten und Rampen bleiben frei.
+  Prüfung: `tests/test_map_flora.gd`, Kartenpläne und Bilder `tests/diag_map_flora.gd -- <ordner> [karte …]`.
 - **Props** (2026-12-21): `DecorProp` (Lagerfeuer, Sitzstamm; Modelle in `assets/models/decor/`) setzen Missionen
   mit `MissionDirector.place_prop`, `place_prop_at`, `place_fireplace`. Keine Kollision, nicht im Spielstand. Ein
   Feuer-Prop brennt dauerhaft: Flammen, Funken und Rauch aus `<art>_effekte.json` über `BuildingWorkFx`, dazu ein
@@ -361,9 +394,22 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   die das Skript nennt (`allowed_spells`). Die Seitenleiste blendet alles andere aus
   (`Sidebar.apply_mission_limits`). Der Weltensprung ist nie ein Zauber in der Leiste.
 - **Zwischensequenzen** (Anfang, Ende, selten dazwischen): Liste von Schritten `cam` (Kamerafahrt), `say`, `wait`,
-  `call`, `title` (Titelkarte), `flash`. Währenddessen schwarze Balken, keine Befehle, Kamera gesperrt
+  `call`, `title` (Titelkarte), `flash`. Währenddessen schwarze Balken, Seitenleiste und Zielliste ausgeblendet
+  (Nutzervorgabe 2026-12-22, `MissionHud._fade_panels`), keine Befehle, Kamera gesperrt
   (`CameraRig.input_locked`, `set_view`). Leertaste, Enter oder Esc überspringen; alle `call`-Schritte laufen
   trotzdem. Was die Kamera zeigt, sieht der Spieler trotz Nebel (`FogOfWar.add_eye`, `reveal_area`).
+- **Nahbereich der Kamera** (Nutzervorgabe 2026-12-22, für die Zwischensequenzen, auch mit dem Mausrad): unter 8 m
+  (`CameraRig.min_boom`) geht es in Schritten von 0,5 m bis 4 m heran (`near_boom`). Dabei neigt sich die Kamera
+  gleitend von 55° auf 20° (`near_pitch_degrees`) und blickt 1 m über den Boden (`near_focus_height`), man sieht also
+  von der Seite. In Sequenzen genügt ein `cam`-Schritt mit `boom` unter 8. Steigt der Boden hinter der Kamera an,
+  bleibt sie steiler (`near_ground_clearance`). Ab 8 m ist die Sicht unverändert; `near_boom` 0 schaltet den Bereich
+  ab. Bilder: `tests/diag_near_zoom_look.gd`.
+- **Nahe Einstellungen** (Nutzervorgabe 2026-12-22): ein `cam`-Schritt kann mit `yaw` die Blickrichtung setzen
+  (`MissionDirector.look_yaw`) und mit `arc` zwischen zwei nahen Zielen ansteigen; danach gilt wieder Richtung und
+  Abstand des Spielers. Mission I.1 nutzt das für die Wölfin im Bau (`NEAR_WOLF`), den Jagdtrupp von vorn
+  (`NEAR_HUNTERS`; um seinen Halt stehen auf `HOLD_CLEARING` 7 m keine Bäume) und das Ende: sie geht bis 3 m ans Totem
+  (`TOTEM_STAND`), Blick über ihre Schulter, mit dem Lichtblitz Schnitt auf beide von der Seite. Der Blick aufs Dorf
+  bleibt weit. Bilder: `tests/diag_mission_cutscenes_look.gd`.
 - **Anzeige:** `MissionHud`: Zielliste oben rechts (Hauptziele, darunter Nebenziele), Textbox unten in der Mitte
   mit Sprecher, Titelkarte, Lichtblitz.
 - **Sprachausgabe:** `MissionVoice`. Aufnahme unter `assets/audio/voice/<mission>/<zeile>.ogg` (auch .wav, .mp3),
@@ -1524,7 +1570,7 @@ vier wie die bisherige Schamanin.
   50 % Chance, also nicht auf flachem Boden).
   - **Zauber:** Blitz (ohne Einheit am Einschlag trifft er das nächste Tier in 3 m und tötet es, Nachbarn fliegen;
     der Zauber gilt dann als gewirkt), Feuerball und Feuersturm (Schaden, Brand, Wirbel wie bei Einheiten), Schwarm
-    (sticht), Erdbeben (Schaden, Rollen), Lava (Fluss, Welle, Vulkankrater, `LavaCommon.ignite_all`: Brand, fliegende
+    (sticht und vertreibt sie, auch Plagetiere; Tiere locken ihn an wie Menschen, seit 2026-12-22), Erdbeben (Schaden, Rollen), Lava (Fluss, Welle, Vulkankrater, `LavaCommon.ignite_all`: Brand, fliegende
     Tiere ausgenommen), Tornado und Supertornado (seit 2026-12-22, Nutzervorgabe, wie bei Einheiten:
     Tiere kreisen am Trichter bis zur Spitze und werden dann hinausgeschleudert, `AnimalManager.carry`,
     `Animal.carrier`, `FALL_DAMAGE` bei der Landung; vorher schleuderte er sie sofort fort), Einebnen (Wurf wie bei Einheiten).
@@ -1588,13 +1634,10 @@ vier wie die bisherige Schamanin.
     (`Animal.hunters`).
   - Ohne Tier in Sicht gehen sie zur Mitte des Gebiets, sehen sich um und hören dort auf. Jeder andere Befehl
     beendet den Auftrag, ein Umschalt-Befehl wartet dahinter.
-  - **Pause (Nutzervorgabe 2026-12-21):** Die Jäger warten, solange kein weiteres Fleisch gebraucht wird
-    (`Tribe.hunt_meat_wanted`): alle Hüttenleute versorgt, Fleisch unterwegs mitgezählt (je gejagtes oder
-    getragenes Tier 10 Leute), niemand in Hütten oder Bevölkerung voll. Sie bleiben stehen, behalten den
-    Auftrag, fragen jede Sekunde nach (`HUNT_AREA_WAIT`) und jagen weiter, sobald ein Buff abläuft. Sind die
-    Rudel inzwischen weg, endet der Auftrag. Am Mauszeiger steht neben der Anzahl „Jagd wartet: genug
-    Fleisch“ (bzw. „Bevölkerung voll“, „niemand wohnt in Hütten“). Der Rechtsklick auf ein einzelnes Tier
-    wartet nie.
+  - **Keine Pause (Nutzervorgabe 2026-12-22):** solange der Auftrag besteht, wird Fleisch beschafft, auch wenn
+    alle Hüttenleute versorgt sind oder die Bevölkerung voll ist; überzähliges Fleisch erneuert die Jagdbuffs
+    (unten). Vom 2026-12-21 bis dahin warteten die Jäger, solange kein Fleisch gebraucht wurde. Der Auftrag kann
+    ein Rudel deshalb ganz ausrotten.
 - **Jagdfleisch-Buff (Nutzervorgabe 2026-12-21, plans/10p Stufe 4):** ein abgegebenes Tier ist **1 Fleisch**, egal
   wie groß. Es wirkt sofort, ohne Vorrat und ohne Lager: **10 Hüttenbewohner** vermehren sich **90 s** lang um
   **+25 %** schneller (`HUNT_MEAT_BONUS`; Dauer und Kopfzahl wie beim Farmfleisch, `MEAT_BUFF_TIME`,
@@ -1603,9 +1646,12 @@ vier wie die bisherige Schamanin.
     `Bonus = Farmanteil × 0,75 (ab 200: 0,5) + Jagdanteil × 0,25`. Jagdfleisch hält kein Farmfleisch auf dem Gestell
     zurück: wer nur Jagdfleisch hat, bekommt das bessere Farmfleisch, sobald welches da ist; die verdrängten
     Jagdbuffs laufen im Hintergrund ab.
-  - **Verfall:** decken die laufenden Buffs (Farm und Jagd) schon alle Hüttenbewohner, wohnt niemand in Hütten oder
-    ist die Bevölkerung voll (`Tribe.meat_paused`), verfällt das abgegebene Fleisch. Bei voller Bevölkerung steht
-    auch die Uhr der laufenden Jagdbuffs.
+  - **Erneuern (Nutzervorgabe 2026-12-22, `Tribe.deliver_hunt_meat`):** decken die laufenden Buffs (Farm und Jagd)
+    schon alle Hüttenbewohner, setzt das abgegebene Fleisch den **ältesten Jagdbuff** (kleinste Restzeit) wieder auf
+    volle **90 s**; mehr Buffs oder ein höherer Bonus entstehen nicht.
+  - **Verfall:** nur noch, wenn Farmfleisch allein alle Hüttenbewohner versorgt oder niemand in Hütten wohnt. Bei
+    voller Bevölkerung (`Tribe.meat_paused`) steht die Uhr der Jagdbuffs, abgegebenes Fleisch zählt trotzdem
+    (neuer Buff oder Erneuerung; bis 2026-12-22 verfiel es).
   - **Umsetzung:** `Tribe.hunt_buffs` (Restzeiten, neben `meat_buffs`), `farm_meat_bonus` + `hunt_meat_bonus` =
     `meat_breeding_bonus`; `Hut._spawn_rate_factor` unverändert. Im Spielstand (`hunt_buffs`; ältere Spielstände laden
     ohne). Anzeige „Jagdfleisch-Bonus +x % für a/b Leute“ als eigene Zeile bei Tierfarm und Reinkarnationsplatz, bei
@@ -1670,8 +1716,8 @@ vier wie die bisherige Schamanin.
   `MatchConfig.animals` ist im Skirmish an und wird mit dem Spielstand gespeichert; im Skirmish-Menü schaltet
   „Wilde Tiere“ sie ab (auf der Vulkanwelt ausgegraut), im Direktstart `no_animals`. Spielstände von vorher
   bleiben ohne Tiere. Keine Zuwanderung: sind alle tot, bleiben sie tot.
-- `spawn_herds` setzt Rudel nur mit Bäumen in der Nähe (Rehe 2, Affen 5), 32 m von Gebäuden,
-  26 m von Einheiten und 24 m voneinander; Rehe 2 bis 4, Affen 3 bis 5 je Rudel, jedes Rudel mit 45 % ein Affentrupp, nur
+- `spawn_herds` setzt Rudel nur mit Bäumen in der Nähe (Rehe 2, Affen 4, bis 2026-12-22 5), 32 m von Gebäuden,
+  26 m von Einheiten und 24 m voneinander; Rehe 2 bis 4, Affen 3 bis 6 (bis 2026-12-22 5) je Rudel, jedes Rudel mit 45 % ein Affentrupp, nur
   bis zur Obergrenze nach Bäumen (unten). Der Zufall kommt aus einem eigenen RNG (`GameState.ISLAND_SEED` mit Salz); der globale
   Zufallsstrom bleibt unberührt.
 - **Tiere im Nebel (seit 2026-12-21):** Ein Stamm bemerkt Tiere `ANIMAL_SIGHT_BONUS` (8 m) weiter als alles andere
@@ -1685,8 +1731,9 @@ vier wie die bisherige Schamanin.
   ihr Stamm sieht, und lässt jedem Rudel zwei erwachsene Tiere; ihre Jäger nehmen kein Folgetier
   (`Brave.hunt_follow_herd`). Bei Gefahr und nach 60 s ohne Beute ruft sie die Jäger zurück.
 - **Obergrenze nach Bäumen (Nutzervorgabe 2026-12-22):** Die Welt trägt **ein Tier je zwei Bäume**
-  (`ANIMAL_TREES_PER_ANIMAL`, `AnimalManager.animal_cap`); gezählt wird die ganze Karte, auch Setzlinge und
-  Dornbüsche. Sie bremst nur Geburten, Ansiedeln und Zuwanderung: schwindet der Wald, bleiben die lebenden Tiere.
+  (`ANIMAL_TREES_PER_ANIMAL`, `AnimalManager.animal_cap`); gezählt wird die ganze Karte, auch Setzlinge,
+  Dornbüsche und (Nutzervorgabe 2026-12-22) Farne jeder Größe. Farne zählen auch als Deckung bei der Wahl des
+  Standorts; gefressen werden nur ausgewachsene, die Holz tragen. Sie bremst nur Geburten, Ansiedeln und Zuwanderung: schwindet der Wald, bleiben die lebenden Tiere.
   Gelesen wird die Länge der Baumliste, das kostet nichts. Vorher 4 Tiere je Rudel, höchstens 80. Die
   Debugschlacht behält ihre festen 40 (`fixed_capacity`).
 - **Plagetiere (Nutzervorgabe 2026-12-22, Zauber Stampede §6; `Animal.plague`, Werte `Balance.PLAGUE_*`):**
@@ -1703,24 +1750,28 @@ vier wie die bisherige Schamanin.
     noch eins, genügt das auch.
   - Ihre Rudel teilen sich an Ort und Stelle (`_split_plague`, ab vier Erwachsenen).
   - **Gegenwehr** (`Animal.State.FIGHT`, `_tick_fight`): wer eines angreift, wird verfolgt und gebissen, **6 Schaden
-    alle 0,8 s** wie ein Brave, der nur mit der Faust schlägt. Es wehrt sich nur das getroffene Tier. Es lässt ab,
+    alle 0,8 s** wie ein Brave, der nur mit der Faust schlägt; Affen **8** wie ein Tritt (Nutzervorgabe 2026-12-22,
+    `PLAGUE_DAMAGE`, `PLAGUE_DAMAGE_MONKEY`). Es wehrt sich nur das getroffene Tier. Es lässt ab,
     wenn der Gegner über 20 m weg ist oder 8 s lang kein Schlag fällt. Keine Gegner sind Fahrzeuge, Luftschiffe, wer
     im Turm oder Gebäude steht, und Zauber ohne Schützen. Eine untätige Einheit, die gebissen wird, schlägt zurück.
     Kämpfe stehen nicht im Spielstand (danach grasen sie).
     Eigenes Sheet `attack` (8 Bilder, 0,8 s = ein Schlagtakt, startet mit jedem Schlag): die Hirschkuh steigt und
     schlägt mit den Vorderhufen, der Hirsch stößt mit dem Geweih, der Affe drischt mit beiden Händen.
   - Jagd und Flächenschaden wie bei wilden Tieren, **Fleisch aber nur in einem von zehn Fällen** (Nutzervorgabe
-    2026-12-22, `PLAGUE_MEAT_CHANCE`, `AnimalManager.yields_meat`): sonst nimmt der Brave gleich das nächste Tier. In der
-    Rechnung, ob noch Fleisch gebraucht wird (`Tribe.hunt_meat_wanted`), zählen gejagte Plagetiere nicht mit. Gezeichnet mit denselben Sprites, rötlich getönt.
+    2026-12-22, `PLAGUE_MEAT_CHANCE`, `AnimalManager.yields_meat`): sonst nimmt der Brave gleich das nächste Tier.
+    Gezeichnet mit denselben Sprites, rötlich getönt.
 - **Leistung** (gemessen 2026-12-22, `AnimalManager.tick`, Budget 33 ms): 240 Plagetiere 1,4 ms, 1000 7 ms, 2000 12 ms;
-  wilde Tiere mitten unter 1000 Einheiten 250 → 4,4 ms, 500 → 8,9 ms. Mehr als 1000 Bäume gibt es nicht
-  (`TreeManager.MAX_TREES`), also höchstens 500 wilde und 2000 Plagetiere.
+  wilde Tiere mitten unter 1000 Einheiten 250 → 4,4 ms, 500 → 8,9 ms. Seit die großen Karten mehr als
+  1000 Bäume tragen (2026-12-22, §5 „Obergrenzen“), deckelt `ANIMAL_CAP_MAX` bei **500** wilden und 2000 Plagetieren.
 - **Vermehrung (Nutzervorgabe 2026-12-21):** Solange weniger leben, versucht jedes Rudel alle 90 bis
   150 s (bis 2026-12-22: 180 s) ein Junges (`AnimalManager.start_feeding`): nur wenn keines flieht oder schon frisst, zwei erwachsen sind,
   es nicht schon über seiner Höchstgröße liegt und kein Gebäude in 20 m steht (`birth_mother`).
-- **Zweite Mutter (Nutzervorgabe 2026-12-22):** Bricht eine Mutter auf, geht mit einer Chance nach Rudelgröße zugleich
-  eine zweite los (`ANIMAL_SECOND_MOTHER_CHANCE`, `second_mother_chance`): bis 3 Tiere 0 %, bei 4 **30 %**, ab 5 **50 %**
-  (Junge zählen mit). Sie braucht einen eigenen Baum, und beide bekommen ihr Junges. Gilt auch für Plagetiere.
+- **Zweite und dritte Mutter (Nutzervorgabe 2026-12-22):** Bricht eine Mutter auf, geht zugleich eine zweite los, nach
+  Rudelgröße (Junge zählen mit): bis 3 Tiere nie, bei 4 zu **20 %**, ab 5 **immer**; dazu eine dritte bei 5 Tieren zu
+  **50 %**, ab 6 **immer** (`ANIMAL_SECOND_MOTHER_CHANCE`, `ANIMAL_THIRD_MOTHER_CHANCE`). Eine Tabelle für beide Arten;
+  Rehrudel haben höchstens 4 Tiere und kommen nur auf die 20 %. Jede braucht einen eigenen Baum und bekommt ihr Junges. Gilt auch für Plagetiere.
+  Ziel: bei viel Wald vermehren sich Affen stärker als Rehe (gerechnet 39 gegen 34 % Zuwachs je Geburtstakt), bei wenig
+  bremst sie, dass ein neuer Platz 4 Bäume braucht. Am selben Tag vorher: nur eine zweite, 30/50/80 % bei 4/5/6.
 - **Gemessen** (288er-Fläche, ungestört, 10 Rudel angefragt): 250 Bäume → 19 Tiere am Anfang, 79 nach 12 min, voll (118)
   nach 16 min; 600 Bäume → 30, 126 nach 12 min, voll (288) nach 24 min.
 - **Tiere als Kill (Bugfix und Nutzervorgabe 2026-12-22):** Ein erlegtes Tier zählt für die **Schamanin** als Kill
@@ -1739,10 +1790,11 @@ vier wie die bisherige Schamanin.
   Hirschrudels ist zur Hälfte Hirsch, zur Hälfte Hirschkuh. Jungtiere (`Animal.age`) wachsen in
   `ANIMAL_GROW_TIME` (150 s, bis 2026-12-22 300 s) von 0,6 auf volle Größe, pflanzen sich erst danach fort, und ein junger Hirsch trägt
   bis dahin kein Geweih (gezeichnet mit den Sprites der Hirschkuh).
-- **Rudelteilung:** Liegt ein Rudel nach einer Geburt über seiner Höchstgröße (Rehe 4, Affen 5), ziehen die Hälfte
+- **Rudelteilung:** Liegt ein Rudel nach einer Geburt über seiner Höchstgröße (Rehe 4, Affen 6, bis 2026-12-22 5), ziehen die Hälfte
   seiner Erwachsenen (mindestens zwei) als neues Rudel 30 bis 60 m weiter (`split_herd`): auf einen Platz mit
   Bäumen, ohne Gebäude, 24 m von anderen Rudeln, in gerader Linie erreichbar. Findet sich keiner, bleibt das Rudel
-  und bekommt keine Jungen mehr, bis es kleiner ist.
+  zusammen und bekommt keine Jungen, versucht die Teilung aber bei jedem Geburtstakt wieder (Nutzervorgabe 2026-12-22,
+  `_tick_population`; vorher nur einmal bei der Geburt, volle Rudel blieben dann stecken).
 - **Zuwanderung (Nutzervorgabe 2026-12-21: Standard aus, im Skirmish nie):** Neue Tiere entstehen nur durch
   Vermehrung; sind alle tot, bleiben sie tot. Nur eine Partie mit `MatchConfig.animal_immigration` (für spätere
   Kampagnenmissionen, mit dem Spielstand gespeichert; `AnimalManager.immigration_wanted`, im Skirmish immer aus)
@@ -2007,6 +2059,11 @@ vier wie die bisherige Schamanin.
   Glut (dunkler Schlund, auch an der Esse der Feuerrammenwerkstatt), keine Bäume auf dem Dach
   der Försterei, an der Ausbildungshalle ein Podest mit dem heiligen Hammer statt des
   Schleifsteins, Reinkarnationsstätte ohne Grasfleck (sie muss auf jedem Boden passen).
+  **Ausbildungshalle neu (Nutzervorgabe 2026-12-22):** sie sah aus wie eine Schmiede. Jetzt eine kleine Bretterhalle
+  mit Strohdach wie Tempel und Feuertempel, vorn ein hoher Torbogen mit Holzkämmen (ein halbes Zahnrad), rechts ein
+  Gerüst mit zwei ineinandergreifenden Zahnrädern, im Hof eine Sonnenuhr und eine Werkbank. Der Hammer bleibt das
+  Zeichen (Scheitel des Bogens, Nabe je eines Kammrads an drei Wänden). Kein Schornstein, keine Esse, kein
+  Steinpflaster, kein Podest mehr.
 - **Holzstapel-Sprite** (Nutzervorgabe 2026-12-06, `WoodPile`): der volle Stapel (5 Holz) ist
   knapp unter 1 m lang (0,95 m) und passt auf eine Kachel; vorher 1,3 m. Ein kleiner Stapel
   bleibt so groß wie bisher (ein Stamm 0,24 m), der Stapel wächst nur langsamer
@@ -2156,8 +2213,10 @@ vier wie die bisherige Schamanin.
 
 - „Dornbüsche können sogar angreifbare Hindernisse sein“: eigene Baumart `TreeResource.TreeType.THORN`
   (`Balance.TREE_TYPE_PARAMS[4]`, Modell `assets/models/decor/thorn_bush.glb`, 2,7 m breit, 1,2 m hoch). Er wächst
-  und vermehrt sich nicht (alle Faktoren 0), steht voll da (Stufe 2 = 2 Holz) und wird nur von Welten oder
-  Missionen gesetzt (`MissionDirector.place_thorns`), nie beim Kartenstart und nie von der Försterei.
+  und vermehrt sich nicht (alle Faktoren 0), steht voll da (Stufe 2 = 2 Holz) und wird von Welten oder
+  Missionen gesetzt (`MissionDirector.place_thorns`), seit 2026-12-22 auch beim Start einiger Skirmish-Karten
+  (`MapFlora`, §3 „Abschnitte der Skirmish-Karten“), nie von der Försterei. Jeder Busch steht nach seinem Ort
+  gedreht und leicht versetzt.
 - Als einzige Baumart **sperrt** er Boden: die 3 × 3 Zellen um ihn (`blocks` 1) gehen über
   `NavGrid.fill_solid_region` zu wie ein Grundriss. Niemand läuft hindurch, nichts wird darauf gebaut. Die
   Sperre zählt je Zelle (`TreeManager._blocked`), überlappende Büsche eines Dickichts öffnen eine Zelle erst,
@@ -2170,6 +2229,52 @@ vier wie die bisherige Schamanin.
 - Handbuch: Eintrag „Dornbusch“ unter „Bäume“.
 - Prüfung: `tests/test_trees.gd` (Sperre, Überlappung, kein Wachstum), `tests/test_economy.gd`
   (`test_brave_clears_a_thorn_bush`), `tests/test_mission.gd` (`test_wolf1_thickets_and_logs`).
+
+### Farn (Nutzervorgabe 2026-12-22)
+
+- Eigene Baumart `TreeResource.TreeType.FERN` (`Balance.TREE_TYPE_PARAMS[5]`, Netze aus `ferns.glb`, ausgewachsen rund
+  2,4 m breit). Wächst überall **außer auf Sand**, auch nicht am Fuß des Grasbands, der noch wie Sand aussieht.
+- **Holz** nur auf der höchsten von vier Wachstumsstufen, und zwar **1**. Darunter ist er kein Holz: Fällaufträge
+  lassen ihn stehen, er bekommt keinen weißen Ring, Klicks gehen durch ihn hindurch auf den Boden
+  (`is_fellable`, `_sync_click_body`). Setzlinge der Försterei verhalten sich wie bisher.
+- **Vernichtet** wird er auf jeder Stufe: ein Bolzen räumt ihn ganz ab (und fliegt ohne Verlust weiter), Feuer, Lava
+  und Wirbelstürme wie bei jedem Baum.
+- **Wachstum** immer doppelt so schnell wie die Tanne. **Vermehrung** doppelt so schnell; steht ein anderer Baum
+  höchstens `FERN_TREE_RADIUS` (5) Zellen entfernt, halbiert sich die Chance (`TreeManager.repro_chance`).
+- **Kein Hindernis:** Einheiten laufen hindurch, auch die KI baut darüber. Auf einem **Bauplatz** räumen die Arbeiter
+  alle Farne jeder Stufe ab (`TreeManager.clear_tree`, 0,8 s je jungem Farn), Holz gibt nur der ausgewachsene. Das
+  gilt seitdem auch für Setzlinge auf dem Bauplatz: ein Hieb, kein Holz.
+- **Unterwuchs** (eigene Entscheidung, damit Farne den Wald nicht verdrängen; `is_undergrowth`): Farne zählen nicht
+  als Baum für Abstand, Dichte und Vermehrung der anderen Arten, für die Försterei, für „Holz in der Nähe“ der KI
+  und auf der Minimap. Für die Tiere zählen sie mit (§4 „Obergrenze nach Bäumen“). Sie haben eine eigene Obergrenze
+  neben der der Bäume (`fern_cap`, unten).
+- Die Farne der Dornwildnis (Kampagne I.1) sind weiter reine Bodendeko.
+- Prüfung: `tests/test_fern.gd`.
+
+### Obergrenzen für Bäume und Farne (Nutzervorgabe 2026-12-22)
+
+| Skirmish-Karte | Wilde Bäume (`MapGenerator.max_trees`) | Farne (`TreeManager.fern_cap`) |
+|---|---|---|
+| klein (Insel, Plateau) | **1000** | 474 |
+| mittel (Seenland, Große Insel, Flusstal, Vulkanwelt) | **4000** | 949 |
+| riesig (Kontinent, Inselreich, Vier Rampen) | **8000** | 1342 |
+
+- Farne = Wurzel der Baumobergrenze × 15 (`FERN_CAP_FACTOR`). Vorher galten überall 1000 Bäume. Kampagnenwelten bleiben
+  vorerst bei `TreeManager.MAX_TREES` (1000); die Zahlen gelten dort als Richtwert (`set_max_trees`).
+- **Anteil je Gebiet:** auf mittleren und riesigen Karten ist die Obergrenze auf Felder von 72 × 72 Zellen verteilt
+  (`TREE_REGION_CELLS`), nach deren begehbarer Fläche. Ein Spross braucht Platz in seinem Feld (`has_room_at`): Wald
+  wächst dort nach, wo gefällt wurde, nicht irgendwo. Kleine Karten sind ein einziges Feld. Setzlinge der
+  Försterei fragen nicht nach der Obergrenze.
+- **Gemessen** (`tests/benchmark_tree_cap.gd`, 60 Minuten, niemand fällt): die Dichteregel stoppt den Wald von selbst bei
+  8 bis 10 % der begehbaren Zellen. Insel 971, Plateau 1000, Seenland 3672, Große Insel 3733, Flusstal 4000, Vulkanwelt
+  4000, Kontinent 8000, Inselreich 7347, Vier Rampen 1523 (viel Fels ohne Vermehrungspartner). Farne bleiben neben so viel
+  Wald weit unter ihrer Grenze (Insel 64, Kontinent 522).
+- **Rechenzeit:** nur wachsende und brennende Bäume kosten je Takt etwas (`_growing`, `_burning`; die Bäume melden sich
+  selbst), höchstens 600 je Takt reihum, jeder mit der seit seinem letzten Zug vergangenen Zeit. Die Vermehrung ist
+  gleichmäßig über die 5 s verteilt. Kontinent: 0,6 bis 0,7 ms je Takt nach 10 Minuten, unter 0,1 ms im fertigen Wald (vorher rund
+  1 ms bei 1000 Bäumen). Feuer, Stürme, Verformung, Hain- und Baumsuche der KI fragen nur noch die Bäume in der Nähe, die
+  Minimap zeichnet alle Bäume als ein Bild (`Minimap.tree_image`, höchstens alle 2 s neu).
+- Prüfung: `tests/test_tree_cap.gd`.
 
 ### Bauen über Bäumen (Nutzervorgabe 2026-12-10)
 
@@ -2314,7 +2419,7 @@ benutzbar und nicht gestürmt). Die Effekte sind reine Optik und ändern keine R
 | Kaserne | ein Brave drin ausgebildet wird | Flamme und dünner Rauch am Feuerbecken, Staub am Übungspfahl |
 | Feuertempel | wie Kaserne | Flammen auf den fünf Feuerschalen, Funken aus der großen Schale |
 | Tempel | wie Kaserne | seit 2026-12-20 abends: ruhiges blau-goldenes Licht (`glanz`) fällt aus den vier Kirchenfenstern der Laterne (bunt verglast mit Bleiruten, an allen Fenstern gleich; vorher Glutfenster mit aufsteigenden Lichtpunkten), goldene Lichtpunkte am Knauf |
-| Ausbildungshalle | wie Kaserne | Rauch aus dem Schornstein, Funken am Amboss |
+| Ausbildungshalle | wie Kaserne | seit 2026-12-22 Späne an der Werkbank und unter den Zahnrädern (vorher Rauch und Funken) |
 | Ritualkammer | wie Kaserne | violette Lichtpunkte über dem Altar |
 | Försterei | bezahlte Arbeiter einen Setzling ziehen oder pflanzen (nicht, wenn das Gebiet voll ist) | Blätter und grüne Lichtpunkte über dem Beet |
 | Werkstatt | ein Fahrzeug im Bau ist und mindestens ein Arbeiter drin ist (nicht beim Holzholen) | Rauch aus der Esse, Sägestaub am Katapult, Funken an der Ramme |
@@ -2702,15 +2807,15 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 |---|---|---|---|---|---|
 | 1 | **Feuerball** | 25 | 4 | 10 m | Fliegt seit 2026-12-12 mit **22,4 m/s**, 40 % schneller als die Feuerregen-Bolts (Nutzervorgabe, `Balance.FIREBALL_SPELL_SPEED`, `FireballBolt.speed`; vorher 16 m/s). **Störwaffe, kein Killer** (10k): 20 HP Direkttreffer (r ≤ 1,0 m), 15 HP Splash (r ≤ 3,0 m), Schub ohne Schaden bis 3,5 m (Nutzervorgabe 2026-12-11; vorher 0,8 / 2,5 / 3,2 m und 10 HP Splash; der Feuerregen behält eigene Radien `FIRESTORM_*_RADIUS` 0,8 / 2,5 / 3,2 m) — dazu wird der Direkttreffer **4 m hochgewirbelt**, Splash-Opfer 2 m. Sturzschaden nach der spielweiten Regel je Meter, Landung rollt aus wie jeder Sturz. Der Ball **verfolgt** das beim Auslösen erfasste Ziel, solange es nicht weiter als 6 m vom Zielpunkt wegläuft. Nahe dem Scheibenrand wird er dadurch zum Gruppentöter. |
 | 2 | **Lightning (Blitz)** | 200 | 4 | 13 m | Trifft Einheiten (**4 × Brave-Leben** Schaden; angrenzende Einheiten kommen kurz ins Rollen) oder Gebäude (**+2 Zerstörungsstufen**). Das Opfer wird zum **Rand** seines Zielkreises gemessen (2026-11-23): ein Klick auf den Körper eines großen Golems trifft ihn. Zielt man mit dem Blitz auf einen feindlichen Golem, rastet der Zauber auf ihn ein und sein Ring **blinkt rot** wie bei Fahrzeugen und Zeppelinen (`SpellTargeting.GOLEM_SPELLS`, `SelectionManager.enemy_golem_at`). |
-| 3 | **Swarm (Insektenschwarm)** | 90 | 4 | 10 m | Spawnt einen **Schwarm (10 s)**, der mit `SWARM_SPEED` **3 m/s** (Nutzervorgabe 2026-12-11, vorher 1,5) zur **größten Menschenmenge** im Umkreis `SWARM_SEEK_RADIUS` (10 m) zieht — **egal welchen Stammes**, auch zu den eigenen Leuten, die er weiter nicht sticht (`SwarmCloud.find_crowd`: mind. `SWARM_SEEK_MIN_UNITS` = 3 Leute zu Fuß im Stichradius, keine Golems/Fahrzeuge/Flieger; Kurs zu 75 % zur Menge, Rest Zufall, neu alle 0,6–1,0 s); ohne Menge treibt er zufällig. Optik seit 2026-12-11 `SwarmLook` (Insekten-MultiMesh, dunkler Kern, flackernder Schatten in Stichradius-Größe, zieht beim Fliegen eine Schleppe; `tests/diag_swarm_look.gd`); Gegner in der Nähe geraten in **Panik (6 s)** und erleiden leichten Schaden. Schamanin ist gegen den Panikeffekt immun. |
+| 3 | **Swarm (Insektenschwarm)** | 90 | 4 | 10 m | Spawnt einen **Schwarm (10 s)**, der mit `SWARM_SPEED` **3 m/s** (Nutzervorgabe 2026-12-11, vorher 1,5) zur **größten Menge aus Menschen und Tieren** (Tiere seit 2026-12-22, sie gelten als Gegner) im Umkreis `SWARM_SEEK_RADIUS` (10 m) zieht — **egal welchen Stammes**, auch zu den eigenen Leuten, die er weiter nicht sticht (`SwarmCloud.find_crowd`: mind. `SWARM_SEEK_MIN_UNITS` = 3 Leute zu Fuß im Stichradius, keine Golems/Fahrzeuge/Flieger; Kurs zu 75 % zur Menge, Rest Zufall, neu alle 0,6–1,0 s); ohne Menge treibt er zufällig. Optik seit 2026-12-11 `SwarmLook` (Insekten-MultiMesh, dunkler Kern, flackernder Schatten in Stichradius-Größe, zieht beim Fliegen eine Schleppe; `tests/diag_swarm_look.gd`); Gegner in der Nähe geraten in **Panik (6 s)** und erleiden **10 Schaden je Sekunde** (`SWARM_DPS`, seit 2026-12-22, vorher 5), solange sie im Schwarm stehen; Tiere fliehen, auch Plagetiere (`AnimalManager.scare_in_radius`); Fahrzeuge samt Dampfpanzer bleiben unberührt. Schamanin ist gegen den Panikeffekt immun. |
 | 4 | **Landbridge (Landbrücke)** | 140 | 4 | 10 m | Kein Schaden. Hebt Terrain in **breiter Linie** an: über Wasser auf Küstenniveau, sonst auf das Niveau des Zielpunkts; bei Höhendifferenz entsteht eine **begehbare Schräge** (→ Laufzeit-Terrainverformung, §3). |
-| 5 | **Tornado** | 220 | 3 | 11 m | Windhose (8 s), wandert zufällig; der Wirkbereich ist ein **Trichter**: am Boden 2,2 m, zur Spitze hin auf das **1,7-Fache** aufgeweitet (`TornadoVortex.TOP_WIDEN`, also 3,7 m Mündung) — fliegende Ziele und Luftschiffe fängt er also deutlich weiter außen als Fußtruppen, und die Hochgewirbelten kreisen oben auf dem breiteren Radius; über Gebäuden **+1 Zerstörungsstufe alle 2 s**. Einheiten im Weg werden zur Spitze **hochgewirbelt**, kurz mitgetragen und mit hoher Geschwindigkeit **weggeschleudert** (Sturzschaden ½ Brave-Leben + Rollschaden; ins Wasser = Sofort-Tod). |
+| 5 | **Tornado** | 220 | 3 | 11 m | Windhose (8 s), wandert zufällig; der Wirkbereich ist ein **Trichter**: am Boden 2,2 m, zur Spitze hin auf das **1,7-Fache** aufgeweitet (`TornadoVortex.TOP_WIDEN`, also 3,7 m Mündung) — fliegende Ziele und Luftschiffe fängt er also deutlich weiter außen als Fußtruppen, und die Hochgewirbelten kreisen oben auf dem breiteren Radius; über Gebäuden **+1 Zerstörungsstufe alle 2 s**. Einheiten im Weg werden zur Spitze **hochgewirbelt**, kurz mitgetragen und mit hoher Geschwindigkeit **weggeschleudert** (Sturzschaden ½ Brave-Leben + Rollschaden; ins Wasser = Sofort-Tod). Ungehärtete Golems, deren Trefferkreis den Bodenkreis berührt, verlieren **20 LP/s** (`TORNADO_GOLEM_DPS`, 2026-12-22). |
 | 6 | **Erdbeben** | 360 | 2 | 12 m | Hebt/senkt das Terrain entlang einer zufälligen Verwerfung (Laufzeit-Verformung), beschädigt Gebäude. |
 | 7 | **Vulkan** | 1500 | 1 | 12 m | Hebt einen **Vulkan mit echtem Krater** (10k): Radius 7 m, höchster Ring ist der Kraterrand bei 0,55 × Radius, innen eine 1,5 m tiefe Mulde. Die Lava quillt in der Mulde hoch, tritt über den Rand und läuft außen hinunter — **ein** großer Schwall mit längerer Lebensdauer. Danach füllt sich die Mulde zum kleinen runden Gipfelplateau. Ab dem Ausbruch spuckt der Krater zusätzlich **9 Feuerbälle** (Nutzervorgabe 2026-12-11, `VolcanoZone._spit_fireball`, `VOLCANO_BOMB_*`): echte Katapultgeschosse (`SiegeShot`, gleicher Einschlag mit Schockwelle, Lavapfütze und Gebäudeschaden, Look des Katapultsteins) aus der Gipfelmitte in zufällige Richtungen, alle 0,25–0,75 s einer. Die Weite zählt waagerecht **ab dem Bergfuß** (`VOLCANO_RADIUS`), der Hang beansprucht keine Reichweite: 5–12 m außerhalb des Hangs, also 12–19 m ab der Mitte, flächengleich verteilt; jeder Ball fliegt in seinen eigenen 40°-Sektor (Reihenfolge und Winkel darin zufällig), damit keine Seite leer bleibt; Landepunkte außerhalb der Scheibe werden neu gewürfelt. Ohne Schützen: eigene Gebäude des Zaubernden bleiben verschont (Katapultregel), die Schockwelle trifft alle Einheiten. Gilt auch für die herrenlosen Vulkane der Vulkanwelt. Teuerster Zauber. |
 | 8 | **Feuerregen** | 775 | 2 | 12 m | **Dauerregen statt Salve** (10k): 20 s lang fallen Bälle in zufälligen Abständen (Ø 0,3 s) auf zufällige Punkte im Umkreis von 7,2 m. Je Ball 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden** (= ein Kriegerschlag). **Kennt keine Freunde** (2026-09-06, `FireballBolt.friendly_fire`): Schaden, Brand, Rückstoß und Gebäudeschaden treffen **auch eigene Einheiten und Gebäude** — nur der **Panik-Ring** für Zuschauer außerhalb der Einschläge bleibt gegnerisch (Brennende panieren ohnehin). Die KI lässt die Salve aus, wenn eine eigene Einheit im Zielgebiet steht. Über ~100 Bälle fallen Gebäude — gewollt (waren ~67, bis die Gebäude-HP am 2026-09-08 um 50 % stiegen; der Ballschaden blieb bewusst fest). |
 | 9 | **Ebene** | 280 | 3 | 10 m | Ebnet das Zielquadrat exakt ein (harte Kanten). |
 | 10 | **Absinken** | 320 | 3 | 11 m | Senkt das Zielgebiet ab (nie unter den Meeresboden). |
-| 11 | **Supertornado** | 1100 | 1 | 12 m | Doppelt so breiter Trichter (4,4 m am Boden, **7,5 m an der Mündung**), 12 m hoch, 16 s, dazu zwei normale Tornados als Satelliten. Die Trichter-Aufweitung ist dieselbe Regel wie beim Tornado und wächst damit automatisch mit. |
+| 11 | **Supertornado** | 1100 | 1 | 12 m | Doppelt so breiter Trichter (4,4 m am Boden, **7,5 m an der Mündung**), 12 m hoch, 16 s, dazu zwei normale Tornados als Satelliten. Die Trichter-Aufweitung ist dieselbe Regel wie beim Tornado und wächst damit automatisch mit. Ungehärtete Golems verlieren am großen Trichter **30 LP/s** (`SUPERTORNADO_GOLEM_DPS`), an jedem Satelliten 20. |
 | 12 | **Hypnose** | 240 (seit 2026-12-22, vorher 220) | 2 (vorher 3) | 10 m | Bekehrt gegnerische Anhänger im **4 × 4 m**-Quadrat **vorübergehend (30 s, seit 2026-12-11 auch beim Laufen und Kämpfen genau 30 s)** zum eigenen Stamm: sie sind normal steuerbar und kämpfen für den Kontrolleur, Bevölkerung und Manaerzeugung wandern mit. Ein Zeichen über dem Kopf (Spirale, 2,25 m) zeigt die Fremdkontrolle — bei **allen** hypnotisierten Einheiten, egal wessen, und es ist das **einzige** Statussymbol, das der Brand nicht verdrängt (es sagt, wessen Einheit das ist). **Nur die Schamanin ist immun** — Prediger nicht; ein **Ragdoll** (in der Luft tödlich getroffen) ist ebenfalls kein Ziel, sonst holte der Stammeswechsel ihn aus seinem Sturz und er stürbe nie. Eine Bekehrung durch einen Prediger gewinnt und ist endgültig. Wer damit die **letzten** Einheiten eines Stammes nimmt, beendet ihn. |
 | 13 | **Golem beschwören** | 800 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, **seit 2026-12-05 auch je Sitzangriff ein eigener Sound und Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`): fehlt die eigene Datei, spielt die der Kategorie, zuletzt `golem_strike` — **Tritt** `golem_kick` (dazu der Schlag gegen Luftschiffe `golem_swat`), **Handschlag** `golem_slam` (Trommeln `golem_drum`, Handschlag seitlich im Sitzen `golem_sit_hand_slam`, Handstampfer hinten `golem_sit_clap`), **Stampfer** `golem_stomp` (Fuß-Stampfer `golem_sit_stomp`, Doppelstampfer `golem_sit_double_stomp`, Po-Klatscher `golem_sit_hop`), **Wischer** `golem_sit_wipe` (Bein strecken im Sitzen `golem_sit_kick`, ebenso das Strecken beim Wachsen im Sitz); **Schritte** (2026-12-05, `GolemSteps`, `Golem._tick_steps`): jeder Aufsetzer eines Fußes im Gang (`golem_step`) und eines Fußes oder einer Hand im Krebsgang (`golem_crab_step` / `golem_crab_hand`, Rückfall `golem_crab_step` → `golem_step`; Drehen bleibt stumm). Wann ein Glied aufsetzt, liest das Spiel aus dem Clip selbst (Knochen `leftFoot`/`rightFoot`/`leftHand`/`rightHand`, je Modell und Clip einmal; Hand und Gegenfuß zugleich klingen als ein Schritt). Lautstärke nach der Höhe: **unter 30 m stumm, linear bis 80 m auf 1, darüber nicht lauter** (`Balance.GOLEM_STEP_SILENT_HEIGHT`/`GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`, `AudioManager.play_sfx(…, volume)`) —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
 | 14 | **Dämonengolem beschwören** | 600 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
@@ -2746,7 +2851,7 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
   treffen. Beim Luftschiff steht hervorgehoben, dass ein Blitz es sofort zerstört.
   **Gelände und Bäume, mehr Zauberbilder (Nutzervorgabe 2026-12-12):** neuer Reiter „Gelände“
   (`Handbook.terrain_page`) mit Wasser, Sand, Gras, Fels, verbranntem Boden, Hängen und der Bodendeko (nur zum
-  Ansehen) sowie den vier Baumarten Tanne, Laubbaum, Bambus und Palme (Holz je Art und Wachstumsfaktoren aus
+  Ansehen) sowie den Baumarten Tanne, Laubbaum, Bambus und Palme, dazu Dornbusch und seit 2026-12-22 Farn (Holz je Art und Wachstumsfaktoren aus
   `Balance.TREE_TYPE_PARAMS`, Grenzen aus `TerrainData`); der Holz-Abschnitt im Reiter „Spiel“ verweist dorthin.
   Bilder: Gelände von einer echten Karte aus Spielperspektive (`terrain_*.png`, Fels vom Plateau), Bäume als
   Modell (`tree_*.png`). Neue Zauberbilder für Vulkan, Blitz, Feuerregen und den grünen Kreis des
@@ -3021,6 +3126,24 @@ Zauber 19 (`scripts/spells/stampede_spell.gd`, `StampedeSpell`), eine Tierplage,
   der Wald der Karte zuerst schneller nach, als die Plage frisst; ab etwa 5 min (222 Tiere, 539 Bäume) schrumpft er
   (6 min: 303 Tiere, 515 Bäume).
 - Prüfung: `tests/test_stampede.gd`; im Spiel `tests/diag_stampede_look.gd` (ohne `--headless`).
+
+### Schadenszauber an Goleminnen und Fahrzeugen, Lavakontakt (Nutzervorgabe 2026-12-22)
+
+- **Trefferkreis statt Mitte:** Feuerball, Feuerregen, Blitz, Schwarm, Erdbeben, Tornado und Lava messen bei Golems zum
+  Rand ihres Trefferkreises (`Golem.hit_radius` = Körperkreis, im Sitz und Krebsstand der größere Zielkreis;
+  `UnitManager.get_units_touching`, `body_dist`). Ein auf sie gezielter Feuerball zerspringt an diesem Rand. Auf eine
+  Riesin fällt damit fast jeder Stein des Feuerregens als Direkttreffer; das gilt auch für eigene.
+- **Reichweite:** Zielt ein Schadenszauber (`Spell.reaches_body`: die genannten, Supertornado, Vulkan) auf eine
+  gegnerische Golemin, zählt die Reichweite bis zu diesem Rand (`Shaman._cast_dist`), auch vom Turm und vom Luftschiff.
+  Ein Klick auf ihren Körper wählt sie jetzt auch beim Feuerball fest an (`SpellTargeting.GOLEM_SPELLS`).
+- **Lavakontakt** (`Unit.lava_contact`): solange der Kontakt dauert, ein Treffer je Sekunde (`LAVA_DAMAGE_INTERVAL`)
+  ohne Obergrenze, 20 Schaden, bei Golems **40** (`LAVA_GOLEM_CONTACT_DAMAGE`, auch bei gehärteten). Währenddessen ruht
+  der Brand; danach brennt die Einheit wie bisher 4 s für 60 (gehärtet 5/s). Feuerschutz (Buff, Drachenmaid): 20 bei der
+  ersten Berührung, danach 5 je Sekunde. Vorher: 20 einmal, dann Brand mit 15/s.
+- **Fahrzeuge in Lava:** es zählt der Rumpf (Rechteck aus `chassis_half_length`/`_width`, `body_covers`). Höchstens ein
+  Treffer je Sekunde aus aller Lava zusammen, und weiter nur einer je Lavaquelle. Im Vulkankrater verliert die
+  Feuerramme damit ein Leben je Sekunde statt fünf.
+- Tiere brennen in Lava wie bisher (§4). Tests: `tests/test_spell_damage.gd`.
 
 ## 7. Skirmish-KI
 

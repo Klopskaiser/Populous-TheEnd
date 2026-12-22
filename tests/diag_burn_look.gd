@@ -85,6 +85,7 @@ func _run() -> void:
 		Vector3(77, GROUND_Y, 70)) as Airship
 	ship._hull_on_fire = true
 	var tree: TreeResource = tm.spawn_tree(nav.world_to_cell(Vector3(86, GROUND_Y, 70)), 3)
+	tree.ignite()
 	tree._burn_time = 9999.0
 	# Back row: the big ones.
 	var big: Golem = _golem("res://scenes/units/golem.tscn", Vector3(52, GROUND_Y, 48), 99)

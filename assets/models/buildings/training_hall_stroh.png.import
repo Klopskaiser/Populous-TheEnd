@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vccaq6ommaqi"
-path="res://.godot/imported/training_hall_glut.png-02be908245b7bc3adbd5a88643e53dcd.ctex"
+uid="uid://vochmof5cy25"
+path="res://.godot/imported/training_hall_stroh.png-9b5b1e0d6549d7b70fcc38247abd7807.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "8d88852cbf3f47906c2a822c448f3f43"
+"md5": "4ff387802e0040dd22a49a7cfb52bacf"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_glut.png"
-dest_files=["res://.godot/imported/training_hall_glut.png-02be908245b7bc3adbd5a88643e53dcd.ctex"]
+source_file="res://assets/models/buildings/training_hall_stroh.png"
+dest_files=["res://.godot/imported/training_hall_stroh.png-9b5b1e0d6549d7b70fcc38247abd7807.ctex"]
 
 [params]
 

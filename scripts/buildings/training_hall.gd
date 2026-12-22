@@ -5,7 +5,9 @@ class_name TrainingHall extends TrainingBuilding
 ## technician's value sits in the vehicle bonuses he unlocks, not in numbers on
 ## the unit, so the throughput is the price.
 ##
-## Placeholder mesh: a low workshop hall with a saddle roof, a wide gate on the
+## The model (assets/models/buildings/training_hall.glb, tools/gebaeude/modelle/halle.py)
+## is a small timber hall with a high arched gate, gears and a sundial (2026-12-22).
+## Placeholder mesh without it: a low workshop hall with a saddle roof, a wide gate on the
 ## south side, a chimney and a leaning workbench with a cart wheel — workshop
 ## theme, unmistakable next to the barracks (round tower), the temple and the
 ## fire temple.

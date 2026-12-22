@@ -325,6 +325,36 @@ func ignite(_source_pos: Vector3, _source = null) -> void:
 	_play_sfx(&"siege_burning")
 
 
+## Contact with molten lava (user spec 2026-12-22): at most one hit per Balance.LAVA_DAMAGE_INTERVAL,
+## from whichever lava. A source that already had its hit (takes_fire_from) starts no new interval.
+func lava_contact(source_pos: Vector3, source = null) -> void:
+	if state == State.DEAD or _lava_wait > 0.0 or not takes_fire_from(source):
+		return
+	_lava_wait = Balance.LAVA_DAMAGE_INTERVAL
+	ignite(source_pos, source)
+
+
+## Would fire from `source` cost this vehicle something now? The fire ram and the steam tank count
+## each source once.
+func takes_fire_from(_source) -> bool:
+	return true
+
+
+## Lava reaches the hull, not only its middle (user spec 2026-12-22).
+func body_extent() -> float:
+	return Vector2(chassis_half_length, chassis_half_width).length()
+
+
+func body_covers(at: Vector3) -> bool:
+	var head: Vector3 = _model_heading()
+	head.y = 0.0
+	head = head.normalized() if head.length_squared() > 0.000001 else Vector3(0, 0, 1)
+	var dx: float = at.x - position.x
+	var dz: float = at.z - position.z
+	return absf(dx * head.x + dz * head.z) <= chassis_half_length \
+		and absf(dx * -head.z + dz * head.x) <= chassis_half_width
+
+
 ## Flame contact (fire ram): the wooden vehicle catches fire properly — same
 ## as a fire-spell hit (units get the no-contact-damage burn instead).
 func scorch(source_pos: Vector3, source = null) -> void:
@@ -1402,6 +1432,8 @@ func tick(delta: float) -> void:
 	# world tick of its own — like stationed tower crew (see Unit.tick).
 	if _tornado_captured:
 		return
+	if _lava_wait > 0.0:
+		_lava_wait -= delta
 	# Burning wreck-to-be: count the fire down, then sink.
 	if _vehicle_burn > 0.0 and state != State.DEAD:
 		_vehicle_burn -= delta

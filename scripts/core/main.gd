@@ -256,6 +256,8 @@ func _ready() -> void:
 	_unit_manager.building_manager = _building_manager   # siege building scan (7f)
 	_building_manager.setup(td, nav, _unit_manager, _wood_pile_manager)
 	_tree_manager.setup(td, nav)
+	if map_id in MapGenerator.map_ids():
+		_tree_manager.set_max_trees(MapGenerator.max_trees(map_id))
 	_wood_pile_manager.setup(td)
 	_tribe_commands.setup(nav, _building_manager, _unit_manager, _tree_manager)
 	# Phase 6: spell world access + one spell set (own charges) per tribe.
@@ -327,6 +329,7 @@ func _ready() -> void:
 		decor.name = "GroundDecor"
 		decor.fern_density = look.fern_density
 		decor.mushroom_density = look.mushroom_density
+		decor.mushroom_zones = look.mushroom_zones
 		add_child(decor)
 		decor.setup(td, _terrain, _building_manager, GameState.ISLAND_SEED)
 	# Fog of war on screen (2026-12-20): darkening, hiding enemies and effects, ghosts.
@@ -459,6 +462,14 @@ func _ready() -> void:
 			GameState.start_win_tracking()
 			camera_anchor = _setup_mission(config, tribes, nav)
 
+	# Ferns and thorn thickets of the skirmish maps (2026-12-22): after the bases, so they
+	# keep clear of them, and before the animals, which settle around what stands.
+	if config.mode == MatchConfig.Mode.SKIRMISH or config.mode == MatchConfig.Mode.SURVIVAL:
+		var bases: Array[Vector2i] = [map_center]   # survival: the village in the middle
+		if config.mode == MatchConfig.Mode.SKIRMISH:
+			bases = MapGenerator.spawn_anchors(td, map_id, config.tribe_count())
+		var flora: Vector2i = MapFlora.plant(map_id, _tree_manager, bases, GameState.ISLAND_SEED)
+		print("Unterwuchs: %d Farne, %d Dornbüsche" % [flora.x, flora.y])
 	_fog.refresh_all()
 	_setup_animals(look, td, nav)
 	# Start the camera over the player's base (skirmish) or the island centre.
@@ -797,6 +808,7 @@ func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> 
 	director.voice = voice
 	var hud: MissionHud = MissionHud.new()
 	hud.name = "MissionHud"
+	hud.side_panel = _sidebar
 	$UI.add_child(hud)
 	# Below the end screen, which has to cover everything once the mission is decided.
 	$UI.move_child(hud, _end_screen.get_index())

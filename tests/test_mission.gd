@@ -196,6 +196,55 @@ func test_director_goals_and_signals() -> void:
 	_free_world(w)
 
 
+## Stands in for the CameraRig (what MissionDirector uses of it).
+class FakeRig extends Node3D:
+	var input_locked: bool = false
+	var dist: float = 45.0
+	var highest: float = 0.0
+	func boom() -> float:
+		return dist
+	func set_view(pos: Vector3, p_boom: float) -> void:
+		position = pos
+		dist = p_boom
+		highest = maxf(highest, p_boom)
+
+
+## Close views (2026-12-22): a cam step may turn the view and lift it on the way; the
+## player's own direction comes back afterwards, also when the cutscene is skipped.
+func test_cutscene_turns_and_lifts_the_view() -> void:
+	check_near(MissionDirector.look_yaw(Vector3.ZERO, Vector3(0, 0, -5)), 0.0, "north is no turn")
+	check_near(MissionDirector.look_yaw(Vector3.ZERO, Vector3(-5, 0, 0)), PI * 0.5, "west is a quarter turn")
+	for skipped: bool in [false, true]:
+		var w: Dictionary = _make_world()
+		var d: MissionDirector = w.d
+		var rig: FakeRig = FakeRig.new()
+		d.camera = rig
+		rig.rotation.y = 1.0
+		d.play_cutscene([
+			{"cam": Vector3(10, 0, 10), "boom": 5.0, "time": 1.0},
+			{"cam": Vector3(40, 0, 10), "boom": 5.0, "time": 1.0, "arc": 14.0, "yaw": -0.5},
+			{"wait": 1.0}])
+		for i in range(11):
+			d.advance(0.1)
+		rig.highest = 0.0
+		for i in range(12):
+			d.advance(0.1)
+		check(rig.highest > 17.0 and rig.highest <= 19.01, "the view lifts on the way (%.1f m)" % rig.highest)
+		check_near(rig.dist, 5.0, "and comes down close again")
+		check_near(rig.rotation.y, -0.5, "turned as asked")
+		if skipped:
+			d.skip_cutscene()
+		else:
+			for i in range(40):
+				d.advance(0.1)
+		check(not d.in_cutscene() and not rig.input_locked, "the cutscene is over")
+		check_near(rig.rotation.y, 1.0, "the player's direction is back (skipped: %s)" % skipped)
+		check_near(rig.dist, 45.0, "and the distance")
+		d.camera = null
+		rig.free()
+		_free_world(w)
+
+
 func test_cutscene_steps_and_skip() -> void:
 	var w: Dictionary = _make_world()
 	var d: MissionDirector = w.d

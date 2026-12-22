@@ -15974,3 +15974,64 @@ Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
 - Stampede: 150 Mana (kurz darauf in anderer Sitzung 170 und 4 Ladungen), 16 Tiere in vier Gruppen auf 15 m, alle laufen
   sofort zum nächsten Baum.
 - Plagetiere geben nur zu 10 % Fleisch. Messungen in der Spec §4 und §6; neue Tests in `test_stampede.gd`.
+
+### 2026-12-22: Nahbereich der Kamera (4 bis 8 m, geneigt)
+
+- Für die Zwischensequenzen der Kampagne, auch mit dem Mausrad. `CameraRig.near_boom` / `near_pitch_degrees` /
+  `near_focus_height`, Regeln in der Spec §3 „Nahbereich der Kamera“. Die Neigung hängt nur am Abstand
+  (`near_share`), daher brauchen `MissionDirector`, `glide_to` und der Spielstand keine eigene Angabe.
+- `_clear_of_ground` prüft den Boden zwischen Kamera und Blickpunkt und stellt die Kamera am Hang steiler; Gebäude
+  und Bäume dazwischen werden nicht umgangen.
+- Tests: `test_ui_logic.gd::test_camera_near_range_tilts`; im Spiel `diag_near_zoom_look.gd` (ab 8 m Neigung und
+  Blickpunkt wie vorher, an allen Orten der Dornwildnis in acht Richtungen mindestens 1 m über dem Boden).
+- Danach Mission I.1 umgebaut: `cam`-Schritte mit `yaw` und `arc`, nahe Einstellungen am Anfang und am Totem
+  (`diag_mission_cutscenes_look.gd`, Ende aus drei Richtungen angesehen). Test
+  `test_mission.gd::test_cutscene_turns_and_lifts_the_view`. Abnahme durch den Nutzer offen.
+- Seitenleiste und Zielliste blenden mit den schwarzen Balken aus und wieder ein (`MissionHud.side_panel`).
+
+### 2026-12-22: Einschläge der Steine, Farn als Baumart, Flora der Skirmish-Karten, neue Ausbildungshalle
+
+- `ImpactBurst` + `shaders/impact_burst.gdshader`: zerspringender Stein für `SiegeShot` (Katapult, Vulkan, Dampfpanzer) und
+  die Feuerregen-Steine (`FireballBolt.stone_look`). Bewusst nicht in der Projektilliste des `UnitManager`; headless
+  entsteht nichts. 40 Einschläge = ein zusätzlicher Zeichenaufruf (gemessen).
+- `TreeType.FERN` als Unterwuchs (`is_undergrowth`, `is_fellable`, `clear_tree`, `repro_chance`, `fern_cap`); `YIELDS` jetzt
+  je Baumart überschreibbar (`"yields"`). Nebenbei behoben: ein Setzling auf einem Bauplatz wurde bis zur ersten
+  Holzstufe vergeblich behackt, jetzt fällt er mit einem Hieb.
+- `MapFlora`: Plan und Zonen je Karte, Dornbüsche dadurch erstmals im Skirmish. `diag_ai_match.gd` pflanzt mit
+  (`flora=0` schaltet ab): Große Insel, 900 s, vier KIs laufen mit und ohne normal durch; von 130 Farnen standen am
+  Ende 74 (die KI fällt die ausgewachsenen, dazu Tiere und Bauplätze; bei 1000 Bäumen ist fast nirgends freie Fläche).
+- Ausbildungshalle neu (`tools/gebaeude/modelle/halle.py`, 840 Dreiecke), Handbuchbilder Halle, Farn, Feuerregen neu.
+- Tests: `test_fern.gd`, `test_map_flora.gd`, `test_impact_burst.gd`; Optik `diag_impact_look.gd`, `diag_map_flora.gd`.
+- Spielstand-Rundlauf (120 s): Große Insel mit Farnen und Dornen identisch. Flusstal wich bei drei Braves ab, die beim
+  Speichern auf dem Weg in einen Turm auf dessen Grundriss standen (das Laden stellt sie daneben,
+  `GameSnapshot`), Vier Rampen (ohne Flora) bei der Höhe eines Holzstapels um 3 cm (nicht untersucht).
+- Danach auf Nutzerwort: Farne zählen bei den Tieren mit (`animal_cap`, `count_trees_near(..., with_ferns)`), gefressen
+  werden nur ausgewachsene.
+- Gemessen zur festen Obergrenze von 1000 Bäumen (`benchmark_tree_cap.gd`, niemand fällt): der Wald hört überall von
+  selbst bei 8 bis 10 % der begehbaren Zellen auf (Vier Rampen 4 %). Die Insel erreicht das mit 971 Bäumen, die großen
+  Karten stoßen vorher (meist unter 10 min) an die 1000 und bleiben bei 1 bis 3 %. 4000 statt 1000 Bäume kosten rund
+  0,3 ms je Bild und 2 bis 3 ms je Simulationstakt (vor dem Umbau).
+- Daraufhin (Nutzervorgabe 1000 / 4000 / 8000, Farne Wurzel × 15, nur Skirmish-Karten): `set_max_trees` mit Anteil je
+  72er-Feld, `ANIMAL_CAP_MAX` 500, Wachstumsliste statt Lauf über alle Bäume, Vermehrung über die Takte verteilt,
+  Flächenabfragen über `_pos_buckets`, Minimap-Bäume als Bild. Der Takt kostet mit 8000 Bäumen jetzt weniger als vorher
+  mit 1000. Tests `test_tree_cap.gd`, Werte in der Spec §5 „Obergrenzen für Bäume und Farne“.
+- Abnahme durch den Nutzer offen: Wirkung der Einschläge in Bewegung, Menge der Flora, Halle.
+
+### 2026-12-22: Affenrudel größer, Teilung wird wiederholt
+
+- Affen: Platz ab 4 statt 5 Bäumen (`ANIMAL_SPAWN_TREES_MONKEY`), Rudel bis 6 statt 5 (`ANIMAL_MONKEY_HERD_MAX`, gilt auch
+  beim Ansiedeln und bei Stampede), zweite Mutter bei 4 Tieren zu 20 %, ab 5 immer; neu eine dritte
+  (50 % bei 5, immer ab 6; `ANIMAL_THIRD_MOTHER_CHANCE`). `give_birth` lässt dafür zwei Tiere über der Höchstgröße zu.
+- Wilde Rudel über der Höchstgröße versuchen die Teilung bei jedem Geburtstakt neu (`_tick_population`). Vorher nur bei
+  der Geburt: in einer Simulation der alten Werte (kleine Insel, 30 min, ungestört) saßen am Ende rund 10 Rehrudel fest.
+- `split_herd` nimmt keine Tiere mehr mit, die gerade fliegen oder purzeln.
+- Plage-Affen schlagen mit 8 (Tritt) statt 6 Schaden zu (`PLAGUE_DAMAGE_MONKEY`).
+- Tests: `test_animals.gd::test_a_herd_without_room_splits_later`, `test_a_monkey_herd_holds_six_and_needs_four_trees`.
+
+### 2026-12-22: Schadenszauber an Goleminnen, Fahrzeugen und Tieren
+
+- Schwarm 10/s, Tiere zählen als Ziel und fliehen (auch Plage), Dampfpanzer ausgenommen. Lavakontakt je Sekunde ein Treffer
+  (`Unit.lava_contact`, Golems 40), gemessen am Trefferkreis bzw. Rumpf. Tornado 20/s, Supertornado 30/s an ungehärteten Golems.
+  Flächenzauber treffen Golems am Trefferkreis, die Reichweite zählt bis dorthin (`docs/game_spec.md` §6).
+- Gemessen (`test_spell_damage.gd`): Feuerregen auf eine 60-m-Golemin 1340 Schaden durch Einschläge, dazu der Brand.
+- `LAVA_PATH_MARGIN` (0,7 m) blieb: Fahrzeuge, die dicht an Lava vorbeifahren, können sie jetzt mit dem Rumpf streifen.

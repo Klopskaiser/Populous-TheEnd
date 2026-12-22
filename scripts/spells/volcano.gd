@@ -25,6 +25,7 @@ func _init() -> void:
 	charge_cost = Balance.SPELL_VOLCANO_CHARGE_COST
 	max_charges = Balance.SPELL_VOLCANO_MAX_CHARGES
 	cast_range = Balance.SPELL_VOLCANO_CAST_RANGE
+	reaches_body = true
 	effect_delay = Balance.SPELL_EFFECT_DELAY_LATE
 
 

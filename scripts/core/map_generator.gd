@@ -141,6 +141,13 @@ static func map_size(map_id: String) -> int:
 		"kontinent", "inselreich", "rampen": return HUGE_SIZE
 	return STANDARD_SIZE
 
+## Most wild trees on a skirmish map (user spec 2026-12-22), by its size.
+static func max_trees(map_id: String) -> int:
+	match map_size(map_id):
+		STANDARD_SIZE: return Balance.TREE_MAX_SMALL
+		LARGE_SIZE: return Balance.TREE_MAX_MEDIUM
+	return Balance.TREE_MAX_HUGE
+
 ## Jede Karte IST eine Scheibe (Phase 10j) — die Maske ist keine Kosmetik der
 ## Minimap mehr, sie ist die Welt. Bleibt als Funktion erhalten, damit die Absicht
 ## dokumentiert und die Minimap testbar bleibt.

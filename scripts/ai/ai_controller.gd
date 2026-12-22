@@ -2864,7 +2864,7 @@ func _shaman_at_home(shaman: Unit, threat: Dictionary) -> bool:
 func _own_units_near(at: Vector3, radius: float) -> bool:
 	if unit_manager == null:
 		return false
-	for u in unit_manager.get_units_in_radius(at, radius):
+	for u in unit_manager.get_units_touching(at, radius):   # an own giant counts with her body
 		if u.tribe_id == tribe.id and u.state != Unit.State.DEAD:
 			return true
 	return false

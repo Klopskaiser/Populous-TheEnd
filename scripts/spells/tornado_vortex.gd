@@ -49,6 +49,11 @@ const SPIN_SPEED: float = 7.0        # rider angular speed (rad/s)
 const FLING_SPEED: float = 12.0      # horizontal release speed
 const FLING_UP: float = 3.5
 const FALL_DAMAGE: int = Balance.TORNADO_FALL_DAMAGE   # applied on landing
+## Golems are too heavy to be whirled up; one that is not hardened takes this much a second while her
+## hit circle touches the funnel's ground circle (user spec 2026-12-22), dealt every GOLEM_INTERVAL.
+var golem_dps: float = Balance.TORNADO_GOLEM_DPS
+const GOLEM_INTERVAL: float = 0.2
+var _golem_timer: float = 0.0
 
 # --- Siege engines (phase 7f) ------------------------------------------------------
 ## A catapult/fire ram too heavy to whirl up like a unit gets a survival window:
@@ -158,6 +163,10 @@ func tick(delta: float) -> void:
 		_pickup_timer = 0.2
 		_pick_up_units()
 		_shred_trees_and_scatter_piles()
+	_golem_timer -= delta
+	while _golem_timer <= 0.0:
+		_golem_timer += GOLEM_INTERVAL
+		_batter_golems()
 	_tick_riders(delta)
 	_tick_animal_riders(delta)
 	_affect_siege_engines(delta)
@@ -261,6 +270,18 @@ func _pick_up_units() -> void:
 		u.throw_carrier = self
 		_riders.append({"unit": u, "time": 0.0, "angle": randf() * TAU})
 	_pick_up_animals()
+
+
+## Damage to the golems the funnel touches (golem_dps) — tribe-blind like the rest of it.
+func _batter_golems() -> void:
+	if unit_manager == null:
+		return
+	for u in unit_manager.vehicles.duplicate():
+		if not is_instance_valid(u) or not (u is Golem) or u.state == Unit.State.DEAD \
+				or (u as Golem).is_hardened() or UnitManager.body_dist(position, u) > radius:
+			continue
+		u.note_harm(self)   # kill statistics: counts for the caster
+		u.take_damage(int(round(golem_dps * GOLEM_INTERVAL)))
 
 
 ## Animals in the funnel ride it like the units (user spec 2026-12-22; before, it flung them

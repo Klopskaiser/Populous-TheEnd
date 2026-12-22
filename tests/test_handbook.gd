@@ -132,7 +132,7 @@ func test_terrain_and_trees_page() -> void:
 			"Tanne", "Laubbaum", "Bambus", "Palme"]:
 		check(t.contains(name), "%s on the terrain page" % name)
 	for id in [&"terrain_sand", &"terrain_grass", &"terrain_rock", &"terrain_scorched",
-			&"tree_standard", &"tree_leaf", &"tree_bamboo", &"tree_palm"]:
+			&"tree_standard", &"tree_leaf", &"tree_bamboo", &"tree_palm", &"tree_fern"]:
 		check(Handbook.image_path(id) != "" and t.contains(Handbook.image_path(id)), "%s pictured" % id)
 	check(t.contains("Wächst nur auf Sand") and t.contains("nur zum Ansehen"), "palm on sand only, decoration only to look at")
 	check(t.contains("bis 2 Holz") and t.contains("bis 3 Holz") and t.contains("bis 4 Holz"), "wood per type from Balance")

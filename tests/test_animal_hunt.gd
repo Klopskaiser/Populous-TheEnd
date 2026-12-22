@@ -512,33 +512,28 @@ func test_an_area_hunt_goes_on_until_the_herd_is_gone() -> void:
 	_free(w)
 
 
-func test_an_area_hunt_waits_while_everyone_has_meat() -> void:
-	# User request 2026-12-21: no herd wiped out for meat that expires.
+func test_an_area_hunt_goes_on_while_everyone_has_meat() -> void:
+	# User spec 2026-12-22: no pause any more, spare meat renews the oldest hunt buff.
 	var w: Dictionary = _world()
 	_site(w, Vector2i(40, 64))
-	_people(w, 2)   # 12 people: two meat
+	_people(w, 1)   # 6 people: one meat covers them
 	var herd: Array[Animal] = _herd(w, 4, Vector2i(64, 64))
 	var braves: Array[Unit] = _braves(w, 3, Vector2i(54, 64))
+	var t: Tribe = w.tribes[0]
 	check(w.tc.order_hunt_area(braves, Rect2(58.0, 58.0, 16.0, 14.0)) == 3, "all three take the order")
-	var waiting: Callable = func() -> int:
-		return braves.filter(func(b: Unit) -> bool: return (b as Brave).hunt_waiting).size()
-	check(waiting.call() == 1, "two go, the third waits: two meat are enough for 12 people")
-	check(CursorCountLabel.hunt_wait_reason(w.tribes[0]) == "genug Fleisch", "and the label says why")
-	check(_until(w, 120.0, func() -> bool: return waiting.call() == 3), "both home: all wait")
-	check(w.tribes[0].hunt_meat_delivered == 2 and w.am.alive_count() == 2, "two animals are spared")
-	var stand: Vector3 = braves[0].position
-	_tick(w, 10.0)
-	check(w.am.alive_count() == 2 and braves[0].state == Unit.State.HUNT
-		and braves[0].position.distance_to(stand) < 2.0, "they keep the order and stand")
-	w.tribes[0].tick_meat(Balance.MEAT_BUFF_TIME + 1.0)   # (this world does not tick its tribes)
-	check(w.tribes[0].hunt_buffs.is_empty(), "the buffs run out")
-	check(_until(w, 120.0, func() -> bool: return w.tribes[0].hunt_meat_delivered >= 3),
-		"and the hunt goes on")
-	for a in herd:
-		AnimalHarm.hurt(a, 999)
+	check(braves.all(func(b: Unit) -> bool: return b.hunt_animal != null), "and all three go at once")
+	check(_until(w, 120.0, func() -> bool: return t.hunt_meat_delivered >= 1), "the first meat")
+	t.tick_meat(50.0)   # (this world does not tick its tribes)
+	var before: int = t.hunt_meat_delivered
+	check(t.hunt_buffs.size() == 1 and t.hunt_buffs[0] < 41.0, "everyone is covered, 40 s left")
+	check(_until(w, 180.0, func() -> bool: return t.hunt_meat_delivered > before), "the hunt goes on")
+	check(t.hunt_buffs.size() == 1 and is_equal_approx(t.hunt_buffs[0], Balance.MEAT_BUFF_TIME),
+		"and renews the one buff (%s)" % t.hunt_buffs)
+	check(_until(w, 240.0, func() -> bool: return t.hunt_meat_delivered == herd.size()),
+		"until all four are brought home (%d)" % t.hunt_meat_delivered)
 	var all_idle: Callable = func() -> bool:
 		return braves.all(func(b: Unit) -> bool: return b.state == Unit.State.IDLE)
-	check(_until(w, 60.0, all_idle), "no animal left: nobody waits for ever")
+	check(_until(w, 60.0, all_idle), "no animal left: the order is over")
 	_free(w)
 
 

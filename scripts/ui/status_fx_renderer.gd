@@ -365,7 +365,7 @@ func _append_tree_flames(counts: Array[int], up: Vector3, right: Vector3,
 		return
 	var e: Dictionary = _effects[BURNING_INDEX]
 	var mm: MultiMesh = e.mm
-	for tree in _tree_manager.trees:
+	for tree in _tree_manager.burning_trees():
 		if counts[BURNING_INDEX] >= int(e.cap):
 			return
 		if not is_instance_valid(tree) or not tree.is_burning():

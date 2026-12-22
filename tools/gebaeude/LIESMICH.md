@@ -110,7 +110,7 @@ Hütte 4, Palisadenriegel durch die Kasernenwand und frei endende Querfirste der
 | `forester` | 35 (12) | 0 / 0 | Blockhütte: Schwellen, Eckpfosten, Rähm, Sparrenpaare, First |
 | `workshop` | 104 (35) | 0 / 7 | Halle mit Bindungen, Quergiebel von Torhaus und Zwerchgiebel bis zum Hallensparren |
 | `airship_wharf` | 90 (30) | 0 / 19 (Helling-Pfosten durchs Deck, Streben in den Hüllenstreben) | Schuppen, Helling-Unterbau mit Ringen, Streben zur Gondel, Kranmast mit Ausleger |
-| `training_hall` | 62 (21) | 0 / 0 | Halle mit Bindungen, Sparren, First; Schornstein ohne Balken |
+| `training_hall` | 52 (18) | 0 / 0 | Halle mit Bindungen, Sparren, First; Torbogen, Zahnradgerüst, Sonnenuhr und Werkbank ohne Balken |
 | `sawmill` | 39 (13) | 0 / 12 (Pfosten und Wandbalken an der Stelle der Hüllenpfosten, offener Schuppen) | Pfostenbau: Vorderpfosten, Pfosten an Rückwand und Seitenwänden, Schwelle und Riegel, Rahm vorn, Wandrahm hinten, Sparren unter dem Pultdach, Gattersäulen mit Gatterhaupt |
 | `reinforced_watchtower` | 100 (34) | 4 / 4 (die vier Eckpfosten-Stümpfe über dem Deck, offen und durchs Deck) | acht Pfostenketten über fünf Ebenen, Ringe, vier Treppen-Diagonalen, Streben zum Deckring, vier Deckbalken, vier Eckpfosten-Stümpfe |
 | `animal_farm` | 42 (14) | 0 / 0 | Scheune: Schwellen auf dem Sockel (vorn bis an die Torpfosten), Eck-, Bund- und Torpfosten, Rahm, Zange, drei Sparrenpaare in zwei Stücken, First, Königspfosten; Zaun, Trog, Heu, Kletterbaum, Fleischgestell, Fleisch und Tiere ohne Balken |
@@ -136,7 +136,7 @@ effekt('hut3', 'rauch', (0.95, 0.80, 4.75), staerke=0.85)
   (Feuerschale, Becken), `staub` (Sägestaub, Übungsplatz; in Stößen), `licht` (Lichtpunkte,
   braucht `farbe`), `blatt` (Blätter über einem Beet). `farbe=(r, g, b)` ersetzt die Farbe der
   Art, zum Beispiel weißer Dampf als `rauch`.
-- `staerke` skaliert Größe und Steighöhe. 1,0 ist der Schornstein der Ausbildungshalle (Rauch
+- `staerke` skaliert Größe und Steighöhe. 1,0 war der Schornstein der alten Ausbildungshalle (Rauch
   steigt gut 3 m), Hütten liegen bei 0,7 bis 0,9, die große Feuerschale des Feuertempels bei 2,0.
 - Der Lauf schreibt `assets\models\buildings\<modell>_effekte.json` (Spielkoordinaten) und nennt
   Zahl und Arten im Protokoll. Ein Modell ohne `effekt()` bekommt keine Datei und im Spiel keine
@@ -287,7 +287,7 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 | `werkstatt` | `workshop.glb` | 7 × 4 | 422 | `stamm_rad` | `werkstatt_rad` |
 | `werft` | `airship_wharf.glb` | 8 × 8 | 530 | `stamm_ballon` | – |
 | `reinkarnation` | `reincarnation_site.glb` | 3 × 3 | 268 | `stamm_mond` | `reinkarnation_licht` (leuchtet 0,30), `reinkarnation_zahn`, Anstrich `stamm_reinkarnation_rand` |
-| `halle` | `training_hall.glb` | 4 × 4 | 367 | `stamm_hammer` | – |
+| `halle` | `training_hall.glb` | 4 × 4 | 840 | `stamm_hammer` | `halle_kammrad`, `halle_messing`, `halle_zifferblatt`, `halle_bretter`, `halle_hellholz` |
 | `saegewerk` (Auftrag `saege`) | `sawmill.glb` | 7 × 7 | 1090 | `stamm_saege` | `saegewerk_stahl`, `saegewerk_kupfer`, `saegewerk_brett`, `saegewerk_rad`, `saegewerk_kessel` |
 | `wachturm2` (Auftrag `turm2`) | `reinforced_watchtower.glb` | 3 × 3 | 504 | `stamm_auge` (wie Wachturm) | – |
 | `dampfhalle` (Auftrag `dampf`) | `steam_factory.glb` | 8 × 10 | 1506 (Hülle 1276, fünf bewegte Teile 230) | `stamm_zahnrad` | `dampfhalle_wand` (Bretterwand), `dampfhalle_luefter`, `dampfhalle_rad`, `dampfhalle_kupfer`, `dampfhalle_stahl`, `dampfhalle_kessel`, `dampfhalle_riemen`, `dampfhalle_kohle` |
@@ -330,6 +330,13 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
   soll nach Lehr- und Weihestätte aussehen, nicht nach Rüstungsschmiede. **Reinkarnationsstätte
   ohne Bodenfleck:** kein Moos oder Gras am Modell, Zähne und Schale stehen direkt im Gelände,
   damit sie auf Sand, Gras und Fels gleich gut passt.
+- **Ausbildungshalle neu (Nutzervorgabe 2026-12-22):** die alte (Fachwerk, Schornstein mit Esse, Amboss, Steinpodest)
+  sah aus wie eine Schmiede; gewünscht war mehr Holz, weniger Stein, in einer Reihe mit den übrigen
+  Ausbildungsgebäuden, Mechanikertraining. Jetzt Bretterhalle mit Strohdach, hoher Torbogen als halbes Kammrad (sieben
+  Kämme), Gerüst mit Holzkammrad und kleinem Messingrad (`zahnrad()` mit `dicke`), Sonnenuhr auf einem Baumstumpf
+  (Zifferblatt 20° zur Südkamera geneigt), Werkbank. Der Hammer sitzt als Nabe in Kammrädern (`nabe()`). Damit sind
+  Podest und Schornstein der Vorgaben vom 2026-12-10 überholt. Gebaut auf der Werkbank
+  (`werkbank_bauen.sh halle`), GLB und beide JSON nach `assets\models\buildings\` kopiert, alte Texturen gelöscht.
 - Innenskelett: seit 2026-12-10 haben alle Dorfgebäude eins (Abschnitt „Innenskelett“, Tabelle
   „Skelette der Dorfgebäude“).
 

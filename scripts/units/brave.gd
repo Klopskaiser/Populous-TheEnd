@@ -342,7 +342,6 @@ func _on_hunt_cleared() -> void:
 	hunt_area_poly = PackedVector2Array()
 	hunt_area_herds = PackedInt32Array()
 	_hunt_area_skip.clear()
-	hunt_waiting = false
 
 
 # --- Area hunt (key L "Tiere jagen", user request 2026-12-21) ----------------------------
@@ -357,8 +356,6 @@ var hunt_area_herds: PackedInt32Array = PackedInt32Array()
 ## Animals this brave could not get at (lost, no way there): not tried again.
 var _hunt_area_skip: Dictionary = {}
 var _hunt_area_timer: float = 0.0
-## Stands and waits because the tribe needs no more meat now (user request 2026-12-21).
-var hunt_waiting: bool = false
 
 
 func has_hunt_area() -> bool:
@@ -376,8 +373,7 @@ func order_hunt_area(area: Rect2, poly: PackedVector2Array, herds: PackedInt32Ar
 		return false
 	set_hunt_area(area, poly, herds)
 	_set_state(State.HUNT)
-	if not _hunt_waits():
-		_seek_area_quarry()   # at once, so a group spreads over the animals
+	_seek_area_quarry()   # at once, so a group spreads over the animals
 	return true
 
 
@@ -387,17 +383,6 @@ func set_hunt_area(area: Rect2, poly: PackedVector2Array, herds: PackedInt32Arra
 	hunt_area_herds = herds
 	_hunt_area_skip.clear()
 	_hunt_area_timer = 0.0
-
-
-## Is there no use for more meat now? Then the brave stays where it is and asks again every
-## HUNT_AREA_WAIT, so a herd is not wiped out for meat that expires.
-func _hunt_waits() -> bool:
-	hunt_waiting = tribe != null and not tribe.hunt_meat_wanted()
-	if hunt_waiting:
-		_hunt_area_timer = Balance.HUNT_AREA_WAIT
-		_hunt_walking = false
-		_clear_path()
-	return hunt_waiting
 
 
 ## Picks the next animal of the area; false when there is none.
@@ -429,22 +414,14 @@ func resume_hunt(a: Animal, prey_kind: int, area: Array, follow_herd: bool) -> v
 		_set_state(State.HUNT)
 
 
-## Between two animals: wait while no meat is needed, else look for the next while walking to
-## the middle of the area; nothing there either: the area is hunted out.
+## Between two animals: look for the next while walking to the middle of the area; nothing
+## there either: the area is hunted out. It never waits, whatever meat the tribe has (user spec
+## 2026-12-22): more meat renews the hunt buffs (Tribe.deliver_hunt_meat).
 func _tick_hunt_area(delta: float) -> void:
 	_hunt_striking = false
 	_hunt_area_timer -= delta
-	if hunt_waiting and _hunt_area_timer > 0.0:
+	if _hunt_area_timer <= 0.0 and _seek_area_quarry():
 		return
-	if _hunt_area_timer <= 0.0:
-		if _hunt_waits():
-			# Its herds are gone meanwhile (others hunted too): nothing to wait for.
-			if not hunt_area_herds.is_empty() and AnimalHarm.next_in_area(hunt_area, hunt_area_poly,
-					hunt_area_herds, position, tribe_id, _hunt_area_skip) == null:
-				_end_hunt()
-			return
-		if _seek_area_quarry():
-			return
 	var c: Vector2 = hunt_area.get_center()
 	var goal: Vector3 = Vector3(c.x, 0.0, c.y)
 	if _flat_dist(position, goal) <= Balance.HUNT_DELIVER_RADIUS or not _hunt_walk(goal, delta) \
@@ -706,7 +683,7 @@ func _golem_haul_valid() -> bool:
 func order_chop(tree: TreeResource) -> bool:
 	if not can_take_orders() or not can_gather_wood():
 		return false
-	if tree == null or not is_instance_valid(tree) or tree.felled_flag:
+	if tree == null or not is_instance_valid(tree) or not tree.is_fellable():
 		return false
 	_interrupt_tasks()
 	task_tree = tree
@@ -1691,6 +1668,13 @@ func _tick_job_chop(delta: float) -> void:
 	_face_toward(task_tree.position)
 	_chop_timer -= delta
 	if _chop_timer <= 0.0:
+		if site_chop and task_tree.wood_yield() <= 0:
+			# A young fern (or sapling) on the plot: it comes down in one go, without wood
+			# (user spec 2026-12-22). Straight on to the next work of the site.
+			tree_manager.clear_tree(task_tree)
+			task_tree = null
+			_end_subtask()
+			return
 		_begin_load(false)
 		carried_wood += tree_manager.harvest_tree(task_tree)
 		# Full load (2026-12-20): keep chopping until the load is full or the site
