@@ -20,8 +20,9 @@ var _pages: Array[Control] = []
 const SURVIVAL_PAGE: int = 4
 ## Index of the save-game page in _pages (2026-11-23).
 const LOAD_PAGE: int = 5
-## Sub-menus of the root page (user spec 2026-12-12): "Szenarios" holds the survival
-## scenarios, "Kampagne" the start mission; neither is on the root page any more.
+## Sub-menus of the root page: "Szenarios" (user spec 2026-12-12) holds the survival and
+## vehicle scenarios and, since 2026-12-22, the start mission; "Kampagne" is the solar
+## system with the six main campaigns (CampaignScreen, a full-screen page of its own).
 const SCENARIOS_PAGE: int = 6
 const CAMPAIGN_PAGE: int = 7
 ## "Fahrzeugszenarien" under "Szenarios" (user spec 2026-12-12).
@@ -29,6 +30,7 @@ const VEHICLES_PAGE: int = 8
 var _load_list: VBoxContainer = null
 var _load_status: Label = null
 var _center: CenterContainer = null
+var _campaign: CampaignScreen = null
 ## The veil over the background battle and the battle's Main (null until it runs).
 var _background: ColorRect = null
 var _battle: Node = null
@@ -234,6 +236,21 @@ func _make_page(title_text: String) -> VBoxContainer:
 func _show_page(index: int) -> void:
 	for i in range(_pages.size()):
 		_pages[i].visible = i == index
+	if _battle != null:
+		_rest_battle(index == CAMPAIGN_PAGE)
+
+
+## The campaign screen covers the background battle completely: it rests meanwhile and its
+## world is not drawn.
+func _rest_battle(rest: bool) -> void:
+	_battle.process_mode = Node.PROCESS_MODE_DISABLED if rest else Node.PROCESS_MODE_INHERIT
+	if is_inside_tree():
+		get_viewport().disable_3d = rest
+
+
+func _exit_tree() -> void:
+	# The match that follows draws into the same viewport.
+	get_viewport().disable_3d = false
 
 
 func _add_button(vb: VBoxContainer, text: String, handler: Callable) -> Button:
@@ -251,7 +268,7 @@ func _add_button(vb: VBoxContainer, text: String, handler: Callable) -> Button:
 func _build_root_page() -> Control:
 	var vb: VBoxContainer = _make_page("Hauptmenü")
 	_add_button(vb, "Neues Skirmish", func() -> void: _show_page(1))
-	_add_button(vb, "Kampagne", func() -> void: _show_page(CAMPAIGN_PAGE))
+	_add_button(vb, "Kampagne", _open_campaign)
 	_add_button(vb, "Szenarios", func() -> void: _show_page(SCENARIOS_PAGE))
 	_add_button(vb, "Debugschlacht", _start_debug_battle)
 	_add_button(vb, "Spielstand laden", _open_load_page)
@@ -273,11 +290,13 @@ func _open_handbook() -> void:
 	_handbook.open()
 
 
-## "Szenarios" (user spec 2026-12-12): the way to the survival scenarios.
+## "Szenarios" (user spec 2026-12-12): the way to the survival and vehicle scenarios; the
+## start mission moved here from "Kampagne" (user spec 2026-12-22).
 func _build_scenarios_page() -> Control:
 	var vb: VBoxContainer = _make_page("Szenarios")
 	_add_button(vb, "Survivalszenarien", func() -> void: _show_page(SURVIVAL_PAGE))
 	_add_button(vb, "Fahrzeugszenarien", func() -> void: _show_page(VEHICLES_PAGE))
+	_add_button(vb, "Startmission", _start_mission)
 	vb.add_child(HSeparator.new())
 	_add_button(vb, "Zurück", func() -> void: _show_page(0))
 	return vb.get_parent() as Control
@@ -304,22 +323,19 @@ func _build_vehicles_page() -> Control:
 	return vb.get_parent() as Control
 
 
-## "Kampagne" (user spec 2026-12-12): the start mission.
+## "Kampagne" (user spec 2026-12-22): the solar system of the six main campaigns. The page
+## builds itself when it is opened first (_open_campaign).
 func _build_campaign_page() -> Control:
-	var vb: VBoxContainer = _make_page("Kampagne")
-	# The campaign missions (user spec 2026-12-20, MissionCatalog), in their order.
-	for id in MissionCatalog.ids():
-		var mission_id: StringName = id
-		var button: Button = _add_button(vb, "%s: %s" % [
-			MissionCatalog.heading(mission_id), MissionCatalog.title(mission_id)],
-			func() -> void: _launch(MatchConfig.mission(mission_id)))
-		button.tooltip_text = "%s\nWelt: %s" % [MissionCatalog.brief(mission_id),
-			MissionCatalog.world_name(mission_id)]
-	vb.add_child(HSeparator.new())
-	_add_button(vb, "Startmission", _start_mission)
-	vb.add_child(HSeparator.new())
-	_add_button(vb, "Zurück", func() -> void: _show_page(0))
-	return vb.get_parent() as Control
+	_campaign = CampaignScreen.new()
+	_campaign.back_requested.connect(func() -> void: _show_page(0))
+	_campaign.mission_requested.connect(func(id: StringName) -> void: _launch(MatchConfig.mission(id)))
+	add_child(_campaign)
+	return _campaign
+
+
+func _open_campaign() -> void:
+	_show_page(CAMPAIGN_PAGE)
+	_campaign.open()
 
 
 ## Survival scenarios (user spec 2026-11-16): the 20-wave survival and the

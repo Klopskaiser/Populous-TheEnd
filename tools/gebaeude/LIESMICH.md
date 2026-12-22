@@ -220,6 +220,16 @@ Seit 2026-12-21 abends dazu `pilze` (`decor/mushrooms.glb` mit `mushroom_1` Stei
 `wildnis_dornlaub`, `wildnis_beere`. Einzeln bauen: `bash tools/gebaeude/werkbank_bauen.sh wildnis pilze` (nicht
 zwei Aufträge desselben Moduls gleichzeitig: sie teilen die Werkbank).
 
+## Requisiten der Spanwelt (Mission I.2, seit 2026-12-22)
+
+Das Modul `modelle/spanwelt.py` baut sieben Aufträge: `kaefig` (`buildings/prison_cage.glb`, 688 Dreiecke),
+`kaefigwagen` (`decor/cage_wagon.glb`, 1432), `grossfeuer` (`decor/great_fire.glb`, 1350), `sprungstein`
+(`decor/jump_stone.glb`, 763), `stumpf` (`decor/tree_stump.glb`, 40), `holzstapel` (`decor/wood_stack.glb`, 608) und
+`schwerter` (`decor/sword_rack.glb`, 361). GLBs nach `assets\models\buildings\` und `decor\` kopieren, die beiden
+`_effekte.json` (großes Feuer, Sprungstein) nach `assets\models\buildings\`. Namen, an denen das Spiel hängt: das
+Netz `door` mit dem Ursprung in der Mitte des Türblatts (`PrisonCage.throw_door`), die Räder `Wheel1` bis `Wheel4` mit
+dem Ursprung in der Nabe (`CageWagon`), das Material `runen` (`DecorProp.set_glowing`).
+
 ## Module: ein Gebäude je Datei (seit 2026-12-09)
 
 Weitere Gebäude liegen als `modelle\<modul>.py` neben dem Kern. Ein Modul holt sich den

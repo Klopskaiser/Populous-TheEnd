@@ -328,7 +328,7 @@ static func terrain_page() -> String:
 		+ "nichts gebaut werden kann. Er wächst nicht und sprosst nicht. Braves roden ihn wie " \
 		+ "einen Baum, Feuer brennt ihn nieder; danach ist der Weg frei.")
 	t += _entry("Farn", "%s, nur ausgewachsen" % _tree_facts(TreeResource.TreeType.FERN),
-		("Unterwuchs, wächst überall außer auf Sand und doppelt so schnell wie die Tanne. Auf freien " \
+		("Unterwuchs, wächst auf Gras und Fels, nur nicht auf Sand, und doppelt so schnell wie die Tanne. Auf freien " \
 		+ "Flächen breitet er sich auch doppelt so schnell aus, neben anderen Bäumen nur halb so gut. " \
 		+ "Junger Farn gibt kein Holz und wird bei Fällaufträgen stehen gelassen; wer dort baut, räumt " \
 		+ "ihn weg. Er hält niemanden auf. Feuer, Stürme und Bolzen vernichten ihn."), &"tree_fern")

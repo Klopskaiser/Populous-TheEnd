@@ -152,6 +152,14 @@ static var dbg_island_fills: int = 0
 static var dbg_island_us: int = 0
 
 
+## The next reachability question sees the grid as it is now, not up to
+## ISLAND_REFRESH_MS old. For rare moments when somebody stands on ground that has only
+## just opened and must be able to walk off at once (PrisonCage, 2026-12-22).
+func refresh_islands() -> void:
+	if _islands_dirty:
+		_islands_computed_ms = -ISLAND_REFRESH_MS
+
+
 func same_island(a: Vector3, b: Vector3) -> bool:
 	var ia: int = island_at(nearest_walkable_cell(world_to_cell(a)))
 	return ia >= 0 and ia == island_at(nearest_walkable_cell(world_to_cell(b)))

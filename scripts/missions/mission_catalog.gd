@@ -8,6 +8,7 @@ class_name MissionCatalog extends RefCounted
 ## A mission world is its own map (MapGenerator.mission_map_ids()), not a skirmish map.
 
 const WOLF_1: StringName = &"wolf_1"
+const WOLF_2: StringName = &"wolf_2"
 
 ## `shamans`: index = tribe id, an empty name = that tribe has no shaman in the mission.
 const MISSIONS: Dictionary = {
@@ -21,6 +22,17 @@ const MISSIONS: Dictionary = {
 		"shamans": [ShamanKind.WEREWOLF, &""],
 		"brief": "Jäger der Harpie treiben die Wölfin aus ihrem Bau. Sie hat keine Zauber, "
 			+ "keinen Stamm und weiß nicht, was sie ist.",
+	},
+	WOLF_2: {
+		"campaign": "Die Werwölfin",
+		"number": 2,
+		"title": "Funkenflug",
+		"world": "Spanwelt",
+		"map": WorldSpanwelt.MAP_ID,
+		"tribes": 2,
+		"shamans": [ShamanKind.WEREWOLF, &""],
+		"brief": "Der erste Sprung wirft die Wölfin mitten in ein Lager der Harpie. Sie soll über "
+			+ "dem großen Feuer enden, doch die Flammen wecken etwas in ihr.",
 	},
 }
 
@@ -93,4 +105,6 @@ static func create(id: StringName) -> MissionScript:
 	match id:
 		WOLF_1:
 			return MissionWolf1.new()
+		WOLF_2:
+			return MissionWolf2.new()
 	return MissionWolf1.new()

@@ -9,16 +9,17 @@ in `01_welt_und_rahmen.md`, die Welten in `03_welten.md`. Jede Mission braucht a
 
 Seit 2026-12-20 sechs Missionen nach den Vorgaben vom selben Tag (kein Zauber am Anfang, Magie
 am Totem, je Mission eine Neuerung, der Weltensprung nie in der Zauberleiste). Ausgearbeitet in
-`04_kampagne_1_woelfin.md`; hier nur die Kurzfassung. I.1 ist gebaut.
+`04_kampagne_1_woelfin.md`; hier nur die Kurzfassung. I.1 und I.2 sind gebaut.
 
 **I.1 Gejagt** · Dornwildnis · Flucht, Schleichen, Sturm · ohne Basis · 6 bis 8 min
 Allein, ohne Zauber. Dem Jagdtrupp über den Dornkamm entkommen, das Dorf Federhang in die Knie
 zwingen (Jagdhalle, alle Bewaffneten), zum Totem gehen. Dort durchflutet sie Magie, sie springt
 eine Welt weiter. Neu: nichts.
 
-**I.2 Funkenflug** · Spanwelt · Sabotage · ohne Basis · 12 min
-In der Not der erste Feuerball. Holzlager und Katapulte niederbrennen; wer den Pferch öffnet,
-befreit Arbeiter, und jeder Befreite ist Mana. Neu: Feuerball.
+**I.2 Funkenflug** · Spanwelt · Ausbruch und Befreiung · ohne Basis · 12 bis 15 min
+Gefangen im Eisenkäfig vor dem großen Feuer lernt sie den Feuerball und sprengt sich frei. Vier
+Käfige mit Anhängern öffnen, zwei Katapulte anzünden, zum Sprungstein; jeder Befreite ist Mana.
+Einzelheiten in `06_mission_1_2_funkenflug.md`. Neu: Feuerball.
 
 **I.3 Zweihundert Scheite** · Nebeltal · Holzrennen, dann Verteidigung · erster Basisbau · 18 min
 Die Befreiten errichten den Reinkarnationsplatz. In 12 Minuten 200 Holz, dann den Ausfall des
@@ -284,7 +285,7 @@ Neu: die vier Goleminnen (ab jetzt als Zauber). Bausteine: B15, B02, B03, B20, B
 | Nr | Titel | Art | Welt | Basis | Neu |
 |---|---|---|---|---|---|
 | I.1 | Gejagt | Flucht, Schleichen, Sturm | Dornwildnis | nein | – |
-| I.2 | Funkenflug | Sabotage | Spanwelt | nein | Feuerball |
+| I.2 | Funkenflug | Ausbruch, Befreiung | Spanwelt | nein | Feuerball |
 | I.3 | Zweihundert Scheite | Holzrennen, Verteidigung | Nebeltal | ja | Hütte |
 | I.4 | Aufstand an der Furt | Angriff | Furtwacht | ja | Kaserne |
 | I.5 | Die drei Steine | Totems einnehmen | Steinhain | ja | Försterei, Baumwachstum |

@@ -119,6 +119,21 @@ func register(building: Building, tribe: Tribe) -> void:
 	building.destroyed.connect(_on_building_destroyed)
 
 
+## `building` changes hands (campaign I.2: the armoury once its guards are beaten). Whoever
+## is inside or in line for the old owner leaves it.
+func hand_over(building: Building, tribe: Tribe) -> void:
+	if not is_instance_valid(building) or building.tribe_id == tribe.id:
+		return
+	if building.has_occupants():
+		building.eject_occupants(false)
+	if building.tribe != null:
+		building.tribe.remove_building(building)
+	building.tribe_id = tribe.id
+	tribe.add_building(building)
+	_buildings_version += 1
+	building._rebuild_visuals()
+
+
 # --- Spatial index (perf 2026-12-07) -----------------------------------------------
 
 ## Bucket edge (m) of the coarse building grid. Buildings never move, so the index
@@ -189,6 +204,29 @@ func _ensure_index() -> void:
 func building_indices_touching(pos: Vector3, reach: float) -> PackedInt32Array:
 	_ensure_index()
 	return building_indices_near(pos, reach + _index_max_half)
+
+
+## Fire magic burst at `pos`: every building within `radius` hears of it
+## (Building.on_fire_blast, 2026-12-22).
+func fire_blast(pos: Vector3, radius: float, caster_tribe: int) -> void:
+	var at: Vector2 = Vector2(pos.x, pos.z)
+	var hit: Array[Building] = []   # first collected: a burst cage leaves the list
+	for i in building_indices_touching(pos, radius):
+		var b: Building = buildings[i]
+		if is_instance_valid(b) and b.health > 0 and b.footprint_distance_to(at) <= radius:
+			hit.append(b)
+	for b in hit:
+		b.on_fire_blast(caster_tribe, pos)
+
+
+## The building at `pos` that fire magic is meant for (Building.is_fire_target), or null.
+func fire_target_at(pos: Vector3) -> Building:
+	for i in building_indices_touching(pos, 0.5):
+		var b: Building = buildings[i]
+		if is_instance_valid(b) and b.health > 0 and b.is_fire_target() \
+				and b.footprint_distance_to(Vector2(pos.x, pos.z)) <= 0.5:
+			return b
+	return null
 
 
 func get_buildings_of_tribe(tribe_id: int) -> Array[Building]:

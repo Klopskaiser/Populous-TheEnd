@@ -76,7 +76,7 @@ Vorschläge, nach Kampagne geordnet. Fett ist, was ich als Nächstes bauen würd
 | Welt | Streudeko | Props | Kampagnengebäude |
 |---|---|---|---|
 | Dornwildnis (I.1) | Farne (gebaut), **Dornbüsche** als niedrige Sträucher, **Pilze** und Moospolster an Baumfüßen, umgestürzte Stämme | Lagerfeuer (gebaut), Sitzstamm (gebaut), **Jagdtrophäen** (Geweih am Pfahl), Fallen, Hochsitz, Knochen vor dem Bau der Wölfin | Hornposten (Wachturm mit Horn) |
-| Spanwelt (I.2) | **Baumstümpfe**, Spänehaufen, Sägemehl-Flecken im Boden | Holzstapel, Karren, Hackklotz mit Axt, Pferch mit Zaun | Brandziele: Sägegruben, Pferche |
+| Spanwelt (I.2) | **Baumstümpfe** (gebaut), Spänehaufen, Sägemehl-Flecken im Boden | Holzstapel (gebaut), großes Feuer (gebaut), Schwertständer (gebaut), Karren, Hackklotz mit Axt, Pferch mit Zaun | Brandziele: Sägegruben, Pferche |
 | Steinhain (I.5) | Heidekraut, kleine Steine in Reihen | Schleifspuren, Grabwerkzeug, Seilwinden | Grabungsgrube am Totem |
 | Kahle Höhe (I.6) | dürres Gras, Flechten | Steinmännchen, Opferschalen | Steinkreis |
 | Perlgrund (II.1) | Muscheln, Tang am Strand | Netze, Boote im Sand | versunkener Schrein |

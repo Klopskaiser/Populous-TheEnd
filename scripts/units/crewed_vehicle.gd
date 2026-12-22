@@ -37,6 +37,10 @@ const WHEEL_MAX_STEP: float = 1.0
 const BREAK_HEIGHT_SPAN: float = 3.5
 ## Seconds an abandoned (crewless) siege engine survives before it bursts.
 const UNCREWED_LIFETIME: float = 180.0
+
+## A vehicle a mission needs where it stands (campaign I.2, 2026-12-22): nobody else can
+## man it, and it does not fall apart for want of a crew.
+var bound_to_tribe: bool = false
 ## Auto-recrew (per-tribe toggle): a short-crewed / neutral GROUND vehicle pulls
 ## nearby military units in to man it. Coarse-grained scan (user spec: 1-2 s) over
 ## a small radius — cheap because vehicles are few (see _tick_auto_recrew).
@@ -196,6 +200,8 @@ func auto_attackable() -> bool:
 func capturable_by(other_tribe: int) -> bool:
 	if other_tribe == tribe_id:
 		return true
+	if bound_to_tribe:
+		return false
 	if boarded_count() == 0:
 		return true
 	return is_neutral() and _neutral_time >= Balance.VEHICLE_NEUTRAL_TAKEOVER_TIME
@@ -435,7 +441,7 @@ func drown() -> void:
 ## hook stays because it is the natural switch for a future vehicle that should
 ## survive abandonment.
 func destroys_when_uncrewed() -> bool:
-	return true
+	return not bound_to_tribe
 
 
 ## Whether the vehicle explodes when destroyed on the ground: it always bursts apart

@@ -41,6 +41,12 @@ func start() -> void:
 	pass
 
 
+## What of this mission goes into the next one (CampaignProgress.set_carry), read once it is
+## won: whole numbers by name.
+func carry_over() -> Dictionary:
+	return {}
+
+
 ## One simulation step (not while a frozen cutscene holds the world).
 func tick(_delta: float) -> void:
 	pass

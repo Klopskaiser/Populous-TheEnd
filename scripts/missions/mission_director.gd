@@ -14,7 +14,10 @@ class_name MissionDirector extends Node
 ##                                                   tilts it to a view from the side.
 ##                                                   Optional: "yaw" (radians) turns it
 ##                                                   (look_yaw), "arc" (metres) lifts it
-##                                                   on the way between two close views
+##                                                   on the way between two close views,
+##                                                   "track" (Callable -> Vector3) keeps
+##                                                   the view on something that moves,
+##                                                   also through the lines that follow
 ##   {"say": line id}                                show and speak a line, wait for it
 ##   {"wait": seconds}
 ##   {"call": Callable}                              do something (spawn, order, goal)
@@ -31,6 +34,8 @@ signal cutscene_started
 signal cutscene_ended
 signal title_card(heading: String, title: String, sub: String, seconds: float)
 signal flash(seconds: float)
+## Point the player to a spell in the bar (it pulses), or stop doing so.
+signal spell_hint(spell_id: StringName, on: bool)
 
 const PLAYER: int = 0
 ## Pause between two lines, seconds.
@@ -104,6 +109,7 @@ var _cam_from_yaw: float = 0.0
 var _cam_to_yaw: float = 0.0
 var _cam_arc: float = 0.0
 var _cam_moving: bool = false
+var _cam_track: Callable = Callable()
 var _saved_view: Vector3 = Vector3.ZERO
 var _saved_boom: float = 45.0
 var _saved_yaw: float = 0.0
@@ -289,15 +295,38 @@ func place_prop(kind: StringName, cell: Vector2i, yaw: float = 0.0) -> Vector3:
 
 
 ## A prop right at `pos` (no search); the wild trees there make room. `tilt` turns it
-## about its own length (local z, the fallen log lying on a slope).
-func place_prop_at(kind: StringName, pos: Vector3, yaw: float = 0.0, tilt: float = 0.0) -> void:
+## about its own length (local z, the fallen log lying on a slope). Returns its node
+## (null without a screen).
+func place_prop_at(kind: StringName, pos: Vector3, yaw: float = 0.0, tilt: float = 0.0) -> DecorProp:
 	pos.y = td.get_height(pos.x, pos.z)
 	props.append({"kind": kind, "pos": pos, "yaw": yaw, "tilt": tilt})
 	if tree_manager != null:
 		tree_manager.destroy_in_radius(pos, DecorProp.clear_radius(kind) + 0.6)
 	if is_inside_tree() and DisplayServer.get_name() != "headless":
-		add_child(DecorProp.create(kind, pos, yaw,
-			props.size() * 7919 + int(pos.x) * 31 + int(pos.z), tilt))
+		var prop: DecorProp = DecorProp.create(kind, pos, yaw,
+			props.size() * 7919 + int(pos.x) * 31 + int(pos.z), tilt)
+		add_child(prop)
+		return prop
+	return null
+
+
+## Many small props of one kind (tree stumps), drawn together (DecorProp.field). Look
+## only; nothing is noted in `props`.
+func place_prop_field(kind: StringName, spots: Array[Vector3], salt: int) -> void:
+	if spots.is_empty() or not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	for i in range(spots.size()):
+		spots[i].y = td.get_height(spots[i].x, spots[i].z)
+	var field: Node3D = DecorProp.field(kind, spots, salt)
+	if field != null:
+		add_child(field)
+
+
+## Blocks `size` x `size` cells around `pos` for walking (a prop nobody walks through).
+func block_ground(pos: Vector3, size: int) -> void:
+	var c: Vector2i = nav.world_to_cell(pos)
+	@warning_ignore("integer_division")
+	nav.fill_solid_region(Rect2i(c - Vector2i.ONE * (size / 2), Vector2i(size, size)), true)
 
 
 ## Fallen logs in the woods (2026-12-21, look only): `count` logs, each next to a
@@ -392,6 +421,37 @@ func place_fireplace(cell: Vector2i, seats: int = 2, turn: float = 0.0) -> Vecto
 		if nav.is_cell_walkable(nav.world_to_cell(at)):
 			place_prop_at(&"log_seat", at, -a - PI * 0.5)
 	return fire
+
+
+## Takes `unit` off the map without killing it (it stays in its tribe): nobody sees or
+## fights it until bring_back().
+func take_out(unit: Unit) -> void:
+	if is_alive(unit) and unit.in_world:
+		unit.held_by_mission = true   # no orphan (UnitManager._sweep_orphans)
+		unit_manager.remove_from_world(unit)
+
+
+## Puts a unit taken out back on the map at `pos`; one that is on it moves there at once.
+func bring_back(unit: Unit, pos: Vector3) -> void:
+	if not is_alive(unit):
+		return
+	if unit.in_world:
+		unit_manager.remove_from_world(unit)
+	unit.held_by_mission = false
+	unit.position = Vector3(pos.x, td.get_height(pos.x, pos.z), pos.z)
+	unit_manager.register(unit)
+
+
+## The unit leaves the story (it hides, it jumps to another world): no corpse, no loss
+## in the statistics.
+func dismiss(unit: Unit) -> void:
+	if not is_alive(unit):
+		return
+	if unit.in_world:
+		unit_manager.remove_from_world(unit)
+	if unit.tribe != null:
+		unit.tribe.remove_unit(unit)
+	unit.queue_free()
 
 
 ## Removes the wild trees within `radius` metres of `cell` (a clearing, a village).
@@ -700,12 +760,16 @@ func advance(delta: float) -> void:
 
 func _advance_cutscene(delta: float) -> void:
 	_step_time += delta
+	if _cam_track.is_valid():
+		_cam_to = _cam_track.call()
 	if _cam_moving and camera != null:
 		var t: float = clampf(_step_time / maxf(_step_length, 0.01), 0.0, 1.0)
 		t = t * t * (3.0 - 2.0 * t)
 		camera.rotation.y = lerp_angle(_cam_from_yaw, _cam_to_yaw, t)
 		camera.call("set_view", _cam_from.lerp(_cam_to, t),
 			lerpf(_cam_from_boom, _cam_to_boom, t) + _cam_arc * 4.0 * t * (1.0 - t))
+	elif _cam_track.is_valid() and camera != null:
+		camera.call("set_view", _cam_track.call(), float(camera.call("boom")))
 	if _step_time >= _step_length:
 		_next_step()
 
@@ -743,11 +807,13 @@ func _next_step() -> void:
 			return
 		if step.has("cam") or step.has("cam_return"):
 			_step_length = float(step.get("time", 1.0))
+			_cam_track = step.get("track", Callable())
 			if camera == null:
 				continue
 			_cam_from = camera.position
 			_cam_from_boom = float(camera.call("boom"))
-			_cam_to = _return_target() if step.has("cam_return") else step["cam"]
+			_cam_to = _return_target() if step.has("cam_return") \
+				else (_cam_track.call() if _cam_track.is_valid() else step["cam"])
 			_cam_to_boom = _saved_boom if step.has("cam_return") \
 				else float(step.get("boom", _cam_from_boom))
 			_cam_from_yaw = camera.rotation.y
@@ -767,6 +833,7 @@ func _return_target() -> Vector3:
 func _finish_cutscene() -> void:
 	_cut_active = false
 	_cam_moving = false
+	_cam_track = Callable()
 	_steps = []
 	if camera != null:
 		camera.set("input_locked", false)

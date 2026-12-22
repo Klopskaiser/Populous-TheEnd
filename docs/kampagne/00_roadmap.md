@@ -11,9 +11,18 @@ seit 2026-12-20 das kleinste Missionssystem mit Mission I.1 „Gejagt“ auf der
 | `03_welten.md` | die 23 Welten: 14 neue, 9 vorhandene Karten, Wiederverwendung |
 | `04_kampagne_1_woelfin.md` | Kampagne I in sechs Missionen (Vorgaben 2026-12-20), I.1 wie gebaut, Steckbrief Dornwildnis, Sprachausgabe |
 | `05_deko_und_vegetation.md` | Deko, Vegetation und Props der Welten: Grundsätze, drei Schichten, was gebaut ist (Lagerfeuer, Sitzstamm, Farne), Katalog je Welt, Reihenfolge |
+| `06_mission_1_2_funkenflug.md` | Mission I.2 nach der Fassung des Nutzers vom 2026-12-22, gebaut am selben Tag, Abnahme offen |
 | `anhang_technik_inventar.md` | was der Code für ein Missionssystem schon hergibt und was fehlt (am Code gelesen, 2026-12-19) |
 | `anhang_faktenblatt.md` | Karten, Goleminnen, Totem, Wellen, Fahrzeuge in Kurzform |
 | `alt_entwurf_1\` | erste Fassung mit anderer Geschichte; gilt nicht mehr, taugt als Ideenvorrat |
+
+## Vorgabe 2026-12-22: sechs Missionen je Schamanin
+
+Jede Kampagne hat immer **sechs** Missionen, zusammen 36. Die Dokumente hier planen für die Kampagnen II bis VI
+noch je fünf; dort fehlt also je eine Mission, die noch entworfen werden muss. Das Kampagnenmenü (Sonnensystem,
+`docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“) ist für die Werwölfin gebaut, die Missionen schalten sich
+nacheinander frei. Alle Kampagnen liegen im selben Sonnensystem mit 30 Bahnen: die Wölfin beginnt ganz außen (Bahnen 30
+bis 25), jede folgende Kampagne liegt weiter innen. Welten, die mehrfach vorkommen, behalten ihre Bahn.
 
 ## Was entsteht
 
@@ -112,6 +121,8 @@ Mission der Kampagnen III und IV, B29 (neue Welt) zwölf Missionen.
   Welt“ hat sich dabei bestätigt; am meisten Zeit kostet, Engstellen wirklich dicht zu bekommen.
 - Mission I.1 ist von einem Bot durchgespielt (fünf von sieben Läufen gewonnen, 5 bis 7,5
   Minuten), nicht von Hand. Schwierigkeit, Texte und Kamerafahrten brauchen dein Urteil.
+- Mission I.2 ist ebenso nur von einem Bot durchgespielt (acht von acht Läufen gewonnen, 10 bis 25
+  Minuten, 7 bis 18 Gerettete) und in Bildern angesehen.
 
 ## Was du entscheiden müsstest
 
@@ -126,7 +137,6 @@ Die Annahmen stehen ausführlich in `01_welt_und_rahmen.md`, Abschnitt 8. Kurz:
 
 ## Nächster Schritt
 
-I.1 von Hand spielen und die Vorschläge in `04_kampagne_1_woelfin.md` (Abschnitt „Eigene
-Zutaten“) bestätigen oder ändern. Danach I.2: die Spanwelt bauen, den Feuerball als ersten
-Zauber freigeben, Brandziele zählen und die Befreiten in die nächste Mission mitnehmen. Parallel
-dazu fehlen dem Missionssystem noch der Spielstand und der Kampagnenfortschritt.
+I.1 und I.2 von Hand spielen und die Vorschläge in `04_kampagne_1_woelfin.md` und
+`06_mission_1_2_funkenflug.md` (Abschnitte „Eigene Zutaten“) bestätigen oder ändern. Danach I.3.
+Dem Missionssystem fehlt noch der Spielstand.

@@ -26,7 +26,10 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 	bolt.setup(tribe.id, from, target, caster, ctx.unit_manager, ctx.terrain_data,
 		height * Balance.SHAMAN_CAST_HEIGHT_FRAC)
 	bolt.speed = Balance.FIREBALL_SPELL_SPEED
-	bolt.chase_target = acquire_target(ctx.unit_manager, target, tribe.id)
+	# Aimed at a cage the ball stays on it, whoever stands beside it (2026-12-22).
+	var bm: BuildingManager = ctx.unit_manager.building_manager
+	if bm == null or bm.fire_target_at(target) == null:
+		bolt.chase_target = acquire_target(ctx.unit_manager, target, tribe.id)
 	ctx.unit_manager.register_projectile(bolt)
 	return true
 

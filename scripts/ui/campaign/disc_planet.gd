@@ -1,0 +1,582 @@
+class_name DiscPlanet extends Node3D
+
+## One mission's world on the campaign's solar system map (user spec 2026-12-22): a disc
+## floating in space, seen at a slant. It is a likeness, not the mission's real map: the
+## big shapes of the world (a ridge, a river with fords, a stone circle), some trees and a
+## few of the game's buildings. LOOKS holds one entry per world; a look nobody drew yet
+## falls back to PLAIN.
+##
+## Everything is built once in build(); the disc then only turns (SolarSystemView).
+
+const RADIUS: float = 6.0
+const RINGS: int = 58
+const SEGMENTS: int = 176
+## How far down the rock below the disc reaches.
+const DEPTH: float = 4.6
+const TREE_TRIES: int = 2600
+
+const PLAIN: Dictionary = {
+	"sea": true, "sand": Color(0.72, 0.62, 0.42), "low": Color(0.30, 0.42, 0.20), "high": Color(0.42, 0.52, 0.28),
+	"rock": Color(0.40, 0.37, 0.34), "under": Color(0.34, 0.28, 0.24), "trees": "models/trees/tree.glb",
+	"tree_count": 200, "tree_size": 0.42, "air": Color(0.35, 0.60, 1.0), "clouds": 0.42, "cloud_tint": Color(1, 1, 1),
+	"pearl": Color(0.40, 0.55, 0.45),
+}
+
+## Per world only what differs from PLAIN.
+const LOOKS: Dictionary = {
+	&"dornwildnis": {
+		"low": Color(0.13, 0.25, 0.12), "high": Color(0.24, 0.36, 0.16), "rock": Color(0.33, 0.31, 0.31),
+		"tree_count": 620, "tree_size": 0.46, "air": Color(0.20, 0.72, 0.60), "clouds": 0.40,
+		"cloud_tint": Color(0.80, 0.93, 0.88), "pearl": Color(0.20, 0.52, 0.30),
+		"water_shallow": Color(0.14, 0.46, 0.42), "water_deep": Color(0.03, 0.20, 0.23),
+	},
+	&"spanwelt": {
+		"sea": false, "low": Color(0.52, 0.42, 0.27), "high": Color(0.63, 0.53, 0.36), "sand": Color(0.60, 0.48, 0.30),
+		"rock": Color(0.45, 0.36, 0.28), "under": Color(0.40, 0.30, 0.22), "tree_count": 46, "tree_size": 0.44,
+		"air": Color(0.95, 0.68, 0.34), "clouds": 0.36, "cloud_tint": Color(0.95, 0.84, 0.66),
+		"pearl": Color(0.78, 0.56, 0.30),
+	},
+	&"nebeltal": {
+		"low": Color(0.20, 0.36, 0.20), "high": Color(0.36, 0.45, 0.34), "rock": Color(0.42, 0.43, 0.46),
+		"tree_count": 520, "tree_size": 0.42, "air": Color(0.62, 0.78, 0.95), "clouds": 0.58,
+		"cloud_tint": Color(0.92, 0.96, 1.0), "pearl": Color(0.62, 0.76, 0.84),
+		"water_shallow": Color(0.22, 0.50, 0.58), "water_deep": Color(0.06, 0.22, 0.36),
+	},
+	&"furtwacht": {
+		"low": Color(0.34, 0.47, 0.20), "high": Color(0.50, 0.55, 0.28), "tree_count": 170, "tree_size": 0.44,
+		"trees": "models/trees/tree_leaf.glb", "air": Color(0.36, 0.62, 1.0), "clouds": 0.38,
+		"pearl": Color(0.28, 0.52, 0.86),
+		"water_shallow": Color(0.20, 0.56, 0.70), "water_deep": Color(0.05, 0.24, 0.48),
+	},
+	&"steinhain": {
+		"sea": false, "low": Color(0.42, 0.46, 0.28), "high": Color(0.56, 0.55, 0.38), "sand": Color(0.45, 0.35, 0.24),
+		"rock": Color(0.50, 0.48, 0.46), "tree_count": 150, "tree_size": 0.46, "trees": "models/trees/tree_leaf.glb",
+		"air": Color(0.62, 0.45, 1.0), "clouds": 0.34, "cloud_tint": Color(0.93, 0.88, 1.0),
+		"pearl": Color(0.60, 0.46, 0.86),
+	},
+	&"kahle_hoehe": {
+		"sea": false, "low": Color(0.36, 0.36, 0.33), "high": Color(0.62, 0.61, 0.58), "sand": Color(0.42, 0.38, 0.33),
+		"rock": Color(0.36, 0.36, 0.40), "under": Color(0.25, 0.25, 0.30), "tree_count": 14, "tree_size": 0.38,
+		"air": Color(0.70, 0.80, 1.0), "clouds": 0.30, "cloud_tint": Color(0.86, 0.90, 1.0),
+		"pearl": Color(0.78, 0.80, 0.88),
+	},
+	## The small rock a shaman stands on (ShamanStage).
+	&"pedestal": {
+		"sea": false, "low": Color(0.20, 0.26, 0.17), "high": Color(0.30, 0.34, 0.24), "sand": Color(0.30, 0.27, 0.24),
+		"rock": Color(0.34, 0.33, 0.36), "under": Color(0.30, 0.28, 0.32), "air": Color(0.40, 0.55, 1.0),
+	},
+}
+
+const STONE_KNOLLS: Array[Vector2] = [Vector2(-0.46, -0.20), Vector2(0.38, -0.40), Vector2(0.06, 0.52)]
+
+var look_id: StringName = &""
+var _look: Dictionary = {}
+var _noise: FastNoiseLite = FastNoiseLite.new()
+var _spin_root: Node3D = null
+
+
+static func look_of(id: StringName) -> Dictionary:
+	var out: Dictionary = PLAIN.duplicate()
+	out.merge(LOOKS.get(id, {}), true)
+	return out
+
+
+static func pearl_color(id: StringName) -> Color:
+	return look_of(id)["pearl"]
+
+
+## Builds the whole world. `layer`: the render layer (SolarSystemView lights the locked
+## worlds with a dimmer light on a layer of their own).
+func build(id: StringName, layer: int) -> void:
+	_begin(id)
+	_build_ground()
+	if bool(_look["sea"]):
+		_build_water()
+	_build_trees()
+	_build_places()
+	_build_sky()
+	set_render_layer(layer)
+
+
+## The floating rock a shaman stands on: flat on top at y = 0, `radius` metres wide.
+func build_pedestal(radius: float) -> void:
+	_begin(&"pedestal")
+	_build_ground()
+	scale = Vector3.ONE * radius / RADIUS
+
+
+func _begin(id: StringName) -> void:
+	look_id = id
+	_look = look_of(id)
+	_noise.seed = hash(String(id)) & 0xffff
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_noise.fractal_octaves = 4
+	_spin_root = Node3D.new()
+	add_child(_spin_root)
+
+
+func set_render_layer(layer: int) -> void:
+	for node in find_children("*", "VisualInstance3D", true, false):
+		(node as VisualInstance3D).layers = layer
+
+
+func set_spin(angle: float) -> void:
+	if _spin_root != null:
+		_spin_root.rotation.y = angle
+
+
+# --- The shape of each world -------------------------------------------------------------
+
+## 1 up to `inner`, 0 from `outer` on.
+static func _bump(d: float, inner: float, outer: float) -> float:
+	return 1.0 - smoothstep(inner, outer, d)
+
+
+## Height over the water line in world units; `p` runs over the unit disc, x east, y south.
+func height_at(p: Vector2) -> float:
+	var n: float = _noise.get_noise_2dv(p * 130.0)
+	var rough: float = _noise.get_noise_2dv(p * 420.0 + Vector2(900, 0))
+	var r: float = p.length()
+	var h: float = 0.30 + n * 0.14
+	match look_id:
+		&"pedestal":
+			return rough * 0.35 * smoothstep(0.55, 0.95, r) - 0.5 * smoothstep(0.85, 1.0, r)
+		&"dornwildnis":
+			# The thorn ridge from the north-west to the south-east with its two passes.
+			var along: float = p.dot(Vector2(0.707, 0.707))
+			var across: float = p.dot(Vector2(0.707, -0.707))
+			var ridge: float = _bump(absf(across + n * 0.05), 0.02, 0.15) * (1.05 + rough * 0.5)
+			ridge *= smoothstep(0.03, 0.11, absf(along - 0.40)) * smoothstep(0.02, 0.09, absf(along + 0.38))
+			h += maxf(ridge, 0.0)
+			# The village on its terrace, the totem hill behind it.
+			h = lerpf(h, 0.62, _bump(p.distance_to(Vector2(0.38, -0.38)), 0.18, 0.21))
+			h += 0.42 * _bump(p.distance_to(Vector2(0.60, -0.54)), 0.02, 0.13)
+			# The den: a horseshoe of rock in the south-west.
+			var den: Vector2 = p - Vector2(-0.46, 0.46)
+			if den.normalized().dot(Vector2(0.707, -0.707)) < 0.5:
+				h += 0.55 * _bump(absf(den.length() - 0.13), 0.01, 0.05) * (1.0 + rough)
+			h -= 0.45 * _bump(p.distance_to(Vector2(-0.12, -0.66)), 0.05, 0.14)
+		&"spanwelt":
+			# Terraced clearings around a pit.
+			h = 0.34 + n * 0.10
+			var pit: float = p.distance_to(Vector2(0.30, 0.22))
+			h -= 0.55 * _bump(floorf(pit * 14.0) / 14.0, 0.05, 0.30)
+			h += 0.75 * _bump(p.distance_to(Vector2(-0.52, -0.42)), 0.04, 0.26) * (1.0 + rough * 0.8)
+			h += 0.35 * _bump(p.distance_to(Vector2(0.55, -0.55)), 0.05, 0.22)
+		&"nebeltal":
+			# A valley between two arms of hills, open to the south-east.
+			var ring: float = _bump(absf(r - 0.56 + n * 0.10), 0.03, 0.22)
+			var gap: float = smoothstep(0.25, 0.75, (p.normalized() - Vector2(0.80, 0.60)).length())
+			h += ring * gap * (0.95 + rough * 0.7)
+			h -= 0.12 * _bump(r, 0.10, 0.34)
+		&"furtwacht":
+			# The river across the disc with three fords.
+			var bed: float = absf(p.y - 0.10 * sin(p.x * 5.0) - n * 0.05)
+			var ford: float = minf(minf(absf(p.x + 0.52), absf(p.x - 0.04)), absf(p.x - 0.58))
+			var cut: float = _bump(bed, 0.06, 0.15) * lerpf(0.42, 1.0, smoothstep(0.03, 0.09, ford))
+			h -= cut * 0.75
+			h += 0.38 * smoothstep(0.24, 0.42, -p.y) * (1.0 + n)
+			h += 0.75 * _bump(p.distance_to(Vector2(-0.62, 0.50)), 0.03, 0.20) * (1.0 + rough)
+			h += 0.65 * _bump(p.distance_to(Vector2(0.66, 0.42)), 0.03, 0.17) * (1.0 + rough)
+		&"steinhain":
+			# Three flat knolls with the totems, diggings between them.
+			for c in STONE_KNOLLS:
+				h += 0.52 * _bump(p.distance_to(c), 0.12, 0.20)
+			h -= 0.32 * _bump(r, 0.04, 0.17)
+			h -= 0.22 * _bump(p.distance_to(Vector2(0.55, 0.45)), 0.03, 0.12)
+		&"kahle_hoehe":
+			# One bald dome with a flat top, scree below.
+			var dome: float = _bump(r + rough * 0.05, 0.16, 0.74)
+			var slope: float = 1.0 - _bump(r, 0.12, 0.24)
+			h = 0.16 + dome * 2.1 + (rough * 0.16 + n * 0.12) * slope
+	if bool(_look["sea"]):
+		# The land ends in a beach, the sea reaches to the rim.
+		var coast: float = 0.86 + _noise.get_noise_2dv(p.normalized() * 60.0) * 0.10
+		h = lerpf(h, -0.45, smoothstep(coast - 0.09, coast + 0.05, r))
+	else:
+		h += rough * 0.18 * smoothstep(0.86, 0.98, r) - 0.12 * smoothstep(0.92, 1.0, r)
+	return h
+
+
+func _ground_point(p: Vector2) -> Vector3:
+	return Vector3(p.x * RADIUS, height_at(p), p.y * RADIUS)
+
+
+func _ground_color(p: Vector2, h: float, up: float) -> Color:
+	var tone: float = clampf(0.5 + _noise.get_noise_2dv(p * 260.0 + Vector2(0, 500)) * 0.9, 0.0, 1.0)
+	var col: Color = (_look["low"] as Color).lerp(_look["high"], tone)
+	if bool(_look["sea"]):
+		col = (_look["sand"] as Color).lerp(col, smoothstep(0.04, 0.16, h))
+		col = (_look["under"] as Color).lerp(col, smoothstep(-0.40, -0.12, h))
+	elif look_id != &"pedestal":
+		col = col.lerp(_look["sand"], 1.0 - smoothstep(-0.05, 0.12, h))
+	return col.lerp(_look["rock"], 1.0 - smoothstep(0.66, 0.86, up))
+
+
+func _build_ground() -> void:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step: float = 0.006
+	# The upper side: rings from the middle to the rim, denser outside.
+	for ring in range(RINGS + 1):
+		var r: float = pow(float(ring) / RINGS, 0.86)
+		for s in range(SEGMENTS + 1):
+			var a: float = TAU * (s % SEGMENTS) / SEGMENTS
+			var p: Vector2 = Vector2(cos(a), sin(a)) * r
+			var h: float = height_at(p)
+			var normal: Vector3 = Vector3(h - height_at(p + Vector2(step, 0)), step * RADIUS,
+				h - height_at(p + Vector2(0, step))).normalized()
+			st.set_color(_ground_color(p, h, normal.y).srgb_to_linear())
+			st.set_normal(normal)
+			st.add_vertex(Vector3(p.x * RADIUS, h, p.y * RADIUS))
+	_quads(st, 0, RINGS)
+	_build_underside(st, (RINGS + 1) * (SEGMENTS + 1))
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = load("res://shaders/campaign_planet.gdshader")
+	mat.set_shader_parameter("rim_tint", _look["air"])
+	_add_mesh(st.commit(), mat)
+
+
+## Below the disc: rock that narrows to ragged spikes.
+func _build_underside(st: SurfaceTool, first: int) -> void:
+	var under: Color = _look["under"]
+	var levels: int = 16
+	var row: int = SEGMENTS + 1
+	var profile: PackedVector3Array = PackedVector3Array()
+	for level in range(levels + 1):
+		var t: float = float(level) / levels
+		for s in range(row):
+			var a: float = TAU * (s % SEGMENTS) / SEGMENTS
+			var dir: Vector2 = Vector2(cos(a), sin(a))
+			var wob: float = _noise.get_noise_3d(dir.x * 90.0, t * 120.0, dir.y * 90.0)
+			var top: float = height_at(dir)
+			if level == 0:
+				profile.append(Vector3(dir.x * RADIUS, top, dir.y * RADIUS))
+				continue
+			var r: float = (1.0 - pow(t, 1.45)) * (1.0 + wob * 0.42 * sin(PI * minf(t * 1.3, 1.0)))
+			# The ragged ends calm down towards the tip, where all segments meet.
+			var y: float = lerpf(top, -DEPTH * (0.62 + 0.84 * absf(wob) * (1.0 - pow(t, 4.0)) + 0.22 * pow(t, 4.0)), pow(t, 0.80))
+			profile.append(Vector3(dir.x * r * RADIUS, y, dir.y * r * RADIUS))
+	for level in range(levels + 1):
+		for s in range(row):
+			var here: Vector3 = profile[level * row + s]
+			var left: Vector3 = profile[level * row + (s - 1 + SEGMENTS) % SEGMENTS]
+			var right: Vector3 = profile[level * row + (s + 1) % SEGMENTS]
+			var above: Vector3 = profile[maxi(level - 1, 0) * row + s]
+			var below: Vector3 = profile[mini(level + 1, levels) * row + s]
+			var normal: Vector3 = (right - left).cross(above - below).normalized()
+			if normal.dot(Vector3(here.x, -1.0, here.z)) < 0.0:
+				normal = -normal
+			st.set_color(under.darkened(0.35 * float(level) / levels).srgb_to_linear())
+			st.set_normal(normal if normal.length() > 0.1 else Vector3.DOWN)
+			st.add_vertex(here)
+	_quads(st, first, levels)
+
+
+## Indices for `rows` bands of quads whose points start at `first`.
+func _quads(st: SurfaceTool, first: int, rows: int) -> void:
+	var row: int = SEGMENTS + 1
+	for y in range(rows):
+		for s in range(SEGMENTS):
+			var a: int = first + y * row + s
+			for i in [a, a + row, a + 1, a + 1, a + row, a + row + 1]:
+				st.add_index(i)
+
+
+func _add_mesh(mesh: Mesh, mat: Material, at: Vector3 = Vector3.ZERO, shadow: bool = true) -> MeshInstance3D:
+	var inst: MeshInstance3D = MeshInstance3D.new()
+	inst.mesh = mesh
+	inst.material_override = mat
+	inst.position = at
+	if not shadow:
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spin_root.add_child(inst)
+	return inst
+
+
+func _build_water() -> void:
+	var shader: Shader = load("res://shaders/campaign_water.gdshader")
+	var sea: ShaderMaterial = ShaderMaterial.new()
+	sea.shader = shader
+	var disc: CylinderMesh = CylinderMesh.new()
+	disc.top_radius = RADIUS * 1.004
+	disc.bottom_radius = RADIUS * 1.004
+	disc.height = 0.02
+	disc.radial_segments = 128
+	disc.rings = 0
+	disc.cap_bottom = false
+	_add_mesh(disc, sea, Vector3(0, -0.01, 0), false)
+	var curtain: ShaderMaterial = ShaderMaterial.new()
+	curtain.shader = shader
+	curtain.set_shader_parameter("fall", 1.0)
+	for mat in [sea, curtain]:
+		for key in ["shallow", "deep"]:
+			if _look.has("water_" + key):
+				mat.set_shader_parameter(key, _look["water_" + key])
+	# The water runs over the rim: an open band, wider at the bottom.
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for level in range(9):
+		var t: float = level / 8.0
+		for s in range(SEGMENTS + 1):
+			var a: float = TAU * s / SEGMENTS
+			var r: float = RADIUS * (1.006 + 0.035 * sqrt(t))
+			st.set_uv(Vector2(float(s) / SEGMENTS, t))
+			st.set_normal(Vector3(cos(a), 0.2, sin(a)).normalized())
+			st.add_vertex(Vector3(cos(a) * r, -2.3 * t, sin(a) * r))
+	_quads(st, 0, 8)
+	_add_mesh(st.commit(), curtain, Vector3.ZERO, false)
+
+
+# --- Trees, buildings, stones --------------------------------------------------------------
+
+## Same numbers every time without touching the game's random stream.
+func _pick(i: int, salt: int) -> float:
+	return float(hash(Vector3i(i, salt, _noise.seed)) & 0xffffff) / float(0xffffff)
+
+
+## The i-th random spot on the disc.
+func _pick_spot(i: int, salt: int, reach: float) -> Vector2:
+	return Vector2.from_angle(TAU * _pick(i, salt)) * sqrt(_pick(i, salt + 1)) * reach
+
+
+func _tree_density(p: Vector2) -> float:
+	var grove: float = smoothstep(-0.15, 0.25, _noise.get_noise_2dv(p * 180.0 + Vector2(300, 300)))
+	match look_id:
+		&"dornwildnis":
+			return 0.35 + 0.65 * grove if p.distance_to(Vector2(0.38, -0.38)) > 0.24 else 0.0
+		&"nebeltal":
+			return 0.25 + 0.75 * grove if p.length() > 0.24 else 0.05
+		&"furtwacht":
+			return grove if absf(p.y) > 0.22 else 0.10
+		&"steinhain":
+			for c in STONE_KNOLLS:
+				if p.distance_to(c) < 0.17:
+					return 0.0
+			return grove if p.length() > 0.22 else 0.0
+		&"kahle_hoehe":
+			return 0.6 if p.length() > 0.66 else 0.0
+	return grove
+
+
+func _build_trees() -> void:
+	var places: Array[Transform3D] = []
+	var wanted: int = int(_look["tree_count"])
+	for i in range(TREE_TRIES):
+		if places.size() >= wanted:
+			break
+		var p: Vector2 = _pick_spot(i, 1, 0.93)
+		if _pick(i, 3) > _tree_density(p):
+			continue
+		var h: float = height_at(p)
+		if (bool(_look["sea"]) and h < 0.12) or absf(h - height_at(p + Vector2(0.02, 0.02))) > 0.14:
+			continue
+		var size: float = float(_look["tree_size"]) * lerpf(0.72, 1.25, _pick(i, 4))
+		places.append(Transform3D(Basis(Vector3.UP, TAU * _pick(i, 5)).scaled(Vector3.ONE * size),
+			Vector3(p.x * RADIUS, h - 0.01, p.y * RADIUS)))
+	_scatter(String(_look["trees"]), places)
+	if look_id == &"spanwelt":
+		_build_stumps()
+
+
+## Many copies of one model, scaled so that its height is 1 before the placement.
+func _scatter(model: String, places: Array[Transform3D]) -> void:
+	var scene: Node3D = AssetLibrary.instantiate_model(model)
+	if scene == null:
+		return
+	var box: AABB = model_bounds(scene)
+	var unit: float = 1.0 / maxf(box.size.y, 0.001)
+	var to_unit: Transform3D = Transform3D(Basis.from_scale(Vector3.ONE * unit), Vector3(0, -box.position.y * unit, 0))
+	for node in _meshes(scene):
+		_add_copies(node.mesh, null, places, to_unit * _to_root(node, scene))
+	scene.free()
+
+
+func _add_copies(mesh: Mesh, mat: Material, places: Array[Transform3D],
+		local: Transform3D = Transform3D.IDENTITY) -> void:
+	var multi: MultiMesh = MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = mesh
+	multi.instance_count = places.size()
+	for i in range(places.size()):
+		multi.set_instance_transform(i, places[i] * local)
+	var inst: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	inst.multimesh = multi
+	inst.material_override = mat
+	_spin_root.add_child(inst)
+
+
+func _build_stumps() -> void:
+	var stump: CylinderMesh = CylinderMesh.new()
+	stump.top_radius = 0.035
+	stump.bottom_radius = 0.048
+	stump.height = 0.07
+	stump.radial_segments = 7
+	stump.rings = 0
+	var places: Array[Transform3D] = []
+	for i in range(420):
+		var p: Vector2 = _pick_spot(i, 21, 0.9)
+		if p.distance_to(Vector2(0.30, 0.22)) > 0.27:
+			places.append(Transform3D(Basis.IDENTITY, _ground_point(p) + Vector3(0, 0.02, 0)))
+	_add_copies(stump, _plain_material(Color(0.72, 0.52, 0.32)), places)
+
+
+static func _plain_material(tint: Color) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 1.0
+	return mat
+
+
+## Places one of the game's models; `size` = its height in disc units.
+func _place(model: String, p: Vector2, size: float, turn: float = 0.0) -> void:
+	var node: Node3D = AssetLibrary.instantiate_model("models/buildings/%s.glb" % model)
+	if node == null:
+		return
+	var box: AABB = model_bounds(node)
+	var unit: float = size / maxf(box.size.y, 0.001)
+	var holder: Node3D = Node3D.new()
+	holder.position = _ground_point(p) + Vector3(0, -box.position.y * unit - 0.02, 0)
+	holder.rotation.y = turn
+	holder.scale = Vector3.ONE * unit
+	holder.add_child(node)
+	_spin_root.add_child(holder)
+
+
+func _build_places() -> void:
+	match look_id:
+		&"dornwildnis":
+			_place("training_hall", Vector2(0.40, -0.42), 0.62, 0.6)
+			_place("hut1", Vector2(0.28, -0.40), 0.38, 1.4)
+			_place("hut1", Vector2(0.44, -0.28), 0.38, -0.5)
+			_place("watchtower", Vector2(0.27, -0.27), 0.62, 0.7)
+			_place("wood_depot", Vector2(0.18, 0.24), 0.34, 0.2)
+			_totem(Vector2(0.60, -0.54), 0.72, Color(0.35, 0.95, 0.80))
+		&"spanwelt":
+			_place("sawmill", Vector2(-0.10, 0.06), 0.72, 0.5)
+			_place("workshop", Vector2(-0.22, 0.44), 0.62, 2.0)
+			_place("wood_depot", Vector2(0.06, -0.36), 0.42, 0.9)
+			_place("wood_depot", Vector2(-0.52, 0.10), 0.42, 2.4)
+			_place("wood_depot", Vector2(0.58, -0.10), 0.42, 0.1)
+			_place("watchtower", Vector2(0.14, -0.62), 0.70)
+			_place("watchtower", Vector2(0.10, 0.64), 0.70)
+		&"nebeltal":
+			_place("hut1", Vector2(-0.10, 0.04), 0.42, 0.4)
+			_place("hut1", Vector2(0.06, -0.10), 0.42, 2.1)
+			_place("hut2", Vector2(0.09, 0.10), 0.52, 4.0)
+			_place("watchtower", Vector2(0.52, 0.34), 0.70)
+			_place("warrior_camp", Vector2(0.62, 0.44), 0.55, 0.9)
+		&"furtwacht":
+			_place("warrior_camp", Vector2(0.04, -0.46), 0.72)
+			_place("hut3", Vector2(-0.24, -0.52), 0.62, 0.8)
+			_place("workshop", Vector2(0.34, -0.52), 0.55, 2.6)
+			_place("watchtower", Vector2(0.06, -0.22), 0.72)
+			_place("watchtower", Vector2(0.58, -0.25), 0.72)
+			_place("hut1", Vector2(-0.18, 0.48), 0.40, 3.0)
+			_place("hut1", Vector2(0.04, 0.54), 0.40, 1.0)
+		&"steinhain":
+			for i in range(STONE_KNOLLS.size()):
+				_totem(STONE_KNOLLS[i], 1.05, Color(0.70, 0.50, 1.0))
+				_place("watchtower", STONE_KNOLLS[i] + Vector2(0.17, 0.10).rotated(i * 2.1), 0.62)
+		&"kahle_hoehe":
+			_stone_circle()
+
+
+## A carved pillar with a light in it (the campaign's totems have no model of their own yet).
+func _totem(p: Vector2, size: float, glow: Color) -> void:
+	var stone: StandardMaterial3D = _plain_material(Color(0.36, 0.33, 0.34))
+	var at: Vector3 = _ground_point(p)
+	var y: float = 0.0
+	for block_size in [Vector2(0.17, 0.34), Vector2(0.15, 0.27), Vector2(0.13, 0.23), Vector2(0.11, 0.16)]:
+		var block: CylinderMesh = CylinderMesh.new()
+		block.bottom_radius = size * block_size.x
+		block.top_radius = block.bottom_radius * 0.82
+		block.height = size * block_size.y
+		block.radial_segments = 6
+		block.rings = 0
+		var inst: MeshInstance3D = _add_mesh(block, stone, at + Vector3(0, y + block.height * 0.5 - 0.03, 0))
+		inst.rotation.y = y * 2.0
+		y += block.height
+	_light_spot(at + Vector3(0, size * 0.72, 0), size * 1.6, glow, 1.3)
+
+
+func _stone_circle() -> void:
+	var stone: StandardMaterial3D = _plain_material(Color(0.46, 0.47, 0.52))
+	for i in range(9):
+		var a: float = TAU * i / 9.0
+		var slab: BoxMesh = BoxMesh.new()
+		slab.size = Vector3(0.20, 0.62 + 0.18 * _pick(i, 31), 0.12)
+		var at: Vector3 = _ground_point(Vector2.from_angle(a) * 0.145)
+		var inst: MeshInstance3D = _add_mesh(slab, stone, at + Vector3(0, slab.size.y * 0.42, 0))
+		inst.rotation = Vector3(0.10 * (_pick(i, 32) - 0.5), PI * 0.5 - a, 0.14 * (_pick(i, 33) - 0.5))
+	_light_spot(_ground_point(Vector2.ZERO) + Vector3(0, 0.35, 0), 2.6, Color(0.55, 0.75, 1.0), 1.1)
+
+
+func _light_spot(at: Vector3, size: float, tint: Color, strength: float) -> void:
+	_add_mesh(glow_quad(size), glow_material(tint, strength, 2.6), at, false)
+
+
+## Clouds over the disc and the shimmer of air around it.
+func _build_sky() -> void:
+	var clouds: ShaderMaterial = ShaderMaterial.new()
+	clouds.shader = load("res://shaders/campaign_clouds.gdshader")
+	clouds.set_shader_parameter("tint", _look["cloud_tint"])
+	clouds.set_shader_parameter("cover", _look["clouds"])
+	var sheet: PlaneMesh = PlaneMesh.new()
+	sheet.size = Vector2.ONE * RADIUS * 2.0
+	var inst: MeshInstance3D = _add_mesh(sheet, clouds, Vector3(0, 0.85 if look_id == &"nebeltal" else 1.55, 0), false)
+	inst.sorting_offset = 1.0
+	var air: MeshInstance3D = MeshInstance3D.new()
+	air.mesh = glow_quad(RADIUS * 3.5)
+	var haze: ShaderMaterial = glow_material(_look["air"], 0.30, 1.7)
+	haze.set_shader_parameter("push", RADIUS * 1.6)
+	air.material_override = haze
+	air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	air.sorting_offset = -5.0
+	add_child(air)
+
+
+static func glow_quad(size: float) -> QuadMesh:
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	return quad
+
+
+static func glow_material(tint: Color, strength: float, falloff: float, rays: float = 0.0) -> ShaderMaterial:
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = load("res://shaders/campaign_glow.gdshader")
+	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("strength", strength)
+	mat.set_shader_parameter("falloff", falloff)
+	mat.set_shader_parameter("rays", rays)
+	return mat
+
+
+# --- Model helpers -------------------------------------------------------------------------
+
+static func _meshes(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if root is MeshInstance3D and (root as MeshInstance3D).mesh != null:
+		out.append(root)
+	for child in root.get_children():
+		out.append_array(_meshes(child))
+	return out
+
+
+static func _to_root(node: Node3D, root: Node3D) -> Transform3D:
+	var t: Transform3D = node.transform
+	var n: Node = node
+	while n != root and n.get_parent() is Node3D:
+		n = n.get_parent()
+		t = (n as Node3D).transform * t
+	return t
+
+
+static func model_bounds(root: Node3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	for node in _meshes(root):
+		var box: AABB = _to_root(node, root) * node.mesh.get_aabb()
+		out = box if first else out.merge(box)
+		first = false
+	return out

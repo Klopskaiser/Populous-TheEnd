@@ -1,7 +1,7 @@
 # Kampagne I: Die Werwölfin (Entwurf, sechs Missionen)
 
 Stand 2026-12-20. Ersetzt den Abschnitt I in `02_missionen.md` (dort fünf Missionen, mehrere
-Freischaltungen je Mission). Mission I.1 ist gebaut und spielbar, I.2 bis I.6 sind Entwürfe.
+Freischaltungen je Mission). I.1 und I.2 sind gebaut und spielbar, I.3 bis I.6 sind Entwürfe.
 
 ## Vorgaben (2026-12-20)
 
@@ -25,7 +25,7 @@ gerade gemeisterten weiten Sprung.
 | Mission | Neu | Warum genau hier |
 |---|---|---|
 | I.1 Gejagt | nichts (Nahkampf, Gebäude stürmen) | sie hat nur sich selbst |
-| I.2 Funkenflug | Zauber **Feuerball** | in die Enge getrieben, bricht er aus ihr heraus |
+| I.2 Funkenflug | Zauber **Feuerball** | im Käfig vor dem großen Feuer begreift sie die Flammen |
 | I.3 Zweihundert Scheite | Gebäude **Hütte** | die Befreiten brauchen ein Dach, und Bevölkerung ist Mana |
 | I.4 Aufstand an der Furt | Gebäude **Kaserne** (Krieger) | die erste Schlacht mit eigenen Leuten |
 | I.5 Die drei Steine | Gebäude **Försterei** und Zauber **Baumwachstum** | Ausnahme mit zwei: der Zauber lädt nur, solange eine Försterei steht |
@@ -92,29 +92,18 @@ gespielt.
 Leute der Harpie haben kein eigenes Aussehen. Kein Spielstand in der Mission, kein
 Kampagnenfortschritt, kein „weiter zur nächsten Mission“.
 
-## I.2 Funkenflug
+## I.2 Funkenflug (gebaut)
 
-Spanwelt (neu) · Sabotage · ohne Basis · etwa 12 Minuten
+Spanwelt (neu) · Ausbruch und Befreiung · ohne Basis · etwa 12 bis 15 Minuten
 
-**Ausgangslage.** Sie landet mitten in einer Arbeitswelt der Harpie: Kahlschlag, Holzlager,
-Werkstatt, Aufsehertürme, ein Pferch mit Zwangsarbeitern. Aufseher stellen sie am Rand einer
-Klippe. In der Not schleudert sie zum ersten Mal einen Feuerball.
+Neue Fassung des Nutzers vom 2026-12-22, ausgearbeitet in `06_mission_1_2_funkenflug.md`. Kurz: Der
+erste Sprung misslingt, die Wölfin fällt ins Lager der Harpie und wird gefangen. Im Eisenkäfig soll sie
+über einem großen Feuer gebraten werden; beim Anblick der Flammen lernt sie den Feuerball und sprengt
+sich frei.
 
-**Ziele.** Drei Holzlager und zwei Katapulte niederbrennen (Feuerzauber zünden Holzstapel und
-Katapulte an), dann den Sprungstein am anderen Ende der Welt erreichen.
-
-**Nebenziel.** Den Aufseherturm am Pferch niederreißen. Das befreit die Arbeiter, ohne dass sie
-es will; sie laufen ihr nach.
-
-**Kniff.** Allein lädt ein Feuerball fast vier Minuten (25 Mana bei 0,11 Mana je Sekunde). Jeder
-Befreite ist Bevölkerung und damit Mana: mit 15 Leuten sind es 14 Sekunden. Wer zuerst den Pferch
-öffnet, hat für die Lager genug Feuer; wer es lässt, muss schleichen. Die Befreiten kämpfen nicht
-(Braves), man muss sie aus dem Feuer der Türme halten.
-
-**Neu:** Feuerball. **Ende:** Die Arbeiter bitten sie, sie mitzunehmen. Sie springt mit allen, die
-bei ihr stehen. **Nebenbei gezählt:** wie viele sie mitbringt (Startbevölkerung von I.3).
-
-**Braucht:** Zauber als Ziel (Brandziele zählen), Mitnahme von Einheiten in die nächste Mission.
+**Ziele.** Vier Käfige mit Anhängern zerstören, zwei Katapulte anzünden, dann den Sprungstein erreichen.
+**Nebenziel.** Die Waffenkammer überfallen; Braves holen sich dort Schwerter und werden Krieger.
+**Niederlage.** Die Wölfin stirbt oder kein Anhänger lebt mehr. **Neu:** Feuerball.
 
 ## I.3 Zweihundert Scheite
 

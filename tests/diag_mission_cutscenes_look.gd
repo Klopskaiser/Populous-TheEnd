@@ -24,6 +24,9 @@ func _initialize() -> void:
 	root.size = Vector2i(1600, 900)
 	var game_state: Node = root.get_node_or_null("GameState")
 	game_state.match_config = MatchConfig.mission(MissionCatalog.WOLF_1)
+	# The won mission must not land in the player's own campaign progress.
+	CampaignProgress.path = "user://campaign_diag.cfg"
+	CampaignProgress.reset_cache()
 	change_scene_to_file("res://scenes/main.tscn")
 	_run(game_state)
 

@@ -2178,6 +2178,19 @@ func finish_construction() -> void:
 
 # --- Damage / destruction ------------------------------------------------------------
 
+## Fire magic burst on or beside this building (FireballBolt: the shaman's fireball, the
+## firestorm's stones). Damage is a separate matter (FireballBolt.building_damage); this is
+## for buildings that react to the fire itself (PrisonCage). Base: nothing.
+func on_fire_blast(_caster_tribe: int, _from: Vector3) -> void:
+	pass
+
+
+## True for a building fire magic is meant for: a fireball aimed right at it stays on it
+## instead of chasing an enemy next to it.
+func is_fire_target() -> bool:
+	return false
+
+
 func take_damage(amount: int, source: int = DMG_GENERIC) -> void:
 	if health <= 0 or is_bare_plot():
 		return

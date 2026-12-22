@@ -343,7 +343,7 @@ steht also bei jedem Start gleich.
   | Flusstal | 140 am Fluss | 6 Dickichte am trockenen Rand | Nordosten |
   | Kontinent | 180 im Westen | 9 Dickichte im Osten, fern der Bergkämme | im Westen |
   | Inselreich | 180, auf jeder Insel | eins auf der neutralen Mitte | wenige, mehr auf der Mitte |
-  | Vier Rampen | – | – | – (Fels und enge Wege) |
+  | Vier Rampen | 120 im Fels der vier Plattformen | – (enge Wege) | – |
   | Vulkanwelt | 50 an den vier Seen | 8 um die Ascheebene, nicht auf den Wegen zu den Totems | – |
 
   Ein Dickicht hat zwei bis fünf Büsche, nur auf Gras, mindestens `THORN_BASE_CLEAR` (32, kleine Karten 20) Zellen
@@ -362,13 +362,64 @@ steht also bei jedem Start gleich.
 
 ### Hauptmenü: Kampagne und Szenarios (Nutzervorgabe 2026-12-12)
 
-- Zwei neue Untermenüs im Hauptmenü (`MainMenu._build_campaign_page`, `_build_scenarios_page`,
-  Seiten `CAMPAIGN_PAGE`, `SCENARIOS_PAGE`): **„Kampagne“** enthält die Startmission, **„Szenarios“** den Eintrag
+- Zwei Untermenüs im Hauptmenü (`MainMenu._build_campaign_page`, `_build_scenarios_page`,
+  Seiten `CAMPAIGN_PAGE`, `SCENARIOS_PAGE`): **„Kampagne“** ist seit 2026-12-22 das Sonnensystem (nächster
+  Abschnitt), die Startmission steht seitdem unter **„Szenarios“**. Dort auch der Eintrag
   „Survivalszenarien“, der weiter zur bisherigen Seite mit den Überleben-Szenarien führt. Beide Einträge stehen
   nicht mehr im Hauptmenü. „Zurück“ auf der Überleben-Seite führt nach „Szenarios“.
 - Hauptmenü jetzt: Neues Skirmish, Kampagne, Szenarios, Debugschlacht, Spielstand laden, Stresstest, Handbuch,
   Optionen, Beenden. Die Direktstarts (`-- startmission`, `-- survival` …) bleiben.
 - Prüfung: `tests/test_main_menu.gd`.
+
+### Kampagnenmenü: das Sonnensystem (Nutzervorgabe 2026-12-22)
+
+„Eine Karte des Sonnensystems, wo wir uns befinden; jede Mission hat einen Scheibenplaneten, der sich in seiner
+Umlaufbahn dreht; man sieht nur den Planeten, wie er sich bewegt, nicht das gesamte System.“ Dazu links die Wahl der
+Kampagne mit der Schamanin, rechts Einleitung und Startknopf, unten eine Perlenkette der Planeten auf einem Brett.
+**Es sind immer sechs Missionen je Schamanin**, und sie werden nacheinander freigeschaltet. „Kampagne“ meint nur noch
+diese sechs Hauptkampagnen.
+
+- **Seite:** `CampaignScreen` (`scripts/ui/campaign/`), ganzer Bildschirm, gebaut erst beim ersten Öffnen. Solange sie
+  offen ist, ruht die Schlacht hinter dem Hauptmenü (`MainMenu._rest_battle`). Pfeiltasten wechseln die Mission, Enter
+  startet, Esc führt zurück.
+- **Inhalt:** `CampaignCatalog` (`scripts/missions/campaign_catalog.gd`): Reihenfolge der Kampagnen, je Mission
+  Schlüssel, Titel, Welt, Art, Einleitung, Neuerung, Aussehen des Planeten (`look`) und Bahn (`orbit`). `mission` verweist auf die
+  gebaute Mission in `MissionCatalog`; ohne diesen Eintrag steht „In Vorbereitung“ auf dem Knopf. Ausgearbeitet ist die
+  Werwölfin, die anderen fünf erscheinen als dunkles Medaillon („folgt noch“).
+- **Freischaltung:** `CampaignProgress`, eigene Datei `user://campaign.cfg`. Offen ist die erste Mission und jede, deren
+  Vorgängerin gewonnen ist; `Main._setup_mission` trägt den Sieg ein (nicht headless). Gesperrte Planeten kann man
+  ansehen, sie liegen im Dunkeln und lassen sich nicht starten. **Vorübergehend (Nutzervorgabe 2026-12-23) sind alle
+  Missionen offen:** `CampaignProgress.DEBUG_UNLOCK_ALL` = true; vor einer Veröffentlichung auf false setzen.
+- **Karte:** `SolarSystemView`. **Alle Kampagnen spielen im selben Sonnensystem** (Nutzervorgabe 2026-12-22): 30 Bahnen
+  (`CampaignCatalog.ORBITS`) um eine riesige blaue Sonne (`SUN_RADIUS` 275), gezeichnet sind immer alle, Planeten stehen
+  nur auf den Bahnen der gezeigten Kampagne. **Die Reise beginnt am äußeren Rand und führt nach innen:** Die Wölfin liegt
+  auf den Bahnen 30 bis 25 (Bahn 1 ist die innerste). Die Bahn gehört zur Welt, nicht zur Mission: Missionen auf
+  derselben Welt tragen im Katalog dieselbe `orbit`, teilen sich den Planeten, und zwischen ihnen gibt es keinen Flug.
+- **Abstände:** Jede Bahn ist 7,5 % weiter als die nächste innere (`ORBIT_INNER` 390, `ORBIT_GROWTH` 1,075), innen also
+  eng (29), außen weit (222). So wächst die Sonne je Mission um denselben Anteil, bei der Wölfin von rund 320 auf 460
+  Pixel Breite in 1920 × 1080 (Nutzervorgabe: klein am Rand, deutlicher Unterschied je Mission).
+- **Lage der Welten zueinander** (Nutzervorgabe 2026-12-22, „der Sprung soll nicht immer gleich aussehen“): Die Welten
+  einer Kampagne bleiben in Sichtweite. Die nächste hängt klein in der Ferne, mal links, mal hinter der alten, mal rechts,
+  mal weit weg auf ihrer Bahn (`SIDE_STEPS`, Anteile des Bahnabstands, + = links). Alle laufen gleich schnell um die
+  Sonne, damit sie beieinander bleiben, und pendeln dabei langsam um ihren Platz (`SWING`).
+- **Kamerafahrt:** `fly_to` steigt über die alte Welt und fliegt zur nächsten, 2,7 bis 3,2 s zur Nachbarwelt, 4 s von der
+  ersten zur sechsten (`FLY_BASE`, `FLY_PER_ROOT`; „nicht zu rasant, aber auch nicht ewig“). **Mitten im Flug darf man
+  eine andere Welt wählen:** Die Bahn der Kamera ist ein Polynom, das Ort, Tempo und Beschleunigung übernimmt.
+- **Bewegung:** Die Kamera fährt mit dem gewählten Planeten mit und dreht sich mit ihm um die Sonne; Bahnmarken und
+  Felsbrocken ziehen vorbei. Weil die Bahnen so weit sind, dreht sich der Sternenhimmel zusätzlich von selbst
+  (`SKY_DRIFT`). Felsbrocken liegen nur neben dem Bahnstück, das ein Planet in 15 Minuten durchläuft (`ROCK_TIME`).
+- **Vorschlag für die übrigen Kampagnen** (nicht im Katalog, nur im Übersichtsbild `tests/diag_solar_system_concept.gd`):
+  Lamia 24 bis 19, Drachenmaid 18 bis 14, Feenkönigin 13 bis 10, Harpie 9 bis 6, Fuchsmagierin 5 bis 1; 23 Welten,
+  7 Bahnen frei.
+- **Planeten:** `DiscPlanet`, eine Ähnlichkeit der Missionswelt aus Code (`LOOKS`, `height_at`, `_build_places`), nicht
+  ihre Karte. Bäume und Gebäude sind die Modelle des Spiels. Eine neue Welt braucht dort einen Eintrag.
+- **Schamanin:** `ShamanStage` zeigt sie in 3D (`assets/models/shamans/<name>.glb`, gebaut mit
+  `tools/einheiten/menue.py`): Clip `idle` als Schleife, alle 24 s `gesture` (die Werwölfin heult). Das Fell besteht aus
+  zwölf Schalen (`shaders/campaign_fur.gdshader`, `FUR_SHELLS`).
+- Prüfung: `tests/test_campaign_screen.gd`; Bilder `tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps]`
+  (nicht headless; gemessen 95 Bilder je Sekunde in 1920 × 1080 auf der Radeon-Grafik des Prozessors).
+- Offen: Abnahme des Aussehens; Missionen I.3 bis I.6; die Modelle der anderen fünf Schamaninnen; nach einem Sieg führt
+  der Endbildschirm weiter ins Hauptmenü, nicht zurück auf die Karte.
 
 ### Kampagnenmissionen und Mission I.1 „Gejagt“ (Nutzervorgabe 2026-12-20)
 
@@ -437,13 +488,14 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
 - **Wachen-Ziel zu früh erledigt (Fehlerbericht 2026-12-22, behoben):** Sobald die erste gefallene Wache
   freigegeben war, brach `MissionDirector.living` mit einem Skriptfehler ab und lieferte eine leere Liste; das Ziel
   sprang auf 4/4. `is_alive` und `stands` nehmen ihr Argument jetzt untypisiert (freigegebene Objekte erlaubt).
+- **Mission I.2 „Funkenflug“** (`MissionWolf2`, Welt `WorldSpanwelt`): eigener Abschnitt unten.
 - **Feuerstellen (Nutzervorgabe 2026-12-21, nur Aussehen):** drei Lagerfeuer mit Sitzstämmen (Rastplatz der Jäger
   am Holzweg, Holzfällerlager, Dorfmitte) über `MissionDirector.place_fireplace`. Props: `DecorProp`
   (`scripts/core/decor_prop.gd`), siehe „Bodendeko“ und `docs/kampagne/05_deko_und_vegetation.md`.
 - Prüfung: `tests/test_mission.gd`, `tests/test_world_dornwildnis.gd`; Probelauf mit Bot
   `tests/diag_mission_wolf1.gd`; Bildprüfung `-- mission=wolf_1 mission-shots=<ordner>` (`MissionShots`, nicht
   headless).
-- Offen: Spielstand in der Mission, Kampagnenfortschritt und Übergang zur nächsten Mission, eigenes Aussehen der
+- Offen: Spielstand in der Mission, direkter Übergang zur nächsten Mission, eigenes Aussehen der
   Leute der Harpie, sichtbarer Sprung am Ende, Aufnahmen statt Platzhalterstimme.
 - **Gelände der Dornwildnis überarbeitet (Nutzervorgabe 2026-12-21:** „extreme Spitzen bei den Bergen …
   der Bergpass hat komplett senkrechte Hänge, das muss realistischer sein“): Der Dornkamm ist eine Bergkette mit
@@ -470,6 +522,37 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   siehe „Dornbusch“) in den Wald, fern vom Kamm, von Bau, Dorf, Lager, Teich und allen benannten Orten
   (`THICKET_KEEP_CLEAR` 20 m), sodass kein Weg der Mission durch eines führt. Dazu 14 umgestürzte Stämme
   (`FALLEN_LOGS`).
+
+### Mission I.2 „Funkenflug“ (Nutzervorgabe 2026-12-22, gebaut 2026-12-22)
+
+Vorgaben, Texte und Tabellen in `docs/kampagne/06_mission_1_2_funkenflug.md`. Start über die Kampagne (nach einem Sieg
+in I.1) oder `-- mission=wolf_2`. Einziger Zauber ist der **Feuerball**, Gebäude keine.
+
+- **Ablauf:** Eröffnung (rund 60 s, überspringbar): Sturz ins Lager, Gefangennahme, Fahrt im Käfigwagen (`CageWagon`)
+  zum großen Feuer, Ausbruch mit dem ersten Feuerball, die sechs Bewacher sterben. Vier Arbeiter laufen über.
+- **Ziele:** vier Käfige aufsprengen (je sechs Anhänger, jeder geöffnete gibt sofort eine Ladung Feuerball), zwei
+  Katapulte anzünden, dann die Anhänger zum Sprungstein führen. Der Stein ist vorher dunkel. Erreicht ihn die Wölfin
+  **mit mindestens einem Anhänger**, leuchtet er `GLOW_TIME` 20 s; mit kommt, wer dann im Umkreis `GATHER_RADIUS` 15 m
+  steht. Nebenziel: die Wachen der Waffenkammer besiegen, dann gehört sie dem Spieler.
+- **Niederlage:** Die Wölfin stirbt, oder kein Anhänger lebt mehr, weder frei noch im Käfig.
+- **Druck:** zwei Streifen zu je zwei Kriegern, erst `PATROL_DELAY` 45 s nach dem ersten offenen Käfig; nach den beiden
+  Hauptzielen acht langsame Verfolger (2,9 m/s, ihre Leute laufen 4).
+- **Käfig als Baustein:** `PrisonCage` (`Balance.PRISON_CAGE_*`, 3 × 3 Zellen) ist ein gewöhnliches Gebäude und in
+  späteren Missionen verwendbar: `imprison(art, zahl, stamm)`, Signal `opened(cage, freed)`. Ein Feuerball öffnet ihn
+  (`Building.on_fire_blast`), den Gefangenen geschieht nichts. Andere Gebäude lässt der Feuerball weiter unberührt.
+- **Waffenkammer:** `Armoury` (erbt von der Kaserne): Braves werden ohne Mana und Holz Krieger, Vorrat
+  `Balance.ARMOURY_STOCK` 12, nicht angreifbar.
+- **Gebundene Katapulte:** `CrewedVehicle.bound_to_tribe`: niemand übernimmt sie, ohne Besatzung zerfallen sie nicht.
+- **Hinweis in der Leiste:** `MissionDirector.spell_hint` öffnet den Reiter „Zauber“ und lässt den Knopf pulsieren, bis
+  der Zauber zum ersten Mal gewirkt ist.
+- **Mitnahme:** `MissionScript.carry_over()` liefert beim Sieg die Geretteten und die Krieger darunter;
+  `CampaignProgress.carry(key)` gibt sie der nächsten Mission. I.3 liest sie noch nicht, die Mission fehlt.
+- **Modelle:** `tools/gebaeude/modelle/spanwelt.py` (Käfig, Käfigwagen, großes Feuer, Sprungstein, Baumstumpf,
+  Holzstapel, Schwertständer).
+- **Prüfung:** `tests/test_mission_wolf2.gd`, `test_prison_cage.gd`, `test_world_spanwelt.gd`; Bot
+  `tests/diag_mission_wolf2.gd -- seed=1 [armoury=0]`; Bilder `tests/diag_mission_wolf2_look.gd -- <ordner> [orte|ende]`
+  und für die Eröffnung `-- mission=wolf_2 mission-shots=<ordner>`.
+- **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
 
 ### Fahrzeugszenarien (Nutzervorgabe 2026-12-12)
 
@@ -2233,7 +2316,8 @@ vier wie die bisherige Schamanin.
 ### Farn (Nutzervorgabe 2026-12-22)
 
 - Eigene Baumart `TreeResource.TreeType.FERN` (`Balance.TREE_TYPE_PARAMS[5]`, Netze aus `ferns.glb`, ausgewachsen rund
-  2,4 m breit). Wächst überall **außer auf Sand**, auch nicht am Fuß des Grasbands, der noch wie Sand aussieht.
+  2,4 m breit). Wächst überall **außer auf Sand**, also auf Gras und Fels (auch
+  beim Kartenstart), aber nicht am Fuß des Grasbands, der noch wie Sand aussieht.
 - **Holz** nur auf der höchsten von vier Wachstumsstufen, und zwar **1**. Darunter ist er kein Holz: Fällaufträge
   lassen ihn stehen, er bekommt keinen weißen Ring, Klicks gehen durch ihn hindurch auf den Boden
   (`is_fellable`, `_sync_click_body`). Setzlinge der Försterei verhalten sich wie bisher.

@@ -88,11 +88,11 @@ def wolf_haarlaenge(c, gruppe):
     """Laenge der Haare (0 .. 1) nach Lage in der Ruhehaltung und staerkstem Knochen."""
     x, y, z = abs(c.x), c.y, c.z
     if gruppe.startswith('tail'):
-        return 0.95 if gruppe != 'tail1' else 0.70
+        return 0.66 if gruppe != 'tail1' else 0.45
     if gruppe.startswith(('hand', 'toe')):
-        return 0.10
+        return 0.08
     if gruppe.startswith('foot'):
-        return 0.24
+        return 0.18
     if gruppe.startswith('head'):
         if z > 1.745 and x > 0.035:                 # Ohren
             return 0.10
@@ -100,16 +100,18 @@ def wolf_haarlaenge(c, gruppe):
             return 0.05
         if y < -0.045:                              # Gesicht um die Augen
             return 0.05 + 0.16 * (y + 0.095) / 0.050
-        return 0.34 + (0.26 if x > 0.06 and z < 1.64 else 0.0)       # Backen, Nacken
+        return 0.20 + (0.22 if x > 0.06 and z < 1.64 else 0.0)       # Backen, Nacken
+    if 1.435 < z < 1.535 and x < 0.12:              # unter dem Halsband kurz, sonst verschwindet es
+        return 0.03
     if gruppe.startswith(('neck', 'chest', 'shoulder')) and z > 1.20:
         vorn = max(0.0, min(1.0, (0.02 - y) / 0.08))
         mitte = max(0.0, 1.0 - x / 0.17)
-        return 0.40 + 0.60 * vorn * mitte           # Halskrause und dichtes Brustfell
+        return 0.24 + 0.76 * vorn * mitte           # Halskrause und dichtes Brustfell
     if gruppe.startswith('forearm'):
-        return 0.40
+        return 0.21
     if gruppe.startswith('shin'):
-        return 0.34
-    return 0.44
+        return 0.18
+    return 0.25
 
 
 HAARLAENGE = {'werwoelfin': wolf_haarlaenge}
@@ -148,7 +150,7 @@ def fell_vorbereiten(koerper, einheit):
     me.edges.foreach_get('vertices', kanten)
     kanten = kanten.reshape(-1, 2)
     farbe = _nachbarn_mitteln(farbe, kanten, WEICH)
-    laenge = _nachbarn_mitteln(laenge, kanten, WEICH * 2)
+    laenge = _nachbarn_mitteln(laenge, kanten, WEICH)
     baum = KDTree(n)
     for v in me.vertices:
         baum.insert(v.co, v.index)

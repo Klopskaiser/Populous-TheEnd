@@ -74,6 +74,7 @@ func setup(director: MissionDirector) -> void:
 	director.cutscene_ended.connect(_on_cutscene_ended)
 	director.title_card.connect(_on_title_card)
 	director.flash.connect(_on_flash)
+	director.spell_hint.connect(_on_spell_hint)
 	if _goal_title != null:
 		_goal_title.text = MissionCatalog.title(director.mission.mission_id())
 	_refresh_goals()
@@ -301,3 +302,9 @@ func _on_flash(seconds: float) -> void:
 	_flash_left = seconds
 	_flash.color.a = 1.0
 	_flash.visible = true
+
+
+## A spell the mission points to pulses in the side bar.
+func _on_spell_hint(spell_id: StringName, on: bool) -> void:
+	if side_panel != null and side_panel.has_method("set_spell_hint"):
+		side_panel.call("set_spell_hint", spell_id, on)

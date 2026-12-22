@@ -45,6 +45,7 @@ void fragment() {
 	COLOR = vec4(tex.rgb * mix(vec3(1.0), tint.rgb, texture(tint_mask, UV).r), tex.a);
 }
 """
+const TAB_SPELLS: int = 1
 ## Index of the auto-activating crew tab.
 const TAB_CREW: int = 3
 const MANA_SEGMENTS: int = 20
@@ -414,6 +415,8 @@ func setup(p_tribes: Array[Tribe], p_player_id: int, p_unit_manager: UnitManager
 	var look: WorldLook = WorldLook.for_map(GameState.map_id)
 	_minimap.water_color = look.minimap_water
 	_minimap.water_deep_color = look.minimap_water_deep
+	_minimap.ground_tint = look.ground_tint
+	_minimap.ground_tint_strength = look.ground_tint_strength
 	_minimap.setup(p_terrain_data, p_unit_manager, p_building_manager,
 		p_tree_manager, p_camera_rig, MapGenerator.round_mask(GameState.map_id))
 	_refresh_tribe_bars()
@@ -434,6 +437,7 @@ func setup(p_tribes: Array[Tribe], p_player_id: int, p_unit_manager: UnitManager
 func _process(delta: float) -> void:
 	_refresh_crew_tab()   # responsive to selection changes (cheap: a few widgets)
 	_advance_charge_sweeps(delta)   # every frame: the sweep must look continuous
+	_pulse_spell_hint(delta)
 	_sync_portrait_rest()   # every frame: it shows single frames of the idle run
 	_follower_timer -= delta
 	if _follower_timer <= 0.0:
@@ -461,6 +465,37 @@ func _advance_charge_sweeps(delta: float) -> void:
 		ui["phase"] = phase
 		rate.anchor_right = phase
 		rate.offset_right = 0.0
+
+
+## The spell a mission points the player to (campaign I.2, 2026-12-22): its button
+## glows golden in a slow beat until the hint is taken back. &"" = none.
+var _hinted_spell: StringName = &""
+var _hint_time: float = 0.0
+
+
+func set_spell_hint(spell_id: StringName, on: bool) -> void:
+	if not on and _hinted_spell != spell_id:
+		return
+	_set_hint_glow(0.0)
+	_hinted_spell = spell_id if on else &""
+	_hint_time = 0.0
+	if on:
+		_select_tab(TAB_SPELLS)   # the pulsing button has to be in sight
+
+
+func _pulse_spell_hint(delta: float) -> void:
+	if _hinted_spell == &"":
+		return
+	_hint_time += delta
+	_set_hint_glow(0.5 - 0.5 * cos(_hint_time * TAU / 1.1))
+
+
+## self_modulate, so the dimming of a paused cell (modulate) stays as it is.
+func _set_hint_glow(share: float) -> void:
+	if not _spell_ui.has(_hinted_spell):
+		return
+	((_spell_ui[_hinted_spell] as Dictionary)["button"] as Button).self_modulate = \
+		Color.WHITE.lerp(Color(2.2, 1.6, 0.6), share)
 
 
 # --- UI construction --------------------------------------------------------
@@ -1473,6 +1508,9 @@ func _crew_view(target: Object) -> Dictionary:
 	if target is TrainingBuilding:
 		var tb: TrainingBuilding = target as TrainingBuilding
 		var queue: int = tb.incoming.size() + (1 if is_instance_valid(tb.trainee) else 0)
+		if target is Armoury:
+			return {"members": [], "cap": 0, "info": "Schwerter im Vorrat: %d   In Ausbildung: %d" % [
+				(target as Armoury).stock, queue]}
 		return {"members": [], "cap": 0, "info": "In Ausbildung: %d" % queue}
 	return {"members": [], "cap": 0, "info": ""}
 

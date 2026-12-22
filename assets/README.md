@@ -28,7 +28,9 @@ assets/
 │   ├── units/<kind>.glb         # siege_engine | fire_ram | airship | crossbow_flak | golem  (Fahrzeuge + Golem;
 │   │                            # alle anderen Fußeinheiten sind Sprites, s. units/)
 │   ├── trees/<kind>.glb         # tree | tree_leaf | tree_bamboo | tree_palm
-│   └── decor/stones.glb         # Feldsteine der Bodendeko (Netze stone_1..3)
+│   └── decor/stones.glb         # Feldsteine der Bodendeko (Netze stone_1..3); Mission I.2:
+│                                # cage_wagon | great_fire | jump_stone | tree_stump | wood_stack |
+│                                # sword_rack, dazu buildings/prison_cage (tools/gebaeude, spanwelt.py)
 ├── textures/
 │   ├── terrain/                 # sand.png, grass.png, rock.png, water.png (water optional),
 │   │                            # scorched.png (verbrannter Boden), water_blood.png (Meer der Vulkanwelt)
@@ -319,6 +321,13 @@ auf demselben Modell (Abschnitt unten) — es gibt **keine** getrennten Stufenmo
 
 Die zugehörigen Stufentexturen heißen ebenfalls nach dem `<kind>` — für die Hütten also
 `hut_stage1.png`, aber `hut2_stage1.png` für die zweite Ausbaustufe.
+
+### Schamaninnen im Kampagnenmenü — `models/shamans/<name>.glb`, `ui/campaign/portrait_<schamanin>.png`
+
+Seit 2026-12-22, `ShamanStage` und `CampaignScreen`. Das Modell entsteht mit `tools/einheiten/menue.py` und bringt die
+Clips `idle` (Schleife) und `gesture` mit; das Material `campaign_fur` ersetzt das Spiel durch seinen Fell-Shader. Bisher
+nur `werewolf.glb`. Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
+Entwurfsbildern.
 
 ### Fahrzeuge und Golem — `models/units/<kind>.glb`
 

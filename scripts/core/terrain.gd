@@ -196,6 +196,9 @@ func _create_material() -> Material:
 		if look != null and look.snow_height < WorldLook.NO_SNOW and snow != null:
 			shader_mat.set_shader_parameter("snow_tex", snow)
 			shader_mat.set_shader_parameter("snow_height", look.snow_height)
+		if look != null and look.ground_tint_strength > 0.0:
+			shader_mat.set_shader_parameter("ground_tint", look.ground_tint)
+			shader_mat.set_shader_parameter("ground_tint_strength", look.ground_tint_strength)
 		return shader_mat
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true

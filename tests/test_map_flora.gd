@@ -42,6 +42,28 @@ func test_every_map_follows_its_plan() -> void:
 		w.tm.free()
 
 
+## User request 2026-12-22: ferns grow on rock too, from the start and as sprouts.
+func test_ferns_grow_on_rock() -> void:
+	var w: Dictionary = _plant("rampen", 4)
+	var on_rock: int = 0
+	var platforms: Dictionary = {}
+	for tree: TreeResource in w.tm.trees:
+		var c: Vector2i = w.tm.tree_cell(tree)
+		if w.td.cell_height(c) >= TerrainData.GRASS_MAX:
+			on_rock += 1
+			check(tree.growth_rate() > 0.0, "it grows there")
+		for i in range(4):
+			if Vector2(c - w.anchors[i]).length() < 50.0:
+				platforms[i] = true
+	check(on_rock > 100, "ferns in the rock of Vier Rampen (%d)" % on_rock)
+	check(platforms.size() == 4, "every platform has some (%d)" % platforms.size())
+	var before: int = w.tm.fern_count()
+	for i in range(240):
+		w.tm.tick(5.0)
+	check(w.tm.fern_count() > before, "and they spread (%d -> %d)" % [before, w.tm.fern_count()])
+	w.tm.free()
+
+
 func test_same_seed_same_flora() -> void:
 	var a: Dictionary = _plant("island_large", 3)
 	var b: Dictionary = _plant("island_large", 3)

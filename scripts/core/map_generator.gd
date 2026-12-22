@@ -117,11 +117,12 @@ static func map_ids() -> PackedStringArray:
 ## Worlds of the campaign missions (2026-12-20): generated like the maps, but not in
 ## map_ids() - the skirmish menu does not offer them.
 static func mission_map_ids() -> PackedStringArray:
-	return PackedStringArray([WorldDornwildnis.MAP_ID])
+	return PackedStringArray([WorldDornwildnis.MAP_ID, WorldSpanwelt.MAP_ID])
 
 static func display_name(map_id: String) -> String:
 	match map_id:
 		WorldDornwildnis.MAP_ID: return "Dornwildnis"
+		WorldSpanwelt.MAP_ID: return "Spanwelt"
 		"island": return "Insel"
 		ISLAND_LARGE: return "Große Insel"
 		"seenland": return "Seenland"
@@ -137,7 +138,7 @@ static func display_name(map_id: String) -> String:
 static func map_size(map_id: String) -> int:
 	match map_id:
 		"seenland", "flusstal", ISLAND_LARGE, "bergpass", VOLCANO_WORLD, \
-				WorldDornwildnis.MAP_ID: return LARGE_SIZE
+				WorldDornwildnis.MAP_ID, WorldSpanwelt.MAP_ID: return LARGE_SIZE
 		"kontinent", "inselreich", "rampen": return HUGE_SIZE
 	return STANDARD_SIZE
 
@@ -176,6 +177,7 @@ static func generate(td: TerrainData, map_id: String, p_seed: int) -> void:
 		"rampen": _gen_rampen(td, p_seed)
 		VOLCANO_WORLD: _gen_vulkanwelt(td, p_seed)
 		WorldDornwildnis.MAP_ID: WorldDornwildnis.generate(td, p_seed)
+		WorldSpanwelt.MAP_ID: WorldSpanwelt.generate(td, p_seed)
 		_: td.generate_island(p_seed)
 
 

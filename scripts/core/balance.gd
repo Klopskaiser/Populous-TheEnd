@@ -3684,6 +3684,13 @@ const GOLEM_SURVIVAL_SPREAD: int = 10
 # die eigene Siedlung Vulkane aus: alle TOTEM_UNREST_INTERVAL einer, auf einem Ring,
 # der in TOTEM_UNREST_APPROACH_TIME von START_DISTANCE auf MIN_DISTANCE schrumpft.
 const TOTEM_FOOTPRINT: Vector2i = Vector2i(3, 3)
+## Käfig mit Gefangenen (PrisonCage, Nutzervorgabe 2026-12-22): Grundfläche, Leben (nur für
+## die Anzeige, er nimmt keinen Schaden) und Insassen ohne eigene Angabe.
+const PRISON_CAGE_FOOTPRINT: Vector2i = Vector2i(3, 3)
+const PRISON_CAGE_HP: int = 200
+const PRISON_CAGE_PRISONERS: int = 6
+## Schwerter im Vorrat der Waffenkammer (Armoury, Nutzervorgabe 2026-12-22, Kampagne I.2).
+const ARMOURY_STOCK: int = 12
 ## Nur fuer Anzeigen: das Totem nimmt keinen Schaden.
 const TOTEM_HP: int = 1000
 ## "Ausbildungszeit" des Totems (Nutzervorgabe 2026-12-12: 3 min 50 s, vorher 2 s): so

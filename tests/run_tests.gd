@@ -122,4 +122,31 @@ func _collect_test_files() -> PackedStringArray:
 			continue
 		result.append(TESTS_DIR + "/" + file)
 	result.sort()
-	return result
+	return _selected(result)
+
+
+## `-- only=mission,world_` runs the files whose name contains one of the words,
+## `-- shard=2/4` every fourth file from the second on: parts of the suite can run side by
+## side (the RNG is seeded per file, so the results stay the same). Default: everything.
+func _selected(all: PackedStringArray) -> PackedStringArray:
+	var words: PackedStringArray = PackedStringArray()
+	var part: int = 0
+	var parts: int = 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("only="):
+			words = arg.trim_prefix("only=").split(",", false)
+		elif arg.begins_with("shard="):
+			var pair: PackedStringArray = arg.trim_prefix("shard=").split("/")
+			parts = maxi(int(pair[1]) if pair.size() > 1 else 1, 1)
+			part = clampi(int(pair[0]) - 1, 0, parts - 1)
+	var out: PackedStringArray = PackedStringArray()
+	for i in range(all.size()):
+		if i % parts != part:
+			continue
+		var wanted: bool = words.is_empty()
+		for word in words:
+			if all[i].get_file().contains(word):
+				wanted = true
+		if wanted:
+			out.append(all[i])
+	return out
