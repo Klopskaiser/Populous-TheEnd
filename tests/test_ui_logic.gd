@@ -674,7 +674,7 @@ func test_spell_area_rings_match_the_effect_radius() -> void:
 	check_near(float(SpellTargeting.area_rings(&"firestorm")[0][0]), Balance.FIRESTORM_SPREAD_RADIUS, "firestorm")
 	check_near(float(SpellTargeting.area_rings(&"supertornado")[0][0]), Balance.SUPERTORNADO_RADIUS, "supertornado")
 	check_near(float(SpellTargeting.area_rings(&"sink")[0][0]), Balance.SINK_RADIUS, "sink")
-	check_near(float(SpellTargeting.area_rings(&"tree_growth")[0][0]), 4.0, "tree growth: 8 m across")
+	check_near(float(SpellTargeting.area_rings(&"tree_growth")[0][0]), 5.0, "tree growth: 10 m across")
 	check(SpellTargeting.area_rings(&"fireball").is_empty(), "no ring for the fireball")
 
 

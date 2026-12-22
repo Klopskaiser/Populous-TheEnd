@@ -588,7 +588,7 @@ func upgrade_wood_cost() -> int:
 
 
 ## Worker-seconds of one upgrade (user spec 2026-12-15): only its wood, no finish like a new
-## building — upgrade_wood_cost() x BUILD_WORK_PER_WOOD (8; the fairy queen's tribe 6).
+## building — upgrade_wood_cost() x BUILD_WORK_PER_WOOD (8; the fairy queen's tribe 4).
 func upgrade_work_seconds() -> float:
 	return maxf(Balance.BUILD_WORK_PER_WOOD * float(upgrade_wood_cost()), 0.001)
 

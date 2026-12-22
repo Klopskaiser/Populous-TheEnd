@@ -30,7 +30,7 @@ class_name AnimalManager extends Node3D
 ## thinned the world out to under ANIMAL_IMMIGRATION_BELOW of its capacity.
 ##
 ## Plague animals (spell Stampede, user spec 2026-12-22; Animal.plague, Balance.PLAGUE_*):
-## four times the cap, eight times the birth rate, ten times the growth, twice the hit points. They flee from
+## four times the cap, seven times the birth rate and the growth, twice the hit points. They flee from
 ## nobody (only from their own fire), mind no buildings, eat from the nearest tree with
 ## wood wherever it stands (a path leads them there) and bite back at who strikes them.
 ## Their herds split on the spot. A young one is plague when either parent is.
@@ -71,6 +71,8 @@ const SPAWN_TRIES: int = 80
 const HERD_SPACING: float = 24.0
 ## Trees a plague mother tries to find a way to before she gives up until the next time.
 const PLAGUE_TREE_TRIES: int = 4
+## Distance between the clusters of a Stampede, where there is room.
+const CLUSTER_SPACING: float = 8.0
 ## Salt mixed into the match seed for the animals' generator.
 const RNG_SALT: int = 0x7A11A1
 ## Bucket size (metres) of the area queries (animals_near): one bucket holds a herd.
@@ -245,16 +247,20 @@ func spawn_herds_in_area(center: Vector3, half_extent: Vector2, total: int) -> i
 
 ## The spell Stampede (user spec 2026-12-22): `count` grown plague animals around `center`,
 ## half monkeys and half deer, in herds of their largest size; their first births are due
-## at once. The trees do not limit it. Returns how many found room (0 over water).
+## at once. The herds stand scattered over STAMPEDE_RADIUS, each a cluster of its own, and
+## every animal makes for the tree nearest to it. The trees do not limit the number.
+## Returns how many found room (0 over water).
 func spawn_plague(center: Vector3, count: int) -> int:
 	var spawned: int = 0
+	var taken: Array[Vector3] = []
 	for monkeys: bool in [true, false]:
 		var left: int = count / 2 if monkeys else count - count / 2
 		var largest: int = Balance.ANIMAL_MONKEY_HERD_MAX if monkeys else Balance.ANIMAL_DEER_HERD_MAX
 		while left > 0:
-			var spot: Vector3 = _free_spot_near(center, Balance.STAMPEDE_RADIUS)
+			var spot: Vector3 = _cluster_spot(center, taken)
 			if spot == Vector3.INF:
 				break
+			taken.append(spot)
 			var size: int = mini(left, largest)
 			if left - size == 1:
 				size -= 1   # no animal alone: a pair is left for the last herd
@@ -263,8 +269,31 @@ func spawn_plague(center: Vector3, count: int) -> int:
 			var h: int = herds.size() - 1
 			for a: Animal in herds[h]:
 				make_plague(a)
+				if _to_nearest_tree(a) != null:
+					a.state = Animal.State.WANDER
+					a.home = a.target if a.path.is_empty() else a.path[a.path.size() - 1]
 			_birth_timers[h] = _rng.randf_range(0.0, Balance.PLAGUE_FIRST_BIRTH)
 	return spawned
+
+
+## A random spot for a cluster in the field around `center`, evenly over its area and apart
+## from the clusters already `taken` while a few tries find one. INF when nothing is walkable.
+func _cluster_spot(center: Vector3, taken: Array[Vector3]) -> Vector3:
+	var fallback: Vector3 = Vector3.INF
+	for t in range(24):
+		var ang: float = _rng.randf() * TAU
+		var d: float = sqrt(_rng.randf()) * Balance.STAMPEDE_RADIUS
+		var p: Vector3 = center + Vector3(cos(ang) * d, 0.0, sin(ang) * d)
+		var cell: Vector2i = nav_grid.world_to_cell(p)
+		if not terrain_data.in_disc(cell) or not nav_grid.is_cell_walkable(cell):
+			continue
+		var apart: bool = true
+		for q in taken:
+			apart = apart and _flat(q - p).length() >= CLUSTER_SPACING
+		if apart:
+			return p
+		fallback = p
+	return fallback
 
 
 ## Turns `a` into a plague animal with full hit points (Balance.PLAGUE_*).
@@ -693,6 +722,8 @@ func hurt(a: Animal, amount: int, attacker: Node = null, from: Vector3 = Vector3
 		return false
 	if from == Vector3.INF and attacker != null and is_instance_valid(attacker) and attacker is Node3D:
 		from = (attacker as Node3D).position
+	if attacker != null and is_instance_valid(attacker) and attacker is Unit:
+		a.last_attacker = attacker
 	if a.take_damage(amount):
 		a.feed_tree = null
 		a.burn_time = 0.0
@@ -700,6 +731,8 @@ func hurt(a: Animal, amount: int, attacker: Node = null, from: Vector3 = Vector3
 		if not a.is_tumbling():
 			_lay_corpse(a)   # one in the air or tumbling becomes a corpse where it stops
 		animal_killed.emit(a, attacker if attacker != null and is_instance_valid(attacker) else null)
+		if a.last_attacker != null and is_instance_valid(a.last_attacker):
+			a.last_attacker.on_animal_kill(a)
 		return true
 	if a.plague and not a.is_burning():
 		_fight_back(a, attacker)
@@ -1144,6 +1177,7 @@ func _remove_dead() -> void:
 			a.body.queue_free()
 		a.body = null
 		a.foe = null
+		a.last_attacker = null
 		animal_removed.emit(a)
 
 
@@ -1157,7 +1191,8 @@ func _tick_population(delta: float) -> void:
 				_birth_timers[h] /= Balance.PLAGUE_BIRTH_FACTOR
 				if herd.size() > _largest(herd[0] as Animal):
 					_split_plague(h)
-			start_feeding(h)
+			if start_feeding(h) != null and _rng.randf() < second_mother_chance(herd.size()):
+				start_feeding(h, true)
 	if not immigration:
 		return
 	_immigration_timer -= delta
@@ -1165,6 +1200,13 @@ func _tick_population(delta: float) -> void:
 		_immigration_timer = Balance.ANIMAL_IMMIGRATION_TIME
 		if animal_cap() > 0 and float(alive_count()) < float(animal_cap()) * Balance.ANIMAL_IMMIGRATION_BELOW:
 			immigrate()
+
+
+## Chance that a second mother of a herd of `size` sets out along with the first (user spec
+## 2026-12-22).
+static func second_mother_chance(size: int) -> float:
+	var table: Array[float] = Balance.ANIMAL_SECOND_MOTHER_CHANCE
+	return table[clampi(size, 0, table.size() - 1)]
 
 
 ## Is a grown (or with `any_age` any) plague animal in `herd`, other than `except`?
@@ -1197,8 +1239,9 @@ func _plague_mate_near(mother: Animal) -> bool:
 ## (animal_cap), none of it is fleeing or already feeding, it counts two grown animals,
 ## it is not past its largest size, and no building stands near. null otherwise. A herd
 ## with plague animals minds neither the buildings nor its busy members (one feeding at a
-## time), and a plague animal near stands in for a missing partner.
-func birth_mother(h: int) -> Animal:
+## time), and a plague animal near stands in for a missing partner. `second`: one feeding
+## already does not matter (start_feeding).
+func birth_mother(h: int, second: bool = false) -> Animal:
 	if h < 0 or h >= herds.size():
 		return null
 	var herd: Array = herds[h]
@@ -1214,7 +1257,10 @@ func birth_mother(h: int) -> Animal:
 			grown += 1
 		if b.state == Animal.State.FLEE or b.state == Animal.State.FEED or b.is_tumbling() \
 				or b.is_burning() or b.state == Animal.State.FIGHT:
-			if not plague or b.state == Animal.State.FEED:
+			if b.state == Animal.State.FEED:
+				if not second:
+					return null
+			elif not plague:
 				return null   # fleeing, feeding, thrown or tumbling: no young now
 			continue
 		if b.is_grown() and (mother == null
@@ -1237,17 +1283,32 @@ static func _largest(a: Animal) -> int:
 ## tree next to it): the mother of herd `h` (birth_mother) walks to the nearest tree with
 ## wood within ANIMAL_FEED_RADIUS that no woodcutter has claimed, to a free cell beside
 ## it reachable in a straight line, and eats there for ANIMAL_FEED_TIME (_tick_feeding).
-## Returns the mother, or null when the herd may not or no such tree stands near.
-func start_feeding(h: int) -> Animal:
-	var mother: Animal = birth_mother(h)
+## Returns the mother, or null when the herd may not or no such tree stands near. `second`:
+## another mother besides the one already feeding, at a tree of her own (user spec 2026-12-22).
+func start_feeding(h: int, second: bool = false) -> Animal:
+	var mother: Animal = birth_mother(h, second)
 	if mother == null:
 		return null
+	var taken: Array[TreeResource] = []
+	for b: Animal in herds[h]:
+		if b.feed_tree != null:
+			taken.append(b.feed_tree)
 	if mother.plague:
-		return mother if _feed_plague(mother) else null
+		var found: TreeResource = _to_nearest_tree(mother, taken)
+		if found == null:
+			return null
+		mother.state = Animal.State.FEED
+		mother.feed_tree = found
+		mother.timer = Balance.ANIMAL_FEED_TIME
+		if not mother.is_moving() or _flat(mother.target - mother.position).length() < 0.05:
+			_arrive(mother)
+		return mother
 	var best: TreeResource = null
 	var best_spot: Vector3 = Vector3.INF
 	var best_d: float = INF
 	for tree: TreeResource in _feed_trees_near(mother.position):
+		if taken.has(tree):
+			continue
 		var spot: Vector3 = _spot_beside(tree, mother.position)
 		if spot == Vector3.INF:
 			continue
@@ -1268,12 +1329,13 @@ func start_feeding(h: int) -> Animal:
 	return mother
 
 
-## Sends a plague mother to the nearest tree with wood, whoever tends it: rings of
-## PLAGUE_FEED_RINGS around her, then the whole map. A blocked straight way is walked
-## around; the few nearest trees are tried until one can be reached.
-func _feed_plague(mother: Animal) -> bool:
+## Sends a plague animal (a mother, or one fresh from the spell) to the nearest tree with
+## wood, whoever tends it, but none of `taken`: rings of PLAGUE_FEED_RINGS around it, then
+## the whole map. A blocked straight way is walked around; the few nearest trees are tried
+## until one can be reached. Returns that tree or null; the caller sets the state.
+func _to_nearest_tree(mother: Animal, taken: Array[TreeResource] = []) -> TreeResource:
 	if tree_manager == null:
-		return false
+		return null
 	var tries: int = PLAGUE_TREE_TRIES
 	var seen: float = -1.0
 	for ring in range(Balance.PLAGUE_FEED_RINGS.size() + 1):
@@ -1283,7 +1345,7 @@ func _feed_plague(mother: Animal) -> bool:
 		for tree: TreeResource in (tree_manager.trees if whole
 				else tree_manager._trees_in_buckets(mother.position, radius)):
 			if not is_instance_valid(tree) or tree.felled_flag or tree.is_burning() \
-					or tree.wood_yield() <= 0:
+					or tree.wood_yield() <= 0 or taken.has(tree):
 				continue
 			var d: float = _flat(tree.position - mother.position).length()
 			if d > seen and d <= radius:
@@ -1296,16 +1358,11 @@ func _feed_plague(mother: Animal) -> bool:
 			if spot == Vector3.INF or not nav_grid.same_island(mother.position, spot):
 				continue
 			if _go_around(mother, spot, mother.flee_speed() * Balance.PLAGUE_TROT):
-				mother.state = Animal.State.FEED
-				mother.feed_tree = tree
-				mother.timer = Balance.ANIMAL_FEED_TIME
-				if _flat(spot - mother.position).length() < 0.05:
-					_arrive(mother)
-				return true
+				return tree
 			tries -= 1
 			if tries <= 0:
-				return false
-	return false
+				return null
+	return null
 
 
 ## Trees within ANIMAL_FEED_RADIUS of `pos` with wood to eat: standing, not burning,
@@ -1393,8 +1450,8 @@ func _end_feeding(a: Animal) -> void:
 
 ## The young one of `mother` (after she ate): beside her, small, in her herd, which
 ## splits when it is now larger than its largest size (split_herd). Checks the room in
-## the world and the herd size again (both may have changed while she ate). Returns the
-## young one, or null.
+## the world and the herd size again (both may have changed while she ate; one over the
+## largest size is fine, the young one of the other mother). Returns the young one, or null.
 func give_birth(mother: Animal) -> Animal:
 	var h: int = mother.herd
 	if not mother.is_alive() or h < 0 or h >= herds.size():
@@ -1406,7 +1463,7 @@ func give_birth(mother: Animal) -> Animal:
 		mother.home = mother.position   # the plague moves on with the trees
 	var herd: Array = herds[h]
 	var largest: int = _largest(mother)
-	if herd.size() > largest:
+	if herd.size() > largest + 1:
 		return null
 	var pos: Vector3 = _free_spot_near(mother.position, 1.5)
 	if pos == Vector3.INF:
@@ -1459,7 +1516,7 @@ func split_herd(h: int) -> int:
 		if movers.size() >= count:
 			break
 		var b: Animal = herd[i]
-		if b.is_grown() and b.state != Animal.State.FLEE:
+		if b.is_grown() and b.state != Animal.State.FLEE and b.state != Animal.State.FEED:
 			movers.append(b)
 	if movers.size() < 2:
 		return -1
@@ -1740,6 +1797,11 @@ func trample(attacker: Node, at: Vector3, radius: float, circles: PackedVector3A
 
 
 # --- Queries ---------------------------------------------------------------------------------
+
+## Does killing `a` bring meat? A wild one always, a plague animal in one of ten cases.
+func yields_meat(a: Animal) -> bool:
+	return not a.plague or _rng.randf() < Balance.PLAGUE_MEAT_CHANCE
+
 
 ## Living grown animals of herd `herd` that nobody hunts.
 func unhunted_grown(herd: int) -> int:

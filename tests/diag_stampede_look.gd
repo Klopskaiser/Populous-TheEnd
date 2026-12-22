@@ -66,7 +66,7 @@ func _run(game_state: Node) -> void:
 		if not am.animals.is_empty():
 			break
 		await process_frame
-	_check(am.animals.size() == 20, "20 Tiere da (%d)" % am.animals.size())
+	_check(am.animals.size() == Balance.STAMPEDE_ANIMALS, "%d Tiere da" % am.animals.size())
 	await _frames(40)
 	await _shot("2_beschworen")
 	print("Baeume %d, Holz %d, Platz wild %d, Plage %d" % [count, wood, am.animal_cap(), am.animal_cap(true)])

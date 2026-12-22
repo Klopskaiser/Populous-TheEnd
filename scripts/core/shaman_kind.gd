@@ -85,14 +85,14 @@ static func description(id: StringName) -> String:
 				+ "Golem-Overdrive: die Golemin wächst ab 2000 Kills weiter, bis 1 km."
 		LAMIA:
 			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus; alle ihre " \
-				+ "Leute und sie selbst heilen immer 2 Leben/s, auch im Kampf."
+				+ "Leute und sie selbst heilen immer 1 Leben/s, auch im Kampf."
 		DRAGON_MAID:
 			return "Selbst: Flammenatem statt aller Angriffe (wie eine voll besetzte Feuerramme, " \
 				+ "verschont eigene Leute), feuerfest.\nStamm: Das Sägewerk arbeitet doppelt so schnell, " \
 				+ "Panzer reparieren sich außerhalb des Kampfes doppelt so schnell."
 		FAIRY_QUEEN:
 			return "Selbst: fliegt über Klippen und Wasser, ohne Fallschaden.\nStamm: Die Tierfarm arbeitet " \
-				+ "doppelt so schnell, der Hüttenausbau kostet 1 Holz weniger, neue Gebäude brauchen " \
+				+ "doppelt so schnell, der Hüttenausbau kostet 2 Holz weniger, neue Gebäude brauchen " \
 				+ "keinen Abschluss."
 		RANDOM:
 			return "Eine der sechs Schamaninnen, zufällig gewählt."

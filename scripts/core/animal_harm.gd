@@ -153,6 +153,12 @@ static func unhunted_grown(herd: int) -> int:
 	return 0 if m == null else m.unhunted_grown(herd)
 
 
+## Does killing `a` bring meat (AnimalManager.yields_meat)?
+static func yields_meat(a: Animal) -> bool:
+	var m: Object = manager()
+	return m != null and m.yields_meat(a)
+
+
 ## The animal with this id (save games); null without animals.
 static func by_id(id: int) -> Animal:
 	var m: Object = manager()

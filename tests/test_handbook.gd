@@ -18,7 +18,9 @@ func test_every_building_and_spell_is_described() -> void:
 	for e in Sidebar.default_spell_entries():
 		check(spells.contains(String(e["name"])), "%s listed" % e["name"])
 		check(Handbook._spell_text(e["id"]) != "", "%s described" % e["name"])
-	check(spells.contains("170 Mana"), "tree growth costs shown from the spell (170)")
+	check(spells.contains("210 Mana"), "tree growth costs shown from the spell (210)")
+	check(spells.contains("Kreis von 10 m Durchmesser 4-mal so schnell") and spells.contains("(×4, ×16, ×64)"),
+		"tree growth: circle and factor shown from the balance values")
 
 
 func test_golemin_naming() -> void:
@@ -72,7 +74,7 @@ func test_shamans_and_their_buildings() -> void:
 	for kind in ShamanKind.SELECTABLE:
 		check(units.contains(ShamanKind.display_name(kind)), "%s on the units page" % kind)
 	check(units.contains("300 Leben, 4,8 m/s"), "werewolf facts from Balance")
-	check(units.contains("immer 2 Leben/s") and units.contains("7 statt 5 Leben/s"), "lamia boons")
+	check(units.contains("immer 1 Leben/s") and units.contains("6 statt 5 Leben/s"), "lamia boons")
 	check(units.contains("nach 10 s statt 20 s"), "fox mage respawn")
 	check(units.contains("Bolzenwerfer"), "the crossbow flak is described")
 	check(Handbook.shaman_speed_note(&"warrior_camp") == "Mit der Werwölfin doppelt so schnell (1 s).",

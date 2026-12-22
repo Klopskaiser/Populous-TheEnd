@@ -1560,10 +1560,10 @@ const SHAMAN_KIND_SIZE_MULT: Dictionary = {&"fairy_queen": 1.1, &"dragon_maid": 
 ## Feenkoenigin selbst: fliegt ueber Klippen wie die Harpie (ohne Fallschaden, ohne eigene Fluganimation:
 ## sie schwebt ohnehin) und schwimmt wie die Lamia (ertrinkt nicht, gerade Linie uebers Wasser), sinkt dabei
 ## aber nicht ein (FAIRY_SWIM_SINK_FRAC, sie schwebt darueber). Stamm: der Huettenausbau kostet
-## FAIRY_HUT_UPGRADE_DISCOUNT Holz weniger (4 -> 3, die Arbeit sinkt mit: 6 statt 8 Arbeiter-s), und neue
+## FAIRY_HUT_UPGRADE_DISCOUNT Holz weniger (4 -> 2, die Arbeit sinkt mit: 4 statt 8 Arbeiter-s), und neue
 ## Gebaeude haben keinen Abschluss (BUILD_FINISH_TIME faellt weg, Tribe.build_finish_time).
 const FAIRY_SWIM_SINK_FRAC: float = 0.0
-const FAIRY_HUT_UPGRADE_DISCOUNT: int = 1
+const FAIRY_HUT_UPGRADE_DISCOUNT: int = 2   # 1 until 2026-12-22 (user spec)
 ## Drachenmaid selbst: Feueratem statt aller Angriffe — der Flammenstoss der Feuerramme mit 4 normalen
 ## Leuten (FIRERAM_*: Stoss FIRERAM_FLAME_DURATION, Nachladen FIRERAM_COOLDOWN_FULL_CREW, 1-5 m, 5 Schaden +
 ## Brand, Gebaeude im Lavakontakt, Baeume und Stapel zuenden), eigene Leute verschont (Shaman._tick_breath,
@@ -1585,9 +1585,9 @@ const WEREWOLF_KILL_HEAL_OVER_TIME: int = 10
 const WEREWOLF_KILL_HEAL_DURATION: float = 5.0
 ## Lamia: alle Mitglieder ihres Stammes (was zur Bevölkerung zählt, auch sie selbst; keine Golems und
 ## Fahrzeuge) heilen IMMER LAMIA_REGEN Leben/s, auch im Kampf (Tribe.tick_healing); außerhalb des
-## Kampfes kommt REGEN_RATE dazu, zusammen 7 (Nutzervorgabe 2026-12-22; vorher +3 nur außerhalb des
-## Kampfes, dazu ein Bekehrschutz x 1,5, der entfallen ist).
-const LAMIA_REGEN: float = 2.0
+## Kampfes kommt REGEN_RATE dazu, zusammen 6 (Nutzervorgabe 2026-12-22, am selben Tag 2 -> 1; davor +3
+## nur außerhalb des Kampfes, dazu ein Bekehrschutz x 1,5, der entfallen ist).
+const LAMIA_REGEN: float = 1.0
 ## Lamia selbst schwimmt (Nutzervorgabe 2026-12-12): sie ertrinkt nicht, schwimmt an
 ## der Wasseroberfläche und nimmt übers Wasser den geraden Weg. Im Wasser wird ihr
 ## Bild um diesen Anteil ihrer Körpergröße tiefer gezeichnet (2 m x 0,25 = 0,5 m),
@@ -2326,24 +2326,26 @@ const GOD_VISION_RADIUS: float = 20.0
 const GOD_VISION_SECONDS: float = 10.0
 ## Zauber 19 "Stampede" (Nutzervorgabe 2026-12-21/22): am Zielpunkt erscheinen STAMPEDE_ANIMALS
 ## Plagetiere (PLAGUE_*), zur Haelfte Affen, zur Haelfte Rehe, verteilt auf STAMPEDE_RADIUS.
-## 3 Ladungen, 200 Mana, nicht gesperrt. Die KI setzt sie noch nicht ein. Taste U.
-const SPELL_STAMPEDE_CHARGE_COST: float = 200.0
-const SPELL_STAMPEDE_MAX_CHARGES: int = 3
+## 4 Ladungen, 170 Mana (Nutzervorgabe 2026-12-22; vorher 3 und 150, anfangs 200), nicht gesperrt. Seit 2026-12-22 16 statt 20 Tiere auf 15 statt
+## 6 m, in Gruppen verstreut; jedes laeuft gleich zum naechsten Baum. Die KI setzt sie noch nicht ein. Taste U.
+const SPELL_STAMPEDE_CHARGE_COST: float = 170.0
+const SPELL_STAMPEDE_MAX_CHARGES: int = 4
 const SPELL_STAMPEDE_CAST_RANGE: float = 11.0
-const STAMPEDE_ANIMALS: int = 20
-const STAMPEDE_RADIUS: float = 6.0
+const STAMPEDE_ANIMALS: int = 16
+const STAMPEDE_RADIUS: float = 15.0
 ## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): anfangs 15 % billiger als der
-## Tornado (220 -> 187), seit 2026-12-11 fest 170 (Nutzervorgabe), 3 Ladungen. Die KI nutzt ihn
+## Tornado (220 -> 187), 2026-12-11 fest 170, seit 2026-12-22 210 (Nutzervorgaben), 3 Ladungen. Die KI nutzt ihn
 ## seit 2026-12-06 (AI_TREE_GROWTH_*).
-const SPELL_TREE_GROWTH_CHARGE_COST: float = 170.0
+const SPELL_TREE_GROWTH_CHARGE_COST: float = 210.0
 const SPELL_TREE_GROWTH_MAX_CHARGES: int = 3
 const SPELL_TREE_GROWTH_CAST_RANGE: float = 10.0
-## Wirkkreis 8 m Durchmesser, 60 s; Baeume darin wachsen und vermehren sich
-## FACTOR-mal so schnell. Ueberlappende Kreise multiplizieren sich (x2, x4, x8),
+## Wirkkreis 10 m Durchmesser, 60 s; Baeume darin wachsen und vermehren sich
+## FACTOR-mal so schnell (Nutzervorgabe 2026-12-22; vorher 8 m und x2). Ueberlappende
+## Kreise multiplizieren sich (x4, x16, x64),
 ## jeder behaelt seine eigene Laufzeit (TreeManager.growth_zones).
-const TREE_GROWTH_SPELL_RADIUS: float = 4.0
+const TREE_GROWTH_SPELL_RADIUS: float = 5.0
 const TREE_GROWTH_SPELL_DURATION: float = 60.0
-const TREE_GROWTH_SPELL_FACTOR: float = 2.0
+const TREE_GROWTH_SPELL_FACTOR: float = 4.0
 ## KI (Nutzervorgabe 2026-12-06: "KI soll den Spell auch nutzen"): jede Persoenlichkeit
 ## haelt eine Ladung vorraetig (AIPersonality.spell_reserve). Gewirkt wird nur ohne Gegner
 ## in Zauberreichweite und mit der Schamanin daheim, alle AI_TREE_GROWTH_TICK_INTERVAL
@@ -2352,7 +2354,7 @@ const TREE_GROWTH_SPELL_FACTOR: float = 2.0
 ## Baum 1 Punkt, ausgewachsener AI_TREE_GROWTH_GROWN_WEIGHT (er sprosst nur schneller);
 ## mindestens AI_TREE_GROWTH_MIN_SCORE, nie in einen schon laufenden Kreis. Gemessen in
 ## einer KI-Partie: wegen des Baumabstands (2 Zellen) stehen selten mehr als 3 wachsende
-## Baeume in einem 4-m-Kreis — "mindestens 4 wachsende" kam fast nie vor.
+## Baeume in einem Kreis von 4 m Radius (seit 2026-12-22 5 m) — "mindestens 4 wachsende" kam fast nie vor.
 const AI_TREE_GROWTH_TICK_INTERVAL: int = 5
 const AI_TREE_GROWTH_SEARCH_RADIUS: float = 30.0
 const AI_TREE_GROWTH_MIN_SCORE: float = 3.0
@@ -3722,12 +3724,12 @@ const ANIMAL_MONKEY_SHARE: float = 0.45
 ## und Zuwanderung; lebende Tiere bleiben, auch wenn der Wald schwindet. Vorher fest 80 Tiere
 ## und 4 je Rudel.
 const ANIMAL_TREES_PER_ANIMAL: float = 2.0
-## Plagetiere (Zauber Stampede, Nutzervorgabe 2026-12-22): vierfache Obergrenze, achtfache
-## Vermehrungs- und zehnfache Wachstumsrate (beide anfangs vierfach), doppelte Lebenspunkte. Sie fliehen vor niemandem (ausser
+## Plagetiere (Zauber Stampede, Nutzervorgabe 2026-12-22): vierfache Obergrenze, siebenfache
+## Vermehrungs- und Wachstumsrate (am selben Tag vorher 4/4 und 8/10, mit langsameren Grundraten), doppelte Lebenspunkte. Sie fliehen vor niemandem (ausser
 ## brennend), meiden keine Gebaeude und nehmen den naechsten Baum mit Holz, egal wem er dient.
 const PLAGUE_CAP_FACTOR: float = 4.0
-const PLAGUE_BIRTH_FACTOR: float = 8.0
-const PLAGUE_GROWTH_FACTOR: float = 10.0
+const PLAGUE_BIRTH_FACTOR: float = 7.0
+const PLAGUE_GROWTH_FACTOR: float = 7.0
 const PLAGUE_HEALTH_FACTOR: int = 2
 ## Wer ein Plagetier angreift, wird gebissen: Nahkampf wie ein Brave, der nur mit der Faust
 ## schlaegt. Es gibt auf, wenn der Gegner weiter weg ist als der Leinenradius (m, auch ab dem
@@ -3740,6 +3742,8 @@ const PLAGUE_REPATH_INTERVAL: float = 1.0
 ## So viel Holz frisst ein Plagetier vor einem Jungen (Nutzervorgabe 2026-12-22; wilde Tiere 1).
 ## Hat der Baum nur noch eins, genuegt das auch.
 const PLAGUE_WOOD_PER_BIRTH: int = 2
+## Ein erlegtes Plagetier gibt nur mit dieser Chance Fleisch (Nutzervorgabe 2026-12-22).
+const PLAGUE_MEAT_CHANCE: float = 0.1
 ## Paart sich ein wildes Tier mit einem erwachsenen Plagetier seiner Art in diesem Umkreis (m),
 ## ist das Junge eine Plage.
 const PLAGUE_MATE_RADIUS: float = 12.0
@@ -3801,7 +3805,7 @@ const ANIMAL_HP_STAG: int = 30   # 80 bis 2026-12-21 (Nutzervorgabe)
 const ANIMAL_HP_MONKEY: int = 20   # 35 bis 2026-12-21 (Nutzervorgabe)
 ## Vermehrung (Nutzervorgabe 2026-12-21, AnimalManager.start_feeding / split_herd / immigrate).
 ## Die Welt traegt ein Tier je zwei Baeume (ANIMAL_TREES_PER_ANIMAL). Darunter bekommt ein ruhiges Rudel mit zwei erwachsenen Tieren, Baeumen wie
-## beim Ansiedeln und ohne Gebaeude in ANIMAL_BUILDING_AVOID alle 90 bis 180 s ein Junges
+## beim Ansiedeln und ohne Gebaeude in ANIMAL_BUILDING_AVOID alle 90 bis 150 s ein Junges
 ## (Hirschrudel: zur Haelfte Hirsch, zur Haelfte Hirschkuh).
 ## Jagd und Angriff auf Tiere (plans/10p Stufe 3, Nutzervorgabe 2026-12-21; Unit.State.HUNT):
 ## Rechtsklick auf ein Tier. Verfolgen geradeaus, solange der Weg frei ist, sonst ein neuer Weg
@@ -3834,10 +3838,13 @@ const ANIMAL_SIGHT_BONUS: float = 8.0
 ## +25 % und unabhaengig von der Bevoelkerungsgroesse (Tribe.deliver_hunt_meat).
 const HUNT_MEAT_BONUS: float = 0.25
 const ANIMAL_BIRTH_TIME_MIN: float = 90.0
-const ANIMAL_BIRTH_TIME_MAX: float = 180.0
+const ANIMAL_BIRTH_TIME_MAX: float = 150.0   # 180 bis 2026-12-22 (Nutzervorgabe)
+## Chance, dass zugleich eine zweite Mutter aufbricht, nach Rudelgroesse (lebende Tiere, Junge
+## mitgezaehlt; Nutzervorgabe 2026-12-22): Index = Groesse, darueber gilt der letzte Wert.
+const ANIMAL_SECOND_MOTHER_CHANCE: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.3, 0.5]
 ## Jungtiere wachsen in dieser Zeit (s) von ANIMAL_YOUNG_SCALE auf volle Groesse; erst dann
 ## pflanzen sie sich fort, und ein junger Hirsch traegt erst dann Geweih.
-const ANIMAL_GROW_TIME: float = 300.0
+const ANIMAL_GROW_TIME: float = 150.0   # 300 bis 2026-12-22 (Nutzervorgabe)
 const ANIMAL_YOUNG_SCALE: float = 0.6
 ## Ein Rudel ueber seiner Hoechstgroesse teilt sich: die Haelfte der Erwachsenen zieht 30 bis
 ## 60 m weiter (Baeume, kein Gebaeude, kein anderes Rudel in 24 m) und bildet ein neues Rudel.

@@ -1,8 +1,8 @@
 extends TestBase
 
 ## Zauber 19 "Stampede" und die Plagetiere (Nutzervorgabe 2026-12-22): Obergrenze ein Tier je
-## zwei Baeume (Plage das Vierfache, Lebende bleiben), achtfache Vermehrung und zehnfaches
-## Wachstum, doppelte Lebenspunkte, keine Scheu, der naechste Baum wird gefressen, Junge
+## zwei Baeume (Plage das Vierfache, Lebende bleiben), siebenfache Vermehrung und
+## siebenfaches Wachstum, doppelte Lebenspunkte, keine Scheu, der naechste Baum wird gefressen, Junge
 ## eines Plagetiers sind Plage, und wer sie angreift, wird gebissen.
 
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
@@ -75,13 +75,13 @@ func _plague(w: Dictionary, kind: Animal.Kind, pos: Vector3, herd: int = -1) -> 
 
 func test_values_follow_the_user_spec() -> void:
 	var s: StampedeSpell = StampedeSpell.new()
-	check(s.id == &"stampede" and s.max_charges == 3 and s.charge_cost == 200.0 and s.cast_range == 11.0,
-		"3 charges, 200 mana, 11 m")
+	check(s.id == &"stampede" and s.max_charges == 4 and s.charge_cost == 170.0 and s.cast_range == 11.0,
+		"4 charges, 170 mana, 11 m")
 	check(not Tribe.SPELL_PREREQUISITES.has(&"stampede"), "not locked")
 	var slot: int = SpellTargeting.HOTKEY_SPELLS.find(&"stampede")
 	check(slot >= 0 and InputMap.has_action("cast_spell_%d" % (slot + 1)), "hotkey action exists")
 	check(Sidebar.default_spell_entries()[slot]["id"] == &"stampede", "same place in the spell bar")
-	check(Handbook._spell_text(&"stampede").contains("20 Plagetiere"), "handbook text")
+	check(Handbook._spell_text(&"stampede").contains("16 Plagetiere"), "handbook text")
 	for id in [&"aggressive", &"economic", &"defensive"]:
 		var p: AIPersonality = AIPersonality.from_id(id)
 		check(not p.spell_goals.has(&"stampede") and not p.spell_reserve.has(&"stampede"),
@@ -90,7 +90,7 @@ func test_values_follow_the_user_spec() -> void:
 	check(h.max_charges == 2 and h.charge_cost == 240.0, "hypnosis: 2 charges, 240 mana")
 
 
-func test_the_spell_brings_ten_monkeys_and_ten_deer() -> void:
+func test_the_spell_brings_eight_monkeys_and_eight_deer() -> void:
 	var w: Dictionary = _world()
 	var tribe: Tribe = w.tribes[0]
 	tribe.set_spells(Spell.create_player_set())
@@ -104,12 +104,162 @@ func test_the_spell_brings_ten_monkeys_and_ten_deer() -> void:
 		monkeys += 1 if a.is_monkey() else 0
 		good = good and a.plague and a.is_grown() and _dist(a.position, at) <= Balance.STAMPEDE_RADIUS + 5.0 \
 			and a.health == Animal.max_health_of(a.kind) * 2 and a.max_health == a.health
-	check(w.am.animals.size() == 20 and monkeys == 10, "20 animals, half monkeys (%d / %d)" % [monkeys, w.am.animals.size()])
+	check(w.am.animals.size() == 16 and monkeys == 8, "16 animals, half monkeys (%d / %d)" % [monkeys, w.am.animals.size()])
 	check(good, "all plague, grown, at the target, with twice the hit points")
 	var pairs: bool = true
 	for herd in w.am.herds:
 		pairs = pairs and (herd as Array).size() >= 2
 	check(pairs, "no herd without a partner")
+	_free(w)
+
+
+func test_they_appear_in_scattered_clusters_and_make_for_the_trees() -> void:
+	var w: Dictionary = _world()
+	_grove(w, 12)
+	var at: Vector3 = _at(w, 64, 64)
+	w.am.spawn_plague(at, Balance.STAMPEDE_ANIMALS)
+	var far: float = 0.0
+	var tight: bool = true
+	var off: int = 0
+	for herd: Array in w.am.herds:
+		for a: Animal in herd:
+			far = maxf(far, _dist(a.position, at))
+			tight = tight and _dist(a.position, herd[0].position) <= 8.01
+			off += 1 if a.state == Animal.State.WANDER else 0
+	check(far > 7.0 and far <= Balance.STAMPEDE_RADIUS + 4.0, "spread over the field (%.1f m)" % far)
+	check(tight and w.am.herds.size() == 4, "each herd a cluster of its own")
+	check(off == 16, "every one sets off at once (%d)" % off)
+	var before: Array[float] = []
+	for a: Animal in w.am.animals:
+		before.append(_tree_dist(w, a.position))
+	_run(w, 8.0)
+	var near: int = 0
+	for a: Animal in w.am.animals.slice(0, 16):
+		near += 1 if _tree_dist(w, a.position) <= 2.5 else 0
+	check(near >= 14, "eight seconds later they stand at the trees (%d of 16)" % near)
+	_free(w)
+
+
+func _tree_dist(w: Dictionary, p: Vector3) -> float:
+	var best: float = INF
+	for t: TreeResource in w.tm.trees:
+		best = minf(best, _dist(t.position, p))
+	return best
+
+
+func test_a_big_herd_may_send_two_mothers() -> void:
+	check(AnimalManager.second_mother_chance(3) == 0.0 and AnimalManager.second_mother_chance(4) == 0.3
+		and AnimalManager.second_mother_chance(5) == 0.5 and AnimalManager.second_mother_chance(6) == 0.5,
+		"none up to 3 animals, 30 % at 4, 50 % at 5")
+	for size in [3, 4, 5]:
+		var twice: int = 0
+		for i in range(200):
+			var w: Dictionary = _pair_world if not _pair_world.is_empty() else _make_pair_world()
+			_clear_animals(w)
+			var h: int = w.am.add_animal(Animal.Kind.MONKEY, _at(w, 60, 60)).herd
+			for k in range(size - 1):
+				w.am.add_animal(Animal.Kind.MONKEY, _at(w, 61 + k, 60), h)
+			w.am._birth_timers[h] = 0.0
+			w.am._tick_population(DT)
+			var feeding: Array = w.am.herds[h].filter(func(b: Animal) -> bool: return b.state == Animal.State.FEED)
+			if feeding.size() == 2:
+				twice += 1
+				if feeding[0].feed_tree == feeding[1].feed_tree:
+					twice += 1000   # never at the same tree
+		var share: float = float(twice) / 200.0
+		check(absf(share - AnimalManager.second_mother_chance(size)) < 0.11, "%d animals: %.2f" % [size, share])
+	_free(_pair_world)
+	_pair_world = {}
+
+
+var _pair_world: Dictionary = {}
+
+
+func _make_pair_world() -> Dictionary:
+	_pair_world = _world()
+	_grove(_pair_world)
+	_pair_world.am.fixed_capacity = 50
+	return _pair_world
+
+
+func _clear_animals(w: Dictionary) -> void:
+	for a: Animal in w.am.animals:
+		if a.body != null:
+			a.body.free()
+	w.am.animals.clear()
+	w.am.herds.clear()
+	w.am._birth_timers.clear()
+	w.am._harm_dirty = true
+
+
+func test_both_mothers_get_their_young() -> void:
+	var w: Dictionary = _world()
+	_grove(w)
+	w.am.fixed_capacity = 50
+	var h: int = w.am.add_animal(Animal.Kind.STAG, _at(w, 59, 60)).herd
+	for k in range(3):
+		w.am.add_animal(Animal.Kind.DEER, _at(w, 60 + k, 61), h)
+	check(w.am.start_feeding(h) != null and w.am.start_feeding(h) == null, "one at a time as a rule")
+	check(w.am.start_feeding(h, true) != null, "a second one on purpose")
+	w.am._birth_timers[h] = 1000.0
+	_run(w, 20.0)
+	check(w.am.alive_count() == 6, "two young ones (%d animals)" % w.am.alive_count())
+	_free(w)
+
+
+func test_plague_meat_is_rare() -> void:
+	var w: Dictionary = _world()
+	var wild: Animal = w.am.add_animal(Animal.Kind.DEER, _at(w, 60, 60))
+	var plague: Animal = _plague(w, Animal.Kind.DEER, _at(w, 62, 60))
+	var a: int = 0
+	var b: int = 0
+	for i in range(1000):
+		a += 1 if AnimalHarm.yields_meat(wild) else 0
+		b += 1 if AnimalHarm.yields_meat(plague) else 0
+	check(a == 1000 and b > 65 and b < 135, "wild always, plague in one of ten (%d of 1000)" % b)
+	# A brave whose kill has no meat goes for the next of the herd instead of walking home.
+	_plague(w, Animal.Kind.DEER, _at(w, 64, 60), plague.herd)
+	var brave: Brave = w.um.spawn_unit(BRAVE_SCENE, 0, _at(w, 61, 60)) as Brave
+	brave.order_attack_animal(plague)
+	for s in range(100):   # a seed whose next draw is "no meat"
+		w.am._rng.seed = s
+		if w.am._rng.randf() >= Balance.PLAGUE_MEAT_CHANCE:
+			w.am._rng.seed = s
+			break
+	var next: Animal = w.am.herds[plague.herd][1]
+	w.am.hurt(plague, 1000, brave)
+	brave._on_hunt_kill(plague)
+	check(not brave.hunt_prey and brave.hunt_animal == next, "no prey in hand, on to the next")
+	_free(w)
+
+
+# --- Kills -------------------------------------------------------------------------------
+
+func test_animals_count_as_kills_for_the_werewolf_not_for_golems() -> void:
+	var w: Dictionary = _world()
+	(w.tribes[0] as Tribe).shaman_kind = ShamanKind.WEREWOLF
+	var wolf: Shaman = w.um.spawn_unit(preload("res://scenes/units/shaman.tscn"), 0, _at(w, 60, 60)) as Shaman
+	wolf.health = 50
+	var deer: Animal = w.am.add_animal(Animal.Kind.DEER, _at(w, 61, 60))
+	w.am.hurt(deer, 1000, wolf)
+	check(wolf.health == 50 + Balance.WEREWOLF_KILL_HEAL and wolf._kill_heals.size() == 1, "a deer heals her like a unit")
+	# Struck by her, dead later of the fire.
+	var monkey: Animal = w.am.add_animal(Animal.Kind.MONKEY, _at(w, 62, 60))
+	w.am.hurt(monkey, 1, wolf)
+	w.am.hurt(monkey, 1000)
+	check(wolf._kill_heals.size() == 2, "also one that dies later of her blow")
+	var other: Animal = w.am.add_animal(Animal.Kind.MONKEY, _at(w, 63, 60))
+	w.am.hurt(other, 1000, w.um.spawn_unit(BRAVE_SCENE, 0, _at(w, 64, 60)))
+	check(wolf._kill_heals.size() == 2, "a brave's kill is not hers")
+	(w.tribes[0] as Tribe).shaman_kind = ShamanKind.LAMIA
+	w.am.hurt(w.am.add_animal(Animal.Kind.DEER, _at(w, 61, 62)), 1000, wolf)
+	check(wolf._kill_heals.size() == 2, "nor does it heal another shaman")
+	for scene in ["golem", "demon_golem", "genesis_golem", "angel_golem"]:
+		var g: Golem = w.um.spawn_unit(load("res://scenes/units/%s.tscn" % scene), 0, _at(w, 80, 80)) as Golem
+		g.health -= 50
+		var before: Array = [g.health, g.kills, g.max_health]
+		w.am.hurt(w.am.add_animal(Animal.Kind.DEER, _at(w, 81, 80)), 1000, g)
+		check([g.health, g.kills, g.max_health] == before, "%s: an animal is no kill" % scene)
 	_free(w)
 
 
@@ -178,7 +328,7 @@ func test_plague_animals_fear_nobody_and_mind_no_building() -> void:
 	_free(w)
 
 
-func test_they_breed_eight_and_grow_ten_times_as_fast() -> void:
+func test_they_breed_and_grow_seven_times_as_fast() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var h: int = _plague(w, Animal.Kind.STAG, _at(w, 60, 60)).herd
@@ -186,13 +336,13 @@ func test_they_breed_eight_and_grow_ten_times_as_fast() -> void:
 	w.am._birth_timers[h] = 0.0
 	w.am.tick(DT)
 	var t: float = w.am._birth_timers[h]
-	check(t >= Balance.ANIMAL_BIRTH_TIME_MIN / 8.0 - 0.1 and t <= Balance.ANIMAL_BIRTH_TIME_MAX / 8.0,
-		"next birth in an eighth of the time (%.1f s)" % t)
+	check(t >= Balance.ANIMAL_BIRTH_TIME_MIN / 7.0 - 0.1 and t <= Balance.ANIMAL_BIRTH_TIME_MAX / 7.0,
+		"next birth in a seventh of the time (%.1f s)" % t)
 	var young: Animal = w.am.give_birth(w.am.herds[h][1])
 	check(young != null and young.plague and young.max_health == Animal.max_health_of(young.kind, true),
 		"their young one is plague")
-	_run(w, Balance.ANIMAL_GROW_TIME / 10.0 - 1.0)
-	check(not young.is_grown(), "still young shortly before a tenth of the time")
+	_run(w, Balance.ANIMAL_GROW_TIME / 7.0 - 1.0)
+	check(not young.is_grown(), "still young shortly before a seventh of the time")
 	_run(w, 2.0)
 	check(young.is_grown(), "then grown")
 	_free(w)
@@ -277,7 +427,7 @@ func test_the_plague_eats_wood_until_its_cap() -> void:
 	check(most > 20 and most <= 40, "never past four times the cap of 20 trees (%d)" % most)
 	var alone: int = 0
 	for herd in w.am.herds:
-		if (herd as Array).size() > Balance.ANIMAL_MONKEY_HERD_MAX + 1:
+		if (herd as Array).size() > Balance.ANIMAL_MONKEY_HERD_MAX + 2:
 			alone += 1
 	check(alone == 0, "their herds split")
 	_free(w)

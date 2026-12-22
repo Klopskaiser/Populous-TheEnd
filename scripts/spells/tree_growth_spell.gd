@@ -1,13 +1,13 @@
 class_name TreeGrowthSpell extends Spell
 
 ## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): oeffnet am Zielpunkt einen
-## Wachstumskreis (8 m Durchmesser) fuer 60 s. Baeume darin wachsen doppelt so
+## Wachstumskreis (10 m Durchmesser) fuer 60 s. Baeume darin wachsen viermal so
 ## schnell, und die Chance auf einen neuen Baum steigt fuer Elternbaeume im Kreis
 ## um denselben Faktor (TreeManager.growth_factor_at). Mehrere Kreise am selben Ort
-## multiplizieren sich (x2, x4, x8); die Dauer verlaengert sich nicht, jeder Kreis
+## multiplizieren sich (x4, x16, x64); die Dauer verlaengert sich nicht, jeder Kreis
 ## laeuft fuer sich ab.
 ##
-## Kosten 15 % unter dem Tornado, 3 Ladungen. Jeder Stamm hat ihn im Satz; die KI haelt
+## 210 Mana (Balance.SPELL_TREE_GROWTH_CHARGE_COST), 3 Ladungen. Jeder Stamm hat ihn im Satz; die KI haelt
 ## seit 2026-12-06 eine Ladung vorraetig (AIPersonality.spell_reserve) und wirkt ihn in
 ## ruhigen Momenten auf die wachsenden Baeume um ihre Basis (AIController._cast_tree_growth).
 

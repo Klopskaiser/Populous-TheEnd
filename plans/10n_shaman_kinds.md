@@ -353,9 +353,10 @@ Nutzervorgabe 2026-12-21, ersetzt das Konzept vom 2026-12-16. Einzelheiten und B
 
 Nutzervorgabe; Einzelheiten in `docs/game_spec.md` §4. Ersetzt F3, F11 und F12 oben.
 
-- **Lamia:** alle Mitglieder des Stammes samt ihr selbst heilen immer 2 Leben/s, auch im Kampf (außerhalb 7);
+- **Lamia:** alle Mitglieder des Stammes samt ihr selbst heilen immer 1 Leben/s, auch im Kampf (außerhalb 6; zunächst 2 bzw. 7);
   der Bekehrschutz entfällt.
 - **Werwölfin:** je Kill 20 Leben (10 sofort, 10 über 5 s) statt der Dauerheilung; +20 % statt +15 % Tempo.
 - **Fuchsmagierin:** ihr Tod bringt dem Gegner wieder den Kill-Bonus.
 - **Harpie:** auch die Dampfmaschinenhalle arbeitet doppelt so schnell.
+- **Feenkönigin:** Hüttenausbau 2 statt 1 Holz billiger (2 statt 4 Holz).
 - **Drachenmaid:** die Flammen ihres Atems sind in der Welt zu sehen (`FlameJet`).

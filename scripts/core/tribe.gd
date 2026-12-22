@@ -470,7 +470,7 @@ func always_regen() -> float:
 	return Balance.LAMIA_REGEN if shaman_kind == ShamanKind.LAMIA else 0.0
 
 
-## Wood a hut upgrade costs less for this tribe (fairy queen: 1, user spec 2026-12-21).
+## Wood a hut upgrade costs less for this tribe (fairy queen: 2, user spec 2026-12-22).
 func hut_upgrade_discount() -> int:
 	return Balance.FAIRY_HUT_UPGRADE_DISCOUNT if shaman_kind == ShamanKind.FAIRY_QUEEN else 0
 
@@ -538,7 +538,7 @@ var _heal_frac: float = 0.0
 ## The lamia's healing: whole life points for everyone who counts as population (herself
 ## included; no golems, no vehicles), wherever they are — fighting, walking, housed in a
 ## building or a vehicle. It runs here and not in Unit._tick_regen because the hold kernels
-## skip the object tick of a fighting unit; one pass every half second costs less than
+## skip the object tick of a fighting unit; one pass every second costs less than
 ## taking every hurt fighter out of them.
 func tick_healing(delta: float) -> void:
 	var rate: float = always_regen()
@@ -662,7 +662,7 @@ func hunt_meat_wanted() -> bool:
 			continue
 		if (u as Brave).hunt_prey:
 			coming += 1
-		elif u.hunt_animal != null:
+		elif u.hunt_animal != null and not u.hunt_animal.plague:   # a plague animal hardly ever brings any
 			hunted[u.hunt_animal] = true   # several hunters on one animal bring one meat
 	return open > (coming + hunted.size()) * Balance.MEAT_BUFF_PEOPLE
 

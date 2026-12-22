@@ -479,6 +479,9 @@ func _on_hunt_lost() -> void:
 
 
 func _on_hunt_kill(a: Animal) -> void:
+	if not AnimalHarm.yields_meat(a):
+		_on_hunt_quarry_gone()   # a plague animal without meat: on to the next
+		return
 	_prey_goal = _prey_drop_building()
 	if _prey_goal == null:
 		_end_hunt()   # nowhere to bring it: lost

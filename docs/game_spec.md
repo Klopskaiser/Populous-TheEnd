@@ -1328,10 +1328,10 @@ vier wie die bisherige Schamanin.
   - Entfallen: Besatzung +30 % Leben, Luftschiff zum halben Holz, Ritualkammer ohne Mana.
   - *Lamia* (vierte Schamanin, Nutzervorgabe 2026-12-11 spätabends, religiöser Schwerpunkt;
     `LAMIA_*`): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);
-    alle Mitglieder ihres Stammes, sie selbst inbegriffen, heilen **immer 2 HP/s**, auch im Kampf
+    alle Mitglieder ihres Stammes, sie selbst inbegriffen, heilen **immer 1 HP/s**, auch im Kampf
     (`LAMIA_REGEN`; Golems und Fahrzeuge ausgenommen), außerhalb des Kampfes zusammen mit der normalen
-    Heilung 7 HP/s. Nutzervorgabe 2026-12-22; vorher +3 HP/s nur außerhalb des Kampfes, dazu ein
-    Bekehrschutz ×1,5, der entfallen ist. Die Heilung läuft im Stammes-Tick (`Tribe.tick_healing`, je halbe
+    Heilung 6 HP/s. Nutzervorgabe 2026-12-22 (am selben Tag von 2 auf 1 HP/s gesenkt); davor +3 HP/s nur außerhalb des Kampfes, dazu ein
+    Bekehrschutz ×1,5, der entfallen ist. Die Heilung läuft im Stammes-Tick (`Tribe.tick_healing`, je
     Sekunde 1 Leben), nicht in `Unit._tick_regen`: Kämpfende bleiben so in den Kernel-Holds, und auch
     Einquartierte und Besatzungen heilen. Der angefangene Lebenspunkt steht im Spielstand (`heal_frac`).
     **Sie schwimmt (Nutzervorgabe 2026-12-12):** Wasser tötet sie nicht. Was andere ertränkt (Wurf,
@@ -1409,8 +1409,8 @@ vier wie die bisherige Schamanin.
     Fluganimation (`Shaman._anim_base`). Liegen Wasser und Klippe auf einer Linie, bricht der Flugplan für
     Schwimmer am Wasser nicht ab (`Unit._flight_bands`, `_plan_flight`, `_walk_is_fine` mit
     `find_swim_path`). Spielstand: im Wasser bleibt sie auf der Oberfläche (`GameSnapshot`).
-  - **Feenkönigin, Stamm:** Tierfarm ×2 (`SHAMAN_BUILDING_SPEED`); Hüttenausbau 1 Holz billiger (3 statt 4,
-    6 statt 8 Arbeitersekunden; `Balance.FAIRY_HUT_UPGRADE_DISCOUNT`, `Tribe.hut_upgrade_discount`,
+  - **Feenkönigin, Stamm:** Tierfarm ×2 (`SHAMAN_BUILDING_SPEED`); Hüttenausbau 2 Holz billiger (2 statt 4; bis 2026-12-22 3,
+    4 statt 8 Arbeitersekunden; `Balance.FAIRY_HUT_UPGRADE_DISCOUNT`, `Tribe.hut_upgrade_discount`,
     `Hut.upgrade_wood_cost`); alle Neubauten ihres Stammes ohne den 4-s-Abschluss — fertig mit dem letzten
     Holzanteil (`Tribe.build_finish_time` 0, `Building.build_finish_time`).
   - **Drachenmaid, Stamm:** Sägewerk ×2 (`SHAMAN_BUILDING_SPEED`); Dampfpanzer und Bolzenwerfer Ausf. B
@@ -1691,8 +1691,9 @@ vier wie die bisherige Schamanin.
   Debugschlacht behält ihre festen 40 (`fixed_capacity`).
 - **Plagetiere (Nutzervorgabe 2026-12-22, Zauber Stampede §6; `Animal.plague`, Werte `Balance.PLAGUE_*`):**
   - **Vierfache Obergrenze** (zwei Tiere je Baum; gezählt werden alle Tiere zusammen, eine Plage nimmt den wilden
-    also den Platz), **achtfache Vermehrung** (ein Versuch je Rudel alle 11 bis 22,5 s, `PLAGUE_BIRTH_FACTOR`) und **zehnfaches
-    Wachstum** (erwachsen nach 30 s, `PLAGUE_GROWTH_FACTOR`; beides anfangs vierfach, geändert am selben Tag), **doppelte Lebenspunkte** (60, Affe 40).
+    also den Platz), **siebenfache Vermehrung** (ein Versuch je Rudel alle 13 bis 21 s, `PLAGUE_BIRTH_FACTOR`) und **siebenfaches
+    Wachstum** (erwachsen nach gut 21 s, `PLAGUE_GROWTH_FACTOR`; beides am selben Tag vorher 4/4 und 8/10 bei langsameren
+    Grundraten), **doppelte Lebenspunkte** (60, Affe 40).
   - **Keine Scheu:** sie fliehen nur, wenn sie brennen, lassen sich vom Rudel nicht anstecken und meiden keine Gebäude.
   - **Der nächste Baum mit Holz**, egal wo, wem er dient und ob ihn ein Holzfäller beansprucht (`_feed_plague`:
     Suchringe 8 und 32 m, dann die ganze Karte), im Trab und auf einem Weg um Hindernisse (`Animal.path`).
@@ -1708,13 +1709,23 @@ vier wie die bisherige Schamanin.
     Kämpfe stehen nicht im Spielstand (danach grasen sie).
     Eigenes Sheet `attack` (8 Bilder, 0,8 s = ein Schlagtakt, startet mit jedem Schlag): die Hirschkuh steigt und
     schlägt mit den Vorderhufen, der Hirsch stößt mit dem Geweih, der Affe drischt mit beiden Händen.
-  - Jagd, Fleisch und Flächenschaden wie bei wilden Tieren. Gezeichnet mit denselben Sprites, rötlich getönt.
+  - Jagd und Flächenschaden wie bei wilden Tieren, **Fleisch aber nur in einem von zehn Fällen** (Nutzervorgabe
+    2026-12-22, `PLAGUE_MEAT_CHANCE`, `AnimalManager.yields_meat`): sonst nimmt der Brave gleich das nächste Tier. In der
+    Rechnung, ob noch Fleisch gebraucht wird (`Tribe.hunt_meat_wanted`), zählen gejagte Plagetiere nicht mit. Gezeichnet mit denselben Sprites, rötlich getönt.
 - **Leistung** (gemessen 2026-12-22, `AnimalManager.tick`, Budget 33 ms): 240 Plagetiere 1,4 ms, 1000 7 ms, 2000 12 ms;
   wilde Tiere mitten unter 1000 Einheiten 250 → 4,4 ms, 500 → 8,9 ms. Mehr als 1000 Bäume gibt es nicht
   (`TreeManager.MAX_TREES`), also höchstens 500 wilde und 2000 Plagetiere.
 - **Vermehrung (Nutzervorgabe 2026-12-21):** Solange weniger leben, versucht jedes Rudel alle 90 bis
-  180 s ein Junges (`AnimalManager.start_feeding`): nur wenn keines flieht oder schon frisst, zwei erwachsen sind,
+  150 s (bis 2026-12-22: 180 s) ein Junges (`AnimalManager.start_feeding`): nur wenn keines flieht oder schon frisst, zwei erwachsen sind,
   es nicht schon über seiner Höchstgröße liegt und kein Gebäude in 20 m steht (`birth_mother`).
+- **Zweite Mutter (Nutzervorgabe 2026-12-22):** Bricht eine Mutter auf, geht mit einer Chance nach Rudelgröße zugleich
+  eine zweite los (`ANIMAL_SECOND_MOTHER_CHANCE`, `second_mother_chance`): bis 3 Tiere 0 %, bei 4 **30 %**, ab 5 **50 %**
+  (Junge zählen mit). Sie braucht einen eigenen Baum, und beide bekommen ihr Junges. Gilt auch für Plagetiere.
+- **Gemessen** (288er-Fläche, ungestört, 10 Rudel angefragt): 250 Bäume → 19 Tiere am Anfang, 79 nach 12 min, voll (118)
+  nach 16 min; 600 Bäume → 30, 126 nach 12 min, voll (288) nach 24 min.
+- **Tiere als Kill (Bugfix und Nutzervorgabe 2026-12-22):** Ein erlegtes Tier zählt für die **Schamanin** als Kill
+  (`Unit.on_animal_kill`, `Animal.last_attacker`, auch wenn es später an ihrem Treffer stirbt): die Werwölfin heilt sich
+  daran wie an einer Einheit. Vorher zählten nur Einheiten. Für **Goleminnen** ist es kein Kill.
 - **Holz fressen vor dem Jungen (Nutzervorgabe 2026-12-21):** Die Mutter (eine Hirschkuh vor dem Hirsch) geht zum
   nächsten Baum mit Holz in `ANIMAL_FEED_RADIUS` (8 m), den kein Holzfäller beansprucht und der nicht brennt, auf
   ein begehbares Feld daneben (beim Dornbusch außerhalb seiner gesperrten Felder, höchstens
@@ -1726,7 +1737,7 @@ vier wie die bisherige Schamanin.
   versucht es beim nächsten Geburtstakt wieder. Ohne Baum mit Holz in der Nähe gibt es keinen Nachwuchs — wer den
   Wald rodet oder neben die Tiere baut, hat weniger Tiere, und viele Tiere zehren den Wald an. Ein Junges eines
   Hirschrudels ist zur Hälfte Hirsch, zur Hälfte Hirschkuh. Jungtiere (`Animal.age`) wachsen in
-  `ANIMAL_GROW_TIME` (300 s) von 0,6 auf volle Größe, pflanzen sich erst danach fort, und ein junger Hirsch trägt
+  `ANIMAL_GROW_TIME` (150 s, bis 2026-12-22 300 s) von 0,6 auf volle Größe, pflanzen sich erst danach fort, und ein junger Hirsch trägt
   bis dahin kein Geweih (gezeichnet mit den Sprites der Hirschkuh).
 - **Rudelteilung:** Liegt ein Rudel nach einer Geburt über seiner Höchstgröße (Rehe 4, Affen 5), ziehen die Hälfte
   seiner Erwachsenen (mindestens zwei) als neues Rudel 30 bis 60 m weiter (`split_herd`): auf einen Platz mit
@@ -2704,15 +2715,15 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 | 13 | **Golem beschwören** | 800 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, **seit 2026-12-05 auch je Sitzangriff ein eigener Sound und Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`): fehlt die eigene Datei, spielt die der Kategorie, zuletzt `golem_strike` — **Tritt** `golem_kick` (dazu der Schlag gegen Luftschiffe `golem_swat`), **Handschlag** `golem_slam` (Trommeln `golem_drum`, Handschlag seitlich im Sitzen `golem_sit_hand_slam`, Handstampfer hinten `golem_sit_clap`), **Stampfer** `golem_stomp` (Fuß-Stampfer `golem_sit_stomp`, Doppelstampfer `golem_sit_double_stomp`, Po-Klatscher `golem_sit_hop`), **Wischer** `golem_sit_wipe` (Bein strecken im Sitzen `golem_sit_kick`, ebenso das Strecken beim Wachsen im Sitz); **Schritte** (2026-12-05, `GolemSteps`, `Golem._tick_steps`): jeder Aufsetzer eines Fußes im Gang (`golem_step`) und eines Fußes oder einer Hand im Krebsgang (`golem_crab_step` / `golem_crab_hand`, Rückfall `golem_crab_step` → `golem_step`; Drehen bleibt stumm). Wann ein Glied aufsetzt, liest das Spiel aus dem Clip selbst (Knochen `leftFoot`/`rightFoot`/`leftHand`/`rightHand`, je Modell und Clip einmal; Hand und Gegenfuß zugleich klingen als ein Schritt). Lautstärke nach der Höhe: **unter 30 m stumm, linear bis 80 m auf 1, darüber nicht lauter** (`Balance.GOLEM_STEP_SILENT_HEIGHT`/`GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`, `AudioManager.play_sfx(…, volume)`) —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
 | 14 | **Dämonengolem beschwören** | 600 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
 | 15 | **Genesisgolem beschwören** | 650 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört einen **Genesisgolem** (siehe §4) — Ablauf wie Zauber 13 (`GenesisGolemSpell` erbt von `GolemSpell`). Hotkey **Y** (`cast_spell_15`). Wie der Dämonengolem seit 2026-11-21 bei allen Stämmen. Sounds `spell_voice_genesis_golem` / `spell_genesis_golem` (fehlen: stumm). |
-| 16 | **Baumwachstum** (2026-12-06) | 170 | 3 (seit 2026-12-20 nur mit Försterei) | 10 m | Öffnet einen Wachstumskreis (8 m Durchmesser, 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **doppelt so schnell**, und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×2, ×4, ×8), jeder läuft für sich ab — die Dauer verlängert sich nicht. Kosten 15 % unter dem Tornado. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem 4-m-Kreis. Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
+| 16 | **Baumwachstum** (2026-12-06) | 210 (seit 2026-12-22, vorher 170) | 3 (seit 2026-12-20 nur mit Försterei) | 10 m | Öffnet einen Wachstumskreis (10 m Durchmesser seit 2026-12-22, vorher 8 m; 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **viermal so schnell** (`TREE_GROWTH_SPELL_FACTOR`, Nutzervorgabe 2026-12-22, vorher doppelt), und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×4, ×16, ×64), jeder läuft für sich ab — die Dauer verlängert sich nicht. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem Kreis von 4 m Radius (gemessen vor der Vergrößerung auf 5 m). Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
 | 18 | **Göttervision** (2026-12-22) | 450 | 2 (nur mit verstärktem Wachturm) | unbegrenzt | Deckt am Zielpunkt **10 s** lang einen Kreis von **20 m** Radius auf, als stünde dort eine eigene Einheit (`GodVisionSpell`, `FogOfWar.add_eye`). Taste **O** (`cast_spell_18`). Nur im Nebel des Krieges. Einzelheiten im Abschnitt „Göttervision“ unten. |
-| 19 | **Stampede** (2026-12-22) | 200 | 3 | 11 m | Beschwört **20 Plagetiere** (10 Affen, 10 Rehe), die sich achtmal so schnell vermehren und dabei den Wald fressen (`StampedeSpell`). Taste **U** (`cast_spell_19`). Einzelheiten im Abschnitt „Stampede“ unten und §4 „Plagetiere“. |
+| 19 | **Stampede** (2026-12-22) | 170 (vorher 150) | 4 (vorher 3) | 11 m | Beschwört **16 Plagetiere** (8 Affen, 8 Rehe), die sich siebenmal so schnell vermehren und dabei den Wald fressen (`StampedeSpell`). Taste **U** (`cast_spell_19`). Einzelheiten im Abschnitt „Stampede“ unten und §4 „Plagetiere“. |
 
 **Nachtrag 2026-12-06 (Nutzervorgaben):**
 - **Wirkbereich bei der Zielwahl** (`SpellTargeting.area_rings`): am Mauszeiger liegt zusätzlich ein
   geländetreuer Ring in echter Größe — Vulkan 7 m, Erdbeben 7 m, Feuerregen 7,2 m (blasser zweiter Ring:
   Panik bis 11,5 m), Supertornado 4,4 m (blasser Ring: Startabstand der Satelliten, 6 m), Absinken 6 m,
-  Baumwachstum 4 m (grün). Ebene (9 × 9 m) und Hypnose (4 × 4 m) zeigen ein Quadrat.
+  Baumwachstum 5 m (grün). Ebene (9 × 9 m) und Hypnose (4 × 4 m) zeigen ein Quadrat.
 - **Golemin:** die drei Golems heißen in allen sichtbaren Texten **Golemin, Dämonengolemin,
   Genesisgolemin** (Mehrzahl Goleminnen). Bezeichner im Code (`Golem`, `golem`, …) bleiben.
 - **Handbuch** (`scripts/ui/handbook.gd`): Overlay mit den Reitern Spiel, Gelände, Gebäude, Einheiten, Zauber,
@@ -2994,18 +3005,19 @@ Zauber 18, Aufklärung ohne Einheit vor Ort (`scripts/spells/god_vision_spell.gd
 ### Stampede (Nutzervorgabe 2026-12-21, gebaut 2026-12-22)
 
 Zauber 19 (`scripts/spells/stampede_spell.gd`, `StampedeSpell`), eine Tierplage, die den Wald frisst.
-- **3 Ladungen**, **200 Mana** (`SPELL_STAMPEDE_*`), Reichweite **11 m**, Taste **U** (`cast_spell_19`), **nicht
-  gesperrt**. Wirkkreis 6 m am Mauszeiger, Symbol rennender Hirsch.
-- **Effekt:** am Ziel erscheinen **20 Plagetiere** (`STAMPEDE_ANIMALS`), 10 Affen und 10 Rehe, in Rudeln ihrer
-  Höchstgröße (`AnimalManager.spawn_plague` über `AnimalHarm`). Die Beschwörung zählt nicht gegen die Obergrenze.
+- **4 Ladungen**, **170 Mana** (`SPELL_STAMPEDE_*`; Nutzervorgabe 2026-12-22, vorher 3 und 150, anfangs 200 Mana), Reichweite **11 m**, Taste **U** (`cast_spell_19`), **nicht
+  gesperrt**. Wirkkreis 15 m am Mauszeiger (anfangs 6 m), Symbol rennender Hirsch.
+- **Effekt:** am Ziel erscheinen **16 Plagetiere** (`STAMPEDE_ANIMALS`, anfangs 20), 8 Affen und 8 Rehe, in vier Gruppen
+  zufällig über das Feld verstreut (`_cluster_spot`, möglichst 8 m auseinander). **Jedes Tier läuft sofort zum nächsten
+  Baum** (`_to_nearest_tree`), nicht nur die Mütter (`AnimalManager.spawn_plague` über `AnimalHarm`). Die Beschwörung zählt nicht gegen die Obergrenze.
   Auf Wasser scheitert der Zauber, die Ladung bleibt.
 - **Baumzerstörung kommt aus dem Vermehrungsdrang:** einen eigenen Schaden gibt es nicht, jedes Junge kostet zwei Holz.
   Verhalten, Obergrenze und Gegenwehr der Plagetiere: §4 „Plagetiere“.
 - Wirkt in jeder Partie: der `AnimalManager` läuft seit 2026-12-22 immer mit (außer im Menükampf), notfalls leer.
 - **KI:** setzt sie vorerst nicht ein (Nutzervorgabe: erst testen); sie steht in keinem `spell_goals`.
 - Sounds `spell_voice_stampede` / `spell_stampede` (fehlen: stumm).
-- **Gemessen** (288er-Fläche, ungestört, ohne nachwachsende Bäume): 250 Bäume → nach 7 min 262 Tiere und noch
-  121 Bäume; 600 → nach 9 min 612 Tiere und 289 Bäume. Dann ist die Obergrenze erreicht. Im echten Skirmish (354 Bäume) wächst
+- **Gemessen** (288er-Fläche, ungestört, ohne nachwachsende Bäume): 250 Bäume → nach 6 min 260 Tiere und noch
+  122 Bäume; 600 → nach 7 min 610 Tiere und 291 Bäume. Dann ist die Obergrenze erreicht. Im echten Skirmish (354 Bäume, gemessen mit 8/10 und 20 Tieren) wächst
   der Wald der Karte zuerst schneller nach, als die Plage frisst; ab etwa 5 min (222 Tiere, 539 Bäume) schrumpft er
   (6 min: 303 Tiere, 515 Bäume).
 - Prüfung: `tests/test_stampede.gd`; im Spiel `tests/diag_stampede_look.gd` (ohne `--headless`).

@@ -15,7 +15,7 @@ class_name TreeManager extends Node
 ##
 ## Growth zones (spell "Baumwachstum", 2026-12-06): circles in which trees grow
 ## AND reproduce Balance.TREE_GROWTH_SPELL_FACTOR times faster for
-## TREE_GROWTH_SPELL_DURATION seconds; overlapping zones multiply (x2, x4, x8),
+## TREE_GROWTH_SPELL_DURATION seconds; overlapping zones multiply (x4, x16, x64),
 ## each keeps its own timer.
 
 const TREE_SCENE: PackedScene = preload("res://scenes/tree_resource.tscn")
@@ -656,7 +656,7 @@ func add_growth_zone(pos: Vector3, time_left: float = Balance.TREE_GROWTH_SPELL_
 
 
 ## Growth/reproduction multiplier at a world position: FACTOR per zone covering it,
-## multiplied (two zones x4, three x8); 1.0 outside of all zones.
+## multiplied (two zones x16, three x64); 1.0 outside of all zones.
 func growth_factor_at(pos: Vector3) -> float:
 	var factor: float = 1.0
 	var p: Vector2 = Vector2(pos.x, pos.z)
