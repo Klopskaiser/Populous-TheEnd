@@ -109,6 +109,9 @@ var drowned: bool = false
 ## through AnimalManager.hurt, which also knows who struck (animal_killed).
 var max_health: int = 1
 var health: int = 1
+## The unit that struck it last (as Unit.last_attacker; untyped: may be freed): its kill, also
+## when the animal dies later of the fire or the fall (Unit.on_animal_kill).
+var last_attacker = null
 ## A plague animal (spell Stampede and all young with such a parent, user spec 2026-12-22):
 ## Balance.PLAGUE_*. Set it through AnimalManager.make_plague (hit points).
 var plague: bool = false

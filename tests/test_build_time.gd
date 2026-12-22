@@ -188,12 +188,13 @@ func test_fairy_queen_builds_without_the_finish() -> void:
 	_free_world(w2)
 
 
-## User spec 2026-12-21: her hut upgrade costs one wood less (3 instead of 4, 6 worker-seconds).
-func test_fairy_queen_hut_upgrade_costs_one_wood_less() -> void:
+## User spec 2026-12-22: her hut upgrade costs two wood less (2 instead of 4, 4 worker-seconds).
+func test_fairy_queen_hut_upgrade_costs_two_wood_less() -> void:
 	var w: Dictionary = _make_world()
 	w.tribe.shaman_kind = ShamanKind.FAIRY_QUEEN
 	var hut: Hut = w.bm.place(HUT_SCENE, w.tribe, Vector2i(40, 40), 0, true) as Hut
 	var cost: int = Balance.HUT_UPGRADE_WOOD_COST - Balance.FAIRY_HUT_UPGRADE_DISCOUNT
+	check(cost == 2, "half the wood of the others")
 	check(hut.upgrade_wood_cost() == cost, "%d wood (got %d)" % [cost, hut.upgrade_wood_cost()])
 	check(is_equal_approx(hut.upgrade_work_seconds(), Balance.BUILD_WORK_PER_WOOD * cost),
 		"%.1f worker-seconds" % hut.upgrade_work_seconds())

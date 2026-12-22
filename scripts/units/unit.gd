@@ -2027,6 +2027,12 @@ func on_kill(_victim: Unit) -> void:
 	pass
 
 
+## The same for an animal (AnimalManager.hurt). It counts for the shaman (the werewolf heals
+## by it too, user spec 2026-12-22) and for nobody else: golems do not grow by animals.
+func on_animal_kill(_victim: Animal) -> void:
+	pass
+
+
 ## Corpse decay: lie for CORPSE_DURATION, sink into the ground over
 ## CORPSE_SINK_DURATION (the renderer reads corpse_sink_depth()), then fire
 ## corpse_expired exactly once.

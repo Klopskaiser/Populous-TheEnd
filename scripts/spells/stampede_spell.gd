@@ -2,11 +2,11 @@ class_name StampedeSpell extends Spell
 
 ## Zauber 19 "Stampede" (Nutzervorgabe 2026-12-21/22): am Zielpunkt erscheinen
 ## Balance.STAMPEDE_ANIMALS Plagetiere, zur Haelfte Affen, zur Haelfte Rehe. Einen eigenen
-## Schaden macht der Zauber nicht: die Tiere vermehren sich achtmal so schnell wie wilde, und
-## jedes Junge kostet ein Holz des naechsten Baums (AnimalManager, Balance.PLAGUE_*). Sie
+## Schaden macht der Zauber nicht: die Tiere vermehren sich siebenmal so schnell wie wilde, und
+## jedes Junge kostet zwei Holz des naechsten Baums (AnimalManager, Balance.PLAGUE_*). Sie
 ## fliehen vor niemandem und beissen zurueck.
 ##
-## Nicht gesperrt, 3 Ladungen. Findet kein Tier Platz (Wasser), scheitert der Zauber und die
+## Nicht gesperrt, 4 Ladungen. Findet kein Tier Platz (Wasser), scheitert der Zauber und die
 ## Ladung bleibt. Die KI nutzt ihn noch nicht (steht in keinem AIPersonality.spell_goals).
 
 

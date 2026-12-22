@@ -692,7 +692,7 @@ func test_the_population_grows_to_the_capacity_and_stops() -> void:
 	check(w.am.alive_count() > start, "the herds grew (%d -> %d)" % [start, w.am.alive_count()])
 	var largest: bool = true
 	for herd in w.am.herds:
-		largest = largest and (herd as Array).size() <= Balance.ANIMAL_MONKEY_HERD_MAX + 1
+		largest = largest and (herd as Array).size() <= Balance.ANIMAL_MONKEY_HERD_MAX + 2
 	check(largest, "no herd grows past its largest size (it splits)")
 	_free(w)
 

@@ -15937,6 +15937,7 @@ Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
   12 Feuerkrieger je Seite), 10 Wiederholungen je Sitz, Siege der Lamia gegen klassisch: 2 HP/s 19:1 (übrig
   10,8 bzw. 14,0 von 32), 1,5 HP/s 19:1 (8,0 / 10,4), 1 HP/s 18:0 bei 2 Unentschieden (7,8 / 7,6). Eichmaß ohne
   Gaben 3:7 (1,9 / 5,8).
+- Danach auf Nutzerwort: `LAMIA_REGEN` 2 → 1 HP/s (außerhalb des Kampfes zusammen 6).
 
 ### 2026-12-22: Zauber 19 „Stampede“, Plagetiere, Tier-Obergrenze nach Bäumen, Hypnose 240/2
 
@@ -15962,3 +15963,14 @@ Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
 - Tests in `test_stampede.gd`; `diag_stampede_look.gd` zeigt jetzt auch Kampf und Wirbelsturm.
 - Danach auf Nutzerwort: `PLAGUE_BIRTH_FACTOR` 4 → 8, `PLAGUE_GROWTH_FACTOR` 4 → 10 (Obergrenze bleibt ×4). 250 Bäume: nach
   6 min 234 statt 103 Tiere, voll nach 7 statt 10 min.
+
+### 2026-12-22: Vermehrung schneller, zweite Mutter, Tier-Kills der Schamanin, Stampede 150 Mana
+
+- Grundraten: Geburtstakt 90–150 s (vorher bis 180), erwachsen nach 150 s (vorher 300); zweite Mutter zu 30 % bei 4,
+  50 % ab 5 Tieren (`start_feeding(h, second)`, eigener Baum, `give_birth` lässt ein Tier über der Höchstgröße zu).
+  Plage dafür Faktor 7/7 statt 8/10.
+- Bugfix: Tiere zählten nicht als Kill der Werwölfin (`Shaman.on_kill` kam nur aus `Unit._die`). Neu
+  `Unit.on_animal_kill`, gerufen aus `AnimalManager.hurt` an `Animal.last_attacker`; Goleminnen übergehen es.
+- Stampede: 150 Mana (kurz darauf in anderer Sitzung 170 und 4 Ladungen), 16 Tiere in vier Gruppen auf 15 m, alle laufen
+  sofort zum nächsten Baum.
+- Plagetiere geben nur zu 10 % Fleisch. Messungen in der Spec §4 und §6; neue Tests in `test_stampede.gd`.

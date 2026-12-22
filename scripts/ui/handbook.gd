@@ -857,8 +857,8 @@ static func _spell_text(id: StringName) -> String:
 			return ("%d Plagetiere, halb Affen, halb Rehe, fallen über die Bäume am Ziel her: vor jedem Jungen " \
 				+ "fressen sie zwei Holz vom nächsten Baum — auch von deinen. Sie vermehren sich %s-mal und " \
 				+ "wachsen %s-mal so schnell wie wilde Tiere, haben doppelte Lebenspunkte, fliehen nicht und beißen " \
-				+ "zurück. Jedes Junge eines Plagetiers ist wieder eine Plage. Jagen lassen sie sich wie andere " \
-				+ "Tiere.") % [Balance.STAMPEDE_ANIMALS, _num(Balance.PLAGUE_BIRTH_FACTOR),
+				+ "zurück. Jedes Junge eines Plagetiers ist wieder eine Plage. Erlegt geben sie nur " \
+				+ "in einem von zehn Fällen Fleisch.") % [Balance.STAMPEDE_ANIMALS, _num(Balance.PLAGUE_BIRTH_FACTOR),
 					_num(Balance.PLAGUE_GROWTH_FACTOR)]
 		&"god_vision":
 			return ("Deckt am Zielpunkt %s s lang einen Kreis von %s m Radius auf, als stünde dort eine " \
@@ -866,10 +866,13 @@ static func _spell_text(id: StringName) -> String:
 				+ "über die ganze Karte, die Schamanin zaubert, wo sie steht. Nur im Nebel des Krieges.") % [
 					_num(Balance.GOD_VISION_SECONDS), _num(Balance.GOD_VISION_RADIUS)]
 		&"tree_growth":
-			return ("Für %s s wachsen Bäume in einem Kreis von %s m Durchmesser doppelt so schnell, und " \
-				+ "neue Bäume entstehen dort doppelt so oft. Mehrere Zauber am selben Ort verdoppeln weiter " \
-				+ "(×2, ×4, ×8); jeder läuft für sich ab.") % [
-					_num(Balance.TREE_GROWTH_SPELL_DURATION), _num(Balance.TREE_GROWTH_SPELL_RADIUS * 2.0)]
+			return ("Für %s s wachsen Bäume in einem Kreis von %s m Durchmesser %s-mal so schnell, und " \
+				+ "neue Bäume entstehen dort %s-mal so oft. Mehrere Zauber am selben Ort multiplizieren sich " \
+				+ "(×%s, ×%s, ×%s); jeder läuft für sich ab.") % [
+					_num(Balance.TREE_GROWTH_SPELL_DURATION), _num(Balance.TREE_GROWTH_SPELL_RADIUS * 2.0),
+					_num(Balance.TREE_GROWTH_SPELL_FACTOR), _num(Balance.TREE_GROWTH_SPELL_FACTOR),
+					_num(Balance.TREE_GROWTH_SPELL_FACTOR), _num(pow(Balance.TREE_GROWTH_SPELL_FACTOR, 2.0)),
+					_num(pow(Balance.TREE_GROWTH_SPELL_FACTOR, 3.0))]
 	return ""
 
 

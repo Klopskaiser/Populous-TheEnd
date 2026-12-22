@@ -540,8 +540,8 @@ func test_no_path_verdict_invalidated_by_grid_change() -> void:
 
 # ============================================================================
 # Aus test_tree_growth_spell.gd (2026-12-13 zusammengelegt).
-# Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): Wachstumskreis 8 m Durchmesser,
-# 60 s, Baeume darin wachsen und vermehren sich doppelt so schnell; Kreise am selben
+# Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): Wachstumskreis 10 m Durchmesser,
+# 60 s, Baeume darin wachsen und vermehren sich viermal so schnell; Kreise am selben
 # Ort multiplizieren sich, jeder laeuft fuer sich ab. Dazu die mit der Baumzahl
 # wachsende Stichprobe der Vermehrung (vorher fest 12).
 # ============================================================================
@@ -557,10 +557,10 @@ func _make_tm_spell() -> Dictionary:
 func test_spell_numbers() -> void:
 	var spell: TreeGrowthSpell = TreeGrowthSpell.new()
 	check(spell.id == &"tree_growth" and spell.display_name_de == "Baumwachstum", "named")
-	check_near(spell.charge_cost, 170.0, "170 (2026-12-11; was 187, 15 % below the tornado)")
+	check_near(spell.charge_cost, 210.0, "210 (2026-12-22; was 170)")
 	check(spell.max_charges == 3, "three charges")
 	check(spell.cast_range >= 9.0, "no spell under 9 m range")
-	check_near(Balance.TREE_GROWTH_SPELL_RADIUS * 2.0, 8.0, "8 m across")
+	check_near(Balance.TREE_GROWTH_SPELL_RADIUS * 2.0, 10.0, "10 m across")
 	check_near(Balance.TREE_GROWTH_SPELL_DURATION, 60.0, "60 s")
 	var ids: Array[StringName] = []
 	for s in Spell.create_player_set():
@@ -574,17 +574,17 @@ func test_factor_stacks_multiplicatively_inside_the_circle() -> void:
 	var p: Vector3 = Vector3(40.0, 5.0, 40.0)
 	check_near(tm.growth_factor_at(p), 1.0, "no zone: x1")
 	tm.add_growth_zone(p)
-	check_near(tm.growth_factor_at(p), 2.0, "one zone: x2")
-	check_near(tm.growth_factor_at(p + Vector3(3.9, 0.0, 0.0)), 2.0, "inside the 4 m radius")
-	check_near(tm.growth_factor_at(p + Vector3(4.2, 0.0, 0.0)), 1.0, "outside: x1")
+	check_near(tm.growth_factor_at(p), 4.0, "one zone: x4")
+	check_near(tm.growth_factor_at(p + Vector3(4.9, 0.0, 0.0)), 4.0, "inside the 5 m radius")
+	check_near(tm.growth_factor_at(p + Vector3(5.2, 0.0, 0.0)), 1.0, "outside: x1")
 	tm.add_growth_zone(p)
-	check_near(tm.growth_factor_at(p), 4.0, "two zones: x4")
+	check_near(tm.growth_factor_at(p), 16.0, "two zones: x16")
 	tm.add_growth_zone(p + Vector3(2.0, 0.0, 0.0))
-	check_near(tm.growth_factor_at(p), 8.0, "three overlapping: x8")
+	check_near(tm.growth_factor_at(p), 64.0, "three overlapping: x64")
 	tm.free()
 
 
-func test_trees_in_the_circle_grow_twice_as_fast() -> void:
+func test_trees_in_the_circle_grow_four_times_as_fast() -> void:
 	var w: Dictionary = _make_tm_spell()
 	var tm: TreeManager = w.tm
 	var inside: TreeResource = tm.spawn_tree(Vector2i(40, 40), 1)
@@ -594,8 +594,8 @@ func test_trees_in_the_circle_grow_twice_as_fast() -> void:
 	var g_out: float = outside.growth
 	for i in range(100):   # 10 s
 		tm.tick(0.1)
-	check_near((inside.growth - g_in) / (outside.growth - g_out), 2.0,
-		"twice the growth inside the circle", 0.001)
+	check_near((inside.growth - g_in) / (outside.growth - g_out), 4.0,
+		"four times the growth inside the circle", 0.001)
 	tm.free()
 
 
@@ -607,11 +607,11 @@ func test_each_zone_runs_out_on_its_own() -> void:
 	for i in range(300):   # 30 s
 		tm.tick(0.1)
 	tm.add_growth_zone(p)
-	check_near(tm.growth_factor_at(p), 4.0, "both running")
+	check_near(tm.growth_factor_at(p), 16.0, "both running")
 	for i in range(310):   # 31 s more: the first is past its 60 s
 		tm.tick(0.1)
 	check(tm.growth_zones.size() == 1, "the first zone ran out, the time was not extended")
-	check_near(tm.growth_factor_at(p), 2.0, "x2 left")
+	check_near(tm.growth_factor_at(p), 4.0, "x4 left")
 	for i in range(300):
 		tm.tick(0.1)
 	check(tm.growth_zones.is_empty(), "all gone after their 60 s")

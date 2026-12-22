@@ -148,11 +148,20 @@ func swim_sink_frac() -> float:
 
 ## The werewolf's kills heal her (user spec 2026-12-22): WEREWOLF_KILL_HEAL at once and
 ## WEREWOLF_KILL_HEAL_OVER_TIME over WEREWOLF_KILL_HEAL_DURATION. Every enemy unit she struck
-## last counts, also with a spell of hers; own people do not.
+## last counts, also with a spell of hers, and every animal; own people do not.
 func on_kill(victim: Unit) -> void:
 	super.on_kill(victim)
-	if tribe == null or tribe.shaman_kind != ShamanKind.WEREWOLF or state == State.DEAD or doomed \
-			or victim.tribe_id == tribe_id or victim.last_harm_tribe != tribe_id:
+	if victim.tribe_id != tribe_id and victim.last_harm_tribe == tribe_id:
+		_heal_by_kill()
+
+
+func on_animal_kill(victim: Animal) -> void:
+	super.on_animal_kill(victim)
+	_heal_by_kill()
+
+
+func _heal_by_kill() -> void:
+	if tribe == null or tribe.shaman_kind != ShamanKind.WEREWOLF or state == State.DEAD or doomed:
 		return
 	health = mini(health + Balance.WEREWOLF_KILL_HEAL, max_health)
 	_kill_heals.append(Vector2(Balance.WEREWOLF_KILL_HEAL_DURATION,

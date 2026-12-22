@@ -432,7 +432,7 @@ func test_werewolf_kill_heals_stack_and_only_count_her_own_kills() -> void:
 
 # --- Lamia (Schritt 5b) ---------------------------------------------------------
 
-func test_lamia_tribe_heals_two_a_second_always() -> void:
+func test_lamia_tribe_heals_one_a_second_always() -> void:
 	for kind in [ShamanKind.CLASSIC, ShamanKind.LAMIA]:
 		var w: Dictionary = _make_world(kind)
 		var um: UnitManager = w.unit_manager
@@ -451,7 +451,7 @@ func test_lamia_tribe_heals_two_a_second_always() -> void:
 			for u in [brave, shaman, golem_like, enemy]:
 				u._no_combat_timer = 0.0
 				u._tick_regen(0.1)
-		var expected: int = 26 if lamia else 20
+		var expected: int = 23 if lamia else 20
 		check(absi(brave.health - expected) <= (1 if lamia else 0),
 			"%s: a brave has %d life after 3 s of fighting (%d)" % [kind, expected, brave.health])
 		check(shaman.health == brave.health, "%s: the shaman herself the same (%d)" % [kind, shaman.health])
@@ -462,7 +462,7 @@ func test_lamia_tribe_heals_two_a_second_always() -> void:
 		for i in range(40):   # 4 s of rest
 			w.tribe.tick(0.1)
 			brave._tick_regen(0.1)
-		var rest: int = 48 if lamia else 40
+		var rest: int = 44 if lamia else 40
 		check(absi(brave.health - rest) <= 1, "%s: %d life after 4 s of rest (%d)" % [kind, rest, brave.health])
 		brave.health = brave.max_health
 		w.tribe.tick(1.0)
@@ -492,7 +492,7 @@ func test_lamia_heals_units_in_the_melee_hold() -> void:
 	check(not a._has_pending_buff_work(), "the healing does not cost it the hold")
 	var before: int = a.health
 	w.tribe.tick(1.0)
-	check(a.health == before + 2, "and it still heals 2 a second (%d)" % (a.health - before))
+	check(a.health == before + 1, "and it still heals 1 a second (%d)" % (a.health - before))
 	_free_world(w)
 
 
