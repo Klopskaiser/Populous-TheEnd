@@ -188,6 +188,11 @@ func _explode() -> void:
 	_blast_animals()
 	if building_damage > 0:
 		_damage_buildings()
+	# After the units: whoever a burst cage sets free is not hit by the same blast.
+	var bm: BuildingManager = building_manager if building_manager != null \
+		else unit_manager.building_manager
+	if bm != null:
+		bm.fire_blast(target_pos, splash_radius, tribe_id)
 
 
 ## The blast on the animals (plans/10p stage 2), as on the units: the rim lifts them, the

@@ -57,6 +57,9 @@ var _fog_version: int = -1
 ## The sea's colours on this map (WorldLook); set before setup().
 var water_color: Color = COLOR_WATER
 var water_deep_color: Color = COLOR_WATER_DEEP
+## The world's ground colour and its strength (WorldLook.ground_tint).
+var ground_tint: Color = Color.WHITE
+var ground_tint_strength: float = 0.0
 
 
 func setup(p_terrain_data: TerrainData, p_unit_manager: UnitManager,
@@ -211,6 +214,12 @@ func _cell_color(x: int, z: int) -> Color:
 		return Color(0, 0, 0, 0)
 	var col: Color = height_to_color(_terrain_data.cell_height(Vector2i(x, z)),
 		water_color, water_deep_color)
+	if ground_tint_strength > 0.0:
+		var h: float = _terrain_data.cell_height(Vector2i(x, z))
+		if h > TerrainData.SEA_LEVEL:
+			# Height still reads: the pit darker, the hills lighter.
+			var shade: Color = ground_tint * clampf(0.72 + (h - 3.0) * 0.045, 0.7, 1.35)
+			col = col.lerp(Color(shade, 1.0), ground_tint_strength)
 	var burn: float = _terrain_data.scorch_level(Vector2i(x, z))
 	if burn > 0.0:
 		col = col.lerp(COLOR_SCORCH, burn)

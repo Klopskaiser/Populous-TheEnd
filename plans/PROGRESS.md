@@ -16015,6 +16015,8 @@ Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
   72er-Feld, `ANIMAL_CAP_MAX` 500, Wachstumsliste statt Lauf über alle Bäume, Vermehrung über die Takte verteilt,
   Flächenabfragen über `_pos_buckets`, Minimap-Bäume als Bild. Der Takt kostet mit 8000 Bäumen jetzt weniger als vorher
   mit 1000. Tests `test_tree_cap.gd`, Werte in der Spec §5 „Obergrenzen für Bäume und Farne“.
+- Danach auf Nutzerwort: `MapFlora` pflanzt Farne auch auf Fels (wachsen und sprießen konnten sie dort schon), Vier Rampen
+  bekommt dadurch 120.
 - Abnahme durch den Nutzer offen: Wirkung der Einschläge in Bewegung, Menge der Flora, Halle.
 
 ### 2026-12-22: Affenrudel größer, Teilung wird wiederholt
@@ -16035,3 +16037,57 @@ Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
   Flächenzauber treffen Golems am Trefferkreis, die Reichweite zählt bis dorthin (`docs/game_spec.md` §6).
 - Gemessen (`test_spell_damage.gd`): Feuerregen auf eine 60-m-Golemin 1340 Schaden durch Einschläge, dazu der Brand.
 - `LAVA_PATH_MARGIN` (0,7 m) blieb: Fahrzeuge, die dicht an Lava vorbeifahren, können sie jetzt mit dem Rumpf streifen.
+
+## Kampagnenmenü als Sonnensystem (2026-12-22)
+
+Nutzervorgabe: schönere Untermenüs für die Kampagnen, zuerst für die Werwölfin. Beschreibung in `docs/game_spec.md`
+„Kampagnenmenü: das Sonnensystem“.
+
+- **Gebaut:** `CampaignScreen`, `SolarSystemView`, `DiscPlanet`, `ShamanStage`, `MissionPearls` (`scripts/ui/campaign/`),
+  `CampaignCatalog`, `CampaignProgress` (`scripts/missions/`), Shader `campaign_*.gdshader`, Modell
+  `assets/models/shamans/werewolf.glb` (`tools/einheiten/menue.py`), Porträts. Startmission nach „Szenarios“ verschoben.
+- **Stolpersteine:** `depth_draw_never` schiebt ein Material zu den durchsichtigen, eine Himmelskuppel damit überdeckt
+  Bahnen und Sonnenschein. `SurfaceTool.set_color` nimmt lineare Farben (`srgb_to_linear()`), sonst wird alles blass.
+  `pow()` mit minimal negativer Basis gibt NaN, und das Leuchten macht daraus große weiße Flecken. glTF kippt v in beiden
+  UV-Sätzen. Skripte für `-s` dürfen `MainMenu` nicht als Typ nennen (kompiliert vor den Autoloads und hängt dann).
+- **Geprüft:** Testsuite 15312 bestanden, 0 fehlgeschlagen; Bilder aller sechs Welten offen und gesperrt, Weg Hauptmenü, Kampagne, zurück,
+  Szenarios, Mission starten im laufenden Spiel. Dass ein Sieg in Mission 1 die zweite öffnet, ist nur über die Tests der
+  Freischaltung geprüft, nicht durchgespielt.
+
+### Ein Sonnensystem für alle Kampagnen (2026-12-22, später am Tag)
+
+- **Gebaut:** 30 gemeinsame Bahnen um eine riesige blaue Sonne, Bahn je Welt im Katalog (`orbit`), Missionen auf derselben
+  Welt teilen sich den Planeten. Beschreibung in `docs/game_spec.md`. `diag_solar_system_concept.gd` macht nur noch das
+  Übersichtsbild und benutzt dafür die Karte des Spiels.
+- **Stolpersteine:** Auf dem Umriss einer Kugel rechnet MSAA Punkte neben dem Dreieck, dort war die Normale der Sonne
+  manchmal NaN; das Leuchten machte daraus einen weißen Fleck (15 % der Bilder im Flug). Der Sonnen-Shader fängt das ab
+  (danach 0 von 676 Bildern). Bei Bahnradien um 3000 stünde der Sternenhimmel still, er bekommt eine eigene Drehung.
+- **Geprüft:** Testsuite in vier Teilen 15616 bestanden, 0 fehlgeschlagen; alle sechs Welten, Flug und gesperrter Zustand
+  in Bildern; 95 Bilder je Sekunde.
+
+### Abwechslungsreiche Flüge zwischen den Welten (2026-12-23)
+
+- **Gebaut:** Nachbarwelten in Sichtweite und jedes Mal woanders, neue Kamerafahrt, die sich unterwegs umlenken lässt.
+  Beschreibung in `docs/game_spec.md`.
+- **Erkenntnisse:** Lange Flüge müssen höher steigen, sonst hebt der Mindestabstand (`CLEARANCE`) die Kamera kurz nach dem
+  Start ruckartig über die alte Welt. Innen sind die Bahnen enger als der Kameraabstand, dort hält `SIDE_MIN` die
+  Nachbarn seitlich weg.
+- **Geprüft:** Testsuite in vier Teilen 15651 bestanden, 0 fehlgeschlagen, darunter Flüge mit bis zu fünf Umlenkungen
+  (kein Ruck, kein Planet wird durchflogen); alle Sprünge in Bildern; im Flug 99 Bilder je Sekunde, 0 von 1459 Bildern
+  mit weißem Fleck.
+
+## Mission I.2 „Funkenflug“ (2026-12-22)
+
+Nutzervorgabe vom selben Tag; Beschreibung in `docs/game_spec.md` „Mission I.2“ und `docs/kampagne/06_mission_1_2_funkenflug.md`.
+
+- **Gebaut:** `MissionWolf2`, `WorldSpanwelt`, `PrisonCage`, `Armoury`, `CageWagon`, `CagedFigure`, sieben Modelle
+  (`tools/gebaeude/modelle/spanwelt.py`), Mitnahme in die nächste Mission (`CampaignProgress.carry`), Feuerball-Einschlag
+  an Gebäuden (`Building.on_fire_blast`), Zauberhinweis in der Leiste.
+- **Erkenntnisse:** Wer die Wölfin aus der Welt nimmt, muss `Unit.held_by_mission` setzen, sonst holt der Waisen-Aufräumer
+  sie zurück. Nach dem Öffnen eines Käfigs `NavGrid.refresh_islands()`, sonst verwerfen die Befreiten ihren ersten Befehl
+  (Inselkarte höchstens einmal je Sekunde). Grubenwände über knapp zwei Zellen statt einer, sonst zeigt die Wand
+  Sägezähne; dicht bleiben sie trotzdem (Wegsuche ohne Diagonale an gesperrten Ecken). Bilddiagnosen, die eine Mission
+  gewinnen, brauchen einen eigenen `CampaignProgress.path`, sonst landet der Sieg im Stand des Spielers.
+- **Geprüft:** Testsuite 15563 bestanden, 0 fehlgeschlagen; acht Botläufe gewonnen; Eröffnung, Orte und Ende in Bildern.
+  Nicht geprüft: von Hand gespielt, Stimmen (Platzhalter). Der Bot stürzt beim Beenden ab, nachdem er seine Zahlen
+  ausgegeben hat (nicht untersucht, betrifft nur das Diagnoseskript).

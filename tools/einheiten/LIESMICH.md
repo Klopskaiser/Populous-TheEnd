@@ -54,6 +54,21 @@ fängt es wieder. Feuerkrieger: im Idle steckt er die Hände zusammen, und aus d
 zusammengesteckten Händen schießt eine Flamme bis zum Kopf hoch; beim Fernangriff steht er leicht
 gebückt und fest, die Arme angewinkelt und beide zusammen, daraus schießt der Feuerball.
 
+## 3D-Modell für das Kampagnenmenü (`menue.py`, seit 2026-12-22)
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- werwoelfin menue
+```
+
+Dieselbe Figur wie in den Sheets, als GLB mit Skelett und zwei Clips nach `assets\models\shamans\werewolf.glb` (rund
+eine halbe Minute, Protokoll `bau_protokoll_werwoelfin_menue.txt`). Danach im Spiel `--headless --import`. Das Netz wird
+auf rund 48.000 Punkte ausgedünnt, die Felltöne werden an den Grenzen weich. Farbe, Ruhelage und Haarlänge stehen in
+Punktfarbe und beiden UV-Sätzen, daraus zeichnet `shaders\campaign_fur.gdshader` das Fell. Stellschrauben:
+`wolf_haarlaenge` (Länge je Körperstelle, unter dem Halsband kurz), `wolf_idle`, `wolf_gesture`. Eine weitere Schamanin
+braucht einen Eintrag in `DATEI`, `CLIPS` und, wenn sie Fell hat, `HAARLAENGE` (für Haut und Stoff ist noch nichts
+vorgesehen: `exportieren` legt über den Körper immer Fell). `portraets.py` schneidet die Medaillonbilder. Beide Dateien
+und der Modus `menue` liegen nur hier, nicht in der Kopie unter `gymnastikschuh\einheiten`.
+
 ## Aufrufe
 
 Der Store-Starter von Blender kehrt sofort zurück und gibt nichts aus. Fertig ist ein Lauf, wenn

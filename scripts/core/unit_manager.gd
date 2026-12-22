@@ -782,7 +782,8 @@ func _sweep_orphans(delta: float) -> void:
 						and u.state != Unit.State.DEAD:
 					zombies.append(u)
 				continue
-			if u.state == Unit.State.DEAD or not u.is_held_out_of_world():
+			if u.state == Unit.State.DEAD \
+					or not (u.held_by_mission or u.is_held_out_of_world()):
 				lost.append(u)
 		for u in zombies:
 			u.health = 0

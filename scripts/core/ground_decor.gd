@@ -105,6 +105,10 @@ var mushroom_density: float = 0.0
 var mushroom_zones: String = ""
 var _mushrooms: Array[Array] = []
 var _mushroom_nodes: Array[MultiMeshInstance3D] = []
+## The world's ground colour and its strength (WorldLook.ground_tint): the tufts follow it
+## and grow sparser. Set before setup.
+var ground_tint: Color = Color.WHITE
+var ground_tint_strength: float = 0.0
 ## Discs kept free of stones and ferns (props): [x, z, radius].
 var _clear: Array[Array] = []
 
@@ -332,6 +336,9 @@ func _make_grass_material() -> ShaderMaterial:
 		ground = ground * Color.WHITE.lerp(Terrain.COLOR_GRASS, 0.35)
 	var root: Color = ground * 0.78
 	var tip: Color = ground.lerp(Color(0.62, 0.78, 0.30), 0.42) * 1.18
+	if ground_tint_strength > 0.0:
+		root = root.lerp(ground_tint * 0.62, ground_tint_strength)
+		tip = tip.lerp(ground_tint * 1.05, ground_tint_strength)
 	mat.set_shader_parameter("root_color", root)
 	mat.set_shader_parameter("tip_color", tip)
 	mat.set_shader_parameter("map_size", float(data.size) * TerrainData.CELL_SIZE)

@@ -95,6 +95,7 @@ Weglaufen, Aufhalten und Nichtfüttern.
 ## 4. Sechs Kampagnen
 
 Eine durchgehende Geschichte mit wechselnder Sicht, je Schamanin fünf Missionen, zusammen 30.
+(Vorgabe 2026-12-22: immer sechs je Schamanin; für II bis VI fehlt je eine, siehe `00_roadmap.md`.)
 Die Kampagnen werden der Reihe nach spielbar; II und III dürfen in beliebiger Reihenfolge
 gespielt werden.
 

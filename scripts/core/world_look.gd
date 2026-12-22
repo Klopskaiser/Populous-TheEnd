@@ -41,6 +41,11 @@ var snow_height: float = NO_SNOW
 ## Missions use it as it is; skirmish maps carry Balance.ANIMAL_DENSITY_SKIRMISH, used
 ## only when the match turns animals on (MatchConfig.animals, prepared, off for now).
 var animal_density: float = 0.0
+## Colour the open ground (sand and grass, not the bare rock) is drawn toward, and how
+## strongly (terrain shader, grass tufts, minimap; 2026-12-22, the dusty Spanwelt).
+## Strength 0 = the textures as they are.
+var ground_tint: Color = Color.WHITE
+var ground_tint_strength: float = 0.0
 
 
 static func for_map(map_id: String) -> WorldLook:
@@ -82,6 +87,16 @@ static func for_map(map_id: String) -> WorldLook:
 		look.snow_height = 27.0
 		# Animals (2026-12-21): about a dozen herds of deer and monkeys in the forest.
 		look.animal_density = 0.00018
+	elif map_id == WorldSpanwelt.MAP_ID:
+		# Campaign I.2 (2026-12-22): pale, dusty ground under an amber haze.
+		look.ground_tint = Color(0.60, 0.48, 0.31)
+		look.ground_tint_strength = 0.8
+		look.sky_params = {
+			"sky_top": Color(0.022, 0.014, 0.010),
+			"sky_bottom": Color(0.060, 0.036, 0.018),
+			"nebula": Color(0.30, 0.17, 0.06),
+			"nebula_strength": 0.50,
+		}
 	elif map_id in MapGenerator.map_ids():
 		# Skirmish maps (2026-12-21): used with MatchConfig.animals (on by default).
 		look.animal_density = Balance.ANIMAL_DENSITY_SKIRMISH

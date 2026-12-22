@@ -330,6 +330,8 @@ func _ready() -> void:
 		decor.fern_density = look.fern_density
 		decor.mushroom_density = look.mushroom_density
 		decor.mushroom_zones = look.mushroom_zones
+		decor.ground_tint = look.ground_tint
+		decor.ground_tint_strength = look.ground_tint_strength
 		add_child(decor)
 		decor.setup(td, _terrain, _building_manager, GameState.ISLAND_SEED)
 	# Fog of war on screen (2026-12-20): darkening, hiding enemies and effects, ghosts.
@@ -825,6 +827,14 @@ func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> 
 		shots.name = "MissionShots"
 		shots.folder = MissionShots.requested_folder()
 		add_child(shots)
+	# A won campaign mission opens the next one (CampaignProgress, 2026-12-22). Headless
+	# runs (tests, bots) leave the player's progress alone.
+	if DisplayServer.get_name() != "headless":
+		GameState.match_ended.connect(func(id: int) -> void:
+			if id == GameState.PLAYER_TRIBE:
+				var key: StringName = CampaignCatalog.key_for_mission(config.mission_id)
+				CampaignProgress.mark_completed(key)
+				CampaignProgress.set_carry(key, director.mission.carry_over()))
 	# The opening cutscene starts once the camera stands over the start (end of _ready).
 	director.start.call_deferred()
 	print("Mission %s: %s (%s)" % [config.mission_id, MissionCatalog.title(config.mission_id),

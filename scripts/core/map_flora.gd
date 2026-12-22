@@ -16,7 +16,7 @@ class_name MapFlora extends RefCounted
 ##   Kontinent      ferns and mushrooms in the west, thorns in the east, both off the ridges
 ##   Inselreich     ferns on every island; the neutral one in the middle has mushrooms and
 ##                  a thicket
-##   Vier Rampen    nothing: bare rock and narrow ways
+##   Vier Rampen    ferns in the rock of the four platforms; no thorns on the narrow ways
 ##   Vulkanwelt     thorns around the ash plain between the totems, ferns only at the lakes
 ##
 ## Placed once at the start of a skirmish or survival match (plant), after the bases, by
@@ -36,7 +36,7 @@ const PLANS: Dictionary = {
 	"flusstal": {"ferns": 140, "thickets": 6, "mushrooms": 0.007},
 	"kontinent": {"ferns": 180, "thickets": 9, "mushrooms": 0.005},
 	"inselreich": {"ferns": 180, "thickets": 1, "mushrooms": 0.008},
-	"rampen": {"ferns": 0, "thickets": 0, "mushrooms": 0.0},
+	"rampen": {"ferns": 120, "thickets": 0, "mushrooms": 0.0},
 	"vulkanwelt": {"ferns": 50, "thickets": 8, "mushrooms": 0.0},
 }
 
@@ -126,6 +126,14 @@ static func share(map_id: String, kind: StringName, td: TerrainData, cell: Vecto
 			if kind == MUSHROOM:
 				return 1.0 if on_middle else 0.35 * smoothstep(0.5, 0.65, section)
 			return 0.6 if on_middle else smoothstep(0.35, 0.55, section)
+		"rampen":
+			# Small patches in the rock of the platforms, every one gets some.
+			var rim: float = maxf(absf(rel.x), absf(rel.y)) * s \
+				- s * (MapGenerator.RAMP_PLAT_D_F - MapGenerator.RAMP_PLAT_R_F)
+			if kind != FERN or rim < 0.0:
+				return 0.0
+			section = GroundDecor.value_noise(p.x / (s * 0.05), p.y / (s * 0.05), p_seed + 801)
+			return smoothstep(0.45, 0.62, section)
 		"vulkanwelt":
 			var out: float = p.distance_to(c) - s * MapGenerator.VOLC_CENTER_R_F
 			if kind == THORN:
@@ -178,8 +186,8 @@ static func _plant_ferns(map_id: String, trees: TreeManager, anchors: Array[Vect
 				cell += Vector2i(roundi(cos(a) * d), roundi(sin(a) * d))
 			if planted >= count or not trees.has_room_for(TreeResource.TreeType.FERN):
 				return planted
-			# At the start only in the meadow; later they spread onto rock as well.
-			if not _is_meadow(td, cell) or not trees.nav_grid.is_cell_free_ground(cell) \
+			# Meadow or rock, anything but sand (user request 2026-12-22: on rock too).
+			if not trees.is_home_ground(TreeResource.TreeType.FERN, cell) or not trees.nav_grid.is_cell_free_ground(cell) \
 					or trees._too_close(cell, 1, true):
 				continue
 			var fern: TreeResource = trees.spawn_tree(cell, 0, TreeResource.TreeType.FERN)

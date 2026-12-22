@@ -55,6 +55,11 @@ uniform float snow_height = 100000.0;
 uniform float snow_fade = 3.0;
 uniform float snow_slope_min = 0.42;
 uniform float snow_slope_max = 0.72;
+
+// Dusty worlds (2026-12-22, WorldLook.ground_tint): the open ground keeps its texture's
+// light and dark but takes this colour; rock keeps most of its own. 0 = off.
+uniform vec3 ground_tint : source_color = vec3(1.0);
+uniform float ground_tint_strength : hint_range(0.0, 1.0) = 0.0;
 const float SNOW_OFF = 9000.0;
 uniform float sand_top = 3.5;
 uniform float rock_bottom = 10.0;
@@ -377,6 +382,13 @@ void fragment() {
 	}
 
 	float tint_mix = vertex_color_mix;
+	if (ground_tint_strength > 0.0) {
+		float dust = ground_tint_strength * (1.0 - 0.6 * w_rock);
+		// The ground textures sit around 0.20 luminance: 5.0 brings them back to 1.
+		float lum = clamp(dot(col, vec3(0.299, 0.587, 0.114)) * 5.0, 0.35, 1.7);
+		col = mix(col, ground_tint * lum, dust);
+		tint_mix *= 1.0 - dust;
+	}
 	if (snow_height < SNOW_OFF) {
 		float edge = snow_height + (vnoise(wpos.xz * 0.09) - 0.5) * snow_fade * 1.6;
 		float w_snow = smoothstep(edge, edge + snow_fade, wpos.y)

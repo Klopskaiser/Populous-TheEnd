@@ -17,7 +17,7 @@ dass beide Stellen je Karte verzweigen. Die erste neue Welt, die Dornwildnis, is
 | Welt | Missionen | Gelände und Aussehen | Wem gehört sie | Skirmish |
 |---|---|---|---|---|
 | **Dornwildnis** (gebaut) | I.1 | Wald, quer durch die Welt der Dornkamm mit zwei Pässen, Bau der Wölfin im Südwesten, Dorf Federhang auf einer Terrasse im Nordosten, Totemhügel; grün, dunstig. Steckbrief in `04_kampagne_1_woelfin.md` | Heimat der Wölfin; ein Dorf der Harpie | nein (zwei ungleiche Hälften) |
-| **Spanwelt** | I.2 | Kahlschlag mit Baumstümpfen, Holzlager, Werkstätten, Pferche; fahl, staubig | Arbeitswelt der Harpie | bedingt |
+| **Spanwelt** (gebaut) | I.2 | Kahlschlag mit Baumstümpfen, sandige Grube in zwei Stufen mit dem großen Feuer, drei Sägewerke, Anhöhe im Nordosten, Sprungstein im Felsenring im Nordwesten; fahl, staubig | Arbeitswelt der Harpie | bedingt |
 | **Steinhain** | I.5 | lichter Hain mit drei alten Totems auf flachen Kuppen, dazwischen Gruben und Schleifspuren der Kolonnen | Grabungswelt der Harpie | bedingt |
 | **Kahle Höhe** | I.6 | baumarme Kuppe mit Steinkreis auf dem Gipfel, drei Hänge, ringsum Abbruch | niemandem | nein |
 | **Perlgrund** | II.1 | flaches, helles Meer mit vielen Sandinseln und Sandbänken, ein versunkener Schrein | niemandem | nein |

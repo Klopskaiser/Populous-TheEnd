@@ -847,6 +847,8 @@ var _knockback_remaining: Vector3 = Vector3.ZERO
 ## deferred to the landing, but the unit is out of the simulation already —
 ## no orders, no fight, no target slot, just the ragdoll. See _enter_ragdoll.
 var doomed: bool = false
+## Taken off the map by a mission's story (MissionDirector.take_out), so no orphan.
+var held_by_mission: bool = false
 ## Der Todesschrei aus der Luft ist gefallen. Eigenes Feld, weil KEINE der
 ## beiden Aufrufstellen von sich aus einmalig ist: der doomed-Riegel sitzt INNEN
 ## in _enter_ragdoll (der Schrei davor), und der Deckpassagier wird bewusst nie
