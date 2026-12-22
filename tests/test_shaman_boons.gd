@@ -1,10 +1,10 @@
 extends TestBase
 
 ## Boni der Schamaninnen (Phase 10n, Nutzervorgabe 2026-12-11), Schritt 4 und 5:
-## Harpie (Werkstatt, Feuerrammenwerkstatt, Werft und Ausbildungshalle doppelt so
+## Harpie (Werkstatt, Feuerrammenwerkstatt, Werft, Dampfmaschinenhalle und Ausbildungshalle doppelt so
 ## schnell, ab Beginn alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt) und
-## Fuchsmagierin (Ritualkammer doppelt so schnell, +1,5 Mana/s solange sie lebt, kein
-## Kill-Bonus fuer den Toeter, Wiederbelebung nach 10 s). Die klassische Schamanin bleibt
+## Fuchsmagierin (Ritualkammer doppelt so schnell, +1,5 Mana/s solange sie lebt,
+## Wiederbelebung nach 10 s). Die klassische Schamanin bleibt
 ## bei allen Werten wie vor 10n.
 
 const TICK: float = 0.5
@@ -22,6 +22,7 @@ const WARRIOR_CAMP_SCENE: PackedScene = preload("res://scenes/buildings/warrior_
 const WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/workshop.tscn")
 const RAM_WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/fire_ram_workshop.tscn")
 const WHARF_SCENE: PackedScene = preload("res://scenes/buildings/airship_wharf.tscn")
+const STEAM_FACTORY_SCENE: PackedScene = preload("res://scenes/buildings/steam_factory.tscn")
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
@@ -113,6 +114,8 @@ func test_building_speed_per_shaman() -> void:
 	for kind in [&"workshop", &"fireram_workshop", &"airship_wharf", &"training_hall"]:
 		check(harpy.building_speed(kind) == 2.0, "harpy: %s twice as fast" % kind)
 		check(fox.building_speed(kind) == 1.0, "fox mage: %s at normal speed" % kind)
+	check(harpy.building_speed(&"steam_factory") == 2.0 and fox.building_speed(&"steam_factory") == 1.0
+		and harpy.building_speed(&"sawmill") == 1.0, "harpy: the steam factory too, not the sawmill")
 	check(fox.building_speed(&"ritual_chamber") == 2.0, "fox mage: ritual chamber twice as fast")
 	check(harpy.building_speed(&"ritual_chamber") == 1.0 and harpy.building_speed(&"warrior_camp") == 1.0,
 		"harpy: the other buildings stay")
@@ -146,11 +149,12 @@ func test_harpy_trains_technicians_in_half_the_time_and_mana() -> void:
 
 
 func test_harpy_workshops_count_double_worker_seconds() -> void:
-	for scene in [WORKSHOP_SCENE, RAM_WORKSHOP_SCENE, WHARF_SCENE]:
+	for scene in [WORKSHOP_SCENE, RAM_WORKSHOP_SCENE, WHARF_SCENE, STEAM_FACTORY_SCENE]:
 		for kind in [ShamanKind.CLASSIC, ShamanKind.HARPY]:
 			var w: Dictionary = _make_world(kind)
 			var ws: Workshop = w.bm.place(scene, w.tribe, Vector2i(30, 30), 0, true) as Workshop
-			var worker_scene: PackedScene = TECHNICIAN_SCENE if ws is AirshipWharf else BRAVE_SCENE
+			var worker_scene: PackedScene = TECHNICIAN_SCENE if ws is AirshipWharf or ws is SteamFactory \
+				else BRAVE_SCENE
 			var b: Brave = w.unit_manager.spawn_unit(worker_scene, 0, ws.edge_spawn_position()) as Brave
 			check(ws.accepts_worker(b), "%s takes this worker" % ws.asset_kind())
 			ws.reserve_slot(b)
@@ -257,7 +261,7 @@ func test_fox_mage_mana_only_while_she_lives() -> void:
 	_free_world(w)
 
 
-func test_fox_mage_death_pays_no_kill_bonus() -> void:
+func test_fox_mage_death_pays_the_kill_bonus_like_every_shaman() -> void:
 	for kind in [ShamanKind.CLASSIC, ShamanKind.FOX_MAGE]:
 		var w: Dictionary = _make_world(kind)
 		var shaman: Unit = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50))
@@ -266,10 +270,7 @@ func test_fox_mage_death_pays_no_kill_bonus() -> void:
 		w.enemy.set_spells([spell] as Array[Spell])
 		shaman.take_damage(9999, killer)
 		check(shaman.state == Unit.State.DEAD, "%s: she died" % kind)
-		if kind == ShamanKind.FOX_MAGE:
-			check(spell.charges == 0 and spell.charge_mana == 0.0, "fox mage: the killer gets nothing")
-		else:
-			check(spell.charges > 0 or spell.charge_mana > 0.0, "classic: the killer gets the bonus")
+		check(spell.charges > 0 or spell.charge_mana > 0.0, "%s: the killer gets the bonus" % kind)
 		_free_world(w)
 
 
@@ -344,7 +345,7 @@ func test_werewolf_life_speed_and_strength() -> void:
 		var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50)) as Shaman
 		var wolf: bool = kind == ShamanKind.WEREWOLF
 		var hp: int = 300 if wolf else 240
-		var speed: float = 4.6 if wolf else 4.0
+		var speed: float = 4.8 if wolf else 4.0
 		check(shaman.max_health == hp and shaman.health == hp, "%s: %d life, full" % [kind, hp])
 		check(is_equal_approx(shaman.speed, speed), "%s: %.1f m/s" % [kind, shaman.speed])
 		check(is_equal_approx(w.unit_manager.soa_speed[shaman._idx], speed),
@@ -369,61 +370,138 @@ func test_hurt_werewolf_keeps_her_life_on_apply() -> void:
 	shaman.free()
 
 
-func test_werewolf_heals_even_in_a_fight() -> void:
+func _tick_units(w: Dictionary, seconds: float) -> void:
+	for i in range(int(round(seconds / FINE_TICK))):
+		w.unit_manager.tick_units(FINE_TICK)
+
+
+func test_werewolf_heals_by_kills() -> void:
 	for kind in [ShamanKind.CLASSIC, ShamanKind.WEREWOLF]:
 		var w: Dictionary = _make_world(kind)
+		var wolf: bool = kind == ShamanKind.WEREWOLF
 		var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50)) as Shaman
-		shaman.health = 200
-		shaman._no_combat_timer = 0.0   # just fought
+		shaman.health = 100
+		shaman._no_combat_timer = 0.0
 		shaman._tick_regen(1.0)
-		var expected: int = 203 if kind == ShamanKind.WEREWOLF else 200
-		check(shaman.health == expected, "%s: %d life after 1 s in combat (%d)" % [kind, expected, shaman.health])
-		check(shaman._has_pending_buff_work() == (kind == ShamanKind.WEREWOLF),
-			"%s: hurt, she %s the kernel hold" % [kind, "refuses" if kind == ShamanKind.WEREWOLF else "may take"])
-		shaman.health = shaman.max_health
-		check(not shaman._has_pending_buff_work(), "%s: at full life the hold is fine" % kind)
-		# Out of combat both heal 5/s; the werewolf adds her 3.
-		shaman.health = 200
-		shaman._no_combat_timer = 100.0
-		shaman._regen_frac = 0.0
-		shaman._always_regen_frac = 0.0
-		shaman._tick_regen(1.0)
-		var out: int = 208 if kind == ShamanKind.WEREWOLF else 205
-		check(shaman.health == out, "%s: %d life after 1 s out of combat (%d)" % [kind, out, shaman.health])
+		check(shaman.health == 100, "%s: no healing in a fight without a kill" % kind)
+		var foe: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, Vector3(70, 0, 50))
+		foe.take_damage(9999, shaman)
+		check(foe.state == Unit.State.DEAD, "%s: the foe is dead" % kind)
+		check(shaman.health == (110 if wolf else 100), "%s: %d life right after the kill" % [kind, shaman.health])
+		check(shaman._has_pending_buff_work() == wolf, "%s: refuses the kernel hold only while healing" % kind)
+		for i in range(25):
+			shaman._no_combat_timer = 0.0
+			shaman._tick_regen(0.1)
+		check(shaman.health == (115 if wolf else 100), "%s: %d life after 2,5 s" % [kind, shaman.health])
+		for i in range(40):
+			shaman._no_combat_timer = 0.0
+			shaman._tick_regen(0.1)
+		check(shaman.health == (120 if wolf else 100), "%s: %d life in the end (20 a kill)" % [kind, shaman.health])
+		check(not shaman._has_pending_buff_work(), "%s: healed out, the hold is fine again" % kind)
 		_free_world(w)
+
+
+func test_werewolf_kill_heals_stack_and_only_count_her_own_kills() -> void:
+	var w: Dictionary = _make_world(ShamanKind.WEREWOLF)
+	var um: UnitManager = w.unit_manager
+	var shaman: Shaman = um.spawn_unit(SHAMAN_SCENE, 0, Vector3(50, 0, 50)) as Shaman
+	shaman.health = 100
+	for i in range(3):
+		um.spawn_unit(BRAVE_SCENE, 1, Vector3(70 + i, 0, 50)).take_damage(9999, shaman)
+	check(shaman.health == 130, "three kills: 30 at once (%d)" % shaman.health)
+	for i in range(60):
+		shaman._no_combat_timer = 0.0
+		shaman._tick_regen(0.1)
+	check(shaman.health == 160, "and 30 side by side over 5 s (%d)" % shaman.health)
+	var warrior: Unit = um.spawn_unit(WARRIOR_SCENE, 0, Vector3(80, 0, 50))
+	um.spawn_unit(BRAVE_SCENE, 1, Vector3(81, 0, 50)).take_damage(9999, warrior)
+	um.spawn_unit(BRAVE_SCENE, 0, Vector3(82, 0, 50)).take_damage(9999, shaman)
+	um.spawn_unit(BRAVE_SCENE, 1, Vector3(83, 0, 50)).take_damage(9999)
+	check(shaman.health == 160 and shaman._kill_heals.is_empty(),
+		"kills of others, of own people and by nobody do not heal her")
+	# Struck by her, dying later (fall, burn): still hers.
+	var foe: Unit = um.spawn_unit(BRAVE_SCENE, 1, Vector3(84, 0, 50))
+	foe.take_damage(5, shaman)
+	foe.take_damage(9999)
+	check(shaman.health == 170, "a foe that dies of the aftermath counts (%d)" % shaman.health)
+	shaman.health = shaman.max_health - 3
+	um.spawn_unit(BRAVE_SCENE, 1, Vector3(85, 0, 50)).take_damage(9999, shaman)
+	check(shaman.health == shaman.max_health, "never past her life cap")
+	_free_world(w)
 
 
 # --- Lamia (Schritt 5b) ---------------------------------------------------------
 
-func test_lamia_tribe_heals_faster_out_of_combat() -> void:
+func test_lamia_tribe_heals_two_a_second_always() -> void:
 	for kind in [ShamanKind.CLASSIC, ShamanKind.LAMIA]:
 		var w: Dictionary = _make_world(kind)
-		var brave: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, Vector3(40, 0, 40)) as Brave
+		var um: UnitManager = w.unit_manager
+		var lamia: bool = kind == ShamanKind.LAMIA
+		var brave: Unit = um.spawn_unit(BRAVE_SCENE, 0, Vector3(40, 0, 40))
+		var shaman: Unit = um.spawn_unit(SHAMAN_SCENE, 0, Vector3(44, 0, 40))
+		var golem_like: Unit = um.spawn_unit(BRAVE_SCENE, 0, Vector3(48, 0, 40))
+		golem_like.counts_population = false   # what golems and vehicles are
+		var enemy: Unit = um.spawn_unit(BRAVE_SCENE, 1, Vector3(60, 0, 60))
+		for u in [brave, shaman, golem_like, enemy]:
+			u.health = 20
+			u._no_combat_timer = 0.0
+		for i in range(30):   # 3 s of a fight
+			w.tribe.tick(0.1)
+			w.enemy.tick(0.1)
+			for u in [brave, shaman, golem_like, enemy]:
+				u._no_combat_timer = 0.0
+				u._tick_regen(0.1)
+		var expected: int = 26 if lamia else 20
+		check(absi(brave.health - expected) <= (1 if lamia else 0),
+			"%s: a brave has %d life after 3 s of fighting (%d)" % [kind, expected, brave.health])
+		check(shaman.health == brave.health, "%s: the shaman herself the same (%d)" % [kind, shaman.health])
+		check(golem_like.health == 20, "%s: golems and vehicles get none" % kind)
+		check(enemy.health == 20, "%s: nor the other tribe" % kind)
 		brave.health = 20
-		brave._no_combat_timer = 0.0
-		brave._tick_regen(1.0)
-		check(brave.health == 20, "%s: no healing right after a fight" % kind)
 		brave._no_combat_timer = 100.0
-		brave._tick_regen(1.0)
-		var expected: int = 28 if kind == ShamanKind.LAMIA else 25
-		check(brave.health == expected, "%s: %d life after 1 s out of combat (%d)" % [kind, expected, brave.health])
-		brave.counts_population = false   # what golems and vehicles are
-		check(is_equal_approx(brave._out_of_combat_regen_rate(), Balance.REGEN_RATE),
-			"%s: units outside the population get no bonus" % kind)
-		brave.counts_population = true
-		var enemy: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, Vector3(60, 0, 60)) as Brave
-		check(is_equal_approx(enemy._out_of_combat_regen_rate(), Balance.REGEN_RATE),
-			"%s: the other tribe heals normally" % kind)
+		for i in range(40):   # 4 s of rest
+			w.tribe.tick(0.1)
+			brave._tick_regen(0.1)
+		var rest: int = 48 if lamia else 40
+		check(absi(brave.health - rest) <= 1, "%s: %d life after 4 s of rest (%d)" % [kind, rest, brave.health])
+		brave.health = brave.max_health
+		w.tribe.tick(1.0)
+		check(brave.health == brave.max_health, "%s: never past the life cap" % kind)
+		var dead: Unit = um.spawn_unit(BRAVE_SCENE, 0, Vector3(52, 0, 40))
+		dead.take_damage(9999)
+		w.tribe.tick(5.0)
+		check(dead.health == 0, "%s: the dead stay dead" % kind)
 		_free_world(w)
 
 
-func test_lamia_resists_conversion() -> void:
+## The point of healing in the tribe's tick: units held by the melee kernel heal as well.
+func test_lamia_heals_units_in_the_melee_hold() -> void:
+	var w: Dictionary = _make_world(ShamanKind.LAMIA)
+	var um: UnitManager = w.unit_manager
+	var a: Unit = um.spawn_unit(WARRIOR_SCENE, 0, Vector3(50, 0, 50))
+	var b: Unit = um.spawn_unit(WARRIOR_SCENE, 1, Vector3(51, 0, 50))
+	b.max_health = 100000
+	b.health = 100000
+	a.max_health = 100000
+	a.health = 50000
+	a._begin_attack(b)
+	_tick_units(w, 0.3)
+	a._attack_cooldown = 0.8
+	a._enter_soa_hold()
+	check(um.soa_hold[a._idx] >= 0.0, "the hurt warrior is held by the melee kernel")
+	check(not a._has_pending_buff_work(), "the healing does not cost it the hold")
+	var before: int = a.health
+	w.tribe.tick(1.0)
+	check(a.health == before + 2, "and it still heals 2 a second (%d)" % (a.health - before))
+	_free_world(w)
+
+
+func test_lamia_no_longer_resists_conversion() -> void:
 	for kind in [ShamanKind.CLASSIC, ShamanKind.LAMIA]:
 		var w: Dictionary = _make_world(kind)
 		var brave: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, Vector3(40, 0, 40)) as Brave
 		var preacher: Unit = w.unit_manager.spawn_unit(PREACHER_SCENE, 1, Vector3(42, 0, 40))
 		check(brave.begin_conversion(preacher, 4.0), "%s: the sermon starts" % kind)
-		var expected: float = 6.0 if kind == ShamanKind.LAMIA else 4.0
-		check(is_equal_approx(brave.conversion_time, expected),
-			"%s: conversion takes %.1f s (%.1f)" % [kind, expected, brave.conversion_time])
+		check(is_equal_approx(brave.conversion_time, 4.0),
+			"%s: conversion takes 4 s (%.1f)" % [kind, brave.conversion_time])
 		_free_world(w)

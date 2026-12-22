@@ -360,6 +360,11 @@ static func default_spell_entries() -> Array[Dictionary]:
 		{"id": &"angel_golem", "name": "Engelsgolemin beschwören", "icon": &"angel_golem",
 			"max_charges": Balance.SPELL_ANGEL_GOLEM_MAX_CHARGES, "hotkey": "M",
 			"requires": "Ritualkammer"},
+		{"id": &"god_vision", "name": "Göttervision", "icon": &"god_vision",
+			"max_charges": Balance.SPELL_GOD_VISION_MAX_CHARGES, "hotkey": "O",
+			"requires": "Verstärkter Wachturm"},
+		{"id": &"stampede", "name": "Stampede", "icon": &"stampede",
+			"max_charges": Balance.SPELL_STAMPEDE_MAX_CHARGES, "hotkey": "U"},
 	]
 
 
@@ -1374,6 +1379,8 @@ func _crew_view(target: Object) -> Dictionary:
 		else:
 			info = "%s   Besatzung: %d/%d   Wachstum: +%.1f/min" % [stage,
 				hut.crew_count(), hut.crew_capacity(), hut.growth_per_minute()]
+		if hut.tribe != null and not hut.tribe.hunt_buffs.is_empty():
+			info += "\n" + hunt_buff_text(hut.tribe)
 		return {"members": hut.crew, "cap": hut.crew_capacity(), "info": info}
 	if target is Forester:
 		var f: Forester = target as Forester
@@ -1398,9 +1405,13 @@ func _crew_view(target: Object) -> Dictionary:
 				"züchtet %.0f %%" % (farm.production_progress() * 100.0) if farm.production_active
 				else "wartet auf Holz"))
 		return {"members": farm.occupants, "cap": farm.worker_slots(),
-			"info": "Arbeiter: %d/%d   Holz: %d/%d   Fleisch: %d/%d   %s   %s" % [
+			"info": "Arbeiter: %d/%d   Holz: %d/%d   Fleisch: %d/%d   %s   %s\n%s" % [
 				farm.occupants.size(), farm.worker_slots(), farm.stock_wood(), farm.stock_target(),
-				farm.meat, AnimalFarm.MEAT_STORAGE, work, meat_buff_text(farm.tribe)]}
+				farm.meat, AnimalFarm.MEAT_STORAGE, work, meat_buff_text(farm.tribe),
+				hunt_buff_text(farm.tribe)]}
+	# Reincarnation site: braves bring their prey here (plans/10p stage 4).
+	if target is ReincarnationSite:
+		return {"members": [], "cap": 0, "info": hunt_buff_text((target as ReincarnationSite).tribe)}
 	# Every production shop (fire-ram workshop and wharf are Workshops): the
 	# product being stocked for / built and its tribe count.
 	if target is Workshop:
@@ -1470,10 +1481,20 @@ func _crew_view(target: Object) -> Dictionary:
 static func meat_buff_text(t: Tribe) -> String:
 	if t == null or t.meat_buffs.is_empty():
 		return "Kein Fleisch-Bonus"
+	var housed: int = t.housed_breeders()
 	return "Fleisch-Bonus +%d %% für %d/%d Leute%s" % [
-		int(round(t.meat_breeding_bonus * 100.0)),
-		mini(t.meat_buffs.size() * Balance.MEAT_BUFF_PEOPLE, t.housed_breeders()),
-		t.housed_breeders(), " (ruht, Bevölkerung voll)" if t.meat_paused() else ""]
+		int(round(t.farm_meat_bonus(housed) * 100.0)), t.farm_meat_people(housed),
+		housed, " (ruht, Bevölkerung voll)" if t.meat_paused() else ""]
+
+
+## The same for hunted meat, its own line; the people are those without farm meat.
+static func hunt_buff_text(t: Tribe) -> String:
+	if t == null or t.hunt_buffs.is_empty():
+		return "Kein Jagdfleisch-Bonus"
+	var housed: int = t.housed_breeders()
+	return "Jagdfleisch-Bonus +%d %% für %d/%d Leute%s" % [
+		int(round(t.hunt_meat_bonus(housed) * 100.0)), t.hunt_meat_people(housed),
+		housed, " (ruht, Bevölkerung voll)" if t.meat_paused() else ""]
 
 
 ## Short crew-rule hint per vehicle type for the crew tab's info line.

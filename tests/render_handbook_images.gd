@@ -13,7 +13,7 @@ extends SceneTree
 ##
 ## Since 2026-12-12 also the four tree types (tree_*.png) and shots from a real map
 ## (group "world", camera like the game at 55 degrees, opaque): the effects of volcano,
-## firestorm, lightning and the green circle of tree growth (spell_*.png), cast with the
+## firestorm, lightning, the green circle of tree growth and (since 2026-12-22) the opened fog of Göttervision (spell_*.png), cast with the
 ## real spells, and the ground types for the handbook's terrain page (terrain_*.png).
 ##
 ## Every image is OUT_SIZE x OUT_SIZE with a transparent background; the 3D subjects
@@ -373,6 +373,22 @@ func _world() -> void:
 	# Scorched ground: what the lava left behind, around the volcano.
 	await _tick_world(um, trees, td, 10.0)
 	await _shoot_world(volcano_at, 40.0, &"terrain_scorched")
+
+	# Göttervision (2026-12-22): the real fog over the map, explored ground around the
+	# target and the 20 m circle in sight, cast through the spell's own execute().
+	var fog: FogOfWar = FogOfWar.new()
+	fog.set_physics_process(false)
+	_stage.add_child(fog)
+	fog.setup(td.size, [tribe] as Array[Tribe], um, null, true)
+	ctx.fog = fog
+	fog.reveal_area(0, forest, Balance.GOD_VISION_RADIUS * 1.8)
+	(GodVisionSpell.new() as Spell).execute(tribe, forest, ctx)
+	var fog_view: FogView = FogView.new()
+	_stage.add_child(fog_view)
+	fog_view.setup(fog, um, null)
+	await _wait(0.6)
+	await _shoot_world(forest, 75.0, &"spell_god_vision")
+	ctx.fog = null
 	_end_world(w)
 
 

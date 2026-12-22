@@ -375,7 +375,8 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   Kamm) über den Dornkamm entkommen; die Jagdhalle von Federhang niederreißen und alle Bewaffneten des Dorfes
   besiegen; zum Totem gehen. Nebenziel: die Holzfällerhütte niederreißen (sonst rüstet die Halle nach 150 s und
   dann alle 90 s einen Jäger aus, höchstens zwei). Missionswerte als Konstanten im Skript: `HALL_HP` 240,
-  `TOWER_HP` 90, `LUMBER_HP` 120 (sie stürmt allein mit `RAID_DPS_PER_RAIDER`), `FEAR_RADIUS` 10 m (Unbewaffnete
+  `TOWER_HP` 90, `LUMBER_HP` 120 (sie stürmt allein, nur in dieser Mission mit dreifachem Abrissschaden,
+  Nutzervorgabe 2026-12-22: `RAID_MULT` 3 auf `Unit.raid_damage_mult`, 18 statt 6 Leben/s), `FEAR_RADIUS` 10 m (Unbewaffnete
   fliehen in Panik vor ihr, nur Bewaffnete kämpfen), `HUNT_SIGHT`, `REINFORCE_*`, `TOTEM_REACH` 7 m. Niederlage:
   sie stirbt.
 - **Wachen-Ziel (Fehlerbericht 2026-12-21):** Der Zähler schien nicht zu laufen. Im Nachbau (Bot, Hauptszene)
@@ -387,6 +388,9 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   Zielmarker über der nächsten; sitzt sie auf einem stehenden Turm, sagt die Wölfin, dass sie den Turm einreißen
   muss (`w1_tower_crew`). Die Turmbesatzung hat ihren Posten an der Turmtür (nach dem Auswurf geht sie dorthin
   zurück), und wer nicht mehr zum Stamm des Dorfes gehört, zählt als besiegt (`MissionWolf1.armed_left`).
+- **Wachen-Ziel zu früh erledigt (Fehlerbericht 2026-12-22, behoben):** Sobald die erste gefallene Wache
+  freigegeben war, brach `MissionDirector.living` mit einem Skriptfehler ab und lieferte eine leere Liste; das Ziel
+  sprang auf 4/4. `is_alive` und `stands` nehmen ihr Argument jetzt untypisiert (freigegebene Objekte erlaubt).
 - **Feuerstellen (Nutzervorgabe 2026-12-21, nur Aussehen):** drei Lagerfeuer mit Sitzstämmen (Rastplatz der Jäger
   am Holzweg, Holzfällerlager, Dorfmitte) über `MissionDirector.place_fireplace`. Props: `DecorProp`
   (`scripts/core/decor_prop.gd`), siehe „Bodendeko“ und `docs/kampagne/05_deko_und_vegetation.md`.
@@ -971,19 +975,22 @@ Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
   zusätzlich zu dem, was die Opfer sonst bringen (je 2 Opfer ein Kill für eine andere Golemin oder Mana).
   Den Belohnungs-Kill bekommt sie nie (`RitualChamber.kill_targets` lässt sie aus).
   `AngelGolem.credit_sacrifice()`: +`ANGEL_GOLEM_SACRIFICE_HEAL` (10) LP sofort, +`ANGEL_GOLEM_SACRIFICE_LIFE`
-  (10 s) Lebenszeit. Echte Kills heilen 15 LP und geben 6 s wie bei der Golemin, lassen sie aber nicht wachsen.
+  (8 s; Nutzervorgabe 2026-12-22, vorher 10 s) Lebenszeit. Echte Kills heilen 15 LP und geben 6 s wie bei der Golemin, lassen sie aber nicht wachsen.
 - **31 Stufen** (`growth_steps` = Stufe, `level` bleibt 0; `sacrifices` zählt die Opfer). Stufe s kostet
   `ANGEL_GOLEM_SACRIFICES_FIRST` + `ANGEL_GOLEM_SACRIFICES_RISE` × (s − 1) = 10, 11, … 40 Opfer, zusammen
-  **775** bis 200 m. Höhe (`height_for_stage`): 6 m × 1,15^s bis 60 m (Stufe 17), danach +10 m je Stufe bis
-  **200 m** (Stufe 31):
+  **775** bis 140 m. Höhe (`height_for_stage`): 6 m × 1,15^s bis 60 m (Stufe 17), danach +10 m je Stufe bis
+  80 m (Stufe 19) und ab da +5 m (`ANGEL_GOLEM_SLOW_GROWTH_M`) bis **140 m** (Stufe 31). Nutzervorgabe
+  2026-12-22, sie war zu stark; vorher +10 m je Stufe bis 200 m. Leben, Heilung, Schaden und Ziele je Stufe
+  sind gleich geblieben, kleiner sind Reichweite, Schlagflächen (im Endausbau halb so groß) und Trampelschaden
+  (53 statt 75):
 
 | Stufe | 0 | 1 | 4 | 7 | 10 | 12 | 14 | 16 | 17 | 19 | 21 | 24 | 27 | 31 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Höhe (m) | 6,0 | 6,9 | 10,5 | 16,0 | 24,3 | 32,1 | 42,5 | 56,1 | 60 | 80 | 100 | 130 | 160 | 200 |
+| Höhe (m) | 6,0 | 6,9 | 10,5 | 16,0 | 24,3 | 32,1 | 42,5 | 56,1 | 60 | 80 | 90 | 105 | 120 | 140 |
 | Opfer gesamt | 0 | 10 | 46 | 91 | 145 | 186 | 231 | 280 | 306 | 361 | 420 | 516 | 621 | 775 |
 
-- **Leben** `ANGEL_GOLEM_HP` (1200) + `ANGEL_GOLEM_STAGE_HP` (60) je Stufe (200 m: 3060), **Heilung**
-  `ANGEL_GOLEM_BASE_REGEN` (10) + `ANGEL_GOLEM_STAGE_REGEN` (3) LP/s je Stufe (200 m: 103), jeder Stufenaufstieg
+- **Leben** `ANGEL_GOLEM_HP` (1200) + `ANGEL_GOLEM_STAGE_HP` (60) je Stufe (140 m: 3060), **Heilung**
+  `ANGEL_GOLEM_BASE_REGEN` (10) + `ANGEL_GOLEM_STAGE_REGEN` (3) LP/s je Stufe (140 m: 103), jeder Stufenaufstieg
   heilt `ANGEL_GOLEM_STAGE_HEAL` (200).
 - **Lebenszeit** 180 s (`GOLEM_LIFETIME`), läuft **immer** ab (`has_lifetime` true).
 - **Schaden** (Nutzervorgabe 2026-12-21): der Startgolemin (Handschlag 25, Tritt 45, Trommeln 42, Luftschlag 25)
@@ -992,7 +999,7 @@ Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
   Trampeln = Höhe / 2,67 m, Sprung doppelt. **Sitzend** die Tabellenwerte für 30 m plus das Wachstum der
   Stufen, die bei mindestens 30 m beginnen (ab Stufe 13, `AngelGolem.sit_steps`), wie bei Dämonen- und
   Genesisgolemin, nie mehr als bis zur Obergrenze im Stand (+45 / +55 / +68 / +45).
-- **Ziele** (Nutzervorgabe 2026-12-21): 5 + `ANGEL_GOLEM_STAGE_TARGETS` (2) je Stufe, 67 bei 200 m (Sprung 134).
+- **Ziele** (Nutzervorgabe 2026-12-21): 5 + `ANGEL_GOLEM_STAGE_TARGETS` (2) je Stufe, 67 bei 140 m (Sprung 134).
 - **Schlagflächen** (Nutzervorgabe 2026-12-21): Radius und Breite `ANGEL_GOLEM_AREA_FACTOR` (×0,85) der
   **gleich großen Golemin**, in jeder Größe, im Stand (`reach_factor`, `slam_scale`) und im Sitzen
   (`sit_area_factor`); getroffene Fläche ~28 % kleiner. Unter 30 m folgt sie dabei der Kurve der Golemin über
@@ -1001,10 +1008,10 @@ Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
 
 | Stufe | 0 | 1 | 4 | 7 | 10 | 12 | 14 | 15 | 17 | 19 | 21 | 24 | 27 | 31 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Höhe (m) | 6,0 | 6,9 | 10,5 | 16,0 | 24,3 | 32,1 | 42,5 | 48,8 | 60 | 80 | 100 | 130 | 160 | 200 |
+| Höhe (m) | 6,0 | 6,9 | 10,5 | 16,0 | 24,3 | 32,1 | 42,5 | 48,8 | 60 | 80 | 90 | 105 | 120 | 140 |
 | Hand / Tritt / Trommeln / Luft | 25/45/42/25 | 28/48/46/28 | 37/57/58/37 | 46/66/70/46 | 55/75/82/55 | 61/81/90/61 | 67/87/98/67 | 70/90/102/70 | 70/96/110/70 | 70/100/110/70 | ← | ← | ← | ← |
 | Ziele | 5 | 7 | 13 | 19 | 25 | 29 | 33 | 35 | 39 | 43 | 47 | 53 | 59 | 67 |
-| Flächenmaß Golemin → Engel (×0,85) | 1,13 → 0,96 | 1,22 → 1,04 | 1,52 → 1,29 | 1,89 → 1,61 | 2,13 → 1,81 | 2,33 → 1,98 | 3,08 → 2,62 | 3,55 → 3,02 | 4,36 → 3,71 | 5,81 → 4,94 | 7,27 → 6,18 | 9,45 → 8,03 | 11,63 → 9,88 | 14,53 → 12,35 |
+| Flächenmaß Golemin → Engel (×0,85) | 1,13 → 0,96 | 1,22 → 1,04 | 1,52 → 1,29 | 1,89 → 1,61 | 2,13 → 1,81 | 2,33 → 1,98 | 3,08 → 2,62 | 3,55 → 3,02 | 4,36 → 3,71 | 5,81 → 4,94 | 6,54 → 5,56 | 7,63 → 6,48 | 8,72 → 7,41 | 10,17 → 8,65 |
 
 - Trampelt und läuft durch Einheiten ab dem Beschwören; **Riesenpaket** der Golemin (Gebäude und Fahrzeuge
   zertrampeln, gerade Wege, Einebnen) ab `ANGEL_GOLEM_GIANT_HEIGHT` (30 m, Stufe 12), Sitzen ab 30 m wie alle;
@@ -1013,8 +1020,8 @@ Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
   Luftschlag ab der Höhe der Golemin auf Stufe 6 (14,1 m, bei ihr Stufe 7). Kein Overdrive.
 - **20 % schneller in jeder Größe** (`ANGEL_GOLEM_MOVE_SPEEDUP`): Lauftempo und Drehrate × 1,2, Haltungswechsel,
   Hinsetzen/Aufstehen und Krebsgang-Wechsel × 0,8 der Zeit der gleich großen Golemin (mit dem Tempodeckel
-  bei 120 m gilt das auch bei 200 m: Haltungswechsel 1,6 statt 2,0 s, Hinsetzen 4,8 statt 6,0 s). Angriffstakt
-  wie die gleich große Golemin. Lauftempo 4,7 m/s am Start, 9,8 m/s bei 200 m.
+  bei 120 m gilt das auch bei 140 m: Haltungswechsel 1,6 statt 2,0 s, Hinsetzen 4,8 statt 6,0 s). Angriffstakt
+  wie die gleich große Golemin. Lauftempo 4,7 m/s am Start, 9,5 m/s bei 140 m.
 - **Kosten:** `SPELL_ANGEL_GOLEM_CHARGE_COST` **1000 Mana**, 1 Ladung, 10 m; Unterhalt
   `ANGEL_GOLEM_MANA_UPKEEP_SHARE` (10 %) des Einkommens + `ANGEL_GOLEM_MANA_UPKEEP_FLAT` (4 Mana/s)
   (`Golem.mana_upkeep_flat()` neu).
@@ -1263,12 +1270,19 @@ vier wie die bisherige Schamanin.
   (Schamanin → Gebäudeart → Faktor, `Tribe.building_speed`, `Building.work_speed`): Ausbildungsgebäude
   zählen ihren Timer schneller herunter, Werkstätten die Arbeiter-Sekunden schneller hoch; das Mana läuft
   weiter je Sekunde, schnellere Ausbildung ist also billiger.
-  - *Werwölfin:* +60 Leben (300), heilt immer 3 Leben/s zusätzlich (auch im Kampf), 15 % schneller
-    (4,6 m/s; bis 2026-12-15 10 %),
-    doppelte Nahkampfstärke (×4,0); ihr Stamm bildet Krieger in 1 s statt 2 s aus, die Försterei
-    arbeitet doppelt so schnell (Nachtrag 2026-12-11 spätabends). `WEREWOLF_*`, `Shaman.apply_kind`
-    (beim Beitritt zum Stamm, auch nach Wiederbelebung und Laden), verletzt kein Kernel-Hold.
-  - *Harpie:* Werkstatt, Feuerrammenwerkstatt und Werft arbeiten doppelt so schnell (halbe Bauzeit),
+  - *Werwölfin:* +60 Leben (300), 20 % schneller (4,8 m/s; Nutzervorgabe 2026-12-22, vorher 15 %, zuerst
+    10 %), doppelte Nahkampfstärke (×4,0). **Heilung je Kill** (Nutzervorgabe 2026-12-22, ersetzt die
+    Dauerheilung von 3 Leben/s): 20 Leben, 10 sofort (`WEREWOLF_KILL_HEAL`) und 10 über 5 s
+    (`WEREWOLF_KILL_HEAL_OVER_TIME`, `_DURATION`); mehrere laufen nebeneinander wie bei der
+    Dämonengolemin. Es zählt jede feindliche Einheit, die sie zuletzt getroffen hat, auch mit einem Zauber
+    und auch, wenn das Opfer erst danach stirbt (Brand, Sturz); Tiere, Gebäude und eigene Leute nicht
+    (`Unit.on_kill` aus `Unit._die`, `Shaman.on_kill`). Solange die Heilung läuft, verweigert sie die
+    Kernel-Holds. Ihr Stamm bildet Krieger in 1 s statt 2 s aus, die Försterei arbeitet doppelt so schnell
+    (Nachtrag 2026-12-11 spätabends). `WEREWOLF_*`, `Shaman.apply_kind` (beim Beitritt zum Stamm, auch nach
+    Wiederbelebung und Laden).
+  - *Harpie:* Werkstatt, Feuerrammenwerkstatt, Werft und seit 2026-12-22 (Nutzervorgabe) die
+    Dampfmaschinenhalle arbeiten doppelt so schnell (halbe Bauzeit; Dampfpanzer mit 3 Technikern 5,8 statt
+    11,7 s, Bolzenwerfer Ausf. B 4,2 statt 8,3 s; Bretterbedarf und Sägewerk unverändert),
     Techniker in 3,5 s statt 7 s, ab Beginn (0:30, 1:00 …; bis 2026-12-21 erst ab Minute 3) alle 30 s 2 Holz als Bodenstapel am
     Reinkarnationsplatz, solange sie lebt; die Zeit, in der sie tot ist, zählt nicht
     (`ReincarnationSite._tick_harpy_wood`, `HARPY_WOOD_*`; Uhr und Zähler im Spielstand).
@@ -1306,16 +1320,20 @@ vier wie die bisherige Schamanin.
     jeden Tick einen A*-Weg rechnet. Prüfung `tests/test_shaman_movement.gd`, Standbilder
     `tests/diag_harpy_flight_look.gd`.
   - *Fuchsmagierin:* +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer (Mana nach Zeit wie
-    bei allen, also 0,6 statt 1,2 je Opfer); ihr Tod bringt dem Gegner keinen Kill-Bonus;
-    Wiederbelebung nach 10 s statt 20 s (`FOX_MAGE_MANA_RATE`, `FOX_MAGE_RESPAWN_TIME`,
-    `Tribe.shaman_mana_rate`, `shaman_kill_bonus_allowed`, `shaman_respawn_time`). Seit 2026-12-15
+    bei allen, also 0,6 statt 1,2 je Opfer); Wiederbelebung nach 10 s statt 20 s
+    (`FOX_MAGE_MANA_RATE`, `FOX_MAGE_RESPAWN_TIME`, `Tribe.shaman_mana_rate`, `shaman_respawn_time`). Ihr Tod
+    bringt dem Gegner seit 2026-12-22 (Nutzervorgabe) denselben Kill-Bonus wie jede Schamanin (vorher keinen). Seit 2026-12-15
     (Nutzervorgabe) haben die Golems ihres Stammes den **Golem-Overdrive** (§4 „Golem-Overdrive“,
     `Tribe.golem_overdrive`); der Schalter in den Optionen ist entfallen.
   - Entfallen: Besatzung +30 % Leben, Luftschiff zum halben Holz, Ritualkammer ohne Mana.
   - *Lamia* (vierte Schamanin, Nutzervorgabe 2026-12-11 spätabends, religiöser Schwerpunkt;
-    `LAMIA_*`, `Unit._out_of_combat_regen_rate`, `Unit.begin_conversion`): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);
-    ihr Stamm heilt außerhalb des Kampfes 3 HP/s mehr (5 → 8; Golems und Fahrzeuge ausgenommen);
-    feindliche Prediger brauchen an ihren Einheiten 1,5-mal so lang (Bekehrschutz).
+    `LAMIA_*`): Tempel und Feuertempel bilden doppelt so schnell aus (Prediger 2 s, Feuerkrieger 1,5 s);
+    alle Mitglieder ihres Stammes, sie selbst inbegriffen, heilen **immer 2 HP/s**, auch im Kampf
+    (`LAMIA_REGEN`; Golems und Fahrzeuge ausgenommen), außerhalb des Kampfes zusammen mit der normalen
+    Heilung 7 HP/s. Nutzervorgabe 2026-12-22; vorher +3 HP/s nur außerhalb des Kampfes, dazu ein
+    Bekehrschutz ×1,5, der entfallen ist. Die Heilung läuft im Stammes-Tick (`Tribe.tick_healing`, je halbe
+    Sekunde 1 Leben), nicht in `Unit._tick_regen`: Kämpfende bleiben so in den Kernel-Holds, und auch
+    Einquartierte und Besatzungen heilen. Der angefangene Lebenspunkt steht im Spielstand (`heal_frac`).
     **Sie schwimmt (Nutzervorgabe 2026-12-12):** Wasser tötet sie nicht. Was andere ertränkt (Wurf,
     Stoß, Purzeln ins Wasser, überflutender Boden), beendet nur den Schwung; sie taucht auf und
     schwimmt (`Unit.drown` → `_start_swimming`, Feuer geht aus). Im Wasser steht sie auf der
@@ -1411,6 +1429,13 @@ vier wie die bisherige Schamanin.
     keine Ziele in der Luft (Harpie im Flug, Luftschiff). Gegen Fahrzeuge zählt je Stoß ein Feuertreffer
     (`fire_attack_key`). Animation: ihr Clip `shove` (Atem), Ton `fireram_burst`. Während des Atems und
     des Nachladens nimmt sie keinen SoA-Hold an (`_has_pending_buff_work`).
+  - **Drachenmaid, Flammen in der Welt (Nutzervorgabe 2026-12-22):** Der Atem ist wie der Strahl der
+    Feuerramme zu sehen: 20 Flammen aus dem gemeinsamen Flammenmaterial schießen in 0,18 s aus dem Maul, fallen
+    zum Boden (ab 60 % der Länge) und laufen dort bis ans Ende der 5 m, so breit wie der brennende Kegel
+    (`FlameJet.place_breath`, `scripts/units/flame_jet.gd`; der Strahl der Ramme nutzt dieselbe Klasse,
+    `place_beam`). Nur Optik, die Trefferfläche bleibt `FlameBurst`. Die Sheets sind unverändert; die drei
+    Bilder mit offenem Maul wiederholen sich, solange sie speit (`Shaman._hold_breath_pose`). Der Nebel des
+    Krieges verbirgt die Flammen mit ihr. Standbilder: `tests/diag_dragon_breath_look.gd`.
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
   („Rot (Ökonom, Fuchsmagierin)“); die klassische Schamanin wird nicht genannt.
 - **Aussehen (2026-12-11 abends):** jede Schamanin zeichnet aus ihrem eigenen Sprite-Ordner
@@ -1485,11 +1510,11 @@ vier wie die bisherige Schamanin.
   von sich aus ins Ziel, und man kann ihnen nichts befehlen. Lebenspunkte (Nutzervorgabe 2026-12-21: `Balance.ANIMAL_HP_DEER`
   30, `ANIMAL_HP_STAG` 30, `ANIMAL_HP_MONKEY` 20; vorher 50/80/35). Schaden kommt nur über
   `AnimalManager.hurt(a, amount, attacker, from)`: Ein überlebendes Tier flieht vom Angreifer bzw. vom Ort des Schadens
-  und steckt sein Rudel an; **Tiere wehren sich nicht**. Ein getötetes Tier bricht ein Fressen ab (der Baum behält sein
+  und steckt sein Rudel an; **wilde Tiere wehren sich nicht** (Plagetiere schon, siehe unten). Ein getötetes Tier bricht ein Fressen ab (der Baum behält sein
   Holz) und wird einmal über `animal_killed(a, killer)` gemeldet (`killer` = die Einheit, die zuschlug, sonst `null`;
   daran hängt später das Jagdfleisch, plans/10p). Es verlässt sein Rudel sofort und bleibt als Leiche liegen
-  (siehe „Brennen, Fliegen, Rollen, Sterben“). Flächenschaden ruft `hurt` seit Stufe 2 (unten); Jagd und
-  Angriffsbefehl kommen mit den nächsten Stufen von plans/10p.
+  (siehe „Brennen, Fliegen, Rollen, Sterben“). Flächenschaden, Jagd und
+  Angriffsbefehl rufen `hurt` auf (unten).
 - **Flächen- und Trampelschaden (Nutzervorgabe 2026-12-21, plans/10p Stufe 2):** Tiere sind niemandes Ziel, nehmen
   aber jeden Flächenschaden mit, auch ohne Angriffsbefehl, an derselben Stelle und mit denselben Werten wie die
   Einheiten dort. Jede Quelle ruft dafür neben ihrer Einheitenabfrage `AnimalHarm` (`scripts/core/animal_harm.gd`,
@@ -1500,8 +1525,9 @@ vier wie die bisherige Schamanin.
   - **Zauber:** Blitz (ohne Einheit am Einschlag trifft er das nächste Tier in 3 m und tötet es, Nachbarn fliegen;
     der Zauber gilt dann als gewirkt), Feuerball und Feuersturm (Schaden, Brand, Wirbel wie bei Einheiten), Schwarm
     (sticht), Erdbeben (Schaden, Rollen), Lava (Fluss, Welle, Vulkankrater, `LavaCommon.ignite_all`: Brand, fliegende
-    Tiere ausgenommen), Tornado (schleudert sofort bis zur Wurfdecke, `FALL_DAMAGE` bei der Landung — Tiere reiten
-    nicht im Trichter), Einebnen (Wurf wie bei Einheiten).
+    Tiere ausgenommen), Tornado und Supertornado (seit 2026-12-22, Nutzervorgabe, wie bei Einheiten:
+    Tiere kreisen am Trichter bis zur Spitze und werden dann hinausgeschleudert, `AnimalManager.carry`,
+    `Animal.carrier`, `FALL_DAMAGE` bei der Landung; vorher schleuderte er sie sofort fort), Einebnen (Wurf wie bei Einheiten).
   - **Einheiten und Fahrzeuge:** Feuerball der Feuerkrieger (Flächenanteil, nur Schaden), Flammenstoß von
     Feuerramme und Drachenmaid (einmal je Stoß der Stoßschaden, dann Brand), Katapult- und Panzerschock,
     Flakbolzen (Treffer und Streifschuss wie Einheiten, zählt zu den Treffern des Bolzens, keine Reaktion),
@@ -1516,6 +1542,75 @@ vier wie die bisherige Schamanin.
     Einheiten schädigt, wirft, rollt oder anzündet, muss `AnimalHarm` rufen oder steht mit Begründung in `EXEMPT`.
   - Kosten (gemessen 2026-12-21, 80 Tiere): eine Abfrage in Nahkampfweite rund 2 µs, mit 10 m rund 4 µs (Raster
     `AnimalManager.HARM_CELL` 16 m, je Tick neu aufgebaut).
+- **Jagd- und Angriffsauftrag (Nutzervorgabe 2026-12-21, plans/10p Stufe 3; `Unit.State.HUNT`):** Tiere bleiben
+  niemandes automatisches Ziel. **Rechtsklick auf ein Tier** (Klickkörper auf Ebene 16,
+  `SelectionManager.ANIMAL_MASK`, nur sichtbare Tiere) schickt die Auswahl hinterher
+  (`TribeCommands.order_attack_animal`, `Unit.order_attack_animal`):
+  - **Braves jagen.** Wer das Tier mit seinem Schlag tötet, trägt die Beute (Holztrage-Sheet) zum eigenen
+    Reinkarnationsplatz, ohne Platz zur nächsten eigenen Hütte; in `HUNT_DELIVER_RADIUS` (2 m) um den
+    Abgabepunkt gilt sie als abgegeben (`Tribe.deliver_hunt_meat`, gezählt in `hunt_meat_delivered`) und
+    wird zum Jagdfleisch-Buff (unten). Wer mitgejagt hat und dessen Tier ein anderer erlegt, nimmt das nächste
+    desselben Rudels in `HUNT_NEXT_RADIUS` (16 m), sonst steht er still. Der Jagdauftrag legt Holz in
+    der Hand ab und beendet jede Arbeit.
+  - **Alle anderen Einheiten mit Angriff** greifen mit ihrem normalen Angriff an, ohne Fleisch: Nahkampf
+    mit `melee_damage` und der normalen Abklingzeit in `HUNT_MELEE_REACH` (1,5 m), Feuerkrieger aus
+    ihrer Wurfweite mit dem Feuerball (`Fireball.setup_animal`: Direkttreffer, die Splash-Fläche spart
+    das Ziel aus, keine Würfe oder Rollen).
+  - **Golems, Fahrzeuge, Drachenmaid (Stufe 3b):** jede mit ihrer eigenen Waffe. Die Golemin tritt, wenn
+    das Tier in der Spur eines Beins steht, sonst stampft sie, wenn es im Stampfkreis steht (die Landung
+    trifft alle Tiere der Zone, `_strike_animals`; ihr Trampeln wirkt unterwegs weiter); im Sitzen nimmt
+    sie den Auftrag nicht an. Katapult (Stein auf die Stelle, Schock), Feuerramme (Flammenstoß),
+    Bolzenwerfer (setzt ab, Bolzen), Dampfpanzer und Bolzenwerfer Ausf. B (der Turm nimmt das Tier, sobald
+    es in Reichweite ist) fahren auf ihrem Fahrzeugraster heran; ohne fahrfähige Besatzung endet die Jagd.
+    Die Drachenmaid haucht aus ihrer Atemreichweite. Das Luftschiff nimmt den Auftrag nicht an (seine
+    Deckbesatzung kämpft) und fliegt zur Stelle.
+  - **Verfolgen:** geradeaus, solange der Weg frei ist (`AnimalManager.line_free`), sonst ein neuer Weg
+    höchstens alle `HUNT_REPATH_INTERVAL` (0,5 s); keine Kampfgruppe, kein SoA-Halt. Fliegt das Tier,
+    folgt der Nahkämpfer darunter. Im Nebel folgt die Einheit der Fährte bis
+    `HUNT_TRACK_RADIUS` (30 m) auch ohne Sicht (seit Stufe 5: ein Reh gewinnt im Sprint über 20 m, ein Brave
+    sieht 10 m; vorher gelang im Nebel keine Rehjagd). Weiter weg und außer Sicht: zur letzten bekannten
+    Stelle, dann Schluss.
+  - **Abbruch:** jeder Wechsel aus der Jagd (neuer Befehl, Tod, Panik, Wurf, Kampfrollen, Bekehrung)
+    verwirft die Beute, Fleisch liegt nie herum. Ein harmloser Stolperer behält Jagd und Beute.
+  - **Spielstand (Stufe 6):** laufende Jagd, Beute in der Hand und Gebietsauftrag werden gespeichert und nach
+    den Tieren wiederhergestellt (`GameSnapshot.restore_hunts`, Tier über `Animal.id`).
+  - **Quittung (Nutzervorgabe 2026-12-21):** Um ein Tier, dessen Jagd- oder Angriffsbefehl angenommen wurde, blinkt
+    der weiße Ring wie bei Bäumen, auch bei Militär (`TreeMarkRenderer.flash_animals`); er läuft mit dem Tier mit.
+    Über einem Tier zeigt der Mauszeiger das Schwert. Mit Umschalt reiht sich der Auftrag ein.
+  - **Fleischtrage-Sheet (Nutzervorgabe 2026-12-21):** Beute trägt der Brave als Keule mit Knochen auf der rechten
+    Schulter (`carry_meat`, `carry_meat_walk`; auch der Techniker), nicht mehr als Holzstamm.
+- **„Tiere jagen“ im Gebiet (Nutzervorgabe 2026-12-21; Taste `L`, `hunt_area_arm`, `Brave.order_hunt_area`):** wie das
+  Holzfäll-Rechteck, in Orange. Die gewählten Braves (keine Techniker, kein Militär) jagen die Tiere darin,
+  tragen jedes heim und kommen wieder, bis keins mehr da ist. Weiße Ringe zeigen die gemeinten Tiere.
+  - **Ziele:** Tiere, die der Stamm im Gebiet sieht, und die Rudel, die beim Befehl darin standen, bis
+    `HUNT_AREA_STRAY` (70 m) darum herum, weil sie hinausfliehen (mit 40 m entkam rund jedes dritte Tier).
+  - **Verteilung:** das nächste Tier, jeder andere Jäger daran zählt wie `HUNT_SHARE_PENALTY` (30 m) Weg
+    (`Animal.hunters`).
+  - Ohne Tier in Sicht gehen sie zur Mitte des Gebiets, sehen sich um und hören dort auf. Jeder andere Befehl
+    beendet den Auftrag, ein Umschalt-Befehl wartet dahinter.
+  - **Pause (Nutzervorgabe 2026-12-21):** Die Jäger warten, solange kein weiteres Fleisch gebraucht wird
+    (`Tribe.hunt_meat_wanted`): alle Hüttenleute versorgt, Fleisch unterwegs mitgezählt (je gejagtes oder
+    getragenes Tier 10 Leute), niemand in Hütten oder Bevölkerung voll. Sie bleiben stehen, behalten den
+    Auftrag, fragen jede Sekunde nach (`HUNT_AREA_WAIT`) und jagen weiter, sobald ein Buff abläuft. Sind die
+    Rudel inzwischen weg, endet der Auftrag. Am Mauszeiger steht neben der Anzahl „Jagd wartet: genug
+    Fleisch“ (bzw. „Bevölkerung voll“, „niemand wohnt in Hütten“). Der Rechtsklick auf ein einzelnes Tier
+    wartet nie.
+- **Jagdfleisch-Buff (Nutzervorgabe 2026-12-21, plans/10p Stufe 4):** ein abgegebenes Tier ist **1 Fleisch**, egal
+  wie groß. Es wirkt sofort, ohne Vorrat und ohne Lager: **10 Hüttenbewohner** vermehren sich **90 s** lang um
+  **+25 %** schneller (`HUNT_MEAT_BONUS`; Dauer und Kopfzahl wie beim Farmfleisch, `MEAT_BUFF_TIME`,
+  `MEAT_BUFF_PEOPLE`), unabhängig von der Bevölkerungsgröße.
+  - **Verrechnung mit der Tierfarm (§5):** nichts stapelt. Farmfleisch deckt zuerst ab, Jagdfleisch den Rest:
+    `Bonus = Farmanteil × 0,75 (ab 200: 0,5) + Jagdanteil × 0,25`. Jagdfleisch hält kein Farmfleisch auf dem Gestell
+    zurück: wer nur Jagdfleisch hat, bekommt das bessere Farmfleisch, sobald welches da ist; die verdrängten
+    Jagdbuffs laufen im Hintergrund ab.
+  - **Verfall:** decken die laufenden Buffs (Farm und Jagd) schon alle Hüttenbewohner, wohnt niemand in Hütten oder
+    ist die Bevölkerung voll (`Tribe.meat_paused`), verfällt das abgegebene Fleisch. Bei voller Bevölkerung steht
+    auch die Uhr der laufenden Jagdbuffs.
+  - **Umsetzung:** `Tribe.hunt_buffs` (Restzeiten, neben `meat_buffs`), `farm_meat_bonus` + `hunt_meat_bonus` =
+    `meat_breeding_bonus`; `Hut._spawn_rate_factor` unverändert. Im Spielstand (`hunt_buffs`; ältere Spielstände laden
+    ohne). Anzeige „Jagdfleisch-Bonus +x % für a/b Leute“ als eigene Zeile bei Tierfarm und Reinkarnationsplatz, bei
+    Hütten nur, solange ein Jagdbuff läuft; x ist wie beim Farmfleisch der Beitrag zur Rate aller Hüttenbewohner.
+    Tests: `tests/test_animal_farm.gd`, `tests/test_animal_hunt.gd`, `tests/test_save_game.gd`.
 - **Debugschlacht (Nutzervorgabe 2026-12-21):** dort stehen immer **40 Tiere** in Rudeln (`Main.DEBUG_ANIMALS`),
   unabhängig von der Welt, im Streifen zwischen den Fronten (Mitte ± 9 m quer, ± 28 m längs, `DEBUG_ANIMAL_AREA`;
   `AnimalManager.spawn_herds_in_area` ohne Baum-, Gebäude- und Einheitenregeln, Platz für genau 40).
@@ -1566,20 +1661,58 @@ vier wie die bisherige Schamanin.
   3 × 3 Zellen). Jeder Weg wird vorab in 0,5-m-Schritten geprüft (`line_free`, `free_run`); wird der Boden unter
   ihnen gesperrt oder verformt (`Events.terrain_deformed`), bleiben sie stehen bzw. springen auf die nächste
   begehbare Zelle.
-- **Verteilung:** Je Welt eine Dichte `WorldLook.animal_density` (Rudel je m² Scheibe); im Spiel hat bisher nur
-  die Dornwildnis Tiere (0,00018, rund 11 Rudel, 37 Tiere bei Seed 1337). Ob eine Partie Tiere bekommt, entscheidet
-  `AnimalManager.animals_wanted`: Missionen immer, wenn ihre Welt eine Dichte hat; andere Modi nie.
-- **Skirmish (Nutzervorgabe 2026-12-21: geplant, noch nicht im Spiel, aber vorbereitet):** Alle Skirmish-Karten außer
-  der Vulkanwelt tragen `Balance.ANIMAL_DENSITY_SKIRMISH` (0,00015: rund 2 Rudel auf 144er, 10 auf 288er, 22 auf 432er Karten, dort durch `ANIMAL_MAX` auf 80 Tiere gedeckelt; Kontinent: 59 Tiere in 17 Rudeln).
-  Wirksam wird sie nur mit `MatchConfig.animals` (Standard aus, in keinem Menü, mit dem Spielstand gespeichert); zum
-  Ausprobieren der Direktstart `-- skirmish=2 [map=<id>] animals`. Freischalten heißt später: Schalter ins
-  Skirmish-Menü oder Standard an.
+- **Verteilung:** Je Welt eine Dichte `WorldLook.animal_density` (Rudel je m² Scheibe); die Dornwildnis
+  0,00018 (rund 11 Rudel, 37 Tiere bei Seed 1337), Skirmish-Karten siehe unten. Ob eine Partie Tiere bekommt, entscheidet
+  `AnimalManager.animals_wanted`: Missionen immer, wenn ihre Welt eine Dichte hat, Skirmish mit `MatchConfig.animals`, die
+  Debugschlacht immer; andere Modi nie.
+- **Skirmish (Nutzervorgabe 2026-12-21, im Spiel seit plans/10p Stufe 5):** Alle Skirmish-Karten außer
+  der Vulkanwelt tragen `Balance.ANIMAL_DENSITY_SKIRMISH` (0,00015: rund 2 Rudel auf 144er, 10 auf 288er, 22 auf 432er Karten; Kontinent: 59 Tiere in 17 Rudeln).
+  `MatchConfig.animals` ist im Skirmish an und wird mit dem Spielstand gespeichert; im Skirmish-Menü schaltet
+  „Wilde Tiere“ sie ab (auf der Vulkanwelt ausgegraut), im Direktstart `no_animals`. Spielstände von vorher
+  bleiben ohne Tiere. Keine Zuwanderung: sind alle tot, bleiben sie tot.
 - `spawn_herds` setzt Rudel nur mit Bäumen in der Nähe (Rehe 2, Affen 5), 32 m von Gebäuden,
-  26 m von Einheiten und 24 m voneinander; Rehe 2 bis 4, Affen 3 bis 5 je Rudel, jedes Rudel mit 45 % ein Affentrupp, höchstens
-  `ANIMAL_MAX` 80. Der Zufall kommt aus einem eigenen RNG (`GameState.ISLAND_SEED` mit Salz); der globale
+  26 m von Einheiten und 24 m voneinander; Rehe 2 bis 4, Affen 3 bis 5 je Rudel, jedes Rudel mit 45 % ein Affentrupp, nur
+  bis zur Obergrenze nach Bäumen (unten). Der Zufall kommt aus einem eigenen RNG (`GameState.ISLAND_SEED` mit Salz); der globale
   Zufallsstrom bleibt unberührt.
-- **Vermehrung (Nutzervorgabe 2026-12-21):** Die Welt trägt `capacity` Tiere: angefragte Rudel ×
-  `ANIMAL_CAPACITY_PER_HERD` (4), höchstens `ANIMAL_MAX`. Solange weniger leben, versucht jedes Rudel alle 90 bis
+- **Tiere im Nebel (seit 2026-12-21):** Ein Stamm bemerkt Tiere `ANIMAL_SIGHT_BONUS` (8 m) weiter als alles andere
+  (`FogOfWar.sees_animal`, gilt für Bild, Rechtsklick und KI): Rehe fliehen bei 11 m, Einheiten sehen 10 m,
+  sonst wären sie kaum anzuklicken.
+- **Jagd der KI (Nutzervorgabe 2026-12-21, Stufe 5; `AIController._tick_hunt`):** Alle `AI_HUNT_TICK_INTERVAL` (5) s
+  schickt die KI einzelne Braves auf Tiere in `AI_HUNT_RADIUS` (60 m) um ihren Reinkarnationsplatz, je Tier
+  einen, höchstens `AI_HUNT_MAX_HUNTERS` (3) zugleich. Bedingungen: mehr Braves als der Wirtschaftsstamm
+  (`_min_economy`), mindestens 5 Hüttenleute ohne Fleisch (laufende Jagden zählen als versorgt), Buff steht
+  nicht still, kein Angriff aufs Dorf, kein gesehener Feind in 20 m um das Tier. Sie kennt nur Tiere, die
+  ihr Stamm sieht, und lässt jedem Rudel zwei erwachsene Tiere; ihre Jäger nehmen kein Folgetier
+  (`Brave.hunt_follow_herd`). Bei Gefahr und nach 60 s ohne Beute ruft sie die Jäger zurück.
+- **Obergrenze nach Bäumen (Nutzervorgabe 2026-12-22):** Die Welt trägt **ein Tier je zwei Bäume**
+  (`ANIMAL_TREES_PER_ANIMAL`, `AnimalManager.animal_cap`); gezählt wird die ganze Karte, auch Setzlinge und
+  Dornbüsche. Sie bremst nur Geburten, Ansiedeln und Zuwanderung: schwindet der Wald, bleiben die lebenden Tiere.
+  Gelesen wird die Länge der Baumliste, das kostet nichts. Vorher 4 Tiere je Rudel, höchstens 80. Die
+  Debugschlacht behält ihre festen 40 (`fixed_capacity`).
+- **Plagetiere (Nutzervorgabe 2026-12-22, Zauber Stampede §6; `Animal.plague`, Werte `Balance.PLAGUE_*`):**
+  - **Vierfache Obergrenze** (zwei Tiere je Baum; gezählt werden alle Tiere zusammen, eine Plage nimmt den wilden
+    also den Platz), **achtfache Vermehrung** (ein Versuch je Rudel alle 11 bis 22,5 s, `PLAGUE_BIRTH_FACTOR`) und **zehnfaches
+    Wachstum** (erwachsen nach 30 s, `PLAGUE_GROWTH_FACTOR`; beides anfangs vierfach, geändert am selben Tag), **doppelte Lebenspunkte** (60, Affe 40).
+  - **Keine Scheu:** sie fliehen nur, wenn sie brennen, lassen sich vom Rudel nicht anstecken und meiden keine Gebäude.
+  - **Der nächste Baum mit Holz**, egal wo, wem er dient und ob ihn ein Holzfäller beansprucht (`_feed_plague`:
+    Suchringe 8 und 32 m, dann die ganze Karte), im Trab und auf einem Weg um Hindernisse (`Animal.path`).
+  - **Junge sind Plage, wenn ein Elternteil es ist** (`plague_birth`): die Mutter, ein Erwachsenes ihres Rudels
+    oder ein erwachsenes Plagetier ihrer Art in 12 m (`PLAGUE_MATE_RADIUS`). So stecken sie auch wilde Rudel an.
+  - **Zwei Holz je Jungem** (Nutzervorgabe 2026-12-22, `PLAGUE_WOOD_PER_BIRTH`; wilde Tiere eins). Hat der Baum nur
+    noch eins, genügt das auch.
+  - Ihre Rudel teilen sich an Ort und Stelle (`_split_plague`, ab vier Erwachsenen).
+  - **Gegenwehr** (`Animal.State.FIGHT`, `_tick_fight`): wer eines angreift, wird verfolgt und gebissen, **6 Schaden
+    alle 0,8 s** wie ein Brave, der nur mit der Faust schlägt. Es wehrt sich nur das getroffene Tier. Es lässt ab,
+    wenn der Gegner über 20 m weg ist oder 8 s lang kein Schlag fällt. Keine Gegner sind Fahrzeuge, Luftschiffe, wer
+    im Turm oder Gebäude steht, und Zauber ohne Schützen. Eine untätige Einheit, die gebissen wird, schlägt zurück.
+    Kämpfe stehen nicht im Spielstand (danach grasen sie).
+    Eigenes Sheet `attack` (8 Bilder, 0,8 s = ein Schlagtakt, startet mit jedem Schlag): die Hirschkuh steigt und
+    schlägt mit den Vorderhufen, der Hirsch stößt mit dem Geweih, der Affe drischt mit beiden Händen.
+  - Jagd, Fleisch und Flächenschaden wie bei wilden Tieren. Gezeichnet mit denselben Sprites, rötlich getönt.
+- **Leistung** (gemessen 2026-12-22, `AnimalManager.tick`, Budget 33 ms): 240 Plagetiere 1,4 ms, 1000 7 ms, 2000 12 ms;
+  wilde Tiere mitten unter 1000 Einheiten 250 → 4,4 ms, 500 → 8,9 ms. Mehr als 1000 Bäume gibt es nicht
+  (`TreeManager.MAX_TREES`), also höchstens 500 wilde und 2000 Plagetiere.
+- **Vermehrung (Nutzervorgabe 2026-12-21):** Solange weniger leben, versucht jedes Rudel alle 90 bis
   180 s ein Junges (`AnimalManager.start_feeding`): nur wenn keines flieht oder schon frisst, zwei erwachsen sind,
   es nicht schon über seiner Höchstgröße liegt und kein Gebäude in 20 m steht (`birth_mother`).
 - **Holz fressen vor dem Jungen (Nutzervorgabe 2026-12-21):** Die Mutter (eine Hirschkuh vor dem Hirsch) geht zum
@@ -2463,6 +2596,7 @@ Natur-Richtung: Kaserne → Försterei → Tierfarm.
   Einheitenlimit erreicht, machen die Hütten keine Braves; dann laufen die Buffs nicht ab und es wird kein neues
   Fleisch genommen (`Tribe.meat_paused`, früher Ausstieg in `Tribe.tick_meat`). Die Infozeile zeigt „(ruht,
   Bevölkerung voll)“.
+- **Jagdfleisch** (+25 %, §4 „Tiere“) deckt nur Hüttenbewohner ab, die kein Farmfleisch haben.
 - **Umsetzung (2026-12-20 nachts):** `AnimalFarm` erbt von `Workshop` (Arbeiter, Holz holen) und produziert wie
   das Sägewerk. Das Holz, das die Arbeiter am Eingang ablegen, kommt auf die fünf Stapelplätze des Modells
   (`WOOD_SLOTS`, 5 × 5 Holz). Das Fleisch ist ein Zähler `meat` und zeigt die Knoten `meat_01..meat_10`. Der Buff
@@ -2566,11 +2700,13 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 | 9 | **Ebene** | 280 | 3 | 10 m | Ebnet das Zielquadrat exakt ein (harte Kanten). |
 | 10 | **Absinken** | 320 | 3 | 11 m | Senkt das Zielgebiet ab (nie unter den Meeresboden). |
 | 11 | **Supertornado** | 1100 | 1 | 12 m | Doppelt so breiter Trichter (4,4 m am Boden, **7,5 m an der Mündung**), 12 m hoch, 16 s, dazu zwei normale Tornados als Satelliten. Die Trichter-Aufweitung ist dieselbe Regel wie beim Tornado und wächst damit automatisch mit. |
-| 12 | **Hypnose** | 220 | 3 | 10 m | Bekehrt gegnerische Anhänger im **4 × 4 m**-Quadrat **vorübergehend (30 s, seit 2026-12-11 auch beim Laufen und Kämpfen genau 30 s)** zum eigenen Stamm: sie sind normal steuerbar und kämpfen für den Kontrolleur, Bevölkerung und Manaerzeugung wandern mit. Ein Zeichen über dem Kopf (Spirale, 2,25 m) zeigt die Fremdkontrolle — bei **allen** hypnotisierten Einheiten, egal wessen, und es ist das **einzige** Statussymbol, das der Brand nicht verdrängt (es sagt, wessen Einheit das ist). **Nur die Schamanin ist immun** — Prediger nicht; ein **Ragdoll** (in der Luft tödlich getroffen) ist ebenfalls kein Ziel, sonst holte der Stammeswechsel ihn aus seinem Sturz und er stürbe nie. Eine Bekehrung durch einen Prediger gewinnt und ist endgültig. Wer damit die **letzten** Einheiten eines Stammes nimmt, beendet ihn. |
+| 12 | **Hypnose** | 240 (seit 2026-12-22, vorher 220) | 2 (vorher 3) | 10 m | Bekehrt gegnerische Anhänger im **4 × 4 m**-Quadrat **vorübergehend (30 s, seit 2026-12-11 auch beim Laufen und Kämpfen genau 30 s)** zum eigenen Stamm: sie sind normal steuerbar und kämpfen für den Kontrolleur, Bevölkerung und Manaerzeugung wandern mit. Ein Zeichen über dem Kopf (Spirale, 2,25 m) zeigt die Fremdkontrolle — bei **allen** hypnotisierten Einheiten, egal wessen, und es ist das **einzige** Statussymbol, das der Brand nicht verdrängt (es sagt, wessen Einheit das ist). **Nur die Schamanin ist immun** — Prediger nicht; ein **Ragdoll** (in der Luft tödlich getroffen) ist ebenfalls kein Ziel, sonst holte der Stammeswechsel ihn aus seinem Sturz und er stürbe nie. Eine Bekehrung durch einen Prediger gewinnt und ist endgültig. Wer damit die **letzten** Einheiten eines Stammes nimmt, beendet ihn. |
 | 13 | **Golem beschwören** | 800 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, **seit 2026-12-05 auch je Sitzangriff ein eigener Sound und Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`): fehlt die eigene Datei, spielt die der Kategorie, zuletzt `golem_strike` — **Tritt** `golem_kick` (dazu der Schlag gegen Luftschiffe `golem_swat`), **Handschlag** `golem_slam` (Trommeln `golem_drum`, Handschlag seitlich im Sitzen `golem_sit_hand_slam`, Handstampfer hinten `golem_sit_clap`), **Stampfer** `golem_stomp` (Fuß-Stampfer `golem_sit_stomp`, Doppelstampfer `golem_sit_double_stomp`, Po-Klatscher `golem_sit_hop`), **Wischer** `golem_sit_wipe` (Bein strecken im Sitzen `golem_sit_kick`, ebenso das Strecken beim Wachsen im Sitz); **Schritte** (2026-12-05, `GolemSteps`, `Golem._tick_steps`): jeder Aufsetzer eines Fußes im Gang (`golem_step`) und eines Fußes oder einer Hand im Krebsgang (`golem_crab_step` / `golem_crab_hand`, Rückfall `golem_crab_step` → `golem_step`; Drehen bleibt stumm). Wann ein Glied aufsetzt, liest das Spiel aus dem Clip selbst (Knochen `leftFoot`/`rightFoot`/`leftHand`/`rightHand`, je Modell und Clip einmal; Hand und Gegenfuß zugleich klingen als ein Schritt). Lautstärke nach der Höhe: **unter 30 m stumm, linear bis 80 m auf 1, darüber nicht lauter** (`Balance.GOLEM_STEP_SILENT_HEIGHT`/`GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`, `AudioManager.play_sfx(…, volume)`) —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
 | 14 | **Dämonengolem beschwören** | 600 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
 | 15 | **Genesisgolem beschwören** | 650 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört einen **Genesisgolem** (siehe §4) — Ablauf wie Zauber 13 (`GenesisGolemSpell` erbt von `GolemSpell`). Hotkey **Y** (`cast_spell_15`). Wie der Dämonengolem seit 2026-11-21 bei allen Stämmen. Sounds `spell_voice_genesis_golem` / `spell_genesis_golem` (fehlen: stumm). |
 | 16 | **Baumwachstum** (2026-12-06) | 170 | 3 (seit 2026-12-20 nur mit Försterei) | 10 m | Öffnet einen Wachstumskreis (8 m Durchmesser, 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **doppelt so schnell**, und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×2, ×4, ×8), jeder läuft für sich ab — die Dauer verlängert sich nicht. Kosten 15 % unter dem Tornado. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem 4-m-Kreis. Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
+| 18 | **Göttervision** (2026-12-22) | 450 | 2 (nur mit verstärktem Wachturm) | unbegrenzt | Deckt am Zielpunkt **10 s** lang einen Kreis von **20 m** Radius auf, als stünde dort eine eigene Einheit (`GodVisionSpell`, `FogOfWar.add_eye`). Taste **O** (`cast_spell_18`). Nur im Nebel des Krieges. Einzelheiten im Abschnitt „Göttervision“ unten. |
+| 19 | **Stampede** (2026-12-22) | 200 | 3 | 11 m | Beschwört **20 Plagetiere** (10 Affen, 10 Rehe), die sich achtmal so schnell vermehren und dabei den Wald fressen (`StampedeSpell`). Taste **U** (`cast_spell_19`). Einzelheiten im Abschnitt „Stampede“ unten und §4 „Plagetiere“. |
 
 **Nachtrag 2026-12-06 (Nutzervorgaben):**
 - **Wirkbereich bei der Zielwahl** (`SpellTargeting.area_rings`): am Mauszeiger liegt zusätzlich ein
@@ -2823,48 +2959,56 @@ später Tierzucht) und etwas Balancing.
     und rechnet ihn nicht ins Zeitbudget.
 - Prüfung: `tests/test_spell_locks.gd`.
 
-### Konzept: Göttervision und Stampede (Nutzervorgabe 2026-12-21, noch nicht gebaut)
+### Göttervision (Nutzervorgabe 2026-12-21, gebaut 2026-12-22)
 
-Zwei neue Zauber, vorerst nur als Konzept festgehalten. Nummern (17, 18), Hotkeys, Sounds und Optik sind noch
-nicht vergeben.
+Zauber 18, Aufklärung ohne Einheit vor Ort (`scripts/spells/god_vision_spell.gd`, `GodVisionSpell`).
+- **2 Ladungen**, **450 Mana** je Ladung (`Balance.SPELL_GOD_VISION_CHARGE_COST`; Vorgabe war nur „mehr als das
+  Erdbeben“ mit 360, die 450 sind ein Vorschlag). Taste **O** (`cast_spell_18`), Symbol Auge mit Strahlen
+  (`UiTheme._draw_god_vision`).
+- **Lädt nur mit einem fertigen verstärkten Wachturm** (Nutzervorgabe 2026-12-22,
+  `Tribe.SPELL_PREREQUISITES[&"god_vision"]`); es gilt die Zaubersperre wie bei den anderen gesperrten Zaubern
+  (§6 „Zaubersperre“): gespeicherte Ladungen bleiben einsetzbar. Leiste: „Benötigt: Verstärkter Wachturm“,
+  Technologiebaum: Kasten unter dem verstärkten Wachturm.
+- **Reichweite unbegrenzt** (`SPELL_GOD_VISION_CAST_RANGE = INF`, `Spell.unlimited_range()`): jeder Punkt der
+  Scheibe ist ein gültiges Ziel, auch unerkundeter. Die Schamanin läuft nicht los, sondern zaubert nach dem
+  üblichen Wind-up, wo sie steht (auch aus Wachturm und Luftschiff). Bei der Zielwahl gibt es keinen
+  Reichweitenring, nur den Wirkkreis von 20 m am Mauszeiger (`SpellTargeting.area_rings`); das Handbuch nennt
+  „unbegrenzte Reichweite“.
+- **Effekt:** am Zielpunkt wird **10 s** (`GOD_VISION_SECONDS`) lang ein Kreis mit **20 m Radius**
+  (`GOD_VISION_RADIUS`) aufgedeckt, als stünde dort eine eigene Einheit. Gebaut auf dem Auge der Kampagnenszenen
+  (`FogOfWar.add_eye`), es gelten die Regeln des Nebels (§3 „Nebel des Krieges“): das Gebiet ist danach erkundet,
+  gesehene Feindgebäude bleiben im Gedächtnis, feindliche Einheiten sind während der 10 s sichtbar, anwählbar
+  und angreifbar. Danach deckt sich der Nebel wieder zu. Nur der zaubernde Stamm sieht es.
+- **Zauberbann:** ein bemannter feindlicher Wachturm verbietet wie bei jedem Zauber das Ziel in seinem Bann
+  (unverändert, `TribeCommands.cast_spell`).
+- **Ohne Nebel** (Überleben, Sandkästen, Fahrzeugszenarien, Menükampf) bekommt kein Stamm den Zauber (`Main`
+  filtert ihn aus dem Satz); fehlt der Nebel trotzdem, schlägt er fehl und die Ladung bleibt.
+- **Spielstand:** laufende Augen werden seit 2026-12-22 mit dem Nebel gespeichert (`FogOfWar.save_state`
+  „eyes“, auch im Fingerabdruck), eine Vision läuft nach dem Laden zu Ende.
+- **KI:** nutzt die Göttervision nicht (steht in keinem `spell_goals`, wird deshalb nicht geladen).
+- Sounds `spell_voice_god_vision` / `spell_god_vision` (fehlen: stumm). Eine eigene Optik am Zielpunkt gibt es
+  noch nicht; man sieht den Nebel aufgehen.
+- Prüfung: `tests/test_god_vision.gd` (Werte, Sperre, Sicht 10 s und 20 m, Gedächtnis, Zaubern ohne Laufen,
+  ohne Nebel, Spielstand).
 
-**Göttervision** — Aufklärung ohne Einheit vor Ort.
-- **2 Ladungen**, Mana je Ladung **mehr als das Erdbeben** (über 360; genauer Wert offen).
-- **Reichweite unbegrenzt:** jeder Punkt der Karte ist ein gültiges Ziel, auch unerkundeter. Die Schamanin läuft
-  also nicht los, sondern zaubert an Ort und Stelle. Die Untergrenze von 9 m Reichweite gilt damit ohnehin.
-- **Effekt:** am Zielpunkt wird **10 s lang** ein Kreis mit **20 m Radius** aufgedeckt, als stünde dort eine
-  eigene Einheit mit dieser Sicht. Es gelten die Regeln des Nebels (§3 „Nebel des Krieges“): das Gebiet ist danach
-  erkundet, gesehene Feindgebäude bleiben im Gedächtnis, feindliche Einheiten sind während der 10 s sichtbar,
-  anwählbar und angreifbar. Danach deckt sich der Nebel wieder zu.
-- Technisch wäre das eine zeitlich begrenzte Sichtquelle ohne Körper, die `FogOfWar` neben Einheiten und Gebäuden
-  zählt.
-- **Offen:** genauer Preis; Bauvoraussetzung (Zaubersperre); was der Zauber in Modi ohne Nebel tut (gesperrt
-  oder ausgeblendet); ob der Gegner die Vision bemerkt; Nutzung durch die KI.
+### Stampede (Nutzervorgabe 2026-12-21, gebaut 2026-12-22)
 
-**Stampede** — Tierplage, die den Wald des Gegners frisst.
-- **2 Ladungen**, Reichweite **11 m**. Mana je Ladung offen.
-- **Effekt:** am Zielpunkt erscheinen auf einen Schlag rund **20 Tiere**, Affen und Rehe gemischt (Verhältnis
-  offen), als neutrale Tiere des `AnimalManager` (§4 „Tiere“). Sie machen sich sofort über die Bäume in der
-  Umgebung her.
-- **Baumzerstörung kommt aus dem Vermehrungsdrang** (Nutzervorgabe 2026-12-21): einen eigenen Fraß-Effekt
-  gibt es nicht. Wie jedes Tier frisst die Mutter vor jedem Jungen **ein Holz** eines Baums in der Nähe
-  (§4 „Tiere“, `TreeManager.browse_tree`): der Baum wird eine Wuchsstufe kleiner, das letzte Holz fällt ihn. Weil
-  die Stampede-Tiere sich viel schneller vermehren, fressen sie entsprechend schneller Holz und vernichten so den
-  Wald um den Zielpunkt; dem Gegner fehlt danach Holz.
-- **Anders als normale Tiere:**
-  - **keine Scheu:** sie fliehen nicht vor Einheiten (kein `FLEE`) und meiden keine Gebäude;
-  - **Vermehrung hat oberste Priorität** und läuft deutlich schneller als bei wilden Tieren (kürzere
-    Geburtsuhr, gelockerte Bedingungen). Jede Geburt kostet weiter ein Holz.
-- Der Zauber muss auch in Partien ohne Tiere wirken: der `AnimalManager` läuft dann trotzdem und nimmt nur die
-  beschworenen Tiere auf.
-- **Offen:**
-  - Wie schnell sie sich vermehren (Geburtsuhr) und welche Bedingungen für sie wegfallen (Tragfähigkeit,
-    Rudelgröße, Gebäude in 20 m).
-  - Mischung Affen/Rehe; ob die Jungen die Eigenschaften erben; ob die Plage gegen `ANIMAL_MAX` und die
-    Tragfähigkeit zählt oder eine eigene Obergrenze hat; ob sie irgendwann abklingt.
-  - Gegenmittel: Tiere nehmen bisher keinen Schaden. Ohne Jagd oder Schaden durch Zauber und Einheiten wäre die
-    Plage nicht zu stoppen.
-  - Bauvoraussetzung (naheliegend: Tierfarm); Nutzung durch die KI.
+Zauber 19 (`scripts/spells/stampede_spell.gd`, `StampedeSpell`), eine Tierplage, die den Wald frisst.
+- **3 Ladungen**, **200 Mana** (`SPELL_STAMPEDE_*`), Reichweite **11 m**, Taste **U** (`cast_spell_19`), **nicht
+  gesperrt**. Wirkkreis 6 m am Mauszeiger, Symbol rennender Hirsch.
+- **Effekt:** am Ziel erscheinen **20 Plagetiere** (`STAMPEDE_ANIMALS`), 10 Affen und 10 Rehe, in Rudeln ihrer
+  Höchstgröße (`AnimalManager.spawn_plague` über `AnimalHarm`). Die Beschwörung zählt nicht gegen die Obergrenze.
+  Auf Wasser scheitert der Zauber, die Ladung bleibt.
+- **Baumzerstörung kommt aus dem Vermehrungsdrang:** einen eigenen Schaden gibt es nicht, jedes Junge kostet zwei Holz.
+  Verhalten, Obergrenze und Gegenwehr der Plagetiere: §4 „Plagetiere“.
+- Wirkt in jeder Partie: der `AnimalManager` läuft seit 2026-12-22 immer mit (außer im Menükampf), notfalls leer.
+- **KI:** setzt sie vorerst nicht ein (Nutzervorgabe: erst testen); sie steht in keinem `spell_goals`.
+- Sounds `spell_voice_stampede` / `spell_stampede` (fehlen: stumm).
+- **Gemessen** (288er-Fläche, ungestört, ohne nachwachsende Bäume): 250 Bäume → nach 7 min 262 Tiere und noch
+  121 Bäume; 600 → nach 9 min 612 Tiere und 289 Bäume. Dann ist die Obergrenze erreicht. Im echten Skirmish (354 Bäume) wächst
+  der Wald der Karte zuerst schneller nach, als die Plage frisst; ab etwa 5 min (222 Tiere, 539 Bäume) schrumpft er
+  (6 min: 303 Tiere, 515 Bäume).
+- Prüfung: `tests/test_stampede.gd`; im Spiel `tests/diag_stampede_look.gd` (ohne `--headless`).
 
 ## 7. Skirmish-KI
 

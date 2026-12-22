@@ -73,19 +73,19 @@ static func display_name(id: StringName) -> String:
 static func description(id: StringName) -> String:
 	match id:
 		WEREWOLF:
-			return "Selbst: +60 Leben, heilt immer 3 Leben/s (auch im Kampf), 15 % schneller, " \
+			return "Selbst: +60 Leben, jeder Kill heilt sie um 20 Leben (10 sofort, 10 über 5 s), 20 % schneller, " \
 				+ "doppelte Nahkampfstärke.\nStamm: Krieger werden doppelt so schnell ausgebildet, " \
 				+ "die Försterei arbeitet doppelt so schnell."
 		HARPY:
-			return "Stamm: Werkstatt und Werft arbeiten doppelt so schnell, Techniker in 3,5 s, " \
-				+ "ab Minute 3 alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt."
+			return "Stamm: Werkstatt, Werft und Dampfmaschinenhalle arbeiten doppelt so schnell, Techniker in 3,5 s, " \
+				+ "ab Beginn alle 30 s 2 Holz am Reinkarnationsplatz, solange sie lebt."
 		FOX_MAGE:
-			return "Selbst: kehrt doppelt so schnell zurück, ihr Tod bringt dem Gegner kein Mana." \
+			return "Selbst: kehrt doppelt so schnell zurück." \
 				+ "\nStamm: +1,5 Mana/s, solange sie lebt; Ritualkammer 0,5 s je Opfer; " \
 				+ "Golem-Overdrive: die Golemin wächst ab 2000 Kills weiter, bis 1 km."
 		LAMIA:
-			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus, Heilung außerhalb " \
-				+ "des Kampfes +3 Leben/s.\nFeindliche Prediger brauchen an ihren Leuten 1,5-mal so lang."
+			return "Stamm: Tempel und Feuertempel bilden doppelt so schnell aus; alle ihre " \
+				+ "Leute und sie selbst heilen immer 2 Leben/s, auch im Kampf."
 		DRAGON_MAID:
 			return "Selbst: Flammenatem statt aller Angriffe (wie eine voll besetzte Feuerramme, " \
 				+ "verschont eigene Leute), feuerfest.\nStamm: Das Sägewerk arbeitet doppelt so schnell, " \

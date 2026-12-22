@@ -36,6 +36,7 @@ const SPELL_IMAGES: Dictionary = {
 	&"lightning": &"spell_lightning", &"firestorm": &"spell_firestorm",
 	&"tree_growth": &"spell_tree_growth", &"golem": &"golem",
 	&"demon_golem": &"demon_golem", &"genesis_golem": &"genesis_golem", &"angel_golem": &"angel_golem",
+	&"god_vision": &"spell_god_vision",
 }
 
 var _text: RichTextLabel = null
@@ -340,6 +341,15 @@ static func _tree_facts(type: int) -> String:
 	return "bis %d Holz" % Balance.TREE_YIELDS[top]
 
 
+## Hunted meat in one sentence (user spec 2026-12-21, plans/10p stage 4).
+static func hunt_meat_text() -> String:
+	return ("Braves bringen erlegte Tiere hierher (ohne Platz zur nächsten Hütte): jedes Tier gibt " \
+		+ "sofort %d Leuten in den Hütten, die kein Farmfleisch haben, %s s lang +%d %% Nachwuchs und " \
+		+ "verfällt, wenn schon alle versorgt sind oder die Bevölkerung voll ist.") % [
+			Balance.MEAT_BUFF_PEOPLE, _num(Balance.MEAT_BUFF_TIME),
+			int(round(Balance.HUNT_MEAT_BONUS * 100.0))]
+
+
 ## Hand-written descriptions per build-menu id (values come from Balance).
 static func _building_text(id: StringName) -> String:
 	match id:
@@ -396,7 +406,8 @@ static func _building_text(id: StringName) -> String:
 		&"reinforced_watchtower":
 			return ("Wird aus Brettern gebaut und repariert. %d Lebenspunkte (der Wachturm " \
 				+ "%d), %d Plätze, %s m Sicht und ein Zauberbann von %s m; sonst wie der " \
-				+ "Wachturm. Baubar, solange ein fertiges Sägewerk steht.") % [
+				+ "Wachturm. Baubar, solange ein fertiges Sägewerk steht. Ohne fertigen verstärkten " \
+				+ "Wachturm lädt der Zauber Göttervision nicht.") % [
 					Balance.REINFORCED_WATCHTOWER_HP, Balance.WATCHTOWER_HP,
 					Balance.REINFORCED_WATCHTOWER_CREW,
 					_num(Balance.FOG_SIGHT_REINFORCED_WATCHTOWER),
@@ -417,7 +428,8 @@ static func _building_text(id: StringName) -> String:
 				+ "lang mehr Nachwuchs: +%d %% unter %d Anhängern, sonst +%d %%. Der Bonus stapelt " \
 				+ "sich nicht; läuft er aus, wird neues Fleisch vom Gestell genommen, solange " \
 				+ "Hüttenbewohner ohne Bonus sind. Ist die Bevölkerung voll, ruht das Fleisch: der " \
-				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Baubar, solange eine fertige " \
+				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Farmfleisch zählt vor Jagdfleisch. " \
+				+ "Baubar, solange eine fertige " \
 				+ "Försterei steht. Solange eine fertige Tierfarm steht, lädt der Zauber " \
 				+ "„Genesisgolemin beschwören“.") % [
 					Balance.ANIMAL_FARM_WORKER_SLOTS, Balance.ANIMAL_FARM_WOOD_PER_MEAT,
@@ -500,7 +512,7 @@ static func buildings_page() -> String:
 	t += _entry("Totem", "nur Karte Vulkanwelt", totem_text(), &"totem")
 	t += _entry("Reinkarnationsplatz", "nicht baubar",
 		"Hier kehrt die Schamanin nach ihrem Tod zurück. Er ist unverwundbar und kein Ziel; hat der Stamm " \
-		+ "keine Anhänger mehr, versinkt er.",
+		+ "keine Anhänger mehr, versinkt er. " + hunt_meat_text(),
 		&"reincarnation_site")
 	return t
 
@@ -612,21 +624,22 @@ static func shaman_facts(kind: StringName) -> String:
 static func shaman_text(kind: StringName) -> String:
 	match kind:
 		ShamanKind.WEREWOLF:
-			return ("[b]Selbst:[/b] %d Leben mehr, %d %% schneller, doppelte Nahkampfstärke; sie heilt " \
-				+ "immer %s Leben/s, auch mitten im Kampf. [b]Stamm:[/b] Die Kaserne bildet doppelt so " \
+			return ("[b]Selbst:[/b] %d Leben mehr, %d %% schneller, doppelte Nahkampfstärke; jeder Kill " \
+				+ "heilt sie um %d Leben sofort und %d weitere über %s s. [b]Stamm:[/b] Die Kaserne bildet doppelt so " \
 				+ "schnell aus (%s s je Krieger), die Försterei pflanzt doppelt " \
 				+ "so schnell.") % [Balance.WEREWOLF_EXTRA_HP,
-					roundi((Balance.WEREWOLF_SPEED_MULT - 1.0) * 100.0), _num(Balance.WEREWOLF_REGEN),
+					roundi((Balance.WEREWOLF_SPEED_MULT - 1.0) * 100.0), Balance.WEREWOLF_KILL_HEAL,
+					Balance.WEREWOLF_KILL_HEAL_OVER_TIME, _num(Balance.WEREWOLF_KILL_HEAL_DURATION),
 					_num(Balance.WARRIOR_CAMP_TRAINING_TIME / 2.0)]
 		ShamanKind.HARPY:
-			return ("[b]Stamm:[/b] Werkstatt und Luftschiffwerft bauen doppelt so schnell, die " \
+			return ("[b]Stamm:[/b] Werkstatt, Luftschiffwerft und Dampfmaschinenhalle bauen doppelt so schnell, die " \
 				+ "Ausbildungshalle bildet Techniker in %s s aus. Von Beginn an legt sie alle %s s %d Holz " \
 				+ "an den Reinkarnationsplatz, solange sie lebt.") % [
 					_num(Balance.TRAINING_HALL_TRAINING_TIME / 2.0),
 					_num(Balance.HARPY_WOOD_INTERVAL), Balance.HARPY_WOOD_AMOUNT]
 		ShamanKind.FOX_MAGE:
-			return ("[b]Selbst:[/b] Sie kehrt nach %s s statt %s s zurück, und wer sie tötet, bekommt " \
-				+ "kein Mana. [b]Stamm:[/b] +%s Mana/s, solange sie lebt; die Ritualkammer braucht " \
+			return ("[b]Selbst:[/b] Sie kehrt nach %s s statt %s s zurück. " \
+				+ "[b]Stamm:[/b] +%s Mana/s, solange sie lebt; die Ritualkammer braucht " \
 				+ "%s s je Opfer. [b]Golem-Overdrive:[/b] Ihre Golemin wächst ab %d Kills alle %d Kills " \
 				+ "um %d %% weiter, bis %d m; dort explodiert sie, die Welt zerbricht und die Partie endet " \
 				+ "unentschieden.") % [
@@ -636,12 +649,12 @@ static func shaman_text(kind: StringName) -> String:
 					roundi(Balance.GOLEM_OVERDRIVE_GROWTH * 100.0), int(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT)]
 		ShamanKind.LAMIA:
 			return ("[b]Stamm:[/b] Tempel und Feuertempel bilden doppelt so schnell aus (Prediger %s s, " \
-				+ "Feuerkrieger %s s). Ihre Leute heilen außerhalb des Kampfes %s statt %s Leben/s. " \
-				+ "Feindliche Prediger brauchen an ihnen %s-mal so lang.") % [
+				+ "Feuerkrieger %s s). Alle ihre Leute und sie selbst heilen immer %s Leben/s, auch mitten im " \
+				+ "Kampf; außerhalb des Kampfes sind es %s statt %s Leben/s.") % [
 					_num(Balance.TEMPLE_TRAINING_TIME / 2.0),
 					_num(Balance.FIREWARRIOR_CAMP_TRAINING_TIME / 2.0),
-					_num(Balance.REGEN_RATE + Balance.LAMIA_REGEN_BONUS), _num(Balance.REGEN_RATE),
-					_num(Balance.LAMIA_CONVERT_TIME_MULT)]
+					_num(Balance.LAMIA_REGEN), _num(Balance.REGEN_RATE + Balance.LAMIA_REGEN),
+					_num(Balance.REGEN_RATE)]
 		ShamanKind.DRAGON_MAID:
 			return ("[b]Selbst:[/b] %d %% größer. Statt zu schlagen speit sie Feuer wie eine Feuerramme " \
 				+ "und setzt Einheiten, Gebäude und Bäume in Brand; Feuer schadet ihr wenig. [b]Stamm:[/b] Das " \
@@ -753,7 +766,7 @@ static func angel_golem_text() -> String:
 		+ "Kammer steht, und zusätzlich zu dessen Belohnung. Mehrere Engelsgoleminnen teilen sich die Opfer " \
 		+ "reihum. Jedes Opfer heilt sie um %d Leben und verlängert ihre Lebenszeit um %s s; Kills heilen und " \
 		+ "verlängern wie bei der Golemin, lassen sie aber nicht wachsen. Stufe 1 kostet %d Opfer, jede weitere " \
-		+ "%d mehr. Je Stufe wird sie %d %% größer bis %s m, danach %s m je Stufe bis %s m (Stufe %d, nach %d " \
+		+ "%d mehr. Je Stufe wird sie %d %% größer bis %s m, danach %s m je Stufe bis %s m und %s m je Stufe bis %s m (Stufe %d, nach %d " \
 		+ "Opfern); jede Stufe bringt %d Leben, %s Leben/s Heilung und heilt sie um %d. Sie schlägt so hart " \
 		+ "wie eine frische Golemin und trampelt von Anfang an. Ab Stufe %d (%s m) ist sie [b]Gigantin[/b], " \
 		+ "ab %s m [b]gehärtet[/b]; ihre Lebenszeit läuft immer ab. Sie läuft und dreht sich %d %% schneller " \
@@ -762,7 +775,8 @@ static func angel_golem_text() -> String:
 			Balance.ANGEL_GOLEM_SACRIFICE_HEAL, _num(Balance.ANGEL_GOLEM_SACRIFICE_LIFE),
 			Balance.ANGEL_GOLEM_SACRIFICES_FIRST, Balance.ANGEL_GOLEM_SACRIFICES_RISE,
 			roundi(Balance.ANGEL_GOLEM_STAGE_GROWTH * 100.0), _num(Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT),
-			_num(Balance.ANGEL_GOLEM_LATE_GROWTH_M), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT), top,
+			_num(Balance.ANGEL_GOLEM_LATE_GROWTH_M), _num(Balance.ANGEL_GOLEM_SLOW_GROWTH_HEIGHT),
+			_num(Balance.ANGEL_GOLEM_SLOW_GROWTH_M), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT), top,
 			AngelGolem.sacrifices_for_stages(top), Balance.ANGEL_GOLEM_STAGE_HP, _num(Balance.ANGEL_GOLEM_STAGE_REGEN),
 			Balance.ANGEL_GOLEM_STAGE_HEAL, giant, _num(AngelGolem.height_for_stage(giant)),
 			_num(Balance.ANGEL_GOLEM_HARDENED_HEIGHT), roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0),
@@ -839,6 +853,18 @@ static func _spell_text(id: StringName) -> String:
 		&"angel_golem":
 			return "Beschwört eine Engelsgolemin (%s m), die durch Opfer in der Ritualkammer bis %s m wächst." \
 				% [_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT)]
+		&"stampede":
+			return ("%d Plagetiere, halb Affen, halb Rehe, fallen über die Bäume am Ziel her: vor jedem Jungen " \
+				+ "fressen sie zwei Holz vom nächsten Baum — auch von deinen. Sie vermehren sich %s-mal und " \
+				+ "wachsen %s-mal so schnell wie wilde Tiere, haben doppelte Lebenspunkte, fliehen nicht und beißen " \
+				+ "zurück. Jedes Junge eines Plagetiers ist wieder eine Plage. Jagen lassen sie sich wie andere " \
+				+ "Tiere.") % [Balance.STAMPEDE_ANIMALS, _num(Balance.PLAGUE_BIRTH_FACTOR),
+					_num(Balance.PLAGUE_GROWTH_FACTOR)]
+		&"god_vision":
+			return ("Deckt am Zielpunkt %s s lang einen Kreis von %s m Radius auf, als stünde dort eine " \
+				+ "deiner Einheiten: Gegner darin sind sichtbar und angreifbar, Gebäude bleiben bekannt. Reicht " \
+				+ "über die ganze Karte, die Schamanin zaubert, wo sie steht. Nur im Nebel des Krieges.") % [
+					_num(Balance.GOD_VISION_SECONDS), _num(Balance.GOD_VISION_RADIUS)]
 		&"tree_growth":
 			return ("Für %s s wachsen Bäume in einem Kreis von %s m Durchmesser doppelt so schnell, und " \
 				+ "neue Bäume entstehen dort doppelt so oft. Mehrere Zauber am selben Ort verdoppeln weiter " \
@@ -853,7 +879,8 @@ static func spells_page() -> String:
 		+ "bricht ab. Zauber mit Wirkbereich zeigen ihn am Mauszeiger. Kein Zauber hat eine Abklingzeit: " \
 		+ "jede gespeicherte Ladung ist sofort einsetzbar. Golemin, Dämonen- und Engelsgolemin laden nur, solange " \
 		+ "eine fertige Ritualkammer steht, die Genesisgolemin nur mit einer fertigen Tierfarm, Baumwachstum " \
-		+ "nur mit einer fertigen Försterei; schon gespeicherte Ladungen " \
+		+ "nur mit einer fertigen Försterei, die Göttervision nur mit einem fertigen verstärkten Wachturm; " \
+		+ "schon gespeicherte Ladungen " \
 		+ "bleiben einsetzbar.\n\n"
 	var by_id: Dictionary = {}
 	for s in Spell.create_player_set():
@@ -862,9 +889,10 @@ static func spells_page() -> String:
 		var s: Spell = by_id.get(e["id"], null)
 		var facts: String = "Taste %s" % String(e.get("hotkey", ""))
 		if s != null:
-			facts = "%s Mana je Ladung, %d %s, %s m Reichweite · %s" % [
+			facts = "%s Mana je Ladung, %d %s, %s Reichweite · %s" % [
 				_num(s.charge_cost), s.max_charges,
-				"Ladung" if s.max_charges == 1 else "Ladungen", _num(s.cast_range), facts]
+				"Ladung" if s.max_charges == 1 else "Ladungen",
+				"unbegrenzte" if s.unlimited_range() else "%s m" % _num(s.cast_range), facts]
 		if e.has("requires"):
 			facts += " · lädt nur mit %s" % String(e["requires"])
 		t += _entry(String(e["name"]), facts, _spell_text(e["id"]),
@@ -875,7 +903,9 @@ static func spells_page() -> String:
 static func controls_page() -> String:
 	var t: String = _h("Maus")
 	t += "Linksklick wählt aus, Ziehen wählt mehrere. Rechtsklick gibt den Befehl: laufen, angreifen, " \
-		+ "Baum fällen, Gebäude betreten oder bemannen. Mit Umschalt reihen sich Befehle ein. " \
+		+ "Baum fällen, Tier jagen, Gebäude betreten oder bemannen. Mit Umschalt reihen sich Befehle ein. " \
+		+ "Holz fällen und Tiere jagen gehen auch für ein ganzes Gebiet: Taste drücken, dann mit links " \
+		+ "ein Rechteck ziehen. " \
 		+ "Esc öffnet das Pausenmenü.\n\n"
 	t += _h("Tasten")
 	var category: String = ""

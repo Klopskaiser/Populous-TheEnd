@@ -706,7 +706,7 @@ func order_move(target: Vector3, queue_up: bool = false, aggressive: bool = fals
 
 ## Felling and a wood delivery are work a Shift order waits for (2026-11-26).
 func _busy_with_task() -> bool:
-	return is_harvesting() or deliver_target != null
+	return is_harvesting() or deliver_target != null or super()
 
 
 ## His walks to the next tree / to the door are no player order: the queue stays.

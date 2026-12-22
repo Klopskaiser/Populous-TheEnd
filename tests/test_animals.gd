@@ -238,7 +238,7 @@ func test_spawn_respects_trees_buildings_and_units_and_is_deterministic() -> voi
 	var brave: Unit = w.um.spawn_unit(BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(90, 90)))
 	var count: int = w.am.spawn_herds(6)
 	check(count > 0 and w.am.herds.size() > 0, "herds settle (%d animals)" % count)
-	check(count <= Balance.ANIMAL_MAX, "never more than the cap")
+	check(count <= w.am.animal_cap(), "never more than the trees feed")
 	var positions: Array[Vector3] = []
 	for herd in w.am.herds:
 		var first: Animal = herd[0]
@@ -290,7 +290,7 @@ func test_the_debug_battle_places_its_animals_between_the_fronts() -> void:
 			if absf(a.position.x - c.x) > 9.0 + 4.5 or absf(a.position.z - c.z) > 28.0 + 4.5:
 				inside = false
 		check(w.am.animals.size() == 40 and inside, "40 animals between the fronts (%d)" % w.am.animals.size())
-		check(w.am.capacity == 40, "births refill only up to the 40")
+		check(w.am.animal_cap() == 40, "births refill only up to the 40")
 		check(kinds.size() >= 2, "a mix of herds")
 		ids.append(pos)
 		_free(w)
@@ -364,7 +364,7 @@ func test_click_body_on_its_own_layer() -> void:
 
 # --- Worlds and sprites -----------------------------------------------------------------
 
-func test_dornwildnis_has_animals_and_skirmish_is_prepared_but_off() -> void:
+func test_dornwildnis_and_the_skirmish_maps_have_animals() -> void:
 	var look: WorldLook = WorldLook.for_map(WorldDornwildnis.MAP_ID)
 	check(look.animal_density > 0.0, "the Dornwildnis has animals")
 	var td: TerrainData = TerrainData.new(MapGenerator.LARGE_SIZE)
@@ -379,18 +379,19 @@ func test_dornwildnis_has_animals_and_skirmish_is_prepared_but_off() -> void:
 	for map_id in MapGenerator.map_ids():
 		var map_look: WorldLook = WorldLook.for_map(map_id)
 		var config: MatchConfig = MatchConfig.skirmish(2, map_id)
-		check(not config.animals, "skirmish animals are off by default")
-		check(not AnimalManager.animals_wanted(config, map_look), "no animals in a skirmish on %s yet" % map_id)
-		config.animals = true
+		check(config.animals, "skirmish animals are on by default (plans/10p stage 5)")
 		if map_id == MapGenerator.VOLCANO_WORLD:
 			check(map_look.animal_density == 0.0 and not AnimalManager.animals_wanted(config, map_look),
-				"none on the volcano world even when turned on")
+				"none on the volcano world")
 		else:
 			check(map_look.animal_density == Balance.ANIMAL_DENSITY_SKIRMISH
 				and AnimalManager.animals_wanted(config, map_look),
-				"%s has its density ready, used once turned on" % map_id)
+				"%s has its animals" % map_id)
+			check(AnimalManager.herd_count(TerrainData.new(MapGenerator.map_size(map_id)),
+				map_look.animal_density) >= 2, "at least two herds on %s" % map_id)
+			config.animals = false
+			check(not AnimalManager.animals_wanted(config, map_look), "none when turned off")
 	var on: MatchConfig = MatchConfig.skirmish(2)
-	on.animals = true
 	check(MatchConfig.from_dict(on.to_dict()).animals and not MatchConfig.from_dict({}).animals,
 		"the switch is saved with the match (old saves: off)")
 	var survival: MatchConfig = MatchConfig.survival()
@@ -457,8 +458,9 @@ func test_a_calm_herd_with_room_gets_a_young_one() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var h: int = _deer_herd(w, 1)
+	w.am.fixed_capacity = 0
 	check(w.am.start_feeding(h) == null, "no room in the world (capacity 0): no young")
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var mother: Animal = w.am.herds[h][1]
 	mother.state = Animal.State.FLEE
 	check(w.am.start_feeding(h) == null, "not while the herd flees")
@@ -476,7 +478,7 @@ func test_a_calm_herd_with_room_gets_a_young_one() -> void:
 	# One grown animal is no pair; a building close by keeps them from it.
 	w = _world()
 	_grove(w)
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var lone: Animal = w.am.add_animal(Animal.Kind.DEER, w.nav.cell_to_world(Vector2i(60, 60)))
 	var calf: Animal = w.am.add_animal(Animal.Kind.DEER, w.nav.cell_to_world(Vector2i(61, 60)), lone.herd)
 	calf.age = 10.0
@@ -484,7 +486,7 @@ func test_a_calm_herd_with_room_gets_a_young_one() -> void:
 	_free(w)
 	w = _world()
 	_grove(w)
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var near: int = _deer_herd(w, 2)
 	w.bm.place(HUT_SCENE, w.tribes[0], Vector2i(66, 58), 0, true)
 	check(w.am.start_feeding(near) == null, "no young with a building close by")
@@ -493,21 +495,21 @@ func test_a_calm_herd_with_room_gets_a_young_one() -> void:
 
 func test_no_young_without_a_tree_to_eat_from() -> void:
 	var w: Dictionary = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var h: int = _deer_herd(w, 2)
 	check(w.am.start_feeding(h) == null, "no tree at all: no young")
 	var far: TreeResource = _lone_tree(w, Vector2i(60, 60 + int(Balance.ANIMAL_FEED_RADIUS) + 6), 3)
 	check(w.am.start_feeding(h) == null and far.stage == 3, "a tree beyond ANIMAL_FEED_RADIUS does not count")
 	_free(w)
 	w = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	h = _deer_herd(w, 2)
 	var sapling: TreeResource = _lone_tree(w, Vector2i(63, 60), 0)
 	check(sapling != null and sapling.wood_yield() == 0 and w.am.start_feeding(h) == null,
 		"a sapling without wood does not feed them")
 	_free(w)
 	w = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	h = _deer_herd(w, 2)
 	var claimed: TreeResource = _lone_tree(w, Vector2i(63, 60), 3)
 	var cutter: RefCounted = RefCounted.new()
@@ -521,7 +523,7 @@ func test_no_young_without_a_tree_to_eat_from() -> void:
 
 func test_eating_takes_one_wood_and_the_tree_shrinks() -> void:
 	var w: Dictionary = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var h: int = _deer_herd(w, 2)
 	var tree: TreeResource = _lone_tree(w, Vector2i(64, 60), 3)
 	var mother: Animal = w.am.start_feeding(h)
@@ -550,7 +552,7 @@ func test_eating_takes_one_wood_and_the_tree_shrinks() -> void:
 	_free(w)
 	# The last wood fells the tree.
 	w = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	h = _deer_herd(w, 2)
 	var small: TreeResource = _lone_tree(w, Vector2i(63, 60), 1)
 	check(small.wood_yield() == 1, "setup: a tree with one wood")
@@ -564,7 +566,7 @@ func test_they_eat_from_a_thorn_bush_too() -> void:
 	# A thorn bush closes the cells around it: she eats from the ring outside them.
 	for side in [Vector2i(5, 0), Vector2i(4, 4), Vector2i(0, -5)]:
 		var w: Dictionary = _world()
-		w.am.capacity = 10
+		w.am.fixed_capacity = 10
 		var h: int = _deer_herd(w, 2)
 		var bush: TreeResource = w.tm.spawn_tree(Vector2i(60, 60) + side, 2, TreeResource.TreeType.THORN)
 		check(bush.blocked_cells() > 0, "setup: the bush blocks cells")
@@ -581,7 +583,7 @@ func test_they_eat_from_a_thorn_bush_too() -> void:
 func test_feeding_breaks_off_without_a_young() -> void:
 	# Flight: a unit comes, she runs, the tree keeps its wood, no young.
 	var w: Dictionary = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var h: int = _deer_herd(w, 2)
 	var tree: TreeResource = _lone_tree(w, Vector2i(64, 60), 3)
 	var mother: Animal = w.am.start_feeding(h)
@@ -593,7 +595,7 @@ func test_feeding_breaks_off_without_a_young() -> void:
 	_free(w)
 	# A woodcutter claims her tree while she eats.
 	w = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	h = _deer_herd(w, 2)
 	tree = _lone_tree(w, Vector2i(64, 60), 3)
 	mother = w.am.start_feeding(h)
@@ -607,7 +609,7 @@ func test_feeding_breaks_off_without_a_young() -> void:
 	_free(w)
 	# The tree is felled under her nose.
 	w = _world()
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	h = _deer_herd(w, 2)
 	tree = _lone_tree(w, Vector2i(64, 60), 3)
 	mother = w.am.start_feeding(h)
@@ -623,7 +625,7 @@ func test_the_young_grow_up() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var h: int = _deer_herd(w, 2)
-	w.am.capacity = 4
+	w.am.fixed_capacity = 4
 	var young: Animal = _feed_young(w, h)
 	young.kind = Animal.Kind.STAG
 	check(young.sprite_kind() == &"deer", "a young stag has no antlers yet")
@@ -643,7 +645,7 @@ func test_a_full_herd_splits_and_the_half_moves_off() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var h: int = _deer_herd(w, Balance.ANIMAL_DEER_HERD_MAX - 1)
-	w.am.capacity = 20
+	w.am.fixed_capacity = 20
 	check((w.am.herds[h] as Array).size() == Balance.ANIMAL_DEER_HERD_MAX, "setup: the herd is full")
 	var young: Animal = _feed_young(w, h)
 	check(young != null, "a full herd still gets a young one")
@@ -680,13 +682,13 @@ func test_the_population_grows_to_the_capacity_and_stops() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var start: int = w.am.spawn_herds(3)
-	check(w.am.capacity == int(round(3.0 * Balance.ANIMAL_CAPACITY_PER_HERD)),
-		"the world feeds ANIMAL_CAPACITY_PER_HERD animals per herd (%d)" % w.am.capacity)
+	check(w.am.animal_cap() == w.tm.trees.size() / 2, "the world feeds one animal per two trees (%d)" % w.am.animal_cap())
+	w.am.fixed_capacity = 12   # few, so that half an hour fills the world
 	var most: int = 0
 	for i in range(int(1800.0 / 0.25)):
 		w.am.tick(0.25)
 		most = maxi(most, w.am.alive_count())
-	check(most <= w.am.capacity, "never more than the world feeds (%d of %d)" % [most, w.am.capacity])
+	check(most <= w.am.animal_cap(), "never more than the world feeds (%d of %d)" % [most, w.am.animal_cap()])
 	check(w.am.alive_count() > start, "the herds grew (%d -> %d)" % [start, w.am.alive_count()])
 	var largest: bool = true
 	for herd in w.am.herds:
@@ -730,7 +732,7 @@ func test_the_dead_leave_the_world() -> void:
 	for b: Animal in w.am.herds[h].duplicate():
 		b.take_damage(1000)
 	w.am.tick(DT)
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	check((w.am.herds[h] as Array).is_empty() and w.am.start_feeding(h) == null and w.am.herds.size() == 1,
 		"a herd that died out stays empty")
 	r.free()
@@ -742,7 +744,7 @@ func test_a_hunted_out_world_gets_immigrants_out_of_reach() -> void:
 	_grove(w)
 	w.am.immigration = true   # a mission that asks for it (MatchConfig.animal_immigration)
 	w.am.spawn_herds(4)
-	var cap: int = w.am.capacity
+	var cap: int = w.am.animal_cap()
 	for a: Animal in w.am.animals:
 		a.take_damage(1000)
 	var brave: Unit = w.um.spawn_unit(BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(64, 64)))
@@ -759,7 +761,7 @@ func test_a_hunted_out_world_gets_immigrants_out_of_reach() -> void:
 	for a: Animal in w.am.animals.slice(w.am.animals.size() - n):
 		far = far and _flat_dist(a.position, brave.position) >= Balance.ANIMAL_SPAWN_UNIT_CLEAR - 5.0
 	check(n > 0 and w.am.alive_count() == count_before + n and far, "immigrants appear away from units")
-	check(w.am.capacity == cap, "the world's capacity stays")
+	check(w.am.animal_cap() == cap, "the world's capacity stays")
 	_free(w)
 
 
@@ -769,7 +771,7 @@ func test_no_immigrants_while_the_world_is_well_stocked() -> void:
 	w.am.immigration = true
 	w.am.spawn_herds(3)
 	var herds: int = w.am.herds.size()
-	w.am.capacity = w.am.alive_count()   # full: no births, no splits
+	w.am.fixed_capacity = w.am.alive_count()   # full: no births, no splits
 	for i in range(int((Balance.ANIMAL_IMMIGRATION_TIME * 2.0) / 0.5)):
 		w.am.tick(0.5)
 	check(w.am.herds.size() == herds, "no new herd while half the capacity or more lives")
@@ -879,7 +881,7 @@ func test_a_mother_killed_while_feeding_leaves_the_tree_its_wood() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var h: int = _deer_herd(w, 2)
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	var mother: Animal = w.am.start_feeding(h)
 	check(mother != null, "setup: the mother goes feeding")
 	var tree: TreeResource = mother.feed_tree
@@ -1002,7 +1004,7 @@ func test_tumbling_and_dead_animals_bear_no_young() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	var h: int = _deer_herd(w, 2)
-	w.am.capacity = 10
+	w.am.fixed_capacity = 10
 	w.am.throw_animal(w.am.herds[h][0], Vector3(0.0, 5.0, 0.0))
 	check(w.am.birth_mother(h) == null, "no young while one of the herd is in the air")
 	_run(w, 4.0)
@@ -1020,7 +1022,7 @@ func test_saved_and_loaded_animals_go_on_alike() -> void:
 	var w: Dictionary = _world()
 	_grove(w)
 	w.am.spawn_herds(3)
-	w.am.capacity += 4
+	w.am.fixed_capacity = 40
 	_run(w, 20.0)
 	var feeding: Animal = w.am.start_feeding(0)
 	_run(w, 3.0)   # saved on her way to the tree or while she eats

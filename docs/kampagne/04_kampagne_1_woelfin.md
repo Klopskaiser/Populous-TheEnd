@@ -69,9 +69,9 @@ rüstet die Halle neue Jäger aus: den ersten 150 s nach dem Überqueren, dann a
 zwei. Sie stellen sich abwechselnd ans Tor und an die Halle.
 
 **Regeln dieser Mission.**
-- Sie stürmt Gebäude allein (6 Leben je Sekunde). Die Gebäude der Mission haben deshalb wenig
-  Leben: Jagdhalle 240 (40 s), Türme 90 (15 s), Holzfällerhütte 120 (20 s). Im Gebäude ist sie
-  nicht angreifbar.
+- Sie stürmt Gebäude allein, nur in dieser Mission mit dreifachem Schaden (18 statt 6 Leben je
+  Sekunde, seit 2026-12-22). Die Gebäude der Mission haben außerdem wenig Leben: Jagdhalle 240
+  (13 s), Türme 90 (5 s), Holzfällerhütte 120 (7 s). Im Gebäude ist sie nicht angreifbar.
 - Unbewaffnete (Braves) laufen in Panik davon, wenn sie auf 10 m herankommt. Nur Bewaffnete
   kämpfen. Das ist meine Zutat zu „sie sehen sie als Monster“; ohne sie haben im Probelauf die
   Dorfbewohner die Wölfin totgeschlagen.

@@ -132,6 +132,12 @@ func _init() -> void:
 	joins_idle_groups = false  # vehicles never dock onto idle 6-packs
 
 
+## Ground vehicles fire their weapon at animals (GroundVehicle, plans/10p stage 3b); the
+## airship attacks only through its deck crew and drives to the click.
+func can_hunt_animals() -> bool:
+	return false
+
+
 func _is_combatant() -> bool:
 	return true
 

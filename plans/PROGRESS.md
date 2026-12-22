@@ -15839,7 +15839,7 @@ gebaut, mit Sprachausgabe (Platzhalter), Text, kleinen Zwischensequenzen und Zie
   flieht vor einem Brave des Dorfs. Bildzeit dabei 18 bis 30 ms (wie ohne Tiere, nicht getrennt gemessen).
   Bot `diag_mission_wolf1` Seed 1: Sieg in 474 s (der Bot baut die Welt ohne `Main`, also ohne Tiere).
   Testsuite 2026-12-21 nachts: 13945 grün, 0 rot; Ladecheck sauber.
-- Nebenbei gefunden, nicht behoben: `MissionDirector.living()` gibt freigegebene Einheiten an das typisierte
+- Nebenbei gefunden (behoben 2026-12-22, siehe `docs/game_spec.md`, Mission I.1): `MissionDirector.living()` gibt freigegebene Einheiten an das typisierte
   `is_alive(u: Unit)` weiter („previously freed“-Skriptfehler je Tick in `MissionWolf1._tick_hunters`), sobald tote
   Jäger freigegeben sind. Die Kopie der Baukette in gymnastikschuh hat die Tiere nicht.
 - Offen: Abnahme der Optik durch den Nutzer; ob Skirmish-Karten Tiere bekommen (Frage an den Nutzer).
@@ -15904,3 +15904,61 @@ das Holz geht weg, der Baum wird kleiner.
 - Tests `test_animals.gd` 234/0 (neu: kein Junges ohne Baum/Setzling/beansprucht/brennend, Baum verliert eine Stufe,
   letztes Holz fällt ihn, Dornbusch, Abbruch bei Flucht/Beanspruchung/Fällen, Speichern mitten im Fressen).
   Optik-Diagnose Mission I.1: Hirschkuh frisst am Dornbusch, Junges daneben (`8a_frisst`, `8_jungtier`).
+
+### 2026-12-22: Zauber 18 „Göttervision“
+
+- `GodVisionSpell` (`scripts/spells/god_vision_spell.gd`): 2 Ladungen, 450 Mana (Vorschlag, Vorgabe „mehr als
+  Erdbeben“), Reichweite `INF` (`Spell.unlimited_range()`), setzt `FogOfWar.add_eye` (20 m, 10 s) für den Stamm.
+  Sperre hinter dem verstärkten Wachturm (`Tribe.SPELL_PREREQUISITES`). Taste O (`cast_spell_18`).
+- `SpellContext.fog` (Main setzt ihn); ohne Nebel filtert `Main` den Zauber aus jedem Satz, `execute` scheitert
+  ohne Nebel mit erhaltener Ladung. Die KI lädt ihn nicht (in keinem `spell_goals`).
+- Nebel: Augen jetzt im Spielstand (`FogOfWar.save_state` „eyes“, auch im Fingerabdruck).
+- Oberfläche: Leiste („Benötigt: Verstärkter Wachturm“), Zielwahl ohne Reichweitenring mit 20-m-Wirkring,
+  Symbol `UiTheme._draw_god_vision`, Handbuch (Text, „unbegrenzte Reichweite“, Bild `spell_god_vision.png` mit
+  echtem Nebel aus `render_handbook_images.gd`, Gruppe world), Technologiebaum-Kasten unter dem verstärkten Wachturm.
+- Tests: neu `test_god_vision.gd` 35/0; angepasst `test_spell_locks`, `test_demon_golem` (Satzgröße),
+  `test_ui_logic` (18 Einträge). Volle Suite: 14655 passed, nur die beiden angepassten Fälle und die Gesamtlaufzeit
+  (591 s über 480 s, Ursache nicht untersucht) rot; nach der Anpassung beide Dateien grün.
+
+## 2026-12-22: Schamaninnen-Gaben geändert, Flammen der Drachenmaid, Engelsgolemin bis 140 m
+
+Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
+
+- Lamia: `Tribe.tick_healing` (2 Leben/s für alle, die zur Bevölkerung zählen, immer), Bekehrschutz entfernt. Im
+  Stammes-Tick statt in `Unit._tick_regen`, damit Verletzte im Nahkampf-Hold bleiben; ein Durchlauf über 1000
+  Verletzte kostet ~1 ms, zweimal je Sekunde. Spielstand `heal_frac`.
+- Werwölfin: `Unit.on_kill` (neu, aus `_die` an den `last_attacker`), `Shaman._kill_heals`; Tempo ×1,2.
+- Fuchsmagierin: `shaman_kill_bonus_allowed` entfernt.
+- Harpie: `steam_factory` ×2 in `SHAMAN_BUILDING_SPEED`.
+- Drachenmaid: `FlameJet` (aus der Feuerramme herausgezogen, beide nutzen sie). Stolperstein: Höhen in der Luft
+  entlang der Kamera-Oben-Achse rechnen wie beim Sprite, sonst tritt der Strahl aus Spielsicht am Bauch aus.
+- Engelsgolemin: ab 80 m +5 m je Stufe bis 140 m, weiter 31 Stufen und 775 Opfer; Opfer +8 s.
+- Balance-Labor: Argumente `shaman_a=` / `shaman_b=` (nur Stammesgaben). `armee_ohne_feuerrammen` (20 Krieger +
+  12 Feuerkrieger je Seite), 10 Wiederholungen je Sitz, Siege der Lamia gegen klassisch: 2 HP/s 19:1 (übrig
+  10,8 bzw. 14,0 von 32), 1,5 HP/s 19:1 (8,0 / 10,4), 1 HP/s 18:0 bei 2 Unentschieden (7,8 / 7,6). Eichmaß ohne
+  Gaben 3:7 (1,9 / 5,8).
+
+### 2026-12-22: Zauber 19 „Stampede“, Plagetiere, Tier-Obergrenze nach Bäumen, Hypnose 240/2
+
+- Obergrenze: `AnimalManager.animal_cap()` = Bäume / 2 (Plage ×4), statt `capacity`/`ANIMAL_MAX`; `fixed_capacity` für
+  Debugschlacht und Tests. `AnimalRenderer` startet mit 64 Plätzen je Art und verdoppelt bei Bedarf.
+- `Animal.plague`: Geburten, Wachstum, Obergrenze ×4, Leben ×2, keine Flucht, nächster Baum mit Weg, Plage vererbt sich
+  über einen Elternteil (auch rudelübergreifend), Gegenwehr `State.FIGHT`. Regeln in der Spec §4 „Plagetiere“.
+- `Main` legt den `AnimalManager` in jeder Partie an. Hypnose 220 → 240 Mana, 3 → 2 Ladungen.
+- Tests: neu `test_stampede.gd`, `test_animals.gd` auf die neue Obergrenze umgestellt; Diagnose im Spiel
+  `diag_stampede_look.gd`. Spielstand-Rundlauf identisch.
+- Offen: der allererste Fensterlauf der Diagnose brach beim Kartenstart ohne Fehlermeldung ab (Exit 127), neun weitere
+  liefen durch; Ursache unbekannt.
+
+### 2026-12-22: Angriffsanimation der Plagetiere, Tiere im Wirbelsturm, zwei Holz je Plage-Junges
+
+- Sheets `attack` für deer, stag, monkey (`tiere_clips.py`); `Animal.anim_name()` in `State.FIGHT` im Stand, der
+  Renderer spielt sie ohne Phase ab dem Schlag (`anim_start_ms`) und hält das letzte Bild.
+- `TornadoVortex._animal_riders`: Tiere reiten den Trichter wie Einheiten (`_rider_spot` für beide), Übergabe über
+  `AnimalHarm.carry/carry_to/fling_from_carry`. `_tick_fly` drückt ein Tier, das über der Wurfdecke losgelassen wird
+  (Supertornado, 12 m), nicht mehr herunter.
+- `Balance.PLAGUE_WOOD_PER_BIRTH` = 2 (`TreeManager.browse_tree(tree, bites)`).
+- Gemessen: achtfacher statt vierfacher Geburtstakt füllt 250 Bäume in 8 statt 10 min (nicht eingebaut).
+- Tests in `test_stampede.gd`; `diag_stampede_look.gd` zeigt jetzt auch Kampf und Wirbelsturm.
+- Danach auf Nutzerwort: `PLAGUE_BIRTH_FACTOR` 4 → 8, `PLAGUE_GROWTH_FACTOR` 4 → 10 (Obergrenze bleibt ×4). 250 Bäume: nach
+  6 min 234 statt 103 Tiere, voll nach 7 statt 10 min.

@@ -1386,16 +1386,17 @@ const GENESIS_GOLEM_DEPOT_HAULERS: int = 4
 ##    40; bis Stufe 31 zusammen 775).
 ##  * Groesse: Start ANGEL_GOLEM_START_HEIGHT, je Stufe ANGEL_GOLEM_STAGE_GROWTH groesser bis
 ##    ANGEL_GOLEM_FAST_GROWTH_HEIGHT (Stufe 17 genau 60 m), danach ANGEL_GOLEM_LATE_GROWTH_M je Stufe bis
-##    ANGEL_GOLEM_MAX_HEIGHT (Stufe 31).
-##  * Leben ANGEL_GOLEM_HP + ANGEL_GOLEM_STAGE_HP je Stufe (3060 bei 200 m), Heilung ANGEL_GOLEM_BASE_REGEN
-##    + ANGEL_GOLEM_STAGE_REGEN je Stufe (103 LP/s bei 200 m), jeder Stufenaufstieg heilt ANGEL_GOLEM_STAGE_HEAL.
+##    ANGEL_GOLEM_SLOW_GROWTH_HEIGHT (Stufe 19, 80 m), ab da ANGEL_GOLEM_SLOW_GROWTH_M bis ANGEL_GOLEM_MAX_HEIGHT
+##    (Stufe 31, 140 m; Nutzervorgabe 2026-12-22, vorher 10 m je Stufe bis 200 m).
+##  * Leben ANGEL_GOLEM_HP + ANGEL_GOLEM_STAGE_HP je Stufe (3060 auf Stufe 31), Heilung ANGEL_GOLEM_BASE_REGEN
+##    + ANGEL_GOLEM_STAGE_REGEN je Stufe (103 LP/s auf Stufe 31), jeder Stufenaufstieg heilt ANGEL_GOLEM_STAGE_HEAL.
 ##  * Lebenszeit GOLEM_LIFETIME (180 s), NIE unbegrenzt; echte Kills heilen GOLEM_HP_PER_KILL und geben
 ##    GOLEM_LIFE_PER_KILL wie bei der Golemin, lassen sie aber nicht wachsen.
 ##  * Schaden (Nutzervorgabe 2026-12-21): der Startgolemin (Stufe 0) plus ANGEL_GOLEM_STAGE_DAMAGE je Stufe
 ##    (Handschlag, Tritt, Luftschlag +3, Trommeln +4), hoechstens ANGEL_GOLEM_MAX_DAMAGE (70 / 100 / 110 / 70).
 ##    Im Sitzen wie bei Daemonen- und Genesisgolemin nur die Stufen, die bei mindestens 30 m beginnen, und nie
 ##    mehr dazu, als im Stand bis zur Obergrenze dazukommt. Trampeln aus der Hoehe wie bei jeder Golemin.
-##  * Ziele: die der Startgolemin (5) + ANGEL_GOLEM_STAGE_TARGETS (2) je Stufe — 67 bei 200 m.
+##  * Ziele: die der Startgolemin (5) + ANGEL_GOLEM_STAGE_TARGETS (2) je Stufe — 67 auf Stufe 31.
 ##  * Schlagflaechen: Radius und Breite ANGEL_GOLEM_AREA_FACTOR (0,85) der gleich grossen Golemin, in jeder
 ##    Groesse, im Stand und im Sitzen (getroffene Flaeche ~28 % kleiner). Trampel- und Sprungkreis bleiben
 ##    am Koerper.
@@ -1410,7 +1411,9 @@ const ANGEL_GOLEM_START_HEIGHT: float = 6.0
 const ANGEL_GOLEM_STAGE_GROWTH: float = 0.15
 const ANGEL_GOLEM_FAST_GROWTH_HEIGHT: float = 60.0
 const ANGEL_GOLEM_LATE_GROWTH_M: float = 10.0
-const ANGEL_GOLEM_MAX_HEIGHT: float = 200.0
+const ANGEL_GOLEM_SLOW_GROWTH_HEIGHT: float = 80.0
+const ANGEL_GOLEM_SLOW_GROWTH_M: float = 5.0
+const ANGEL_GOLEM_MAX_HEIGHT: float = 140.0   # 200 until 2026-12-22 (user spec)
 const ANGEL_GOLEM_SACRIFICES_FIRST: int = 10
 const ANGEL_GOLEM_SACRIFICES_RISE: int = 1
 const ANGEL_GOLEM_HP: int = 1200
@@ -1419,7 +1422,7 @@ const ANGEL_GOLEM_BASE_REGEN: float = 10.0
 const ANGEL_GOLEM_STAGE_REGEN: float = 3.0
 const ANGEL_GOLEM_STAGE_HEAL: int = 200
 const ANGEL_GOLEM_SACRIFICE_HEAL: int = 10
-const ANGEL_GOLEM_SACRIFICE_LIFE: float = 10.0
+const ANGEL_GOLEM_SACRIFICE_LIFE: float = 8.0   # 10 until 2026-12-22 (user spec)
 const ANGEL_GOLEM_GIANT_HEIGHT: float = 30.0
 const ANGEL_GOLEM_HARDENED_HEIGHT: float = 60.0
 const ANGEL_GOLEM_MOVE_SPEEDUP: float = 0.2
@@ -1533,6 +1536,7 @@ const SHAMAN_BUILDING_SPEED: Dictionary = {
 	},
 	&"harpy": {
 		&"workshop": 2.0, &"fireram_workshop": 2.0, &"airship_wharf": 2.0,   # halbe Bauzeit
+		&"steam_factory": 2.0,   # Dampfpanzer, Bolzenwerfer Ausf. B (Nutzervorgabe 2026-12-22)
 		&"training_hall": 2.0,   # Techniker in 3,5 statt 7 s
 	},
 	&"fox_mage": {
@@ -1569,18 +1573,21 @@ const FAIRY_HUT_UPGRADE_DISCOUNT: int = 1
 const DRAGON_TANK_REPAIR_MULT: float = 2.0
 ## Werwölfin selbst: Lebensobergrenze SHAMAN_HP + WEREWOLF_EXTRA_HP, Lauftempo
 ## SHAMAN_SPEED x WEREWOLF_SPEED_MULT, Nahkampf x WEREWOLF_MELEE_STRENGTH (statt
-## SHAMAN_MELEE_STRENGTH), dazu WEREWOLF_REGEN Leben/s immer, auch im Kampf und
-## zusätzlich zur normalen Heilung außerhalb des Kampfes (Shaman.apply_kind, _tick_regen).
+## SHAMAN_MELEE_STRENGTH; Shaman.apply_kind). Jeder Kill heilt sie um WEREWOLF_KILL_HEAL sofort und
+## WEREWOLF_KILL_HEAL_OVER_TIME über WEREWOLF_KILL_HEAL_DURATION Sekunden, mehrere laufen nebeneinander
+## wie bei der Dämonengolemin (Nutzervorgabe 2026-12-22, Shaman.on_kill; ersetzt die Dauerheilung von
+## 3 Leben/s).
 const WEREWOLF_EXTRA_HP: int = 60
-const WEREWOLF_SPEED_MULT: float = 1.15   # +15 % (Nutzervorgabe 2026-12-15, vorher +10 %)
+const WEREWOLF_SPEED_MULT: float = 1.2   # +20 % (Nutzervorgabe 2026-12-22, vorher +15 %, zuerst +10 %)
 const WEREWOLF_MELEE_STRENGTH: float = 4.0
-const WEREWOLF_REGEN: float = 3.0
-## Lamia: Fußeinheiten ihres Stammes (zählen zur Bevölkerung, also ohne Golems und
-## Fahrzeuge) heilen außerhalb des Kampfes REGEN_RATE + LAMIA_REGEN_BONUS Leben/s;
-## feindliche Prediger brauchen an ihnen LAMIA_CONVERT_TIME_MULT-mal so lang
-## (die gewürfelte Dauer wird skaliert, nicht neu gewürfelt).
-const LAMIA_REGEN_BONUS: float = 3.0
-const LAMIA_CONVERT_TIME_MULT: float = 1.5
+const WEREWOLF_KILL_HEAL: int = 10
+const WEREWOLF_KILL_HEAL_OVER_TIME: int = 10
+const WEREWOLF_KILL_HEAL_DURATION: float = 5.0
+## Lamia: alle Mitglieder ihres Stammes (was zur Bevölkerung zählt, auch sie selbst; keine Golems und
+## Fahrzeuge) heilen IMMER LAMIA_REGEN Leben/s, auch im Kampf (Tribe.tick_healing); außerhalb des
+## Kampfes kommt REGEN_RATE dazu, zusammen 7 (Nutzervorgabe 2026-12-22; vorher +3 nur außerhalb des
+## Kampfes, dazu ein Bekehrschutz x 1,5, der entfallen ist).
+const LAMIA_REGEN: float = 2.0
 ## Lamia selbst schwimmt (Nutzervorgabe 2026-12-12): sie ertrinkt nicht, schwimmt an
 ## der Wasseroberfläche und nimmt übers Wasser den geraden Weg. Im Wasser wird ihr
 ## Bild um diesen Anteil ihrer Körpergröße tiefer gezeichnet (2 m x 0,25 = 0,5 m),
@@ -1605,9 +1612,8 @@ const HARPY_FLIGHT_LIFT: float = 0.6
 ## die Harpie in einem Zug, statt dazwischen kurz zu landen (Nutzervorgabe 2026-12-12).
 const HARPY_FLIGHT_MERGE_GAP: float = 1.0
 ## Fuchsmagierin: Mana je Sekunde zusätzlich, solange sie lebt (brutto, zählt also auch
-## für den Golem-Unterhalt), und kürzere Wiederbelebung. Ihr Tod bringt dem Töter keinen
-## Bonus (Shaman._grant_kill_bonus, Tribe.shaman_kill_bonus_allowed). Die Golems ihres
-## Stammes haben den Golem-Overdrive (GOLEM_OVERDRIVE_*, Tribe.golem_overdrive; Nutzervorgabe
+## für den Golem-Unterhalt), und kürzere Wiederbelebung (ihr Tod bringt dem Töter seit 2026-12-22
+## denselben Bonus wie jede Schamanin). Die Golems ihres Stammes haben den Golem-Overdrive (GOLEM_OVERDRIVE_*, Tribe.golem_overdrive; Nutzervorgabe
 ## 2026-12-15) — auch während sie tot ist.
 const FOX_MAGE_MANA_RATE: float = 1.5
 const FOX_MAGE_RESPAWN_TIME: float = 10.0
@@ -2273,8 +2279,8 @@ const SPELL_SINK_CAST_RANGE: float = 11.0   # 10 -> 11 (Nutzervorgabe 2026-12-11
 ## Bekehrt gegnerische Anhänger in einem kleinen Quadrat VORÜBERGEHEND zum
 ## eigenen Stamm; sie sind so lange normal steuerbar. Die Schamanin ist immun,
 ## Prediger sind es NICHT (anders als bei der Bekehrung).
-const SPELL_HYPNOSIS_CHARGE_COST: float = 220.0   # 210 -> 220 (Nutzervorgabe 2026-12-11)
-const SPELL_HYPNOSIS_MAX_CHARGES: int = 3
+const SPELL_HYPNOSIS_CHARGE_COST: float = 240.0   # 210 -> 220 (Nutzervorgabe 2026-12-11) -> 240 (2026-12-22)
+const SPELL_HYPNOSIS_MAX_CHARGES: int = 2   # 3 bis 2026-12-22 (Nutzervorgabe)
 const SPELL_HYPNOSIS_CAST_RANGE: float = 10.0
 ## Kantenlänge des Wirkquadrats (m) und Dauer des Kontrollwechsels (s).
 const HYPNOSIS_AREA_SIZE: float = 4.0
@@ -2308,6 +2314,24 @@ const SPELL_GENESIS_GOLEM_CAST_RANGE: float = SPELL_DEMON_GOLEM_CAST_RANGE
 const SPELL_ANGEL_GOLEM_CHARGE_COST: float = 1000.0   # Nutzervorgabe 2026-12-21 (vorher wie die Golemin 800)
 const SPELL_ANGEL_GOLEM_MAX_CHARGES: int = SPELL_GOLEM_MAX_CHARGES
 const SPELL_ANGEL_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
+## Zauber 18 "Goettervision" (Nutzervorgabe 2026-12-22): deckt am Zielpunkt GOD_VISION_SECONDS
+## lang einen Kreis von GOD_VISION_RADIUS auf, als stuende dort eine eigene Einheit
+## (FogOfWar.add_eye). 2 Ladungen, teurer als das Erdbeben (360; der Wert 450 ist ein
+## Vorschlag), Reichweite unbegrenzt: die Schamanin zaubert, wo sie steht. Laedt nur mit
+## einem fertigen verstaerkten Wachturm (Tribe.SPELL_PREREQUISITES). Taste O.
+const SPELL_GOD_VISION_CHARGE_COST: float = 450.0
+const SPELL_GOD_VISION_MAX_CHARGES: int = 2
+const SPELL_GOD_VISION_CAST_RANGE: float = INF
+const GOD_VISION_RADIUS: float = 20.0
+const GOD_VISION_SECONDS: float = 10.0
+## Zauber 19 "Stampede" (Nutzervorgabe 2026-12-21/22): am Zielpunkt erscheinen STAMPEDE_ANIMALS
+## Plagetiere (PLAGUE_*), zur Haelfte Affen, zur Haelfte Rehe, verteilt auf STAMPEDE_RADIUS.
+## 3 Ladungen, 200 Mana, nicht gesperrt. Die KI setzt sie noch nicht ein. Taste U.
+const SPELL_STAMPEDE_CHARGE_COST: float = 200.0
+const SPELL_STAMPEDE_MAX_CHARGES: int = 3
+const SPELL_STAMPEDE_CAST_RANGE: float = 11.0
+const STAMPEDE_ANIMALS: int = 20
+const STAMPEDE_RADIUS: float = 6.0
 ## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): anfangs 15 % billiger als der
 ## Tornado (220 -> 187), seit 2026-12-11 fest 170 (Nutzervorgabe), 3 Ladungen. Die KI nutzt ihn
 ## seit 2026-12-06 (AI_TREE_GROWTH_*).
@@ -3271,6 +3295,18 @@ const AI_RITUAL_SECOND_POP: int = 120
 ## Zaubersperre (Nutzervorgabe 2026-12-20): die Golemzauber laden nur mit fertiger Ritualkammer.
 ## Jede KI ohne Fuchsmagierin baut deshalb so viele Kammern als Schlüssel (opfert aber nicht).
 const AI_GOLEM_KEY_CHAMBERS: int = 1
+## Jagd der KI (plans/10p Stufe 5, AIController._tick_hunt): alle AI_HUNT_TICK_INTERVAL KI-Ticks
+## schickt sie je einen Brave auf ein Tier in AI_HUNT_RADIUS m um ihren Reinkarnationsplatz,
+## hoechstens AI_HUNT_MAX_HUNTERS zugleich, solange AI_HUNT_MIN_UNCOVERED Huettenleute ohne
+## Fleisch sind. Jedem Rudel laesst sie AI_HUNT_HERD_KEEP erwachsene Tiere. Kein Tier mit einem
+## gesehenen Feind in AI_HUNT_ENEMY_RADIUS; ohne Beute nach AI_HUNT_TIMEOUT_TICKS bricht sie ab.
+const AI_HUNT_TICK_INTERVAL: int = 5
+const AI_HUNT_RADIUS: float = 60.0
+const AI_HUNT_MAX_HUNTERS: int = 3
+const AI_HUNT_MIN_UNCOVERED: int = 5
+const AI_HUNT_HERD_KEEP: int = 2
+const AI_HUNT_ENEMY_RADIUS: float = 20.0
+const AI_HUNT_TIMEOUT_TICKS: int = 60
 ## Opfer in der Schlange je Ritualkammer (einschließlich des laufenden).
 const AI_RITUAL_QUEUE_PER_CHAMBER: int = 2
 ## Höchstens so viele Braves schickt der Opfertakt je KI-Tick los.
@@ -3681,8 +3717,37 @@ const ANIMAL_MONKEY_HERD_MIN: int = 3
 const ANIMAL_MONKEY_HERD_MAX: int = 5
 ## Anteil der Affenhorden an allen Rudeln (sie brauchen dichteren Wald, siehe unten).
 const ANIMAL_MONKEY_SHARE: float = 0.45
-## Obergrenze aller Tiere einer Welt.
-const ANIMAL_MAX: int = 80
+## Obergrenze (Nutzervorgabe 2026-12-22): ein Tier je ANIMAL_TREES_PER_ANIMAL Baeume der Welt
+## (AnimalManager.animal_cap, liest nur die Laenge der Baumliste). Sie bremst Geburten, Ansiedeln
+## und Zuwanderung; lebende Tiere bleiben, auch wenn der Wald schwindet. Vorher fest 80 Tiere
+## und 4 je Rudel.
+const ANIMAL_TREES_PER_ANIMAL: float = 2.0
+## Plagetiere (Zauber Stampede, Nutzervorgabe 2026-12-22): vierfache Obergrenze, achtfache
+## Vermehrungs- und zehnfache Wachstumsrate (beide anfangs vierfach), doppelte Lebenspunkte. Sie fliehen vor niemandem (ausser
+## brennend), meiden keine Gebaeude und nehmen den naechsten Baum mit Holz, egal wem er dient.
+const PLAGUE_CAP_FACTOR: float = 4.0
+const PLAGUE_BIRTH_FACTOR: float = 8.0
+const PLAGUE_GROWTH_FACTOR: float = 10.0
+const PLAGUE_HEALTH_FACTOR: int = 2
+## Wer ein Plagetier angreift, wird gebissen: Nahkampf wie ein Brave, der nur mit der Faust
+## schlaegt. Es gibt auf, wenn der Gegner weiter weg ist als der Leinenradius (m, auch ab dem
+## Ort des Angriffs) oder PLAGUE_FIGHT_TIME Sekunden lang kein Schlag faellt.
+const PLAGUE_DAMAGE: int = MELEE_PUNCH
+const PLAGUE_FIGHT_COOLDOWN: float = ATTACK_COOLDOWN
+const PLAGUE_FIGHT_LEASH: float = 20.0
+const PLAGUE_FIGHT_TIME: float = 8.0
+const PLAGUE_REPATH_INTERVAL: float = 1.0
+## So viel Holz frisst ein Plagetier vor einem Jungen (Nutzervorgabe 2026-12-22; wilde Tiere 1).
+## Hat der Baum nur noch eins, genuegt das auch.
+const PLAGUE_WOOD_PER_BIRTH: int = 2
+## Paart sich ein wildes Tier mit einem erwachsenen Plagetier seiner Art in diesem Umkreis (m),
+## ist das Junge eine Plage.
+const PLAGUE_MATE_RADIUS: float = 12.0
+## Suchringe (m) nach dem naechsten Baum, danach die ganze Karte; Trab zum Baum = Anteil des
+## Fluchttempos. Erste Geburt nach der Beschwoerung in hoechstens PLAGUE_FIRST_BIRTH Sekunden.
+const PLAGUE_FEED_RINGS: Array[float] = [8.0, 32.0]
+const PLAGUE_TROT: float = 0.5
+const PLAGUE_FIRST_BIRTH: float = 3.0
 ## Fluchtradius in Metern: kommt eine Einheit (jedes Stammes) naeher, fliehen sie.
 const ANIMAL_FLEE_RADIUS_DEER: float = 11.0
 const ANIMAL_FLEE_RADIUS_MONKEY: float = 8.0
@@ -3729,17 +3794,45 @@ const ANIMAL_SPAWN_TREES_DEER: int = 2
 const ANIMAL_SPAWN_TREES_MONKEY: int = 5
 const ANIMAL_TREE_SCORE_CAP: int = 6
 ## Lebenspunkte (Nutzervorgabe 2026-12-21, zum Vergleich: Brave 60, Krieger 120). Schaden
-## geht nur ueber AnimalManager.hurt; Tiere wehren sich nicht. Flug, Purzeln, Brennen und
+## geht nur ueber AnimalManager.hurt; nur Plagetiere wehren sich (PLAGUE_*). Flug, Purzeln, Brennen und
 ## Sterbe-Clip kommen mit plans/10p Stufe 1b.
 const ANIMAL_HP_DEER: int = 30   # 50 bis 2026-12-21 (Nutzervorgabe)
 const ANIMAL_HP_STAG: int = 30   # 80 bis 2026-12-21 (Nutzervorgabe)
 const ANIMAL_HP_MONKEY: int = 20   # 35 bis 2026-12-21 (Nutzervorgabe)
 ## Vermehrung (Nutzervorgabe 2026-12-21, AnimalManager.start_feeding / split_herd / immigrate).
-## Die Welt traegt so viele Tiere: angefragte Rudel x ANIMAL_CAPACITY_PER_HERD (hoechstens
-## ANIMAL_MAX). Darunter bekommt ein ruhiges Rudel mit zwei erwachsenen Tieren, Baeumen wie
+## Die Welt traegt ein Tier je zwei Baeume (ANIMAL_TREES_PER_ANIMAL). Darunter bekommt ein ruhiges Rudel mit zwei erwachsenen Tieren, Baeumen wie
 ## beim Ansiedeln und ohne Gebaeude in ANIMAL_BUILDING_AVOID alle 90 bis 180 s ein Junges
 ## (Hirschrudel: zur Haelfte Hirsch, zur Haelfte Hirschkuh).
-const ANIMAL_CAPACITY_PER_HERD: float = 4.0
+## Jagd und Angriff auf Tiere (plans/10p Stufe 3, Nutzervorgabe 2026-12-21; Unit.State.HUNT):
+## Rechtsklick auf ein Tier. Verfolgen geradeaus, solange der Weg frei ist, sonst ein neuer Weg
+## hoechstens alle HUNT_REPATH_INTERVAL s. Nahkampf trifft bis HUNT_MELEE_REACH (MELEE_RANGE
+## plus Tierkoerper). Ein Brave, dessen Tier ein anderer erlegt hat, nimmt das naechste
+## desselben Rudels in HUNT_NEXT_RADIUS; die Beute gilt in HUNT_DELIVER_RADIUS um den
+## Abgabepunkt des Reinkarnationsplatzes (ohne Platz: der naechsten eigenen Huette) als abgegeben.
+const HUNT_REPATH_INTERVAL: float = 0.5
+const HUNT_MELEE_REACH: float = 1.5
+const HUNT_NEXT_RADIUS: float = 16.0
+const HUNT_DELIVER_RADIUS: float = 2.0
+## Nebel (plans/10p Stufe 5, 2026-12-21): ein Jaeger folgt der Faehrte seines Tiers bis zu dieser
+## Entfernung auch ohne Sicht (ein Reh gewinnt im Sprint ueber 20 m, ein Brave sieht 10 m).
+const HUNT_TRACK_RADIUS: float = 30.0
+## „Tiere jagen“ im Gebiet (Taste L, Nutzervorgabe 2026-12-21, Brave.order_hunt_area): die Rudel,
+## die beim Befehl im Gebiet standen, gelten auch noch so viele Meter um das Gebiet als Ziel (sie
+## fliehen ja hinaus; mit 40 m entkam jedes dritte Tier, mit 70 m keins, gemessen 2026-12-21). Jeder weitere Jaeger am selben Tier zaehlt bei der Wahl wie so viele Meter
+## Weg, so verteilen sich die Jaeger. Suchtakt ohne Ziel in s.
+const HUNT_AREA_STRAY: float = 70.0
+const HUNT_SHARE_PENALTY: float = 30.0
+const HUNT_AREA_SEARCH: float = 0.5
+## Solange kein weiteres Fleisch gebraucht wird, warten die Jaeger eines Gebiets (Nutzervorgabe
+## 2026-12-21, Tribe.hunt_meat_wanted) und fragen alle so viele Sekunden nach.
+const HUNT_AREA_WAIT: float = 1.0
+## So viele Meter weiter als alles andere sieht ein Stamm Tiere (FogOfWar.sees_animal): Rehe
+## fliehen bei 11 m, Einheiten sehen 10 m, sonst waeren sie nie anzuklicken.
+const ANIMAL_SIGHT_BONUS: float = 8.0
+## Jagdfleisch (plans/10p Stufe 4, Nutzervorgabe 2026-12-21): ein abgegebenes Tier = 1 Fleisch,
+## wirkt sofort wie Farmfleisch (MEAT_BUFF_PEOPLE Huettenleute, MEAT_BUFF_TIME s), aber nur mit
+## +25 % und unabhaengig von der Bevoelkerungsgroesse (Tribe.deliver_hunt_meat).
+const HUNT_MEAT_BONUS: float = 0.25
 const ANIMAL_BIRTH_TIME_MIN: float = 90.0
 const ANIMAL_BIRTH_TIME_MAX: float = 180.0
 ## Jungtiere wachsen in dieser Zeit (s) von ANIMAL_YOUNG_SCALE auf volle Groesse; erst dann
@@ -3755,8 +3848,9 @@ const ANIMAL_SPLIT_DISTANCE_MAX: float = 60.0
 ## (Nutzervorgabe 2026-12-21: Standard aus, im Skirmish nie, fuer spaetere Missionen).
 const ANIMAL_IMMIGRATION_TIME: float = 240.0
 const ANIMAL_IMMIGRATION_BELOW: float = 0.5
-## Skirmish (Nutzervorgabe 2026-12-21: geplant, noch nicht im Spiel): Rudeldichte der Karten
-## ausser der Vulkanwelt, wirksam nur mit MatchConfig.animals (Direktstart `-- animals`).
+## Skirmish (Nutzervorgabe 2026-12-21, im Spiel seit plans/10p Stufe 5): Rudeldichte der Karten
+## ausser der Vulkanwelt, abschaltbar im Skirmish-Menue (MatchConfig.animals, Direktstart
+## `-- no_animals`).
 const ANIMAL_DENSITY_SKIRMISH: float = 0.00015
 ## Vor jedem Jungen frisst die Mutter ein Holz von einem Baum neben dem Rudel (Nutzervorgabe
 ## 2026-12-21, AnimalManager.start_feeding): ein Baum mit Holz in ANIMAL_FEED_RADIUS, den kein

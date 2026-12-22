@@ -283,3 +283,160 @@ func test_graze_and_hop_curves() -> void:
 	check(top >= 0.99, "the muzzle reaches the ground")
 	check(AnimalFarmLook.hop_height(AnimalFarmLook.HOP_COUNT * AnimalFarmLook.HOP_TIME + 0.5) == 0.0,
 		"the monkey rests between hops")
+
+
+# --- Hunted meat (plans/10p stage 4, user spec 2026-12-21) ------------------------------
+
+## Three full huts (18 people) and nothing else: room for 135, so nothing rests.
+func _hunt_world() -> Dictionary:
+	var w: Dictionary = _make_world()
+	for cell in [Vector2i(40, 40), Vector2i(40, 50), Vector2i(50, 40)]:
+		_hut(w, cell, 6)
+	return w
+
+
+func _fill_up(w: Dictionary, count: int) -> void:
+	for i in range(count):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 0, Vector3(30.0 + float(i % 20), 5.0,
+			80.0 + float(i / 20)))
+
+
+func test_a_delivery_is_a_buff_at_once_and_ends_after_90_s() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	t.deliver_hunt_meat()
+	check(t.hunt_buffs.size() == 1 and t.meat_buffs.is_empty(), "one animal, one hunt buff")
+	check(is_equal_approx(t.meat_breeding_bonus, 0.25 * 10.0 / 18.0),
+		"+25 %% for ten of 18 at once, before any tick (%.3f)" % t.meat_breeding_bonus)
+	t.deliver_hunt_meat()
+	check(is_equal_approx(t.meat_breeding_bonus, 0.25), "two cover all 18: +25 %% (%.3f)" % \
+		t.meat_breeding_bonus)
+	var hut: Hut = null
+	for b in t.buildings:
+		if b is Hut:
+			hut = b
+	check(is_equal_approx(hut._spawn_rate_factor(), 7.5), "a hut of six breeds like 7.5")
+	t.tick_meat(89.0)
+	check(t.hunt_buffs.size() == 2 and is_equal_approx(t.meat_breeding_bonus, 0.25), "still on after 89 s")
+	t.tick_meat(1.1)
+	check(t.hunt_buffs.is_empty() and is_equal_approx(t.meat_breeding_bonus, 0.0), "gone after 90 s")
+	_free_world(w)
+
+
+func test_hunted_meat_gives_25_percent_to_a_big_tribe_too() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	for cell in [Vector2i(50, 50), Vector2i(30, 40), Vector2i(30, 50)]:
+		_hut(w, cell, 0)   # room for everyone
+	_fill_up(w, 200)
+	check(t.population() >= Balance.MEAT_BONUS_POPULATION and not t.meat_paused(),
+		"a big tribe with room (%d/%d)" % [t.population(), t.housing_capacity()])
+	t.deliver_hunt_meat()
+	t.deliver_hunt_meat()
+	t.tick_meat(0.1)
+	check(is_equal_approx(t.meat_breeding_bonus, 0.25), "+25 %% as well (%.3f)" % t.meat_breeding_bonus)
+	_free_world(w)
+
+
+## Farm meat covers first, hunted meat the rest — and it never keeps farm meat on the rack.
+func test_farm_meat_covers_first_and_hunted_meat_the_rest() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	var farm: AnimalFarm = _staffed_farm(w, 0)
+	farm.meat = 1
+	t.tick_meat(0.1)
+	t.deliver_hunt_meat()
+	check(t.meat_buffs.size() == 1 and t.hunt_buffs.size() == 1, "one of each")
+	check(is_equal_approx(t.meat_breeding_bonus, (10.0 * 0.75 + 8.0 * 0.25) / 18.0),
+		"ten at +75 %%, eight at +25 %% (%.3f)" % t.meat_breeding_bonus)
+	check(Sidebar.meat_buff_text(t).contains("10/18") and Sidebar.hunt_buff_text(t).contains("8/18"),
+		"a line each: %s | %s" % [Sidebar.meat_buff_text(t), Sidebar.hunt_buff_text(t)])
+	farm.meat = 1
+	t.tick_meat(0.1)
+	check(farm.meat == 0 and t.meat_buffs.size() == 2, "the rack still serves those on hunted meat")
+	check(is_equal_approx(t.meat_breeding_bonus, 0.75), "nobody counts twice (%.3f)" % t.meat_breeding_bonus)
+	check(t.hunt_buffs.size() == 1, "the hunt buff runs on in the background")
+	_free_world(w)
+
+
+func test_hunted_meat_is_forfeited_when_everyone_is_covered() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	var farm: AnimalFarm = _staffed_farm(w, 0)
+	for i in range(3):
+		t.deliver_hunt_meat()
+	check(t.hunt_buffs.size() == 2 and t.hunt_meat_delivered == 3, "the third one finds nobody")
+	t.tick_meat(91.0)
+	farm.meat = 2
+	t.tick_meat(0.1)
+	t.deliver_hunt_meat()
+	check(t.hunt_buffs.is_empty() and t.meat_buffs.size() == 2, "farm meat covers all: forfeited")
+	t.tick_meat(91.0)
+	check(t.hunt_buffs.is_empty() and is_equal_approx(t.meat_breeding_bonus, 0.0),
+		"nothing was stored for later")
+	_free_world(w)
+	var empty: Tribe = Tribe.new(0)
+	empty.deliver_hunt_meat()
+	check(empty.hunt_buffs.is_empty(), "without hut people there is no buff either")
+
+
+func test_hunted_meat_rests_and_is_forfeited_while_the_tribe_is_full() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	t.deliver_hunt_meat()
+	t.tick_meat(20.0)
+	var left: float = t.hunt_buffs[0]
+	check(is_equal_approx(left, 70.0), "70 s left (%.1f)" % left)
+	_fill_up(w, t.housing_capacity() - t.population())
+	check(t.meat_paused(), "the tribe is full")
+	t.tick_meat(200.0)
+	check(t.hunt_buffs.size() == 1 and is_equal_approx(t.hunt_buffs[0], left), "the clock stands still")
+	t.deliver_hunt_meat()
+	check(t.hunt_buffs.size() == 1, "meat brought now is forfeited, though eight are uncovered")
+	check(Sidebar.hunt_buff_text(t).contains("ruht"), "the line says it rests: %s" % \
+		Sidebar.hunt_buff_text(t))
+	_hut(w, Vector2i(50, 50), 0)
+	t.tick_meat(10.0)
+	check(is_equal_approx(t.hunt_buffs[0], left - 10.0), "with new room it runs on")
+	_free_world(w)
+
+
+func test_hunt_buffs_survive_the_snapshot_and_old_saves_load() -> void:
+	var t: Tribe = Tribe.new(0)
+	t.meat_buffs = PackedFloat32Array([12.5])
+	t.hunt_buffs = PackedFloat32Array([80.0, 33.5])
+	var d: Dictionary = GameSnapshot._capture_tribe(t)
+	var r: Tribe = Tribe.new(0)
+	GameSnapshot._restore_tribe(r, d)
+	check(r.hunt_buffs == t.hunt_buffs and r.meat_buffs == t.meat_buffs, "both kinds are restored")
+	d.erase("hunt_buffs")   # a save from before stage 4
+	var old: Tribe = Tribe.new(0)
+	GameSnapshot._restore_tribe(old, d)
+	check(old.hunt_buffs.is_empty() and old.meat_buffs == t.meat_buffs, "an old save loads without them")
+
+
+func test_hunted_meat_is_explained() -> void:
+	check(Handbook.buildings_page().contains("+25 % Nachwuchs"), "handbook")
+	check(TechTree.node_tooltip(TechTree.node_by_id(&"animal_farm")).contains("+25 % Nachwuchs")
+		and TechTree.page_text().contains(TechTree.hunt_note()), "tech tree")
+
+
+## The info line of the farm, the huts (only with a buff) and the reincarnation site.
+func test_the_sidebar_shows_hunted_meat_on_its_own_line() -> void:
+	var w: Dictionary = _hunt_world()
+	var t: Tribe = w.tribe
+	var farm: AnimalFarm = _staffed_farm(w, 0)
+	var hut: Hut = _hut(w, Vector2i(50, 50), 0)
+	var site: Building = w.building_manager.place(
+		load("res://scenes/buildings/reincarnation_site.tscn"), t, Vector2i(80, 40), 0, true)
+	var bar: Sidebar = Sidebar.new()
+	check(String(bar._crew_view(farm)["info"]).ends_with("Kein Fleisch-Bonus\nKein Jagdfleisch-Bonus"),
+		"farm without meat: %s" % bar._crew_view(farm)["info"])
+	check(not String(bar._crew_view(hut)["info"]).contains("Jagdfleisch"), "hut: no line without a buff")
+	t.deliver_hunt_meat()
+	for b in [farm, hut, site]:
+		var line: String = String(bar._crew_view(b)["info"]).get_slice("\n",
+			String(bar._crew_view(b)["info"]).get_slice_count("\n") - 1)
+		check(line == "Jagdfleisch-Bonus +14 % für 10/18 Leute", "%s: %s" % [b.name, line])
+	bar.free()
+	_free_world(w)

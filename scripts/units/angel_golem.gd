@@ -12,7 +12,7 @@ class_name AngelGolem extends Golem
 ##
 ## In JEDER Groesse ANGEL_GOLEM_MOVE_SPEEDUP schneller als die gleich grosse Golemin: Lauftempo und Drehrate
 ## x 1,2, Haltungswechsel, Hinsetzen/Aufstehen und Krebsgang x 0,8 der Zeit (die Zeiten der Golemin sind ab
-## GOLEM_TEMPO_MAX_HEIGHT gedeckelt, die 20 % gelten also auch bei 200 m). Kein Overdrive.
+## GOLEM_TEMPO_MAX_HEIGHT gedeckelt, die 20 % gelten also auch bei 140 m). Kein Overdrive.
 ## unit_kind() bleibt "golem".
 
 ## Ground one loop of the walk clip covers in the 4-m model (golem_fein_export.mjs prints it, ballet golem
@@ -44,15 +44,21 @@ func panel_stage() -> int:
 	return growth_steps
 
 
-## The last stage: 200 m.
+## The last stage: 140 m.
 func panel_max_stage() -> int:
 	return AngelGolem.max_stages()
 
 
 ## Stages from ANGEL_GOLEM_START_HEIGHT to ANGEL_GOLEM_MAX_HEIGHT: the fast ones to 60 m (17), then
-## one per ANGEL_GOLEM_LATE_GROWTH_M (14) — 31.
+## one per ANGEL_GOLEM_LATE_GROWTH_M to 80 m (2) and one per ANGEL_GOLEM_SLOW_GROWTH_M (12) — 31.
 static func max_stages() -> int:
-	return fast_stages() + int(ceil((Balance.ANGEL_GOLEM_MAX_HEIGHT - Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT)
+	return slow_from_stage() + int(ceil((Balance.ANGEL_GOLEM_MAX_HEIGHT - Balance.ANGEL_GOLEM_SLOW_GROWTH_HEIGHT)
+		/ Balance.ANGEL_GOLEM_SLOW_GROWTH_M - 0.000001))
+
+
+## The stage that reaches ANGEL_GOLEM_SLOW_GROWTH_HEIGHT (19: 80 m); from there 5 m a stage.
+static func slow_from_stage() -> int:
+	return fast_stages() + int(ceil((Balance.ANGEL_GOLEM_SLOW_GROWTH_HEIGHT - Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT)
 		/ Balance.ANGEL_GOLEM_LATE_GROWTH_M - 0.000001))
 
 
@@ -63,13 +69,18 @@ static func fast_stages() -> int:
 		/ log(1.0 + Balance.ANGEL_GOLEM_STAGE_GROWTH) - 0.000001))
 
 
-## Body height at stage `s`: 6 m x 1,15^s up to 60 m, then +10 m a stage up to 200 m.
+## Body height at stage `s`: 6 m x 1,15^s up to 60 m, then +10 m a stage up to 80 m and
+## +5 m up to 140 m (user spec 2026-12-22).
 static func height_for_stage(s: int) -> float:
 	var fast: int = fast_stages()
 	if s <= fast:
 		return minf(Balance.ANGEL_GOLEM_START_HEIGHT * pow(1.0 + Balance.ANGEL_GOLEM_STAGE_GROWTH, float(s)),
 			Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT)
-	return minf(Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT + Balance.ANGEL_GOLEM_LATE_GROWTH_M * float(s - fast),
+	var slow: int = slow_from_stage()
+	if s <= slow:
+		return minf(Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT + Balance.ANGEL_GOLEM_LATE_GROWTH_M * float(s - fast),
+			Balance.ANGEL_GOLEM_SLOW_GROWTH_HEIGHT)
+	return minf(Balance.ANGEL_GOLEM_SLOW_GROWTH_HEIGHT + Balance.ANGEL_GOLEM_SLOW_GROWTH_M * float(s - slow),
 		Balance.ANGEL_GOLEM_MAX_HEIGHT)
 
 

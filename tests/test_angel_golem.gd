@@ -2,7 +2,7 @@ extends TestBase
 
 ## Zauber 17 "Engelsgolemin beschwören" (Nutzervorgabe 2026-12-19): die vierte Golemin, der Ballettgolem.
 ## Seit 2026-12-21 eigene Stufen: sie waechst nur durch Ritualkammer-Opfer (31 Stufen, 6 m x 1,15 bis 60 m,
-## dann +10 m bis 200 m; 10, 11, ... 40 Opfer je Stufe), Leben 1200 + 60 und Heilung 10 + 3 je Stufe, Schaden
+## dann +10 m bis 80 m und seit 2026-12-22 +5 m bis 140 m; 10, 11, ... 40 Opfer je Stufe), Leben 1200 + 60 und Heilung 10 + 3 je Stufe, Schaden
 ## der Startgolemin + 3 je Stufe (Trommeln + 4) bis 70 / 100 / 110 / 70, Ziele 5 + 2 je Stufe, Schlagflaechen
 ## x 0,85 im Radius gegen die gleich grosse Golemin, Lebenszeit immer, Riesin ab 30 m, gehaertet ab 60 m, in jeder Groesse 20 % schneller
 ## (Laufen, Drehen, Haltungswechsel). Werte in Balance.ANGEL_GOLEM_*.
@@ -96,12 +96,17 @@ func test_stage_table() -> void:
 	check_near(AngelGolem.height_for_stage(16), 6.0 * pow(1.15, 16.0), "stage 16: 56,2 m", 0.001)
 	check_near(AngelGolem.height_for_stage(17), 60.0, "stage 17: 60 m (the 15 %% stop there)")
 	check_near(AngelGolem.height_for_stage(18), 70.0, "then +10 m a stage")
-	check_near(AngelGolem.height_for_stage(31), 200.0, "stage 31: 200 m")
+	check(AngelGolem.slow_from_stage() == 19, "80 m at stage 19")
+	check_near(AngelGolem.height_for_stage(19), 80.0, "stage 19: 80 m")
+	check_near(AngelGolem.height_for_stage(20), 85.0, "from there +5 m a stage")
+	check_near(AngelGolem.height_for_stage(30), 135.0, "stage 30: 135 m")
+	check_near(AngelGolem.height_for_stage(31), 140.0, "stage 31: 140 m")
+	check_near(AngelGolem.height_for_stage(40), 140.0, "never taller")
 	check(AngelGolem.height_for_stage(11) < 30.0 and AngelGolem.height_for_stage(12) >= 30.0,
 		"30 m at stage 12 (32,1 m)")
 	check(AngelGolem.sacrifices_for_stage(1) == 10 and AngelGolem.sacrifices_for_stage(2) == 11
 		and AngelGolem.sacrifices_for_stage(31) == 40, "10, 11 ... 40 sacrifices a stage")
-	check(AngelGolem.sacrifices_for_stages(31) == 775, "775 to 200 m")
+	check(AngelGolem.sacrifices_for_stages(31) == 775, "775 to 140 m")
 	check(AngelGolem.stage_for_sacrifices(9) == 0 and AngelGolem.stage_for_sacrifices(10) == 1
 		and AngelGolem.stage_for_sacrifices(20) == 1 and AngelGolem.stage_for_sacrifices(21) == 2
 		and AngelGolem.stage_for_sacrifices(5000) == 31, "the stage follows the sacrifices")
@@ -115,7 +120,7 @@ func test_sacrifices_grow_and_heal_her() -> void:
 		a.credit_sacrifice()
 	check(a.growth_steps == 0 and a.sacrifices == 9, "nine sacrifices: no stage yet")
 	check(a.health == 590, "every sacrifice heals 10 at once")
-	check_near(a.life_left, life + 90.0, "and buys 10 s each")
+	check_near(a.life_left, life + 72.0, "and buys 8 s each")
 	a.credit_sacrifice()
 	check(a.growth_steps == 1 and a.panel_stage() == 1, "the tenth: stage 1")
 	check_near(a.height_m(), 6.9, "15 %% taller", 0.001)
@@ -151,7 +156,7 @@ func test_values_by_stage() -> void:
 		check_near(a.regen_per_second(), 10.0 + 3.0 * float(s), "stage %d: healing" % s)
 		check(a.has_lifetime() and a.tramples() and not a.is_full_size(),
 			"stage %d: lifetime, trampling, never the full-size bonuses" % s)
-	check(a.max_health_cap() == 3060 and is_equal_approx(a.regen_per_second(), 103.0), "200 m: 3060 LP, 103 LP/s")
+	check(a.max_health_cap() == 3060 and is_equal_approx(a.regen_per_second(), 103.0), "140 m: 3060 LP, 103 LP/s")
 	_to_stage(a, 11)
 	check(not a.is_giant() and not a.can_sit(), "stage 11 (27,9 m): no giant yet")
 	_to_stage(a, 12)
@@ -193,7 +198,8 @@ func test_damage_by_stage() -> void:
 		check(a.trample_damage() == Golem.trample_damage_for_height(a.height_m()),
 			"stage %d: trampling from the height" % s)
 	_to_stage(a, 31)
-	check(a.trample_damage() == 75, "200 m: trampling 75")
+	check(a.trample_damage() == Golem.trample_damage_for_height(140.0) and a.trample_damage() < 75,
+		"140 m: trampling %d, less than the 75 of 200 m" % a.trample_damage())
 	var drum: int = 0
 	for h in range(Golem.DRUM_HITS.size()):
 		drum += a.drum_hit_damage(h)
@@ -213,7 +219,7 @@ func test_sit_damage_growth() -> void:
 	check_near(a.sit_damage_growth(&"drum"), 4.0, "+4 drum")
 	check(is_zero_approx(a.sit_damage_growth(Golem.CATEGORY_TRAMPLE)), "trampling: from the height")
 	_to_stage(a, 31)
-	check(a.sit_steps() == 19, "200 m: 19 stages at 30 m or more")
+	check(a.sit_steps() == 19, "140 m: 19 stages at 30 m or more")
 	check_near(a.sit_damage_growth(&"slam"), 45.0, "slam capped (25 + 45 = 70)")
 	check_near(a.sit_damage_growth(&"kick"), 55.0, "kick capped (45 + 55 = 100)")
 	check_near(a.sit_damage_growth(&"drum"), 68.0, "drum capped (42 + 68 = 110)")
@@ -229,7 +235,7 @@ func test_targets_by_stage() -> void:
 		check(a.max_targets() == 5 + 2 * s, "stage %d: %d targets" % [s, 5 + 2 * s])
 	_to_stage(a, 31)
 	check(a.max_targets_of(Golem.ATTACK_STOMP) == 134 and a.max_targets_of(Golem.ATTACK_KICK) == 40,
-		"200 m: the jump 134, the kick 40")
+		"140 m: the jump 134, the kick 40")
 	a.free()
 
 
@@ -297,8 +303,8 @@ func test_twenty_percent_faster_at_every_size() -> void:
 			"%.0f m: the crab stand too" % h, 0.0001)
 		check_near(a.strike_cooldown(), lerpf(1.8, 3.0, maxf((th - 4.725) / (80.0 - 4.725), 0.0)),
 			"%.0f m: attacks at the golem's rhythm" % h, 0.0001)
-	check_near(a.stance_switch_time(), 1.6, "200 m: 1,6 s instead of the golem's 2 s")
-	check_near(a.sit_switch_time(), 4.8, "200 m: sits down in 4,8 s instead of 6 s", 0.001)
+	check_near(a.stance_switch_time(), 1.6, "140 m: 1,6 s instead of the golem's 2 s")
+	check_near(a.sit_switch_time(), 4.8, "140 m: sits down in 4,8 s instead of 6 s", 0.001)
 	a.free()
 
 

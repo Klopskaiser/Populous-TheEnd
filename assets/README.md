@@ -706,6 +706,8 @@ Die dreizehn gültigen IDs (aus `scripts/spells/*.gd`):
 | `spell_voice_hypnosis.ogg` | `spell_hypnosis.ogg` | Hypnose | im Moment der Übernahme (nur wenn wirklich jemand übernommen wird) |
 | `spell_voice_golem.ogg` | `spell_golem.ogg` | Golem beschwören | wenn der Golem erscheint (nur bei erfolgreicher Beschwörung) |
 | `spell_voice_demon_golem.ogg` | `spell_demon_golem.ogg` | Dämonengolem beschwören | wenn der Dämonengolem erscheint (nur bei erfolgreicher Beschwörung). Alle übrigen Sounds teilt er mit dem Golem (`golem_*`, `select_golem` …) |
+| `spell_voice_god_vision.ogg` | `spell_god_vision.ogg` | Göttervision (2026-12-22) | wenn sich der Nebel am Ziel öffnet |
+| `spell_voice_stampede.ogg` | `spell_stampede.ogg` | Stampede (2026-12-22) | wenn die Tiere erscheinen |
 | `spell_voice_genesis_golem.ogg` | `spell_genesis_golem.ogg` | Genesisgolem beschwören | wenn der Genesisgolem erscheint (nur bei erfolgreicher Beschwörung). Alle übrigen Sounds teilt er mit dem Golem |
 
 **Zusatzsounds der Zauber** — `audio/sfx/` (Fallback = stumm):

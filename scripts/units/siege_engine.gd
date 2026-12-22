@@ -393,6 +393,17 @@ func fire_cooldown_now(count: int) -> float:
 		Balance.TECHNICIAN_SIEGE_FIRERATE_BASE, Balance.TECHNICIAN_SIEGE_FIRERATE_PER_EXTRA)
 
 
+## Animals (plans/10p stage 3b): the stone at the spot it stands on; its shock hits every
+## animal there (SiegeShot._shock_animals).
+func _hunt_reach() -> float:
+	return fire_range() * APPROACH_RANGE_FRACTION
+
+
+func _hunt_in_reach(a: Animal, delta: float) -> void:
+	_hunt_striking = true
+	_bombard_point(a.position, delta, false, fire_range())
+
+
 func _launch_shot(target_pos: Vector3) -> void:
 	if path_service == null:
 		return

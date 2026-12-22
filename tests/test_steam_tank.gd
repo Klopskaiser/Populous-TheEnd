@@ -377,6 +377,30 @@ func test_a_freed_passing_foe_is_dropped() -> void:
 	_free_world(w)
 
 
+## Fire whose source is a spell node, not a unit (lava surge, user report 2026-12-21: script
+## error assigning lava_surge.gd to last_attacker): the hull takes its stage, nothing breaks,
+## and only units are remembered as the attacker.
+func test_fire_from_a_spell_node_hits_the_hull() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK)
+	_man(w, tank)
+	var surge: Node3D = Node3D.new()
+	w.unit_manager.add_child(surge)
+	var before: int = tank.health
+	tank.ignite(tank.position, surge)
+	check(tank.health < before, "the lava costs the hull a stage (%d -> %d)" % [before, tank.health])
+	check(tank.last_attacker == null, "a spell node is not remembered as the attacker")
+	var brave: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(8, 0, 0), 1)
+	tank.take_damage(5, brave)
+	check(tank.last_attacker == brave, "a unit still is")
+	var foot: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(0, 0, 9), 1)
+	foot.take_damage(1, surge)
+	check(foot.last_attacker == null and foot.health == foot.max_health - 1,
+		"a foot unit takes spell-node damage the same way")
+	surge.free()
+	_free_world(w)
+
+
 ## The cannon tank shoots at airships like the catapult (user spec 2026-12-20): the scan
 ## and an order on a deck passenger both take the hull, the ball bursts in the air and
 ## two hits bring the ship down. The Bolzenwerfer tank still leaves airships alone.
@@ -712,9 +736,13 @@ func test_backs_off_with_the_gun_on_the_foe() -> void:
 	foe.health = 100000
 	foe.push_immune = true
 	var start: Vector3 = tank.position
+	var pin: Vector3 = foe.position
 	tank.order_move(start + Vector3(-20, 0, 0))
 	var backed: int = 0
 	for i in range(80):
+		# Pinned: an idle brave wanders by the global random stream and could leave the
+		# turret's arc, so the result hung on the tests before this one (2026-12-21).
+		_pin(foe, pin)
 		_tick_world(w)
 		if tank.reversing:
 			backed += 1

@@ -389,7 +389,7 @@ func _append_animal_flames(counts: Array[int], up: Vector3, right: Vector3,
 	for a: Animal in animal_manager.get("animals"):
 		if counts[BURNING_INDEX] >= int(e.cap):
 			return
-		if not a.is_burning() or (fog != null and not fog.player_sees(a.position)):
+		if not a.is_burning() or (fog != null and not fog.sees_animal(fog.player_tribe, a.position)):
 			continue
 		var grow: float = a.size_scale()
 		var s: float = (ANIMAL_FLAME_MONKEY if a.is_monkey() else ANIMAL_FLAME_DEER) * grow

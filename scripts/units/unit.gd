@@ -26,7 +26,8 @@ class_name Unit extends Node3D
 ## GARRISON = walking to / stationed inside an own watchtower (phase 7h):
 ## while approaching the unit is a normal walker; once admitted it is removed
 ## from the world (protected reserve), driven by the tower.
-enum State {IDLE, MOVE, GATHER, BUILD, ATTACK, TRAIN, PANIC, CAST, THROWN, DEAD, SIT, ROLL, FORESTER, CREW, RAID, GARRISON}
+enum State {IDLE, MOVE, GATHER, BUILD, ATTACK, TRAIN, PANIC, CAST, THROWN, DEAD, SIT, ROLL, FORESTER, CREW, RAID, GARRISON,
+	HUNT}   # HUNT (plans/10p stage 3): chasing an animal; appended so stored numbers keep their meaning
 
 signal died(unit: Unit)
 ## Fired after this unit switched tribes (preacher conversion) — the
@@ -699,6 +700,9 @@ var attack_building = null
 ## While set (untyped: may be freed), this unit is a melee raider INSIDE this
 ## building demolishing it (State.RAID, removed from the world like a trainee).
 var raiding_building = null
+## Share of Balance.RAID_DPS_PER_RAIDER this unit demolishes with from the inside. 1 in
+## every ordinary match; mission I.1 raises it for the lone werewolf (2026-12-22).
+var raid_damage_mult: float = 1.0
 ## Watchtower this unit is walking to (approach) or stationed inside (phase 7h;
 ## untyped: may be freed). While housed (garrison_housed) the unit is removed
 ## from the world and driven by the tower.
@@ -1252,6 +1256,8 @@ func _tick_state(delta: float) -> void:
 			_tick_crew(delta)
 		State.GARRISON:
 			_tick_garrison(delta)
+		State.HUNT:
+			_tick_hunt(delta)
 		_:
 			pass
 
@@ -1511,10 +1517,10 @@ func queue_order(order: Callable) -> void:
 
 
 ## A running work task that a Shift order must wait for (and that keeps the queue
-## from firing while the state is IDLE). Base units have none; Brave (wood work) and
-## GenesisGolem (felling, delivering) override.
+## from firing while the state is IDLE): a hunt (2026-12-21); Brave (wood work) and
+## GenesisGolem (felling, delivering) have more.
 func _busy_with_task() -> bool:
-	return false
+	return state == State.HUNT
 
 
 ## Whether a Shift-move has to go into the queue rather than onto the waypoint
@@ -1816,7 +1822,8 @@ func take_damage(amount: int, attacker = null) -> void:
 	health -= amount
 	_no_combat_timer = 0.0
 	if attacker != null and is_instance_valid(attacker):
-		last_attacker = attacker
+		if attacker is Unit:   # a spell node as the source must not break the typed field
+			last_attacker = attacker
 		note_harm(attacker)
 	if health <= 0:
 		# Already tumbling (thrown through the air or rolling): the damage still
@@ -2008,7 +2015,16 @@ func _die() -> void:
 	# Lock in the "dead" pose here, once, so the per-tick corpse path can skip
 	# _apply_animation entirely (see tick()) — a corpse never changes animation.
 	_apply_animation(true)
+	var killer = last_attacker   # untyped: may be freed
+	if killer != null and is_instance_valid(killer):
+		killer.on_kill(self)
 	died.emit(self)
+
+
+## `victim` died and this unit was the last to strike it (also when it dies later: burn,
+## fall, drowning after the blow). The werewolf heals by it (Shaman.on_kill).
+func on_kill(_victim: Unit) -> void:
+	pass
 
 
 ## Corpse decay: lie for CORPSE_DURATION, sink into the ground over
@@ -3414,20 +3430,11 @@ func _tick_regen(delta: float) -> void:
 	# same for vehicles). The rate itself is unchanged.
 	if _no_combat_timer < REGEN_DELAY and buff_mask & BUFF_REGEN == 0:
 		return
-	_regen_frac += _out_of_combat_regen_rate() * delta
+	_regen_frac += REGEN_RATE * delta
 	if _regen_frac >= 1.0:
 		var heal: int = int(_regen_frac)
 		_regen_frac -= float(heal)
 		health = mini(health + heal, max_health)
-
-
-## Life per second past REGEN_DELAY: REGEN_RATE, plus the lamia's bonus for the
-## foot units of her tribe (10n; golems and vehicles heal their own way). Only
-## asked for hurt units, so the tribe lookup stays off the idle hot path.
-func _out_of_combat_regen_rate() -> float:
-	if tribe != null and counts_population:
-		return REGEN_RATE + tribe.regen_bonus()
-	return REGEN_RATE
 
 
 ## Circling stars = CRITICAL DAMAGE (below BADLY_HURT_FRAC of max health;
@@ -3494,9 +3501,6 @@ func begin_conversion(preacher: Unit, duration: float,
 	waypoint_queue.clear()
 	_clear_path()
 	converting_preacher = preacher
-	# The lamia's tribe resists (10n): the rolled duration is scaled, not re-rolled.
-	if tribe != null:
-		duration *= tribe.convert_time_mult()
 	conversion_time = maxf(duration, 0.1)
 	conversion_progress = 0.0
 	conversion_reach = reach
@@ -4428,6 +4432,217 @@ func _begin_attack(enemy: Unit) -> void:
 	_set_state(State.ATTACK)
 
 
+# --- Hunting and attacking animals (plans/10p stage 3) ----------------------------------
+
+## The animal this unit chases (State.HUNT, right-click on an animal); null otherwise.
+## Animals are nobody's automatic target: no combat group, no SoA hold, no aggro scan.
+var hunt_animal: Animal = null:
+	set(value):
+		if value == hunt_animal:
+			return
+		if hunt_animal != null:
+			hunt_animal.hunters -= 1
+		hunt_animal = value
+		if value != null:
+			value.hunters += 1
+## The quarry's herd when it was picked (a killed animal leaves its herd at once).
+var _hunt_herd: int = -1
+## Where the quarry was last seen; it slipped into the fog: walk there, then give up.
+var _hunt_last_seen: Vector3 = Vector3.INF
+var _hunt_repath: float = 0.0
+## In reach and striking / walking (animation only).
+var _hunt_striking: bool = false
+var _hunt_walking: bool = false
+
+
+## Whether this unit takes an attack order on an animal (user spec 2026-12-21: every unit
+## with an attack). Units whose attack is not built for animals yet say no and simply
+## walk to the click (golems and vehicles: plans/10p stage 3b).
+func can_hunt_animals() -> bool:
+	return true
+
+
+## Right-click on an animal: chase it and strike it with the normal attack. Braves hunt it
+## and bring the prey home (Brave); everyone else just kills it (no meat). Returns false
+## when the unit cannot take it.
+func order_attack_animal(a: Animal) -> bool:
+	if a == null or not a.is_alive() or a.is_corpse() or not can_hunt_animals():
+		return false
+	if not _clear_orders_for_hunt():
+		return false
+	_begin_hunt(a)
+	return true
+
+
+## A hunt order replaces whatever the unit was doing. False when it takes no orders.
+func _clear_orders_for_hunt() -> bool:
+	if not _leave_building_for_order() or not can_take_orders():
+		return false
+	clear_order_queue()
+	_on_combat_interrupt()
+	_end_attack()
+	_clear_building_target()
+	garrison_target = null
+	route_end_action = Callable()
+	waypoint_queue.clear()
+	_clear_path()
+	if state == State.HUNT:
+		_clear_hunt()
+	return true
+
+
+func _begin_hunt(a: Animal) -> void:
+	hunt_animal = a
+	_hunt_herd = a.herd
+	_hunt_last_seen = a.position
+	_hunt_repath = 0.0
+	_hunt_striking = false
+	_hunt_walking = false
+	if state != State.HUNT:
+		_attack_cooldown = 0.0
+	_set_state(State.HUNT)
+
+
+## True while a hunt is under way; leaving HUNT then clears it.
+func _hunt_active() -> bool:
+	return hunt_animal != null or _hunt_goes_on()
+
+
+## Brave: carrying a killed animal home, or an area hunt between two animals.
+func _hunt_goes_on() -> bool:
+	return false
+
+
+func _clear_hunt() -> void:
+	hunt_animal = null
+	_hunt_herd = -1
+	_hunt_last_seen = Vector3.INF
+	_hunt_striking = false
+	_hunt_walking = false
+	_on_hunt_cleared()
+
+
+## Hook: the hunt is over (Brave drops its prey: it is lost, never left lying).
+func _on_hunt_cleared() -> void:
+	pass
+
+
+## Ends the hunt and stands idle.
+func _end_hunt() -> void:
+	_clear_hunt()
+	if _has_path():
+		_clear_path()
+	if state == State.HUNT:
+		_set_state(State.IDLE)
+
+
+func _tick_hunt(delta: float) -> void:
+	var a: Animal = hunt_animal
+	if a == null:
+		_end_hunt()
+		return
+	if _hunt_busy(delta):
+		return
+	if not a.is_alive() or a.is_corpse():
+		_on_hunt_quarry_gone()
+		return
+	_hunt_striking = false
+	# In sight, or near enough to follow its trail through the fog: a sprinting deer gets
+	# more than 20 m ahead, twice the sight of a brave (2026-12-21: with fog no hunt succeeded).
+	if _flat_dist(position, a.position) <= Balance.HUNT_TRACK_RADIUS \
+			or AnimalHarm.visible_to(tribe_id, a.position):
+		_hunt_last_seen = a.position
+	else:
+		# Lost in the fog: to the last spot it was seen, then give up.
+		if _flat_dist(position, _hunt_last_seen) <= ARRIVE_EPS * 2.0 \
+				or not _hunt_walk(_hunt_last_seen, delta):
+			_on_hunt_lost()
+		return
+	var flying: bool = a.state == Animal.State.FLY
+	if _flat_dist(position, a.position) > _hunt_reach() or (flying and not _is_ranged()):
+		# Out of reach, or in the air above a melee fighter: follow underneath.
+		if not _hunt_walk(a.position, delta):
+			_on_hunt_lost()
+		return
+	_hunt_walking = false
+	if _has_path():
+		_clear_path()
+	_face_point(a.position)
+	_hunt_in_reach(a, delta)
+
+
+## Hook: the unit cannot act on the hunt this tick (a golem's blow on its way, a vehicle
+## without its crew — which ends the hunt itself). True = skip the tick.
+func _hunt_busy(_delta: float) -> bool:
+	return false
+
+
+## In reach and facing the quarry: strike on the cooldown. Golems and vehicles fire their
+## own weapon here (plans/10p stage 3b).
+func _hunt_in_reach(a: Animal, delta: float) -> void:
+	_hunt_striking = true
+	_attack_cooldown -= delta
+	if _attack_cooldown <= 0.0:
+		_attack_cooldown = _hunt_cooldown()
+		anim_start_ms = Time.get_ticks_msec()
+		if _hunt_strike(a):
+			_on_hunt_kill(a)
+
+
+## Steps toward `dest`: straight while the line is clear, otherwise along a path planned
+## at most every HUNT_REPATH_INTERVAL. False when no way leads there.
+func _hunt_walk(dest: Vector3, delta: float) -> bool:
+	_hunt_walking = true
+	if AnimalHarm.line_free(position, dest):
+		if _has_path():
+			_clear_path()
+		_step_toward(dest, delta)
+		return true
+	_hunt_repath -= delta
+	if not _has_path() or _hunt_repath <= 0.0:
+		_hunt_repath = Balance.HUNT_REPATH_INTERVAL
+		if not _plan_path_to(dest, true):
+			return false
+	if _advance_path(delta):
+		_clear_path()
+	return true
+
+
+## How close the unit must be to strike (flat metres).
+func _hunt_reach() -> float:
+	return Balance.HUNT_MELEE_REACH
+
+
+func _hunt_cooldown() -> float:
+	return ATTACK_COOLDOWN
+
+
+## One blow with the normal melee attack (punch, kick or shove: their damage, no shove
+## push). Returns true when it killed the animal.
+func _hunt_strike(a: Animal) -> bool:
+	var kind: StringName = _roll_attack_kind()
+	attack_anim = kind_to_anim(kind)
+	anim_base_name = attack_anim
+	_no_combat_timer = 0.0
+	_emit_combat_hit(kind)
+	return AnimalHarm.hurt(a, melee_damage(kind), self, position)
+
+
+## Hook: this unit's blow killed the quarry. Military and everyone else stop (no meat).
+func _on_hunt_kill(_a: Animal) -> void:
+	_end_hunt()
+
+
+## Hook: the quarry got away (out of sight and off the trail, or no way leads to it).
+func _on_hunt_lost() -> void:
+	_end_hunt()
+
+
+## Hook: the quarry died by another hand (or fire, a fall ...). Default: stop.
+func _on_hunt_quarry_gone() -> void:
+	_end_hunt()
+
+
 ## Public order entry used by TribeCommands.order_attack (UI + AI). Marks the
 ## target as ORDERED so ranged units stick to it instead of auto-retargeting.
 func order_attack(enemy: Unit) -> void:
@@ -4878,8 +5093,9 @@ func _breaks_off_vs_sitting(target: Unit) -> bool:
 ## FLEE_RETALIATE_HITS-th melee hit — escaping a brawl usually works, but a
 ## cornered unit sometimes has to defend itself.
 func _maybe_retaliate(attacker) -> void:
-	if attacker == null or not is_instance_valid(attacker) or attacker.state == State.DEAD:
-		return
+	if attacker == null or not is_instance_valid(attacker) or not (attacker is Unit) \
+			or attacker.state == State.DEAD:
+		return   # spell nodes (lava, fireball) are no one to fight back against
 	if attacker.tribe_id == tribe_id:
 		return   # friendly fire (e.g. a rescue fireball) is not retaliated
 	if attack_target != null and is_instance_valid(attack_target):
@@ -5432,6 +5648,11 @@ func _due_to_scan(delta: float) -> bool:
 func _set_state(new_state: State) -> void:
 	if new_state == state:
 		return
+	# Leaving the hunt drops it — and a brave's prey with it (meat never lies around).
+	# A harmless stumble keeps it: the unit gets up and hunts on (_resume_after_stumble).
+	if new_state != State.HUNT and _hunt_active() \
+			and not (new_state == State.ROLL and _stumble_resume == State.HUNT):
+		_clear_hunt()
 	if _flight_len > 0.0 and new_state != State.MOVE and new_state != State.ATTACK \
 			and new_state != State.CAST:
 		_end_flight()
@@ -5511,6 +5732,10 @@ func _anim_base() -> StringName:
 			return &"walk" if _crew_walking else &"idle"
 		State.GARRISON:
 			return &"walk"   # walking to the tower (housed units are not rendered)
+		State.HUNT:
+			if _hunt_striking:
+				return attack_anim
+			return &"walk" if _hunt_walking or _has_path() else &"idle"
 		_:
 			return &"idle"
 

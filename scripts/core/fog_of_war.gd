@@ -40,6 +40,10 @@ const FX_GROUP: StringName = &"fog_fx"
 ## instead of an autoload field: the renderers are compiled into -s tool scripts too,
 ## where the autoload names do not exist yet. null = no fog (bare test worlds).
 static var active: FogOfWar = null
+## Eight unit directions for sees_animal.
+const ANIMAL_RING: Array[Vector2] = [Vector2(1, 0), Vector2(0.7071, 0.7071), Vector2(0, 1),
+	Vector2(-0.7071, 0.7071), Vector2(-1, 0), Vector2(-0.7071, -0.7071), Vector2(0, -1),
+	Vector2(0.7071, -0.7071)]
 
 var enabled: bool = false
 ## Whose sight the screen and the minimap show.
@@ -433,8 +437,9 @@ func reveal_start_sites() -> void:
 	player_view_changed.emit()
 
 
-## A scripted eye (campaign cutscenes, 2026-12-20): for `seconds` the tribe sees the
-## disc of `radius` metres around `pos` as if a unit stood there. Not saved.
+## A scripted eye (campaign cutscenes, 2026-12-20; the spell Göttervision since
+## 2026-12-22): for `seconds` the tribe sees the disc of `radius` metres around `pos` as if
+## a unit stood there. Saved with the fog (save_state "eyes") since 2026-12-22.
 func add_eye(tribe_id: int, pos: Vector3, radius: float, seconds: float) -> void:
 	if not enabled or tribe_id < 0 or tribe_id >= _tribes.size():
 		return
@@ -481,6 +486,19 @@ func _cell_visible_xz(tribe_id: int, x: float, z: float) -> bool:
 	var cx: int = clampi(int(x / cell_m), 0, grid_w - 1)
 	var cz: int = clampi(int(z / cell_m), 0, grid_w - 1)
 	return _vis[tribe_id][(cz * grid_w + cx) * 2] != 0
+
+
+## Does `tribe_id` see an ANIMAL at `pos`? Animals are noticed ANIMAL_SIGHT_BONUS metres
+## beyond the normal sight (plans/10p stage 5): a deer flees at 11 m and a unit sees 10 m,
+## so nobody could ever click one. Tested on a ring of eight points around it.
+func sees_animal(tribe_id: int, pos: Vector3) -> bool:
+	if not enabled or _cell_visible(tribe_id, pos):
+		return true
+	for dir in ANIMAL_RING:
+		if _cell_visible_xz(tribe_id, pos.x + dir.x * Balance.ANIMAL_SIGHT_BONUS,
+				pos.z + dir.y * Balance.ANIMAL_SIGHT_BONUS):
+			return true
+	return false
 
 
 ## Has `tribe_id` ever seen the point? (true without fog)
@@ -589,8 +607,11 @@ func save_state(building_index: Dictionary) -> Dictionary:
 				"tribe": int(rec["tribe"]), "attackable": bool(rec["attackable"]),
 				"site": bool(rec["site"])})
 		memory.append(recs)
+	var eyes: Array = []
+	for eye: Dictionary in _eyes:
+		eyes.append(eye.duplicate())
 	return {"grid": grid_w, "explored": explored, "memory": memory, "next_key": _next_key,
-		"due": _due.duplicate()}
+		"due": _due.duplicate(), "eyes": eyes}
 
 
 ## Restores save_state() after the buildings are back (`buildings` in save order). The
@@ -622,6 +643,12 @@ func load_state(data: Dictionary, buildings: Array) -> void:
 	var due: PackedFloat32Array = data.get("due", PackedFloat32Array())
 	if due.size() == _due.size():
 		_due = due.duplicate()
+	_eyes.clear()
+	for e in data.get("eyes", []):
+		var eye: Dictionary = e
+		_eyes.append({"tribe": int(eye.get("tribe", -1)), "cx": int(eye.get("cx", 0)),
+			"cz": int(eye.get("cz", 0)), "steps": int(eye.get("steps", 1)),
+			"left": float(eye.get("left", 0.0))})
 	for i in range(_tribes.size()):
 		if not _tribes[i].eliminated:
 			_stamp(i, false)
@@ -646,4 +673,9 @@ static func fingerprint_lines(data: Dictionary) -> PackedStringArray:
 		items.sort()
 		lines.append("fog %d explored %d memory %s" % [i, bytes.count(255),
 			",".join(items)])
+	var eyes: PackedStringArray = PackedStringArray()
+	for e in data.get("eyes", []):
+		eyes.append("%d:%d:%d:%d:%.2f" % [int(e.get("tribe", -1)), int(e.get("cx", 0)),
+			int(e.get("cz", 0)), int(e.get("steps", 1)), float(e.get("left", 0.0))])
+	lines.append("fog eyes %s" % ",".join(eyes))
 	return lines

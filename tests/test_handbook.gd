@@ -71,8 +71,8 @@ func test_shamans_and_their_buildings() -> void:
 	var units: String = Handbook.units_page()
 	for kind in ShamanKind.SELECTABLE:
 		check(units.contains(ShamanKind.display_name(kind)), "%s on the units page" % kind)
-	check(units.contains("300 Leben, 4,6 m/s"), "werewolf facts from Balance")
-	check(units.contains("8 statt 5 Leben/s") and units.contains("1,5-mal so lang"), "lamia boons")
+	check(units.contains("300 Leben, 4,8 m/s"), "werewolf facts from Balance")
+	check(units.contains("immer 2 Leben/s") and units.contains("7 statt 5 Leben/s"), "lamia boons")
 	check(units.contains("nach 10 s statt 20 s"), "fox mage respawn")
 	check(units.contains("Bolzenwerfer"), "the crossbow flak is described")
 	check(Handbook.shaman_speed_note(&"warrior_camp") == "Mit der Werwölfin doppelt so schnell (1 s).",
@@ -80,6 +80,7 @@ func test_shamans_and_their_buildings() -> void:
 	check(Handbook.shaman_speed_note(&"temple").contains("Lamia")
 		and Handbook.shaman_speed_note(&"temple").contains("(2 s)"), "temple note")
 	check(Handbook.shaman_speed_note(&"workshop") == "Mit der Harpie doppelt so schnell.", "workshop note")
+	check(Handbook.shaman_speed_note(&"steam_factory") == "Mit der Harpie doppelt so schnell.", "steam factory note")
 	check(Handbook.shaman_speed_note(&"hut") == "", "no note for the hut")
 	check(Handbook.buildings_page().contains("Mit der Fuchsmagierin doppelt so schnell (0,5 s)."),
 		"ritual chamber note on the page")

@@ -857,6 +857,7 @@ ALLE = [
 ]
 TRAGEN = {'Hammer': False, 'Stamm': True}
 TRAGEN_BRETTER = {'Hammer': False, 'Bretter': True}
+TRAGEN_FLEISCH = {'Hammer': False, 'Keule': True}
 CLIPS = {
     'krieger': ALLE,
     'brave': ALLE + [
@@ -867,6 +868,8 @@ CLIPS = {
         clip('carry_walk', c_carry_walk, 8, 10, zeigen=TRAGEN),
         clip('carry_boards', c_carry_boards, 1, 1, zeigen=TRAGEN_BRETTER),
         clip('carry_boards_walk', c_carry_boards_walk, 8, 10, zeigen=TRAGEN_BRETTER),
+        clip('carry_meat', c_carry, 1, 1, zeigen=TRAGEN_FLEISCH),
+        clip('carry_meat_walk', c_carry_walk, 8, 10, zeigen=TRAGEN_FLEISCH),
     ],
     'techniker': ALLE + [
         clip('attack', c_attack, 6, 6),
@@ -875,6 +878,8 @@ CLIPS = {
         clip('carry_walk', c_carry_walk, 8, 10, zeigen=TRAGEN),
         clip('carry_boards', c_carry_boards, 1, 1, zeigen=TRAGEN_BRETTER),
         clip('carry_boards_walk', c_carry_boards_walk, 8, 10, zeigen=TRAGEN_BRETTER),
+        clip('carry_meat', c_carry, 1, 1, zeigen=TRAGEN_FLEISCH),
+        clip('carry_meat_walk', c_carry_walk, 8, 10, zeigen=TRAGEN_FLEISCH),
     ],
     'feuerkrieger': ALLE + [
         clip('shove', c_shove, 8, 10),

@@ -249,6 +249,13 @@ static func _capture_unit(u: Unit, unit_index: Dictionary, building_index: Dicti
 				d["boards"] = true
 			if brave.carry_hold:
 				d["carry_hold"] = true
+		if brave.state == Unit.State.HUNT:
+			if brave.hunt_prey:
+				d["hunt_prey"] = brave.hunt_prey_kind
+			if brave.has_hunt_area():
+				d["hunt_area"] = [brave.hunt_area, brave.hunt_area_poly, brave.hunt_area_herds]
+			if not brave.hunt_follow_herd:
+				d["hunt_single"] = true
 		var job = brave.job
 		if job != null and is_instance_valid(job) and building_index.has(job) \
 				and not (job is Workshop):
@@ -256,6 +263,8 @@ static func _capture_unit(u: Unit, unit_index: Dictionary, building_index: Dicti
 		var mill = brave.board_haul_mill()
 		if mill != null and brave.job == null and building_index.has(mill):
 			d["board_haul"] = building_index[mill]   # carrying a Sägewerk's boards out
+	if u.state == Unit.State.HUNT and u.hunt_animal != null:
+		d["hunt"] = u.hunt_animal.id   # (restored after the animals: restore_hunts)
 	if u is Golem:
 		var golem: Golem = u as Golem
 		d["golem"] = _capture_golem(golem)
@@ -330,8 +339,10 @@ static func _capture_tribe(t: Tribe) -> Dictionary:
 		"totem_sacrifices": t.totem_sacrifices,
 		"ritual_feeds_golems": t.ritual_feeds_golems,
 		"meat_buffs": Array(t.meat_buffs),
+		"hunt_buffs": Array(t.hunt_buffs),
 		"ai_personality_name": t.ai_personality_name,
 		"shaman_kind": String(t.shaman_kind),
+		"heal_frac": t._heal_frac,
 		"spells": spells,
 		"stats": {
 			"kills_by_golems": t.kills_by_golems,
@@ -416,6 +427,23 @@ static func apply(data: Dictionary, ctx: SnapshotContext) -> Dictionary:
 		if id >= 0 and id < ctx.tribes.size():
 			_restore_tribe(ctx.tribes[id], td)
 	return {"units": units, "buildings": buildings}
+
+
+## Sends the hunters of a save on their way again (plans/10p stage 6). The animals are
+## rebuilt after the units, so Main calls this last. `units`: as apply() returned them.
+static func restore_hunts(data: Dictionary, units: Array) -> void:
+	var unit_data: Array = data.get("units", [])
+	for i in range(mini(units.size(), unit_data.size())):
+		var d: Dictionary = unit_data[i]
+		if units[i] == null or not (d.has("hunt") or d.has("hunt_prey") or d.has("hunt_area")):
+			continue
+		var u: Unit = units[i]
+		var a: Animal = AnimalHarm.by_id(int(d.get("hunt", -1)))
+		if u is Brave:
+			(u as Brave).resume_hunt(a, int(d.get("hunt_prey", -1)), d.get("hunt_area", []),
+				not bool(d.get("hunt_single", false)))
+		elif a != null:
+			u.order_attack_animal(a)
 
 
 static func _restore_trees(list: Array, ctx: SnapshotContext) -> void:
@@ -825,8 +853,10 @@ static func _restore_tribe(t: Tribe, d: Dictionary) -> void:
 	t.totem_sacrifices = int(d.get("totem_sacrifices", 0))
 	t.ritual_feeds_golems = bool(d.get("ritual_feeds_golems", true))
 	t.meat_buffs = PackedFloat32Array(d.get("meat_buffs", []))
+	t.hunt_buffs = PackedFloat32Array(d.get("hunt_buffs", []))   # missing in saves before 2026-12-21
 	t.ai_personality_name = String(d.get("ai_personality_name", ""))
 	t.shaman_kind = StringName(String(d.get("shaman_kind", String(ShamanKind.CLASSIC))))
+	t._heal_frac = float(d.get("heal_frac", 0.0))
 	for s in d.get("spells", []):
 		var spell: Spell = t.get_spell(StringName(String(s.get("id", ""))))
 		if spell == null:

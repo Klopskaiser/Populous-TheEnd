@@ -504,6 +504,49 @@ func test_wolf1_outsider_kill_explains_the_goal() -> void:
 	_free_world(w)
 
 
+## Bug report 2026-12-22: the game frees a unit a while after its death. The first freed
+## guard broke living(), no guard seemed left, and the goal was done with three alive.
+func test_wolf1_freed_guard_leaves_the_others_standing() -> void:
+	var w: Dictionary = _started_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	_put(_wolf(w), d.cell_pos(m.sites["back_foot"]))
+	_think(w)
+	_play_out(w)
+	var total: int = m.village_guard.size()
+	var fallen: Unit = null
+	for u in m.village_guard:
+		if not u.garrison_housed:
+			fallen = u
+			break
+	check(fallen != null, "a guard stands on the ground")
+	fallen.take_damage(999999)
+	_think(w)
+	check(d.objective(MissionWolf1.GOAL_GUARDS).count == 1, "one guard is beaten")
+	w.um.remove_from_world(fallen)
+	w.tribes[ENEMY].units.erase(fallen)
+	fallen.free()
+	_think(w)
+	check(m.armed_left().size() == total - 1, "the others are still there")
+	check(d.objective(MissionWolf1.GOAL_GUARDS).count == 1, "the counter stays at one")
+	check(not d.objective_done(MissionWolf1.GOAL_GUARDS), "the guard goal stays open")
+	m.hall.take_damage(999999)
+	_think(w)
+	check(m.phase == MissionWolf1.Phase.VILLAGE, "and without the hall the village still fights")
+	_free_world(w)
+
+
+## A torn down building is freed too.
+func test_stands_and_is_alive_take_freed_objects() -> void:
+	var b: Building = MissionWolf1.LUMBER_SCENE.instantiate() as Building
+	var u: Unit = MissionWolf1.WARRIOR_SCENE.instantiate() as Unit
+	b.free()
+	u.free()
+	check(not MissionDirector.stands(b), "a freed building does not stand")
+	check(not MissionDirector.is_alive(u), "a freed unit is not alive")
+	check(not MissionDirector.stands(null) and not MissionDirector.is_alive(null), "nor is nothing")
+
+
 ## Fireplaces (2026-12-21, look only): three campfires with log seats, each on walkable
 ## ground and outside every building footprint.
 func test_wolf1_fireplaces() -> void:
@@ -601,11 +644,16 @@ func test_wolf1_is_lost_when_she_dies() -> void:
 	_free_world(w)
 
 
-## She storms the mission's buildings alone: the lumber hut falls in about 20 s.
+## She storms the mission's buildings alone, three times as fast as an ordinary raider
+## (user spec 2026-12-22, this mission only): the lumber hut falls in about 7 s.
 func test_wolf1_she_tears_a_building_down_alone() -> void:
 	var w: Dictionary = _started_world()
 	var m: MissionWolf1 = w.m
 	var wolf: Unit = _wolf(w)
+	check(is_equal_approx(wolf.raid_damage_mult, MissionWolf1.RAID_MULT), "she tears down faster here")
+	var other: Unit = MissionWolf1.SHAMAN_SCENE.instantiate() as Unit
+	check(is_equal_approx(other.raid_damage_mult, 1.0), "a shaman elsewhere does not")
+	other.free()
 	# Nobody around: the camp's people are put out of the way.
 	for u in w.tribes[ENEMY].units.duplicate():
 		if MissionDirector.flat_distance(u.position, m.lumber.center_world()) < 40.0:
@@ -617,6 +665,6 @@ func test_wolf1_she_tears_a_building_down_alone() -> void:
 		_sim(w, 1.0)
 		seconds += 1.0
 	check(not MissionDirector.stands(m.lumber), "the lumber hut falls to her alone")
-	check(seconds >= 15.0 and seconds <= 35.0, "in about 20 s (%.0f s)" % seconds)
+	check(seconds >= 6.0 and seconds <= 14.0, "in about 7 s plus the way (%.0f s)" % seconds)
 	check(MissionDirector.is_alive(wolf) and wolf.is_targetable(), "and she comes out alive")
 	_free_world(w)

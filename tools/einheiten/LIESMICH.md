@@ -21,7 +21,7 @@ mit einer LIESMICH zu den Rechenmethoden; Ergebnisse dort in `einheiten\out`). B
 | `fuchs.py`, `fuchs_clips.py` | die Fuchsmagierin (Abschnitt „Fuchsmagierin“): Modell abgenommen, 13 Sheets im Spiel |
 | `echse.py`, `echse_clips.py` | die Drachenmaid (Abschnitt „Drachenmaid“): Echsenfrau mit kurzem Poncho, Flammenatem als einziger Angriff, 13 Sheets, seit 2026-12-19 im Spiel |
 | `fee.py`, `fee_clips.py` | die Feenkönigin (Abschnitt „Feenkönigin“): Ballettgolem mit Flügeln, 13 Sheets, seit 2026-12-19 im Spiel |
-| `tiere.py`, `tiere_clips.py` | die neutralen Tiere (Abschnitt „Tiere“): Reh, Hirsch, Affe mit `eat`, `walk`, `fly`, `roll`, `dead`, seit 2026-12-21 im Spiel (`assets\animals`) |
+| `tiere.py`, `tiere_clips.py` | die neutralen Tiere (Abschnitt „Tiere“): Reh, Hirsch, Affe mit `eat`, `walk`, `fly`, `roll`, `dead`, `attack`, seit 2026-12-21 im Spiel (`assets\animals`) |
 | `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen; Zellgröße aus dem Manifest |
 | `sheets\brave`, `sheets\warrior`, `sheets\technician`, `sheets\firewarrior`, `sheets\preacher` | gerenderte Sheets, Masken und `manifest.json` |
 | `bilder\` | Entwürfe, `bilder\vorschau\` die Vorschauen der Sheets |
@@ -186,6 +186,7 @@ relativ zum Elternknochen. Ein Clip ist eine Funktion `(figur, einheit, bild, an
 | `attack` | 6 × 6 | Techniker, Brave | Techniker: Hämmern vor sich (Bauen, Reparieren). Brave: „Lufthammer“, die rechte Faust hämmert wie mit einem unsichtbaren Hammer zweimal je Durchlauf auf die vorgehaltene Linke (Hacken, Bauen, Pflanzen) |
 | `jump` | 2 | Techniker, Brave | Bild 1 Ruhepose, Bild 2 in der Luft, Knie hoch angezogen, Arme oben. Das Spiel wählt das Bild nach der Hüpfhöhe (`UnitRenderer.HOP_RATE`, `HOP_HEIGHT`) |
 | `carry`, `carry_walk` | 1, 8 × 10 | Techniker, Brave | Stamm auf der Schulter, stehend und gehend |
+| `carry_meat`, `carry_meat_walk` | 1, 8 × 10 | Techniker, Brave | seit 2026-12-21: Jagdbeute, eine Keule mit Knochen auf der rechten Schulter (`keule_bauen`, Haltung wie beim Stamm), stehend und gehend; im Spiel, Abnahme offen |
 | `carry_boards`, `carry_boards_walk` | 1, 8 × 10 | Techniker, Brave | seit 2026-12-20: zwei Bretter unter dem rechten Arm, stehend und gehend; beim Gehen schwingt der linke Arm frei. Im Spiel in `assets\units\brave` und `technician`, Manifest mit `carry_boards` (fps 1) und `carry_boards_walk` (fps 10); der Platzhalter (`PlaceholderSprites.BOARD_CARRIER_KINDS`) nimmt den des Stamms. Umschalten tut die Spiellogik (`Brave`) |
 
 **Flug (`art='flug'`):** gerendert wie die Leichen, die Figur liegt aber in der Luft:
@@ -968,7 +969,7 @@ Zellgröße aus dem Manifest), dann ins Spiel kopieren, nur Bilder und Manifest 
 nicht):
 
 ```powershell
-foreach ($p in @(@('animal_deer','deer'), @('animal_stag','stag'), @('animal_monkey','monkey'))) { foreach ($f in @('eat.png','walk.png','fly.png','roll.png','dead.png','manifest.json')) { Copy-Item "D:\game\Populous-TheEnd\tools\einheiten\sheets\$($p[0])\$f" "D:\game\Populous-TheEnd\assets\animals\$($p[1])\" } }
+foreach ($p in @(@('animal_deer','deer'), @('animal_stag','stag'), @('animal_monkey','monkey'))) { foreach ($f in @('eat.png','walk.png','fly.png','roll.png','dead.png','attack.png','manifest.json')) { Copy-Item "D:\game\Populous-TheEnd\tools\einheiten\sheets\$($p[0])\$f" "D:\game\Populous-TheEnd\assets\animals\$($p[1])\" } }
 ```
 
 danach `--headless --import`. Im Spiel ansehen: `tests\diag_animals_look.gd` (ohne `--headless`; mit `harm=1`
@@ -980,6 +981,11 @@ Die Kopie der Baukette in gymnastikschuh (`einheiten`) hat die Tiere noch nicht.
 
 Seit 2026-12-21 auch `fly`, `roll`, `dead` gerendert und im Spiel (Abnahme offen). Neue Clips in
 `tiere_clips.CLIPS` eintragen; das Spiel lädt jede Animation aus dem Manifest.
+
+Seit 2026-12-22 `attack` (8 Bilder, 10 fps, ein Schlagtakt von 0,8 s) für die Plagetiere: `h_schlagen` (Hirschkuh steigt
+und schlägt mit den Vorderhufen), `h_stossen` (Hirsch mit dem Geweih), `a_schlagen` (Affe mit beiden Händen). Der Treffer
+liegt in Bild 2 und 3, denn das Spiel startet den Clip mit dem Schlag. Der Affe holt mit gebeugten Armen aus, gestreckt
+ragte er aus der 64er-Zelle. Beim Kopieren ins Spiel `attack.png` mitnehmen. Abnahme offen.
 
 ## Stolpersteine
 

@@ -30,6 +30,7 @@ const ACTIONS: Array[Array] = [
 	[&"camera_rotate_right", "Kamera drehen rechts", "Kamera"],
 	[&"attack_move_arm", "Angriffsbewegung", "Befehle"],
 	[&"harvest_area_arm", "Holzfäll-Rechteck", "Befehle"],
+	[&"hunt_area_arm", "Tiere jagen (Rechteck)", "Befehle"],
 	[&"toggle_patrol", "Patrouille an/aus", "Befehle"],
 	[&"golem_sit_toggle", "Golemin hinsetzen/aufstehen", "Befehle"],
 	[&"toggle_ranges", "Reichweiten anzeigen", "Befehle"],
@@ -57,6 +58,8 @@ const ACTIONS: Array[Array] = [
 	[&"cast_spell_15", "Zauber Y (Genesisgolemin beschwören)", "Zauber"],
 	[&"cast_spell_16", "Zauber N (Baumwachstum)", "Zauber"],
 	[&"cast_spell_17", "Zauber M (Engelsgolemin beschwören)", "Zauber"],
+	[&"cast_spell_18", "Zauber O (Göttervision)", "Zauber"],
+	[&"cast_spell_19", "Zauber U (Stampede)", "Zauber"],
 ]
 
 ## Non-rebindable actions whose keys are still off-limits for rebinding (their

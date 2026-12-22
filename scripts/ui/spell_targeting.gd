@@ -11,13 +11,13 @@ class_name SpellTargeting extends Control
 const RAY_LENGTH: float = 1000.0
 const TERRAIN_MASK: int = 1   # the indicator snaps to terrain only
 
-## Hotkey order of the spells (input actions cast_spell_1..17: keys 1-9, 0, ß,
-## ´, X, C, Y, N and M); matches Sidebar.default_spell_entries().
+## Hotkey order of the spells (input actions cast_spell_1..19: keys 1-9, 0, ß,
+## ´, X, C, Y, N, M, O and U); matches Sidebar.default_spell_entries().
 const HOTKEY_SPELLS: Array[StringName] = [
 	&"fireball", &"lightning", &"swarm", &"landbridge", &"tornado",
 	&"earthquake", &"volcano", &"firestorm", &"flatten", &"sink",
 	&"supertornado", &"hypnosis", &"golem", &"demon_golem", &"genesis_golem",
-	&"tree_growth", &"angel_golem"]
+	&"tree_growth", &"angel_golem", &"god_vision", &"stampede"]
 
 ## Damaging spells that may lock onto an enemy DEVICE (catapult, fire ram,
 ## airship) under the cursor: the cast then tracks that unit's live position.
@@ -249,6 +249,12 @@ func _make_square_cursor(mat: StandardMaterial3D,
 func _show_range_ring(radius: float) -> void:
 	if _world_root == null:
 		return
+	if is_inf(radius):
+		# Göttervision (2026-12-22) reaches everywhere: no range ring at all.
+		if _range_mesh != null:
+			_range_mesh.visible = false
+			(_range_mesh.mesh as ImmediateMesh).clear_surfaces()
+		return
 	if _range_mesh == null:
 		_range_mesh = MeshInstance3D.new()
 		_range_mesh.name = "SpellRangeMesh"
@@ -398,6 +404,10 @@ static func area_rings(spell_id: StringName) -> Array:
 			return [[Balance.SINK_RADIUS, C_AREA_RING]]
 		&"tree_growth":
 			return [[Balance.TREE_GROWTH_SPELL_RADIUS, C_AREA_GROWTH]]
+		&"god_vision":
+			return [[Balance.GOD_VISION_RADIUS, C_AREA_RING]]
+		&"stampede":
+			return [[Balance.STAMPEDE_RADIUS, C_AREA_RING]]
 	return []
 
 

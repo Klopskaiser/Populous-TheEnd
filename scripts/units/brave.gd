@@ -309,11 +309,267 @@ func order_move(target: Vector3, queue_up: bool = false, aggressive: bool = fals
 	super.order_move(target, queue_up, aggressive)
 
 
+# --- Hunting (plans/10p stage 3) -------------------------------------------------------
+
+## The brave whose blow killed the animal carries it to its own reincarnation site (no
+## site: the nearest own hut). The prey is never put down: a new order, death, panic, a
+## throw or a conversion loses it (meat never lies around). Shown with the meat-carry sheet.
+var hunt_prey: bool = false
+var hunt_prey_kind: int = -1
+var _prey_goal: Building = null
+## Takes the next animal of the herd when someone else killed its quarry (set by
+## TribeCommands.order_attack_animal; the AI turns it off).
+var hunt_follow_herd: bool = true
+
+
+## A hunt order drops every task and any wood in hand first: a hunter carries no wood.
+func order_attack_animal(a: Animal) -> bool:
+	if a == null or not a.is_alive() or a.is_corpse() or not can_take_orders():
+		return false
+	_interrupt_tasks()
+	return super.order_attack_animal(a)
+
+
+func _hunt_goes_on() -> bool:
+	return hunt_prey or has_hunt_area()
+
+
+func _on_hunt_cleared() -> void:
+	hunt_prey = false
+	hunt_prey_kind = -1
+	_prey_goal = null
+	hunt_area = Rect2()
+	hunt_area_poly = PackedVector2Array()
+	hunt_area_herds = PackedInt32Array()
+	_hunt_area_skip.clear()
+	hunt_waiting = false
+
+
+# --- Area hunt (key L "Tiere jagen", user request 2026-12-21) ----------------------------
+
+## Standing hunt order over a drawn area (world XZ, optional quad — like chop_area): hunt an
+## animal, carry it home, come back for the next, until none is left. The herds that stood in
+## the area when the order was given stay its target although they flee out of it
+## (Balance.HUNT_AREA_STRAY). Any other order ends it (Unit._set_state).
+var hunt_area: Rect2 = Rect2()
+var hunt_area_poly: PackedVector2Array = PackedVector2Array()
+var hunt_area_herds: PackedInt32Array = PackedInt32Array()
+## Animals this brave could not get at (lost, no way there): not tried again.
+var _hunt_area_skip: Dictionary = {}
+var _hunt_area_timer: float = 0.0
+## Stands and waits because the tribe needs no more meat now (user request 2026-12-21).
+var hunt_waiting: bool = false
+
+
+func has_hunt_area() -> bool:
+	return hunt_area.size.x > 0.0 and hunt_area.size.y > 0.0
+
+
+## Takes the area hunt. Accepted without an animal in sight as well: the brave walks into the
+## area and looks around there. Technicians do not gather (like the fell rectangle).
+func order_hunt_area(area: Rect2, poly: PackedVector2Array, herds: PackedInt32Array) -> bool:
+	if not can_take_orders() or not can_gather_wood() \
+			or area.size.x <= 0.0 or area.size.y <= 0.0:
+		return false
+	_interrupt_tasks()
+	if not _clear_orders_for_hunt():
+		return false
+	set_hunt_area(area, poly, herds)
+	_set_state(State.HUNT)
+	if not _hunt_waits():
+		_seek_area_quarry()   # at once, so a group spreads over the animals
+	return true
+
+
+func set_hunt_area(area: Rect2, poly: PackedVector2Array, herds: PackedInt32Array) -> void:
+	hunt_area = area
+	hunt_area_poly = poly
+	hunt_area_herds = herds
+	_hunt_area_skip.clear()
+	_hunt_area_timer = 0.0
+
+
+## Is there no use for more meat now? Then the brave stays where it is and asks again every
+## HUNT_AREA_WAIT, so a herd is not wiped out for meat that expires.
+func _hunt_waits() -> bool:
+	hunt_waiting = tribe != null and not tribe.hunt_meat_wanted()
+	if hunt_waiting:
+		_hunt_area_timer = Balance.HUNT_AREA_WAIT
+		_hunt_walking = false
+		_clear_path()
+	return hunt_waiting
+
+
+## Picks the next animal of the area; false when there is none.
+func _seek_area_quarry() -> bool:
+	_hunt_area_timer = Balance.HUNT_AREA_SEARCH
+	var a: Animal = AnimalHarm.next_in_area(hunt_area, hunt_area_poly, hunt_area_herds,
+		position, tribe_id, _hunt_area_skip)
+	if a == null:
+		return false
+	_clear_path()
+	_begin_hunt(a)
+	return true
+
+
+## Save game (GameSnapshot.restore_hunts): the quarry, the prey in hand and the area again.
+func resume_hunt(a: Animal, prey_kind: int, area: Array, follow_herd: bool) -> void:
+	if not can_take_orders():
+		return
+	hunt_follow_herd = follow_herd
+	if area.size() == 3:
+		set_hunt_area(area[0], area[1], area[2])
+	if prey_kind >= 0:
+		_prey_goal = _prey_drop_building()
+		hunt_prey = _prey_goal != null
+		hunt_prey_kind = prey_kind if hunt_prey else -1
+	if a != null and a.is_alive() and not hunt_prey:
+		_begin_hunt(a)
+	elif _hunt_goes_on():
+		_set_state(State.HUNT)
+
+
+## Between two animals: wait while no meat is needed, else look for the next while walking to
+## the middle of the area; nothing there either: the area is hunted out.
+func _tick_hunt_area(delta: float) -> void:
+	_hunt_striking = false
+	_hunt_area_timer -= delta
+	if hunt_waiting and _hunt_area_timer > 0.0:
+		return
+	if _hunt_area_timer <= 0.0:
+		if _hunt_waits():
+			# Its herds are gone meanwhile (others hunted too): nothing to wait for.
+			if not hunt_area_herds.is_empty() and AnimalHarm.next_in_area(hunt_area, hunt_area_poly,
+					hunt_area_herds, position, tribe_id, _hunt_area_skip) == null:
+				_end_hunt()
+			return
+		if _seek_area_quarry():
+			return
+	var c: Vector2 = hunt_area.get_center()
+	var goal: Vector3 = Vector3(c.x, 0.0, c.y)
+	if _flat_dist(position, goal) <= Balance.HUNT_DELIVER_RADIUS or not _hunt_walk(goal, delta) \
+			or not _hunt_moves(delta):
+		if not _seek_area_quarry():
+			_end_hunt()
+
+
+## False once the walk to the middle has stopped getting nearer (the middle lies in water or
+## on a cliff: a partial path ends short of it).
+func _hunt_moves(delta: float) -> bool:
+	if _has_path() or _flat_dist(position, _hunt_stand_pos) > 0.01:
+		_hunt_stand_pos = position
+		_hunt_stand_time = 0.0
+		return true
+	_hunt_stand_time += delta
+	return _hunt_stand_time < 1.0
+
+
+var _hunt_stand_pos: Vector3 = Vector3.INF
+var _hunt_stand_time: float = 0.0
+
+
+func _on_hunt_lost() -> void:
+	if not has_hunt_area():
+		_end_hunt()
+		return
+	_hunt_area_skip[hunt_animal] = true
+	hunt_animal = null
+	_hunt_area_timer = 0.0
+	_clear_path()
+
+
+func _on_hunt_kill(a: Animal) -> void:
+	_prey_goal = _prey_drop_building()
+	if _prey_goal == null:
+		_end_hunt()   # nowhere to bring it: lost
+		return
+	hunt_prey = true
+	hunt_prey_kind = a.kind
+	hunt_animal = null
+	_hunt_striking = false
+	_clear_path()
+
+
+## Someone else (or fire, a fall) killed the quarry: take the next one of the same herd
+## in sight; with none left, stand idle (like an area harvest that runs out). In an area
+## hunt the next one of the area.
+func _on_hunt_quarry_gone() -> void:
+	if has_hunt_area():
+		hunt_animal = null
+		_hunt_area_timer = 0.0
+		_clear_path()
+		return
+	var next: Animal = AnimalHarm.next_in_herd(_hunt_herd, position, Balance.HUNT_NEXT_RADIUS) \
+		if hunt_follow_herd else null
+	if next != null and AnimalHarm.visible_to(tribe_id, next.position):
+		hunt_animal = next
+		_hunt_last_seen = next.position
+		_hunt_repath = 0.0
+		_clear_path()
+		return
+	_end_hunt()
+
+
+func _tick_hunt(delta: float) -> void:
+	if not hunt_prey:
+		if hunt_animal == null and has_hunt_area():
+			_tick_hunt_area(delta)
+		else:
+			super._tick_hunt(delta)
+		return
+	_hunt_striking = false
+	if _prey_goal == null or not is_instance_valid(_prey_goal) or _prey_goal.health <= 0 \
+			or _prey_goal.tribe_id != tribe_id:
+		_prey_goal = _prey_drop_building()
+		if _prey_goal == null:
+			_end_hunt()   # the site and every hut are gone: the prey is lost
+			return
+		_clear_path()
+	var dest: Vector3 = _prey_goal.delivery_point()
+	if _flat_dist(position, dest) <= Balance.HUNT_DELIVER_RADIUS:
+		_deliver_prey()
+		return
+	if not _hunt_walk(dest, delta):
+		_end_hunt()
+
+
+func _deliver_prey() -> void:
+	if tribe != null:
+		tribe.deliver_hunt_meat()
+	if not has_hunt_area():
+		_end_hunt()
+		return
+	hunt_prey = false   # on to the next animal of the area
+	hunt_prey_kind = -1
+	_prey_goal = null
+	_hunt_area_timer = 0.0
+	_clear_path()
+
+
+## Where the prey goes: the own reincarnation site, else the nearest own hut.
+func _prey_drop_building() -> Building:
+	if building_manager == null:
+		return null
+	var best: Building = null
+	var best_d: float = INF
+	for b in building_manager.get_buildings_of_tribe(tribe_id):
+		if not is_instance_valid(b) or b.health <= 0 or b.under_construction:
+			continue
+		if b is ReincarnationSite:
+			return b
+		if b is Hut:
+			var d: float = _flat_dist(position, b.center_world())
+			if d < best_d:
+				best_d = d
+				best = b
+	return best
+
+
 ## Wood work a Shift order waits for (2026-11-26): every GATHER task — chopping,
 ## an area order, a pickup with its delivery — except the HELD load waiting for its
 ## drop order (the next click is that drop order, not a queued follow-up).
 func _busy_with_task() -> bool:
-	return state == State.GATHER and not holds_wood_for_drop()
+	return (state == State.GATHER and not holds_wood_for_drop()) or super()
 
 
 ## Braves keep a small guard radius even while idling (phase 7b): enemies
@@ -2581,6 +2837,10 @@ func _anim_base() -> StringName:
 			if _forester_phase == ForesterPhase.KNEEL:
 				return &"attack"   # kneel/plant placeholder (crouch action)
 			return &"walk" if _has_path() else &"idle"
+		State.HUNT:
+			if hunt_prey:
+				return &"carry_meat_walk" if _hunt_walking or _has_path() else &"carry_meat"
+			return super._anim_base()
 		State.TRAIN:
 			# Walking to the camp's queue slot; only the WAIT in the slot stands
 			# still. train_reached_slot is exactly what _tick_train computes each

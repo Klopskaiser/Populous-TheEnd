@@ -270,6 +270,33 @@ func fire_from(origin: Vector3, target: Unit) -> void:
 	_emit_combat_hit(&"throw")
 
 
+# --- Animals (plans/10p stage 3) ---------------------------------------------------------
+
+## A firewarrior attacks an animal from its fire range with its normal fireball.
+func _hunt_reach() -> float:
+	return FIRE_RANGE
+
+
+func _hunt_cooldown() -> float:
+	return FIRE_COOLDOWN
+
+
+## Throws; the kill (if any) comes with the impact, so the hunt ends through the quarry
+## dying (no meat for firewarriors anyway).
+func _hunt_strike(a: Animal) -> bool:
+	attack_anim = &"throw"
+	anim_base_name = attack_anim
+	_no_combat_timer = 0.0
+	if path_service == null:
+		return false
+	var ball: Fireball = Fireball.new()
+	ball.setup_animal(self, a, throw_point())
+	ball.terrain_data = terrain_data
+	path_service.register_projectile(ball)
+	_emit_combat_hit(&"throw")
+	return false
+
+
 func _throw_fireball_at_building(building) -> void:
 	if path_service == null:
 		return

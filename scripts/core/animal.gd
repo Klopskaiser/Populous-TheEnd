@@ -3,8 +3,8 @@ class_name Animal extends RefCounted
 ## One neutral animal of the world (user spec 2026-12-21): a hind, a stag or a monkey.
 ## Not a Unit and not in any tribe — combat scans, the AI, spells and the fog's sight only
 ## ever look at UnitManager.units, so no unit picks an animal as a target by itself and
-## none of them sees. Damage only comes through AnimalManager.hurt (plans/10p); animals
-## never fight back.
+## none of them sees. Damage only comes through AnimalManager.hurt (plans/10p); only plague
+## animals (`plague`, spell Stampede, user spec 2026-12-22) fight back.
 ## AnimalManager moves and decides for them; AnimalRenderer draws them.
 
 enum Kind { DEER, STAG, MONKEY }
@@ -25,6 +25,8 @@ enum State {
 	          ## (sheet "roll"; AnimalManager.start_roll)
 	DEAD,     ## a corpse: lies Balance.CORPSE_DURATION, then sinks and leaves the world
 	          ## (sheet "dead"; a drowned one sinks at once)
+	FIGHT,    ## a plague animal goes for the unit that struck it and strikes (sheet "walk", in
+	          ## reach "attack"; AnimalManager._tick_fight). Appended: stored numbers keep their meaning
 }
 
 ## Animation names (sheet file names under assets/animals/<kind>/).
@@ -33,6 +35,7 @@ const ANIM_WALK: StringName = &"walk"
 const ANIM_FLY: StringName = &"fly"
 const ANIM_ROLL: StringName = &"roll"
 const ANIM_DEAD: StringName = &"dead"
+const ANIM_ATTACK: StringName = &"attack"   ## a plague animal's blow, one PLAGUE_FIGHT_COOLDOWN long
 
 ## Folder under assets/animals/ per kind (sheets from tools/einheiten/tiere.py).
 const SPRITE_KINDS: Array[StringName] = [&"deer", &"stag", &"monkey"]
@@ -82,6 +85,9 @@ var burn_from: Vector3 = Vector3.ZERO
 var burn_source: Node = null
 ## FLY: world velocity (Y up), the fall damage it takes on landing, seconds in the air.
 var velocity: Vector3 = Vector3.ZERO
+## FLY: a tornado holds it on its wall and moves it (as Unit.throw_carrier; untyped: may be
+## freed). null = it flies its own arc.
+var carrier = null
 var fall_damage: int = 0
 var air_time: float = 0.0
 ## ROLL (as Unit.start_roll): direction, momentum speed that bleeds off (0 = a plain tumble),
@@ -103,12 +109,26 @@ var drowned: bool = false
 ## through AnimalManager.hurt, which also knows who struck (animal_killed).
 var max_health: int = 1
 var health: int = 1
+## A plague animal (spell Stampede and all young with such a parent, user spec 2026-12-22):
+## Balance.PLAGUE_*. Set it through AnimalManager.make_plague (hit points).
+var plague: bool = false
+## FIGHT: the unit it goes for (untyped: units load this class, and it may be freed), where
+## the fight began, seconds until the next bite and until the next path search.
+var foe = null
+var fight_from: Vector3 = Vector3.ZERO
+var fight_cooldown: float = 0.0
+var repath: float = 0.0
+## Waypoints after `target` when the straight way is blocked (plague animals only).
+var path: PackedVector3Array = PackedVector3Array()
 ## Click/ray body on AnimalManager.COLLISION_LAYER (meta "animal" = this animal).
 var body: StaticBody3D = null
 ## Renderer bookkeeping: when the current animation started (ms) and the last written
 ## frame and position.
 ## Seconds until a trampling body may hurt it again (AnimalManager.trample, plans/10p stage 2).
 var trample_left: float = 0.0
+## Units hunting it right now (Unit.hunt_animal keeps the count): hunters spread over the
+## animals, the AI leaves hunted ones alone.
+var hunters: int = 0
 var anim_start_ms: int = 0
 var _render_slot: int = -1
 ## Sprite kind of the slot it holds (a young stag changes sheets once grown).
@@ -117,6 +137,7 @@ var _render_frame: int = -1
 var _render_pos: Vector3 = Vector3.INF
 var _render_hidden: bool = false
 var _render_size: float = 1.0
+var _render_tint: bool = false   ## drawn as plague
 var _render_blob: float = -1.0   ## blob size drawn (0: a corpse has none)
 
 
@@ -189,13 +210,14 @@ func is_moving() -> bool:
 	return speed > 0.0
 
 
-static func max_health_of(p_kind: Kind) -> int:
+static func max_health_of(p_kind: Kind, p_plague: bool = false) -> int:
+	var hp: int = Balance.ANIMAL_HP_DEER
 	match p_kind:
 		Kind.STAG:
-			return Balance.ANIMAL_HP_STAG
+			hp = Balance.ANIMAL_HP_STAG
 		Kind.MONKEY:
-			return Balance.ANIMAL_HP_MONKEY
-	return Balance.ANIMAL_HP_DEER
+			hp = Balance.ANIMAL_HP_MONKEY
+	return hp * Balance.PLAGUE_HEALTH_FACTOR if p_plague else hp
 
 
 func is_alive() -> bool:
@@ -222,6 +244,9 @@ func anim_name() -> StringName:
 			return ANIM_FLY
 		State.ROLL:
 			return ANIM_ROLL
+		State.FIGHT:
+			if not is_moving():
+				return ANIM_ATTACK
 	if state == State.GRAZE or not is_moving():
 		return ANIM_EAT
 	return ANIM_WALK

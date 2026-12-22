@@ -238,12 +238,82 @@ def a_tot(fig, e, i, n):
     return p
 
 
+# =============================================================================
+# Angriff der Plagetiere (Zauber Stampede, Nutzervorgabe 2026-12-22)
+# =============================================================================
+# 8 Bilder, 10 fps = 0,8 s, ein Schlagtakt des Spiels (Balance.PLAGUE_FIGHT_COOLDOWN). Das Spiel
+# startet den Clip mit dem Schlag und zieht das Leben sofort ab: der Treffer liegt deshalb frueh
+# (Bild 2 bis 3), der Rest ist Zurueckkommen und neues Ausholen.
+
+def _wert(liste, i):
+    """Stellgroesse je Bild aus einer Liste mit acht Werten."""
+    return float(liste[i % len(liste)])
+
+
+def h_schlagen(fig, e, i, n):
+    """Hirschkuh: steigt auf die Hinterbeine und schlaegt mit den Vorderhufen nach vorn unten,
+    erst rechts, dann links (so kaempfen Hirschkuehe wirklich). Ohren angelegt."""
+    r = _wert([22, 34, 36, 30, 20, 8, 2, 10], i)            # Steigen in Grad
+    rechts = _wert([0.3, 1.0, 0.9, 0.2, 0.0, 0.0, 0.0, 0.1], i)     # Huf vorn (1) oder angezogen (0)
+    links = _wert([0.0, 0.1, 0.8, 1.0, 0.5, 0.0, 0.0, 0.0], i)
+    hoch = min(1.0, r / 30.0)
+    p = P({'chest': [(X, -0.15 * r)], 'neck': [(X, 0.75 * r)], 'head': [(X, -6)],
+           'tail': [(X, 60)], 'ear.L': [(X, 60)], 'ear.R': [(X, 60)]})
+    p.W['hips'] = Quaternion(Vector(X), math.radians(-r))
+    for e_, k in (('.L', links), ('.R', rechts)):
+        p.W['f_up' + e_] = Quaternion(Vector(X), math.radians(-(30 * hoch + 45 * k)))
+        p.L['f_low' + e_] = Quaternion(Vector(X), math.radians(-14 * hoch * (1 - k)))
+        p.L['f_can' + e_] = Quaternion(Vector(X), math.radians(95 * hoch * (1 - k)))
+        p.L['f_hoof' + e_] = Quaternion(Vector(X), math.radians(30 * hoch * (1 - k)))
+        # Hinterbeine: gegen das Steigen gehalten, leicht eingeknickt unter dem Koerper
+        p.W['h_up' + e_] = Quaternion(Vector(X), math.radians(-10 * hoch))
+        p.W['h_low' + e_] = Quaternion(Vector(X), math.radians(8 * hoch))
+        p.W['h_can' + e_] = Quaternion(Vector(X), math.radians(-6 * hoch))
+        p.W['h_hoof' + e_] = Quaternion()
+    return p
+
+
+def h_stossen(fig, e, i, n):
+    """Hirsch: Geweih gesenkt, Satz nach vorn, reisst den Kopf hoch und geht wieder zurueck."""
+    tief = _wert([1.0, 1.0, 0.75, 0.25, 0.0, 0.2, 0.6, 0.9], i)     # Kopf unten
+    vor = _wert([0.2, 0.8, 1.0, 0.9, 0.5, 0.1, -0.4, -0.4], i)      # Satz nach vorn
+    p = P({'ort': (0.0, -0.10 * vor, 0.0), 'chest': [(X, 10 * tief - 6 * (1 - tief))],
+           'neck': [(X, 62 * tief - 6)], 'head': [(X, 34 * tief - 14 * (1 - tief))],
+           'tail': [(X, 50)], 'ear.L': [(X, 50)], 'ear.R': [(X, 50)]})
+    for e_, s in (('.L', 1.0), ('.R', -1.0)):
+        p.L['f_up' + e_] = Quaternion(Vector(X), math.radians(-16 * vor * (1.0 if s > 0 else 0.4) - 6 * tief))
+        p.L['f_can' + e_] = Quaternion(Vector(X), math.radians(10 * tief + (12 * max(0.0, vor) if s < 0 else 0)))
+        p.L['h_up' + e_] = Quaternion(Vector(X), math.radians(20 * vor * (1.0 if s < 0 else 0.6)))
+        p.L['h_low' + e_] = Quaternion(Vector(X), math.radians(-10 * vor))
+    return p
+
+
+def a_schlagen(fig, e, i, n):
+    """Affe: richtet sich auf den Hinterbeinen auf, holt mit gebeugten Armen ueber dem Kopf aus
+    (gestreckt ragten sie aus der 64er-Zelle) und drischt mit
+    beiden Haenden nach vorn unten; der Kopf stoesst mit."""
+    auf = _wert([46, 44, 38, 36, 40, 44, 47, 48], i)               # Rumpf aufgerichtet
+    arm = _wert([0.62, 0.25, 0.0, 0.0, 0.2, 0.45, 0.64, 0.70], i)    # 1 = ueber dem Kopf, 0 = unten vorn
+    p = P({'chest': [(X, 10 - 14 * arm)], 'neck': [(X, 30)], 'head': [(X, 14 - 10 * arm)],
+           'tail1': [(X, -30)], 'tail2': [(X, -20)], 'tail3': [(X, 10)]})
+    p.W['hips'] = Quaternion(Vector(X), math.radians(-auf))
+    for e_, x in (('.L', 1.0), ('.R', -1.0)):
+        p.W['f_up' + e_] = zu(fig, 'f_up' + e_, (0.30 * x + 0.20 * x * arm, -1.0 + 0.45 * arm, -0.35 + 0.95 * arm))
+        p.W['f_low' + e_] = zu(fig, 'f_low' + e_, (0.05 * x - 0.15 * x * arm, -1.0 + 1.15 * arm, -0.75 + 1.40 * arm))
+        p.W['f_hand' + e_] = zu(fig, 'f_hand' + e_, (0.0, -1.0 + 1.1 * arm, -0.6 + 1.1 * arm))
+        p.W['h_up' + e_] = zu(fig, 'h_up' + e_, (0.22 * x, -0.45, -1.0))
+        p.W['h_low' + e_] = zu(fig, 'h_low' + e_, (0.05 * x, 0.35, -1.0))
+        p.W['h_foot' + e_] = Quaternion(Vector(Z), math.radians(-12 * x))
+    return p
+
+
 FRUCHT = {'Frucht': True}
 REH = [clip('eat', h_fressen, 8, 5), clip('walk', h_laufen, 8, 10),
        clip('fly', h_fliegen, 8, 8), clip('roll', h_rollen, 8, 10), clip('dead', h_tot, 1, 1)]
 CLIPS = {
-    'reh': REH,
-    'hirsch': REH,
+    'reh': REH + [clip('attack', h_schlagen, 8, 10)],
+    'hirsch': REH + [clip('attack', h_stossen, 8, 10)],
     'affe': [clip('eat', a_fressen, 8, 5, zeigen=FRUCHT), clip('walk', a_laufen, 8, 10),
-             clip('fly', a_fliegen, 8, 8), clip('roll', a_rollen, 8, 10), clip('dead', a_tot, 1, 1)],
+             clip('fly', a_fliegen, 8, 8), clip('roll', a_rollen, 8, 10), clip('dead', a_tot, 1, 1),
+             clip('attack', a_schlagen, 8, 10)],
 }

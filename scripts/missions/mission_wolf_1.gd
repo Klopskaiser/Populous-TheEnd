@@ -30,11 +30,14 @@ const ENEMY: int = 1
 enum Phase { INTRO, FLEE, VILLAGE, TOTEM, DONE }
 
 # --- Mission values (tuned for one werewolf: about 35 damage/s, 300 life) ---------------
-## She tears a building down alone, at Balance.RAID_DPS_PER_RAIDER (6 life/s): the
-## mission's buildings therefore stand on far less life than in a skirmish.
-const HALL_HP: int = 240       # 40 s
-const TOWER_HP: int = 90       # 15 s
-const LUMBER_HP: int = 120     # 20 s
+## She tears a building down alone: in this mission RAID_MULT times as fast as an
+## ordinary raider (user spec 2026-12-22), so 18 life/s instead of
+## Balance.RAID_DPS_PER_RAIDER (6). The mission's buildings also stand on far less life
+## than in a skirmish.
+const RAID_MULT: float = 3.0
+const HALL_HP: int = 240       # 13 s
+const TOWER_HP: int = 90       # 5 s
+const LUMBER_HP: int = 120     # 7 s
 ## The hunting party at the den: too many to stand against.
 const HUNTER_WARRIORS: int = 3
 const HUNTER_FIREWARRIORS: int = 2
@@ -189,7 +192,9 @@ func build_world() -> Vector2i:
 	d.clear_trees(village, WorldDornwildnis.VILLAGE_R + 2.0)
 
 	# The wolf, alone in her den.
-	d.spawn(SHAMAN_SCENE, MissionDirector.PLAYER, den)
+	var wolf: Unit = d.spawn(SHAMAN_SCENE, MissionDirector.PLAYER, den)
+	if wolf != null:
+		wolf.raid_damage_mult = RAID_MULT
 
 	# The hunting party, on its way from the Holzweg.
 	var den_pos: Vector3 = d.cell_pos(den)

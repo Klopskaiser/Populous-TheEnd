@@ -150,8 +150,8 @@ func test_build_entries_training_buildings_active() -> void:
 
 func test_spell_entries_count() -> void:
 	var entries: Array[Dictionary] = Sidebar.default_spell_entries()
-	check(entries.size() == 17,
-		"seventeen spells registered (phase 6 + 7c + supertornado + hypnosis + three golems + tree growth + angel golem)")
+	check(entries.size() == 19,
+		"nineteen spells registered (phase 6 + 7c + supertornado + hypnosis + three golems + tree growth + angel golem + Göttervision + Stampede)")
 	# Entry order and max_charges must match the tribes' spell set — the UI
 	# builds its pips from these values.
 	var by_id: Dictionary = {}

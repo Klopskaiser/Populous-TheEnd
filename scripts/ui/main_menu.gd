@@ -47,6 +47,11 @@ var _shaman_options: Array[OptionButton] = []
 ## under their heads.
 const MENU_COLUMN_WIDTH: float = 150.0
 var _map_option: OptionButton = null
+## "Wilde Tiere" (plans/10p stage 5, MatchConfig.animals).
+var _animals_check: CheckButton = null
+const ANIMALS_TOOLTIP: String = "Rehe und Affen leben auf der Karte. Braves jagen sie per " \
+	+ "Rechtsklick und tragen das Fleisch zum Reinkarnationsplatz: Hütten vermehren sich " \
+	+ "eine Zeit lang schneller."
 var _map_desc: Label = null
 ## Selectable map ids, index-aligned with the OptionButton items.
 var _map_ids: PackedStringArray = MapGenerator.map_ids()
@@ -111,7 +116,7 @@ func _ready() -> void:
 	cursor.menu_mode = true
 	add_child(cursor)
 
-	# Headless verification hook: `godot ... -- skirmish=N [map=<id>] [animals]` skips the
+	# Headless verification hook: `godot ... -- skirmish=N [map=<id>] [no_animals]` skips the
 	# menu and starts a skirmish with N AIs right away (the menu needs mouse input).
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	# Profiling shortcut (phase 8): `godot ... -- lagtest` starts the
@@ -168,8 +173,8 @@ func _ready() -> void:
 	for arg in args:
 		if arg.begins_with("skirmish="):
 			var config: MatchConfig = MatchConfig.skirmish(int(arg.get_slice("=", 1)), map_arg)
-			# Neutral animals (2026-12-21): prepared for the skirmish, only on request.
-			config.animals = args.has("animals")
+			# Neutral animals are in every skirmish (plans/10p stage 5) unless turned off.
+			config.animals = not args.has("no_animals")
 			_launch.call_deferred(config)
 			return
 	# The battle behind the menu, one frame later so the menu shows first. Only in
@@ -465,6 +470,13 @@ func _build_skirmish_page() -> Control:
 	_map_desc.custom_minimum_size = Vector2(300, 0)
 	_map_desc.add_theme_color_override("font_color", UiTheme.GOLD)
 	vb.add_child(_map_desc)
+
+	# Neutral animals (plans/10p stage 5): on by default, greyed out on a world without any.
+	_animals_check = CheckButton.new()
+	_animals_check.text = "Wilde Tiere"
+	_animals_check.button_pressed = true
+	_animals_check.tooltip_text = ANIMALS_TOOLTIP
+	vb.add_child(_animals_check)
 	_on_map_selected(0)
 
 	vb.add_child(HSeparator.new())
@@ -644,6 +656,11 @@ func _input(event: InputEvent) -> void:
 func _on_map_selected(index: int) -> void:
 	if _map_desc != null and index >= 0 and index < _map_ids.size():
 		_map_desc.text = _map_description(_map_ids[index])
+		if _animals_check != null:
+			var none: bool = WorldLook.for_map(_map_ids[index]).animal_density <= 0.0
+			_animals_check.disabled = none
+			_animals_check.tooltip_text = "Auf dieser Karte leben keine Tiere." if none \
+				else ANIMALS_TOOLTIP
 
 
 ## One shaman selector (phase 10n): "Zufällig" first, then ShamanKind.SELECTABLE;
@@ -688,7 +705,9 @@ func _start_skirmish() -> void:
 	for id in range(1 + ai_count):
 		shamans.append(shaman_choice_for_index(_shaman_options[id].selected)
 			if id < _shaman_options.size() else ShamanKind.RANDOM)
-	_launch(MatchConfig.skirmish(ai_count, map_id, personalities, shamans))
+	var config: MatchConfig = MatchConfig.skirmish(ai_count, map_id, personalities, shamans)
+	config.animals = _animals_check == null or _animals_check.button_pressed
+	_launch(config)
 
 
 func _start_mission() -> void:
