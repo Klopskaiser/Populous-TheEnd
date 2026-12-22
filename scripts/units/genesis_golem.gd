@@ -624,7 +624,7 @@ func is_harvesting() -> bool:
 
 ## Right-click on a tree: walk there and fell it with a blow.
 func order_harvest_tree(tree: TreeResource) -> bool:
-	if not _tree_ok(tree) or not can_take_orders():
+	if not _tree_ok(tree) or not tree.is_fellable() or not can_take_orders():
 		return false
 	clear_order_queue()   # a fresh (unqueued) order replaces the Shift plan
 	_halt_for_harvest()

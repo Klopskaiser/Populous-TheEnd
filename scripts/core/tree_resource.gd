@@ -31,9 +31,16 @@ class_name TreeResource extends Node3D
 ## TreeManager makes the cells within Balance "blocks" cells around it solid in the
 ## NavGrid while it stands. Braves clear it like a tree (2 wood, it shrinks with the
 ## first cut), fire burns it down, and then the way is open. reach_extra() lets
-## the braves cut it from outside the blocked cells.
+## the braves cut it from outside the blocked cells. Since 2026-12-22 also on some
+## skirmish maps (MapFlora).
+##
+## FERN (user spec 2026-12-22): undergrowth on any ground but sand. Grows twice as fast
+## as the standard tree through the same four stages, but only the last one holds wood
+## (one). Below that it is no wood at all: no fell order takes it, no ring marks it, a
+## click goes through to the ground. Bolts, fire and storms destroy it at any stage, and
+## the workers of a building site clear it at any stage (TreeManager.clear_tree).
 
-enum TreeType {STANDARD, LEAF, BAMBOO, PALM, THORN}
+enum TreeType {STANDARD, LEAF, BAMBOO, PALM, THORN, FERN}
 
 const MAX_STAGE: int = 4
 ## Remaining wood per stage: 0 = sapling (0), then 1/2/3/4.
@@ -54,6 +61,9 @@ const BURN_TIME: float = 1.8
 var _max_stage: int = 4
 ## Width factor of the model (Balance.TREE_TYPE_PARAMS.girth, 1 = as built).
 var _girth: float = 1.0
+## Wood per stage of this type (YIELDS, unless the type brings its own "yields").
+var _yields: Array = YIELDS
+var _undergrowth: bool = false
 var _rate: float = 1.0 / Balance.TREE_GROWTH_TIME
 
 var type: TreeType = TreeType.STANDARD:
@@ -67,6 +77,8 @@ var on_home: bool = true:
 	set(value):
 		on_home = value
 		_refresh_growth_cache()
+		if keeper != null:
+			keeper.note_growth(self)
 
 ## Continuous growth progress in STAGES [0, max_stage]; the wood stage is its
 ## floor. Advances deterministically in grow_tick — no growth randomness.
@@ -82,6 +94,13 @@ var claimers: Array = []
 var felled_flag: bool = false
 ## Burning countdown (> 0 while alight); the TreeManager destroys it at the end.
 var _burn_time: float = 0.0
+
+## The TreeManager this tree is registered with (untyped: it preloads the tree's scene). It
+## hears when the tree starts to grow or to burn, so that it need not look at the others.
+var keeper = null
+## On the keeper's list of growing trees, and its clock when the tree last grew.
+var growing: bool = false
+var grown_at: float = 0.0
 
 var _crown: MeshInstance3D = null
 var _trunk_mat: StandardMaterial3D = null
@@ -102,6 +121,8 @@ func _refresh_growth_cache() -> void:
 	var p: Dictionary = Balance.TREE_TYPE_PARAMS[type]
 	_max_stage = int(p.max_stage)
 	_girth = float(p.get("girth", 1.0))
+	_yields = p.get("yields", YIELDS)
+	_undergrowth = bool(p.get("undergrowth", false))
 	_rate = float(p.growth_home if on_home else p.growth_off) / GROWTH_TIME
 
 
@@ -111,9 +132,20 @@ func max_stage() -> int:
 	return _max_stage
 
 
-## Wood still in the tree (a sapling holds none).
+## Wood still in the tree (a sapling holds none, a fern only when full-grown).
 func wood_yield() -> int:
-	return YIELDS[stage]
+	return _yields[stage]
+
+
+## Undergrowth (the fern): stands among the trees without counting as one - not for the
+## spacing and spreading of the others, not as wood nearby, not on the minimap.
+func is_undergrowth() -> bool:
+	return _undergrowth
+
+
+## May a fell order take this tree? Everything but undergrowth without wood.
+func is_fellable() -> bool:
+	return not felled_flag and not (_undergrowth and wood_yield() <= 0)
 
 
 ## Cells around the tree's own cell it closes for walking (Balance "blocks", 0 for
@@ -130,7 +162,9 @@ func reach_extra() -> float:
 
 ## Seconds per single harvest; bigger trees take a bit longer.
 func chop_time() -> float:
-	return 1.5 + 0.5 * float(stage)
+	if _undergrowth and wood_yield() <= 0:
+		return Balance.FERN_CLEAR_TIME
+	return 1.5 + 0.5 * float(wood_yield())
 
 
 ## Takes one unit of wood: the tree drops a growth stage; the last unit marks it
@@ -182,7 +216,10 @@ func set_growth(g: float) -> void:
 	# The sapling (stage 0) is a bare stick — no crown yet.
 	if _crown != null:
 		_crown.visible = stage >= 1
+	_sync_click_body()
 	_apply_growth_scale(true)
+	if keeper != null:
+		keeper.note_growth(self)
 
 
 ## Called by the TreeManager tick. Growth is CONTINUOUS: `growth` advances by
@@ -204,7 +241,13 @@ func grow_tick(delta: float) -> void:
 		stage = new_stage
 		if _crown != null:
 			_crown.visible = stage >= 1
+		_sync_click_body()
 	_apply_growth_scale(false)
+
+
+## Is there growing left to do on this ground?
+func wants_growth() -> bool:
+	return _rate > 0.0 and growth < float(_max_stage)
 
 
 ## Continuous growth speed in stages per second: ground factor / GROWTH_TIME
@@ -264,6 +307,8 @@ func ignite() -> void:
 		return
 	_burn_time = BURN_TIME
 	claimers.clear()
+	if keeper != null:
+		keeper.note_burning(self)
 	if is_inside_tree():
 		var audio: Node = get_node_or_null("/root/AudioManager")
 		if audio != null:
@@ -311,8 +356,17 @@ func _ready() -> void:
 ## glb still shrinks while burning — _crown/_crown_mat stay null-guarded).
 ## Fallback meshes/materials are shared statics per type (see _shared_visuals).
 func _create_visuals() -> void:
+	if type == TreeType.FERN and _create_fern():
+		return
 	var model: Node3D = AssetLibrary.instantiate_model(String(_params().model))
 	if model != null:
+		if type == TreeType.THORN:
+			# Each bush turned and nudged by its place, so a thicket is no row of copies.
+			var cx: int = int(floor(position.x))
+			var cz: int = int(floor(position.z))
+			model.rotation.y = GroundDecor.hash01(cx, cz, 73) * TAU
+			model.position = Vector3(GroundDecor.hash01(cx, cz, 74) - 0.5, 0.0,
+				GroundDecor.hash01(cx, cz, 75) - 0.5) * 0.7
 		add_child(model)
 		return
 	var vis: Dictionary = _fallback_visuals(type)
@@ -329,6 +383,32 @@ func _create_visuals() -> void:
 	_crown.material_override = _crown_mat
 	_crown.position.y = vis.crown_y
 	add_child(_crown)
+
+
+## The three ferns of assets/models/decor/ferns.glb (small, middle, large), loaded once.
+static var _fern_meshes: Array[Mesh] = []
+
+## A fern shows one of the two larger meshes, turned by its place (hash, no randf()).
+## False when the model is missing (the tree falls back to the procedural one).
+func _create_fern() -> bool:
+	if _fern_meshes.is_empty():
+		var scene: Node3D = AssetLibrary.instantiate_model(String(_params().model))
+		if scene == null:
+			return false
+		for i in range(2, 4):
+			var mi: MeshInstance3D = scene.find_child("fern_%d" % i, true, false) as MeshInstance3D
+			if mi != null and mi.mesh != null:
+				_fern_meshes.append(mi.mesh)
+		scene.free()
+		if _fern_meshes.is_empty():
+			return false
+	var cx: int = int(floor(position.x))
+	var cz: int = int(floor(position.z))
+	var fern: MeshInstance3D = MeshInstance3D.new()
+	fern.mesh = _fern_meshes[int(GroundDecor.hash01(cx, cz, 71) * 0.999 * float(_fern_meshes.size()))]
+	fern.rotation.y = GroundDecor.hash01(cx, cz, 72) * TAU
+	add_child(fern)
+	return true
 
 
 ## Builds (once) and returns the shared fallback resources for a type.
@@ -416,7 +496,25 @@ func _create_click_body() -> void:
 	box.size = Vector3(1.2, 2.8, 1.2)
 	if type == TreeType.THORN:
 		box.size = Vector3(2.4, 1.4, 2.4)   # wide and low like the bush
+	elif type == TreeType.FERN:
+		# Low, and the node's scale comes on top.
+		box.size = Vector3(1.0, 0.6, 1.0)
 	shape.shape = box
 	shape.position.y = box.size.y * 0.5
 	body.add_child(shape)
 	add_child(body)
+	_click_body = body
+	_sync_click_body()
+
+
+var _click_body: StaticBody3D = null
+
+
+## A click meets a tree only where an order could take it: undergrowth without wood lets
+## it through to the ground (a move order among young ferns stays a move order).
+func _sync_click_body() -> void:
+	if _click_body == null or not _undergrowth:
+		return
+	var layer: int = 4 if wood_yield() > 0 else 0
+	if _click_body.collision_layer != layer:
+		_click_body.collision_layer = layer

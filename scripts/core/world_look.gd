@@ -28,6 +28,9 @@ var sky_params: Dictionary = {}
 var fern_density: float = 0.0
 ## Mushroom sites per cell of map area (GroundDecor.mushroom_density, 2026-12-21).
 var mushroom_density: float = 0.0
+## Skirmish map whose zones the mushrooms keep to, one group per site (MapFlora,
+## 2026-12-22); "" = all over the map, up to three groups.
+var mushroom_zones: String = ""
 ## Height (metres) from which snow lies on the ground (terrain shader, 2026-12-21);
 ## NO_SNOW = none.
 const NO_SNOW: float = 9000.0
@@ -82,6 +85,9 @@ static func for_map(map_id: String) -> WorldLook:
 	elif map_id in MapGenerator.map_ids():
 		# Skirmish maps (2026-12-21): used with MatchConfig.animals (on by default).
 		look.animal_density = Balance.ANIMAL_DENSITY_SKIRMISH
+	if map_id in MapGenerator.map_ids():
+		look.mushroom_density = float(MapFlora.plan(map_id)["mushrooms"])
+		look.mushroom_zones = map_id
 	return look
 
 

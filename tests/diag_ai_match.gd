@@ -10,6 +10,7 @@ extends SceneTree
 ##   ... -- personalities=aggressive,economic,defensive,economic seed=7
 ##   ... -- shamans=werewolf,harpy,fox_mage,lamia   (Phase 10n, sonst klassisch)
 ##   ... -- animals=0   (ohne Tiere; seit 2026-12-21 wie im Skirmish mit Tieren und KI-Jagd)
+##   ... -- flora=0   (ohne Farne und Dornbüsche der Karte; seit 2026-12-22 wie im Skirmish mit)
 ##   ... -- fog=0   (ohne Nebel des Krieges; seit 2026-12-20 wie im Skirmish mit Nebel)
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
@@ -37,9 +38,11 @@ func _initialize() -> void:
 	var tribe_count: int = 4
 	var with_fog: bool = true
 	var with_animals: bool = true
+	var with_flora: bool = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("fog="): with_fog = a.trim_prefix("fog=") != "0"
 		if a.begins_with("animals="): with_animals = a.trim_prefix("animals=") != "0"
+		if a.begins_with("flora="): with_flora = a.trim_prefix("flora=") != "0"
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")
 		elif a.begins_with("sim="): sim = float(a.trim_prefix("sim="))
 		elif a.begins_with("report="): report = float(a.trim_prefix("report="))
@@ -57,6 +60,7 @@ func _initialize() -> void:
 	var tribes: Array[Tribe] = []
 	for i in range(tribe_count): tribes.append(Tribe.new(i))
 	var tm: TreeManager = TreeManager.new(); tm.setup(td, nav)
+	tm.set_max_trees(MapGenerator.max_trees(map_id))
 	var wpm: WoodPileManager = WoodPileManager.new(); wpm.setup(td)
 	var um: UnitManager = UnitManager.new(); um.setup(td, nav, tribes, tm, wpm)
 	var bm: BuildingManager = BuildingManager.new(); bm.setup(td, nav, um, wpm)
@@ -88,6 +92,8 @@ func _initialize() -> void:
 		if i < kinds.size() and "personality" in ai:
 			ai.apply_personality(AIPersonality.from_id(StringName(kinds[i])))
 		ais.append(ai)
+	if with_flora:
+		print("Unterwuchs (Farne, Dornbüsche): %s" % MapFlora.plant(map_id, tm, anchors, seed_value))
 	fog.reveal_start_sites()
 	fog.refresh_all()
 	FogOfWar.active = fog
@@ -133,6 +139,7 @@ func _initialize() -> void:
 			for ai in ais: ai.tick_ai()
 		if (f + 1) % report_frames == 0:
 			_report(float(f + 1) * TICK, ais, tribes)
+			print("  Bäume %d (höchstens %d), Farne %d (höchstens %d)" % [tm.tree_count(), tm.max_trees, tm.fern_count(), tm.fern_cap()])
 			if am != null:
 				var hunts: Array[String] = []
 				for ai in ais:

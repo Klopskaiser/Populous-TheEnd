@@ -29,27 +29,13 @@ func _process(_delta: float) -> void:
 		visible = false
 		return
 	var count: int = 0
-	var waiting: Tribe = null
 	for u in _selection.selected:
 		# The tribe filter is the cheap belt-and-braces for the conversion case:
 		# the SelectionManager already drops converted units on the signal.
 		if is_instance_valid(u) and u.state != Unit.State.DEAD \
 				and u.tribe_id == _selection.player_tribe_id:
 			count += 1
-			if u is Brave and (u as Brave).hunt_waiting:
-				waiting = u.tribe
 	visible = count > 0
 	if visible:
 		text = str(count)
-		if waiting != null:
-			text += "  Jagd wartet: %s" % hunt_wait_reason(waiting)
 		position = get_viewport().get_mouse_position() + OFFSET
-
-
-## Why the braves of an area hunt stand still (Tribe.hunt_meat_wanted).
-static func hunt_wait_reason(t: Tribe) -> String:
-	if t.housed_breeders() <= 0:
-		return "niemand wohnt in Hütten"
-	if t.meat_paused():
-		return "Bevölkerung voll"
-	return "genug Fleisch"

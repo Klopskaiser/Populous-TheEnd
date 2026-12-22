@@ -91,7 +91,7 @@ func _snap_props() -> void:
 				u.settle_on_ground(td.get_height(u.position.x, u.position.z))
 				u._sync_soa_pos()
 	if ctx.tree_manager != null:
-		for tree in ctx.tree_manager.trees:
+		for tree in ctx.tree_manager.trees_in_rect(grown):
 			if not is_instance_valid(tree):
 				continue
 			if grown.has_point(_world_cell(tree.position)):

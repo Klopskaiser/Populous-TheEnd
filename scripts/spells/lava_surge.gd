@@ -170,17 +170,17 @@ func _sector_dir(i: int) -> Vector3:
 func _ignite_covered_units() -> void:
 	if unit_manager == null:
 		return
-	for u in unit_manager.get_units_in_radius(position, _front_radius):
+	for u in unit_manager.get_units_touching(position, _front_radius, true):
 		if u.state == Unit.State.DEAD or u.is_airborne():
 			continue   # airborne units (thrown, airship deck) pass over the lava
 		var dx: float = u.position.x - position.x
 		var dz: float = u.position.z - position.z
-		if dx * dx + dz * dz > _sector_radius_at(dx, dz) ** 2:
+		if not LavaCommon.disc_touches(u, position, _sector_radius_at(dx, dz)):
 			continue
 		# Pass this surge as the fire source: a fire ram in the lava takes ONE
 		# life from a given puddle no matter how long it stands there; a fresh
 		# surge (new catapult shot) is a new source and costs another life.
-		u.ignite(position, self)
+		u.lava_contact(position, self)
 	# Animals under the sheet burn alike (plans/10p stage 2); fliers pass over.
 	for a in AnimalHarm.near(position, _front_radius):
 		if a.state == Animal.State.FLY:

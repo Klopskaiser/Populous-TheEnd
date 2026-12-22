@@ -667,6 +667,27 @@ func test_camera_has_one_far_zoom_stage() -> void:
 	check_near(CameraRig.next_boom(90.0, 1, 4.0, 8.0, 90.0, 1.0), 90.0, "factor 1 switches the stage off")
 
 
+## User request 2026-12-22: closer than the old limit of 8 m, with a tilted camera; the
+## view from 8 m outwards stays as it was.
+func test_camera_near_range_tilts() -> void:
+	check_near(CameraRig.next_boom(12.0, -1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 8.0, "the old limit stays a stop")
+	check_near(CameraRig.next_boom(9.0, -1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 8.0, "also from an odd distance")
+	check_near(CameraRig.next_boom(8.0, -1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 7.5, "one more tick goes nearer in small steps")
+	check_near(CameraRig.next_boom(4.2, -1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 4.0, "down to the near limit")
+	check_near(CameraRig.next_boom(4.0, -1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 4.0, "and there it ends")
+	check_near(CameraRig.next_boom(7.8, 1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 8.0, "out again it stops at the old limit")
+	check_near(CameraRig.next_boom(8.0, 1, 4.0, 8.0, 90.0, 1.3, 4.0, 0.5), 12.0, "and goes on in the old steps")
+	for boom: float in [8.0, 12.0, 45.0, 90.0, 117.0, 2000.0]:
+		check(CameraRig.near_share(boom, 4.0, 8.0) == 0.0, "no tilt at %.0f m" % boom)
+	check_near(CameraRig.near_share(4.0, 4.0, 8.0), 1.0, "full tilt at the near limit")
+	var last: float = 0.0
+	for boom: float in [7.5, 7.0, 6.0, 5.0, 4.5]:
+		var share: float = CameraRig.near_share(boom, 4.0, 8.0)
+		check(share > last and share < 1.0, "the tilt grows on the way in (%.1f m)" % boom)
+		last = share
+	check(CameraRig.near_share(5.0, 0.0, 8.0) == 0.0, "near_boom 0 switches the range off")
+
+
 ## Nutzervorgabe 2026-12-06: Zauber mit Wirkbereich zeigen ihn bei der Zielwahl in echter Groesse.
 func test_spell_area_rings_match_the_effect_radius() -> void:
 	check_near(float(SpellTargeting.area_rings(&"volcano")[0][0]), Balance.VOLCANO_RADIUS, "volcano")

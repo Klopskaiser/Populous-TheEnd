@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ca8q7krl1ngy5"
-path="res://.godot/imported/training_hall_hirnholz.png-82bb343bb35b3f2fac26798a1ac8dc7a.ctex"
+uid="uid://ceix0xs7wh86d"
+path="res://.godot/imported/training_hall_halle_hellholz.png-5e27ba246a055f6a3a394d3432c980b0.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "870e09584a764dc6170844a33237175a"
+"md5": "c6b68f3dd6d1e38b4382de69ee686c83"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_hirnholz.png"
-dest_files=["res://.godot/imported/training_hall_hirnholz.png-82bb343bb35b3f2fac26798a1ac8dc7a.ctex"]
+source_file="res://assets/models/buildings/training_hall_halle_hellholz.png"
+dest_files=["res://.godot/imported/training_hall_halle_hellholz.png-5e27ba246a055f6a3a394d3432c980b0.ctex"]
 
 [params]
 

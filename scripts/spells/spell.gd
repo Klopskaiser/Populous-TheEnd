@@ -20,6 +20,9 @@ var max_charges: int = 4
 ## she walks closer first when the target lies beyond it. The targeting UI
 ## shows this radius around her while the spell is armed.
 var cast_range: float = 9.0
+## Damage spells (user spec 2026-12-22): aimed at an enemy golem, the range counts to the rim of
+## her hit circle (Shaman._cast_dist), not to the aimed point.
+var reaches_body: bool = false
 var charges: int = 0
 ## Whether the tribe pays mana into this spell. Toggled with a right-click on
 ## its button; every spell starts ON. Switching one OFF frees its share of the

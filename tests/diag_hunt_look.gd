@@ -109,12 +109,7 @@ func _run(game_state: Node) -> void:
 	for b in braves:
 		if (b as Brave).has_hunt_area() and b.hunt_animal != null:
 			hunting += 1
-	# The few hut people of the start need one meat or none: the other braves wait.
-	var waiting: int = braves.filter(func(b: Unit) -> bool: return (b as Brave).hunt_waiting).size()
-	var housed: int = tribe.housed_breeders()
-	_check(hunting == mini(3, int(ceil(housed / 10.0))) and hunting + waiting == 3,
-		"%d Huettenleute: %d Braves jagen, %d warten" % [housed, hunting, waiting])
-	print("       Hinweis am Mauszeiger: ", main.find_children("*", "CursorCountLabel", true, false)[0].text)
+	_check(hunting == 3, "%d Braves jagen (keine Pause, auch wenn alle Fleisch haben)" % hunting)
 	_check(sel.tree_mark.active_marks() >= herd.size(), "Ringe um das Rudel (%d)" % sel.tree_mark.active_marks())
 	await _shot("3_gebiet_ringe")
 

@@ -299,7 +299,7 @@ static func terrain_page() -> String:
 		"Steigt der Boden auf einem Meter um mehr als %s m, ist er zu steil zum Gehen; die Wege führen " \
 		% _num(TerrainData.MAX_SLOPE) + "dann außen herum.")
 	t += _entry("Bodendeko", "nur zum Ansehen",
-		"Grasbüschel, Feldsteine und Dünen sind Schmuck: sie halten niemanden auf und verändern " \
+		"Grasbüschel, Pilze, Feldsteine und Dünen sind Schmuck: sie halten niemanden auf und verändern " \
 		+ "das Gelände nicht. Auf verbranntem Boden zieht sich das Gras zurück und " \
 		+ "wächst mit dem Boden wieder nach.")
 	t += _h("Bäume")
@@ -324,9 +324,14 @@ static func terrain_page() -> String:
 		"Wächst nur auf Sand, dort %s-mal so schnell wie die Tanne. Abseits vom Sand wächst sie nicht " \
 		% _factor(float(palm.growth_home)) + "weiter und sprosst nicht.", &"tree_palm")
 	t += _entry("Dornbusch", _tree_facts(TreeResource.TreeType.THORN),
-		"Nur in manchen Welten der Kampagne. Ein Dickicht, durch das niemand kommt und auf dem " \
+		"In der Kampagne und auf manchen Karten. Ein Dickicht, durch das niemand kommt und auf dem " \
 		+ "nichts gebaut werden kann. Er wächst nicht und sprosst nicht. Braves roden ihn wie " \
 		+ "einen Baum, Feuer brennt ihn nieder; danach ist der Weg frei.")
+	t += _entry("Farn", "%s, nur ausgewachsen" % _tree_facts(TreeResource.TreeType.FERN),
+		("Unterwuchs, wächst überall außer auf Sand und doppelt so schnell wie die Tanne. Auf freien " \
+		+ "Flächen breitet er sich auch doppelt so schnell aus, neben anderen Bäumen nur halb so gut. " \
+		+ "Junger Farn gibt kein Holz und wird bei Fällaufträgen stehen gelassen; wer dort baut, räumt " \
+		+ "ihn weg. Er hält niemanden auf. Feuer, Stürme und Bolzen vernichten ihn."), &"tree_fern")
 	return t
 
 
@@ -338,16 +343,17 @@ static func _factor(v: float) -> String:
 ## "bis 4 Holz" from the type's highest stage.
 static func _tree_facts(type: int) -> String:
 	var top: int = int(Balance.TREE_TYPE_PARAMS[type].max_stage)
-	return "bis %d Holz" % Balance.TREE_YIELDS[top]
+	return "bis %d Holz" % int(Balance.TREE_TYPE_PARAMS[type].get("yields", Balance.TREE_YIELDS)[top])
 
 
 ## Hunted meat in one sentence (user spec 2026-12-21, plans/10p stage 4).
 static func hunt_meat_text() -> String:
 	return ("Braves bringen erlegte Tiere hierher (ohne Platz zur nächsten Hütte): jedes Tier gibt " \
-		+ "sofort %d Leuten in den Hütten, die kein Farmfleisch haben, %s s lang +%d %% Nachwuchs und " \
-		+ "verfällt, wenn schon alle versorgt sind oder die Bevölkerung voll ist.") % [
+		+ "sofort %d Leuten in den Hütten, die kein Farmfleisch haben, %s s lang +%d %% Nachwuchs. " \
+		+ "Sind schon alle versorgt, setzt es den ältesten Jagdbonus wieder auf %s s; es verfällt nur, wenn " \
+		+ "Farmfleisch alle versorgt.") % [
 			Balance.MEAT_BUFF_PEOPLE, _num(Balance.MEAT_BUFF_TIME),
-			int(round(Balance.HUNT_MEAT_BONUS * 100.0))]
+			int(round(Balance.HUNT_MEAT_BONUS * 100.0)), _num(Balance.MEAT_BUFF_TIME)]
 
 
 ## Hand-written descriptions per build-menu id (values come from Balance).
@@ -810,19 +816,22 @@ static func _spell_text(id: StringName) -> String:
 				+ "feindliche Einheit schwer und schleudert die Nachbarn weg. Ungehärtete Goleminnen trifft er " \
 				+ "doppelt. Luftschiffe stürzen ab, Katapulte und Feuerrammen fangen Feuer, ebenso Bäume."
 		&"swarm":
-			return "Ein Insektenschwarm zieht umher, versetzt gegnerische Einheiten in Panik und macht leichten " \
-				+ "Schaden."
+			return "Ein Insektenschwarm zieht zur größten Menge aus Menschen und Tieren, versetzt gegnerische " \
+				+ "Einheiten in Panik und kostet sie %d Lebenspunkte je Sekunde. Tiere fliehen vor ihm. " % Balance.SWARM_DPS \
+				+ "Fahrzeugen schadet er nicht."
 		&"landbridge":
 			return "Hebt einen breiten Landstreifen von der Schamanin zum Ziel an — eine Brücke über Wasser " \
 				+ "oder eine gerade Rampe an Land."
 		&"tornado":
-			return "Ein wandernder Wirbel, der Einheiten hochreißt und Gebäude Stufe um Stufe zerlegt."
+			return "Ein wandernder Wirbel, der Einheiten hochreißt und Gebäude Stufe um Stufe zerlegt. Ungehärtete " \
+				+ "Goleminnen verlieren %d Lebenspunkte je Sekunde, solange er sie berührt." % int(Balance.TORNADO_GOLEM_DPS)
 		&"earthquake":
 			return "Der Boden bricht entlang einer Linie auf (%s m Radius): Gebäude verlieren zwei Stufen, " \
 				% _num(Balance.EARTHQUAKE_RADIUS) + "Einheiten nehmen Schaden, kurz fließt Lava."
 		&"volcano":
 			return "Hebt einen bleibenden Berg mit Krater (%s m Radius), um den eine Weile Lava brennt — " \
-				% _num(Balance.VOLCANO_RADIUS) + "auch eigene Einheiten."
+				% _num(Balance.VOLCANO_RADIUS) + "auch eigene Einheiten. Lava kostet " \
+				+ "jede Sekunde %d Lebenspunkte, Goleminnen %d." % [Balance.LAVA_CONTACT_DAMAGE, Balance.LAVA_GOLEM_CONTACT_DAMAGE]
 		&"firestorm":
 			return "%s s lang regnen Feuerbälle auf %s m Umkreis und setzen Einheiten in Brand; " \
 				% [_num(Balance.FIRESTORM_DURATION), _num(Balance.FIRESTORM_SPREAD_RADIUS)] \
@@ -835,8 +844,9 @@ static func _spell_text(id: StringName) -> String:
 			return "Senkt das Land im Umkreis von %s m um bis zu %s m ab; an der Küste läuft es voll Wasser." \
 				% [_num(Balance.SINK_RADIUS), _num(Balance.SINK_DEPTH)]
 		&"supertornado":
-			return "Ein riesiger Wirbel (%s m Radius) mit %d kleinen Tornados um sich herum." \
-				% [_num(Balance.SUPERTORNADO_RADIUS), Balance.SUPERTORNADO_SATELLITE_COUNT]
+			return "Ein riesiger Wirbel (%s m Radius) mit %d kleinen Tornados um sich herum. Ungehärtete " \
+				% [_num(Balance.SUPERTORNADO_RADIUS), Balance.SUPERTORNADO_SATELLITE_COUNT] \
+				+ "Goleminnen kostet er %d Lebenspunkte je Sekunde." % int(Balance.SUPERTORNADO_GOLEM_DPS)
 		&"hypnosis":
 			return "Gegner in einem Quadrat von %s m gehören %s s lang dir und lassen sich steuern." \
 				% [_num(Balance.HYPNOSIS_AREA_SIZE), _num(Balance.HYPNOSIS_DURATION)]

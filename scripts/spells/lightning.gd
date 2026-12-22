@@ -25,6 +25,7 @@ func _init() -> void:
 	charge_cost = Balance.SPELL_LIGHTNING_CHARGE_COST
 	max_charges = Balance.SPELL_LIGHTNING_MAX_CHARGES
 	cast_range = Balance.SPELL_LIGHTNING_CAST_RANGE
+	reaches_body = true
 
 
 func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
@@ -158,7 +159,7 @@ func _vehicle_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> CrewedVehi
 	return best
 
 
-## Measured to the rim of a big body's target circle (a golem, 2026-11-23): a click on his body
+## Measured to the rim of a big body's hit circle (a golem, 2026-11-23): a click on his body
 ## hits him even far from his middle. Ties (inside his circle) go to the nearer middle.
 func _nearest_enemy(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Unit:
 	if ctx.unit_manager == null:
@@ -166,12 +167,11 @@ func _nearest_enemy(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Unit:
 	var best: Unit = null
 	var best_d: float = INF
 	var best_c: float = INF
-	for u in ctx.unit_manager.get_units_in_radius(target,
-			TARGET_RADIUS + ctx.unit_manager.max_target_radius()):
+	for u in ctx.unit_manager.get_units_touching(target, TARGET_RADIUS):
 		if u.state == Unit.State.DEAD or u.tribe_id == tribe.id:
 			continue
 		var c: float = Vector2(u.position.x - target.x, u.position.z - target.z).length()
-		var d: float = UnitManager.rim_dist(target, u)
+		var d: float = UnitManager.body_dist(target, u)
 		if d > TARGET_RADIUS:
 			continue
 		if d < best_d or (d == best_d and c < best_c):

@@ -24,7 +24,8 @@ const HOTKEY_SPELLS: Array[StringName] = [
 const DEVICE_SPELLS: Array[StringName] = [&"fireball", &"lightning", &"tornado", &"supertornado"]
 ## Spells that lock onto an enemy GOLEM under the cursor the same way, with the same red blink of its
 ## ring (user spec 2026-11-23: lightning on a golem shows its target ring like on an airship).
-const GOLEM_SPELLS: Array[StringName] = [&"lightning"]
+## The fireball too since 2026-12-22: it flies at her body, from its range measured to her hit circle.
+const GOLEM_SPELLS: Array[StringName] = [&"fireball", &"lightning"]
 
 var _tribe_commands: TribeCommands = null
 var _tribe: Tribe = null

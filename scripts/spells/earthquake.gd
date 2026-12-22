@@ -41,6 +41,7 @@ func _init() -> void:
 	charge_cost = Balance.SPELL_EARTHQUAKE_CHARGE_COST
 	max_charges = Balance.SPELL_EARTHQUAKE_MAX_CHARGES
 	cast_range = Balance.SPELL_EARTHQUAKE_CAST_RANGE
+	reaches_body = true
 	effect_delay = Balance.SPELL_EFFECT_DELAY_LATE
 
 
@@ -169,7 +170,7 @@ func _hit_buildings(tribe: Tribe, target: Vector3, ctx: SpellContext) -> void:
 func _hit_units(tribe: Tribe, target: Vector3, ctx: SpellContext) -> void:
 	var caster: Unit = tribe.shaman if tribe != null else null
 	var attacker = caster if (caster != null and is_instance_valid(caster)) else null
-	for u in ctx.unit_manager.get_units_in_radius(target, RADIUS):
+	for u in ctx.unit_manager.get_units_touching(target, RADIUS):
 		if u.state == Unit.State.DEAD or u.tribe_id == tribe.id:
 			continue
 		u.take_damage(UNIT_DAMAGE, attacker)

@@ -406,6 +406,7 @@ unverändert (Tanne 2,2 m, Laubbaum 2,5 m, Bambus 1,95 m, Palme 2,75 m):
 | `tree_leaf.glb` | Laubbaum | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 (Breite × 0,75) | wächst auf Gras schneller |
 | `tree_bamboo.glb` | Bambus | 0,3 · 0,9 · 1,5 (nur 3 Stufen, `TREE_BAMBOO_FULL_SCALE`) | nur auf Gras, steht dicht |
 | `tree_palm.glb` | Palme | 0,28 · 0,75 · 1,4 · 2,0 (nur 4 Stufen) | nur auf Sand |
+| `../decor/ferns.glb` | Farn (`fern_2`, `fern_3`) | 0,3 · 0,5 · 0,75 · 1,0 · 1,25 | nicht auf Sand, 1 Holz nur ausgewachsen |
 
 - Stufe 0 ist der Sämling: **0,28-fach** — das Modell sollte auch so klein noch lesbar
   sein (dünner Stamm, kleine Krone).

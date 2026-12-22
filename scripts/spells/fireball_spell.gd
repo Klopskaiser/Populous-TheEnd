@@ -10,6 +10,7 @@ func _init() -> void:
 	charge_cost = Balance.SPELL_FIREBALL_CHARGE_COST
 	max_charges = Balance.SPELL_FIREBALL_MAX_CHARGES
 	cast_range = Balance.SPELL_FIREBALL_CAST_RANGE
+	reaches_body = true
 
 
 func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:

@@ -10,6 +10,7 @@ func _init() -> void:
 	charge_cost = Balance.SPELL_TORNADO_CHARGE_COST
 	max_charges = Balance.SPELL_TORNADO_MAX_CHARGES
 	cast_range = Balance.SPELL_TORNADO_CAST_RANGE
+	reaches_body = true
 
 
 func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:

@@ -62,6 +62,7 @@ const MODELS: Dictionary = {
 const TREES: Dictionary = {
 	&"tree_standard": TreeResource.TreeType.STANDARD, &"tree_leaf": TreeResource.TreeType.LEAF,
 	&"tree_bamboo": TreeResource.TreeType.BAMBOO, &"tree_palm": TreeResource.TreeType.PALM,
+	&"tree_fern": TreeResource.TreeType.FERN,
 }
 ## The world shots: map, its seed, the game's camera pitch.
 const WORLD_SEED: int = 7

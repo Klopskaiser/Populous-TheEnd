@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxcvhybp3arj6"
-path="res://.godot/imported/training_hall_fachwerk.png-20b125a3965c8830228bb11a5c8ef5e2.ctex"
+uid="uid://b6un7c8s5wr2a"
+path="res://.godot/imported/training_hall_halle_zifferblatt.png-b1e895c66f90ae97b107907078d38eea.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "00967fb54fa378632fd22862c89e91b3"
+"md5": "3b6e42c060a9fcdd137f904c2b28c10e"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_fachwerk.png"
-dest_files=["res://.godot/imported/training_hall_fachwerk.png-20b125a3965c8830228bb11a5c8ef5e2.ctex"]
+source_file="res://assets/models/buildings/training_hall_halle_zifferblatt.png"
+dest_files=["res://.godot/imported/training_hall_halle_zifferblatt.png-b1e895c66f90ae97b107907078d38eea.ctex"]
 
 [params]
 

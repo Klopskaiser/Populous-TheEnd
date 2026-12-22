@@ -5,7 +5,8 @@ class_name MissionHud extends Control
 ## bars, the title card, a white flash and the skip hint. Listens to MissionDirector.
 ##
 ## While a cutscene runs it takes keys and mouse buttons away from the game: space,
-## enter or escape skip the cutscene, everything else is swallowed.
+## enter or escape skip the cutscene, everything else is swallowed. The goal list and
+## `side_panel` (the side bar) fade out with the bars coming in (user request 2026-12-22).
 
 const GOALS_WIDTH: float = 300.0
 const GOALS_TOP: float = 64.0
@@ -17,6 +18,9 @@ const BAR_TIME: float = 0.35
 const TITLE_FADE: float = 0.6
 const C_DONE: Color = Color(0.55, 0.85, 0.45)
 const C_FAILED: Color = Color(0.85, 0.3, 0.25)
+
+## Fades out for the length of a cutscene, set by Main (the side bar).
+var side_panel: Control = null
 
 var _director: MissionDirector = null
 var _goal_box: VBoxContainer = null
@@ -203,6 +207,7 @@ func _process(delta: float) -> void:
 		_bar_bottom.offset_top = -h
 		_bar_top.visible = _bars_shown > 0.0
 		_bar_bottom.visible = _bars_shown > 0.0
+		_fade_panels()
 	if _title_left > 0.0:
 		_title_left -= delta
 		var since: float = _title_length - _title_left
@@ -214,6 +219,16 @@ func _process(delta: float) -> void:
 		_flash.color.a = clampf(_flash_left / maxf(_flash_length, 0.01), 0.0, 1.0)
 		if _flash_left <= 0.0:
 			_flash.visible = false
+
+
+## Goal list and side bar give way to the bars and come back with them.
+func _fade_panels() -> void:
+	var goals: Control = _goal_box.get_parent() as Control
+	goals.modulate.a = 1.0 - _bars_shown
+	goals.visible = _bars_shown < 1.0 and _director != null and not _director.objectives.is_empty()
+	if side_panel != null:
+		side_panel.modulate.a = 1.0 - _bars_shown
+		side_panel.visible = _bars_shown < 1.0
 
 
 func _input(event: InputEvent) -> void:
@@ -247,7 +262,7 @@ func _refresh_goals() -> void:
 			label.text = goal_text(o)
 			label.add_theme_color_override("font_color", goal_color(o))
 			_goal_box.add_child(label)
-	(_goal_box.get_parent() as Control).visible = not _director.objectives.is_empty()
+	_fade_panels()
 
 
 func _on_line_shown(speaker: String, text: String, _seconds: float) -> void:

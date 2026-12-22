@@ -9,7 +9,12 @@ class_name MissionDirector extends Node
 ## lines and cutscenes (real time, also while a frozen cutscene pauses the tree).
 ##
 ## Cutscenes are a list of steps, played one after the other:
-##   {"cam": Vector3, "boom": float, "time": float}  glide the view there
+##   {"cam": Vector3, "boom": float, "time": float}  glide the view there; a boom below
+##                                                   8 m (down to CameraRig.near_boom, 4)
+##                                                   tilts it to a view from the side.
+##                                                   Optional: "yaw" (radians) turns it
+##                                                   (look_yaw), "arc" (metres) lifts it
+##                                                   on the way between two close views
 ##   {"say": line id}                                show and speak a line, wait for it
 ##   {"wait": seconds}
 ##   {"call": Callable}                              do something (spawn, order, goal)
@@ -95,9 +100,13 @@ var _cam_from: Vector3 = Vector3.ZERO
 var _cam_from_boom: float = 0.0
 var _cam_to: Vector3 = Vector3.ZERO
 var _cam_to_boom: float = 0.0
+var _cam_from_yaw: float = 0.0
+var _cam_to_yaw: float = 0.0
+var _cam_arc: float = 0.0
 var _cam_moving: bool = false
 var _saved_view: Vector3 = Vector3.ZERO
 var _saved_boom: float = 45.0
+var _saved_yaw: float = 0.0
 var _pending_cutscenes: Array = []
 
 var _spawn_taken: Dictionary = {}
@@ -617,6 +626,12 @@ func in_cutscene() -> bool:
 	return _cut_active
 
 
+## The "yaw" of a cam step that looks from `from` towards `to`, turned by
+## `turn_degrees` (positive: the camera swings to the left of that line of sight).
+static func look_yaw(from: Vector3, to: Vector3, turn_degrees: float = 0.0) -> float:
+	return wrapf(atan2(from.x - to.x, from.z - to.z) + deg_to_rad(turn_degrees), -PI, PI)
+
+
 ## Plays `steps` (see the class comment). `freeze` pauses the world meanwhile;
 ## `return_camera` glides the view back to the shaman at the end. A cutscene asked for
 ## while another runs follows it.
@@ -638,8 +653,9 @@ func play_cutscene(steps: Array, freeze: bool = false, return_camera: bool = tru
 		line_cleared.emit()
 	if camera != null:
 		camera.set("input_locked", true)
-		_saved_view = camera.global_position
+		_saved_view = camera.position   # a child of Main, so the world position too
 		_saved_boom = float(camera.call("boom"))
+		_saved_yaw = camera.rotation.y
 	if freeze and is_inside_tree():
 		get_tree().paused = true
 	cutscene_started.emit()
@@ -658,6 +674,7 @@ func skip_cutscene() -> void:
 	if voice != null:
 		voice.stop()
 	if camera != null and _cut_return:
+		camera.rotation.y = _saved_yaw
 		camera.call("set_view", _return_target(), _saved_boom)
 	_finish_cutscene()
 
@@ -686,8 +703,9 @@ func _advance_cutscene(delta: float) -> void:
 	if _cam_moving and camera != null:
 		var t: float = clampf(_step_time / maxf(_step_length, 0.01), 0.0, 1.0)
 		t = t * t * (3.0 - 2.0 * t)
+		camera.rotation.y = lerp_angle(_cam_from_yaw, _cam_to_yaw, t)
 		camera.call("set_view", _cam_from.lerp(_cam_to, t),
-			lerpf(_cam_from_boom, _cam_to_boom, t))
+			lerpf(_cam_from_boom, _cam_to_boom, t) + _cam_arc * 4.0 * t * (1.0 - t))
 	if _step_time >= _step_length:
 		_next_step()
 
@@ -727,11 +745,15 @@ func _next_step() -> void:
 			_step_length = float(step.get("time", 1.0))
 			if camera == null:
 				continue
-			_cam_from = camera.global_position
+			_cam_from = camera.position
 			_cam_from_boom = float(camera.call("boom"))
 			_cam_to = _return_target() if step.has("cam_return") else step["cam"]
 			_cam_to_boom = _saved_boom if step.has("cam_return") \
 				else float(step.get("boom", _cam_from_boom))
+			_cam_from_yaw = camera.rotation.y
+			_cam_to_yaw = _saved_yaw if step.has("cam_return") \
+				else float(step.get("yaw", _cam_from_yaw))
+			_cam_arc = float(step.get("arc", 0.0))
 			_cam_moving = true
 			return
 

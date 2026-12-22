@@ -634,37 +634,25 @@ var hunt_meat_delivered: int = 0
 
 
 ## A brave brought a killed animal home (Brave._deliver_prey): one meat, whatever its size.
-## It becomes a buff at once — there is no store. It is forfeited while the running buffs
-## (farm and hunt) already cover every hut worker or the meat rests (meat_paused).
+## It works at once — there is no store: a new buff while hut people are uncovered, else it
+## renews the oldest hunt buff to the full time (user spec 2026-12-22; also while the tribe is
+## full and the clocks stand still). Forfeited only when farm meat covers every hut worker or
+## nobody lives in the huts.
 func deliver_hunt_meat() -> void:
 	hunt_meat_delivered += 1
 	var housed: int = housed_breeders()
-	if meat_paused() or farm_meat_people(housed) + hunt_meat_people(housed) >= housed:
+	var farm: int = farm_meat_people(housed)
+	if farm >= housed:
 		return
-	hunt_buffs.append(Balance.MEAT_BUFF_TIME)
+	if farm + hunt_meat_people(housed) < housed:
+		hunt_buffs.append(Balance.MEAT_BUFF_TIME)
+	else:
+		var oldest: int = 0
+		for i in range(1, hunt_buffs.size()):
+			if hunt_buffs[i] < hunt_buffs[oldest]:
+				oldest = i
+		hunt_buffs[oldest] = Balance.MEAT_BUFF_TIME
 	meat_breeding_bonus = farm_meat_bonus(housed) + hunt_meat_bonus(housed)
-
-
-## Would one more hunted meat become a buff? Not while the meat rests or every hut worker is
-## covered by the running buffs and the meat on its way: prey being carried and animals being
-## hunted by braves, one meat each. An area hunt waits meanwhile (Brave._tick_hunt_area).
-func hunt_meat_wanted() -> bool:
-	var housed: int = housed_breeders()
-	if housed <= 0 or meat_paused():
-		return false
-	var open: int = housed - farm_meat_people(housed) - hunt_meat_people(housed)
-	if open <= 0:
-		return false
-	var coming: int = 0
-	var hunted: Dictionary = {}
-	for u in units:
-		if not is_instance_valid(u) or not (u is Brave) or u.state != Unit.State.HUNT:
-			continue
-		if (u as Brave).hunt_prey:
-			coming += 1
-		elif u.hunt_animal != null and not u.hunt_animal.plague:   # a plague animal hardly ever brings any
-			hunted[u.hunt_animal] = true   # several hunters on one animal bring one meat
-	return open > (coming + hunted.size()) * Balance.MEAT_BUFF_PEOPLE
 
 
 ## One meat off the fullest farm rack; false when no farm has any.

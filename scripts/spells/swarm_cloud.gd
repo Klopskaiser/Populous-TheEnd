@@ -1,16 +1,18 @@
 class_name SwarmCloud extends Node3D
 
 ## The insect swarm entity: lives for LIFETIME seconds, flies toward the biggest
-## crowd of people around it (any tribe, user spec 2026-12-11; random drift when
-## there is none) and panics enemy units close to it (6 s each, refreshed while
-## they stay near) while dealing light damage. The caster's shaman is panic-immune but not
+## crowd of people and animals around it (any tribe, user spec 2026-12-11; animals
+## since 2026-12-22: they count as enemies; random drift when there is none) and panics
+## enemy units close to it (6 s each, refreshed while they stay near) while dealing
+## damage as long as they stay in it. Animals run from it, plague animals too. Vehicles
+## (steam tanks included) are not stung, only their crews; a golem is stung at her body. The caster's shaman is panic-immune but not
 ## damage-immune (she belongs to the caster's tribe anyway); ENEMY shamans
 ## shrug off the panic too (Unit.is_panic_immune) but take the damage.
 ## Ticked via the UnitManager projectile list.
 
 const LIFETIME: float = Balance.SWARM_LIFETIME
 const RADIUS: float = Balance.SWARM_RADIUS
-const DPS: int = Balance.SWARM_DPS  # light damage per second near the swarm
+const DPS: int = Balance.SWARM_DPS  # damage per second near the swarm
 const DRIFT_SPEED: float = Balance.SWARM_SPEED   # 1,5 -> 3,0 (2026-12-11)
 ## Seconds between two course changes (plus up to REDIRECT_JITTER at random).
 ## Shorter than before (1,2 + 0,8 s) since 2026-12-11: at twice the speed the
@@ -124,7 +126,7 @@ static func steer(velocity: Vector3, goal: Vector3, max_turn: float) -> Vector3:
 	return Vector3(cos(a) * speed, 0.0, sin(a) * speed)
 
 
-## Centre of the biggest crowd of people within SWARM_SEEK_RADIUS of `at`, or
+## Centre of the biggest crowd of people and animals within SWARM_SEEK_RADIUS of `at`, or
 ## Vector3.INF when no crowd (SWARM_SEEK_MIN_UNITS in the sting radius) is there.
 ## Any tribe counts (user spec 2026-12-11). Up to SWARM_SEEK_SAMPLES of them
 ## (every n-th of the query's unordered result) are tried as crowd centres; the
@@ -133,10 +135,12 @@ static func steer(velocity: Vector3, goal: Vector3, max_turn: float) -> Vector3:
 static func find_crowd(um: UnitManager, at: Vector3) -> Vector3:
 	if um == null:
 		return Vector3.INF
-	var people: Array[Unit] = []
+	var people: PackedVector3Array = PackedVector3Array()
 	for u in um.get_units_in_radius(at, Balance.SWARM_SEEK_RADIUS):
 		if is_person(u):
-			people.append(u)
+			people.append(u.position)
+	for a in AnimalHarm.near(at, Balance.SWARM_SEEK_RADIUS):
+		people.append(a.position)
 	if people.size() < Balance.SWARM_SEEK_MIN_UNITS:
 		return Vector3.INF
 	var step: int = maxi(1, int(ceil(float(people.size()) / float(Balance.SWARM_SEEK_SAMPLES))))
@@ -144,14 +148,14 @@ static func find_crowd(um: UnitManager, at: Vector3) -> Vector3:
 	var best_centre: Vector3 = Vector3.INF
 	var r2: float = RADIUS * RADIUS
 	for i in range(0, people.size(), step):
-		var c: Vector3 = people[i].position
+		var c: Vector3 = people[i]
 		var sum: Vector3 = Vector3.ZERO
 		var n: int = 0
 		for v in people:
-			var dx: float = v.position.x - c.x
-			var dz: float = v.position.z - c.z
+			var dx: float = v.x - c.x
+			var dz: float = v.z - c.z
 			if dx * dx + dz * dz <= r2:
-				sum += v.position
+				sum += v
 				n += 1
 		if n > best_count:
 			best_count = n
@@ -174,13 +178,14 @@ func _panic_nearby() -> void:
 		if u.state == Unit.State.DEAD or u.tribe_id == tribe_id:
 			continue
 		u.start_panic(position)   # panic-immune units (shamans) ignore this
+	AnimalHarm.scare_in_radius(position, RADIUS)
 
 
 func _sting_nearby() -> void:
 	if unit_manager == null:
 		return
-	for u in unit_manager.get_units_in_radius(position, RADIUS):
-		if u.state == Unit.State.DEAD or u.tribe_id == tribe_id:
+	for u in unit_manager.get_units_touching(position, RADIUS):
+		if u.state == Unit.State.DEAD or u.tribe_id == tribe_id or u is CrewedVehicle:
 			continue
 		u.note_harm(self)   # kill statistics: the sting counts for the caster
 		u.take_damage(DPS)

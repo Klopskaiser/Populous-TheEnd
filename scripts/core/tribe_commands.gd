@@ -186,8 +186,11 @@ func can_place_at(cell: Vector2i, footprint: Vector2i, orientation: int = 0,
 				return false
 			if nav_grid.is_cell_blocked_by_building(c):
 				return false
-			if not allow_trees and tree_manager != null and tree_manager.has_tree_at(c):
-				return false
+			if not allow_trees and tree_manager != null:
+				# Ferns never stand in the way: the workers clear them (2026-12-22).
+				var tree: TreeResource = tree_manager.tree_at(c)
+				if tree != null and not tree.is_undergrowth():
+					return false
 			if terrain.is_scorched(c):
 				return false   # nothing is built on burnt ground (2026-12-10)
 			if terrain.cell_height(c) <= TerrainData.SEA_LEVEL + 0.1:

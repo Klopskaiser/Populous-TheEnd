@@ -2103,6 +2103,10 @@ def main():
             gross = mit_kontur(toenen(a, m, STAMM_FARBEN['blau']), 6, glut=g)
             teile.append(gross.reshape(600, 2, 600, 2, 3).mean(axis=(1, 3)))
         speichern(os.path.join(BILDER, name + '_kopf.png'), np.concatenate(teile, axis=1))
+    elif MODUS == 'menue':              # 3D-Modell mit Clips fuer das Kampagnenmenue, siehe menue.py
+        import menue
+        menue.E = sys.modules[__name__]
+        menue.exportieren(figur, EINHEIT)
     else:
         raise RuntimeError('Modus unbekannt: ' + MODUS)
     if os.path.exists(TMP):

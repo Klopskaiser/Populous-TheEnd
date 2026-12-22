@@ -201,15 +201,17 @@ func _ignite_touching_units(step: float) -> void:
 	var hull_center: Vector3 = Vector3(mid.x, _head.y, mid.y)
 	var reach: float = _contact_half_width()
 	var hull_radius: float = lo.distance_to(hi) * 0.5 + reach
-	for u in unit_manager.get_units_in_radius(hull_center, hull_radius):
+	for u in unit_manager.get_units_touching(hull_center, hull_radius, true):
 		if u.state == Unit.State.DEAD or u.is_airborne():
 			continue   # airborne units (thrown, airship deck) pass over the lava
 		var touch: Vector3 = _covering_molten(molten, u.position)
+		if touch.y == INF and u.body_extent() > 0.0:
+			touch = _molten_under_body(molten, u)
 		if touch.y == INF:
 			continue
 		# This flow is the fire source: a fire ram takes ONE life from the
 		# flow no matter how long it stands in it (per-source throttle).
-		u.ignite(touch, self)
+		u.lava_contact(touch, self)
 	# Animals the molten segments cover burn alike (plans/10p stage 2); fliers pass over.
 	for a in AnimalHarm.near(hull_center, hull_radius):
 		if a.state == Animal.State.FLY:
@@ -309,6 +311,21 @@ func _covering_molten(molten: Array[Dictionary], at: Vector3) -> Vector3:
 		if absf(dx * -d.z + dz * d.x) > across_max:
 			continue
 		return p
+	return Vector3(0.0, INF, 0.0)
+
+
+## The same for a body larger than a point (golem, vehicle; user spec 2026-12-22): the first molten
+## segment whose contact box reaches under it — the box's point nearest to the body's middle.
+func _molten_under_body(molten: Array[Dictionary], u: Unit) -> Vector3:
+	var across_max: float = _contact_half_width()
+	for seg in molten:
+		var p: Vector3 = seg.pos
+		var d: Vector3 = seg.dir
+		var side: Vector3 = Vector3(-d.z, 0.0, d.x)
+		var rel: Vector3 = Vector3(u.position.x - p.x, 0.0, u.position.z - p.z)
+		if u.body_covers(p + d * clampf(rel.dot(d), -CONTACT_RADIUS, CONTACT_RADIUS)
+				+ side * clampf(rel.dot(side), -across_max, across_max)):
+			return p
 	return Vector3(0.0, INF, 0.0)
 
 

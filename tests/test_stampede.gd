@@ -147,12 +147,15 @@ func _tree_dist(w: Dictionary, p: Vector3) -> float:
 	return best
 
 
-func test_a_big_herd_may_send_two_mothers() -> void:
-	check(AnimalManager.second_mother_chance(3) == 0.0 and AnimalManager.second_mother_chance(4) == 0.3
-		and AnimalManager.second_mother_chance(5) == 0.5 and AnimalManager.second_mother_chance(6) == 0.5,
-		"none up to 3 animals, 30 % at 4, 50 % at 5")
-	for size in [3, 4, 5]:
-		var twice: int = 0
+func test_a_big_herd_sends_two_or_three_mothers() -> void:
+	check(AnimalManager.second_mother_chance(3) == 0.0 and AnimalManager.second_mother_chance(4) == 0.2
+		and AnimalManager.second_mother_chance(5) == 1.0 and AnimalManager.second_mother_chance(7) == 1.0,
+		"a second one never up to 3 animals, 20 % at 4, always from 5")
+	check(AnimalManager.third_mother_chance(4) == 0.0 and AnimalManager.third_mother_chance(5) == 0.5
+		and AnimalManager.third_mother_chance(7) == 1.0, "a third one: 50 % at 5, always from 6")
+	for size in [4, 5, 6]:
+		var mothers: Array[int] = [0, 0, 0, 0]
+		var shared: int = 0
 		for i in range(200):
 			var w: Dictionary = _pair_world if not _pair_world.is_empty() else _make_pair_world()
 			_clear_animals(w)
@@ -161,15 +164,39 @@ func test_a_big_herd_may_send_two_mothers() -> void:
 				w.am.add_animal(Animal.Kind.MONKEY, _at(w, 61 + k, 60), h)
 			w.am._birth_timers[h] = 0.0
 			w.am._tick_population(DT)
-			var feeding: Array = w.am.herds[h].filter(func(b: Animal) -> bool: return b.state == Animal.State.FEED)
-			if feeding.size() == 2:
-				twice += 1
-				if feeding[0].feed_tree == feeding[1].feed_tree:
-					twice += 1000   # never at the same tree
-		var share: float = float(twice) / 200.0
-		check(absf(share - AnimalManager.second_mother_chance(size)) < 0.11, "%d animals: %.2f" % [size, share])
+			var trees: Dictionary = {}
+			var feeding: int = 0
+			for b: Animal in w.am.herds[h]:
+				if b.state == Animal.State.FEED:
+					feeding += 1
+					trees[b.feed_tree] = true
+			mothers[mini(feeding, 3)] += 1
+			shared += feeding - trees.size()
+		check(shared == 0, "%d animals: each mother has a tree of her own" % size)
+		if size == 4:
+			check(mothers[1] + mothers[2] == 200 and absi(mothers[2] - 40) < 18, "4 animals: one, at times two (%s)" % [mothers])
+		elif size == 5:
+			check(mothers[2] + mothers[3] == 200 and absi(mothers[3] - 100) < 22, "5 animals: two or three (%s)" % [mothers])
+		else:
+			check(mothers[3] == 200, "6 animals: three (%s)" % [mothers])
 	_free(_pair_world)
 	_pair_world = {}
+
+
+func test_all_three_mothers_get_their_young() -> void:
+	var w: Dictionary = _world()
+	_grove(w)
+	w.am.fixed_capacity = 50
+	var h: int = w.am.add_animal(Animal.Kind.MONKEY, _at(w, 60, 60)).herd
+	for k in range(5):
+		w.am.add_animal(Animal.Kind.MONKEY, _at(w, 61 + k, 60), h)
+	w.am._birth_timers[h] = 0.0
+	w.am._tick_population(DT)
+	w.am._birth_timers[h] = 1000.0
+	_run(w, 25.0)
+	check(w.am.alive_count() == 9, "six monkeys, three young ones (%d animals)" % w.am.alive_count())
+	check(w.am.herds.size() == 2, "and the herd split")
+	_free(w)
 
 
 var _pair_world: Dictionary = {}
@@ -427,7 +454,7 @@ func test_the_plague_eats_wood_until_its_cap() -> void:
 	check(most > 20 and most <= 40, "never past four times the cap of 20 trees (%d)" % most)
 	var alone: int = 0
 	for herd in w.am.herds:
-		if (herd as Array).size() > Balance.ANIMAL_MONKEY_HERD_MAX + 2:
+		if (herd as Array).size() > Balance.ANIMAL_MONKEY_HERD_MAX + 3:
 			alone += 1
 	check(alone == 0, "their herds split")
 	_free(w)
@@ -476,6 +503,18 @@ func test_a_struck_plague_animal_bites_back() -> void:
 	var foe2: Unit = w.um.spawn_unit(BRAVE_SCENE, 0, _at(w, 42, 40))
 	w.am.hurt(wild, 5, foe2)
 	check(wild.state == Animal.State.FLEE, "a wild one still runs")
+	_free(w)
+
+
+func test_plague_monkeys_hit_as_hard_as_a_kick() -> void:
+	var w: Dictionary = _world()
+	var a: Animal = _plague(w, Animal.Kind.MONKEY, _at(w, 60, 60))
+	var foe: Unit = w.um.spawn_unit(WARRIOR_SCENE, 0, _at(w, 61, 60))
+	var full: int = foe.health
+	w.am.hurt(a, 5, foe)
+	w.am.tick(DT)
+	check(full - foe.health == Balance.MELEE_KICK and Balance.MELEE_KICK > Balance.MELEE_PUNCH,
+		"one blow is a brave's kick (%d)" % (full - foe.health))
 	_free(w)
 
 

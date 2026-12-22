@@ -252,6 +252,10 @@ func effective_burn_dps() -> float:
 	return minf(dps, Balance.BUFF_FIRE_RESIST_DPS_CAP) if breathes_fire() else dps
 
 
+func is_fire_resistant() -> bool:
+	return breathes_fire() or super.is_fire_resistant()
+
+
 ## Animals (plans/10p stage 3b): the dragon maid breathes at them from her breath's range
 ## (FlameBurst hits animals in the jet); every other shaman strikes in melee.
 func _hunt_reach() -> float:
@@ -472,7 +476,7 @@ func order_cast(spell: Spell, target: Vector3, ctx: SpellContext,
 	# range = the cast fails silently (charge kept), she stays put.
 	if garrison_housed and garrison_target != null and is_instance_valid(garrison_target):
 		var origin: Vector3 = garrison_target.center_world()
-		if _flat_dist(origin, target) > spell.cast_range + Watchtower.TOWER_RANGE_BONUS:
+		if _cast_dist(origin, target, spell, target_unit, ctx) > spell.cast_range + Watchtower.TOWER_RANGE_BONUS:
 			return false
 		# No wind-up here, so incantation and effect coincide — she still speaks
 		# it, and its critical priority guarantees it a slot.
@@ -486,7 +490,7 @@ func order_cast(spell: Spell, target: Vector3, ctx: SpellContext,
 	# or mid-flight = the cast fails silently (charge kept).
 	if rides_airborne():
 		var ship = siege_engine
-		if _flat_dist(ship.position, target) > spell.cast_range + Balance.AIRSHIP_RANGE_BONUS:
+		if _cast_dist(ship.position, target, spell, target_unit, ctx) > spell.cast_range + Balance.AIRSHIP_RANGE_BONUS:
 			return false
 		if ship.state == State.MOVE and not (ship is Airship and ship.halt_for_deck_cast()):
 			return false
@@ -580,7 +584,7 @@ func _tick_cast(delta: float) -> void:
 		_set_state(State.IDLE)
 		_emit_spell_warded(spell_id, ward)
 		return
-	var dist: float = _flat_dist(position, pending_target)
+	var dist: float = _cast_dist(position, pending_target, pending_spell, pending_target_unit, pending_ctx)
 	# A wind-up already running from a stalled spot just short of the range
 	# (CAST_STALL_RANGE_SLACK) goes on; it is not reset every tick.
 	var in_reach: bool = dist <= pending_spell.cast_range \
@@ -654,15 +658,48 @@ func _tick_cast(delta: float) -> void:
 ## called the cast off. Measured in a dense base: 23 of 192 casts failed.
 func _cast_approach_point() -> Vector3:
 	var reach: float = pending_spell.cast_range * APPROACH_RANGE_FRACTION
-	if _cast_goal != Vector3.INF and _flat_dist(_cast_goal_for, pending_target) < 1.0:
+	var centre: Vector3 = pending_target
+	var golem: Golem = aimed_golem(pending_target, pending_spell, pending_target_unit, pending_ctx)
+	if golem != null:
+		centre = golem.position   # up to the rim of her hit circle (see _cast_dist)
+		reach += golem.hit_radius()
+	if _cast_goal != Vector3.INF and _flat_dist(_cast_goal_for, centre) < 1.0:
 		return _cast_goal
-	_cast_goal_for = pending_target
-	_cast_goal = _reachable_spot_in_range(
-		stand_off_point(position, pending_target, reach), reach)
+	_cast_goal_for = centre
+	_cast_goal = _reachable_spot_in_range(stand_off_point(position, centre, reach), centre, reach)
 	return _cast_goal
 
 
-func _reachable_spot_in_range(stand_off: Vector3, reach: float) -> Vector3:
+## The enemy golem a damage spell aims at (Spell.reaches_body): the locked one, else the one
+## whose hit circle holds the aimed point (the nearest middle, if several do), or null.
+func aimed_golem(target: Vector3, spell: Spell, locked: Unit, ctx: SpellContext) -> Golem:
+	if spell == null or not spell.reaches_body:
+		return null
+	if locked != null:
+		return (locked as Golem) if is_instance_valid(locked) and locked is Golem else null
+	if ctx == null or ctx.unit_manager == null:
+		return null
+	var best: Golem = null
+	var best_d: float = INF
+	for u in ctx.unit_manager.vehicles:
+		if not is_instance_valid(u) or not (u is Golem) or u.state == State.DEAD or u.tribe_id == tribe_id:
+			continue
+		var d: float = _flat_dist(u.position, target)
+		if d <= u.hit_radius() and d < best_d:
+			best_d = d
+			best = u as Golem
+	return best
+
+
+## Distance that counts for the cast range: to the aimed point — for a damage spell on an enemy
+## golem to the rim of her hit circle (user spec 2026-12-22), so a giant is cast at from farther off.
+func _cast_dist(from: Vector3, target: Vector3, spell: Spell, locked: Unit, ctx: SpellContext) -> float:
+	var d: float = _flat_dist(from, target)
+	var golem: Golem = aimed_golem(target, spell, locked, ctx)
+	return d if golem == null else minf(d, UnitManager.body_dist(from, golem))
+
+
+func _reachable_spot_in_range(stand_off: Vector3, target: Vector3, reach: float) -> Vector3:
 	if nav_grid == null:
 		return stand_off
 	var home: int = nav_grid.island_at(nav_grid.nearest_walkable_cell(
@@ -672,7 +709,7 @@ func _reachable_spot_in_range(stand_off: Vector3, reach: float) -> Vector3:
 		return stand_off
 	if _can_swim and nav_grid.is_cell_swimmable(so_cell):
 		return stand_off   # the lamia casts from the water just as well
-	var centre: Vector2i = nav_grid.world_to_cell(pending_target)
+	var centre: Vector2i = nav_grid.world_to_cell(target)
 	var r: int = int(ceil(reach / TerrainData.CELL_SIZE))
 	var best: Vector3 = stand_off
 	var best_d: float = INF
@@ -682,7 +719,7 @@ func _reachable_spot_in_range(stand_off: Vector3, reach: float) -> Vector3:
 			if not nav_grid.is_cell_walkable(c):
 				continue
 			var w: Vector3 = nav_grid.cell_to_world(c)
-			if _flat_dist(w, pending_target) > reach:
+			if _flat_dist(w, target) > reach:
 				continue
 			if nav_grid.island_at(c) != home:
 				continue

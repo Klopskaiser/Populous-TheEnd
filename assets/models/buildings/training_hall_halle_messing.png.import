@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qa8ocpjuv00q"
-path="res://.godot/imported/training_hall_schindel.png-249c5ec8d984c8ea8a55e62f5a4f85bf.ctex"
+uid="uid://tjnd1qbexjls"
+path="res://.godot/imported/training_hall_halle_messing.png-53d4da65573f929700acfe58d06750ab.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "bc1021e7438c58603f1596e353becdf0"
+"md5": "0052ddcfb698154c0ef07f2f67775dff"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_schindel.png"
-dest_files=["res://.godot/imported/training_hall_schindel.png-249c5ec8d984c8ea8a55e62f5a4f85bf.ctex"]
+source_file="res://assets/models/buildings/training_hall_halle_messing.png"
+dest_files=["res://.godot/imported/training_hall_halle_messing.png-53d4da65573f929700acfe58d06750ab.ctex"]
 
 [params]
 

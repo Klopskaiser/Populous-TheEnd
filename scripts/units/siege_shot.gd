@@ -21,6 +21,7 @@ class_name SiegeShot extends Node3D
 ##   (stones know no friends), and ENEMIES are knocked into a roll with a
 ##   slope-dependent chance (flat 40% / mild 80% / steep 100%); the roll
 ##   lasts at least MIN_ROLL_DURATION even on flat ground.
+## - Look only: the stone shatters (ImpactBurst: chunks, sparks, dust; 2026-12-22).
 
 ## Horizontal flight speed (m/s). Fixed: crew and technicians only change the
 ## catapult's RELOAD, never the stone (SiegeEngine.lead_point relies on it).
@@ -90,6 +91,11 @@ var _total: float = 0.0
 var _trail: Array[MeshInstance3D] = []
 var _trail_timer: float = 0.0
 var _ball: MeshInstance3D = null
+## Size of the shattering stone (ImpactBurst) for the stone and for the iron ball, and how
+## high over the ground a hit on a building shows on its wall (metres).
+const BURST_POWER_STONE: float = 1.5
+const BURST_POWER_IRON: float = 1.3
+const BURST_WALL_HEIGHT: float = 1.5
 var _age: float = 0.0
 var _release_frac: float = -1.0
 var _release_offset: Vector3 = Vector3.ZERO
@@ -188,6 +194,11 @@ func _check_air_intercept() -> bool:
 		var audio: Node = get_node_or_null("/root/AudioManager")
 		if audio != null:
 			audio.play_sfx(&"siege_impact", center)
+	var above: float = 0.0
+	if terrain_data != null and terrain_data.has_ground(position.x, position.z):
+		above = maxf(position.y - maxf(terrain_data.get_height(position.x, position.z),
+			TerrainData.SEA_LEVEL), 0.0)
+	_burst(position, above)
 	for h in hulls:
 		(h as Airship).register_hull_hit(position)
 	_shockwave(center, SHOCK_RADIUS * sqrt(AIR_SPLASH_FACTOR), true)
@@ -212,6 +223,11 @@ func _impact() -> void:
 	if unit_manager == null:
 		return
 	var building = _building_at_impact()
+	if building != null:
+		_burst(ImpactBurst.wall_point(_start, target_pos,
+			Rect2i(building.cell, building.footprint), BURST_WALL_HEIGHT), BURST_WALL_HEIGHT)
+	else:
+		_burst(target_pos, 0.0)
 	if building != null:
 		if building.tribe_id == tribe_id:
 			# Own raided building: blast the raiders back out hurt; the
@@ -400,6 +416,12 @@ func _tick_look(delta: float, flown: float) -> void:
 		closed = smoothstep(_release_frac, RELEASE_BLEND_END, flown)
 	_ball.position = _release_offset * (1.0 - closed)
 	_ball.rotate_x(STONE_SPIN * delta)
+
+
+## The stone (or the iron ball) shatters at `at`, `above` metres over the ground.
+func _burst(at: Vector3, above: float) -> void:
+	ImpactBurst.spawn(self, at, ImpactBurst.Style.IRON if iron_ball else ImpactBurst.Style.STONE,
+		BURST_POWER_IRON if iron_ball else BURST_POWER_STONE, terrain_data, above)
 
 
 ## Fading tail: small embers dropped along the arc (cheap, a handful of

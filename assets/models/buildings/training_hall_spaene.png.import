@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c73vb4yonles0"
-path="res://.godot/imported/training_hall_fels.png-cfe481f05408554ab61fc41742eb4a33.ctex"
+uid="uid://d3sg7rhkl73se"
+path="res://.godot/imported/training_hall_spaene.png-033b10e9435bbc3f204435500d587b08.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "55acb5a9ed7266312100e428ba367f31"
+"md5": "42d7aa116f1a1311331618b2f91c5732"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_fels.png"
-dest_files=["res://.godot/imported/training_hall_fels.png-cfe481f05408554ab61fc41742eb4a33.ctex"]
+source_file="res://assets/models/buildings/training_hall_spaene.png"
+dest_files=["res://.godot/imported/training_hall_spaene.png-033b10e9435bbc3f204435500d587b08.ctex"]
 
 [params]
 

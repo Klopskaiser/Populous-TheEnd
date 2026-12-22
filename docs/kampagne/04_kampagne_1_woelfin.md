@@ -80,7 +80,8 @@ zwei. Sie stellen sich abwechselnd ans Tor und an die Halle.
 **Zwischensequenzen.** Anfang (Titelkarte, vier Zeilen, Blick auf den Jagdtrupp), eine kurze beim
 Überqueren des Kamms (Blick auf das Dorf; entfällt, wenn ihr jemand auf 40 m im Nacken sitzt,
 dann kommen nur die Zeilen), Ende am Totem (vier Zeilen, zwei Lichtblitze). Alle lassen sich mit
-Leertaste, Enter oder Esc überspringen; was sie in der Welt auslösen, geschieht trotzdem.
+Leertaste, Enter oder Esc überspringen; was sie in der Welt auslösen, geschieht trotzdem. Seit
+2026-12-22 sind Wölfin, Jagdtrupp und Totem nah und von der Seite zu sehen.
 
 **Probeläufe.** Ein einfacher Bot (`tests/diag_mission_wolf1.gd`) gewinnt fünf von sieben Läufen
 in 5 bis 7,5 Minuten. Er verliert, wenn er die Holzfällerhütte stehen lässt und durchs Tor geht

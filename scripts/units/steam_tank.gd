@@ -353,10 +353,7 @@ func destruction_stage() -> int:
 func ignite(_source_pos: Vector3, source = null) -> void:
 	if state == State.DEAD or source == self:
 		return
-	var key: String = ""
-	if source != null and is_instance_valid(source):
-		key = source.fire_attack_key() if source.has_method("fire_attack_key") \
-			else str(source.get_instance_id())
+	var key: String = _fire_key(source)
 	if key != "":
 		if _seen_fire_keys.has(key):
 			return
@@ -364,6 +361,18 @@ func ignite(_source_pos: Vector3, source = null) -> void:
 		if _seen_fire_keys.size() > 64:
 			_seen_fire_keys.clear()
 	take_stage_hit(source)
+
+
+## Throttle key of a fire source: per burst (fire ram) or per instance; "" for an anonymous one.
+func _fire_key(source) -> String:
+	if source == null or not is_instance_valid(source):
+		return ""
+	return source.fire_attack_key() if source.has_method("fire_attack_key") \
+		else str(source.get_instance_id())
+
+
+func takes_fire_from(source) -> bool:
+	return source != self and not _seen_fire_keys.has(_fire_key(source))
 
 
 func scorch(source_pos: Vector3, source = null) -> void:

@@ -23,7 +23,8 @@ const EXEMPT: Dictionary = {
 }
 ## A unit query in a radius, and what counts as harm done to what it found.
 const QUERY: String = "get_units_in_radius("
-const HARM: Array[String] = ["take_damage(", ".ignite(", "scorch(", "throw_airborne(", "start_roll(", "apply_lift("]
+const QUERY_BODY: String = "get_units_touching("
+const HARM: Array[String] = ["take_damage(", ".ignite(", ".lava_contact(", "scorch(", "throw_airborne(", "start_roll(", "apply_lift("]
 
 
 func _flat(h: float = 5.0) -> TerrainData:
@@ -94,7 +95,7 @@ func test_every_area_damage_source_reaches_the_animals() -> void:
 	var sources: int = 0
 	for path in files:
 		var text: String = FileAccess.get_file_as_string(path)
-		if not text.contains(QUERY):
+		if not text.contains(QUERY) and not text.contains(QUERY_BODY):
 			continue
 		var harms: bool = false
 		for h in HARM:

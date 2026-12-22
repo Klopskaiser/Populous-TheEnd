@@ -12,6 +12,9 @@ class_name TreeManager extends Node
 ## spawn chance per parent scales super-linearly with the number of nearby
 ## trees (dense woods seed faster than isolated trees). Overgrowth is kept in
 ## check by a local density limit, a global tree cap and the minimum spacing.
+## Ferns (undergrowth, 2026-12-22) spread by the same rounds, but among themselves:
+## they count neither as neighbours nor as wood for the trees, have their own cap
+## (fern_cap), and other trees nearby halve their chance.
 ##
 ## Growth zones (spell "Baumwachstum", 2026-12-06): circles in which trees grow
 ## AND reproduce Balance.TREE_GROWTH_SPELL_FACTOR times faster for
@@ -23,8 +26,9 @@ const TREE_SCENE: PackedScene = preload("res://scenes/tree_resource.tscn")
 ## Minimum cell distance between two trees (default; bamboo packs denser via
 ## its per-type min_spacing in Balance.TREE_TYPE_PARAMS).
 const MIN_SPACING: int = 2
-## Hard global limit (raised again for the tree types: bamboo reproduces 3x
-## and would starve at the old 400 cap; no per-type limits by design).
+## Most wild trees where nobody set another number (campaign worlds, tests; raised for the
+## tree types: bamboo reproduces 3x and would starve at the old 400 cap; no per-type limits
+## by design). The skirmish maps bring their own, see set_max_trees.
 const MAX_TREES: int = 1000
 const REPRO_INTERVAL: float = 5.0
 const REPRO_BASE_CHANCE: float = 0.004
@@ -42,6 +46,24 @@ var nav_grid: NavGrid = null
 var trees: Array[TreeResource] = []
 var _occupied: Dictionary[Vector2i, TreeResource] = {}
 var _tree_cells: Dictionary[TreeResource, Vector2i] = {}
+## How many of `trees` are undergrowth (ferns).
+var _fern_count: int = 0
+## Rises with every tree that comes or goes (the minimap redraws its trees by it).
+var version: int = 0
+## Most trees on this map, and their share per region (set_max_trees; empty = one region).
+var max_trees: int = MAX_TREES
+var _regions: int = 0                      # regions per map edge
+var _region_cap: PackedInt32Array = PackedInt32Array()
+var _region_count: PackedInt32Array = PackedInt32Array()
+## Trees that still grow and trees that burn. A full-grown tree costs nothing per tick
+## (2026-12-22: maps with up to 8000 trees). Trees report themselves (note_growth,
+## note_burning). Of a long list only GROW_PER_TICK trees are looked at per tick, each
+## with the time since its last turn.
+const GROW_PER_TICK: int = 600
+var _growing: Array = []   # untyped: a felled tree stays in it, freed, until its turn
+var _burning: Array[TreeResource] = []
+var _grow_cursor: int = 0
+var _clock: float = 0.0
 ## Cells closed for walking by blocking trees (the thorn bush, TreeResource.
 ## blocked_cells), with the number of bushes closing each: bushes of a hedge
 ## overlap, and a cell opens only when the last of them is gone.
@@ -50,7 +72,9 @@ var _blocked: Dictionary[Vector2i, int] = {}
 ## Mirrors `trees` membership exactly (trees never move once registered).
 var _pos_buckets: Dictionary[Vector2i, Array] = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _repro_timer: float = REPRO_INTERVAL
+## Parents still to be drawn: a round's worth (repro_samples) every REPRO_INTERVAL,
+## spread evenly over its ticks.
+var _repro_credit: float = 0.0
 ## Active growth zones: {"pos": Vector2 (world x/z), "time_left": float}.
 var growth_zones: Array[Dictionary] = []
 ## Green terrain ring marking each zone (rebuilt only when a zone opens/closes or
@@ -79,13 +103,90 @@ func _ready() -> void:
 
 
 ## True when `c` is home ground for `type` (Balance.TREE_TYPE_PARAMS.home): the
-## grass band, or the beach for the palm.
+## grass band, the beach for the palm, anything but the beach for the fern.
 func is_home_ground(type: TreeResource.TreeType, c: Vector2i) -> bool:
 	if terrain_data == null:
 		return true
-	if String(Balance.TREE_TYPE_PARAMS[type].home) == "sand":
-		return terrain_data.is_sand(c)
+	match String(Balance.TREE_TYPE_PARAMS[type].home):
+		"sand": return terrain_data.is_sand(c)
+		"not_sand":
+			# The foot of the grass band is drawn as sand (terrain shader): no fern there
+			# either, by the same height as the grass tufts.
+			return terrain_data.is_walkable(c) \
+				and terrain_data.cell_height(c) >= GroundDecor.GRASS_MIN_HEIGHT
 	return terrain_data.is_grass(c)
+
+
+## Sets the most trees this map carries. Above the standard map size it is shared out to
+## square regions by their walkable ground, so that a wood grows back where it was felled
+## instead of anywhere on the map (user spec 2026-12-22).
+func set_max_trees(count: int) -> void:
+	max_trees = count
+	_regions = 0
+	if terrain_data == null or terrain_data.size <= MapGenerator.STANDARD_SIZE:
+		return
+	@warning_ignore("integer_division")
+	_regions = (terrain_data.size + Balance.TREE_REGION_CELLS - 1) / Balance.TREE_REGION_CELLS
+	_region_cap.resize(_regions * _regions)
+	_region_cap.fill(0)
+	_region_count.resize(_regions * _regions)
+	_region_count.fill(0)
+	var ground: PackedInt32Array = _region_cap.duplicate()
+	var total: int = 0
+	for z in range(1, terrain_data.size, 3):   # every ninth cell is close enough
+		for x in range(1, terrain_data.size, 3):
+			if terrain_data.is_walkable(Vector2i(x, z)):
+				ground[_region_of(Vector2i(x, z))] += 1
+				total += 1
+	for i in range(ground.size()):
+		_region_cap[i] = ceili(float(count) * float(ground[i]) / float(maxi(total, 1)))
+	for tree in trees:
+		_count_in_region(tree, 1)
+
+
+func _region_of(c: Vector2i) -> int:
+	@warning_ignore("integer_division")
+	return (c.y / Balance.TREE_REGION_CELLS) * _regions + c.x / Balance.TREE_REGION_CELLS
+
+
+func _count_in_region(tree: TreeResource, by: int) -> void:
+	if _regions == 0 or tree.is_undergrowth():
+		return
+	var c: Vector2i = _tree_cells.get(tree, Vector2i(-1, -1))
+	if c.x >= 0:
+		_region_count[_region_of(c)] += by
+
+
+## Standing trees without the undergrowth: what max_trees counts. (The animals count
+## the ferns too: AnimalManager.animal_cap.)
+func tree_count() -> int:
+	return trees.size() - _fern_count
+
+
+func fern_count() -> int:
+	return _fern_count
+
+
+## Most ferns this map carries, from its trees (user spec 2026-12-22: root x 15).
+func fern_cap() -> int:
+	return roundi(sqrt(float(max_trees)) * Balance.FERN_CAP_FACTOR)
+
+
+## Room for one more tree of `type` under its cap?
+func has_room_for(type: TreeResource.TreeType) -> bool:
+	if type == TreeResource.TreeType.FERN:
+		return _fern_count < fern_cap()
+	return tree_count() < max_trees
+
+
+## Room for a sprout of `type` on cell `c`: under the map's cap and its region's share.
+func has_room_at(type: TreeResource.TreeType, c: Vector2i) -> bool:
+	if not has_room_for(type):
+		return false
+	if _regions == 0 or type == TreeResource.TreeType.FERN:
+		return true
+	var r: int = _region_of(c)
+	return _region_count[r] < _region_cap[r]
 
 
 ## Recomputes the cached on_home flag for every tree whose cell lies in the
@@ -108,32 +209,74 @@ func _physics_process(delta: float) -> void:
 
 
 func tick(delta: float) -> void:
-	# Burning trees are destroyed when they finish burning; the rest grow.
+	_clock += delta
+	# Burning trees are destroyed when they finish burning.
 	# Snapshot so removing a spent tree mid-loop does not skip entries.
-	# Nothing grows on burnt ground (2026-12-10); asked per tree only while the map
-	# has any at all.
-	var burnt_ground: bool = terrain_data != null and terrain_data.has_scorch()
-	for tree in trees.duplicate():
-		if not is_instance_valid(tree):
-			continue
-		if tree.is_burning():
-			if tree.burn_tick(delta):
+	if not _burning.is_empty():
+		for tree in _burning.duplicate():
+			if is_instance_valid(tree) and tree.burn_tick(delta):
 				_remove_tree(tree)
-			continue
-		if burnt_ground and terrain_data.is_scorched(
-				_tree_cells.get(tree, Vector2i(-1, -1))):
-			continue
-		if growth_zones.is_empty():
-			tree.grow_tick(delta)
-		else:
-			tree.grow_tick(delta * growth_factor_at(tree.position))
+	_tick_growth()
 	_tick_growth_zones(delta)
 	if _zones_dirty:
 		_rebuild_zone_mesh()
-	_repro_timer -= delta
-	if _repro_timer <= 0.0:
-		_repro_timer += REPRO_INTERVAL
-		_reproduce()
+	if trees.is_empty():
+		return
+	_repro_credit += delta / REPRO_INTERVAL * float(repro_samples(trees.size()))
+	var draws: int = int(_repro_credit)
+	if draws > 0:
+		_repro_credit -= float(draws)
+		_draw_parents(draws)
+
+
+## `tree` reports that its growth changed: it goes on the list if it can grow on.
+func note_growth(tree: TreeResource) -> void:
+	if tree.growing or tree.is_burning() or not tree.wants_growth():
+		return
+	tree.growing = true
+	tree.grown_at = _clock
+	_growing.append(tree)
+
+
+func note_burning(tree: TreeResource) -> void:
+	if not (tree in _burning):
+		_burning.append(tree)
+
+
+## The trees alight right now (their flames are drawn by the StatusFxRenderer).
+func burning_trees() -> Array[TreeResource]:
+	return _burning
+
+
+## Lets the next GROW_PER_TICK growing trees catch up with the clock; those that are done
+## (full-grown, off their ground, burning, gone) leave the list.
+func _tick_growth() -> void:
+	# Nothing grows on burnt ground (2026-12-10); asked per tree only while the map
+	# has any at all.
+	var burnt_ground: bool = terrain_data != null and terrain_data.has_scorch()
+	var zones: bool = not growth_zones.is_empty()
+	for i in range(mini(_growing.size(), GROW_PER_TICK)):
+		if _growing.is_empty():
+			return
+		if _grow_cursor >= _growing.size():
+			_grow_cursor = 0
+		var tree = _growing[_grow_cursor]   # untyped: may be freed
+		if is_instance_valid(tree) and tree.growing:
+			var passed: float = _clock - tree.grown_at
+			tree.grown_at = _clock
+			if burnt_ground and terrain_data.is_scorched(_tree_cells.get(tree, Vector2i(-1, -1))):
+				passed = 0.0
+			elif zones:
+				passed *= growth_factor_at(tree.position)
+			if not tree.is_burning():
+				if passed > 0.0:
+					tree.grow_tick(passed)
+				if tree.wants_growth():
+					_grow_cursor += 1
+					continue
+			tree.growing = false
+		_growing[_grow_cursor] = _growing[-1]
+		_growing.pop_back()
 
 
 # --- Initial distribution ------------------------------------------------------
@@ -230,7 +373,7 @@ func _fill_grove(seed_cell: Vector2i, type: TreeResource.TreeType, grove_size: i
 		radius: int) -> void:
 	var params: Dictionary = Balance.TREE_TYPE_PARAMS[type]
 	for j in range(grove_size):
-		if trees.size() >= MAX_TREES:
+		if not has_room_for(type):
 			return
 		var c: Vector2i = seed_cell + Vector2i(
 			_rng.randi_range(-radius, radius), _rng.randi_range(-radius, radius))
@@ -258,9 +401,13 @@ func spawn_tree(c: Vector2i, stage: int = 0,
 
 ## Registers a tree (also used directly by tests with standalone nodes).
 func register(tree: TreeResource, c: Vector2i = Vector2i(-1, -1)) -> void:
-	if tree in trees:
+	if tree.keeper == self:
 		return
+	tree.keeper = self
 	trees.append(tree)
+	version += 1
+	if tree.is_undergrowth():
+		_fern_count += 1
 	if c.x >= 0:
 		_occupied[c] = tree
 		_tree_cells[tree] = c
@@ -268,6 +415,10 @@ func register(tree: TreeResource, c: Vector2i = Vector2i(-1, -1)) -> void:
 		if terrain_data != null:
 			tree.on_home = is_home_ground(tree.type, c)
 		_set_blocking(tree, c, true)
+		_count_in_region(tree, 1)
+	note_growth(tree)
+	if tree.is_burning():
+		note_burning(tree)
 	var bucket: Vector2i = _pos_bucket(tree.position)
 	if not _pos_buckets.has(bucket):
 		_pos_buckets[bucket] = []
@@ -329,16 +480,31 @@ func _trees_in_buckets(pos: Vector3, radius: float) -> Array[TreeResource]:
 	return out
 
 
+## Registered trees whose bucket touches the cell rect (callers check the exact place).
+func trees_in_rect(rect: Rect2i) -> Array[TreeResource]:
+	var out: Array[TreeResource] = []
+	var lo: Vector2i = _pos_bucket(Vector3(rect.position.x, 0.0, rect.position.y) * TerrainData.CELL_SIZE)
+	var hi: Vector2i = _pos_bucket(Vector3(rect.end.x, 0.0, rect.end.y) * TerrainData.CELL_SIZE)
+	if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) > _pos_buckets.size():
+		return trees.duplicate()
+	for bz in range(lo.y, hi.y + 1):
+		for bx in range(lo.x, hi.x + 1):
+			for tree in _pos_buckets.get(Vector2i(bx, bz), []):
+				out.append(tree)
+	return out
+
+
 static func _pos_bucket(pos: Vector3) -> Vector2i:
 	return Vector2i(int(floorf(pos.x / POS_BUCKET_SIZE)),
 		int(floorf(pos.z / POS_BUCKET_SIZE)))
 
 
-## Number of standing trees within `radius` of `pos` (3D distance — the same
-## term the old linear scans used). Bucket-indexed: only trees near `pos` are
+## Number of standing trees (no undergrowth) within `radius` of `pos` (3D distance — the
+## same term the old linear scans used). Bucket-indexed: only trees near `pos` are
 ## touched instead of the whole registry (AI plot scans call this per
 ## candidate cell — the linear scan was 400 distance checks each).
-func count_trees_near(pos: Vector3, radius: float) -> int:
+## `with_ferns` counts the undergrowth too (the animals live and feed in it).
+func count_trees_near(pos: Vector3, radius: float, with_ferns: bool = false) -> int:
 	var lo: Vector2i = _pos_bucket(Vector3(pos.x - radius, 0.0, pos.z - radius))
 	var hi: Vector2i = _pos_bucket(Vector3(pos.x + radius, 0.0, pos.z + radius))
 	var count: int = 0
@@ -346,7 +512,8 @@ func count_trees_near(pos: Vector3, radius: float) -> int:
 		for bx in range(lo.x, hi.x + 1):
 			var bucket: Array = _pos_buckets.get(Vector2i(bx, bz), [])
 			for tree in bucket:
-				if is_instance_valid(tree) and tree.position.distance_to(pos) <= radius:
+				if is_instance_valid(tree) and (with_ferns or not tree.is_undergrowth()) \
+						and tree.position.distance_to(pos) <= radius:
 					count += 1
 	return count
 
@@ -368,7 +535,7 @@ func growth_spell_spot(center: Vector3, search_radius: float, min_score: float) 
 	for bz in range(lo.y, hi.y + 1):
 		for bx in range(lo.x, hi.x + 1):
 			for tree in _pos_buckets.get(Vector2i(bx, bz), []):
-				if not is_instance_valid(tree) or tree.is_burning():
+				if not is_instance_valid(tree) or tree.is_burning() or tree.is_undergrowth():
 					continue
 				var d: float = Vector2(tree.position.x, tree.position.z).distance_to(flat_center)
 				if tree.growth < float(tree.max_stage()):
@@ -527,7 +694,8 @@ static func is_convex_quad(poly: PackedVector2Array) -> bool:
 ## touches ~9 buckets instead of the whole registry.
 ## `ring_touch` (the player's fell rectangle, 2026-11-26): a tree also counts when
 ## only its white ring reaches into the area, not its trunk — what the player sees
-## inside the rectangle is what gets felled (and blinks).
+## inside the rectangle is what gets felled (and blinks). Ferns without wood are left
+## out: no order fells them (user spec 2026-12-22).
 func area_trees(area: Rect2,
 		poly: PackedVector2Array = PackedVector2Array(),
 		ring_touch: bool = false) -> Array[TreeResource]:
@@ -538,7 +706,7 @@ func area_trees(area: Rect2,
 	for bz in range(lo.y, hi.y + 1):
 		for bx in range(lo.x, hi.x + 1):
 			for tree in _pos_buckets.get(Vector2i(bx, bz), []):
-				if not is_instance_valid(tree) or tree.felled_flag:
+				if not is_instance_valid(tree) or not tree.is_fellable():
 					continue
 				var margin: float = ring_radius(tree) if ring_touch else 0.0
 				if point_in_area(Vector2(tree.position.x, tree.position.z), area, poly, margin):
@@ -559,14 +727,49 @@ const GROVE_RECT_SIDE: float = POS_BUCKET_SIZE * 3.0
 ## bucket is one candidate, scored trees / (1 + beeline), island-filtered via one
 ## representative tree per bucket. Overlapping candidates are dropped so the
 ## caller gets distinct groves rather than three views of the same one.
+##
+## Counting a grove exactly is the dear part, so the buckets are first ranked by an upper
+## bound (everything in the 3 x 3 buckets around) and counted from the top until no bound
+## below can beat what was found (2026-12-22, maps with thousands of trees).
 func grove_candidates(from: Vector3, max_results: int = 4) -> Array[Rect2]:
-	var scored: Array = []   # [score, centre] pairs
 	var flat_from: Vector2 = Vector2(from.x, from.z)
-	for bucket in _pos_buckets:
+	var bounds: Array = []   # [bound, bucket] pairs
+	for bucket: Vector2i in _pos_buckets:
+		var most: int = 0
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var near = _pos_buckets.get(bucket + Vector2i(dx, dz))
+				if near != null:
+					most += near.size()
+		var mid: Vector2 = (Vector2(bucket) + Vector2(0.5, 0.5)) * POS_BUCKET_SIZE
+		bounds.append([float(most) / (1.0 + mid.distance_to(flat_from)), bucket])
+	bounds.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var scored: Array = []   # [score, centre] pairs
+	var out: Array[Rect2] = []
+	var next: int = 0
+	while next < bounds.size():
+		var stop: int = mini(next + GROVE_CHUNK, bounds.size())
+		_score_groves(from, bounds.slice(next, stop), scored)
+		next = stop
+		scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var last: float = _pick_groves(scored, max_results, out)
+		if out.size() >= max_results and (next >= bounds.size() or last >= float(bounds[next][0])):
+			break
+	return out
+
+
+## Buckets counted exactly per step of grove_candidates.
+const GROVE_CHUNK: int = 48
+
+
+func _score_groves(from: Vector3, bounds: Array, scored: Array) -> void:
+	var flat_from: Vector2 = Vector2(from.x, from.z)
+	for pair: Array in bounds:
+		var bucket: Vector2i = pair[1]
 		var entry: Array = _pos_buckets[bucket]
 		var rep: TreeResource = null
 		for tree in entry:
-			if is_instance_valid(tree) and not tree.felled_flag:
+			if is_instance_valid(tree) and not tree.felled_flag and not tree.is_undergrowth():
 				rep = tree
 				break
 		if rep == null:
@@ -581,10 +784,13 @@ func grove_candidates(from: Vector3, max_results: int = 4) -> Array[Rect2]:
 			continue
 		var d: float = Vector2(centre.x, centre.z).distance_to(flat_from)
 		scored.append([float(count) / (1.0 + d), centre])
-	if scored.is_empty():
-		return []
-	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	var out: Array[Rect2] = []
+
+
+## The best groves of `scored` (best first) that do not overlap, into `out`. Returns the
+## score of the last one taken.
+func _pick_groves(scored: Array, max_results: int, out: Array[Rect2]) -> float:
+	out.clear()
+	var last: float = 0.0
 	for entry in scored:
 		if out.size() >= max_results:
 			break
@@ -599,40 +805,39 @@ func grove_candidates(from: Vector3, max_results: int = 4) -> Array[Rect2]:
 			continue
 		out.append(Rect2(flat - Vector2(GROVE_RECT_SIDE, GROVE_RECT_SIDE) * 0.5,
 			Vector2(GROVE_RECT_SIDE, GROVE_RECT_SIDE)))
-	return out
+		last = float(entry[0])
+	return last
 
 
 # --- Reproduction ----------------------------------------------------------------
 
+## One whole round at once (tests); the game spreads it over the ticks (_draw_parents).
 func _reproduce() -> void:
-	if trees.is_empty() or trees.size() >= MAX_TREES:
+	_draw_parents(repro_samples(trees.size()))
+
+
+func _draw_parents(samples: int) -> void:
+	if trees.is_empty():
+		return
+	var ferns_full: bool = not has_room_for(TreeResource.TreeType.FERN)
+	if tree_count() >= max_trees and ferns_full:
 		return
 	# Scaled with the tree count (2026-12-06): a fixed 12 samples made the whole
 	# map's sprout rate constant, so on large maps every tree reproduced 3-4x
 	# slower. The old 12 stay the floor for small stocks.
-	var samples: int = repro_samples(trees.size())
 	for i in range(samples):
-		if trees.size() >= MAX_TREES:
-			return
 		var parent: TreeResource = trees[_rng.randi_range(0, trees.size() - 1)]
+		if not has_room_for(parent.type):
+			continue
 		# Saplings (stage 0) and burning trees do not reproduce.
 		if parent.stage <= 0 or parent.is_burning():
 			continue
 		var parent_cell: Vector2i = _tree_cells.get(parent, Vector2i(-1, -1))
 		if parent_cell.x < 0:
 			continue
-		var params: Dictionary = Balance.TREE_TYPE_PARAMS[parent.type]
-		var neighbors: int = _neighbor_count(parent_cell)
-		if neighbors > int(params.density_limit):
+		var chance: float = repro_chance(parent, parent_cell)
+		if chance < 0.0:
 			continue
-		# Super-linear in the neighbour count: woods seed faster than the sum
-		# of their individual trees would.
-		var chance: float = clampf(
-			REPRO_BASE_CHANCE * pow(float(maxi(neighbors, 1)), 1.5), 0.0, 0.2)
-		# Type factor AFTER the 0.2 cap: standard/leaf keep the legacy curve
-		# shape, bamboo gets headroom up to 0.6 instead of starving at the
-		# clamp; off-home factor 0 (bamboo, palm) yields chance 0 — no special case.
-		chance *= float(params.repro_home if parent.on_home else params.repro_off)
 		# Growth zones AFTER the cap too, so the spell really multiplies even in
 		# woods already at the 0.2 clamp; at most certainty.
 		if not growth_zones.is_empty():
@@ -640,6 +845,28 @@ func _reproduce() -> void:
 		if _rng.randf() > chance:
 			continue
 		_sprout_near(parent_cell, parent.type)
+
+
+## Chance that `parent` on `parent_cell` sprouts when it is drawn (without growth zones);
+## -1 where it stands too densely already.
+func repro_chance(parent: TreeResource, parent_cell: Vector2i) -> float:
+	var params: Dictionary = Balance.TREE_TYPE_PARAMS[parent.type]
+	var neighbors: int = _neighbor_count(parent_cell, parent.is_undergrowth(),
+		int(params.density_limit))
+	if neighbors > int(params.density_limit):
+		return -1.0
+	# Super-linear in the neighbour count: woods seed faster than the sum
+	# of their individual trees would.
+	var chance: float = clampf(
+		REPRO_BASE_CHANCE * pow(float(maxi(neighbors, 1)), 1.5), 0.0, 0.2)
+	# Type factor AFTER the 0.2 cap: standard/leaf keep the legacy curve
+	# shape, bamboo gets headroom up to 0.6 instead of starving at the
+	# clamp; off-home factor 0 (bamboo, palm) yields chance 0 — no special case.
+	chance *= float(params.repro_home if parent.on_home else params.repro_off)
+	# Ferns thrive in the open: trees nearby halve the chance (user spec 2026-12-22).
+	if parent.is_undergrowth() and _tree_within(parent_cell, Balance.FERN_TREE_RADIUS):
+		chance *= Balance.FERN_TREE_FACTOR
+	return chance
 
 
 ## Parents sampled per reproduction round for `count` trees.
@@ -721,18 +948,33 @@ func _rebuild_zone_mesh() -> void:
 		_zone_looks.append(look)
 
 
-## Counts ALL types (physical cell competition — a per-type index would buy no
+## Counts ALL types of trees (physical cell competition — a per-type index would buy no
 ## gameplay): dense bamboo therefore suppresses the reproduction of neighbouring
-## other types. "Bamboo crowds out" — thematically intended.
-func _neighbor_count(c: Vector2i) -> int:
+## other types. "Bamboo crowds out" — thematically intended. Undergrowth is the
+## exception: with `undergrowth` only ferns are counted, without it only the trees.
+## Stops counting beyond `limit`.
+func _neighbor_count(c: Vector2i, undergrowth: bool = false, limit: int = 1000000) -> int:
 	var count: int = 0
 	for dz in range(-NEIGHBOR_RADIUS, NEIGHBOR_RADIUS + 1):
 		for dx in range(-NEIGHBOR_RADIUS, NEIGHBOR_RADIUS + 1):
 			if dx == 0 and dz == 0:
 				continue
-			if _occupied.has(c + Vector2i(dx, dz)):
+			var other: TreeResource = _occupied.get(c + Vector2i(dx, dz), null)
+			if other != null and other.is_undergrowth() == undergrowth:
 				count += 1
+				if count > limit:
+					return count
 	return count
+
+
+## Does a real tree stand within `radius` cells (square) of `c`?
+func _tree_within(c: Vector2i, radius: int) -> bool:
+	for dz in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var other: TreeResource = _occupied.get(c + Vector2i(dx, dz), null)
+			if other != null and not other.is_undergrowth():
+				return true
+	return false
 
 
 ## Sprouts inherit their parent's type (with its spacing; home_only types
@@ -753,7 +995,9 @@ func _sprout_near(parent_cell: Vector2i,
 			continue
 		if terrain_data != null and terrain_data.is_scorched(c):
 			continue   # nothing sprouts on burnt ground
-		if _too_close(c, int(params.min_spacing)):
+		if _too_close(c, int(params.min_spacing), type == TreeResource.TreeType.FERN):
+			continue
+		if not has_room_at(type, c):
 			continue
 		# Natural sprouts start as a small grown tree (stage 1) — the sapling
 		# stage 0 is reserved for forester plantings.
@@ -761,18 +1005,33 @@ func _sprout_near(parent_cell: Vector2i,
 		return
 
 
-func _too_close(c: Vector2i, spacing: int = MIN_SPACING) -> bool:
+## Something stands within `spacing` cells of `c`. Ferns keep only their own cell from the
+## trees; for a new fern (`fern`) they count like any other.
+func _too_close(c: Vector2i, spacing: int = MIN_SPACING, fern: bool = false) -> bool:
+	if _occupied.has(c):
+		return true
 	for dz in range(-spacing, spacing + 1):
 		for dx in range(-spacing, spacing + 1):
-			if _occupied.has(c + Vector2i(dx, dz)):
+			var other: TreeResource = _occupied.get(c + Vector2i(dx, dz), null)
+			if other != null and (fern or not other.is_undergrowth()):
 				return true
 	return false
 
 
 # --- Queries & claiming -------------------------------------------------------------
 
-## Nearest standing tree (walk distance, see best_tree); ignores claims.
+## Nearest standing tree (walk distance, see best_tree), no undergrowth; ignores claims.
+## Searched in growing circles: once the best tree scores within the circle, none outside
+## can beat it (the score is the beeline plus a malus).
 func nearest_tree(pos: Vector3) -> TreeResource:
+	for reach: float in [32.0, 96.0]:
+		var pool: Array[TreeResource] = _trees_in_buckets(pos, reach)
+		if pool.is_empty():
+			continue
+		var tree: TreeResource = best_tree(pos, pos, INF, false, Callable(), pool)
+		if tree != null and Vector2(tree.position.x - pos.x, tree.position.z - pos.z).length() \
+				+ HEIGHT_DETOUR_PENALTY * absf(tree.position.y - pos.y) <= reach:
+			return tree
 	return best_tree(pos, pos, INF, false)
 
 
@@ -907,6 +1166,8 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 			continue
 		if claimable_only and not tree.can_claim():
 			continue
+		if not claimable_only and tree.is_undergrowth():
+			continue
 		var d: float = Vector2(tree.position.x, tree.position.z).distance_to(flat_origin)
 		if d > radius:
 			continue
@@ -1011,6 +1272,17 @@ func harvest_tree(tree: TreeResource) -> int:
 	return wood
 
 
+## A site worker clears `tree` off the plot (2026-12-22): one unit of wood like
+## harvest_tree, and what holds none (a young fern, a sapling) goes with this one stroke.
+## Callers re-validate their reference.
+func clear_tree(tree: TreeResource) -> int:
+	if tree == null or not is_instance_valid(tree) or tree.felled_flag:
+		return 0
+	if tree.wood_yield() > 0:
+		return harvest_tree(tree)
+	return fell_tree(tree)
+
+
 ## An animal eats one unit of wood off the tree before a birth (user spec 2026-12-21,
 ## AnimalManager): like harvest_tree, but without the chopping sound and without
 ## yielding the wood to anyone. The tree drops a growth stage; its last wood removes it.
@@ -1044,8 +1316,8 @@ func fell_tree(tree: TreeResource) -> int:
 
 ## A flak bolt strikes the tree (user spec 2026-12-12): it drops one growth
 ## stage WITHOUT yielding wood; on its last stage (1 wood, or a sapling) it is
-## felled and removed. Burning or already felled trees are ignored. Returns true
-## when the tree was hit (callers must re-validate their reference afterwards).
+## felled and removed. A fern goes at once, whatever its stage (user spec 2026-12-22).
+## Burning or already felled trees are ignored. Returns true when the tree was hit (callers must re-validate their reference afterwards).
 func damage_tree(tree: TreeResource) -> bool:
 	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_burning():
 		return false
@@ -1053,7 +1325,7 @@ func damage_tree(tree: TreeResource) -> bool:
 		var audio: Node = get_node_or_null("/root/AudioManager")
 		if audio != null:
 			audio.play_sfx(&"wood_chop", tree.position, 250)
-	if tree.stage > 1:
+	if tree.stage > 1 and not tree.is_undergrowth():
 		tree.set_stage(tree.stage - 1)
 	else:
 		tree.felled_flag = true
@@ -1081,9 +1353,16 @@ func trees_along(a: Vector3, b: Vector3, margin: float) -> Array[TreeResource]:
 ## Deregisters a tree (registry, cell index) and frees the node. Used by
 ## harvesting, burning down and the tornado.
 func _remove_tree(tree: TreeResource) -> void:
-	if not (tree in trees):
+	if tree.keeper != self:
 		return
+	tree.keeper = null
+	tree.growing = false   # drops off the list of the growing with its next turn
+	_burning.erase(tree)
+	_count_in_region(tree, -1)
 	trees.erase(tree)
+	version += 1
+	if tree.is_undergrowth():
+		_fern_count -= 1
 	var bucket: Vector2i = _pos_bucket(tree.position)
 	if _pos_buckets.has(bucket):
 		_pos_buckets[bucket].erase(tree)
@@ -1102,19 +1381,22 @@ func _remove_tree(tree: TreeResource) -> void:
 
 # --- Forester queries (phase 7d) --------------------------------------------
 
-## Number of standing trees whose cell lies within `radius` (Chebyshev cells)
-## of `center` cell — the forester's local density readout.
+## Number of standing trees (no undergrowth) whose cell lies within `radius` (Chebyshev
+## cells) of `center` cell — the forester's local density readout.
 func trees_in_area(center: Vector2i, radius: int) -> int:
 	var count: int = 0
-	for c: Vector2i in _occupied.keys():
-		if maxi(absi(c.x - center.x), absi(c.y - center.y)) <= radius:
-			count += 1
+	for z in range(center.y - radius, center.y + radius + 1):
+		for x in range(center.x - radius, center.x + radius + 1):
+			var tree: TreeResource = _occupied.get(Vector2i(x, z), null)
+			if tree != null and not tree.is_undergrowth():
+				count += 1
 	return count
 
 
 ## True when a sapling may be planted on `cell`: walkable (excludes water,
 ## steep ground and building footprints), free of trees and with no tree within
-## `spacing` cells (forester plantings may pack denser than the wild MIN_SPACING).
+## `spacing` cells (forester plantings may pack denser than the wild MIN_SPACING; a fern
+## only keeps its own cell).
 func can_plant_at(cell: Vector2i, spacing: int) -> bool:
 	if nav_grid == null or not nav_grid.is_cell_free_ground(cell):
 		return false
@@ -1124,7 +1406,8 @@ func can_plant_at(cell: Vector2i, spacing: int) -> bool:
 		return false   # burnt ground takes no sapling
 	for dz in range(-spacing, spacing + 1):
 		for dx in range(-spacing, spacing + 1):
-			if _occupied.has(cell + Vector2i(dx, dz)):
+			var other: TreeResource = _occupied.get(cell + Vector2i(dx, dz), null)
+			if other != null and not other.is_undergrowth():
 				return false
 	return true
 
@@ -1136,7 +1419,7 @@ func can_plant_at(cell: Vector2i, spacing: int) -> bool:
 func ignite_in_radius(pos: Vector3, radius: float) -> int:
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	var count: int = 0
-	for tree in trees:
+	for tree in _trees_in_buckets(pos, radius):
 		if not is_instance_valid(tree) or tree.felled_flag or tree.is_burning():
 			continue
 		if Vector2(tree.position.x, tree.position.z).distance_to(flat) <= radius:
@@ -1155,7 +1438,7 @@ func remove_flooded(rect: Rect2i) -> int:
 	if terrain_data == null:
 		return 0
 	var lost: int = 0
-	for tree in trees.duplicate():
+	for tree in trees_in_rect(rect):
 		if not is_instance_valid(tree):
 			continue
 		var c: Vector2i = Vector2i(
@@ -1173,7 +1456,7 @@ func remove_flooded(rect: Rect2i) -> int:
 
 func destroy_in_radius(pos: Vector3, radius: float) -> void:
 	var flat: Vector2 = Vector2(pos.x, pos.z)
-	for tree in trees.duplicate():
+	for tree in _trees_in_buckets(pos, radius):
 		if not is_instance_valid(tree):
 			continue
 		if Vector2(tree.position.x, tree.position.z).distance_to(flat) <= radius:
@@ -1186,7 +1469,7 @@ func destroy_in_radius(pos: Vector3, radius: float) -> void:
 func uproot_in_radius(pos: Vector3, radius: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var flat: Vector2 = Vector2(pos.x, pos.z)
-	for tree in trees.duplicate():
+	for tree in _trees_in_buckets(pos, radius):
 		if not is_instance_valid(tree):
 			continue
 		if Vector2(tree.position.x, tree.position.z).distance_to(flat) <= radius:

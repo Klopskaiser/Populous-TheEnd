@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ewhrrhl8jd8"
-path="res://.godot/imported/training_hall_stein.png-30c9dd2161bcfc8585723edde7be5565.ctex"
+uid="uid://c8cox05jkovab"
+path="res://.godot/imported/tree_fern.png-b6e07cff7ad68a4cb51f46e4b19e0189.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "e6645430c029c228be0e42f925b856ca"
 }
 
 [deps]
 
-source_file="res://assets/models/buildings/training_hall_stein.png"
-dest_files=["res://.godot/imported/training_hall_stein.png-30c9dd2161bcfc8585723edde7be5565.ctex"]
+source_file="res://assets/handbook/tree_fern.png"
+dest_files=["res://.godot/imported/tree_fern.png-b6e07cff7ad68a4cb51f46e4b19e0189.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

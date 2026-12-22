@@ -60,7 +60,7 @@ Gebaut werden sie in Blender aus Code: `tools/gebaeude/modelle/wildnis.py` (Werk
 `werkbank/wildnis/modelle/` ins Projekt kopieren).
 
 **Tiere (2026-12-21).** Die Dornwildnis hat neutrale Tiere: Rehe in Rudeln von 2 bis 4 mit je einem
-Hirsch und Affen in Trupps von 3 bis 5, zusammen rund 11 Rudel (`WorldLook.animal_density`). Sie
+Hirsch und Affen in Trupps von 3 bis 6, zusammen rund 11 Rudel (`WorldLook.animal_density`). Sie
 grasen bei Bäumen, ziehen weiter, meiden Gebäude und fliehen vor jeder Einheit. Gezeichnet als
 Sprites (Fressen, Gehen, acht Richtungen) aus `tools/einheiten/tiere.py` und `tiere_clips.py`,
 im Spiel `assets/animals/`; Regeln und Werte in `docs/game_spec.md` §4 „Tiere“. Weitere Welten

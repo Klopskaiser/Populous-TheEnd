@@ -1,34 +1,29 @@
-"""Ausbildungshalle (training_hall): Schmiede- und Lehrwerkstatt, bildet Techniker aus.
+"""Ausbildungshalle (training_hall): Lehrwerkstatt der Techniker.
 
 Footprint 4 x 4 m (Balance.TRAINING_HALL_FOOTPRINT), Eingang nach -Y.
 
-Form: gedrungene Fachwerkhalle auf Feldsteinsockel, Giebel mit breitem Tor nach vorn,
-Schindeldach mit Aufschiebling (unten flacher). Erkennungszeichen ist der gemauerte
-Schornstein aussen an der rechten Traufseite: Essensockel mit Feuerloch, Schulter,
-Schlot mit Kranz und dunklem Schlund, gut einen Meter ueber dem First. Am Giebel sitzt ein
-eisernes Zahnrad, dessen Nabe das Stammeszeichen ist. Im Hof davor: Amboss auf dem
-Hackklotz mit gluehendem Werkstueck, Werkbank mit kleinem Zahnrad, vorn links ein
-Steinpodest, auf dem der heilige Hammer liegt (Nutzervorgabe 2026-12-10, vorher ein
-Schleifstein: die Halle ist Lehr- und Weihestaette, keine Ruestungsschmiede),
-niedriger Flechtzaun; hinter dem Schornstein ein Scheitstapel. Das Tor ist nur dunkel,
-ohne Glutschein: die Esse steht aussen am Schornstein, und Tor mit Glut hat schon die
-Feuerrammenwerkstatt.
+Neu seit 2026-12-22 (Nutzervorgabe: die alte sah aus wie eine Schmiede; mehr Holz, weniger
+Stein, eher in einer Reihe mit den uebrigen Ausbildungsgebaeuden, es geht um
+Mechanikertraining: kleine Halle mit hohem Torbogen, ein paar Zahnraeder am Gebaeude, eine
+altmodische Sonnenuhr; der Hammer bleibt als Zeichen). Schornstein, Esse, Amboss, Feuerloch
+und das Steinpodest mit dem Hammer sind entfallen.
+
+Form: Bretterhalle mit Pfosten auf einer Holzschwelle, Strohdach wie Tempel und Feuertempel.
+Vorn ein hoher hoelzerner Torbogen, der selbst ein halbes Zahnrad ist: auf dem Bogen sitzen
+sieben Kaemme, im Scheitel das Stammeszeichen. Rechts an der Halle das Lehrgeruest: ein
+grosses Holzkammrad und darueber ein kleines aus Messing, die ineinandergreifen, dahinter ein
+Bretterstapel. Im Hof (Spaene, kein Pflaster) rechts die Sonnenuhr: Zifferblatt mit
+Schattenwerfer auf einem Baumstumpf, zur Suedkamera geneigt; links die Werkbank mit einem
+kleinen Zahnrad.
 
 Aus dem Gebaeudeskript (scripts/buildings/training_hall.gd, training_building.gd):
   - Keine festen Punkte im Modell. Die Warteschlange laeuft 0,9 m ausserhalb des
     Footprints um das Gebaeude (QUEUE_MARGIN), der Lehrling verschwindet am Rand,
-    der Techniker erscheint am Rand (edge_spawn_position). Es gibt keinen Ausgang,
-    keine Besatzung und keinen Effektpunkt, der zum Modell passen muesste.
-  - Der Platzhalter nennt die gewollten Merkmale: niedrige Halle mit Satteldach,
-    breites Tor nach Sueden, Schornstein, Werkbank, Rad. Halle, Tor, Schornstein und
-    Werkbank sind da; das Rad ist hier ein Zahnrad (am Giebel und auf der Werkbank).
-  - Infoleiste bei 4,4 m: der Schornstein endet bei 4,05 m, der First bei 2,95 m.
+    der Techniker erscheint am Rand (edge_spawn_position).
+  - Infoleiste bei 4,4 m: der First endet bei 2,95 m.
 
-Farbmarker: Rundschild stamm_hammer am Giebel vorn (im Zahnrad), hinten an der
-Rueckwand, an der linken Wand und rechts am Essensockel; dazu die schmale Firstkappe
-stamm_dach aus dach_first (first_m 0,32 wie auf allen Schindeldaechern) und der
-Wickel am Stiel des heiligen Hammers (stamm_pfosten). Keine
-Giebelhoerner: gekreuzte Hoelzer sind das Motiv von Huette 2 und Werkstatt.
+Farbmarker: Rundschild stamm_hammer im Scheitel des Torbogens, als Nabe je eines Zahnrads an
+der linken Wand, der rechten Wand und der Rueckwand; dazu die Firstkappe stamm_dach.
 """
 from gebaeude_bauen import *
 import gebaeude_bauen as G
@@ -51,96 +46,105 @@ def zeichen_hammer():
 zeichen_neu('stamm_hammer', zeichen_hammer)
 
 
+# --- Texturen --------------------------------------------------------------------------
+
+def tex_kammrad(rng):
+    """Holzkammrad fuer runde Flaechen (uv_rund): Kranz aus hellem Holz, vier Speichen,
+    dazwischen dunkel, Eisennabe. Das Rad ist nicht durchbrochen."""
+    dx, dy = XX - 0.5, YY - 0.5
+    r = np.sqrt(dx * dx + dy * dy) * 2
+    w = np.arctan2(dy, dx)
+    holz = tex_bretter(rng, n=4, basis=(150, 108, 66), fugen=False)
+    col = mische(holz, farbe(26, 19, 14), glatt(0.60, 0.57, r))
+    speiche = np.minimum(np.abs(dx), np.abs(dy)) * 2 < 0.10
+    col = mische(col, holz * 0.92, speiche & (r < 0.62))
+    # Fugen im Kranz, an jeder zweiten Speiche ein Stoss
+    stoss = np.abs(np.sin(2 * (w - math.pi / 4))) < 0.05
+    col = mische(col, farbe(60, 42, 27), stoss & (r > 0.60))
+    col *= (1 - 0.35 * glatt(0.05, 0.0, np.abs(r - 0.60)))[..., None]
+    return mische(col, farbe(70, 65, 60), glatt(0.21, 0.19, r))
+
+
+def tex_messing(rng):
+    """Messing: warmes Gelbbraun mit dunklen Flecken."""
+    col = np.ones((N, N, 3)) * farbe(186, 140, 62)
+    col *= (1 + 0.10 * fbm(rng, 5, 4))[..., None]
+    return mische(col, farbe(104, 74, 34), glatt(0.8, 1.7, rausch(rng, 14)) * 0.6)
+
+
+def tex_zifferblatt(rng):
+    """Zifferblatt der Sonnenuhr (uv_rund, Bild-oben = Norden): helles Holz, dunkler Rand,
+    Stundenstriche rundum ausser im Norden, wo der Schatten nie faellt, innerer Ring."""
+    dx, dy = XX - 0.5, 0.5 - YY
+    r = np.sqrt(dx * dx + dy * dy) * 2
+    w = np.degrees(np.arctan2(dx, dy))              # 0 = oben, im Uhrzeigersinn
+    col = tex_bretter(rng, n=3, basis=(206, 180, 132), fugen=False)
+    dunkel = farbe(58, 40, 26)
+    strich = np.zeros((N, N), dtype=bool)
+    for std in range(-7, 8):                        # fuenfzehn Stunden, jede 15 Grad
+        ziel = std * 15.0 + 180.0
+        ab = np.abs((w - ziel + 180.0) % 360.0 - 180.0)
+        lang = std % 3 == 0
+        strich |= (ab * r < (3.4 if lang else 2.0)) & (r > (0.46 if lang else 0.60)) & (r < 0.80)
+    col = mische(col, dunkel, strich)
+    col = mische(col, dunkel, (np.abs(r - 0.40) < 0.025))
+    return mische(col, farbe(96, 66, 42), glatt(0.85, 0.88, r))
+
+
+textur_neu('halle_kammrad', tex_kammrad, kachel_m=1.0)
+textur_neu('halle_messing', tex_messing, kachel_m=0.6, beidseitig=True)
+textur_neu('halle_zifferblatt', tex_zifferblatt, kachel_m=1.0)
+
+
 # --- Helfer (nur dieses Modul) ----------------------------------------------------------
 
-def fachwand(b, a, c, z0, z1, u0, u1):
-    """Fachwerkwand von a nach c (gegen den Uhrzeigersinn = Normale aussen), die
-    Textur wird in u eingepasst: Pfosten sitzen bei ganzen u, also an den Ecken."""
-    b.flaeche([(a[0], a[1], z0), (c[0], c[1], z0), (c[0], c[1], z1), (a[0], a[1], z1)],
-              [(u0, 0.0), (u1, 0.0), (u1, 1.0), (u0, 1.0)], 'fachwerk')
-
-
-def stumpf(b, a, za, c, zc, mat, seiten='vrhl'):
-    """Vier Flaechen zwischen zwei Rechtecken a = (x0, x1, y0, y1) auf Hoehe za und c
-    auf Hoehe zc (Mauerstueck, das sich verjuengt oder auskragt). seiten: v = vorn (-Y),
-    r = rechts (+X), h = hinten (+Y), l = links (-X)."""
-    ax0, ax1, ay0, ay1 = a
-    cx0, cx1, cy0, cy1 = c
-    if 'v' in seiten:
-        poly(b, [(ax0, ay0, za), (ax1, ay0, za), (cx1, cy0, zc), (cx0, cy0, zc)], mat, (0, -1, 0))
-    if 'r' in seiten:
-        poly(b, [(ax1, ay0, za), (ax1, ay1, za), (cx1, cy1, zc), (cx1, cy0, zc)], mat, (1, 0, 0))
-    if 'h' in seiten:
-        poly(b, [(ax1, ay1, za), (ax0, ay1, za), (cx0, cy1, zc), (cx1, cy1, zc)], mat, (0, 1, 0))
-    if 'l' in seiten:
-        poly(b, [(ax0, ay1, za), (ax0, ay0, za), (cx0, cy0, zc), (cx0, cy1, zc)], mat, (-1, 0, 0))
-
-
-def prisma(b, umriss, y0, y1, mat, ohne=()):
-    """Umriss in (x, z), gegen den Uhrzeigersinn von vorn (-Y) gesehen, zwischen y0 und
-    y1 ausgezogen. Anders als prisma_xz mit Normalen aus dem Umlauf: taugt fuer
-    eingezogene Umrisse (Amboss). ohne = Kanten (Nummer des Anfangspunkts), die keine
-    Mantelflaeche bekommen (Standflaeche, die auf etwas anderem aufliegt)."""
-    poly(b, [(x, y0, z) for x, z in umriss], mat, (0, -1, 0))
-    poly(b, [(x, y1, z) for x, z in umriss], mat, (0, 1, 0))
-    m = len(umriss)
-    for i in range(m):
-        if i in ohne:
-            continue
-        (xa, za), (xb, zb) = umriss[i], umriss[(i + 1) % m]
-        poly(b, [(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)], mat,
-             (zb - za, 0, -(xb - xa)))
-
-
-def zahnrad(b, mitte, r_fuss, r_kopf, zaehne, mat, richtung, a0=math.pi / 2):
-    """Flaches Zahnrad als ein Vieleck (4 Ecken je Zahn), senkrecht zu richtung."""
+def zahnrad(b, mitte, r_fuss, r_kopf, zaehne, mat, richtung, a0=math.pi / 2, dicke=0.0,
+            rand=None, uv_rund=False):
+    """Zahnrad als ein Vieleck (4 Ecken je Zahn), senkrecht zu richtung; mit dicke bekommt es
+    nach hinten einen Mantel aus dem Material rand."""
     n = Vector(richtung).normalized()
     oben = Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((0, 1, 0))
     x = oben.cross(n).normalized()
     y = n.cross(x)
     p = 2 * math.pi / zaehne
-    pts = []
+    pts, uvs = [], []
     for k in range(zaehne):
         c = a0 + k * p
         for r, w in ((r_kopf, c - 0.17 * p), (r_kopf, c + 0.17 * p),
                      (r_fuss, c + 0.29 * p), (r_fuss, c + 0.71 * p)):
-            pts.append(tuple(Vector(mitte) + (x * math.cos(w) + y * math.sin(w)) * r))
-    return poly(b, pts, mat, richtung)
+            pts.append(Vector(mitte) + (x * math.cos(w) + y * math.sin(w)) * r)
+            uvs.append((0.5 + 0.5 * math.cos(w) * r / r_kopf, 0.5 + 0.5 * math.sin(w) * r / r_kopf))
+    poly(b, pts, mat, richtung, uvs if uv_rund else None)
+    if dicke <= 0.0:
+        return
+    for i in range(len(pts)):
+        a, c = pts[i], pts[(i + 1) % len(pts)]
+        aus = (c - a).cross(n)
+        poly(b, [a, c, c - n * dicke, a - n * dicke], rand or mat, aus)
 
 
-def hammerpodest(b, ort, winkel):
-    """Podest mit dem heiligen Hammer (Nutzervorgabe 2026-12-10, statt des Schleifsteins:
-    die Halle soll nach Lehre und Weihe aussehen, nicht nach Ruestungsschmiede). Eine
-    Stufe aus Steinplatten, darauf ein Felsblock; der Hammer liegt schraeg obenauf,
-    ueberlebensgross, damit ihn die Spielkamera von oben liest. Am Stiel ein Wickel in
-    Stammesfarbe (stamm_pfosten)."""
-    S1, H1 = 0.44, 0.16           # Stufe: halbe Kante, Hoehe
-    S2, S3, H2 = 0.34, 0.30, 0.75  # Block: halbe Kante unten und oben, Oberkante
-    q = lambda h: [(-h, -h), (h, -h), (h, h), (-h, h), (-h, -h)]
-    with trafo(b, Matrix.Translation((ort[0], ort[1], 0.0))):
-        wand(b, q(S1), 0.0, H1, 'platten')
-        band(b, q(S1), q(S2), H1, 'platten')
-        stumpf(b, (-S2, S2, -S2, S2), H1, (-S3, S3, -S3, S3), H2, 'fels')
-        poly(b, [(-S3, -S3, H2), (S3, -S3, H2), (S3, S3, H2), (-S3, S3, H2)], 'platten', (0, 0, 1))
-        # Hammer: Stiel entlang X, Kopf quer am Ende
-        with trafo(b, Matrix.Translation((0, 0, H2 + 0.005)) @ Matrix.Rotation(winkel, 4, 'Z')):
-            quader(b, (-0.06, 0.0, 0.05), (0.72, 0.08, 0.08), 'balken')
-            quader(b, (-0.25, 0.0, 0.05), (0.18, 0.105, 0.105), 'stamm_pfosten')
-            quader(b, (0.30, 0.0, 0.12), (0.24, 0.46, 0.24), 'eisen')
+def nabe(b, ort, richtung, r=0.33):
+    """Stammeszeichen als Nabe eines flachen Kammrads an einer Wand."""
+    n = Vector(richtung)
+    zahnrad(b, Vector(ort) + n * 0.03, r + 0.09, r + 0.20, 10, 'halle_kammrad', richtung, uv_rund=True)
+    scheibe(b, Vector(ort) + n * 0.06, r, 'stamm_hammer', richtung, seg=10, uv_rund=True)
+
+
+def bretterwand(b, a, c, z0, z1):
+    """Wand aus stehenden Brettern von a nach c (gegen den Uhrzeigersinn = Normale aussen)."""
+    wand(b, [a, c], z0, z1, 'bretter')
 
 
 # --- Das Gebaeude ---------------------------------------------------------------------
 
 def halle():
-    XL, XR = -1.55, 0.90          # Wandlinien der Halle (der Schornstein steht rechts daneben)
-    XM = (XL + XR) / 2            # Firstlinie
-    HW = (XR - XL) / 2            # halbe Hallenbreite
-    YF, YB = -0.90, 1.60          # Giebelwand vorn, Rueckwand
-    SOCKEL, WAND = 0.35, 1.70
-    TOR, TOR_H = 0.70, 1.50       # halbe Torbreite, Torhoehe
-    UEBER = 0.15                  # Dachueberstand an den Giebeln (klein: die Kamera sieht von oben)
+    XL, XR = -1.60, 0.70          # Wandlinien der Halle (das Lehrgeruest steht rechts daneben)
+    XM = (XL + XR) / 2            # Firstlinie und Tormitte
+    HW = (XR - XL) / 2
+    YF, YB = -0.72, 1.62          # Giebelwand vorn, Rueckwand
+    SCHWELLE, WAND = 0.16, 1.70
     # Dach: vom First nach aussen, unten flacher (Aufschiebling)
-    FIRST, KNICK, TRAUFE = (0.0, 2.95), (1.0, 1.98), (1.525, 1.55)
+    FIRST, KNICK, TRAUFE = (0.0, 2.95), (0.95, 2.02), (1.42, 1.52)
 
     def dach_z(dx):
         dx = abs(dx)
@@ -150,146 +154,133 @@ def halle():
 
     b = Bau()
 
-    # Hofboden: Steinplatten vor der Halle und rechts um den Schornstein
-    poly(b, [(-1.93, -1.93, 0.012), (1.93, -1.93, 0.012), (1.93, 1.70, 0.012),
-             (XR, 1.70, 0.012), (XR, YF, 0.012), (-1.93, YF, 0.012)], 'platten', (0, 0, 1))
+    # Hof: festgetretene Erde mit Spaenen
+    poly(b, [(-1.95, -1.95, 0.012), (1.95, -1.95, 0.012), (1.95, 1.70, 0.012),
+             (XR, 1.70, 0.012), (XR, YF, 0.012), (-1.95, YF, 0.012)], 'spaene', (0, 0, 1))
 
-    # Feldsteinsockel (am Tor offen) und Fachwerk darueber
-    wand(b, [(XM + TOR, YF), (XR, YF), (XR, YB), (XL, YB), (XL, YF), (XM - TOR, YF)],
-         0.0, SOCKEL, 'stein')
-    fachwand(b, (XM + TOR, YF), (XR, YF), SOCKEL, WAND, 0.0, 0.5)
-    fachwand(b, (XR, YF), (XR, YB), SOCKEL, WAND, 0.0, 2.0)
-    fachwand(b, (XR, YB), (XL, YB), SOCKEL, WAND, 0.0, 2.0)
-    fachwand(b, (XL, YB), (XL, YF), SOCKEL, WAND, 0.0, 2.0)
-    fachwand(b, (XL, YF), (XM - TOR, YF), SOCKEL, WAND, 0.5, 1.0)
-    for x, y in ((XL, YF), (XR, YF), (XL, YB), (XR, YB)):
-        pfosten(b, x, y, 0.0, WAND, 0.16, 'balken')      # nicht hoeher: sonst durchs Dach
+    # Torbogen: lichte Weite 2 * RI, Kaempfer bei ZK, der Bogen ist ein halbes Kammrad
+    RI, RA, RZ, ZK = 0.70, 1.02, 1.19, 1.62
+    YB0, YB1 = -1.06, YF          # Tiefe des Bogens vor der Giebelwand
+    N_B = 8
 
-    # Sturz ueber dem Tor (Maserung liegt quer)
-    t = kachel('balken')
-    poly(b, [(XM - TOR, YF, TOR_H), (XM + TOR, YF, TOR_H), (XM + TOR, YF, WAND), (XM - TOR, YF, WAND)],
-         'balken', (0, -1, 0),
-         [(TOR_H / t, 0.0), (TOR_H / t, 2 * TOR / t), (WAND / t, 2 * TOR / t), (WAND / t, 0.0)])
+    # Halle: Schwelle, Bretterwaende, Pfosten an den Ecken und rechts in der Wandmitte (links
+    # und hinten sitzt dort ein Rad mit dem Zeichen)
+    umlauf = [(XR, YF), (XR, YB), (XL, YB), (XL, YF)]
+    wand(b, [(x + (0.03 if x > XM else -0.03), y + (0.03 if y > 0 else -0.03)) for x, y in umlauf],
+         0.0, SCHWELLE, 'balken')
+    for a, c in zip(umlauf, umlauf[1:]):
+        bretterwand(b, a, c, SCHWELLE - 0.06, WAND)      # die Schwelle steht 3 cm vor
+    ym = (YF + YB) / 2
+    for x, y in ((XL, YF), (XR, YF), (XL, YB), (XR, YB), (XR, ym)):
+        pfosten(b, x, y, 0.0, WAND, 0.17, 'balken')
 
-    # Giebel aus Fachwerk: Mittelpfosten und Kehlbalken stecken in der Textur
+    # Giebelwand vorn: Bretter bis unters Dach, die Toroeffnung ist dunkel davor gesetzt
     giebel = [(-HW, WAND), (HW, WAND), (HW, dach_z(HW) - 0.02), (KNICK[0], KNICK[1] - 0.02),
               (0.0, FIRST[1] - 0.02), (-KNICK[0], KNICK[1] - 0.02), (-HW, dach_z(HW) - 0.02)]
+    bretterwand(b, (XL, YF), (XR, YF), 0.0, WAND)
     for y, r in ((YF, -1), (YB, 1)):
-        poly(b, [(XM + x, y, z) for x, z in giebel], 'fachwerk', (0, r, 0),
-             [((x + HW) / HW, (z - WAND) / 0.85) for x, z in giebel])
+        poly(b, [(XM + x, y, z) for x, z in giebel], 'bretter', (0, r, 0))
+    tor = [(XM - RI, 0.02)] + bogen(XM - RI, XM + RI, ZK, RI, N_B) + [(XM + RI, 0.02)]
+    poly(b, [(x, YF - 0.012, z) for x, z in tor], 'dunkel', (0, -1, 0))
 
-    # Tor: dunkle Laibung ohne Glutschein (die Esse steht aussen), zwei offene Fluegel
-    tief = 0.45
-    xl, xr = XM - TOR, XM + TOR
-    tor_pfad = [(xl, 0.0), (xl, TOR_H), (xr, TOR_H), (xr, 0.0)]
-    for (xa, za), (xb, zb) in zip(tor_pfad, tor_pfad[1:]):
-        poly(b, [(xa, YF, za), (xb, YF, zb), (xb, YF + tief, zb), (xa, YF + tief, za)], 'dunkel')
-    poly(b, [(x, YF + tief, z) for x, z in tor_pfad], 'dunkel', (0, -1, 0))
-    poly(b, [(xl, YF, 0.02), (xr, YF, 0.02), (xr, YF + tief, 0.02), (xl, YF + tief, 0.02)],
-         'dunkel', (0, 0, 1))
-    # (der linke Fluegel liegt ganz offen an der Wand, der rechte steht halb offen)
-    for hx, ex, ey in ((xl, xl - 0.64, YF - 0.12), (xr, xr + 0.24, YF - 0.60)):
-        poly(b, [(hx, YF - 0.03, 0.0), (ex, ey, 0.0), (ex, ey, TOR_H), (hx, YF - 0.03, TOR_H)], 'bretter')
+    # Pfeiler des Bogens
+    t = kachel('balken')
+    for sx in (-1, 1):
+        xa, xb = sorted((XM + sx * RI, XM + sx * RA))
+        wand(b, [(xa, YB1), (xa, YB0), (xb, YB0), (xb, YB1)], 0.0, ZK, 'balken')
+    # Bogen: vorn, Laibung, Ruecken; die Maserung laeuft am Bogen entlang
+    w = lambda i: math.pi - math.pi * i / N_B
+    p = lambda r, i: (XM + r * math.cos(w(i)), ZK + r * math.sin(w(i)))
+    for i in range(N_B):
+        (ax, az), (bx, bz) = p(RI, i), p(RI, i + 1)
+        (cx, cz), (dx_, dz_) = p(RA, i), p(RA, i + 1)
+        s0, s1 = i * RA * math.pi / N_B / t, (i + 1) * RA * math.pi / N_B / t
+        q0, q1, tief = 0.0, (RA - RI) / t, (YB1 - YB0) / t
+        poly(b, [(ax, YB0, az), (cx, YB0, cz), (dx_, YB0, dz_), (bx, YB0, bz)], 'balken', (0, -1, 0),
+             [(q0, s0), (q1, s0), (q1, s1), (q0, s1)])
+        m = Vector((math.cos((w(i) + w(i + 1)) / 2), 0, math.sin((w(i) + w(i + 1)) / 2)))
+        poly(b, [(ax, YB0, az), (ax, YB1, az), (bx, YB1, bz), (bx, YB0, bz)], 'balken', -m,
+             [(0, s0), (tief, s0), (tief, s1), (0, s1)])
+        poly(b, [(cx, YB0, cz), (cx, YB1, cz), (dx_, YB1, dz_), (dx_, YB0, dz_)], 'balken', m,
+             [(0, s0), (tief, s0), (tief, s1), (0, s1)])
+    # Kaemme auf dem Bogen: sieben, der mittlere traegt das Zeichen
+    for k in range(7):
+        a = math.pi * (0.5 + k) / 7
+        m = Matrix.Translation((XM, 0, ZK)) @ Matrix.Rotation(-a, 4, 'Y')
+        with trafo(b, m):          # lokale +X-Achse zeigt vom Bogenmittelpunkt nach aussen
+            x0, x1, h0, h1 = RA - 0.02, RZ, 0.115, 0.085
+            ya, yb = YB0 + 0.04, YB1 - 0.04
+            poly(b, [(x0, ya, -h0), (x1, ya, -h1), (x1, ya, h1), (x0, ya, h0)], 'halle_hellholz', (0, -1, 0))
+            poly(b, [(x0, yb, -h0), (x1, yb, -h1), (x1, yb, h1), (x0, yb, h0)], 'halle_hellholz', (0, 1, 0))
+            poly(b, [(x1, ya, -h1), (x1, yb, -h1), (x1, yb, h1), (x1, ya, h1)], 'halle_hellholz', (1, 0, 0))
+            for s in (-1, 1):
+                poly(b, [(x0, ya, s * h0), (x1, ya, s * h1), (x1, yb, s * h1), (x0, yb, s * h0)],
+                     'halle_hellholz', (0, 0, s))
+    scheibe(b, (XM, YB0 - 0.03, ZK + (RI + RA) / 2 + 0.05), 0.31, 'stamm_hammer', (0, -1, 0), seg=10,
+            uv_rund=True)
 
-    # Schindeldach, First mit Kappe und Bogenlinie in Stammesfarbe. first_m 0,32 wie bei
-    # der Kaserne: schmale Kappe, auf den Schindeln bleibt kein Strohband stehen. Keine
-    # Giebelhoerner: gekreuzte Hoelzer haben Huette 2 und Werkstatt, die Halle erkennt man
-    # an Schornstein, Esse und Zahnrad.
+    # Strohdach, First mit Kappe und Bogenlinie in Stammesfarbe
     with trafo(b, Matrix.Translation((XM, 0, 0))):
-        dach_first(b, [FIRST, KNICK, TRAUFE], YF - UEBER, YB + UEBER, mat='schindel', first_m=0.32)
+        dach_first(b, [FIRST, KNICK, TRAUFE], YF - 0.10, YB + 0.18, mat='stroh', first_m=0.42)
 
-    # Zahnrad am Giebel, die Nabe ist das Stammeszeichen
-    ZG = 2.17
-    zahnrad(b, (XM, YF - 0.03, ZG), 0.40, 0.52, 8, 'eisen', (0, -1, 0))
-    scheibe(b, (XM, YF - 0.06, ZG), 0.32, 'stamm_hammer', (0, -1, 0), seg=10, uv_rund=True)
-    # Zeichen hinten an der Wand (gross und tief: am Giebel lag es fuer die Kamera von
-    # Norden im Schatten des Dachs), an der linken Wand (tief, Oberkante 1,14 m: die
-    # Traufe bei 1,55 m verdeckt aus der Spielkamera alles ueber 1,16 m) und rechts am
-    # Essensockel
-    scheibe(b, (XM, YB + 0.03, 1.12), 0.40, 'stamm_hammer', (0, 1, 0), seg=10, uv_rund=True)
-    scheibe(b, (XL - 0.03, 0.35, 0.80), 0.34, 'stamm_hammer', (-1, 0, 0), seg=10, uv_rund=True)
+    # Zeichen in Kammraedern: links und rechts an der Wand, hinten am Giebelfeld
+    nabe(b, (XL, ym, 0.86), (-1, 0, 0), 0.31)
+    nabe(b, (XR, 1.05, 0.98), (1, 0, 0), 0.31)
+    nabe(b, (XM, YB, 1.06), (0, 1, 0), 0.36)
 
-    # Schornstein: Essensockel mit Feuerloch, Schulter, Schlot, Kranz, dunkler Schlund
-    EX0, EX1, EY0, EY1 = XR, 1.80, -0.60, 0.50
-    Z_ESSE, Z_SCHULTER, Z_SCHLOT, Z_KRANZ = 1.25, 1.75, 3.85, 4.05
-    mx, my = 1.31, -0.05
-    unten = (mx - 0.32, mx + 0.32, my - 0.32, my + 0.32)
-    oben = (mx - 0.26, mx + 0.26, my - 0.26, my + 0.26)
-    kranz = (mx - 0.34, mx + 0.34, my - 0.34, my + 0.34)
-    wand(b, [(EX0, EY0), (EX1, EY0), (EX1, EY1), (EX0, EY1)], 0.0, Z_ESSE, 'stein')
-    stumpf(b, (EX0, EX1, EY0, EY1), Z_ESSE, unten, Z_SCHULTER, 'stein')
-    stumpf(b, unten, Z_SCHULTER, oben, Z_SCHLOT, 'stein')
-    stumpf(b, kranz, Z_SCHLOT, kranz, Z_KRANZ, 'stein')
-    innen = [(mx - 0.22, my - 0.22), (mx + 0.22, my - 0.22), (mx + 0.22, my + 0.22),
-             (mx - 0.22, my + 0.22), (mx - 0.22, my - 0.22)]
-    aussen = [(kranz[0], kranz[2]), (kranz[1], kranz[2]), (kranz[1], kranz[3]),
-              (kranz[0], kranz[3]), (kranz[0], kranz[2])]
-    band(b, aussen, innen, Z_KRANZ, 'stein')
-    # Schlund dunkel und russig, keine Glut (Nutzervorgabe 2026-12-10: Glut im Schlot
-    # sah aus wie ein mit Lava gefuellter Schornstein)
-    poly(b, [(x, y, Z_KRANZ - 0.10) for x, y in innen[:4]], 'dunkel', (0, 0, 1))
-    wand(b, innen[::-1], Z_KRANZ - 0.10, Z_KRANZ, 'dunkel')
-    effekt('training_hall', 'rauch', (mx, my, Z_KRANZ), staerke=1.0)
-    # Feuerloch vorn im Sockel
-    lx0, lx1 = 1.35 - 0.27, 1.35 + 0.27
-    loch = [(lx0, 0.36)] + bogen(lx0, lx1, 0.74, 0.24, 4) + [(lx1, 0.36)]
-    poly(b, [(x, EY0 - 0.012, z) for x, z in loch], 'dunkel', (0, -1, 0))
-    poly(b, [(lx0 + 0.07, EY0 - 0.024, 0.38), (lx1 - 0.07, EY0 - 0.024, 0.38),
-             (lx1 - 0.07, EY0 - 0.024, 0.62), (lx0 + 0.07, EY0 - 0.024, 0.62)], 'glut', (0, -1, 0))
-    scheibe(b, (EX1 + 0.03, my, 0.74), 0.32, 'stamm_hammer', (1, 0, 0), seg=10, uv_rund=True)
+    # Lehrgeruest rechts: Pfosten, zwei Riegel zur Hallenwand, davor die beiden Raeder
+    GX, GY = 1.84, -0.42
+    pfosten(b, GX, GY, 0.0, 2.24, 0.15, 'balken')
+    poly(b, [(GX - 0.075, GY - 0.075, 2.24), (GX + 0.075, GY - 0.075, 2.24),
+             (GX + 0.075, GY + 0.075, 2.24), (GX - 0.075, GY + 0.075, 2.24)], 'balken', (0, 0, 1))
+    MX, MZ = 1.30, 0.92           # grosses Rad
+    KW = math.radians(72)
+    KX, KZ = MX + 0.79 * math.cos(KW), MZ + 0.79 * math.sin(KW)
+    for z in (MZ, KZ, 2.12):
+        quader(b, ((XR + GX) / 2, GY, z), (GX - XR, 0.11, 0.13), 'balken')
+    ZA = 10
+    zahnrad(b, (MX, GY - 0.20, MZ), 0.44, 0.57, ZA, 'halle_kammrad', (0, -1, 0), a0=KW, dicke=0.13,
+            rand='halle_hellholz', uv_rund=True)
+    zahnrad(b, (KX, GY - 0.20, KZ), 0.21, 0.33, 6, 'halle_messing', (0, -1, 0),
+            a0=KW + math.pi + math.pi / 6, dicke=0.13)
+    for x, z, r in ((MX, MZ, 0.09), (KX, KZ, 0.07)):       # Achsenden
+        with trafo(b, Matrix.Translation((x, GY - 0.20, z)) @ Matrix.Rotation(math.pi / 2, 4, 'X')):
+            dreh(b, [(r, 0.0), (r, 0.07)], 'eisen', seg=6, deckel='oben')
+    # Bretterstapel dahinter, zwei Lagen
+    quader(b, (1.36, 0.62, 0.20), (0.92, 1.70, 0.34), 'halle_bretter')
+    quader(b, (1.28, 0.55, 0.47), (0.70, 1.52, 0.20), 'halle_bretter')
 
-    # Scheitstapel hinter dem Schornstein, oben eine kuerzere Lage: Hirnholz zur Seite,
-    # gespaltenes Holz oben und hinten (Maserung laengs der Scheite)
-    SX0, SX1, SY0 = XR, 1.76, EY1
-    LOG_B, LOG_H = 0.2375, 0.24
-    SY1, SY2, SH1, SH2 = SY0 + 4 * LOG_B, SY0 + 3 * LOG_B, 2 * LOG_H, 3 * LOG_H
-    tr = kachel('balken')
-    stirn = [(SY0, 0.0), (SY1, 0.0), (SY1, SH1), (SY2, SH1), (SY2, SH2), (SY0, SH2)]
-    poly(b, [(SX1, y, z) for y, z in stirn], 'hirnholz', (1, 0, 0),
-         [((y - SY0) / LOG_B, z / LOG_H) for y, z in stirn])
-    for ya, yb, z in ((SY0, SY2, SH2), (SY2, SY1, SH1)):
-        poly(b, [(SX0, ya, z), (SX1, ya, z), (SX1, yb, z), (SX0, yb, z)], 'balken', (0, 0, 1),
-             [(ya / tr, SX0 / tr), (ya / tr, SX1 / tr), (yb / tr, SX1 / tr), (yb / tr, SX0 / tr)])
-    for y, za, zb in ((SY1, 0.0, SH1), (SY2, SH1, SH2)):
-        poly(b, [(SX1, y, za), (SX0, y, za), (SX0, y, zb), (SX1, y, zb)], 'balken', (0, 1, 0),
-             [(za / tr, SX1 / tr), (za / tr, SX0 / tr), (zb / tr, SX0 / tr), (zb / tr, SX1 / tr)])
+    # Sonnenuhr vorn rechts: Baumstumpf, darauf das Zifferblatt, nach Sueden geneigt
+    with trafo(b, Matrix.Translation((1.28, -1.38, 0.0))):
+        dreh(b, [(0.27, 0.0), (0.21, 0.16), (0.20, 0.50)], 'rinde', seg=7)
+        with trafo(b, Matrix.Translation((0, 0, 0.55)) @ Matrix.Rotation(math.radians(20), 4, 'X')):
+            R = 0.50
+            dreh(b, [(R - 0.05, -0.05), (R, 0.0), (R, 0.06)], 'balken', seg=12)
+            scheibe(b, (0, 0, 0.06), R, 'halle_zifferblatt', (0, 0, 1), seg=12, uv_rund=True)
+            # Schattenwerfer: Dreieck auf der Mittagslinie, die Schraege zeigt nach Norden hinauf
+            poly(b, [(0, -0.20, 0.06), (0, 0.27, 0.06), (0, 0.27, 0.48)], 'halle_messing', (1, 0, 0))
 
-    # Amboss auf dem Hackklotz vor dem Feuerloch, darauf ein gluehendes Werkstueck
-    with trafo(b, Matrix.Translation((1.30, -1.02, 0.0))):
-        dreh(b, [(0.21, 0.0), (0.19, 0.42)], 'balken', seg=6)
-        scheibe(b, (0, 0, 0.42), 0.19, 'hirnholz', (0, 0, 1), seg=6, uv_rund=True)
-        amboss = [(-0.18, 0.0), (0.18, 0.0), (0.085, 0.12), (0.43, 0.30), (-0.24, 0.30),
-                  (-0.24, 0.18), (-0.085, 0.12)]
-        with trafo(b, Matrix.Translation((0, 0, 0.42))):
-            prisma(b, amboss, -0.095, 0.095, 'eisen', ohne=(0,))      # steht auf dem Klotz
-            poly(b, [(-0.16, -0.03, 0.312), (0.10, -0.03, 0.312), (0.10, 0.03, 0.312),
-                     (-0.16, 0.03, 0.312)], 'glut', (0, 0, 1))
-    effekt('training_hall', 'funken', (1.30, -1.02, 0.76), staerke=1.0)    # Hammerschlaege am Amboss
+    # Werkbank vorn links, darauf ein kleines Zahnrad und ein Holzklotz
+    quader(b, (-1.55, -1.52, 0.70), (0.66, 0.62, 0.09), 'bretter')
+    for y in (-1.78, -1.26):
+        poly(b, [(-1.84, y, 0.0), (-1.26, y, 0.0), (-1.26, y, 0.66), (-1.84, y, 0.66)], 'bretter')
+    zahnrad(b, (-1.58, -1.60, 0.80), 0.13, 0.21, 6, 'halle_messing', (0, 0, 1), dicke=0.05)
+    quader(b, (-1.40, -1.34, 0.80), (0.24, 0.13, 0.12), 'halle_hellholz')
 
-    # Werkbank vorn rechts, darauf ein kleines Zahnrad
-    quader(b, (1.29, -1.60, 0.74), (1.06, 0.48, 0.08), 'bretter')
-    for x in (0.88, 1.70):
-        poly(b, [(x, -1.80, 0.0), (x, -1.40, 0.0), (x, -1.40, 0.70), (x, -1.80, 0.70)], 'bretter')
-    zahnrad(b, (1.06, -1.60, 0.792), 0.12, 0.185, 5, 'eisen', (0, 0, 1))
+    # Arbeitseffekte: an der Werkbank und unter den Raedern fliegen Spaene
+    effekt('training_hall', 'staub', (-1.50, -1.50, 0.85), staerke=0.8)
+    effekt('training_hall', 'staub', (MX, GY - 0.35, 0.30), staerke=0.8)
 
-    # Vorn links: Podest mit dem heiligen Hammer, schraeg zur Kamera
-    hammerpodest(b, (-1.46, -1.48), math.radians(35))
-
-    # Niedriger Flechtzaun um den Hof, vorn in der Mitte offen
-    wand(b, [(-1.95, YF), (-1.95, -1.95), (-1.05, -1.95)], 0.0, 0.55, 'flechtwerk')
-    wand(b, [(1.05, -1.95), (1.95, -1.95), (1.95, EY0)], 0.0, 0.55, 'flechtwerk')
-
-    # Innenskelett (wie die Feuerrammenwerkstatt in klein): Schwelle, Riegel und Rahm knapp
-    # innerhalb der Wandlinie, Pfosten an drei Bindungen (Giebel vorn, Mitte, Rueckwand) und
-    # am Tor, je Bindung ein Sparrenpaar in drei Stuecken mit Kehlbalken, First und
-    # Koenigspfosten in beiden Giebeln, je Seitenwand eine Strebe. Schornstein, Podest,
-    # Amboss, Werkbank, Stapel und Zaun haben keine Balken.
+    # Innenskelett: Schwelle, Riegel und Rahm knapp innerhalb der Wandlinie, Pfosten an drei
+    # Bindungen und am Tor, je Bindung ein Sparrenpaar in drei Stuecken mit Kehlbalken, First,
+    # Koenigspfosten in beiden Giebeln, je Seitenwand eine Strebe. Dazu der Pfosten des
+    # Lehrgeruests mit seinem Kopfriegel. Torbogen, Raeder, Stapel, Sonnenuhr und Werkbank haben keine Balken.
     sk = Skelett()
-    E = 0.14                         # Balkenachse so weit innerhalb der Huelle
-    xi = HW - E                      # halbe Breite der Balkenachsen (um XM)
-    yv, ym, yh = YF + E, 0.35, YB - E
-    Z_S, Z_M, Z_R = 0.08, 0.95, 1.58  # Schwelle, Riegel, Rahm (Wand endet bei 1,70)
-    TP = TOR + 0.12                  # Torpfosten (die dunkle Laibung reicht bis 1,50)
+    E = 0.17                         # Balkenachse so weit innerhalb der Huelle
+    xi = HW - E
+    yv, yh = YF + E, YB - E
+    Z_S, Z_M, Z_R = 0.08, 0.95, 1.56
+    TP = RI + 0.12
     dz = lambda dx: dach_z(dx) - E - SKELETT_D / 2
     z_first = dz(0.0)
     bindung = [yv, ym, yh]
@@ -301,18 +292,14 @@ def halle():
             sk.balken_neu((x, yv, z), (x, yh, z))
         sk.kette([(x, y, Z_R) for y in bindung])
         sk.balken_neu((x, ym, Z_M), (x, yh, Z_R))               # Strebe im oberen Feld
-        # Torpfosten mit Schwelle und Riegel zum Eckpfosten
-        sk.kette([(XM + sx * TP, yv, 0.0), (XM + sx * TP, yv, Z_M), (XM + sx * TP, yv, Z_R)])
-        for z in (Z_S, Z_M):
-            sk.balken_neu((x, yv, z), (XM + sx * TP, yv, z))
-        sk.balken_neu((x, yv, Z_R), (XM + sx * TP, yv, Z_R))
-        # Sparren: vom Rahm in drei Stuecken zum First (das unterste lang: Stumpf in Stufe 3)
+        sk.balken_neu((x, yv, Z_R), (XM + sx * 0.55, yv, dz(0.55)))
+        for y in bindung[1:]:
+            sk.balken_neu((x, y, Z_R), (XM + sx * 0.55, y, dz(0.55)))
         for y in bindung:
-            sk.kette([(x, y, Z_R)] + [(XM + sx * d, y, dz(d)) for d in (0.55, 0.25)]
-                     + [(XM, y, z_first)])
-    sk.balken_neu((XM - TP, yv, Z_R), (XM + TP, yv, Z_R))      # Torsturz
+            sk.kette([(XM + sx * d, y, dz(d)) for d in (0.55, 0.25)] + [(XM, y, z_first)])
     for z in (Z_S, Z_M, Z_R):                                  # Rueckwand
         sk.balken_neu((XM - xi, yh, z), (XM + xi, yh, z))
+    sk.balken_neu((XM - xi, yv, Z_R), (XM + xi, yv, Z_R))      # Rahm vorn
     sk.balken_neu((XM - xi, ym, Z_R), (XM + xi, ym, Z_R))      # Bundbalken Mitte
     for y in bindung:                                          # Kehlbalken
         sk.balken_neu((XM - 0.55, y, dz(0.55)), (XM + 0.55, y, dz(0.55)))
@@ -323,5 +310,9 @@ def halle():
 
     return b.objekt('training_hall')
 
+
+# Liegende Bretter (Maserung laengs Y) und helles, frisch geschnittenes Holz fuer die Kaemme
+textur_neu('halle_bretter', lambda rng: tex_bretter(rng, n=4, basis=(160, 120, 76)), kachel_m=0.9)
+textur_neu('halle_hellholz', lambda rng: tex_bretter(rng, n=2, basis=(158, 116, 72), fugen=False), kachel_m=0.6)
 
 auftrag_neu('halle', 'buildings/training_hall.glb', halle, footprint=(4, 4))

@@ -67,6 +67,17 @@ const CROSS_MARGIN: float = 0.0
 const CUTSCENE_SAFE_DIST: float = 40.0
 ## At the totem.
 const TOTEM_REACH: float = 7.0
+## Close views of the cutscenes (user request 2026-12-22), metres: below 8 m the camera
+## tilts to a view from the side (CameraRig.near_boom).
+const NEAR_WOLF: float = 5.0
+const NEAR_HUNTERS: float = 5.5
+const NEAR_TOTEM: float = 6.0
+## How far the view lifts on its way between the wolf and the hunters (metres).
+const NEAR_ARC: float = 14.0
+## Trees cleared around the hunters' halt, so nothing hides them (metres).
+const HOLD_CLEARING: float = 7.0
+## At the end she walks up to this far from the middle of the totem (metres).
+const TOTEM_STAND: float = 3.0
 ## Script decisions run this often, seconds.
 const THINK_INTERVAL: float = 0.5
 const HINT_HOLZWEG_DIST: float = 28.0
@@ -265,6 +276,7 @@ func build_world() -> Vector2i:
 	for key in sites:
 		keep.append(d.cell_pos(sites[key]))
 	d.place_fallen_logs(FALLEN_LOGS, 811, keep)
+	d.clear_trees(d.nav.world_to_cell(_hold_pos), HOLD_CLEARING)
 
 	d.set_defeat_text("Die Wölfin ist gefallen.")
 	return den
@@ -281,15 +293,20 @@ func _post(unit: Unit) -> Unit:
 
 func start() -> void:
 	var den_pos: Vector3 = d.cell_pos(sites["den"])
+	var wolf: Unit = d.shaman()
+	var wolf_pos: Vector3 = wolf.position if wolf != null else den_pos
 	d.play_cutscene([
 		{"cam": den_pos, "boom": 30.0, "time": 0.1},
 		{"title": 4.0},
+		{"cam": wolf_pos, "boom": NEAR_WOLF, "time": 2.5},
 		{"say": &"w1_intro_1"},
 		{"say": &"w1_intro_2"},
 		{"call": _hunters_approach},
-		{"cam": _hold_pos, "boom": 36.0, "time": 2.5},
+		# They come towards the camera.
+		{"cam": _hold_pos, "boom": NEAR_HUNTERS, "time": 3.0, "arc": NEAR_ARC,
+			"yaw": MissionDirector.look_yaw(den_pos, _hold_pos, 30.0)},
 		{"say": &"w1_intro_3"},
-		{"cam": den_pos, "boom": 40.0, "time": 1.6},
+		{"cam": wolf_pos, "boom": NEAR_WOLF, "time": 2.2, "arc": NEAR_ARC, "yaw": 0.0},
 		{"say": &"w1_intro_4"},
 		{"call": _begin_flight},
 	])
@@ -581,10 +598,23 @@ func _reach_totem() -> void:
 	d.complete(GOAL_TOTEM)
 	d.clear_marker()
 	var at: Vector3 = totem.center_world()
+	var wolf: Unit = d.shaman()
+	var from: Vector3 = wolf.position if wolf != null else at + Vector3.BACK
+	var out: Vector3 = Vector3(from.x - at.x, 0.0, from.z - at.z).normalized()
+	var stand: Vector3 = at + out * TOTEM_STAND
 	d.play_cutscene([
 		{"call": func() -> void: d.see(at, 18.0, 40.0)},
-		{"cam": at, "boom": 26.0, "time": 2.0},
+		{"cam": at, "boom": 26.0, "time": 1.6},
+		{"call": func() -> void:
+			if d.shaman() != null:
+				d.commands.order_move([d.shaman()] as Array[Unit], stand)},
+		# Over her shoulder at the totem ...
+		{"cam": stand, "boom": NEAR_TOTEM, "time": 2.4,
+			"yaw": MissionDirector.look_yaw(stand, at, 35.0)},
 		{"say": &"w1_end_1"},
+		# ... and with the flash of light from the side, she and the totem.
+		{"cam": stand, "boom": NEAR_WOLF, "time": 0.01,
+			"yaw": MissionDirector.look_yaw(at, stand, -75.0)},
 		{"flash": 1.2},
 		{"say": &"w1_end_2"},
 		{"say": &"w1_end_3"},
