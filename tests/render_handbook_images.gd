@@ -149,11 +149,11 @@ func _run() -> void:
 func _sprite(kind: StringName) -> void:
 	var base: StringName = UnitSpriteLibrary.base_kind(kind)
 	var source: StringName = kind
-	var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % kind)
+	var manifest: Dictionary = UnitSpriteLibrary.manifest_of(kind)
 	var cut: Dictionary = UnitSpriteLibrary._cut_sheet(kind, "idle", manifest, -1)
 	if cut.is_empty() and base != kind:
 		source = base
-		manifest = AssetLibrary.json("units/%s/manifest.json" % base)
+		manifest = UnitSpriteLibrary.manifest_of(base)
 		cut = UnitSpriteLibrary._cut_sheet(base, "idle", manifest, -1)
 	if cut.is_empty():
 		push_warning("Kein idle-Sheet fuer %s" % kind)

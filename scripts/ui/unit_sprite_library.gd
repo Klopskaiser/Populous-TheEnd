@@ -39,6 +39,22 @@ const MIRROR_SOURCE: Dictionary = {
 const VARIANT_PREFIX_BASE: Dictionary = {"shaman_": &"shaman"}
 
 
+## Sprite kinds whose sheets lie in another folder than assets/units/<kind>/. The werewolf is
+## drawn as the wild, more realistic wolf (user spec 2026-12-23); her first sheets stay in
+## assets/units/shaman_werewolf. Taking the entry out brings them back (her 3D model and
+## medallion for the campaign menu: ShamanStage.MODELS, tools/einheiten/portraets.py).
+const ART_FOLDERS: Dictionary = {&"shaman_werewolf": &"shaman_werewolf_wild"}
+
+
+static func art_folder(kind: StringName) -> StringName:
+	return ART_FOLDERS.get(kind, kind)
+
+
+## The manifest of a kind's sheets, {} without one.
+static func manifest_of(kind: StringName) -> Dictionary:
+	return AssetLibrary.json("units/%s/manifest.json" % art_folder(kind))
+
+
 ## The kind whose animation set and art a sprite kind falls back on: itself,
 ## or the base of a look variant (VARIANT_PREFIX_BASE).
 static func base_kind(kind: StringName) -> StringName:
@@ -55,7 +71,7 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 	var cell_w: int = PlaceholderSprites.W
 	var cell_h: int = PlaceholderSprites.H
 	for kind in kinds:
-		var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % kind)
+		var manifest: Dictionary = manifest_of(kind)
 		var per_anim: Dictionary = {}
 		for anim in PlaceholderSprites._anims_for(base_kind(kind)):
 			var sliced: Dictionary = _slice_sheet(kind, anim, manifest)
@@ -175,10 +191,10 @@ static func white_mask_texture() -> ImageTexture:
 ## one — the corpse lying on its BACK, i.e. dead_back.png, which is precisely the
 ## face-up drawing the animation named "dead_front" wants.
 static func make_portrait_frames(kind: StringName) -> Dictionary:
-	var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % kind)
+	var manifest: Dictionary = manifest_of(kind)
 	var base: StringName = base_kind(kind)
 	var base_manifest: Dictionary = manifest if base == kind \
-			else AssetLibrary.json("units/%s/manifest.json" % base)
+			else manifest_of(base)
 	var anims: Array[StringName] = PlaceholderSprites._anims_for(base)
 	# 1) Slice first: the cell size is only known once every sheet of this kind
 	#    has been seen (same two-pass shape as build_atlas).
@@ -296,7 +312,7 @@ static func _slice_sheet(kind: StringName, anim: StringName, manifest: Dictionar
 ## warning that names the file and the reason.
 static func _cut_sheet(kind: StringName, name: String, manifest: Dictionary,
 		row: int) -> Dictionary:
-	var rel: String = "units/%s/%s.png" % [kind, name]
+	var rel: String = "units/%s/%s.png" % [art_folder(kind), name]
 	var img: Image = AssetLibrary.image(rel)
 	if img == null:
 		return {}
@@ -323,7 +339,7 @@ static func _cut_sheet(kind: StringName, name: String, manifest: Dictionary,
 		if plan.is_empty():
 			push_warning("UnitSpriteLibrary: '%s' hat %d Zeilen — erlaubt sind 1, 5 oder 8 Blickrichtungen. Platzhalter bleibt aktiv." % [rel, row_count])
 			return {}
-	var mask_img: Image = AssetLibrary.image("units/%s/%s_mask.png" % [kind, name])
+	var mask_img: Image = AssetLibrary.image("units/%s/%s_mask.png" % [art_folder(kind), name])
 	if mask_img != null and (mask_img.get_width() != img.get_width()
 			or mask_img.get_height() != img.get_height()):
 		push_warning("UnitSpriteLibrary: '%s_mask.png' passt nicht zur Sheet-Groesse — Maske wird ignoriert." % name)

@@ -2,7 +2,7 @@
 """Portraets der sechs Schamaninnen fuer das Kampagnenmenue (2026-12-22): schneidet die Koepfe aus
 den Entwurfsbildern der Baukette (<einheit>_kopf.png bzw. _ruhe.png) und nimmt den Grund heraus.
 
-    python portraets.py <ordner mit den entwurfsbildern>
+    python portraets.py <ordner mit den entwurfsbildern> [werewolf,lamia]
 
 Schreibt assets/ui/campaign/portrait_<schamanin>.png (192 x 192, Python mit Pillow)."""
 import os
@@ -15,7 +15,7 @@ ZIEL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 GRUND = (107, 128, 97)
 # Schamanin -> (Bild, linke obere Ecke x, y, Kantenlaenge) in Bildpunkten der Vorlage
 AUSSCHNITT = {
-    'werewolf': ('werwoelfin_kopf', 90, 60, 420),
+    'werewolf': ('werwoelfin_wild_kopf', 110, 98, 378),          # bis 2026-12-23: ('werwoelfin_kopf', 90, 60, 420)
     'lamia': ('lamia_kopf', 134, 80, 332),
     'dragon_maid': ('drachenmaid_kopf', 750, 60, 340),
     'fairy_queen': ('feenkoenigin_ruhe', 306, 100, 270),
@@ -24,7 +24,9 @@ AUSSCHNITT = {
 }
 
 os.makedirs(ZIEL, exist_ok=True)
-for name, (bild, x, y, k) in AUSSCHNITT.items():
+wahl = sys.argv[2].split(',') if len(sys.argv) > 2 else list(AUSSCHNITT)
+for name in wahl:
+    bild, x, y, k = AUSSCHNITT[name]
     a = np.asarray(Image.open(os.path.join(sys.argv[1], bild + '.png')).convert('RGB').crop((x, y, x + k, y + k))).astype(int)
     frei = np.abs(a - np.array(GRUND)).max(axis=2) < 10
     aus = np.dstack([a, np.where(frei, 0, 255)]).astype(np.uint8)

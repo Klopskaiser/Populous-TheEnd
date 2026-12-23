@@ -1,0 +1,42 @@
+{
+  "frame_width": 64,
+  "frame_height": 96,
+  "anims": {
+    "idle": {
+      "fps": 6
+    },
+    "walk": {
+      "fps": 10
+    },
+    "cast": {
+      "fps": 8
+    },
+    "punch": {
+      "fps": 10
+    },
+    "kick": {
+      "fps": 10
+    },
+    "shove": {
+      "fps": 10
+    },
+    "roll": {
+      "fps": 8
+    },
+    "drown": {
+      "fps": 6
+    },
+    "airborne": {
+      "fps": 8
+    },
+    "dead": {
+      "fps": 1
+    },
+    "stand": {
+      "fps": 1
+    },
+    "sit": {
+      "fps": 1
+    }
+  }
+}

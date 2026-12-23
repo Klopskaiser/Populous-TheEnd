@@ -38,7 +38,7 @@ func _initialize() -> void:
 		.save_png(_out_dir.path_join("atlas_blau.png"))
 	print("Atlas %dx%d -> %s" % [colour.get_width(), colour.get_height(), _out_dir])
 	for kind in UnitRenderer.KINDS:
-		var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % kind)
+		var manifest: Dictionary = UnitSpriteLibrary.manifest_of(kind)
 		var real: PackedStringArray = PackedStringArray()
 		var placeholder: PackedStringArray = PackedStringArray()
 		for anim in PlaceholderSprites._anims_for(kind):

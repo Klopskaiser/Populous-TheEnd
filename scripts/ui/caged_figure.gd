@@ -83,7 +83,7 @@ static func _frames_of(p_kind: StringName, anim: StringName) -> Dictionary:
 	var key: String = "%s/%s" % [p_kind, anim]
 	if _cache.has(key):
 		return _cache[key]
-	var manifest: Dictionary = AssetLibrary.json("units/%s/manifest.json" % p_kind)
+	var manifest: Dictionary = UnitSpriteLibrary.manifest_of(p_kind)
 	var sheet: Dictionary = UnitSpriteLibrary._slice_sheet(p_kind, anim, manifest)
 	var images: Array[Image] = UnitSpriteLibrary._portrait_slot(sheet,
 		UnitSpriteLibrary.base_kind(p_kind), anim)

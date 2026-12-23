@@ -180,10 +180,10 @@ def rute_punkt(t):
     return c, V(0, b[0] - a[0], b[1] - a[1]).normalized(), a[2] + (b[2] - a[2]) * k
 
 
-def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True):
+def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None):
     """Stellschrauben fuer die Fuchsmagierin (fuchs.py): ohne Rute (sie baut ihre eigene), ohne
-    Brustfell (es laege unter der Robe), mit eigener Tonfunktion und eigenen Felltoenen. Ohne
-    Angaben: die Werwoelfin."""
+    Brustfell (es laege unter der Robe), mit eigener Tonfunktion und eigenen Felltoenen. mehr(bm)
+    fuegt vor dem Verschmelzen Teile hinzu (wolf_wild.py). Ohne Angaben: die Werwoelfin."""
     bm = bmesh.new()
     E.loft(bm, [E.ring(V(0, cy, z), X, Y, rx, ry, 28, RUMPF_EXP) for z, rx, ry, cy in RUMPF])
     E.loft(bm, [E.ring(V(0, cy, z), X, Y, r, r * 1.04, 16) for z, r, cy in
@@ -249,6 +249,8 @@ def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True):
         E.kugel(bm, kn.lerp(kc, 0.30) + V(0, 0.032, 0.014), (0.047, 0.044, 0.088), Matrix.Rotation(math.radians(37), 3, 'X'))
         E.kugel(bm, kn + V(0, -0.044, 0.000), (0.036, 0.026, 0.042))             # Knie
         E.kugel(bm, kc + V(0, 0.026, 0.012), (0.030, 0.032, 0.044))              # Ferse am Sprunggelenk
+    if mehr:
+        mehr(bm)
     roh = E.objekt('Koerper', bm, ['pelz'])
     netz(roh, 0.006, 10, 0.7, 0.003)
     toenen(roh, ton or ton_koerper, mats)

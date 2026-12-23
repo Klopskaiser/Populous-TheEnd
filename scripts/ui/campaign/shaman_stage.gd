@@ -5,7 +5,7 @@ class_name ShamanStage extends SubViewportContainer
 ## tools/einheiten/menue.py; a shaman without one leaves the rock empty.
 
 const MODELS: Dictionary = {
-	ShamanKind.WEREWOLF: "models/shamans/werewolf.glb",
+	ShamanKind.WEREWOLF: "models/shamans/werewolf_wild.glb",
 }
 const CLIP_IDLE: String = "idle"
 const CLIP_GESTURE: String = "gesture"

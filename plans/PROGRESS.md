@@ -16112,3 +16112,15 @@ Nutzervorgabe vom 2026-12-22, Blitze mit Wirkung vom 2026-12-23. Beschreibung in
 - **Geprüft:** Testsuite in sechs Teilen 15901 bestanden, 0 fehlgeschlagen; Rundlauf des Spielstands im Sturm und bei
   „Wechselhaft“ identisch; Bilder auf Insel, Vulkanwelt und in Mission I.1. Nicht geprüft: von Hand gespielt, Geräusche
   (keine Dateien).
+
+## Wilde Werwölfin im Spiel (2026-12-23)
+
+Nutzervorgabe: Die Werwölfin war zu comicartig. Beschreibung in `docs/game_spec.md` §4 „Eigene Sprites je Schamanin“, Bau in
+`tools/einheiten/LIESMICH.md` „Wilde Werwölfin“.
+
+- **Gebaut:** 13 Sheets `assets/units/shaman_werewolf_wild`, `assets/models/shamans/werewolf_wild.glb`, Medaillon und Handbuchbild neu.
+  `UnitSpriteLibrary.ART_FOLDERS`, `art_folder()` und `manifest_of()` leiten nur den Ordner um; Atlas, Seitenleiste, Käfigwagen und
+  Handbuch zeigen sie dadurch ohne eigene Änderung, der Atlas wird nicht größer. Wer Sheets lädt, nimmt `manifest_of()`.
+- **Geprüft:** Ladecheck; Testsuite in vier Teilen 15916 bestanden, 0 fehlgeschlagen; Bilder aus dem Einheiten-Renderer, dem
+  Kampagnenmenü und den Eröffnungen der Missionen I.1 und I.2. Nicht geprüft: von Hand gespielt.
+- **Auffällig:** Im Käfigwagen (I.2) hebt sich das dunkle Fell hinter den Gittern nur schwach ab (kein Vergleich mit der früheren Fassung gemacht).
