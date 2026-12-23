@@ -1619,8 +1619,14 @@ vier wie die bisherige Schamanin.
   Armreifen**, die die **Stammesfarbe** tragen. Grobvorlage war ein früherer Entwurf des Auftraggebers
   (`ronja.blend`). **Stand 2026-12-11:** Modell abgenommen (zweite, kräftigere Fassung; `tools\einheiten\wolf.py`,
   Einheit `werwoelfin`, Abschnitt „Werwölfin“ in `tools\einheiten\LIESMICH.md`), 13 Sheets gerendert
-  nach `tools\einheiten\sheets\shaman_werewolf` (Abnahme der Animationen offen). Im Spiel noch nicht
-  eingebaut: `assets\units\shaman_werewolf` und `Unit.sprite_kind()` gibt es noch nicht.
+  nach `tools\einheiten\sheets\shaman_werewolf` (im Spiel seit 2026-12-11 abends).
+  **Wilde Werwölfin (Nutzervorgabe 2026-12-23), ersetzt dieses Aussehen im ganzen Spiel:** die erste war zu
+  comicartig, besonders der Kopf. Jetzt realistischer, mit fast schwarzem Fell nach einem Referenzbild, passender Kopfgröße und
+  Halslänge; **Zähne sichtbar, aber nicht dauernd gefletscht** (in Ruhe nur die oberen Eckzähne, voll bei Angriff, Zauber und
+  Heulen), **Augen leuchtend gelb**, Körper etwas muskulöser, **kein goldener Anhänger** am Halsband; im Sitzen
+  liegt je eine Hand auf jedem Knie. Halsband und Armreifen tragen weiter die Stammesfarbe. Werte und Gaben sind unverändert.
+  `UnitSpriteLibrary.ART_FOLDERS` (Kennung bleibt `shaman_werewolf`), `ShamanStage.MODELS`; Baukette
+  `tools\einheiten\wolf_wild.py`. Die Fuchsmagierin soll später im selben Verfahren folgen.
   **Lamia (Nutzervorgabe 2026-12-11):** „etwas religiös angehaucht“; ab der Hüfte ein **roter
   Schuppenschwanz mit rosa Unterseite**, länger als Beine, aber etwas geschlängelt, damit er nicht zu viel
   Platz braucht; darüber ein menschlicher, weiblicher Oberkörper; **Haare in Stammesfarbe**, keine

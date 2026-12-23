@@ -277,6 +277,21 @@ func test_the_shaman_takes_her_look_from_her_tribe() -> void:
 	shaman.free()
 
 
+## The wild werewolf (user spec 2026-12-23): same look id, her sheets and her 3D model come
+## from other files; all her own animations are there.
+func test_werewolf_art_is_the_wild_one() -> void:
+	var folder: StringName = UnitSpriteLibrary.art_folder(&"shaman_werewolf")
+	check(folder == &"shaman_werewolf_wild", "the werewolf's sheets come from the wild folder")
+	check(UnitSpriteLibrary.art_folder(&"shaman_harpy") == &"shaman_harpy", "the others keep their own folder")
+	var manifest: Dictionary = UnitSpriteLibrary.manifest_of(&"shaman_werewolf")
+	for anim in [&"idle", &"walk", &"cast", &"punch", &"kick", &"shove", &"sit", &"roll",
+			&"drown", &"airborne", &"stand", &"dead"]:
+		var sheet: Dictionary = UnitSpriteLibrary._slice_sheet(&"shaman_werewolf", anim, manifest)
+		check(not sheet.is_empty() and not (sheet.masks as Dictionary).is_empty(),
+			"wild werewolf: %s with its mask" % anim)
+	check(AssetLibrary.exists(ShamanStage.MODELS[ShamanKind.WEREWOLF]), "her model for the campaign menu is there")
+
+
 func test_atlas_draws_the_werewolf_and_borrows_the_rest() -> void:
 	var atlas: Dictionary = UnitSpriteLibrary.build_atlas(
 		[&"shaman", &"shaman_werewolf", &"shaman_harpy", &"shaman_lamia"] as Array[StringName])

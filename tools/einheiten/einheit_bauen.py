@@ -28,6 +28,7 @@ BILDER = os.path.join(BASIS, 'bilder')
 sys.path.insert(0, BASIS)
 import bewegung  # noqa: E402
 import wolf  # noqa: E402
+import wolf_wild  # noqa: E402
 import lamia  # noqa: E402
 import harpie  # noqa: E402
 import fuchs  # noqa: E402
@@ -40,6 +41,7 @@ EINHEIT = ARGS[0] if ARGS else 'krieger'
 MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
                    'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia'}
+ORDNER_IM_SPIEL['werwoelfin_wild'] = 'shaman_werewolf_wild'     # seit 2026-12-23 das Aussehen der Werwoelfin im Spiel
 ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy'
 ORDNER_IM_SPIEL['fuchsmagierin'] = 'shaman_fox_mage'
 ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen'
@@ -113,6 +115,7 @@ FARBEN = {
     'bauch': '#F2A7B4',         # rosa Unterseite
     'bauch_dunkel': '#DD8799',  # Querlinien der Bauchschilde
 }
+FARBEN.update(wolf_wild.FARBEN)     # wilde Werwoelfin: ihre Farben (ww_...) stehen in wolf_wild.py
 FARBEN.update(harpie.FARBEN)    # Harpie: ihre Farben (hp_...) stehen in harpie.py
 FARBEN.update(fuchs.FARBEN)     # Fuchsmagierin: ihre Farben (fx_...) stehen in fuchs.py
 FARBEN.update(fee.FARBEN)       # Feenkoenigin: ihre Farben (fk_...) stehen in fee.py
@@ -1992,6 +1995,10 @@ def figur_bauen(name):
     if name == 'werwoelfin':            # eigener Koerper und eigenes Skelett, siehe wolf.py
         wolf.E = sys.modules[__name__]
         return wolf.figur_bauen()
+    if name == 'werwoelfin_wild':       # Extravariante nach dem Referenzbild, siehe wolf_wild.py
+        wolf.E = wolf_wild.E = sys.modules[__name__]
+        globals()['aufnehmen_comic'] = wolf_wild.aufnehmen      # weiche Fellzeichnung statt Comic-Flaechen
+        return wolf_wild.figur_bauen()
     if name == 'harpie':                # ebenso, siehe harpie.py
         harpie.E = sys.modules[__name__]
         return harpie.figur_bauen()
@@ -2073,6 +2080,8 @@ def main():
         entwurf_bilder(EINHEIT, kam)
         if EINHEIT == 'werwoelfin':
             wolf.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'werwoelfin_wild':
+            wolf_wild.kopf_bilder(EINHEIT, kam, figur)
         elif EINHEIT == 'lamia':
             lamia.kopf_bilder(EINHEIT, kam)
         elif EINHEIT == 'harpie':

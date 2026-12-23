@@ -17,6 +17,7 @@ mit einer LIESMICH zu den Rechenmethoden; Ergebnisse dort in `einheiten\out`). B
 | `einheit_bauen.py` | Blender: Körper, Skelett, Ausrüstung, Bilder, Sheets |
 | `bewegung.py` | Haltungen und Clips (von `einheit_bauen.py` geladen), Tabelle `CLIPS` am Ende |
 | `wolf.py`, `wolf_clips.py`, `lamia.py`, `lamia_clips.py` | die Schamaninnen: eigene Figur je Modul (Abschnitte „Werwölfin“ und „Lamia“) |
+| `wolf_wild.py`, `wolf_wild_clips.py` | die wilde, realistischere Werwölfin (Abschnitt „Wilde Werwölfin“), seit 2026-12-23 im Spiel |
 | `harpie.py`, `harpie_clips.py` | die Harpie (Abschnitt „Harpie“), Modell und 13 Sheets, im Spiel eingebaut |
 | `fuchs.py`, `fuchs_clips.py` | die Fuchsmagierin (Abschnitt „Fuchsmagierin“): Modell abgenommen, 13 Sheets im Spiel |
 | `echse.py`, `echse_clips.py` | die Drachenmaid (Abschnitt „Drachenmaid“): Echsenfrau mit kurzem Poncho, Flammenatem als einziger Angriff, 13 Sheets, seit 2026-12-19 im Spiel |
@@ -361,6 +362,49 @@ Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\werwoelfin.blend`
   Sheets nach `assets\units\shaman_werewolf` kopieren und `Unit.sprite_kind()` aus
   `plans\10n_shaman_kinds.md` Schritt 7 umsetzen; bis dahin zeigt das Spiel die alte Schamanin.
   Ohren und Kiefer haben keine Knochen (das Maul bleibt beim Heulen zu).
+
+## Wilde Werwölfin (`wolf_wild.py`, `wolf_wild_clips.py`, Einheit `werwoelfin_wild`)
+
+Seit 2026-12-23. **Abgenommen („Passt, einbauen“) und im Spiel: so sieht die Werwölfin jetzt überall aus.** Die Werwölfin
+oben ist unverändert, ihre Sheets und ihr Modell liegen weiter in `assets`, werden aber nicht mehr gezeigt.
+
+**Einbau:** Die Kennung bleibt `shaman_werewolf`; `UnitSpriteLibrary.ART_FOLDERS` leitet nur den Bilderordner auf
+`assets\units\shaman_werewolf_wild` um. Dazu `ShamanStage.MODELS` (3D-Modell im Kampagnenmenü), das Medaillon
+(`portraets.py <bilder> werewolf`) und das Handbuchbild (`tests\render_handbook_images.gd`). Zurück zur alten: den Eintrag in
+`ART_FOLDERS` entfernen, in `MODELS` wieder `werewolf.glb`, Medaillon und Handbuchbild neu schneiden.
+
+**Vorgaben des Auftraggebers (2026-12-23):** Werwölfin und Fuchsmagierin wirken zu comicartig, besonders der Kopf;
+realistischer, ohne viel mehr Geometrie, Zähne sichtbar, Kopfgröße und Halslänge passend; zunächst nur die Werwölfin.
+Referenz ist sein Bild eines fast schwarzen Wolfs mit gefletschten Zähnen. Die Zähne sind nicht die ganze Zeit
+gefletscht; in Ruhe schauen nur die oberen Eckzähne heraus. Augen leuchtend gelb. Körper etwas muskulöser, Busen etwas betonter. Kein goldener Anhänger am Halsband.
+
+```powershell
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- werwoelfin_wild entwurf
+```
+
+Ebenso `sheets` (nach `sheets\shaman_werewolf_wild`, von dort nach `assets\units\shaman_werewolf_wild` kopieren) und `menue`
+(direkt nach `assets\models\shamans\werewolf_wild.glb`), danach `--headless --import`. `entwurf` zeigt den Kopf in `bilder\werwoelfin_wild_kopf.png` oben ruhig, unten gefletscht. Das 3D-Modell mit dem
+Fell des Spiels zeigt `modell_ansehen.gd` (Aufruf im Kopf der Datei).
+
+- **Aus `wolf.py`:** Rumpf, Arme, Beine, Hände, Pfoten, Skelett. `rumpf_bauen(mehr=...)` nimmt zusätzliche Teile vor dem
+  Verschmelzen auf: Hals, Mähne, Rute (`rumpf_mehr`) und Muskeln (`muskeln`).
+- **Kopf:** Volumenform aus Abstandsfunktionen (`kopf_feld`), als Netz abgetastet (`feld_netz`). Formen in `SCHNAUZE`, `KIEFER`,
+  `KRAUSE`, `_grundform`; Größe `KOPF_MASS`, Lage `KOPF_ORT`. Zähne, Zunge, Augen und Nase sind eigene kleine Teile.
+- **Maul:** gebaut ist der Kopf gefletscht. Zwei Knochen schließen es: `jaw` (Unterkiefer) und `lefze` (Oberlippe legt sich
+  über die Zähne). `maul(0)` = zu, `maul(1)` = gefletscht, 1,5 = weit offen; je Clip in `MAUL`. Beim Ändern der Zahnlängen
+  den Kopf mit `maul(0)` ansehen, sonst schauen Spitzen heraus. Nur die oberen Eckzähne sollen das: sie sitzen außen vor
+  dem Unterkiefer (x 0,0285) und sind länger, als die Lefze herunterreicht.
+- **Sitzen** ist ein eigener Clip (`c_sit`, `EIGENE`): Gesäß, Füße und Rute am Boden, je eine Hand liegt auf jedem Knie (am Netz
+  gemessen: je Hand 2 cm Abstand zur Mitte, 5 mm zum Knie, nichts durchdringt sich). In
+  `wolf_clips.c_sit` drückt die nach unten zeigende Rute die Figur vom Boden hoch, die Hände hängen dann in der Luft
+  unter den Beinen (Hinweis des Auftraggebers, 2026-12-23). Die alten Sheets haben diese Haltung noch.
+- **Farbe und Haarlänge** stehen je Punkt im Netz (Attribute `farbe`, `haar`). Die Sheets nehmen dafür `wolf_wild.aufnehmen`
+  statt `aufnehmen_comic`: weiches Licht, Linien nur um die Stammesfarbe, in Spielgröße heller und mit verbreiterter Iris.
+- **Netzgröße im 3D-Modell:** Körper 48.000 Punkte wie bei der Werwölfin (`menue.PUNKTE_WILD`), dazu rund 6.000 Flächen für Zähne,
+  Zunge, Augen und Nase.
+- **Prüfung 2026-12-23:** kein Bild angeschnitten; `sheets_pruefen.py` meldet dieselben zwei Hinweise wie bei der Werwölfin.
+  Werwölfin und Fuchsmagierin nach dem Umbau stichprobenweise (`stand`, `punch`) pixelgleich mit `assets\units`.
+- Diese Variante liegt nur hier, nicht in der Kopie unter `gymnastikschuh\einheiten`.
 
 ## Lamia (`lamia.py`, `lamia_clips.py`, Einheit `lamia`)
 

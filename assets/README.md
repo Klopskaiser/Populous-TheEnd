@@ -104,7 +104,8 @@ Animation, für die ein solcher Ordner kein Sheet hat, zeichnet die klassische S
 `shaman/` (`UnitSpriteLibrary.base_kind`), ein leerer Ordner zeigt also ganz die klassische.
 Geliefert sind bisher `shaman_werewolf`, seit 2026-12-11 spätabends `shaman_harpy` und `shaman_lamia` und seit
 2026-12-11 nachts `shaman_fox_mage` (je 13 Sheets;
-`attack` und `jump` braucht nur der Brave).
+`attack` und `jump` braucht nur der Brave). Die Werwölfin zeichnet seit 2026-12-23 aus `shaman_werewolf_wild/`
+(`UnitSpriteLibrary.ART_FOLDERS`); `shaman_werewolf/` ist ihre frühere Fassung und wird nicht mehr gezeigt.
 Krieger und Techniker werden seit 2026-12-10 aus einer 3D-Figur gerendert (`tools/einheiten/LIESMICH.md`),
 seit 2026-12-11 auch der Brave (dieselbe Figur ohne Ausrüstung) und seit 2026-12-11 abends Feuerkrieger und
 Prediger, die Schamanin aus ihrer eigenen; die Stammesfarbe (Maske) trägt der Lendenschurz, beim Prediger
@@ -326,7 +327,7 @@ Die zugehörigen Stufentexturen heißen ebenfalls nach dem `<kind>` — für die
 
 Seit 2026-12-22, `ShamanStage` und `CampaignScreen`. Das Modell entsteht mit `tools/einheiten/menue.py` und bringt die
 Clips `idle` (Schleife) und `gesture` mit; das Material `campaign_fur` ersetzt das Spiel durch seinen Fell-Shader. Bisher
-nur `werewolf.glb`. Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
+nur die Werwölfin, seit 2026-12-23 `werewolf_wild.glb` (`werewolf.glb` ist die frühere Fassung). Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
 Entwurfsbildern.
 
 ### Fahrzeuge und Golem — `models/units/<kind>.glb`
@@ -634,8 +635,8 @@ Vorbis).
 | `golem_grow_deep.ogg` | Der Golem wächst: der **erste** der zwei Wachstumssounds, sofort beim Strecken (im Stehen und im Sitzen). **Tiefer je größer sie ist:** Tonhöhe 1 bis zur Startgröße (4,7 m), dann mit jeder Verdopplung der Höhe gleich viel tiefer bis 0,5 (eine Oktave) bei 120 m. Varianten `_0`, `_1` … empfohlen; kein Rückfall |
 | `golem_grow.ogg` | Der **zweite** Wachstumssound, **0,5 s** nach `golem_grow_deep` in normaler Tonhöhe — beide dürfen sich überlappen. Eigene Dateien (Varianten möglich), kein Rückfall |
 | `golem_death.ogg` | Golem zerfällt (Lebenszeit abgelaufen oder erschlagen; Prio 2) |
-
 | `weather_thunder.ogg` | Ferner Donner nach dem Wetterleuchten im Sturm (einschlagende Blitze nutzen `spell_lightning.ogg`; Prio 2) |
+
 **Status-Loops** — `audio/sfx/` (laufen in Dauerschleife, **solange der Zustand
 anhält**; max. 4 gleichzeitige Emitter pro Sound, weitere Einheiten rücken nach,
 sobald ein Platz frei wird; Fallback = stumm):
@@ -645,9 +646,9 @@ sobald ein Platz frei wird; Fallback = stumm):
 | `unit_panic_loop.ogg` | … die Einheit in Panik ist |
 | `unit_burning_loop.ogg` | … die Einheit/das Katapult brennt |
 | `unit_injured_loop.ogg` | … die Einheit unter 25 % Leben ist |
-
 | `weather_rain_loop.ogg` | … es regnet oder stürmt (folgt der Kamera) |
 | `weather_wind_loop.ogg` | … es stürmt (folgt der Kamera) |
+
 > Auch Loops dürfen mehrere Varianten haben (`unit_burning_loop_0.ogg`,
 > `_1.ogg`, …) — jede Wiederholung würfelt neu, siehe Varianten-Hinweis oben.
 
