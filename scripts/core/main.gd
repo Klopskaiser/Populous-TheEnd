@@ -176,6 +176,8 @@ var _stress_spell_index: int = 0
 var _menu_mode: bool = false
 ## Fog of war of this match (always present; disabled outside skirmish).
 var _fog: FogOfWar = null
+## Weather of this match (always present, sunny without any; 2026-12-23).
+var _weather: Weather = null
 ## Neutral animals of the world (2026-12-21); null on maps without (WorldLook.animal_density).
 var _animals: AnimalManager = null
 ## Units of a save in its order, until the animals are there too (GameSnapshot.restore_hunts).
@@ -294,6 +296,7 @@ func _ready() -> void:
 		config.fog_of_war and not _menu_mode)
 	FogOfWar.active = _fog
 	spell_ctx.fog = _fog   # Göttervision (2026-12-22)
+	_setup_weather(config, pending, spell_ctx)
 	_selection.setup(_unit_manager, _tribe_commands, _build_menu, _spell_targeting,
 		_building_manager)
 	_ring_renderer.setup(_selection)
@@ -476,6 +479,42 @@ func _ready() -> void:
 	_setup_animals(look, td, nav)
 	# Start the camera over the player's base (skirmish) or the island centre.
 	_camera_rig.global_position = nav.cell_to_world(camera_anchor)
+
+
+## Weather (user spec 2026-12-22, plans/10q_weather.md): the state always (rules, tests), its
+## look only with a screen. A save brings the running weather along. Before the fog of war is
+## first computed, whose sight depends on it.
+func _setup_weather(config: MatchConfig, saved: Dictionary, spell_ctx: SpellContext) -> void:
+	_weather = Weather.new()
+	_weather.name = "Weather"
+	add_child(_weather)
+	Weather.active = _weather
+	_weather.strike_ctx = spell_ctx
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	_weather.setup(config.effective_weather(), rng.randi())
+	if saved.has("weather"):
+		_weather.load_state(saved["weather"])
+	if config.effective_weather() != Weather.OFF or config.mode == MatchConfig.Mode.MISSION:
+		_weather.effect_changed.connect(_on_weather_changed)
+		if _weather.effect_kind != Weather.Kind.SUNNY and config.mode == MatchConfig.Mode.SKIRMISH:
+			_on_weather_changed.call_deferred(_weather.effect_kind)
+	if DisplayServer.get_name() != "headless":
+		var view: WeatherView = WeatherView.new()
+		view.name = "WeatherView"
+		add_child(view)
+		var td: TerrainData = GameState.terrain_data
+		view.setup(_weather, $WorldEnvironment, $Sun,
+			Vector2.ONE * float(td.size) * 0.5 * TerrainData.CELL_SIZE, td.rim_radius())
+
+
+## Tells the player what the new weather does, the moment its rules apply.
+func _on_weather_changed(kind: Weather.Kind) -> void:
+	print("Wetter: %s" % Weather.NAMES[kind])
+	if kind == Weather.Kind.SUNNY:
+		_notify("Es klart auf.")
+	else:
+		_notify("%s: %s." % [Weather.NAMES[kind], Weather.effect_text(kind)])
 
 
 ## Neutral animals (user spec 2026-12-21): as many herds as the world's look asks for,
@@ -803,6 +842,7 @@ func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> 
 		tribes, _unit_manager, _building_manager, _tribe_commands, GameState, _tree_manager)
 	director.camera = _camera_rig
 	director.fog = _fog
+	director.weather = _weather
 	director.end_screen = _end_screen
 	var voice: MissionVoice = MissionVoice.new()
 	voice.name = "MissionVoice"
@@ -1609,6 +1649,7 @@ func _snapshot_context(with_scenario: bool = false) -> SnapshotContext:
 		ctx.totem_world = get_node_or_null("TotemWorld") as TotemWorld
 		ctx.fog = _fog
 		ctx.animals = _animals
+		ctx.weather = _weather
 		for child in get_children():
 			if child is AIController:
 				ctx.ai_controllers.append(child)

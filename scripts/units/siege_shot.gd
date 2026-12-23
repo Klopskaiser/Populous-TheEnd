@@ -55,6 +55,8 @@ var arc_height: float = ARC_HEIGHT
 var spawns_lava: bool = true
 ## Look of the cannon ball: a dark iron sphere instead of the fireball (no embers).
 var iron_ball: bool = false
+## Rain and storm weaken the shot (Weather.ranged_damage). Not the volcano's bombs, those are magic.
+var weathered: bool = true
 var tribe_id: int = 0
 var target_pos: Vector3 = Vector3.ZERO
 ## True when the shot was AIMED at an airship: a miss fizzles in the air
@@ -232,7 +234,7 @@ func _impact() -> void:
 		if building.tribe_id == tribe_id:
 			# Own raided building: blast the raiders back out hurt; the
 			# building pays the same stage as any other hit.
-			building.blast_raiders(Balance.SIEGE_SHOT_RAIDER_DAMAGE,
+			building.blast_raiders(_in_weather(Balance.SIEGE_SHOT_RAIDER_DAMAGE),
 				shooter if (shooter != null and is_instance_valid(shooter)) else null)
 		else:
 			# Ranged rule (same as firewarrior fire reaching stage 1): everyone
@@ -287,6 +289,11 @@ func _spawn_lava(wreck_buildings: bool) -> void:
 	unit_manager.register_projectile(surge)
 
 
+## The damage in the present weather. Destruction stages stay as they are (user spec 2026-12-22).
+func _in_weather(amount: int) -> int:
+	return Weather.ranged_damage(amount) if weathered else amount
+
+
 ## SHOCK_DAMAGE (30 = half a brave life) to every unit in the radius (friendly fire — positioning is
 ## tactical); enemies are knocked over with a slope-dependent roll chance.
 ## The air intercept passes the hull position and a widened radius.
@@ -308,7 +315,7 @@ func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 		if dist > radius + u.body_hit_radius():
 			continue
 		var attacker = shooter if (shooter != null and is_instance_valid(shooter)) else null
-		u.take_damage(Unit.projectile_damage(u.siege_shock_damage(SHOCK_DAMAGE, dist),
+		u.take_damage(Unit.projectile_damage(_in_weather(u.siege_shock_damage(SHOCK_DAMAGE, dist)),
 			u.tribe_id == tribe_id), attacker)
 		if u.state == Unit.State.DEAD:
 			continue
@@ -329,7 +336,7 @@ func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 func _shock_animals(center: Vector3, radius: float) -> void:
 	var attacker: Node = shooter if (shooter != null and is_instance_valid(shooter)) else null
 	for a in AnimalHarm.near(center, radius):
-		if AnimalHarm.hurt(a, SHOCK_DAMAGE, attacker, center):
+		if AnimalHarm.hurt(a, _in_weather(SHOCK_DAMAGE), attacker, center):
 			continue
 		if roll_chance_for_slope(_slope_at(a.position)) >= 0.5:
 			var away: Vector3 = Vector3(a.position.x - center.x, 0.0, a.position.z - center.z)

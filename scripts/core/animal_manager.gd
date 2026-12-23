@@ -848,7 +848,8 @@ func _leave_herd(a: Animal) -> void:
 
 
 ## Burning (as Unit.ignite): the first touch costs Balance.LAVA_CONTACT_DAMAGE (not with
-## `contact` false: the fire ram's scorch), then it burns Balance.BURN_DURATION for
+## `contact` false: the fire ram's scorch), then it burns Balance.BURN_DURATION (half in rain
+## and storm, Weather.burn_duration) for
 ## BURN_TOTAL_DAMAGE in all — more than any animal has — and runs from `source_pos` in
 ## panic. Touching it again only refreshes the fire. `attacker` (who lit it) is the killer
 ## if it burns to death. A burning animal sets nothing alight.
@@ -856,7 +857,7 @@ func ignite(a: Animal, source_pos: Vector3, attacker: Node = null, contact: bool
 	if a == null or not a.is_alive():
 		return
 	var fresh: bool = not a.is_burning()
-	a.burn_time = Balance.BURN_DURATION
+	a.burn_time = Weather.burn_duration()
 	a.burn_from = source_pos
 	if attacker != null and is_instance_valid(attacker):
 		a.burn_source = attacker

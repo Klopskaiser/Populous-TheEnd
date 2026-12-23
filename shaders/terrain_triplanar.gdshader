@@ -319,6 +319,20 @@ vec3 ground(sampler2D tex, vec2 uv, vec2 ddx, vec2 ddy, vec2 world_xz) {
 
 // ---------------------------------------------------------------------------
 
+// Wet ground (WeatherView): x = how wet, y = how full the puddles stand.
+global uniform vec2 weather_wet;
+
+// Rings of the drops in a puddle: every cell of the grid gets one drop per beat.
+vec2 drop_rings(vec2 p) {
+	vec2 cell = floor(p * 2.2);
+	vec2 off = hash22(cell) * 0.5 + 0.25;
+	float t = fract(TIME * 1.1 + hash12(cell + vec2(5.3, 1.7)));
+	vec2 d = fract(p * 2.2) - off;
+	float r = length(d);
+	float ring = sin((r - t * 0.5) * 42.0) * smoothstep(0.09, 0.0, abs(r - t * 0.5)) * (1.0 - t);
+	return d / max(r, 0.001) * ring;
+}
+
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -447,4 +461,17 @@ void fragment() {
 
 	ALBEDO = col * mix(vec3(1.0), vcol, tint_mix);
 	ROUGHNESS = 1.0;
+	if (weather_wet.x > 0.0) {
+		// Water fills the pores: darker and smoother. Rain runs off steep rock.
+		float flat_ground = smoothstep(0.80, 0.97, wnormal.y);
+		float puddle = smoothstep(0.56, 0.68, 0.7 * vnoise(wpos.xz / 3.4) + 0.3 * vnoise(wpos.xz / 1.1 + vec2(9.1, 4.7)))
+				* smoothstep(0.965, 0.995, wnormal.y) * weather_wet.y;
+		ALBEDO *= mix(1.0, 0.74, weather_wet.x) * mix(1.0, 0.72, puddle);
+		ROUGHNESS = mix(1.0, mix(0.85, 0.6, flat_ground), weather_wet.x);
+		ROUGHNESS = mix(ROUGHNESS, 0.14, puddle);
+		if (puddle > 0.3) {
+			vec2 rings = drop_rings(wpos.xz) * 0.22 * puddle;
+			NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(rings.x, 1.0, rings.y)), 0.0)).xyz);
+		}
+	}
 }

@@ -51,6 +51,9 @@ uniform float foam = 0.9;
 uniform float lip_gain = 1.3;
 uniform float break_up = 0.22;
 
+// Cloudy weather (WeatherView): the curtain is unshaded, the sea beside it is not.
+global uniform vec3 weather_tint;
+
 varying vec2 band_uv;
 
 // Cheap 1D hash: the streak pattern across the fall.
@@ -102,7 +105,7 @@ void fragment() {
 	col = mix(col, vec3(1.0), clamp(white * foam * broken, 0.0, 1.0));
 	col += glow * glow_strength * smoothstep(0.0, 0.9, fall) * (0.4 + 0.6 * streak);
 
-	ALBEDO = col;
+	ALBEDO = col * weather_tint;
 	// Opaque at the lip like the sea it continues, thinning out between the streaks
 	// further down and dissolving into space.
 	float body = mix(mix(1.0, 0.92, broken), 0.45 + 0.5 * streak,

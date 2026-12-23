@@ -16091,3 +16091,24 @@ Nutzervorgabe vom selben Tag; Beschreibung in `docs/game_spec.md` „Mission I.2
 - **Geprüft:** Testsuite 15563 bestanden, 0 fehlgeschlagen; acht Botläufe gewonnen; Eröffnung, Orte und Ende in Bildern.
   Nicht geprüft: von Hand gespielt, Stimmen (Platzhalter). Der Bot stürzt beim Beenden ab, nachdem er seine Zahlen
   ausgegeben hat (nicht untersucht, betrifft nur das Diagnoseskript).
+
+## Wetter (2026-12-23)
+
+Nutzervorgabe vom 2026-12-22, Blitze mit Wirkung vom 2026-12-23. Beschreibung in `docs/game_spec.md` §3 „Wetter“, Konzept in
+`plans/10q_weather.md`.
+
+- **Gebaut:** `Weather` (Zustand, Regeln, Blitzeinschläge), `WeatherView` (Licht, Nebel, Regen, Wind, Wetterleuchten), zwei
+  Shader, Menüschalter, Option „Wettereffekte“, Handbuch, Anschluss für Missionen und Spielstand.
+- **Erkenntnisse:** Das Umgebungslicht der Hauptszene kommt seit Phase 1 aus dem Himmel (`ambient_light_source = 3`), nicht
+  wie dokumentiert aus einer Farbe; `ambient_light_color` wirkt erst, wenn der Himmelsanteil sinkt. Regen braucht eine feste
+  Wolkenhöhe über der Scheibe, sonst fällt er von fern ins All, und zufällig verteilte Streifen, eine gleichmäßige Folge
+  bildet sichtbare Reihen. Bilddiagnosen, die eine Mission starten, dürfen `hut.tscn` und `brave.tscn` nicht vorab laden,
+  sonst bleiben Szenen leer (Ladekreis).
+- **Gemessen** (`benchmark_weather.gd`, integrierte Grafik, 1080p, 390 Einheiten): Nebel höchstens +0,3 ms, Regen im Rahmen
+  der Messstreuung, Sturm +0,5 bis +1,0 ms GPU je Bild.
+- **KI:** je eine Partie Aggressiv gegen Ökonom ohne Wetter, mit Nebel, Regen und Sturm bis 450 s: überall greift die KI an
+  und gewinnt der Aggressive; im Sturm dauert es länger. Im Dauerregen stehen 691 statt 376 Bäume. Eine Partie je Wetter
+  sagt nichts über das Balancing.
+- **Geprüft:** Testsuite in sechs Teilen 15901 bestanden, 0 fehlgeschlagen; Rundlauf des Spielstands im Sturm und bei
+  „Wechselhaft“ identisch; Bilder auf Insel, Vulkanwelt und in Mission I.1. Nicht geprüft: von Hand gespielt, Geräusche
+  (keine Dateien).

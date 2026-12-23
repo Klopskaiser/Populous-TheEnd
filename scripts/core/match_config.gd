@@ -59,6 +59,10 @@ var animals: bool = false
 ## user spec 2026-12-21): off by default, never in a skirmish (Main._setup_animals
 ## ignores it there), kept for campaign missions that want it.
 var animal_immigration: bool = false
+## Weather (user spec 2026-12-22, Weather): Weather.OFF (default: sunny, no effect),
+## Weather.CHANGEABLE or one of Weather.IDS. Skirmish menu switch, `-- weather=storm` in the
+## direct start; missions take it from the MissionCatalog. Every other mode stays sunny.
+var weather: StringName = Weather.OFF
 
 
 static func skirmish(p_ai_count: int, p_map_id: String = MapGenerator.DEFAULT_MAP,
@@ -84,6 +88,7 @@ static func mission(p_id: StringName) -> MatchConfig:
 	config.map_id = MissionCatalog.map_id(config.mission_id)
 	config.shaman_choices = MissionCatalog.shamans(config.mission_id)
 	config.fog_of_war = true
+	config.weather = MissionCatalog.weather(config.mission_id)
 	return config
 
 
@@ -215,6 +220,7 @@ func to_dict() -> Dictionary:
 		"mission_id": String(mission_id),
 		"animals": animals,
 		"animal_immigration": animal_immigration,
+		"weather": String(weather),
 	}
 
 
@@ -236,7 +242,15 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	config.mission_id = StringName(String(data.get("mission_id", "")))
 	config.animals = bool(data.get("animals", false))
 	config.animal_immigration = bool(data.get("animal_immigration", false))
+	# Saves from before 2026-12-23 carry none and stay sunny.
+	var saved_weather: StringName = StringName(String(data.get("weather", "")))
+	config.weather = saved_weather if Weather.is_choice(saved_weather) else Weather.OFF
 	return config
+
+
+## The weather this mode plays in: only skirmish and missions have any.
+func effective_weather() -> StringName:
+	return weather if mode == Mode.SKIRMISH or mode == Mode.MISSION else Weather.OFF
 
 
 ## Can a match of this mode be saved? The sandboxes (debug battle, stress test)

@@ -16,6 +16,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 // Colour of the wall, and what it turns into near the ground (kicked-up dust).
 uniform vec3 tint : source_color = vec3(0.80, 0.81, 0.85);
 uniform vec3 tint_low : source_color = vec3(0.62, 0.56, 0.47);
+global uniform vec3 weather_tint;
 // Up to this share of the height the dust colour bleeds into the wall.
 uniform float low_reach = 0.3;
 // Opacity of the densest streak, and the share of the wall that carries streaks.
@@ -101,7 +102,7 @@ void fragment() {
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	a *= mix(0.6, 1.0, smoothstep(0.0, 0.45, facing));
 	// Streaks are the lit crests, the wall between them is the darker body.
-	ALBEDO = mix(tint_low, tint, smoothstep(0.0, low_reach, t)) * mix(0.72, 1.1, streak);
+	ALBEDO = mix(tint_low, tint, smoothstep(0.0, low_reach, t)) * mix(0.72, 1.1, streak) * weather_tint;
 	// The mesh is wound so that its INNER side is the front face: front-facing
 	// fragments are the far wall, the rest is the wall toward the camera.
 	ALPHA = a * max_alpha * opacity * (FRONT_FACING ? 1.0 : near_alpha);

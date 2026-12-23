@@ -24,6 +24,8 @@ uniform sampler2D scorch_map : hint_default_black, filter_linear, repeat_disable
 uniform bool use_scorch = false;
 uniform float wind_strength : hint_range(0.0, 0.4) = 0.07;
 uniform float wind_speed : hint_range(0.0, 4.0) = 1.3;
+// Wind of the weather (WeatherView): 1 = as always, a storm bends the tufts over.
+global uniform float weather_wind;
 
 varying float tip;
 
@@ -46,6 +48,10 @@ void vertex() {
 	float t = TIME * wind_speed;
 	float gust = sin(t + origin.x * 0.31 + origin.z * 0.23)
 			+ 0.5 * sin(t * 2.3 + origin.x * 1.1 - origin.z * 0.7 + UV.x * 6.0);
+	// More wind widens the sway, adds short gusts and leans the tufts with it. The speed
+	// stays: a changing factor on TIME would make every tuft jump.
+	float extra = max(weather_wind - 1.0, 0.0);
+	gust = gust * weather_wind + extra * (0.9 + 0.8 * sin(TIME * 5.3 + origin.x * 0.55 + origin.z * 0.4));
 	vec2 sway = vec2(0.8, 0.6) * gust * wind_strength * tip * tip;
 	VERTEX.xz += sway;
 	// Burnt or built over: the whole tuft shrinks into its root.

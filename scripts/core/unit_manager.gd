@@ -1601,6 +1601,7 @@ func get_enemy_vehicles_in_radius(pos: Vector3, radius: float,
 		enemy_of: int) -> Array[Unit]:
 	var result: Array[Unit] = []
 	var r2: float = radius * radius
+	var fog: FogOfWar = FogOfWar.veil(enemy_of)
 	for u in vehicles:
 		if not is_instance_valid(u) or u.state == Unit.State.DEAD:
 			continue
@@ -1608,7 +1609,7 @@ func get_enemy_vehicles_in_radius(pos: Vector3, radius: float,
 			continue
 		var dx: float = u.position.x - pos.x
 		var dz: float = u.position.z - pos.z
-		if dx * dx + dz * dz <= r2:
+		if dx * dx + dz * dz <= r2 and (fog == null or fog.is_visible(enemy_of, u.position)):
 			result.append(u)
 	return result
 
@@ -1683,6 +1684,7 @@ func get_enemy_candidates(pos: Vector3, radius: float, enemy_of: int,
 	var enemy_mask: int = 0xFF & ~(1 << (enemy_of & 7))
 	if (_grid_tribes_all & enemy_mask) == 0 and _grid_extra.is_empty():
 		return result   # no live targetable enemy anywhere (endgame)
+	var fog: FogOfWar = FogOfWar.veil(enemy_of)   # fog, storm: only whom the tribe sees
 	var examined: int = 0
 	for r in range(0, cell_r + 1):
 		var z0: int = center.y - r
@@ -1711,7 +1713,8 @@ func get_enemy_candidates(pos: Vector3, radius: float, enemy_of: int,
 						var pi: Vector3 = pos_arr[i]
 						var dx: float = pi.x - pos.x
 						var dz: float = pi.z - pos.z
-						if dx * dx + dz * dz <= r2:
+						if dx * dx + dz * dz <= r2 \
+								and (fog == null or fog.is_visible(enemy_of, pi)):
 							result.append(units[i])
 							if result.size() >= max_count:
 								return result
@@ -1732,7 +1735,7 @@ func get_enemy_candidates(pos: Vector3, radius: float, enemy_of: int,
 		var pe: Vector3 = pos_arr[e]
 		var dx: float = pe.x - pos.x
 		var dz: float = pe.z - pos.z
-		if dx * dx + dz * dz <= r2:
+		if dx * dx + dz * dz <= r2 and (fog == null or fog.is_visible(enemy_of, pe)):
 			result.append(units[e])
 			if result.size() >= max_count:
 				return result
@@ -1877,6 +1880,7 @@ func get_nearest_enemy_preacher(pos: Vector3, radius: float, enemy_of: int) -> U
 	var priest_mask: int = (0xFF & ~(1 << (enemy_of & 7))) << 8
 	if (_grid_tribes_all & priest_mask) == 0 and _grid_extra.is_empty():
 		return null   # no enemy preacher anywhere (e.g. pure-warrior battles)
+	var fog: FogOfWar = FogOfWar.veil(enemy_of)
 	var best: Unit = null
 	var best_d2: float = radius * radius
 	var inv_cell: float = 1.0 / HASH_CELL_SIZE
@@ -1902,7 +1906,7 @@ func get_nearest_enemy_preacher(pos: Vector3, radius: float, enemy_of: int) -> U
 				var dx: float = pi.x - pos.x
 				var dz: float = pi.z - pos.z
 				var d2: float = dx * dx + dz * dz
-				if d2 <= best_d2:
+				if d2 <= best_d2 and (fog == null or fog.is_visible(enemy_of, pi)):
 					best_d2 = d2
 					best = units[i]
 	# Units registered since the last grid build (bounded: register rebuilds
@@ -1917,7 +1921,7 @@ func get_nearest_enemy_preacher(pos: Vector3, radius: float, enemy_of: int) -> U
 		var dx: float = pe.x - pos.x
 		var dz: float = pe.z - pos.z
 		var d2: float = dx * dx + dz * dz
-		if d2 <= best_d2:
+		if d2 <= best_d2 and (fog == null or fog.is_visible(enemy_of, pe)):
 			best_d2 = d2
 			best = units[e]
 	return best

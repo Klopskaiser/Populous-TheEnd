@@ -287,3 +287,19 @@ textures/canvas_textures/default_texture_filter=0
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=1
 lights_and_shadows/positional_shadow/atlas_size=512
+
+[shader_globals]
+
+; Weather (WeatherView, 2026-12-23): tint of unshaded sprites, wet ground (x = wet, y = puddles), wind.
+weather_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+weather_wet={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+weather_wind={
+"type": "float",
+"value": 1.0
+}

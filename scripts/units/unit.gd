@@ -3232,14 +3232,14 @@ func ignite(source_pos: Vector3, _source = null) -> void:
 		damage_probe.call(self, 0, _source)
 	_clear_soa_hold()   # burn damage/panic re-assert need the object tick (C2)
 	var fresh: bool = not is_burning()
-	_burn_time = BURN_DURATION
+	_burn_time = Weather.burn_duration()
 	if fresh:
 		_play_sfx(&"unit_burning", 200)
 		take_damage(LAVA_CONTACT_DAMAGE)
 		if state == State.DEAD:
 			return
 	if not is_fire_panic_immune():
-		start_panic(source_pos, BURN_DURATION)
+		start_panic(source_pos, Weather.burn_duration())
 
 
 ## Seconds until lava may hurt this unit again, and how long the last contact still counts.
@@ -3264,7 +3264,7 @@ func lava_contact(source_pos: Vector3, source = null) -> void:
 		# In a lasting contact the overshoot carries over: exactly one hit a second on average.
 		_lava_wait = (_lava_wait if _lava_touch > 0.0 else 0.0) + Balance.LAVA_DAMAGE_INTERVAL
 	_lava_touch = Balance.LAVA_TOUCH_GRACE
-	_burn_time = BURN_DURATION
+	_burn_time = Weather.burn_duration()
 	if fresh:
 		_play_sfx(&"unit_burning", 200)
 	if due:
@@ -3275,7 +3275,7 @@ func lava_contact(source_pos: Vector3, source = null) -> void:
 		if state == State.DEAD:
 			return
 	if not is_fire_panic_immune():
-		start_panic(source_pos, BURN_DURATION)
+		start_panic(source_pos, Weather.burn_duration())
 
 
 ## Damage of one lava hit (the golem takes more).
@@ -3296,9 +3296,9 @@ func scorch(source_pos: Vector3, _source = null) -> void:
 	_clear_soa_hold()   # burn damage/panic re-assert need the object tick (C2)
 	if not is_burning():
 		_play_sfx(&"unit_burning", 200)
-	_burn_time = BURN_DURATION
+	_burn_time = Weather.burn_duration()
 	if not is_fire_panic_immune():
-		start_panic(source_pos, BURN_DURATION)
+		start_panic(source_pos, Weather.burn_duration())
 
 
 func _tick_burning(delta: float) -> void:

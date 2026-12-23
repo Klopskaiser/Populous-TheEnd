@@ -11,6 +11,7 @@ extends SceneTree
 ##   ... -- shamans=werewolf,harpy,fox_mage,lamia   (Phase 10n, sonst klassisch)
 ##   ... -- animals=0   (ohne Tiere; seit 2026-12-21 wie im Skirmish mit Tieren und KI-Jagd)
 ##   ... -- flora=0   (ohne Farne und Dornbüsche der Karte; seit 2026-12-22 wie im Skirmish mit)
+##   ... -- weather=storm   (Wetter: sunny, fog, rain, storm, changeable; ohne Angabe keins)
 ##   ... -- fog=0   (ohne Nebel des Krieges; seit 2026-12-20 wie im Skirmish mit Nebel)
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
@@ -39,10 +40,12 @@ func _initialize() -> void:
 	var with_fog: bool = true
 	var with_animals: bool = true
 	var with_flora: bool = true
+	var weather_id: StringName = Weather.OFF
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("fog="): with_fog = a.trim_prefix("fog=") != "0"
 		if a.begins_with("animals="): with_animals = a.trim_prefix("animals=") != "0"
 		if a.begins_with("flora="): with_flora = a.trim_prefix("flora=") != "0"
+		if a.begins_with("weather="): weather_id = StringName(a.trim_prefix("weather="))
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")
 		elif a.begins_with("sim="): sim = float(a.trim_prefix("sim="))
 		elif a.begins_with("report="): report = float(a.trim_prefix("report="))
@@ -94,6 +97,13 @@ func _initialize() -> void:
 		ais.append(ai)
 	if with_flora:
 		print("Unterwuchs (Farne, Dornbüsche): %s" % MapFlora.plant(map_id, tm, anchors, seed_value))
+	# Before the first sight: fog and storm shorten it.
+	var weather: Weather = Weather.new()
+	weather.setup(weather_id, seed_value)
+	weather.strike_ctx = ctx
+	Weather.active = weather
+	var strikes: Array[int] = [0]
+	weather.struck.connect(func(_at: Vector3) -> void: strikes[0] += 1)
 	fog.reveal_start_sites()
 	fog.refresh_all()
 	FogOfWar.active = fog
@@ -121,6 +131,7 @@ func _initialize() -> void:
 	var fog_us: int = 0
 	var fog_worst_us: int = 0
 	for f in range(frames):
+		weather.tick(TICK)
 		um.tick_units(TICK)
 		um.tick(TICK); bm.tick(TICK); tm.tick(TICK)
 		for t in tribes: t.tick(TICK)
@@ -157,6 +168,8 @@ func _initialize() -> void:
 				print("  Nebel: gemerkte Feindgebaeude je Stamm %s; Sicht im Schnitt %.2f ms/Bild,"
 					% [",".join(mems), float(fog_us) / 1000.0 / float(f + 1)]
 					+ " schlimmstes Bild %.2f ms" % [float(fog_worst_us) / 1000.0])
+	if weather_id != Weather.OFF:
+		print("Wetter %s: %d Blitzeinschläge" % [Weather.choice_name(weather_id), strikes[0]])
 	print("Laufzeit %.1f s real" % (float(Time.get_ticks_msec() - t0) / 1000.0))
 	fog.free()
 	quit(0)

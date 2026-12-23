@@ -33,3 +33,5 @@ var camera: Node3D = null
 ## The neutral animals (2026-12-21), if the match has any. Main restores them itself
 ## (Main._setup_animals with the save).
 var animals: AnimalManager = null
+## The weather (2026-12-23). Main restores it itself, like the animals.
+var weather: Weather = null

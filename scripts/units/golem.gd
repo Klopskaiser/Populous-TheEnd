@@ -4687,7 +4687,8 @@ func _nearest_enemy_in_reach() -> Unit:
 		if u == self or u.tribe_id == tribe_id or u.state == State.DEAD \
 				or u.state == State.SIT:
 			continue
-		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
+		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u) \
+				or FogOfWar.veiled(tribe_id, u):
 			continue
 		var d: float = reach_dist_to(u)   # to the rim of a big body (bugfix 2026-11-23)
 		# The shaman and whoever fights her count nearer (user spec 2026-12-06, attention_dist).
@@ -5046,7 +5047,7 @@ func ground_foes_in_aggro() -> float:
 	var n: float = 0.0
 	for u in path_service.get_units_in_radius(position, aggro_radius()):
 		if u == self or u.tribe_id == tribe_id or u.state == State.DEAD or u.is_airborne() \
-				or not u.is_targetable():
+				or not u.is_targetable() or FogOfWar.veiled(tribe_id, u):
 			continue
 		n += foe_weight(u)
 	return n
@@ -5267,7 +5268,7 @@ func _enemy_near_ordered_building() -> Unit:
 			continue
 		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
-		if not _near_ordered_building(u):
+		if not _near_ordered_building(u) or FogOfWar.veiled(tribe_id, u):
 			continue
 		var d: float = _flat_dist(position, u.position)
 		if d < best_d:
@@ -5306,7 +5307,7 @@ func _priority_foe(radius: float, shaman_radius: float = INF) -> Unit:
 	var best_d: float = INF
 	var now: int = UnitManager.game_ms
 	for u in path_service.get_units_in_radius(position, radius + _max_target_radius()):
-		if not _strikable_foe(u) or foe_weight(u) <= 1.0:
+		if not _strikable_foe(u) or foe_weight(u) <= 1.0 or FogOfWar.veiled(tribe_id, u):
 			continue
 		if int(_unreach_targets.get(u.get_instance_id(), 0)) > now:
 			continue
@@ -5340,7 +5341,8 @@ func _nearest_enemy_golem(radius: float) -> Golem:
 		if not (v is Golem) or not is_instance_valid(v) or v == self or v.tribe_id == tribe_id:
 			continue
 		var g: Golem = v as Golem
-		if g.state == State.DEAD or g.doomed or not g.is_targetable() or g.is_airborne():
+		if g.state == State.DEAD or g.doomed or not g.is_targetable() or g.is_airborne() \
+				or FogOfWar.veiled(tribe_id, g):
 			continue
 		if int(_unreach_targets.get(g.get_instance_id(), 0)) > now:
 			continue

@@ -11,6 +11,8 @@ const WOLF_1: StringName = &"wolf_1"
 const WOLF_2: StringName = &"wolf_2"
 
 ## `shamans`: index = tribe id, an empty name = that tribe has no shaman in the mission.
+## `weather` (optional, 2026-12-23): the weather it starts in, one of Weather.IDS; without
+## it the mission is sunny. The script changes it with MissionDirector.set_weather.
 const MISSIONS: Dictionary = {
 	WOLF_1: {
 		"campaign": "Die Werwölfin",
@@ -76,6 +78,11 @@ static func map_id(id: StringName) -> String:
 
 static func tribe_count(id: StringName) -> int:
 	return int(_entry(id)["tribes"])
+
+
+## The weather the mission starts in (Weather.OFF = sunny).
+static func weather(id: StringName) -> StringName:
+	return StringName(_entry(id).get("weather", Weather.OFF))
 
 
 ## Shaman choice per tribe for MatchConfig.shaman_choices (tribes without a shaman get

@@ -470,8 +470,8 @@ static func _shooter_strength(p_shooter) -> float:
 	return p_shooter.attack_multiplier()
 
 
-## `amount` scaled by the frozen strength multiplier; never below 1.
+## `amount` scaled by the frozen strength multiplier and the weather; never below 1.
 func _scaled(amount: int) -> int:
 	if is_equal_approx(strength_mult, 1.0):
-		return amount
-	return maxi(1, int(roundf(float(amount) * strength_mult)))
+		return Weather.ranged_damage(amount)
+	return Weather.ranged_damage(maxi(1, int(roundf(float(amount) * strength_mult))))

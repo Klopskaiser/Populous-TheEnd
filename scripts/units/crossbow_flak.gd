@@ -964,6 +964,8 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 			continue
 		if not u.is_targetable() or u.rides_airborne() or u.garrison_housed:
 			continue
+		if FogOfWar.veiled(tribe_id, u):
+			continue
 		if _storms_own_building(u):
 			continue   # its bolts would only stick in our own walls (2026-12-13)
 		var d: float = reach_dist_to(u)

@@ -831,10 +831,11 @@ func _scan_radius() -> float:
 
 
 ## Enemy units around her that any sit attack could ever reach, or that she could
-## turn toward (aggro radius around the seat).
-func _foes_around() -> Array[Unit]:
+## turn toward (aggro radius around the seat). To CHOOSE an attack fog and storm hide whom her
+## tribe does not see; `landing`: whoever stands in the impact is struck, seen or not.
+func _foes_around(landing: bool = false) -> Array[Unit]:
 	var out: Array[Unit] = []
-	_vehicles = _vehicles_around()   # (every choice starts here: the vehicles come fresh with it)
+	_vehicles = _vehicles_around(landing)   # (every choice starts here: the vehicles come fresh with it)
 	if g.path_service == null:
 		return out
 	var radius: float = maxf(g.aggro_radius(), _scan_radius())
@@ -843,6 +844,8 @@ func _foes_around() -> Array[Unit]:
 			continue
 		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
+		if not landing and FogOfWar.veiled(g.tribe_id, u):
+			continue
 		out.append(u)
 	return out
 
@@ -850,14 +853,14 @@ func _foes_around() -> Array[Unit]:
 ## Enemy GROUND vehicles near enough for a sit attack (user spec 2026-11-18: seated every golem
 ## strikes them, as the giant does standing; airships no). Each strike is a hit with the vehicle's
 ## own damage steps (Golem._crush_vehicle).
-func _vehicles_around() -> Array:
+func _vehicles_around(landing: bool = false) -> Array:
 	var out: Array = []
 	if g.path_service == null:
 		return out
 	for u in g.path_service.get_units_in_radius(g.position, _scan_radius()):
 		if not Golem.plain_vehicle(u) or u is Airship or not is_instance_valid(u) or u.state == Unit.State.DEAD:
 			continue
-		if u.tribe_id != g.tribe_id:
+		if u.tribe_id != g.tribe_id and (landing or not FogOfWar.veiled(g.tribe_id, u)):
 			out.append(u)
 	return out
 
@@ -1054,7 +1057,7 @@ func _wind_up(kind: StringName, at: Vector3) -> void:
 ## (user spec 2026-11-18; a building or vehicle brought down is a kill).
 func _land(kind: StringName, at: Vector3) -> void:
 	var dmg: int = damage(kind)
-	var struck: Array[Unit] = victims(kind, at, _foes_around())
+	var struck: Array[Unit] = victims(kind, at, _foes_around(true))
 	var dealt: int = 0
 	var killed: int = 0
 	for u in struck:
@@ -1069,7 +1072,7 @@ func _land(kind: StringName, at: Vector3) -> void:
 			_knock(kind, u)
 	g.tally(kind, 1, struck.size(), killed, dealt)
 	_land_on_animals(kind, at, dmg)
-	var struck_v: Array = vehicles_struck(kind, _vehicles_around(), struck.size())
+	var struck_v: Array = vehicles_struck(kind, _vehicles_around(true), struck.size())
 	for v in struck_v:
 		if is_instance_valid(v) and v.state != Unit.State.DEAD:
 			g._crush_vehicle(v)

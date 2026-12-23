@@ -147,6 +147,18 @@ Sichtgitter 2 m (`FOG_CELL_SIZE`), aufgefrischt beim Spieler alle 0,25 s (`FOG_U
 0,5 s (`FOG_UPDATE_INTERVAL_AI`). Die KI sieht nur, was ihr Stamm sieht, und merkt sich einmal gesehene Gebäude;
 die Reinkarnationsplätze der Gegner sind von Anfang an bekannt.
 
+### Wetter (seit 2026-12-23)
+
+Im Skirmish einschaltbar, ab Werk aus; Regeln in `docs/game_spec.md` §3 „Wetter“.
+
+| | Neblig | Regen | Sturm |
+|---|---|---|---|
+| Sicht aller Quellen | −3 m | – | −3 m |
+| Fernschaden (Feuerkrieger, Katapult, Bolzen, Dampfpanzer) | – | ×0,8 | ×0,8 |
+| Branddauer | – | 4 → 2 s | 4 → 2 s |
+| Baumwachstum und Vermehrung | – | ×1,5 | – |
+| Blitzeinschläge wie der Zauber, gegen jeden | – | – | alle 8–18 s |
+
 ### Tiere (neutral, seit 2026-12-21)
 
 Keine Einheiten, gehören keinem Stamm, keine Einheit nimmt sie von sich aus ins Ziel, wilde Tiere wehren sich nicht; Schaden über `AnimalManager.hurt`. Jeder Flächen-, Trampel- und Nahkampfschaden trifft sie mit den Werten der Quelle (über `AnimalHarm`, außerhalb von Zielhöchstzahlen, ohne Würfel). Rechtsklick auf ein Tier: Braves jagen es und tragen die Beute zum Reinkarnationsplatz (`HUNT_*`), alle anderen Einheiten mit Angriff töten es ohne Fleisch, Golems und Bodenfahrzeuge mit ihrer eigenen Waffe (das Luftschiff nicht). Jedes heimgebrachte Tier ist 1 Fleisch: **10 Hüttenbewohner 90 s +25 %** Nachwuchs (`HUNT_MEAT_BONUS`), bei jeder Bevölkerungsgröße, nur für Bewohner ohne Farmfleisch; kein Lager, es verfällt, wenn alle versorgt sind oder die Bevölkerung voll ist. Regeln in `docs/game_spec.md` §4 „Tiere“.

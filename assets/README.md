@@ -635,6 +635,7 @@ Vorbis).
 | `golem_grow.ogg` | Der **zweite** Wachstumssound, **0,5 s** nach `golem_grow_deep` in normaler Tonhöhe — beide dürfen sich überlappen. Eigene Dateien (Varianten möglich), kein Rückfall |
 | `golem_death.ogg` | Golem zerfällt (Lebenszeit abgelaufen oder erschlagen; Prio 2) |
 
+| `weather_thunder.ogg` | Ferner Donner nach dem Wetterleuchten im Sturm (einschlagende Blitze nutzen `spell_lightning.ogg`; Prio 2) |
 **Status-Loops** — `audio/sfx/` (laufen in Dauerschleife, **solange der Zustand
 anhält**; max. 4 gleichzeitige Emitter pro Sound, weitere Einheiten rücken nach,
 sobald ein Platz frei wird; Fallback = stumm):
@@ -645,6 +646,8 @@ sobald ein Platz frei wird; Fallback = stumm):
 | `unit_burning_loop.ogg` | … die Einheit/das Katapult brennt |
 | `unit_injured_loop.ogg` | … die Einheit unter 25 % Leben ist |
 
+| `weather_rain_loop.ogg` | … es regnet oder stürmt (folgt der Kamera) |
+| `weather_wind_loop.ogg` | … es stürmt (folgt der Kamera) |
 > Auch Loops dürfen mehrere Varianten haben (`unit_burning_loop_0.ogg`,
 > `_1.ogg`, …) — jede Wiederholung würfelt neu, siehe Varianten-Hinweis oben.
 

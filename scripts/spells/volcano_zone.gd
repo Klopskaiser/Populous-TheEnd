@@ -190,6 +190,7 @@ func _spit_fireball() -> void:
 	var shot: SiegeShot = SiegeShot.new()
 	shot.setup(tribe_id, from, impact, null, unit_manager, terrain_data,
 		building_manager)
+	shot.weathered = false   # a spell: rain and storm do not weaken it
 	# Look of the catapult's stone (like the firestorm); without the model the
 	# shot keeps its glowing fireball.
 	var stone: Dictionary = SiegeShot.catapult_stone()
