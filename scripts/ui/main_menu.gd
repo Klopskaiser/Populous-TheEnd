@@ -54,6 +54,10 @@ var _animals_check: CheckButton = null
 const ANIMALS_TOOLTIP: String = "Rehe und Affen leben auf der Karte. Braves jagen sie per " \
 	+ "Rechtsklick und tragen das Fleisch zum Reinkarnationsplatz: Hütten vermehren sich " \
 	+ "eine Zeit lang schneller."
+## Weather (2026-12-23): the switch, and what it turns on.
+var _weather_check: CheckButton = null
+var _weather_option: OptionButton = null
+const WEATHER_CHOICES: Array[StringName] = [Weather.CHANGEABLE, &"fog", &"rain", &"storm"]
 var _map_desc: Label = null
 ## Selectable map ids, index-aligned with the OptionButton items.
 var _map_ids: PackedStringArray = MapGenerator.map_ids()
@@ -142,7 +146,8 @@ func _ready() -> void:
 	# `-- mission=wolf_1`: a campaign mission directly (2026-12-20, MissionCatalog id).
 	for arg in args:
 		if arg.begins_with("mission="):
-			_launch.call_deferred(MatchConfig.mission(StringName(arg.get_slice("=", 1))))
+			_launch.call_deferred(_apply_weather_arg(
+				MatchConfig.mission(StringName(arg.get_slice("=", 1))), args))
 			return
 	if args.has("debugbattle"):
 		_launch.call_deferred(MatchConfig.debug_battle())
@@ -177,7 +182,7 @@ func _ready() -> void:
 			var config: MatchConfig = MatchConfig.skirmish(int(arg.get_slice("=", 1)), map_arg)
 			# Neutral animals are in every skirmish (plans/10p stage 5) unless turned off.
 			config.animals = not args.has("no_animals")
-			_launch.call_deferred(config)
+			_launch.call_deferred(_apply_weather_arg(config, args))
 			return
 	# The battle behind the menu, one frame later so the menu shows first. Only in
 	# the tree: the suite builds the menu outside of it.
@@ -493,6 +498,26 @@ func _build_skirmish_page() -> Control:
 	_animals_check.button_pressed = true
 	_animals_check.tooltip_text = ANIMALS_TOOLTIP
 	vb.add_child(_animals_check)
+
+	# Weather (user spec 2026-12-22): off by default; on, the kind next to it counts.
+	var weather_row: HBoxContainer = HBoxContainer.new()
+	_weather_check = CheckButton.new()
+	_weather_check.text = "Wetter"
+	_weather_check.tooltip_text = "Aus: immer sonnig, ohne Wirkung. An: Nebel, Regen oder Sturm " \
+		+ "verändern Sicht, Fernschaden, Brände und Baumwuchs, für alle Stämme gleich."
+	_weather_check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	weather_row.add_child(_weather_check)
+	_weather_option = OptionButton.new()
+	UiTheme.style_button(_weather_option)
+	_weather_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in range(WEATHER_CHOICES.size()):
+		_weather_option.add_item(Weather.choice_name(WEATHER_CHOICES[i]))
+		_weather_option.set_item_tooltip(i, _weather_tooltip(WEATHER_CHOICES[i]))
+	_weather_option.select(0)
+	_weather_option.disabled = true
+	_weather_check.toggled.connect(func(on: bool) -> void: _weather_option.disabled = not on)
+	weather_row.add_child(_weather_option)
+	vb.add_child(weather_row)
 	_on_map_selected(0)
 
 	vb.add_child(HSeparator.new())
@@ -520,6 +545,21 @@ func _build_options_page() -> Control:
 	fps_check.button_pressed = GameSettings.show_fps()
 	fps_check.toggled.connect(GameSettings.set_show_fps)
 	vb.add_child(fps_check)
+
+	# Weather effects (2026-12-23), persisted via GameSettings.
+	var weather_label: Label = Label.new()
+	weather_label.text = "Wettereffekte"
+	weather_label.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
+	vb.add_child(weather_label)
+	var weather_quality: OptionButton = OptionButton.new()
+	UiTheme.style_button(weather_quality)
+	weather_quality.add_item("Voll")
+	weather_quality.add_item("Reduziert")
+	weather_quality.tooltip_text = "Reduziert: halb so viel Regen, keine Pfützen, kein Wetterleuchten."
+	weather_quality.select(1 if GameSettings.weather_reduced() else 0)
+	weather_quality.item_selected.connect(func(index: int) -> void:
+		GameSettings.set_weather_reduced(index == 1))
+	vb.add_child(weather_quality)
 
 	# Window resolution (bug backlog #1), persisted via GameSettings.
 	var resolution_label: Label = Label.new()
@@ -723,7 +763,34 @@ func _start_skirmish() -> void:
 			if id < _shaman_options.size() else ShamanKind.RANDOM)
 	var config: MatchConfig = MatchConfig.skirmish(ai_count, map_id, personalities, shamans)
 	config.animals = _animals_check == null or _animals_check.button_pressed
+	config.weather = _chosen_weather()
 	_launch(config)
+
+
+## What the weather switch and its selector ask for (Weather.OFF while it is off).
+func _chosen_weather() -> StringName:
+	if _weather_check == null or not _weather_check.button_pressed:
+		return Weather.OFF
+	return WEATHER_CHOICES[clampi(_weather_option.selected, 0, WEATHER_CHOICES.size() - 1)]
+
+
+static func _weather_tooltip(id: StringName) -> String:
+	if id == Weather.CHANGEABLE:
+		return "Alle %d bis %d Minuten ein anderes Wetter." % [
+			int(Balance.WEATHER_CHANGE_MIN / 60.0), int(Balance.WEATHER_CHANGE_MAX / 60.0)]
+	return Weather.effect_text(Weather.IDS.find(id) as Weather.Kind)
+
+
+## `-- weather=fog|rain|storm|changeable` for the direct starts (skirmish and missions).
+static func _apply_weather_arg(config: MatchConfig, args: PackedStringArray) -> MatchConfig:
+	for arg in args:
+		if arg.begins_with("weather="):
+			var id: StringName = StringName(arg.get_slice("=", 1))
+			if Weather.is_choice(id):
+				config.weather = id
+			else:
+				push_warning("Unbekanntes Wetter: %s" % id)
+	return config
 
 
 func _start_mission() -> void:

@@ -302,6 +302,18 @@ static func terrain_page() -> String:
 		"Grasbüschel, Pilze, Feldsteine und Dünen sind Schmuck: sie halten niemanden auf und verändern " \
 		+ "das Gelände nicht. Auf verbranntem Boden zieht sich das Gras zurück und " \
 		+ "wächst mit dem Boden wieder nach.")
+	t += _h("Wetter")
+	t += "In manchen Missionen und, wenn im Menü eingeschaltet, im Skirmish. Es wirkt auf alle Stämme gleich " \
+		+ "und kündigt sich mit einer Meldung an. „Wechselhaft“ wechselt alle %d bis %d Minuten.\n\n" % [
+			roundi(Balance.WEATHER_CHANGE_MIN / 60.0), roundi(Balance.WEATHER_CHANGE_MAX / 60.0)]
+	t += _entry("Neblig", "", Weather.effect_text(Weather.Kind.FOG) + " für Einheiten, Türme und Gebäude. " \
+		+ "Einheiten greifen von sich aus nur an, was dein Stamm sieht.")
+	t += _entry("Regen", "", Weather.effect_text(Weather.Kind.RAIN) + ". Schaden in ganzen " \
+		+ "Zerstörungsstufen bleibt gleich.")
+	t += _entry("Sturm", "", ("Nebel und Regen zugleich, nur ohne den Vorteil für die Bäume. " \
+		+ "Alle %d bis %d s schlägt an zufälliger Stelle ein Blitz ein. Er wirkt wie der Zauber Blitz, " \
+		+ "trifft aber jeden Stamm, auch deinen.") % [
+			int(Balance.WEATHER_STRIKE_MIN), int(Balance.WEATHER_STRIKE_MAX)])
 	t += _h("Bäume")
 	t += "Bäume liefern das Holz. Sie wachsen in Stufen (etwa %s s je Stufe): der Setzling bringt nichts, " \
 		% _num(Balance.TREE_GROWTH_TIME) \

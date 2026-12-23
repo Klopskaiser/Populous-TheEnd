@@ -83,6 +83,8 @@ static func capture(ctx: SnapshotContext) -> Dictionary:
 		data["camera"] = ctx.camera.save_view()
 	if ctx.animals != null:
 		data["animals"] = ctx.animals.save_state()
+	if ctx.weather != null and not ctx.weather.is_idle():
+		data["weather"] = ctx.weather.save_state()
 	return data
 
 
@@ -918,7 +920,7 @@ static func fingerprint(data: Dictionary) -> PackedStringArray:
 			items.append("%s %s" % [section, _norm(item)])
 		items.sort()
 		lines.append_array(items)
-	for key in ["survival", "totem_world", "tracking"]:
+	for key in ["survival", "totem_world", "tracking", "weather"]:
 		if data.has(key):
 			lines.append("%s %s" % [key, _norm(data[key])])
 	if data.has("fog"):

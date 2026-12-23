@@ -17,6 +17,11 @@ const LIFT_SPEED: float = Balance.LIGHTNING_LIFT_SPEED
 const BUILDING_STAGES: int = Balance.LIGHTNING_BUILDING_STAGES
 ## The white beam is visible this long.
 const BEAM_TIME: float = 0.35
+## strike() by nobody: a bolt of the storm knows no friends.
+const NO_TRIBE: int = -99
+
+## The storm's bolts stand in the sky for everyone, the fog of war does not hide them.
+var _seen_by_all: bool = false
 
 
 func _init() -> void:
@@ -31,6 +36,21 @@ func _init() -> void:
 func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 	if ctx == null or tribe == null:
 		return false
+	return strike(tribe.id, tribe.shaman if is_instance_valid(tribe.shaman) else null, target, ctx)
+
+
+## A bolt of the storm at `target` (Weather, user spec 2026-12-23): the same strike as the
+## spell, but it hits every tribe alike and comes down even where it finds nothing.
+func strike_from_storm(target: Vector3, ctx: SpellContext) -> void:
+	_seen_by_all = true
+	if not strike(NO_TRIBE, null, target, ctx):
+		_spawn_beam(target, ctx)
+	_seen_by_all = false
+
+
+## The strike itself. `tribe_id` is spared; `caster` (may be null) gets the credit. False when
+## there was nothing to hit.
+func strike(tribe_id: int, caster, target: Vector3, ctx: SpellContext) -> bool:
 	# Lightning also sets trees and wood piles at the strike point alight
 	# (phase 7d) — independent of hitting a unit or building.
 	var burned: int = 0
@@ -38,7 +58,7 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 		burned += ctx.tree_manager.ignite_in_radius(target, TARGET_RADIUS)
 	if ctx.wood_pile_manager != null:
 		burned += ctx.wood_pile_manager.ignite_in_radius(target, TARGET_RADIUS)
-	var building: Building = _building_at(tribe, target, ctx)
+	var building: Building = _building_at(tribe_id, target, ctx)
 	if building != null:
 		building.apply_destruction_stages(BUILDING_STAGES)
 		_spawn_beam(building.center_world(), ctx)
@@ -46,20 +66,19 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 	# Enemy AIRSHIP over the strike point: the bolt kills it instantly (user
 	# spec) — it takes priority over a ground victim under its shadow. The
 	# radius query is flat, so the shadow position matches.
-	var ship: Airship = _airship_at(tribe, target, ctx)
+	var ship: Airship = _airship_at(tribe_id, target, ctx)
 	if ship != null:
 		_spawn_beam(ship.position, ctx)
 		ship.explode()
 		return true
 	# Enemy ground DEVICE (catapult / fire ram) at the point: direct damage is a
 	# no-op on a vehicle, so the bolt sets it alight (it burns out and sinks).
-	var vehicle: CrewedVehicle = _vehicle_at(tribe, target, ctx)
+	var vehicle: CrewedVehicle = _vehicle_at(tribe_id, target, ctx)
 	if vehicle != null:
 		_spawn_beam(vehicle.position, ctx)
 		vehicle.ignite(vehicle.position)
 		return true
-	var victim: Unit = _nearest_enemy(tribe, target, ctx)
-	var caster = tribe.shaman if is_instance_valid(tribe.shaman) else null
+	var victim: Unit = _nearest_enemy(tribe_id, target, ctx)
 	if victim == null:
 		# No unit: an animal at the strike point takes the bolt (plans/10p stage 2).
 		var beast: Animal = _nearest_animal(target)
@@ -78,7 +97,7 @@ func execute(tribe: Tribe, target: Vector3, ctx: SpellContext) -> bool:
 	# Adjacent units first (the victim's position may deregister on death).
 	if ctx.unit_manager != null:
 		for u in ctx.unit_manager.get_units_in_radius(victim.position, PUSH_RADIUS):
-			if u == victim or u.state == Unit.State.DEAD or u.tribe_id == tribe.id:
+			if u == victim or u.state == Unit.State.DEAD or u.tribe_id == tribe_id:
 				continue
 			var away: Vector3 = Vector3(u.position.x - victim.position.x, 0.0,
 				u.position.z - victim.position.z)
@@ -111,14 +130,14 @@ func _push_animals(at: Vector3, struck: Animal) -> void:
 
 ## Enemy building whose footprint (slightly grown — the terrain click lands
 ## next to the walls) contains the target point.
-func _building_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Building:
+func _building_at(tribe_id: int, target: Vector3, ctx: SpellContext) -> Building:
 	if ctx.building_manager == null:
 		return null
 	var cell: Vector2i = Vector2i(
 		int(floor(target.x / TerrainData.CELL_SIZE)),
 		int(floor(target.z / TerrainData.CELL_SIZE)))
 	for b in ctx.building_manager.buildings:
-		if not is_instance_valid(b) or b.tribe_id == tribe.id or b.health <= 0:
+		if not is_instance_valid(b) or b.tribe_id == tribe_id or b.health <= 0:
 			continue
 		if b.footprint_rect().grow(1).has_point(cell):
 			return b
@@ -126,13 +145,13 @@ func _building_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Building:
 
 
 ## Nearest enemy airship whose shadow lies within the strike radius.
-func _airship_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Airship:
+func _airship_at(tribe_id: int, target: Vector3, ctx: SpellContext) -> Airship:
 	if ctx.unit_manager == null:
 		return null
 	var best: Airship = null
 	var best_d: float = TARGET_RADIUS
 	for u in ctx.unit_manager.get_units_in_radius(target, TARGET_RADIUS):
-		if not (u is Airship) or u.state == Unit.State.DEAD or u.tribe_id == tribe.id:
+		if not (u is Airship) or u.state == Unit.State.DEAD or u.tribe_id == tribe_id:
 			continue
 		var d: float = Vector2(u.position.x - target.x, u.position.z - target.z).length()
 		if d <= best_d:
@@ -143,14 +162,14 @@ func _airship_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Airship:
 
 ## Nearest enemy ground device (crewed vehicle that is NOT an airship — those
 ## are handled by _airship_at) whose position lies within the strike radius.
-func _vehicle_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> CrewedVehicle:
+func _vehicle_at(tribe_id: int, target: Vector3, ctx: SpellContext) -> CrewedVehicle:
 	if ctx.unit_manager == null:
 		return null
 	var best: CrewedVehicle = null
 	var best_d: float = TARGET_RADIUS
 	for u in ctx.unit_manager.get_units_in_radius(target, TARGET_RADIUS):
 		if not (u is CrewedVehicle) or u is Airship or u.state == Unit.State.DEAD \
-				or u.tribe_id == tribe.id:
+				or u.tribe_id == tribe_id:
 			continue
 		var d: float = Vector2(u.position.x - target.x, u.position.z - target.z).length()
 		if d <= best_d:
@@ -161,14 +180,14 @@ func _vehicle_at(tribe: Tribe, target: Vector3, ctx: SpellContext) -> CrewedVehi
 
 ## Measured to the rim of a big body's hit circle (a golem, 2026-11-23): a click on his body
 ## hits him even far from his middle. Ties (inside his circle) go to the nearer middle.
-func _nearest_enemy(tribe: Tribe, target: Vector3, ctx: SpellContext) -> Unit:
+func _nearest_enemy(tribe_id: int, target: Vector3, ctx: SpellContext) -> Unit:
 	if ctx.unit_manager == null:
 		return null
 	var best: Unit = null
 	var best_d: float = INF
 	var best_c: float = INF
 	for u in ctx.unit_manager.get_units_touching(target, TARGET_RADIUS):
-		if u.state == Unit.State.DEAD or u.tribe_id == tribe.id:
+		if u.state == Unit.State.DEAD or u.tribe_id == tribe_id:
 			continue
 		var c: float = Vector2(u.position.x - target.x, u.position.z - target.z).length()
 		var d: float = UnitManager.body_dist(target, u)
@@ -190,6 +209,8 @@ func _spawn_beam(at: Vector3, ctx: SpellContext) -> void:
 	beam.position = at
 	beam.lifetime = BEAM_TIME
 	ctx.unit_manager.register_projectile(beam)
+	if _seen_by_all:
+		beam.remove_from_group(FogOfWar.FX_GROUP)
 
 
 class LightningBeam extends Node3D:

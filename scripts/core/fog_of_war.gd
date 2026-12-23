@@ -203,10 +203,16 @@ func refresh_all() -> void:
 
 # --- Sight ---------------------------------------------------------------------------
 
+## `radius` in the present weather: fog and storm take Balance.WEATHER_SIGHT_LOSS off every
+## sight (user spec 2026-12-22), watchtowers and buildings included.
+static func in_weather(radius: float) -> float:
+	return maxf(radius - Weather.sight_loss(), 1.0)
+
+
 ## Sight radius of a unit in metres (0 = sees nothing). Balance.FOG_SIGHT_*.
 static func sight_of(u: Unit) -> float:
 	if u is Golem:
-		return maxf(Balance.FOG_SIGHT_GOLEM_MIN, (u as Golem).reach())
+		return in_weather(maxf(Balance.FOG_SIGHT_GOLEM_MIN, (u as Golem).reach()))
 	if u is CrewedVehicle:
 		if (u as CrewedVehicle).is_neutral():
 			return 0.0   # nobody aboard serves: an abandoned vehicle is blind
@@ -219,10 +225,10 @@ static func sight_of(u: Unit) -> float:
 			r = maxf(r, Balance.FIRERAM_FIRE_RANGE)
 		elif u is SteamTank:
 			r = maxf(r, (u as SteamTank).fire_range() + 2.0)
-		return r
+		return in_weather(r)
 	if u.unit_kind() == &"shaman":
-		return Balance.FOG_SIGHT_SHAMAN
-	return Balance.FOG_SIGHT_UNIT
+		return in_weather(Balance.FOG_SIGHT_SHAMAN)
+	return in_weather(Balance.FOG_SIGHT_UNIT)
 
 
 ## `explore` false (loading): the explored grid stays exactly as saved.
@@ -238,8 +244,9 @@ func _stamp(tribe_id: int, explore: bool = true) -> void:
 	var last: int = grid_w - 1
 	var shaman: Unit = t.shaman
 	var dead: int = Unit.State.DEAD
-	var foot_steps: int = int(round(Balance.FOG_SIGHT_UNIT * 2.0))
-	var shaman_steps: int = int(round(Balance.FOG_SIGHT_SHAMAN * 2.0))
+	var foot_steps: int = int(round(in_weather(Balance.FOG_SIGHT_UNIT) * 2.0))
+	var shaman_steps: int = int(round(in_weather(Balance.FOG_SIGHT_SHAMAN) * 2.0))
+	var margin: float = in_weather(Balance.FOG_SIGHT_BUILDING_MARGIN)
 	# Hot loop (1000 units per tribe): the plain foot unit takes no call at all.
 	for u: Unit in t.units:
 		if u.state == dead or u.doomed or not u.in_world:
@@ -270,11 +277,11 @@ func _stamp(tribe_id: int, explore: bool = true) -> void:
 			var c: Vector3 = b.center_world()
 			_blit_disc(img, clampi(int(c.x / cell_m), 0, grid_w - 1),
 				clampi(int(c.z / cell_m), 0, grid_w - 1),
-				int(round((b as Watchtower).sight_radius() * 2.0)))
+				int(round(in_weather((b as Watchtower).sight_radius()) * 2.0)))
 			continue
 		var brush: Array = _building_brushes.get(id, [])
-		if brush.is_empty() or brush[3] != b.footprint_rect():
-			brush = _make_building_brush(b.footprint_rect())
+		if brush.is_empty() or brush[3] != b.footprint_rect() or brush[4] != margin:
+			brush = _make_building_brush(b.footprint_rect(), margin)
 			_building_brushes[id] = brush
 		img.blit_rect_mask(brush[0], brush[1], Rect2i(Vector2i.ZERO, brush[1].get_size()),
 			brush[2])
@@ -325,10 +332,9 @@ func _make_disc_brush(radius: float) -> Array:
 	return [_white(n, n), mask, half]
 
 
-## The footprint (1 m cells) grown by FOG_SIGHT_BUILDING_MARGIN, rounded corners.
-## [src, mask, dst, footprint].
-func _make_building_brush(fp: Rect2i) -> Array:
-	var m: float = Balance.FOG_SIGHT_BUILDING_MARGIN
+## The footprint (1 m cells) grown by `m` metres (FOG_SIGHT_BUILDING_MARGIN, less in fog),
+## rounded corners. [src, mask, dst, footprint, m].
+func _make_building_brush(fp: Rect2i, m: float) -> Array:
 	var x0w: float = float(fp.position.x) * TerrainData.CELL_SIZE
 	var z0w: float = float(fp.position.y) * TerrainData.CELL_SIZE
 	var x1w: float = float(fp.end.x) * TerrainData.CELL_SIZE
@@ -348,7 +354,7 @@ func _make_building_brush(fp: Rect2i) -> Array:
 			var nz: float = clampf(pz, z0w, z1w)
 			if (px - nx) * (px - nx) + (pz - nz) * (pz - nz) <= m * m:
 				mask.set_pixel(x, z, Color(1, 1, 1, 1))
-	return [_white(w, h), mask, Vector2i(gx0, gz0), fp]
+	return [_white(w, h), mask, Vector2i(gx0, gz0), fp, m]
 
 
 static func _white(w: int, h: int) -> Image:
@@ -517,6 +523,23 @@ func sees_unit(tribe_id: int, unit: Unit) -> bool:
 	if not enabled or unit.tribe_id == tribe_id:
 		return true
 	return _cell_visible(tribe_id, unit.position)
+
+
+## The fog of war while it limits whom units of `tribe_id` may pick as a target: only in fog
+## and storm (Weather.limits_targeting) — with the shorter sight they would otherwise open
+## fire on foes the player cannot see. null = no limit, as in clear weather. For searches
+## that weigh many candidates: ask once, then is_visible per candidate.
+static func veil(tribe_id: int) -> FogOfWar:
+	if active == null or tribe_id < 0 or not active.enabled or not Weather.limits_targeting():
+		return null
+	return active
+
+
+## Is `u` hidden from `tribe_id`'s target search by fog or storm (veil)? Orders and hitting
+## back do not ask: whoever is told to, or was struck, goes for it all the same.
+static func veiled(tribe_id: int, u: Unit) -> bool:
+	var fog: FogOfWar = veil(tribe_id)
+	return fog != null and not fog.sees_unit(tribe_id, u)
 
 
 ## Does `tribe_id` know `b` (own, or a remembered enemy building)? (true without fog)

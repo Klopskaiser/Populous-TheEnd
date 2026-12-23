@@ -48,6 +48,7 @@ uniform vec2 frame_uv;
 uniform float depth_bias;
 // Height of the quad's centre above the instance origin (pivot of the roll).
 uniform float centre_y;
+global uniform vec3 weather_tint;
 
 varying vec2 uv_offset;
 varying vec3 tint;
@@ -80,7 +81,7 @@ void fragment() {
 	if (tex.a < 0.5) {
 		discard;
 	}
-	ALBEDO = tex.rgb * tint;
+	ALBEDO = tex.rgb * tint * weather_tint;
 }
 """
 

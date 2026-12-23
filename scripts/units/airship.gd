@@ -1006,6 +1006,8 @@ func _tick_deck_preacher(pr, delta: float) -> void:
 		if u.state == State.SIT:
 			channeling = channeling or u.converting_preacher == pr
 			continue
+		if FogOfWar.veiled(tribe_id, u):
+			continue
 		# Fight inertia like the ground preacher: an already-fighting unit
 		# sometimes keeps brawling for now (retried on the next tick).
 		if u.state == State.ATTACK and randf() < Preacher.FIGHT_INERTIA_CHANCE:
@@ -1085,7 +1087,7 @@ func _best_enemy(radius: float, golem_bonus: bool = false, skip_fled: bool = fal
 		for v in (path_service as UnitManager).vehicles:
 			if not (is_instance_valid(v) and v is Golem) or v.tribe_id == tribe_id or v.state == State.DEAD:
 				continue
-			if v.state == State.SIT or not v.is_targetable():
+			if v.state == State.SIT or not v.is_targetable() or FogOfWar.veiled(tribe_id, v):
 				continue
 			if skip_fled and is_fled_target(v):
 				continue

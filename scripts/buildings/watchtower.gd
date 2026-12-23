@@ -320,6 +320,8 @@ func _tick_crew_preacher(pr, delta: float) -> void:
 		if u.state == Unit.State.SIT:
 			channeling = channeling or u.converting_preacher == pr
 			continue
+		if FogOfWar.veiled(tribe_id, u):
+			continue
 		# Fight inertia like the ground preacher: an already-fighting unit
 		# sometimes keeps brawling for now (retried on the next tick).
 		if u.state == Unit.State.ATTACK and randf() < Preacher.FIGHT_INERTIA_CHANCE:
@@ -378,6 +380,8 @@ func _nearest_enemy(origin: Vector3, radius: float) -> Unit:
 			continue
 		if u.state == Unit.State.SIT:
 			continue   # sitting converts keep sitting
+		if FogOfWar.veiled(tribe_id, u):
+			continue
 		var d: float = UnitManager.rim_dist(origin, u)
 		if d <= best_d:
 			best_d = d

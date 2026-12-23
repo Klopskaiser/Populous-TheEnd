@@ -23,6 +23,7 @@ uniform vec3 wing_color : source_color = vec3(0.78, 0.80, 0.72);
 uniform vec3 trail = vec3(0.0);
 uniform float opacity = 1.0;
 uniform float phase = 0.0;
+global uniform vec3 weather_tint;
 
 varying float v_shade;
 varying float v_flap;
@@ -61,6 +62,6 @@ void fragment() {
 	float wl = 1.0 - smoothstep(0.08, 0.15, length((q - vec2(-span, 0.06)) * vec2(1.0, 1.6)));
 	float wr = 1.0 - smoothstep(0.08, 0.15, length((q - vec2(span, 0.06)) * vec2(1.0, 1.6)));
 	float wing = max(wl, wr) * (0.35 + 0.25 * v_flap);
-	ALBEDO = mix(wing_color, body_color * (0.8 + 0.5 * v_shade), body);
+	ALBEDO = mix(wing_color, body_color * (0.8 + 0.5 * v_shade), body) * weather_tint;
 	ALPHA = max(body, wing) * opacity;
 }

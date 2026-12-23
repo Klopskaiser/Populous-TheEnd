@@ -255,6 +255,7 @@ func _tick_growth() -> void:
 	# has any at all.
 	var burnt_ground: bool = terrain_data != null and terrain_data.has_scorch()
 	var zones: bool = not growth_zones.is_empty()
+	var rain: float = Weather.tree_factor()   # 1.5 in the rain
 	for i in range(mini(_growing.size(), GROW_PER_TICK)):
 		if _growing.is_empty():
 			return
@@ -268,6 +269,7 @@ func _tick_growth() -> void:
 				passed = 0.0
 			elif zones:
 				passed *= growth_factor_at(tree.position)
+			passed *= rain
 			if not tree.is_burning():
 				if passed > 0.0:
 					tree.grow_tick(passed)
@@ -825,6 +827,7 @@ func _draw_parents(samples: int) -> void:
 	# Scaled with the tree count (2026-12-06): a fixed 12 samples made the whole
 	# map's sprout rate constant, so on large maps every tree reproduced 3-4x
 	# slower. The old 12 stay the floor for small stocks.
+	var rain: float = Weather.tree_factor()
 	for i in range(samples):
 		var parent: TreeResource = trees[_rng.randi_range(0, trees.size() - 1)]
 		if not has_room_for(parent.type):
@@ -841,7 +844,8 @@ func _draw_parents(samples: int) -> void:
 		# Growth zones AFTER the cap too, so the spell really multiplies even in
 		# woods already at the 0.2 clamp; at most certainty.
 		if not growth_zones.is_empty():
-			chance = minf(chance * growth_factor_at(parent.position), 1.0)
+			chance *= growth_factor_at(parent.position)
+		chance = minf(chance * rain, 1.0)
 		if _rng.randf() > chance:
 			continue
 		_sprout_near(parent_cell, parent.type)

@@ -1,4 +1,4 @@
-# 10q — Wetter (Konzept 2026-12-22)
+# 10q — Wetter (Konzept 2026-12-22, gebaut 2026-12-23)
 
 Nutzervorgabe 2026-12-22: Wetter in der Spielwelt für die Kampagne und den Skirmish. Arten: sonnig (wie jetzt),
 neblig, Regen, Sturm. Im Skirmish lässt sich das Wetter abschalten.
@@ -6,7 +6,12 @@ neblig, Regen, Sturm. Im Skirmish lässt sich das Wetter abschalten.
 **Nacht und Beleuchtung sind zurückgestellt** (Nutzervorgabe 2026-12-22). Was dazu schon gemessen und überlegt
 ist, steht am Ende unter „Zurückgestellt“.
 
-Status: **Konzept, nichts gebaut.** Die Leistungswerte sind mit Prototypen gemessen.
+Status: **Stufe 1 bis 5 gebaut am 2026-12-23, Abnahme offen.** Der Ist-Stand steht in `docs/game_spec.md` §3 „Wetter“;
+dieser Plan bleibt als Begründung mit den Messungen der Prototypen stehen. Abweichungen vom Konzept:
+
+- Blitze im Sturm schlagen wirklich ein und wirken wie der Zauber Blitz (Nutzervorgabe 2026-12-23).
+- „Wechselhaft“ zieht nie dieselbe Art zweimal hintereinander.
+- Das Umgebungslicht kommt in der Szene aus dem Himmel, nicht aus einer Farbe; siehe Spezifikation.
 
 ## Kurzfassung
 
@@ -88,7 +93,7 @@ Annahmen, solange nichts anderes gesagt ist:
 - **Zielwahl:** Die Zielsuche beachtet den Nebel des Krieges heute nicht. Damit niemand auf Feinde schießt, die
   der Spieler nicht sieht, wählen Einheiten bei Neblig und Sturm nur Ziele, die ihr Stamm sieht.
 - **Dampfpanzer** verschießen dieselben Steine und Bolzen und verlieren ebenfalls 20 %.
-- **Blitze im Sturm** sind nur Licht und Donner.
+- **Blitze im Sturm** sind nur Licht und Donner. (Überholt, siehe Status.)
 
 ## Kampagne
 

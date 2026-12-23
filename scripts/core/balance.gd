@@ -3759,6 +3759,29 @@ const FOG_UPDATE_INTERVAL: float = 0.25
 const FOG_UPDATE_INTERVAL_AI: float = 0.5
 
 
+# --- Wetter (Nutzervorgabe 2026-12-22, Weather, plans/10q_weather.md) -------------------
+## Neblig, Regen und Sturm gelten fuer alle Staemme gleich. Im Skirmish abschaltbar
+## (MatchConfig.weather, Voreinstellung aus), in Missionen setzt sie das Skript.
+## Neblig und Sturm: so viel weniger weit sieht alles, was sieht (Meter).
+const WEATHER_SIGHT_LOSS: float = 3.0
+## Regen und Sturm: Schaden von Feuerbaellen, Katapultsteinen und Bolzen (auch der
+## Dampfpanzer). Zerstoerungsstufen an Gebaeuden bleiben bei jedem Wetter gleich.
+const WEATHER_RANGED_FACTOR: float = 0.8
+## Regen und Sturm: Branddauer von Einheiten und Tieren (Schaden je Sekunde bleibt).
+const WEATHER_BURN_FACTOR: float = 0.5
+## Regen: Wachstum und Vermehrung der Baeume.
+const WEATHER_TREE_FACTOR: float = 1.5
+## Ueberblendung zwischen zwei Wetterarten (Sekunden); die Wirkung wechselt in der Mitte.
+const WEATHER_FADE_TIME: float = 20.0
+## Wechselhaft: so lange haelt ein Wetter (Sekunden, von .. bis).
+const WEATHER_CHANGE_MIN: float = 180.0
+const WEATHER_CHANGE_MAX: float = 300.0
+## Sturm: Sekunden zwischen zwei Blitzeinschlaegen an zufaelliger Stelle der Scheibe. Jeder wirkt
+## wie der Zauber Blitz, trifft aber alle Staemme gleich (Nutzervorgabe 2026-12-23).
+const WEATHER_STRIKE_MIN: float = 8.0
+const WEATHER_STRIKE_MAX: float = 18.0
+
+
 # --- Tiere (Nutzervorgabe 2026-12-21, AnimalManager) -----------------------------------
 ## Neutrale Tiere der Welt: Hirschkuh, Hirsch und Affe. Sie gehoeren keinem Stamm, niemand
 ## greift sie an, und man kann (noch) nichts mit ihnen tun. Sie fressen an Ort und Stelle,

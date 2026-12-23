@@ -1071,7 +1071,7 @@ func _nearest_enemy_unit(max_range: float, in_arc: bool = false) -> Unit:
 		var u: Unit = _hull_for(cand)
 		if u == null or not is_instance_valid(u) or u == self:
 			continue
-		if u.state == State.DEAD or u.tribe_id == tribe_id:
+		if u.state == State.DEAD or u.tribe_id == tribe_id or FogOfWar.veiled(tribe_id, u):
 			continue
 		if _airship_target_ok(u) or _vehicle_target_ok(u):
 			pass   # the cannon's air or vehicle target (checked below like any other)

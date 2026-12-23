@@ -74,6 +74,7 @@ var game_state: Node = null
 ## victory_subtitle, defeat_subtitle.
 var camera: Node3D = null
 var fog: FogOfWar = null
+var weather: Weather = null
 var voice: MissionVoice = null
 var end_screen: Control = null
 
@@ -522,6 +523,12 @@ func reveal(pos: Vector3, radius: float) -> void:
 func see(pos: Vector3, radius: float, seconds: float) -> void:
 	if fog != null:
 		fog.add_eye(PLAYER, pos, radius, seconds)
+
+
+## The weather changes to `kind` over `seconds` (0 = at once), with its look and its effects.
+func set_weather(kind: Weather.Kind, seconds: float = Balance.WEATHER_FADE_TIME) -> void:
+	if weather != null:
+		weather.set_weather(kind, seconds)
 
 
 # --- Goals ------------------------------------------------------------------------------

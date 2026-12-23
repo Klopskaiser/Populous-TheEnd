@@ -702,6 +702,43 @@ Messung `tests/benchmark_fog.gd`.
 - **Vorschläge, offen:** Sichtweite der Goleminnen je nach Größe (statt nur Reichweite); große Goleminnen über den
   Nebel hinaus sichtbar machen.
 
+### Wetter (Nutzervorgabe 2026-12-22, gebaut 2026-12-23)
+
+Vier Arten: sonnig (wie zuvor), neblig, Regen, Sturm. Nacht und Beleuchtung sind zurückgestellt. Plan mit Messungen:
+`plans/10q_weather.md`.
+
+| Wirkung | Neblig | Regen | Sturm | Konstante |
+|---|---|---|---|---|
+| Sichtweite −3 m für Einheiten, Fahrzeuge, Goleminnen, Türme und Gebäude | ja | – | ja | `WEATHER_SIGHT_LOSS` |
+| Schaden von Feuerkriegern, Katapulten, Bolzenwerfern und Dampfpanzern −20 % | – | ja | ja | `WEATHER_RANGED_FACTOR` |
+| Branddauer von Einheiten und Tieren −50 %, Schaden je Sekunde gleich | – | ja | ja | `WEATHER_BURN_FACTOR` |
+| Wachstum und Vermehrung der Bäume +50 % | – | ja | – | `WEATHER_TREE_FACTOR` |
+| Alle 8 bis 18 s ein Blitzeinschlag | – | – | ja | `WEATHER_STRIKE_MIN`, `_MAX` |
+
+- **Gilt für alle Stämme gleich.** Zerstörungsstufen durch Fahrzeuge, Lava und Zauber bleiben bei jedem Wetter
+  gleich, ebenso die Bomben des Vulkans (`SiegeShot.weathered`) und der Untergang brennender Fahrzeuge.
+- **Blitze** (Nutzervorgabe 2026-12-23): an zufälliger Stelle der Scheibe, auch über dem Meer. Ein Einschlag wirkt wie
+  der Zauber Blitz (`LightningSpell.strike_from_storm`: Schaden, Schleudern, 2 Zerstörungsstufen, Brand an Bäumen und
+  Stapeln, Luftschiffe explodieren), trifft aber jeden Stamm und verschont niemanden. Der Strahl ist auch im Nebel des
+  Krieges zu sehen. Das Wetterleuchten dazwischen ist nur Licht.
+- **Zielwahl:** Solange das Wetter die Sicht verkürzt, suchen sich Einheiten, Fahrzeuge, Türme und Goleminnen nur
+  Ziele, die ihr Stamm sieht (`FogOfWar.veil`, `veiled`). Befehle und Gegenwehr gelten weiter, gemerkte Gebäude auch.
+  Ohne Nebel des Krieges entfällt beides, dann ist der Nebel nur Optik.
+- **Ablauf** (`Weather`): Übergang in 20 s (`WEATHER_FADE_TIME`), die Regeln wechseln in dessen Mitte mit einer Meldung.
+  „Wechselhaft“ wechselt alle 3 bis 5 Minuten, nie zweimal dieselbe Art hintereinander. Eigene Zufallsgeneratoren,
+  alles im Spielstand.
+- **Skirmish:** Schalter „Wetter“ im Menü, ab Werk aus; an mit Wechselhaft, Neblig, Regen oder Sturm
+  (`MatchConfig.weather`). Überleben und Sandkästen bleiben sonnig. Direktstart: `-- skirmish=1 weather=storm`.
+- **Kampagne:** Startwetter je Mission über den Schlüssel `weather` im `MissionCatalog`, Wechsel aus dem Skript mit
+  `MissionDirector.set_weather(art, sekunden)`, gezielter Blitz mit `Weather.strike_at(punkt)`. I.1 und I.2 sind sonnig.
+- **Optik** (`WeatherView`, nicht headless): Licht als Faktor auf das der Karte, Nebelschwaden, Regen, nasser Boden mit
+  Pfützen, Wind im Gras. Unbeleuchtete Sprites tönt der globale Shaderwert `weather_tint`. Die Szene nimmt ihr
+  Umgebungslicht aus dem Himmel (`ambient_light_source = 3`); bei trübem Wetter mischt `diffuse` die Umgebungsfarbe zu.
+  Optionen: „Wettereffekte“ voll oder reduziert (halber Regen, keine Pfützen, kein Aufleuchten).
+- **Ton:** Dateiplätze für Donner, Regen und Wind in `assets/README.md`, bisher stumm.
+- **Prüfung:** `tests/test_weather.gd`, `tests/diag_weather_look.gd` (Bilder), `tests/benchmark_weather.gd`,
+  `tests/diag_ai_match.gd -- weather=storm`.
+
 ## 4. Einheiten & Steuerung
 
 | Einheit | Rolle |

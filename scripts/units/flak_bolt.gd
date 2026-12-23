@@ -254,7 +254,7 @@ func _enters_building() -> bool:
 		if not b.footprint_rect().has_point(cell):
 			continue
 		if b.tribe_id != shooter_tribe and b.is_attackable():
-			b.take_damage(BUILDING_DAMAGE, Building.DMG_RANGED)
+			b.take_damage(Weather.ranged_damage(BUILDING_DAMAGE), Building.DMG_RANGED)
 		break
 	return true
 
@@ -296,7 +296,7 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 			# An animal in the line (plans/10p stage 2): hit or grazed like a unit, no reaction.
 			_touched[u.get_instance_id()] = true
 			var graze: bool = float(entry[2]) > HIT_RADIUS
-			AnimalHarm.hurt(u, GRAZE_DAMAGE if graze else DAMAGE, _attacker(), _launch_from)
+			AnimalHarm.hurt(u, Weather.ranged_damage(GRAZE_DAMAGE if graze else DAMAGE), _attacker(), _launch_from)
 			if graze:
 				continue
 			hits += 1
@@ -323,15 +323,15 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 		_touched[u.get_instance_id()] = true
 		var own: bool = u.tribe_id == shooter_tribe   # friendly fire: half (2026-12-12)
 		if u is Golem or u is SteamTank:
-			u.take_damage(Unit.projectile_damage(DAMAGE, own), _attacker())
+			u.take_damage(Unit.projectile_damage(Weather.ranged_damage(DAMAGE), own), _attacker())
 			hits += 1
 			done = true   # a golem (and a steam tank's hull) stops the bolt
 			_emit_hit(u.position)
 			return
 		if float(entry[2]) > HIT_RADIUS:
-			u.take_damage(Unit.projectile_damage(GRAZE_DAMAGE, own), _attacker())
+			u.take_damage(Unit.projectile_damage(Weather.ranged_damage(GRAZE_DAMAGE), own), _attacker())
 			continue
-		u.take_damage(Unit.projectile_damage(DAMAGE, own), _attacker())
+		u.take_damage(Unit.projectile_damage(Weather.ranged_damage(DAMAGE), own), _attacker())
 		hits += 1
 		if not sounded:
 			sounded = true

@@ -24,6 +24,7 @@ uniform vec3 color_b : source_color = vec3(0.50, 0.47, 0.36);
 uniform float grow = 1.0;
 uniform float opacity = 1.0;
 uniform float phase = 0.0;
+global uniform vec3 weather_tint;
 
 varying float v_fade;
 varying float v_shade;
@@ -52,6 +53,6 @@ void fragment() {
 	// A flat shard rather than a dot: twice as long as it is high.
 	vec2 d = abs(UV - vec2(0.5));
 	float a = 1.0 - smoothstep(0.3, 0.5, max(d.x, d.y * 2.0));
-	ALBEDO = mix(color_a, color_b, v_shade);
+	ALBEDO = mix(color_a, color_b, v_shade) * weather_tint;
 	ALPHA = a * v_fade * opacity;
 }

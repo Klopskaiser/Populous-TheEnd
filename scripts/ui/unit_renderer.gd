@@ -99,6 +99,8 @@ uniform float elevation_gain;
 // z = drop of the body axis below the unit's ground point. A uniform instead
 // of literals so the numbers live in ONE place (SPRITE_WORLD_H/W, LIE_DROP_M).
 uniform vec3 lie_geom;
+// Cloudy weather darkens the unshaded sprites with the world (WeatherView).
+global uniform vec3 weather_tint;
 
 varying vec4 tint;
 varying vec2 uv_offset;
@@ -174,7 +176,7 @@ void fragment() {
 		}
 	}
 	float m = texture(tint_mask, uv_offset + UV * frame_uv).r;
-	ALBEDO = tex.rgb * mix(vec3(1.0), tint.rgb, m);
+	ALBEDO = tex.rgb * mix(vec3(1.0), tint.rgb, m) * weather_tint;
 }
 """
 
