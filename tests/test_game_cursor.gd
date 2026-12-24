@@ -44,12 +44,24 @@ func test_bolt_image() -> void:
 func test_light_only_in_menus() -> void:
 	var plain: Image = GameCursor.cursor_image(0, false, GameCursor.Badge.NONE)
 	var lit: Image = GameCursor.cursor_image(0, true, GameCursor.Badge.NONE)
-	var all: Rect2i = Rect2i(0, 0, GameCursor.SIZE, GameCursor.SIZE)
-	check(_alpha_sum(lit, all) > _alpha_sum(plain, all) * 1.5, "the light spreads around the bolt")
+	check(_alpha_sum(lit, Rect2i(Vector2i.ZERO, lit.get_size())) > _alpha_sum(plain, Rect2i(Vector2i.ZERO, plain.get_size())) * 1.5, "the light spreads around the bolt")
 	# Just outside the bolt, above its tip.
-	var out: Vector2i = Vector2i(GameCursor.HOTSPOT) - Vector2i(3, 3)
-	check(plain.get_pixelv(out).a < 0.05 and lit.get_pixelv(out).a > 0.2,
+	var out: Vector2i = Vector2i(3, 3)
+	check(plain.get_pixelv(Vector2i(GameCursor.hotspot_for(false)) - out).a < 0.05
+		and lit.get_pixelv(Vector2i(GameCursor.hotspot_for(true)) - out).a > 0.2,
 		"a glow at the tip in the menu, none in the match")
+
+
+## Bug 2026-12-23: the light around the tip was cut off as a rectangle.
+func test_light_is_not_cut_off() -> void:
+	for frame in range(GameCursor.FRAMES):
+		var img: Image = GameCursor.cursor_image(frame, true, GameCursor.Badge.NONE)
+		var last: int = img.get_width() - 1
+		var edge: float = 0.0
+		for i in range(img.get_width()):
+			edge = maxf(edge, maxf(maxf(img.get_pixel(i, 0).a, img.get_pixel(i, last).a),
+				maxf(img.get_pixel(0, i).a, img.get_pixel(last, i).a)))
+		check(edge < 0.01, "frame %d: the light ends inside the image (%.3f at the edge)" % [frame, edge])
 
 
 func test_animation_frames_differ() -> void:

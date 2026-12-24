@@ -180,10 +180,11 @@ def rute_punkt(t):
     return c, V(0, b[0] - a[0], b[1] - a[1]).normalized(), a[2] + (b[2] - a[2]) * k
 
 
-def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None):
+def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None, bein=None):
     """Stellschrauben fuer die Fuchsmagierin (fuchs.py): ohne Rute (sie baut ihre eigene), ohne
     Brustfell (es laege unter der Robe), mit eigener Tonfunktion und eigenen Felltoenen. mehr(bm)
-    fuegt vor dem Verschmelzen Teile hinzu (wolf_wild.py). Ohne Angaben: die Werwoelfin."""
+    fuegt vor dem Verschmelzen Teile hinzu (wolf_wild.py), bein(bm, s) ersetzt das Bein samt Muskeln
+    (bein_natur.py). Ohne Angaben: die Werwoelfin."""
     bm = bmesh.new()
     E.loft(bm, [E.ring(V(0, cy, z), X, Y, rx, ry, 28, RUMPF_EXP) for z, rx, ry, cy in RUMPF])
     E.loft(bm, [E.ring(V(0, cy, z), X, Y, r, r * 1.04, 16) for z, r, cy in
@@ -231,6 +232,9 @@ def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None):
         for k in range(3):
             fuss = ellbogen + f * (0.020 + 0.046 * k) + Y * 0.030
             buschel(bm, fuss, fuss + (Y * 0.60 - f * 0.80).normalized() * (0.062 - 0.012 * k), 0.024, flach=0.6, ref=d.cross(Y) * e)
+        if bein:
+            bein(bm, s)
+            continue
         # Bein: Oberschenkel, Unterschenkel nach hinten zum Sprunggelenk, Mittelfuss nach vorn unten
         hu, kn, kc = sp(HUEFTE, s), sp(KNIE, s), sp(HOCKE, s)
         ba = fuss_lage(s)[0](*BALLEN)

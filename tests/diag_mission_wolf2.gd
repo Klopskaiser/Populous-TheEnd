@@ -5,7 +5,7 @@ extends SceneTree
 ## Abschnitte, Verluste, tiefstes Leben der Woelfin, Zahl der Geretteten.
 ##
 ##   godot --headless -s res://tests/diag_mission_wolf2.gd -- seed=1
-##   ... -- armoury=0      (laesst die Waffenkammer links liegen)
+##   ... -- barracks=0     (laesst die Kaserne links liegen)
 ##
 ## Der Bot zieht mit allen Anhaengern los, wirft Feuerbaelle auf Kaefige, Katapulte und
 ## Wachen, reisst den Turm auf dem Huegel ein und wartet bei wenig Leben auf Heilung.
@@ -33,10 +33,10 @@ var _left: Array[String] = []
 
 func _initialize() -> void:
 	var seed_value: int = 1
-	var with_armoury: bool = true
+	var with_barracks: bool = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("seed="): seed_value = int(a.trim_prefix("seed="))
-		elif a.begins_with("armoury="): with_armoury = a.trim_prefix("armoury=") != "0"
+		elif a.begins_with("barracks="): with_barracks = a.trim_prefix("barracks=") != "0"
 	seed(seed_value)
 	var td: TerrainData = MapGenerator.create_terrain(WorldSpanwelt.MAP_ID, 1337)
 	var nav: NavGrid = NavGrid.new(td)
@@ -75,8 +75,8 @@ func _initialize() -> void:
 				who += " (Verfolger)"
 		damage_by[who] = int(damage_by.get(who, 0)) + amount
 	plan.append({"cage": 0})
-	if with_armoury:
-		plan.append({"armoury": true})
+	if with_barracks:
+		plan.append({"barracks": true})
 	plan.append_array([{"siege": 0}, {"cage": 1}, {"tower": true}, {"cage": 2}, {"siege": 1},
 		{"cage": 3}, {"stone": true}])
 	var t: float = 0.0
@@ -112,7 +112,7 @@ func _initialize() -> void:
 				_mark(t, "fertig: %s" % str(plan[step]))
 				step += 1
 	_mark(t, "Ende: %s" % ("SIEG" if d.result == 1 else ("Niederlage" if gs.match_over else "Zeit um")))
-	print("Mission I.2, Seed %d, Waffenkammer %s" % [seed_value, with_armoury])
+	print("Mission I.2, Seed %d, Kaserne %s" % [seed_value, with_barracks])
 	for line in marks:
 		print("  " + line)
 	print("  tiefstes Leben %d, Feuerbaelle %d, meiste Anhaenger %d, eigene Verluste %d, Gegner gefallen %d" % [
@@ -200,17 +200,19 @@ func _bot(item: Dictionary, wolf: Unit) -> bool:
 		if wolf.state != Unit.State.ATTACK and wolf.state != Unit.State.RAID:
 			tc.order_attack_building(crowd, m.tower)
 		return false
-	if item.has("armoury"):
-		if m.armoury.tribe_id != 0:
-			_go(crowd, m.armoury.center_world() + Vector3(0.0, 0.0, 9.0))
+	if item.has("barracks"):
+		if not MissionDirector.stands(m.barracks):
+			return true
+		if m.barracks.tribe_id != 0:
+			_go(crowd, m.barracks.center_world() + Vector3(0.0, 0.0, 9.0))
 			return false
 		var braves: Array[Unit] = []
 		for u in m.followers():
 			if u.unit_kind() == &"brave" and u.state != Unit.State.TRAIN and u.in_world:
 				braves.append(u)
-		if m.armoury.stock > 0 and not braves.is_empty() and m.armoury.has_queue_room():
-			tc.order_train(m.armoury, braves)
-		return m.armoury.queue_load() == 0 and (m.armoury.stock == 0 or braves.is_empty())
+		if not braves.is_empty() and m.barracks.has_queue_room():
+			tc.order_train(m.barracks, braves)
+		return m.barracks.queue_load() == 0 and braves.is_empty()
 	if item.has("stone"):
 		if m.phase != MissionWolf2.Phase.STONE:
 			return false

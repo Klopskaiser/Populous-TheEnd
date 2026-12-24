@@ -23,7 +23,8 @@ Spanwelt (neu) · Ausbruch und Befreiung · ohne Basis · etwa 12 bis 15 Minuten
   Feuerball zum ersten Mal selbst aus.
 - Käfige sollen auch in späteren Missionen verwendbar sein.
 - Befreite Leute bringen zusätzliches Mana.
-- Optional: die Waffenkammer überfallen; dort holen sich Braves Schwerter und werden Krieger.
+- Optional: die Kaserne erobern; dort werden Braves Krieger, beliebig viele wie im normalen Spiel
+  (geändert 2026-12-23, vorher eine Waffenkammer mit begrenztem Schwertvorrat).
 - Bedingungen: Die Werwölfin überlebt, mindestens ein Anhänger überlebt.
 
 ## Eröffnung
@@ -59,9 +60,9 @@ Hinweis, wie man zielt. Geht der Schuss daneben, lädt der nächste in 45 Sekund
    Stein dunkel. Erreicht die Wölfin den Stein mit mindestens einem Anhänger, leuchtet er 20 Sekunden.
    Wer dann im Umkreis von 15 m steht, kommt mit.
 
-**Nebenziel: Überfalle die Waffenkammer.** Drei Krieger bewachen sie. Sind sie besiegt, gehört die
-Kammer dem Spieler. Schickt er Braves hinein (Rechtsklick wie bei der Kaserne), kommen sie mit Schwert
-als Krieger heraus. Der Vorrat reicht für zwölf.
+**Nebenziel: Erobere die Kaserne.** Drei Krieger bewachen sie. Sind sie besiegt, gehört sie dem
+Spieler, unbeschädigt. Es ist eine gewöhnliche Kaserne: Braves hineinschicken, sie kommen als Krieger
+heraus, zu den üblichen Kosten und ohne Obergrenze. Wer sie vor den Wachen einreißt, verliert das Nebenziel.
 
 **Niederlage:** Die Wölfin stirbt. Oder kein Anhänger lebt mehr, weder in Freiheit noch in einem Käfig.
 
@@ -94,7 +95,7 @@ in Stufen um eine Grube, so wie der Planet im Kampagnenmenü.
 | Käfig 1 | gleich neben dem Feuerplatz, rund 20 m | 1 Krieger; hier übt man den Feuerball |
 | Käfig 2 und Katapult 1 | Sägewerk in der Mitte | 3 Krieger, Bedienung 2; das Katapult deckt den Hof |
 | Käfig 3 | Anhöhe im Nordosten | 2 Krieger und ein Wachturm mit 2 Feuerkriegern |
-| Waffenkammer | abseits im Südwesten | 3 Krieger |
+| Kaserne | abseits im Südwesten | 3 Krieger |
 | Käfig 4 und Katapult 2 | Tor vor dem Sprungstein | 3 Krieger, Bedienung 2 |
 | Sprungstein | Hügel im Nordwesten | Ziel |
 
@@ -108,7 +109,7 @@ Abzug.
 
 **Wie schwer?** In I.1 hat sich gezeigt: Ein Krieger ist leicht für die Wölfin, zwei sind hart, drei
 töten sie. Drei Wachen sind also nur mit Feuerball oder mit eigenen Kriegern zu schaffen. Das ist der
-Wert der Waffenkammer.
+Wert der Kaserne.
 
 ## Ende
 
@@ -122,7 +123,7 @@ Zaubern, Sägewerk, Wachturm, Katapult samt Brand, Lagerfeuer mit Flammen, Zwisc
 Einstellungen, Freischaltung der nächsten Mission.
 
 **Neue Modelle:** Eisenkäfig (auf Rädern und fest stehend, Tür einzeln), großes Feuer, Sprungstein,
-Baumstümpfe, Holzstapel. Für die Waffenkammer reicht die Kaserne mit einem Schwertständer davor.
+Baumstümpfe, Holzstapel.
 
 **Neue Technik:**
 - *Fahrender Käfig:* ein Requisit, das einem Weg folgt, mit der sitzenden Wölfin darin. Solange sie
@@ -133,7 +134,7 @@ Baumstümpfe, Holzstapel. Für die Waffenkammer reicht die Kaserne mit einem Sch
   deshalb eine eigene Meldung vom Einschlag. Die Gefangenen sind im Käfig zu sehen, werden aber erst
   beim Öffnen zu Einheiten, sonst träfe sie der Einschlag. Naheliegend ist er wieder in I.4
   (Gefangenenlager an der Furt).
-- *Waffenkammer:* Übernahme durch den Spieler und ein begrenzter Vorrat.
+- *Kaserne:* Übernahme durch den Spieler.
 - *Mitnahme nach I.3:* Zahl der Anhänger und Krieger im Kampagnenfortschritt.
 
 **Stolpersteine im heutigen Code:**
@@ -149,7 +150,7 @@ Baumstümpfe, Holzstapel. Für die Waffenkammer reicht die Kaserne mit einem Sch
 1. Spanwelt mit benannten Orten und Test der Wege, der Käfig als Baustein, zunächst mit einfachen
    Platzhaltern.
 2. Spielbarer Kern: Käfige, Katapulte, Mana, Sprungstein, Niederlagen.
-3. Waffenkammer, Streifen, Verfolger.
+3. Kaserne, Streifen, Verfolger.
 4. Modelle: Käfig, großes Feuer, Sprungstein, Stümpfe, Stapel.
 5. Eröffnung, Ausbruch, Ende, Texte mit Platzhalterstimmen.
 6. Tests, Durchlauf mit einem Bot, Texte im Kampagnenmenü anpassen. Danach Abnahme durch den Nutzer.
@@ -160,7 +161,7 @@ Baumstümpfe, Holzstapel. Für die Waffenkammer reicht die Kaserne mit einem Sch
 - Die Streifen kommen erst 45 Sekunden nach dem ersten geöffneten Käfig, sonst trafen sie die gerade
   Befreiten noch in der Grube.
 - Der Hinweis auf den Feuerball öffnet auch den Reiter „Zauber“, damit der pulsierende Knopf zu sehen ist.
-- Botläufe mit acht Startwerten: alle gewonnen. Mit Waffenkammer 10 bis 21 Minuten und 8 bis 18
+- Botläufe mit acht Startwerten (2026-12-22, noch mit der Waffenkammer): alle gewonnen. Mit Waffenkammer 10 bis 21 Minuten und 8 bis 18
   Gerettete, ohne 12 bis 25 Minuten und 7 bis 10. Frühere Läufe ohne Waffenkammer gingen auch verloren,
   und derselbe Startwert läuft nicht immer gleich. Von Hand hat sie noch niemand gespielt.
 
@@ -170,6 +171,6 @@ Baumstümpfe, Holzstapel. Für die Waffenkammer reicht die Kaserne mit einem Sch
   übrigen nach dem Ausbruch ein; das erklärt, warum aus Arbeitern Gefangene in Käfigen werden.
 - „Extramana“ heißt: normales Mana je Kopf und dazu je Käfig sofort eine Ladung.
 - Streifen laufen erst los, wenn Käfig 1 offen ist, damit man den Feuerball in Ruhe ausprobieren kann.
-- Die Krieger aus der Waffenkammer gehen mit nach I.3. Dort war vorgesehen, dass nur die Wölfin kämpft;
+- Die Krieger aus der Kaserne gehen mit nach I.3. Dort war vorgesehen, dass nur die Wölfin kämpft;
   die Streifen in I.3 müssen dann etwas stärker werden. Die Kaserne bleibt trotzdem die Neuerung von
-  I.4, denn in I.2 gibt es nur den begrenzten Vorrat.
+  I.4, denn dort baut man sie zum ersten Mal selbst; in I.2 erobert man nur eine fertige (Annahme, 2026-12-23).

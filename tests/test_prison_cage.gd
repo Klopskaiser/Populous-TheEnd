@@ -1,7 +1,7 @@
 extends TestBase
 
 ## Building blocks of campaign I.2 (user spec 2026-12-22) on a flat bare world: the cage
-## with prisoners (PrisonCage), the armoury (Armoury, BuildingManager.hand_over) and a
+## with prisoners (PrisonCage), a building that changes hands (BuildingManager.hand_over) and a
 ## catapult nobody else can take (CrewedVehicle.bound_to_tribe).
 
 const TICK: float = 0.1
@@ -13,7 +13,7 @@ const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const CAGE_SCENE: PackedScene = preload("res://scenes/buildings/prison_cage.tscn")
-const ARMOURY_SCENE: PackedScene = preload("res://scenes/buildings/armoury.tscn")
+const CAMP_SCENE: PackedScene = preload("res://scenes/buildings/warrior_camp.tscn")
 
 
 func _make_world() -> Dictionary:
@@ -155,31 +155,31 @@ func test_the_freed_come_to_the_shaman() -> void:
 	_free_world(w)
 
 
-# --- The armoury ------------------------------------------------------------------------------
+# --- Changing hands ------------------------------------------------------------------------------
 
-func test_armoury_changes_hands_and_runs_out() -> void:
+func test_barracks_changes_hands() -> void:
 	var w: Dictionary = _make_world()
-	var armoury: Armoury = w.bm.place(ARMOURY_SCENE, w.tribes[ENEMY], Vector2i(40, 40), 0, true)
-	check(not armoury.is_attackable(), "nobody tears it down")
+	var camp: WarriorCamp = w.bm.place(CAMP_SCENE, w.tribes[ENEMY], Vector2i(40, 40), 0, true)
 	var braves: Array[Unit] = []
 	for i in range(5):
 		braves.append(_spawn(w, BRAVE_SCENE, PLAYER, Vector2(40.0 + i, 52.0)))
-	w.tc.order_train(armoury, braves)
-	check(armoury.incoming.is_empty(), "as long as it is the enemy's, nobody of ours is armed")
-	w.bm.hand_over(armoury, w.tribes[PLAYER])
-	check(armoury.tribe_id == PLAYER and armoury.tribe == w.tribes[PLAYER], "it is the player's now")
-	check(armoury in w.tribes[PLAYER].buildings and not (armoury in w.tribes[ENEMY].buildings),
+	w.tc.order_train(camp, braves)
+	check(camp.incoming.is_empty(), "as long as it is the enemy's, nobody of ours is armed")
+	var raider: Unit = braves[4]
+	check(camp.admit_raider(raider) and not raider.in_world, "one of ours is inside tearing it down")
+	w.bm.hand_over(camp, w.tribes[PLAYER])
+	check(camp.raiders.is_empty() and raider.in_world, "he steps out when it is ours")
+	check(camp.tribe_id == PLAYER and camp.tribe == w.tribes[PLAYER], "it is the player's now")
+	check(camp in w.tribes[PLAYER].buildings and not (camp in w.tribes[ENEMY].buildings),
 		"in the player's list and in no other")
-	armoury.stock = 3
-	w.tc.order_train(armoury, braves)
-	check(armoury.incoming.size() == 3, "only as many line up as there are swords")
+	w.tc.order_train(camp, braves)
+	check(camp.incoming.size() == 5, "all of them line up")
 	_sim(w, 40.0)
 	var warriors: int = 0
 	for u in w.tribes[PLAYER].units:
 		if u.unit_kind() == &"warrior":
 			warriors += 1
-	check(warriors == 3, "three braves got their swords (%d)" % warriors)
-	check(armoury.stock == 0 and not armoury.has_queue_room(), "the racks are empty")
+	check(warriors == 5, "five warriors (%d)" % warriors)
 	check(w.tribes[PLAYER].units.size() == 5, "nobody got lost on the way")
 	_free_world(w)
 

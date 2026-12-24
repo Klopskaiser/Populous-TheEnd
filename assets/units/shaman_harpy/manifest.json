@@ -3,7 +3,7 @@
   "frame_height": 96,
   "anims": {
     "idle": {
-      "fps": 6
+      "fps": 7
     },
     "walk": {
       "fps": 10

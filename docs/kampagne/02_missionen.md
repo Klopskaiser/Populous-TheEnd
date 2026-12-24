@@ -12,7 +12,7 @@ am Totem, je Mission eine Neuerung, der Weltensprung nie in der Zauberleiste). A
 `04_kampagne_1_woelfin.md`; hier nur die Kurzfassung. I.1 und I.2 sind gebaut.
 
 **I.1 Gejagt** · Dornwildnis · Flucht, Schleichen, Sturm · ohne Basis · 6 bis 8 min
-Allein, ohne Zauber. Dem Jagdtrupp über den Dornkamm entkommen, das Dorf Federhang in die Knie
+Allein, ohne Zauber. Hungrig zwei Rehe jagen, bis die Leute der Harpie das „Monster“ entdecken. Dem Jagdtrupp über den Dornkamm entkommen, das Dorf Federhang in die Knie
 zwingen (Jagdhalle, alle Bewaffneten), zum Totem gehen. Dort durchflutet sie Magie, sie springt
 eine Welt weiter. Neu: nichts.
 
@@ -21,13 +21,13 @@ Gefangen im Eisenkäfig vor dem großen Feuer lernt sie den Feuerball und spreng
 Käfige mit Anhängern öffnen, zwei Katapulte anzünden, zum Sprungstein; jeder Befreite ist Mana.
 Einzelheiten in `06_mission_1_2_funkenflug.md`. Neu: Feuerball.
 
-**I.3 Zweihundert Scheite** · Nebeltal · Holzrennen, dann Verteidigung · erster Basisbau · 18 min
-Die Befreiten errichten den Reinkarnationsplatz. In 12 Minuten 200 Holz, dann den Ausfall des
-Holzforts überstehen. Neu: Hütte.
+**I.3 Unter eigenem Dach** · Nebeltal · Dorf bauen, Patrouille abfangen · erster Basisbau · 15 min
+Fünf Hütten und 50 Anhänger, dann eine Patrouille stellen, bevor sie Verstärkung holt. Ein Totem zeigt
+der Wölfin ihre Zukunft. Einzelheiten in `07_mission_1_3_dorf.md`. Neu: Hütte.
 
-**I.4 Aufstand an der Furt** · Furtwacht · Angriff · mit Basis · 20 min
-Die erste Schlacht mit eigenen Kriegern: Kommandohalle stürmen, Gefangenenlager öffnen. In der
-Halle liegt der Plan für das Ritual der Mondgöttin. Neu: Kaserne.
+**I.4 Die Hintertür** · Furtwacht · Wissen stehlen, Armee abwehren · mit Basis · 20 bis 25 min
+Über einen Bergpfad in die schwach bewachte Basis, die Technikerhütte zerstören, dann mit eigenen Kriegern
+die Armee der Harpie schlagen. Erste Spur zum Ritual. Gebaut, Einzelheiten in `08_mission_1_4_hintertuer.md`. Neu: Kaserne.
 
 **I.5 Die drei Steine** · Steinhain · Totems einnehmen · mit Basis · 20 min
 Drei alte Totems, die die Harpie ausgraben lässt. An jedem durchflutet sie die Magie erneut; am
@@ -286,8 +286,8 @@ Neu: die vier Goleminnen (ab jetzt als Zauber). Bausteine: B15, B02, B03, B20, B
 |---|---|---|---|---|---|
 | I.1 | Gejagt | Flucht, Schleichen, Sturm | Dornwildnis | nein | – |
 | I.2 | Funkenflug | Ausbruch, Befreiung | Spanwelt | nein | Feuerball |
-| I.3 | Zweihundert Scheite | Holzrennen, Verteidigung | Nebeltal | ja | Hütte |
-| I.4 | Aufstand an der Furt | Angriff | Furtwacht | ja | Kaserne |
+| I.3 | Unter eigenem Dach | Dorfbau, Abfangen | Nebeltal | ja | Hütte |
+| I.4 | Die Hintertür | Diebstahl, Abwehrschlacht | Furtwacht | ja | Kaserne |
 | I.5 | Die drei Steine | Totems einnehmen | Steinhain | ja | Försterei, Baumwachstum |
 | I.6 | Der weite Sprung | Durchhalten | Kahle Höhe | ja | Wachturm |
 | II.1 | Die Stimme im Wasser | Sammeln, Bekehren | Perlgrund | nein | Hypnose |

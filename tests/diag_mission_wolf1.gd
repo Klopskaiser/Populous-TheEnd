@@ -35,6 +35,7 @@ var plan: Array = []          # [{"go": Vector3} | {"raid": Building} | {"clear"
 var marks: Array[String] = []
 var _order_cooldown: float = 0.0
 var damage_by: Dictionary = {}
+var am: Node   # AnimalManager, loaded late: it needs the autoloads
 
 
 func _initialize() -> void:
@@ -61,6 +62,9 @@ func _initialize() -> void:
 	tc = TribeCommands.new(); tc.setup(nav, bm, um, tm)
 	root.add_child(tm); root.add_child(wpm); root.add_child(um); root.add_child(bm)
 	tm.spawn_trees(240, 1337)
+	var animal_script: GDScript = load("res://scripts/core/animal_manager.gd")
+	am = animal_script.new(); am.setup(td, nav, um, bm, tm, seed_value); root.add_child(am)
+	am.set_physics_process(false)
 	var gs: Node = GameStateScript.new()
 	gs.tribes = tribes
 	gs.start_win_tracking()
@@ -70,6 +74,7 @@ func _initialize() -> void:
 	d = MissionDirector.new()
 	d.setup(m, td, nav, tribes, um, bm, tc, gs, tm)
 	d.build()
+	am.spawn_herds(animal_script.herd_count(td, WorldLook.for_map(WorldDornwildnis.MAP_ID).animal_density))
 	d.start()
 	wolf = tribes[0].shaman
 	Unit.damage_probe = func(hit: Unit, amount: int, attacker: Variant) -> void:
@@ -121,7 +126,7 @@ func _initialize() -> void:
 	var step: int = 0
 	while t < MAX_TIME and not gs.match_over:
 		um.tick_units(TICK)
-		um.tick(TICK); bm.tick(TICK); tm.tick(TICK)
+		um.tick(TICK); bm.tick(TICK); tm.tick(TICK); am.tick(TICK)
 		for tribe in tribes: tribe.tick(TICK)
 		d.tick(TICK)
 		d.advance(TICK)
@@ -148,6 +153,7 @@ func _initialize() -> void:
 	for o in d.objectives:
 		goals.append(MissionHud.goal_text(o))
 	print("  Ziele: " + " | ".join(goals))
+	am.free()
 	quit(0)
 
 
@@ -172,6 +178,10 @@ func _nearest_armed(radius: float) -> Unit:
 func _bot(step: int, t: float) -> int:
 	var frac: float = float(wolf.health) / float(wolf.max_health)
 	var me: Array[Unit] = [wolf]
+	if m.phase == MissionWolf1.Phase.HUNGER or m.phase == MissionWolf1.Phase.SECOND:
+		if wolf.hunt_animal != m.quarry:
+			tc.order_attack_animal(me, m.quarry)
+		return step
 	if retreating:
 		if frac >= RESUME:
 			retreating = false

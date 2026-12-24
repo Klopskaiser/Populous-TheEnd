@@ -1508,9 +1508,6 @@ func _crew_view(target: Object) -> Dictionary:
 	if target is TrainingBuilding:
 		var tb: TrainingBuilding = target as TrainingBuilding
 		var queue: int = tb.incoming.size() + (1 if is_instance_valid(tb.trainee) else 0)
-		if target is Armoury:
-			return {"members": [], "cap": 0, "info": "Schwerter im Vorrat: %d   In Ausbildung: %d" % [
-				(target as Armoury).stock, queue]}
 		return {"members": [], "cap": 0, "info": "In Ausbildung: %d" % queue}
 	return {"members": [], "cap": 0, "info": ""}
 

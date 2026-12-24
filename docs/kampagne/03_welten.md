@@ -1,8 +1,8 @@
 # Kampagne: die Welten
 
 Stand 2026-12-20. Jede Mission spielt auf einer eigenen Welt; wiederverwendet wird nur, wo die
-Geschichte es verlangt (Vorgabe 2026-12-20). Für 31 Missionen sind das 23 Welten: 14 neue und
-die 9 vorhandenen Karten, jede genau einer Welt zugeordnet. Die Zuordnung der vorhandenen Karten
+Geschichte es verlangt (Vorgabe 2026-12-20). Für 31 Missionen sind das 23 Welten: 16 neue (mit Nebeltal und Furtwacht) und
+7 vorhandene Karten, jede genau einer Welt zugeordnet. Die Zuordnung der vorhandenen Karten
 ist ein Vorschlag; wer lieber alles neu baut, ersetzt sie einzeln. Namen sind Vorschläge.
 
 Technisch ist eine Welt heute ein Generator in `MapGenerator` (eine Funktion je Karte, mit Größe
@@ -31,12 +31,16 @@ dass beide Stellen je Karte verzweigen. Die erste neue Welt, die Dornwildnis, is
 | **Stummwelt** | VI.2 | grau, baumlos, Ruinen der ersten Götter, drei Siegel hintereinander | tot | nein |
 | **Weltennabel** | VI.5 | Mitte des Sonnensystems: runde Terrasse mit sechs Steinen außen und vier Bindekreisen innen; schwarzer Himmel, in dem die Welten verlöschen | niemandem | ja, als Schaukarte |
 
-## Vorhandene Karten als Welten (9)
+Dazu seit 2026-12-23 **Nebeltal** (I.3), gebaut statt der Karte „Große Insel“: Waldtal zwischen zwei Hügelarmen, Pass im
+Nordwesten, Ausgang im Südosten, altes Totem am Weg; gehört niemandem, eignet sich für eine Basis.
+
+Dazu seit 2026-12-23 **Furtwacht** (I.4), gebaut statt der Karte „Flusstal“: Fluss von Ost nach West mit zwei Furten, im Osten
+der Berg mit Quelle, Wasserfall und schmalem Pfad, zwei Basen am Nordufer, Lagerplatz im Süden; gehört der Harpie.
+
+## Vorhandene Karten als Welten (7)
 
 | Welt | Karte | Missionen | Warum sie passt |
 |---|---|---|---|
-| **Nebeltal** | Große Insel | I.3 | Waldinsel mit Platz für das erste Dorf |
-| **Furtwacht** | Flusstal | I.4 | drei Furten als einzige Übergänge: eine Garnison am Nordufer |
 | **Hütergrund** | Seenland | II.2 | See in der Mitte, das Totem der Hüter am Ufer |
 | **Tausendbecken** | Inselreich | II.4 | vier Inseln ohne Landverbindung: Landbrücken und Luftschiffe der Jäger, Absinken der Lamia |
 | **Aschenschüssel** | Vulkanwelt | III.2 | einzige Karte mit Totem-Regeln; Heimat der Echse |

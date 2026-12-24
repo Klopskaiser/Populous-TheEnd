@@ -226,9 +226,10 @@ static func sight_of(u: Unit) -> float:
 		elif u is SteamTank:
 			r = maxf(r, (u as SteamTank).fire_range() + 2.0)
 		return in_weather(r)
+	var cap: float = u.tribe.sight_cap if u.tribe != null else INF
 	if u.unit_kind() == &"shaman":
-		return in_weather(Balance.FOG_SIGHT_SHAMAN)
-	return in_weather(Balance.FOG_SIGHT_UNIT)
+		return in_weather(minf(Balance.FOG_SIGHT_SHAMAN, cap))
+	return in_weather(minf(Balance.FOG_SIGHT_UNIT, cap))
 
 
 ## `explore` false (loading): the explored grid stays exactly as saved.
@@ -244,8 +245,8 @@ func _stamp(tribe_id: int, explore: bool = true) -> void:
 	var last: int = grid_w - 1
 	var shaman: Unit = t.shaman
 	var dead: int = Unit.State.DEAD
-	var foot_steps: int = int(round(in_weather(Balance.FOG_SIGHT_UNIT) * 2.0))
-	var shaman_steps: int = int(round(in_weather(Balance.FOG_SIGHT_SHAMAN) * 2.0))
+	var foot_steps: int = int(round(in_weather(minf(Balance.FOG_SIGHT_UNIT, t.sight_cap)) * 2.0))
+	var shaman_steps: int = int(round(in_weather(minf(Balance.FOG_SIGHT_SHAMAN, t.sight_cap)) * 2.0))
 	var margin: float = in_weather(Balance.FOG_SIGHT_BUILDING_MARGIN)
 	# Hot loop (1000 units per tribe): the plain foot unit takes no call at all.
 	for u: Unit in t.units:

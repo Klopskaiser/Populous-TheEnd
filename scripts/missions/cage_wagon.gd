@@ -109,6 +109,25 @@ func front() -> Vector3:
 	return transform.basis.z.normalized()
 
 
+## The point of the way nearest to `pos`, looked for from `behind` metres behind the wagon
+## to `ahead` metres in front of it.
+func nearest_on_way(pos: Vector3, behind: float, ahead: float) -> Vector3:
+	var best: Vector3 = _point_at(travelled)
+	var best_d: float = INF
+	var at: float = maxf(travelled - behind, 0.0)
+	var last: float = minf(travelled + ahead, _length)
+	while true:
+		var p: Vector3 = _point_at(at)
+		var off: float = _flat(pos - p).length()
+		if off < best_d:
+			best_d = off
+			best = p
+		if at >= last:
+			return best
+		at = minf(at + 0.5, last)
+	return best
+
+
 func _point_at(distance: float) -> Vector3:
 	var left: float = clampf(distance, 0.0, _length)
 	for i in range(1, _path.size()):

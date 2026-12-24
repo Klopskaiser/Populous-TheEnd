@@ -26,8 +26,8 @@ gerade gemeisterten weiten Sprung.
 |---|---|---|
 | I.1 Gejagt | nichts (Nahkampf, Gebäude stürmen) | sie hat nur sich selbst |
 | I.2 Funkenflug | Zauber **Feuerball** | im Käfig vor dem großen Feuer begreift sie die Flammen |
-| I.3 Zweihundert Scheite | Gebäude **Hütte** | die Befreiten brauchen ein Dach, und Bevölkerung ist Mana |
-| I.4 Aufstand an der Furt | Gebäude **Kaserne** (Krieger) | die erste Schlacht mit eigenen Leuten |
+| I.3 Unter eigenem Dach | Gebäude **Hütte** | die Befreiten brauchen ein Dach, und Bevölkerung ist Mana |
+| I.4 Die Hintertür | Gebäude **Kaserne** (Krieger) | das Wissen dazu stiehlt sie in der Mission; danach die erste Schlacht mit eigenen Kriegern |
 | I.5 Die drei Steine | Gebäude **Försterei** und Zauber **Baumwachstum** | Ausnahme mit zwei: der Zauber lädt nur, solange eine Försterei steht |
 | I.6 Der weite Sprung | Gebäude **Wachturm** | sie muss eine Stellung halten |
 
@@ -46,11 +46,16 @@ bleibt zurück; jede Mission mit Basis fängt deshalb klein an. Jede Mission hat
 
 ## I.1 Gejagt (gebaut)
 
-Dornwildnis · Flucht, Schleichen, Sturm · ohne Basis · etwa 6 bis 8 Minuten
+Dornwildnis · Jagd, Flucht, Schleichen, Sturm · ohne Basis · etwa 8 bis 10 Minuten
 
 **Ausgangslage.** Die Wölfin ist allein in ihrem Bau: kein Stamm, kein Zauber, kein
-Reinkarnationsplatz. Ihr Tod ist das Ende. Ein Jagdtrupp der Harpie (3 Krieger, 2 Feuerkrieger)
-kommt vom Holzweg her.
+Reinkarnationsplatz. Ihr Tod ist das Ende.
+
+**Anfang (neue Fassung des Nutzers, 2026-12-23).** Sie hat Hunger, und auf der Lichtung vor dem Bau
+grast ein Reh. Sie soll es erlegen; es ist erst schneller als sie und ermüdet nach fünf Sekunden.
+Ein Sammler sieht, wie sie es tötet, und rennt in Panik weg (Zwischensequenz). Sie denkt sich nicht
+viel dabei und jagt ein zweites Reh. Dabei taucht der Jagdtrupp der Harpie auf (3 Krieger,
+2 Feuerkrieger): „Dieses Monster frisst uns unser Essen weg!“ Damit beginnt die Verfolgung.
 
 **Ziele.**
 1. *Entkomme den Jägern über den Dornkamm.* Der Trupp ist zu stark (im Probelauf stirbt sie nach
@@ -77,7 +82,8 @@ zwei. Sie stellen sich abwechselnd ans Tor und an die Halle.
   Dorfbewohner die Wölfin totgeschlagen.
 - Wachen gehen nach einem Kampf auf ihren Posten zurück.
 
-**Zwischensequenzen.** Anfang (Titelkarte, vier Zeilen, Blick auf den Jagdtrupp), eine kurze beim
+**Zwischensequenzen.** Anfang (Titelkarte, Wölfin, Reh), der Sammler nach dem ersten Riss, der
+Jagdtrupp beim zweiten Reh, eine kurze beim
 Überqueren des Kamms (Blick auf das Dorf; entfällt, wenn ihr jemand auf 40 m im Nacken sitzt,
 dann kommen nur die Zeilen), Ende am Totem (vier Zeilen, zwei Lichtblitze). Alle lassen sich mit
 Leertaste, Enter oder Esc überspringen; was sie in der Welt auslösen, geschieht trotzdem. Seit
@@ -87,6 +93,9 @@ Leertaste, Enter oder Esc überspringen; was sie in der Welt auslösen, geschieh
 in 5 bis 7,5 Minuten. Er verliert, wenn er die Holzfällerhütte stehen lässt und durchs Tor geht
 (zwei Jäger Nachschub) und einmal im Feuer der Tortürme. Von Hand ist die Mission noch nicht
 gespielt.
+
+Mit dem neuen Anfang (2026-12-23) kam der Bot in fünf von fünf Läufen ohne nennenswerten Schaden
+über den Kamm, 110 bis 125 s nach dem Start; zwei gewannen, drei verloren im Dorf.
 
 **Offen.** Der Sprung am Ende ist nur Text und Lichtblitz, die Wölfin verschwindet nicht. Die
 Leute der Harpie haben kein eigenes Aussehen. Kein Spielstand in der Mission, kein
@@ -102,57 +111,38 @@ erste Sprung misslingt, die Wölfin fällt ins Lager der Harpie und wird gefange
 sich frei.
 
 **Ziele.** Vier Käfige mit Anhängern zerstören, zwei Katapulte anzünden, dann den Sprungstein erreichen.
-**Nebenziel.** Die Waffenkammer überfallen; Braves holen sich dort Schwerter und werden Krieger.
+**Nebenziel.** Die Kaserne erobern; Braves werden dort Krieger, so viele man will.
 **Niederlage.** Die Wölfin stirbt oder kein Anhänger lebt mehr. **Neu:** Feuerball.
 
-## I.3 Zweihundert Scheite
+## I.3 Unter eigenem Dach (Arbeitstitel)
 
-Nebeltal (vorhandene Karte „Große Insel“) · Holzrennen, dann Verteidigung · erster Basisbau ·
-etwa 18 Minuten
+Nebeltal · Dorf bauen, dann Patrouille abfangen · erster Basisbau · etwa 15 Minuten
 
-**Ausgangslage.** Ein stilles Waldtal. Die Befreiten erklären ihr, was sie ist, und errichten
-den Reinkarnationsplatz (Skript, in der Eröffnung). Am Talausgang steht ein Holzfort der Harpie,
-dessen Streifen bald merken, dass sie nicht mehr allein im Tal sind.
+Neue Fassung des Nutzers vom 2026-12-23, gebaut am selben Tag, ausführlich in `07_mission_1_3_dorf.md`. Kurz: Die Entkommenen bauen
+ein Dorf. Eine Patrouille entdeckt es und muss gestellt werden, bevor sie Verstärkung holt. Ein Totem
+zeigt der Wölfin, was aus ihr werden kann, und sie zieht zum ersten Mal freiwillig weiter.
 
-**Ziele.** In 12 Minuten 200 Holz in der Holzstation, danach den Ausfall des Forts überstehen.
+**Ziele.** Mindestens 5 Hütten und 50 Anhänger, danach die Patrouille auslöschen, bevor sie das Tal
+durchquert hat; sie rastet dreimal. **Neu:** Hütte. **Ende:** Acht Braves begleiten sie, wohin, ist Zufall.
 
-**Nebenziel.** Keine Hütte verlieren.
+## I.4 Die Hintertür (Arbeitstitel)
 
-**Kniff.** Hütten bringen Leute, Leute bringen Holz und Mana. Kämpfen können nur sie selbst und
-ihr Feuerball; Braves wehren sich bloß. Die Streifen kommen in kleinen Gruppen an die
-Holzfäller, die Wölfin muss zwischen Wald und Dorf pendeln.
+Furtwacht (neu) · Wissen stehlen, dann eine Armee abwehren · mit Basis · etwa 20 bis 25 Minuten
 
-**Neu:** Hütte. Reinkarnationsplatz und eine Holzstation stellt das Skript. **Ende:** Beim
-Ausfall fällt ein Bote des Forts in ihre Hände: an der Furt der Nachbarwelt hält die Harpie die
-übrigen Gefangenen.
+Neue Fassung des Nutzers vom 2026-12-23, gebaut, Abnahme offen, Einzelheiten in `08_mission_1_4_hintertuer.md`. Kurz: Zwei
+Basen der Harpie, davor eine Streitmacht an beiden Flussübergängen. Ein Holzfäller verrät den Bergpfad um die
+Quelle. Durch die Hintertür zerstört die Wölfin die Technikerhütte und gewinnt das Wissen für die Kaserne.
+Fünf Minuten später greift die Armee an.
 
-**Braucht:** Ziel „Holzmenge mit Zeitlimit“, Wellen als Missionsteil.
-
-## I.4 Aufstand an der Furt
-
-Furtwacht (vorhandene Karte „Flusstal“) · Angriff · mit Basis · etwa 20 Minuten
-
-**Ausgangslage.** Eine Garnison der Harpie am Nordufer eines Flusses mit drei Furten. Die Wölfin
-landet am Südufer mit denen, die sie mitgebracht hat.
-
-**Ziele.** Die Kommandohalle stürmen und das Gefangenenlager öffnen.
-
-**Nebenziel.** Die Werkstatt der Garnison unzerstört lassen (die Gefangenen darin sind Techniker;
-sie zählen später).
-
-**Kniff.** Die erste Schlacht mit eigenen Kriegern; die Kaserne bildet bei der Wölfin doppelt so
-schnell aus. Drei Furten, zwei davon mit Türmen: wer die dritte findet, fällt der Garnison in den
-Rücken.
-
-**Neu:** Kaserne (Krieger). **Ende:** In der Kommandohalle liegt der Plan. Die Harpie lässt auf
-einer nahen Welt alte Totems ausgraben und zusammentragen, um die Mondgöttin zu rufen, die ihr
-eine Vision geschickt hat.
-
-**Braucht:** Schonziel, Gefangene als herrenlose Einheiten, die überlaufen.
+**Ziele.** Technikerhütte zerstören, dann die Armee der Harpie besiegen. **Neu:** Kaserne, erst nach dem
+Diebstahl. **Ende:** Verstärkung ist zu erwarten, sie ziehen ab. Eine Zeichnung gibt die erste Spur zum Ritual.
 
 ## I.5 Die drei Steine
 
 Steinhain (neu) · Totems einnehmen · mit Basis · etwa 20 Minuten
+
+Neuer Entwurf mit Fahrplan vom 2026-12-23 in `09_mission_1_5_drei_steine.md` (Steine durch Aufforsten wecken), Abnahme
+durch den Nutzer offen. Bis dahin steht hier der bisherige Umriss.
 
 **Ausgangslage.** Ein Hain mit drei alten Totems, die Arbeitskolonnen der Harpie gerade
 ausgraben. Jedes ist von Türmen umstellt. Die Wölfin will wissen, was am Totem von Federhang mit
@@ -216,7 +206,7 @@ Gebaut als `WorldDornwildnis` (`scripts/missions/worlds/world_dornwildnis.gd`), 
   nach Südwesten (8 m breit), hinterer Steig (knapp 5 m breit). Dahinter der Totemhügel.
 - **Teich** im Norden, Felsnasen aus Rauschen im Wald.
 - **Aussehen:** dunkelgrünes Wasser, blaugrüner Nebelhimmel (`WorldLook.for_map`).
-- **Benannte Orte** für das Skript (`WorldDornwildnis.sites`): den, road, road_south, road_north,
+- **Benannte Orte** für das Skript (`WorldDornwildnis.sites`): den, clearing, road, road_south, road_north,
   trail, trail_south, trail_north, camp, pond, village, gate_top, gate_foot, back_top, back_foot,
   totem.
 - **Geprüft** (`tests/test_world_dornwildnis.gd`): alle Orte begehbar und auf der Scheibe; der Weg
@@ -241,8 +231,8 @@ Gebaut als `WorldDornwildnis` (`scripts/missions/worlds/world_dornwildnis.gd`), 
 
 Jede Zeile hat eine Kennung (`w1_intro_1` und so weiter, Liste in
 `scripts/missions/mission_wolf_1.gd`, Funktion `lines`). Liegt eine Aufnahme unter
-`assets/audio/voice/wolf_1/<Kennung>.ogg` (auch `.wav` oder `.mp3`), wird sie gespielt. Sonst
-liest die Sprachausgabe des Systems den Text als Platzhalter vor, mit den deutschen Stimmen von
-Windows: Katja für die Wölfin, Hedda für die Erzählerin, Stefan für die Leute der Harpie, je
-Sprecher in etwas anderer Tonhöhe. Auf diesem Rechner sind alle drei vorhanden. Ohne deutsche
-Stimme bleibt es beim Text. Angehört habe ich die Platzhalter nicht.
+`assets/audio/voice/wolf_1/<Kennung>.ogg` (auch `.wav` oder `.mp3`), wird sie gespielt. Als
+Platzhalter liegen dort `.mp3`, vorab gesprochen von den deutschen Stimmen von Windows
+(`tools/stimmen/LIESMICH.md`): Katja für die Wölfin, Hedda für die Erzählerin, Stefan für alle
+anderen, je Sprecher in etwas anderer Tonhöhe. Eine `.ogg` oder `.wav` geht vor. Angehört habe
+ich die Platzhalter nicht.

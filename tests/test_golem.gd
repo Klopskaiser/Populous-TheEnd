@@ -5747,7 +5747,7 @@ func test_crab_walk_strides_per_model() -> void:
 	var gen: GenesisGolem = GenesisGolem.new()
 	check_near(g.crab_clip_speed(), 1.029 * g.model_scale().z, "golem 1,029 m per loop at 4 m")
 	check_near(d.crab_clip_speed(), 1.020 * d.model_scale().z, "demon golem 1,020 m (his refined model, 2026-12-07; before 0,997)")
-	check_near(gen.crab_clip_speed(), 1.038 * gen.model_scale().z, "genesis golem 1,038 m (his refined model, 2026-12-07; before 1,012)")
+	check_near(gen.crab_clip_speed(), 1.042 * gen.model_scale().z, "genesis golem 1,042 m (the HD golem's shoe, 2026-12-23; before 1,038)")
 	check_near(Balance.GOLEM_CRAB_SPEED_SHARE, 0.5, "50 % of the walking speed (user spec 2026-11-20; 40 % before)")
 	g.free()
 	d.free()

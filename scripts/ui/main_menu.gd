@@ -333,7 +333,8 @@ func _build_vehicles_page() -> Control:
 func _build_campaign_page() -> Control:
 	_campaign = CampaignScreen.new()
 	_campaign.back_requested.connect(func() -> void: _show_page(0))
-	_campaign.mission_requested.connect(func(id: StringName) -> void: _launch(MatchConfig.mission(id)))
+	_campaign.mission_requested.connect(func(id: StringName) -> void:
+		_launch(MatchConfig.start_mission() if id == CampaignCatalog.PLACEHOLDER else MatchConfig.mission(id)))
 	add_child(_campaign)
 	return _campaign
 

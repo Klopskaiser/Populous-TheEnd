@@ -1,12 +1,13 @@
 extends SceneTree
 
 ## ZWISCHENSEQUENZEN VON MISSION I.1 ALS BILDER (2026-12-22), NICHT Teil der Suite: spielt
-## Anfang und Ende im echten Spiel ab und speichert zu jeder Einstellung ein Bild. Fuer das
+## Anfang, Zeuge, Jagdtrupp und Ende im echten Spiel ab und speichert zu jeder Einstellung ein Bild. Fuer das
 ## Ende werden Halle und Wachen entfernt und die Woelfin vor das Totem gestellt.
 ##
-##   godot --path . -s res://tests/diag_mission_cutscenes_look.gd -- <Ausgabeordner> [<Seite 0-7>]
+##   godot --path . -s res://tests/diag_mission_cutscenes_look.gd -- <Ausgabeordner> [<Seite 0-7> [zeuge]]
 ##
-## <Seite>: aus welcher Richtung sie ans Totem kommt. Ohne --headless.
+## <Seite>: aus welcher Richtung sie ans Totem kommt, -1 = ohne das Ende. "zeuge": der Anfang
+## wird uebersprungen. Ohne --headless.
 
 var _out: String = "user://cutscenes"
 var _side: int = 0
@@ -40,6 +41,8 @@ func _run(game_state: Node) -> void:
 	rig.edge_scroll_enabled = false
 	while not d.in_cutscene():
 		await process_frame
+	if OS.get_cmdline_user_args().has("zeuge"):
+		d.skip_cutscene()
 	await _film(d, rig)
 	for i in range(60):
 		await process_frame
@@ -47,6 +50,17 @@ func _run(game_state: Node) -> void:
 	root.get_texture().get_image().save_png("%s/anfang_danach.png" % _out)
 	print("  danach: %.0f m, Drehung %.2f, Leben %d, Leiste %s" % [rig.boom(), rig.rotation.y,
 		d.shaman().health, main.get("_sidebar").visible])
+	# The two hunts by ordinary orders: the witness, then the hunters.
+	for part: String in ["zeuge", "jaeger"]:
+		var hunt_start: int = Time.get_ticks_msec()
+		while not d.in_cutscene():
+			if d.shaman().hunt_animal != d.mission.quarry:
+				d.commands.order_attack_animal([d.shaman()] as Array[Unit], d.mission.quarry)
+			await process_frame
+		print("  Jagd bis %s: %.1f s" % [part, (Time.get_ticks_msec() - hunt_start) / 1000.0])
+		_part = part
+		_last = -1
+		await _film(d, rig)
 	if _side < 0:
 		quit()
 		return

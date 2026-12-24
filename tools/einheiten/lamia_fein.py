@@ -1,0 +1,390 @@
+# -*- coding: utf-8 -*-
+"""Lamia fuer das Kampagnenmenue (Einheit lamia_fein), seit 2026-12-23.
+
+Nutzervorgabe 2026-12-23: der Schwanz ist in Ordnung, Koerper, Haende und Gesicht waren zu grob, und sie
+soll ihre gespaltene Zunge zeigen. Seit 2026-12-24 Schlangenkopf statt Menschengesicht (lamia_kopf.py). Skelett, Schwanz und Gewichte kommen aus lamia.py, der Oberkoerper aus
+frau.py. Die Sheets im Spiel bleiben bei lamia.py.
+"""
+import math
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+import frau as F
+import lamia as L
+import lamia_kopf as K
+from frau import V, X, Y, Z
+from lamia import arm_punkte, hand_achsen
+
+E = None
+
+
+class MASS(F.Mass):
+    ort = (0.0, -0.004, 1.646)                                      # Nutzervorgabe 2026-12-24: Hals 10 % kuerzer als im Entwurf (1.662)
+    mass = 1.22
+    rumpf = [(0.860, 0.176, 0.114, 0.010), (0.900, 0.184, 0.116, 0.014), (0.950, 0.182, 0.114, 0.014), (1.000, 0.166, 0.106, 0.008),
+             (1.050, 0.141, 0.095, 0.000), (1.100, 0.121, 0.087, -0.006), (1.150, 0.114, 0.083, -0.008), (1.205, 0.120, 0.085, -0.007),
+             (1.265, 0.131, 0.090, -0.003), (1.325, 0.134, 0.090, 0.002), (1.375, 0.122, 0.080, 0.007), (1.412, 0.090, 0.064, 0.010),
+             (1.440, 0.062, 0.054, 0.011)]
+    schulter = tuple(L.SCHULTER)
+    schaedel = ((0, -0.018, 0.004), (0.0840, 0.0600, 0.0465))       # flache Decke unter dem Haar
+    auge = (0.0455, 0.0640, 0.0125)
+    auge_r = 0.0140
+    auge_dreh = 42.0
+    blick = 20.0                                                    # die Pupillen sehen schraeg nach vorn
+    lid = (0.0140, 0.0090, 0.0080)
+    lid_schraeg = 14.0
+    lid_bis = 2.05                                                  # grosse Augen: das Lid muss 76 Grad weit zugehen
+    iris = 2.1
+    schlitz = True
+    vorn = 0.150
+    kopf_feld, kiefer, kopf_farbe = K.kopf_feld, K.kiefer, K.farbe
+    gelenk = (-0.010, -0.014)
+    ohr_spitz = True
+    brust = 0.97
+    klauen = False                                                  # Versuch mit drei Klauen statt Fingern (lamia_klauen.py)
+    haut, haut_rot, haut_tief = '#E4AE8B', '#CE7A66', '#B4735A'
+
+
+ZUNGE_LANG = 0.105          # davon ragt sie herausgestreckt rund 6 cm vor das Maul
+ZUNGE_KNOCHEN = 5
+
+
+def arm(p):
+    return F.menschenarm(p, MASS, arm_punkte)
+
+
+def rumpf_netz(rumpf_dazu=None, h=0.0026, ziel=400000):
+    pk, vier = F.netz_gespiegelt(lambda p: F.feld(p, MASS, arm, rumpf_dazu), (0, -0.175, 0.845), (0.545, 0.135, F.HALS_SCHNITT + 0.026), h)
+    ob = F.netz_objekt('Rumpf', pk, vier, ['haut_hell'])
+    F.beschneiden(ob, lambda c: (c[:, 2] > F.HALS_SCHNITT + 0.006) | (c[:, 2] < 0.852))
+    F.duenner(ob, ziel)
+    rumpf_faerben(ob)
+    return ob
+
+
+def rumpf_faerben(ob):
+    m = MASS
+    co, no = F.punkte(ob)
+    rgb = F.haut_ton(co, m)
+    rot, tief = F.srgb(m.haut_rot), F.srgb(m.haut_tief)
+    ax = np.abs(co[:, 0])
+    S, Lb, H, d, f = arm_punkte(1)
+    ell = np.sqrt((ax - Lb.x) ** 2 + (co[:, 1] - Lb.y - 0.03) ** 2 + (co[:, 2] - Lb.z) ** 2)
+    rgb = F.mische(rgb, rot, 0.30 * F._glocke(ell, 0.030))
+    rgb = F.mische(rgb, tief, 0.30 * F._glocke(ax, 0.010) * (co[:, 1] < 0) * F.st(0.98, 1.03, co[:, 2]) * (1 - F.st(1.19, 1.24, co[:, 2])))
+    n = F.nabel_ort(m)
+    rgb = F.mische(rgb, F.srgb('#7A3F30'), 0.85 * F._glocke(np.sqrt((co[:, 0] / 1.0) ** 2 + ((co[:, 2] - n[2]) / 1.5) ** 2), 0.0050) * (co[:, 1] < 0))
+    rgb = F.mische(rgb, tief, 0.30 * F.st(0.3, 1.0, -no[:, 2]) * (co[:, 1] < 0.0) * (co[:, 2] > 1.2))
+    F.farbe_setzen(ob, rgb)
+
+
+def hand_netz(s):
+    if MASS.klauen:
+        import lamia_klauen
+        lamia_klauen.E = E
+        return lamia_klauen.hand_bauen(s, MASS, arm_punkte, hand_achsen)
+    return F.hand_bauen(s, MASS, arm_punkte, hand_achsen, nagel='#8E2430', nagel_lang=0.011, groesse=0.96)
+
+
+def zunge_punkte():
+    m = MASS
+    f1, z = 0.1180, -0.0183                         # in Ruhe liegt die Spitze dicht hinter der Kerbe in der Oberlippe
+    return [F.welt(0, f1 - ZUNGE_LANG / m.mass * (1 - i / ZUNGE_KNOCHEN), z, m) for i in range(ZUNGE_KNOCHEN + 1)]
+
+
+def zunge_bauen(skelett):
+    """Schmale, vorn gespaltene Zunge; in Ruhe liegt sie im Kopf, der Knochen tongue1 schiebt sie heraus."""
+    p = zunge_punkte()
+    a, b = p[0], p[-1]
+    r = (b - a).normalized()
+    bm = bmesh.new()
+    lang = (b - a).length
+    ende = 0.70
+    pk = [a + r * lang * ende * i / 14 for i in range(15)]
+    E.glied(bm, pk, [(0.0075 - 0.0024 * i / 14, 0.0026 - 0.0006 * i / 14) for i in range(15)], Z, seg=10)
+    for s in (1, -1):
+        q = []
+        for i in range(9):
+            t = i / 8
+            q.append(a + r * lang * (ende - 0.03 + (1 - ende + 0.03) * t) + X * s * (0.0022 + 0.0125 * t ** 1.4))
+        E.glied(bm, q, [(0.0031 * (1 - 0.80 * i / 8), 0.0021 * (1 - 0.70 * i / 8)) for i in range(9)], Z, seg=8)
+    ob = E.objekt('Zunge', bm, ['lf_zunge'])
+    gr = [ob.vertex_groups.new(name='tongue%d' % (k + 1)) for k in range(ZUNGE_KNOCHEN)]
+    for v in ob.data.vertices:
+        u = max(0.0, min(ZUNGE_KNOCHEN - 1.0, (v.co - a).dot(r) / lang * ZUNGE_KNOCHEN - 0.5))
+        k = min(int(u), ZUNGE_KNOCHEN - 2)
+        gr[k].add([v.index], 1 - (u - k), 'REPLACE')
+        gr[k + 1].add([v.index], u - k, 'REPLACE')
+    E._binden(ob, skelett)
+    return ob
+
+
+def gesicht_dazu(kopf, skelett):
+    m = MASS
+    teile = [F.augen_bauen(m, skelett, ('lf_iris', 'lf_iris', 'lf_iris', 'lf_pupille', 'lf_glanz'))]
+    for o in F.lider_bauen(m, skelett):                 # Lider ja, Wimpern und Brauen nein
+        if o.name.startswith('Wimpern'):
+            bpy.data.objects.remove(o)
+        else:
+            F.farbe_setzen(o, F.srgb(K.TOENE['rot']) * 0.75)
+            teile.append(o)
+    return teile + [K.faenge(m, skelett)]
+
+
+FARBEN = {
+    'lf_weiss': '#E9DFC8', 'lf_iris': '#E8A81E', 'lf_rand': '#7A4A0C', 'lf_pupille': '#0D0806', 'lf_glanz': '#FFFFFF',
+    'lf_stein': '#B3182A', 'lf_zunge': '#7A1830',
+}
+
+
+# =============================================================================
+# Haar und Schmuck
+# =============================================================================
+
+def haar_bauen(alt, skelett):
+    """Langes, glattes Haar mit Mittelscheitel: ueber Ruecken und Schultern bis zur Huefte, vorn je Seite
+    ein Vorhang ueber der Brust. Ein Oberteil traegt sie nicht (Nutzervorgabe 2026-12-24)."""
+    m = MASS
+    fn = F.beidseitig(type('OhneOhren', (m,), {'ohren': False}), arm)      # die Ohren stehen durch das Haar
+    H = F.Haar(fn, saat=4)
+    rng = H.rng
+    teile = []
+
+    def lage(ort, aus, seite, plus_von, plus_bis, breit, kuerzer=0.0):
+        n = len(ort)
+        x, f = (ort[:, 0] - m.ort[0]) / m.mass, -(ort[:, 1] - m.ort[1]) / m.mass
+        vorn = f + 0.35 * np.abs(x) > rng.uniform(0.004, 0.020, n)
+        ziel_x = seite * rng.uniform(0.032, 0.112, n)
+        hinten_x = np.zeros(n)                       # hinten gleichmaessig ueber den Ruecken verteilt, in der Reihenfolge am Kopf
+        k = np.nonzero(~vorn)[0]
+        hinten_x[k[np.argsort(x[k])]] = np.linspace(-0.120, 0.120, len(k))
+        ende = np.where(vorn, rng.uniform(1.110, 1.200, n), rng.uniform(1.00, 1.12, n)) + kuerzer
+        lang = 0.10 + (ort[:, 2] - ende)
+        r = np.stack([seite * np.where(vorn, 1.0, 0.25), np.where(vorn, 0.25, 0.9), np.full(n, 0.10)], axis=1)      # hinten erst nach hinten: sonst klafft der Nacken
+        r = r - aus * np.sum(r * aus, axis=1)[:, None]
+        plus = rng.uniform(plus_von, plus_bis, n)
+
+        def zug(p, t):
+            z = np.interp(p[:, 2], (1.440, 1.590, m.ort[2] + 0.055), (1.440, 1.590, 1.780))        # Hoehen am Menschenkopf -> flacher Kopf
+            v = H.zur_haut(p, plus + 0.002) * (0.30 + 0.70 * F.st(1.60, 1.68, z) + 0.30 * (1 - F.st(1.36, 1.44, z)))[:, None]
+            v[:, 2] -= 0.8
+            kopf = F.st(1.68, 1.78, z)
+            v[:, 0] += seite * np.where(vorn, 0.9, 0.22) * kopf
+            v[:, 1] += np.where(vorn, 0.15, 0.5) * F.st(1.58, 1.68, z)
+            gesicht = F.st(1.50, 1.55, z) * (1 - F.st(1.69, 1.73, z)) * F.st(0.020, 0.045, -p[:, 1]) * (1 - F.st(0.086, 0.096, np.abs(p[:, 0])))
+            v[:, 0] += seite * 1.5 * gesicht
+            v[:, 1] += 1.5 * gesicht
+            hals = (1 - F.st(1.53, 1.60, z)) * F.st(1.40, 1.45, z)              # vor oder hinter die Schulter
+            v[:, 1] += hals * np.where(vorn, np.where(p[:, 1] > -0.045, -0.7, 0.0), np.where(p[:, 1] < 0.060, 0.5, 0.0))
+            unten = 1 - F.st(1.42, 1.52, z)
+            v[:, 0] += np.where(vorn, unten * 12 * np.clip(ziel_x - p[:, 0], -0.05, 0.05),
+                                (1 - F.st(1.50, 1.74, z)) * 7 * np.clip(hinten_x * (1 - 0.35 * F.st(1.42, 1.60, z)) - p[:, 0], -0.06, 0.06))
+            return v
+        bahn = H.laufen(ort, r, lang, 40, zug, plus, wirbel=0.12, steif=0.62, frequenz=7.0)
+        teile.append(H.netz(bahn, rng.uniform(0.75, 1.2, n) * breit, rng.uniform(0.0018, 0.0028, n), seg=5))
+    for n, a, b, breit, kurz in ((230, 0.0045, 0.0085, 0.0140, 0.0), (190, 0.0085, 0.0150, 0.0095, 0.03)):
+        ort, aus = F.kopfhaut(m, K.haaransatz, n, rng, 0.004)
+        lage(ort, aus, np.where(ort[:, 0] < 0, -1, 1), a, b, breit, kurz)
+    for n, a, b, breit in ((120, 0.0090, 0.0125, 0.0105), (90, 0.0120, 0.0165, 0.0065)):
+        ort, aus = K.scheitel(m, n, rng)
+        lage(ort, aus, np.sign(ort[:, 0]), a, b, breit)
+    haar = H.objekt('Haar_lang', teile, m)
+    F.duenner(haar, 60000)
+    if skelett is None:                             # Probebild
+        return [haar]
+    alt.gewichte(haar, skelett, erlaubt=['neck', 'chest', 'spine', 'hips'])
+    co, _ = F.punkte(haar)
+    w = F.st(1.450, 1.545, co[:, 2])
+    kopf = haar.vertex_groups.get('head') or haar.vertex_groups.new(name='head')
+    for v in haar.data.vertices:
+        a = float(w[v.index])
+        if a > 0.001:
+            for g in list(v.groups):
+                g.weight *= 1 - a
+            kopf.add([v.index], a, 'REPLACE')
+    return [haar]                                   # unter den Straehnen sind die Schuppen dunkelblau, eine Kappe entfaellt
+
+
+def reif_bauen(skelett, teile):
+    """Goldener Buegel quer ueber den flachen Kopf, haelt hinter den Augen das Haar; auf der Stirn die Sonnenscheibe."""
+    m = MASS
+    baeume = [BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()) for o in teile]
+    n, weit_w = 60, math.radians(104)
+    mitte = lambda w: F.welt(0, 0.020 + 0.010 * (w / weit_w) ** 2, 0.000, m)
+    strahl = lambda w: V(math.sin(w), 0, math.cos(w))
+    wk = [weit_w * (2 * j / (n - 1) - 1) for j in range(n)]
+    rad = []
+    for w in wk:
+        c, r, weit = mitte(w), strahl(w), 0.0
+        for b in baeume:
+            ort, _, _, _ = b.ray_cast(c + r * 0.15, -r)
+            if ort is not None:
+                weit = max(weit, (ort - c).dot(r))
+        rad.append(weit)
+    rad = np.array(rad)
+    for _ in range(10):
+        g = np.convolve(np.pad(rad, 1, mode='edge'), (0.25, 0.5, 0.25), mode='valid')
+        rad = np.maximum(rad, g) * 0.5 + 0.5 * g
+    bm = bmesh.new()
+    E.glied(bm, [mitte(w) + strahl(w) * (r + 0.0012) for w, r in zip(wk, rad)], [(0.0058, 0.0026)] * n, Y, seg=10)
+    c = mitte(0) + V(0, -0.014, rad[n // 2] + 0.006)
+    dreh = Matrix.Rotation(math.radians(-38), 3, 'X')               # lehnt sich auf der Stirn nach hinten
+    E.kugel(bm, c, (0.0165, 0.0050, 0.0165), dreh, 24)
+    for k in range(12):
+        w = 2 * math.pi * k / 12
+        r = dreh @ V(math.cos(w), 0.0, math.sin(w))
+        lang = 0.034 if k % 3 == 0 else 0.027
+        E.glied(bm, [c + r * 0.014, c + r * lang], [(0.0040, 0.0024), (0.0005, 0.0005)], dreh @ Y, seg=6)
+    ob = E.objekt('Stirnreif', bm, ['gold'])
+    st = bmesh.new()
+    E.kugel(st, c - dreh @ Y * 0.0042, (0.0085, 0.0040, 0.0085), dreh, 20)
+    stein = E.objekt('Stirnstein', st, ['lf_stein'])
+    for o in (ob, stein):
+        E.starr(o, skelett, 'head')
+    return [ob, stein]
+
+
+def armreife_bauen(skelett):
+    """Schmale Reife: drei duenne am Handgelenk (ueber der Naht zur Hand), eine Schlange am Oberarm."""
+    teile = []
+    for s, e in ((1, '.L'), (-1, '.R')):
+        S, Lb, H, d, f = arm_punkte(s)
+        oben = V(math.sin(L.ARM_WINKEL) * s, 0.0, math.cos(L.ARM_WINKEL))
+        bm = bmesh.new()
+        for k, dick in ((-0.040, 0.0028), (-0.031, 0.0040), (-0.021, 0.0028)):
+            c = H + f * k
+            u, v = Y, oben - f * oben.dot(f)
+            v.normalize()
+            ring = [c + u * math.cos(w) * 0.0275 + v * math.sin(w) * 0.0225 for w in (2 * math.pi * i / 36 for i in range(37))]
+            E.glied(bm, ring, [(dick, dick)] * 37, f, seg=8, deckel=(False, False))
+        ob = E.objekt('Armreif' + e, bm, ['gold'])
+        E.starr(ob, skelett, 'forearm' + e)
+        teile.append(ob)
+        bm = bmesh.new()                                    # Schlange: anderthalb Windungen, Kopf nach unten
+        pk, rad = [], []
+        for i in range(61):
+            t = i / 60
+            w = 2 * math.pi * 1.6 * t - 0.6
+            c = S + d * (0.128 + 0.050 * t)
+            r = 0.0405 - 0.03 * (0.050 * t)
+            pk.append(c + (Y * -math.cos(w) + oben * math.sin(w)) * r)
+            dick = 0.0042 * min(1.0, 0.25 + 3 * t)
+            rad.append((dick * (1.5 if 0.93 < t < 0.985 else 1.0), dick))
+        E.glied(bm, pk, rad, d, seg=10)
+        ob = E.objekt('Oberarmreif' + e, bm, ['gold'])
+        E.starr(ob, skelett, 'upper_arm' + e)
+        teile.append(ob)
+    return teile
+
+
+# =============================================================================
+# Zusammenbau
+# =============================================================================
+
+def _toene(co, mats):
+    ton = L.ton_koerper()
+    toene = np.array([E.farbe(n) for n in mats])
+    return np.array([toene[ton(Vector(c))] for c in co])
+
+
+def figur_bauen():
+    alte = L.figur_bauen()
+    skelett, koerper = alte.sk, alte.koerper
+    zurueck = Matrix.Translation(-L.VERSATZ)
+    for n, o in list(alte.objekte.items()):
+        if o != koerper:
+            bpy.data.objects.remove(o)
+    koerper.data.transform(zurueck)
+    skelett.data.transform(zurueck)
+    bpy.context.view_layer.update()
+    alt = E.Haut(koerper)
+    m = MASS
+    F.knochen_dazu(skelett, F.gesichtsknochen(m))
+    zp = zunge_punkte()
+    F.knochen_dazu(skelett, [('tongue%d' % (k + 1), 'jaw' if k == 0 else 'tongue%d' % k, zp[k], zp[k + 1]) for k in range(ZUNGE_KNOCHEN)])
+
+    def schwanz_dazu(p, r):
+        """Unten geht das Feld des Rumpfes in die Oberflaeche des alten Netzes ueber."""
+        x, y, z = p
+        w = 1 - F.st(0.885, 0.955, z)
+        nah = (w > 0) & (np.abs(r) < 0.030)
+        aus = np.array(r, dtype=np.float32)
+        for i in np.argwhere(nah):
+            i = tuple(i)
+            q = Vector((float(x[i]), float(y[i]), float(z[i])))
+            ort, n, _, _ = alt.bvh.find_nearest(q, 0.05)
+            if ort is not None:
+                g = (q - ort).length
+                aus[i] = r[i] * (1 - w[i]) + w[i] * (g if (q - ort).dot(n) >= 0 else -g)
+        return aus
+    rumpf = rumpf_netz(schwanz_dazu)
+    co, _ = F.punkte(rumpf)
+    unten = np.nonzero(co[:, 2] < 1.0)[0]
+    a = rumpf.data.color_attributes['farbe']
+    haut = np.array(E.farbe('haut_hell'))
+    for i, c in zip(unten, _toene(co[unten], L.HAUT5)):
+        if np.abs(c - haut).max() > 1e-4:
+            a.data[int(i)].color = (*c, 1.0)
+    alt.gewichte(rumpf, skelett)
+    K.E = E
+    kopf = F.kopf_bauen(m, arm, h=0.0018, punkte_ziel=400000)      # nicht ausduennen: sonst verschmieren die Schuppen
+    F.kopf_gewichte(kopf, m, alt, skelett)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in (rumpf, kopf):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = kopf
+    bpy.ops.object.join()                           # die Schuppen laufen ueber die Naht am Hals
+    K.schuppen(kopf, m)
+    gesicht = gesicht_dazu(kopf, skelett) + [zunge_bauen(skelett)]
+    # alter Koerper: nur der Schwanz bleibt
+    co, _ = F.punkte(koerper)
+    F.farbe_setzen(koerper, F.WW.mische(np.zeros((len(co), 3)), np.zeros(3), np.zeros(len(co))))
+    me = koerper.data
+    toene = np.array([E.farbe(mt.name) for mt in me.materials])
+    summe, zahl = np.zeros((len(co), 3)), np.zeros(len(co))
+    for p in me.polygons:
+        for v in p.vertices:
+            summe[v] += toene[p.material_index]
+            zahl[v] += 1
+    F.farbe_setzen(koerper, summe / np.maximum(zahl, 1)[:, None])
+    F.beschneiden(koerper, lambda c: c[:, 2] > 0.860)
+    n = len(koerper.data.vertices)
+    bpy.context.view_layer.objects.active = koerper
+    mo = koerper.modifiers.new('duenn', 'DECIMATE')
+    mo.ratio = min(1.0, 42000 / n)
+    koerper.modifiers.move(len(koerper.modifiers) - 1, 0)
+    bpy.ops.object.select_all(action='DESELECT')
+    koerper.select_set(True)
+    bpy.ops.object.modifier_apply(modifier='duenn')
+    haende = []
+    for s, e in ((1, '.L'), (-1, '.R')):
+        h = hand_netz(s)
+        L._alle(h, 'hand' + e)
+        haende.append(h)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [kopf] + haende:
+        o.select_set(True)
+    koerper.select_set(True)
+    bpy.context.view_layer.objects.active = koerper
+    bpy.ops.object.join()
+    koerper.data.polygons.foreach_set('use_smooth', [True] * len(koerper.data.polygons))
+    leer = sum(1 for v in koerper.data.vertices if not v.groups)
+    E.log('  feiner Koerper: %d Punkte, %d ohne Gewicht (Schwanz vorher %d)' % (len(koerper.data.vertices), leer, n))
+    bpy.context.view_layer.update()
+    neu = E.Haut(koerper)
+    teile = [koerper] + gesicht
+    haar = haar_bauen(neu, skelett)
+    teile += haar + reif_bauen(skelett, haar + [koerper])
+    teile += armreife_bauen(skelett)
+    schub = Matrix.Translation(L.VERSATZ)
+    for o in teile:
+        o.data.transform(schub)
+    skelett.data.transform(schub)
+    bpy.context.view_layer.update()
+    skelett.hide_render = True
+    E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.vertices)) for o in teile))
+    return E.bewegung.Figur(skelett, koerper, arm_punkte, L.HUEFTE, L.KNIE, L.KNOECHEL, {o.name: o for o in teile})

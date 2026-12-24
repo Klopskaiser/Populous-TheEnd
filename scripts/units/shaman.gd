@@ -234,7 +234,7 @@ var _breath_seq: int = 0
 var _breath_struck: Dictionary = {}
 var _breath_flamed: Dictionary = {}
 
-## The breath's sheet (her three attack sheets all show it; the big jet).
+## The breath's sheet, her only attack (UnitSpriteLibrary.SHARED_ANIMS).
 const BREATH_ANIM: StringName = &"shove"
 ## Range band and stand-off of the breath: the fire ram's (FlameBurst cone, 1-5 m, held from 4 m).
 const BREATH_MIN_RANGE: float = Balance.FIRERAM_MIN_RANGE
@@ -403,18 +403,22 @@ func _tick_breath(delta: float) -> void:
 		_hide_breath_jet()
 		_breath_time = 0.0
 		_breath_reload = Balance.FIRERAM_COOLDOWN_FULL_CREW
+		if anim_base_name == BREATH_ANIM:   # on to the closing frames
+			anim_start_ms = Time.get_ticks_msec() - BREATH_ANIM_OPEN_MS - BREATH_ANIM_OPEN_SPAN_MS
 
 
 ## The flames of the breath in the world (user spec 2026-12-22: visible like the fire ram's;
 ## the sprite only shows the spark at her mouth). In-game only, built with the first breath.
 var _breath_jet: FlameJet = null
 ## Her mouth in the breath sheets: height and distance in front of her (metres at 2,2 m).
-const BREATH_MOUTH_HEIGHT: float = 1.65
-const BREATH_MOUTH_FORWARD: float = 0.45
+const BREATH_MOUTH_HEIGHT: float = 1.68
+const BREATH_MOUTH_FORWARD: float = 0.60
 ## The sheet's frames with the open mouth: from this time on, for so long. They repeat while
 ## the breath lasts (1,1 s; the whole sheet runs 0,8 s and shows them only 0,3 s).
 const BREATH_ANIM_OPEN_MS: int = 300
 const BREATH_ANIM_OPEN_SPAN_MS: int = 300
+## The frames after them, in which her mouth closes and she straightens up.
+const BREATH_ANIM_CLOSE_MS: int = 200
 
 
 ## Keeps the sprite's mouth open: back to the first open frame when the last one is over.
@@ -779,7 +783,18 @@ func _anim_base() -> StringName:
 		return &"fly"   # the harpy's cliff flight (the fairy queen hovers all the time: no own clip)
 	if state == State.CAST and not _casting:
 		return &"walk"
-	return super._anim_base()
+	var base: StringName = super._anim_base()
+	if base == BREATH_ANIM and _between_breaths():
+		return &"idle"
+	return base
+
+
+## Reloading her breath: she closes her mouth, stands calm and draws breath again just before the
+## next jet, instead of repeating the sheet without flames.
+func _between_breaths() -> bool:
+	return breathes_fire() and _breath_time <= 0.0 \
+		and _breath_reload > BREATH_ANIM_OPEN_MS / 1000.0 \
+		and _breath_reload < Balance.FIRERAM_COOLDOWN_FULL_CREW - BREATH_ANIM_CLOSE_MS / 1000.0
 
 
 # --- Death (kill bonus) -------------------------------------------------------------

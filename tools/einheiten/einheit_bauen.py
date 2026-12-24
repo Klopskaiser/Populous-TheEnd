@@ -27,28 +27,41 @@ BASIS = os.path.dirname(os.path.abspath(__file__))
 BILDER = os.path.join(BASIS, 'bilder')
 sys.path.insert(0, BASIS)
 import bewegung  # noqa: E402
+import rute_menue  # noqa: E402
 import wolf  # noqa: E402
 import wolf_wild  # noqa: E402
 import lamia  # noqa: E402
 import harpie  # noqa: E402
 import fuchs  # noqa: E402
+import fuchs_natur  # noqa: E402
 import fee  # noqa: E402
 import echse  # noqa: E402
+import echse_natur  # noqa: E402
+import echse_anmut  # noqa: E402
 import tiere  # noqa: E402
+import frau  # noqa: E402
+import harpie_fein
+import lamia_fein  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 EINHEIT = ARGS[0] if ARGS else 'krieger'
 MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
+# Name des Laufs fuer Protokoll und Zwischenbild: zwei Laeufe mit verschiedenen Clips stoeren sich nicht
+LAUF = '_'.join([EINHEIT, MODUS] + [a.replace(',', '-').replace(':', '_') for a in ARGS[2:3] if MODUS in ('sheets', 'probe', 'posen')] + (ARGS[2:4] if 'messen' in ARGS else []))
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
                    'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia'}
 ORDNER_IM_SPIEL['werwoelfin_wild'] = 'shaman_werewolf_wild'     # seit 2026-12-23 das Aussehen der Werwoelfin im Spiel
-ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy'
+ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy_alt'
+ORDNER_IM_SPIEL['harpie_fein'] = 'shaman_harpy'      # seit 2026-12-23 das Aussehen der Harpie im Spiel
 ORDNER_IM_SPIEL['fuchsmagierin'] = 'shaman_fox_mage'
+ORDNER_IM_SPIEL['fuchsmagierin_natur'] = 'shaman_fox_mage_natural'     # seit 2026-12-23 das Aussehen der Fuchsmagierin im Spiel
 ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen'
 ORDNER_IM_SPIEL['drachenmaid'] = 'shaman_dragon_maid'
+ORDNER_IM_SPIEL['drachenmaid_anmut'] = 'shaman_dragon_maid_graceful'     # neue Haltung und neues Material (2026-12-23)
+ORDNER_IM_SPIEL['drachenmaid_natur'] = 'shaman_dragon_maid_natural'     # Extravariante nach Vorlagenbildern (2026-12-23)
 ORDNER_IM_SPIEL.update(tiere.ORDNER)      # Tiere der Welt (2026-12-21), siehe tiere.py
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
-_log = open(os.path.join(BASIS, 'bau_protokoll_%s_%s.txt' % (EINHEIT, MODUS)), 'w', encoding='utf-8')
+_log = open(os.path.join(BASIS, 'bau_protokoll_%s.txt' % LAUF), 'w', encoding='utf-8')
 
 
 def log(*teile):
@@ -118,7 +131,11 @@ FARBEN = {
 FARBEN.update(wolf_wild.FARBEN)     # wilde Werwoelfin: ihre Farben (ww_...) stehen in wolf_wild.py
 FARBEN.update(harpie.FARBEN)    # Harpie: ihre Farben (hp_...) stehen in harpie.py
 FARBEN.update(fuchs.FARBEN)     # Fuchsmagierin: ihre Farben (fx_...) stehen in fuchs.py
+FARBEN.update(fuchs_natur.FARBEN)     # natuerliche Fuchsmagierin: ihre Farben (fn_...) stehen in fuchs_natur.py
 FARBEN.update(fee.FARBEN)       # Feenkoenigin: ihre Farben (fk_...) stehen in fee.py
+FARBEN.update(harpie_fein.FARBEN)
+FARBEN.update(lamia_fein.FARBEN)      # Lamia im Kampagnenmenue: lf_..., siehe lamia_fein.py
+FARBEN.update(echse_natur.FARBEN)     # natuerliche Drachenmaid: ihre Farben (en_...) stehen in echse_natur.py
 FARBEN.update(echse.FARBEN)     # Drachenmaid: ihre Farben (dm_...) stehen in echse.py
 FARBEN.update(tiere.FARBEN)     # Tiere: Hirsch (rh_...) und Affe (af_...), siehe tiere.py
 GLUT = ('glut_rand', 'glut', 'glut_kern')
@@ -598,7 +615,7 @@ class Haut:
                         n = self.namen[g.group]
                         if erlaubt is None or n in erlaubt:
                             w[n] = w.get(n, 0.0) + g.weight * f
-                if not w:
+                if sum(w.values()) <= 0.0:          # auch: Gruppen da, aber alle mit Gewicht 0
                     w = {(erlaubt or ['chest'])[0]: 1.0}
             summe = sum(w.values())
             for n, x in w.items():
@@ -1606,7 +1623,7 @@ if EINHEIT in tiere.ZELLEN:     # Tiere haben ihre eigene Zellgroesse (Hirsche q
 PX_JE_M, RAND_UNTEN, KAMERA_HOEHE, FACH = 46.0, 7.0, 22.0, 8
 if EINHEIT in tiere.ZELLEN:     # Tiere: der Fusspunkt liegt hoeher (die Hufe nahe der Kamera reichen tiefer)
     RAND_UNTEN = tiere.FUSS_PX
-TMP = os.path.join(BILDER, '_tmp_%s_%s.png' % (EINHEIT, MODUS))
+TMP = os.path.join(BILDER, '_tmp_%s.png' % LAUF)
 
 
 def szene_vorbereiten():
@@ -1897,7 +1914,8 @@ def entwurf_bilder(name, kam, ton='blau'):
             mitte, mass = tiere.ENTWURF[EINHEIT]
             kamera_stellen(kam, drehung, 8, mitte, mass, (2000, 1400))
         else:
-            kamera_stellen(kam, drehung, 8, V(0, -0.05, 0.90), 2.10, (1400, 2000))
+            hoch = EINHEIT in ('drachenmaid_natur', 'drachenmaid_anmut')    # Kragenspitzen
+            kamera_stellen(kam, drehung, 8, V(0, -0.05, 0.98 if hoch else 0.90), 2.26 if hoch else 2.10, (1400, 2000))
         a, m, g = aufnehmen_comic(TMP, 4)
         gross = mit_kontur(toenen(a, m, STAMM_FARBEN[ton]), 6, glut=g)
         h, w = gross.shape[0] // 2, gross.shape[1] // 2
@@ -1989,6 +2007,8 @@ def figur_bauen(name):
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob)
     log(name)
+    if MODUS == 'menue' and name in rute_menue.FORM:     # im Kampagnenmenue haengt die Rute, siehe rute_menue.py
+        rute_menue.einschalten(name, sys.modules[__name__])
     if name in tiere.ARTEN:             # Vierbeiner mit eigener, einfacher Figur, siehe tiere.py
         tiere.E = sys.modules[__name__]
         return tiere.figur_bauen(name)
@@ -2005,15 +2025,34 @@ def figur_bauen(name):
     if name == 'lamia':                 # ebenso, siehe lamia.py
         lamia.E = sys.modules[__name__]
         return lamia.figur_bauen()
+    if name == 'harpie_fein':           # Vogelfrau mit Schnabel, seit 2026-12-23 auch fuer die Sheets: harpie_fein.py
+        harpie.E = frau.E = harpie_fein.E = wolf_wild.E = echse_natur.E = sys.modules[__name__]
+        globals()['aufnehmen_comic'] = echse_natur.aufnehmen     # Farbe und Stammesfarbe je Punkt
+        return harpie_fein.figur_bauen()
+    if name == 'lamia_fein':            # nur fuer das Kampagnenmenue: feiner Oberkoerper, siehe lamia_fein.py
+        lamia.E = frau.E = lamia_fein.E = wolf_wild.E = sys.modules[__name__]
+        return lamia_fein.figur_bauen()
     if name == 'fuchsmagierin':         # Statur der Werwoelfin, eigener Kopf, Rute und Robe: fuchs.py
         wolf.E = fuchs.E = sys.modules[__name__]
         return fuchs.figur_bauen()
+    if name == 'fuchsmagierin_natur':   # Extravariante, realistischer: fuchs_natur.py
+        fuchs_natur.E = sys.modules[__name__]
+        globals()['aufnehmen_comic'] = fuchs_natur.aufnehmen    # weiche Fellzeichnung statt Comic-Flaechen
+        return fuchs_natur.figur_bauen()
     if name == 'feenkoenigin':          # der Ballettschuh-Golem mit Fluegeln, siehe fee.py
         fee.E = sys.modules[__name__]
         return fee.figur_bauen()
     if name == 'drachenmaid':           # Echsenfrau mit kurzem Poncho, siehe echse.py
         wolf.E = fuchs.E = echse.E = sys.modules[__name__]
         return echse.figur_bauen()
+    if name == 'drachenmaid_natur':     # Extravariante nach Vorlagenbildern: echse_natur.py
+        wolf.E = echse.E = frau.E = wolf_wild.E = echse_natur.E = sys.modules[__name__]
+        globals()['aufnehmen_comic'] = echse_natur.aufnehmen     # Farbe und Stammesfarbe je Punkt
+        return echse_natur.figur_bauen()
+    if name == 'drachenmaid_anmut':     # neue Variante davon: echse_anmut.py
+        wolf.E = echse.E = frau.E = wolf_wild.E = echse_anmut.E = sys.modules[__name__]
+        globals()['aufnehmen_comic'] = echse_anmut.aufnehmen
+        return echse_anmut.figur_bauen()
     koerper = koerper_bauen()
     skelett = skelett_bauen()
     haut_binden(koerper, skelett)
@@ -2067,8 +2106,74 @@ def figur_bauen(name):
     return figur
 
 
+def posen_bilder(einheit, namen):
+    """Schnelle Vorschau von Clips ohne Netzbau: -- <einheit> posen <clip,clip>. Nimmt die Figur aus dem letzten `menue`-Bau;
+    je Clip bilder/posen/<einheit>_<clip>.png (Zeilen: schraeg vorn, Seite, schraeg hinten). menue:<clip> = Clip des Kampagnenmenues."""
+    import menue
+    menue.E = sys.modules[__name__]
+    figur = menue.laden(einheit)
+    figur.richtungen = bewegung.RICHTUNGEN_8
+    kam = szene_vorbereiten()
+    bpy.context.scene.display.shading.color_type = 'VERTEX'
+    figur.sk.hide_render = True
+    os.makedirs(os.path.join(BILDER, 'posen'), exist_ok=True)
+    for name in namen:
+        if name.startswith('menue:'):
+            _, fn, dauer = [c for c in menue.CLIPS[einheit] if c[0] == name[6:]][0]
+            haltungen = [fn(figur, dauer * i / 10, dauer) for i in range(10)]
+            figur.richtungen = bewegung.RICHTUNGEN_8[:1]
+        else:
+            c = [k for k in bewegung.CLIPS[einheit] if k['name'] == name][0]
+            haltungen = [bewegung.bild(figur, c, einheit, i) for i in range(c['n'])]
+            if c['art'] == 'flug':
+                log('  %s: alle Bilder zusammen %.0f x %.0f von hoechstens 92 x 60 px' % ((name,) + flug_tief(figur, einheit, c)[:1:-1]))
+        spalten, schub = [], []
+        for p in haltungen:
+            figur.setzen(p)
+            if einheit == 'drachenmaid_anmut' and p is haltungen[0]:
+                echse_anmut.linie_messen(figur, log)
+            schub.append('%d/%d' % (round(figur.schub.x * 100), round(figur.schub.y * 100)))
+            zeilen = []
+            for drehung in (-35, -90, 145):
+                kamera_stellen(kam, drehung, 8, V(0, 0, 0.95), 2.3, (220, 340))
+                bpy.context.scene.render.filepath = TMP
+                bpy.ops.render.render(write_still=True)
+                b = bpy.data.images.load(TMP, check_existing=False)
+                a = np.array(b.pixels[:], dtype=np.float32).reshape(340, 220, 4)[::-1]
+                bpy.data.images.remove(b)
+                zeilen.append(a[:, :, :3] * a[:, :, 3:] + np.array(GRUND, dtype=np.float32) * (1 - a[:, :, 3:]))
+            spalten.append(np.concatenate(zeilen, axis=0))
+        speichern(os.path.join(BILDER, 'posen', '%s_%s.png' % (einheit, name.replace(':', '_'))), np.concatenate(spalten, axis=1))
+        log('  Posen', name, 'eingepasst (cm quer/laengs)', ' '.join(schub))
+
+
 def main():
     os.makedirs(BILDER, exist_ok=True)
+    if MODUS == 'posen':
+        posen_bilder(EINHEIT, ARGS[2].split(','))
+        log('fertig')
+        return
+    if MODUS == 'probe':                # Einzelteile der feinen Figuren im Bild, siehe frau_probe.py
+        import frau_probe
+        modul = {'lamia_fein': lamia_fein, 'harpie_fein': harpie_fein}[EINHEIT]
+        frau_probe.E = frau.E = lamia.E = harpie.E = wolf_wild.E = modul.E = sys.modules[__name__]
+        frau_probe.bauen(modul, EINHEIT, ARGS[2].split(',') if len(ARGS) > 2 else ['kopf', 'rumpf', 'hand'])
+        log('fertig')
+        return
+    if MODUS == 'menue' and ('clips' in ARGS or 'messen' in ARGS):
+        frau.E = lamia.E = harpie.E = wolf_wild.E = lamia_fein.E = harpie_fein.E = echse_natur.E = sys.modules[__name__]
+    if MODUS == 'menue' and 'clips' in ARGS:      # nur die Clips neu, siehe menue.laden()
+        import menue
+        menue.E = sys.modules[__name__]
+        menue.exportieren(menue.laden(EINHEIT), EINHEIT)
+        log('fertig')
+        return
+    if MODUS == 'menue' and 'messen' in ARGS:       # nur die Haende messen: menue messen [clip]
+        import menue
+        menue.E = sys.modules[__name__]
+        menue.haende_messen(menue.laden(EINHEIT), EINHEIT)
+        log('fertig')
+        return
     figur = figur_bauen(EINHEIT)
     kam = szene_vorbereiten()
     if MODUS == 'entwurf':
@@ -2081,6 +2186,7 @@ def main():
         if EINHEIT == 'werwoelfin':
             wolf.kopf_bilder(EINHEIT, kam)
         elif EINHEIT == 'werwoelfin_wild':
+            wolf_wild.bein_bilder(EINHEIT, kam)
             wolf_wild.kopf_bilder(EINHEIT, kam, figur)
         elif EINHEIT == 'lamia':
             lamia.kopf_bilder(EINHEIT, kam)
@@ -2088,10 +2194,19 @@ def main():
             harpie.kopf_bilder(EINHEIT, kam)
         elif EINHEIT == 'fuchsmagierin':
             fuchs.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'fuchsmagierin_natur':
+            wolf_wild.bein_bilder(EINHEIT, kam)
+            fuchs_natur.kopf_bilder(EINHEIT, kam, figur)
         elif EINHEIT == 'feenkoenigin':
             fee.kopf_bilder(EINHEIT, kam)
         elif EINHEIT == 'drachenmaid':
             echse.kopf_bilder(EINHEIT, kam)
+        elif EINHEIT == 'drachenmaid_natur':
+            wolf_wild.bein_bilder(EINHEIT, kam)
+            echse_natur.kopf_bilder(EINHEIT, kam, figur)
+        elif EINHEIT == 'drachenmaid_anmut':
+            echse_anmut.linie_messen(figur, log)
+            echse_anmut.kopf_bilder(EINHEIT, kam, figur)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BASIS, 'werkbank', EINHEIT + '.blend'))
     elif MODUS == 'sheets':
         sheets_rendern(EINHEIT, figur, kam, ARGS[2].split(',') if len(ARGS) > 2 else None)

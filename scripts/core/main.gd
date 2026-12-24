@@ -861,6 +861,8 @@ func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> 
 	for spell in player.spells:
 		spell_ids.append(spell.id)
 	_sidebar.apply_mission_limits(player.mission_buildings, spell_ids)
+	director.building_unlocked.connect(func(_kind: StringName) -> void:
+		_sidebar.apply_mission_limits(player.mission_buildings, spell_ids))
 	# Picture check of the mission's screen (`-- mission-shots=<folder>`, MissionShots).
 	if MissionShots.requested_folder() != "" and DisplayServer.get_name() != "headless":
 		var shots: MissionShots = MissionShots.new()

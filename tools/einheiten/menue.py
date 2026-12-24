@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Schamaninnen als 3D-Modell fuer das Kampagnenmenue (seit 2026-12-22).
 
-    blender-launcher.exe --background --factory-startup --python einheit_bauen.py -- werwoelfin menue
+    blender-launcher.exe --background --factory-startup --python einheit_bauen.py -- werwoelfin_wild menue
+    ... -- werwoelfin_wild menue clips      nur die Clips neu (Figur vom letzten vollen Bau, werkbank/menue_*.blend)
 
 Nimmt dieselbe Figur wie die Sheets (gleiche Form, gleiches Skelett) und schreibt sie mit den
-Clips `idle` (Schleife) und `gesture` (einmalig) als GLB nach
+Clips `idle` (Schleife), `gesture` und weiteren (CLIPS; Bewegungen in menue_clips.py) als GLB nach
 assets/models/shamans/<name>.glb. Das Fell zeichnet im Spiel shaders/campaign_fur.gdshader aus
 Schalen; was es dafuer braucht, steht im Netz des Koerpers:
 
@@ -14,6 +15,7 @@ Schalen; was es dafuer braucht, steht im Netz des Koerpers:
 
 Alles andere (Gesicht, Krallen, Schmuck) behaelt seine Materialien aus einheit_bauen.py.
 """
+import json
 import math
 import os
 
@@ -23,6 +25,11 @@ from mathutils import Vector
 from mathutils.kdtree import KDTree
 
 import bewegung as B
+import fee_menue as FM
+import fuchsfeuer as FF
+import drache_menue as DM
+import menue_clips as M
+import rute_menue as R
 from bewegung import P, pose, rumpf, fuesse, bein
 
 E = None                    # einheit_bauen, von dort gesetzt
@@ -32,7 +39,10 @@ ANTEIL = 0.34               # so viel bleibt vom feinen Netz (141.000 Punkte) ue
 PUNKTE_WILD = 48000         # wilde Werwoelfin: so viele Punkte wie die andere, auch wenn der Kopf feiner gebaut ist
 WEICH = 7                   # Runden, die die Grenzen der Felltoene verwischen
 SPIELERFARBE = '#3F6FE0'    # Halsband und Armreife: der Spieler ist Blau
-DATEI = {'werwoelfin': 'werewolf', 'werwoelfin_wild': 'werewolf_wild'}
+DATEI = {'werwoelfin': 'werewolf', 'werwoelfin_wild': 'werewolf_wild', 'fuchsmagierin_natur': 'fox_mage',
+         'lamia': 'lamia', 'lamia_fein': 'lamia', 'harpie': 'harpy', 'harpie_fein': 'harpy', 'drachenmaid': 'dragon_maid', 'drachenmaid_natur': 'dragon_maid', 'drachenmaid_anmut': 'dragon_maid_graceful', 'feenkoenigin': 'fairy_queen'}
+FELL = ('werwoelfin', 'werwoelfin_wild', 'fuchsmagierin_natur')     # die anderen haben Haut, Schuppen oder Federn: haut_vorbereiten()
+PUNKTE_HAUT = 60000
 
 
 # =============================================================================
@@ -78,23 +88,19 @@ def wolf_gesture(fig, t, dauer):
     return fig.folge([(0.0, ruhe), (0.17, P(duckt)), (0.36, P(heult), 'aus'), (0.68, P(lang)), (1.0, ruhe)], t / dauer)
 
 
-def wild_idle(fig, t, dauer):
-    """Wie wolf_idle, das Maul geschlossen; einmal je Durchlauf zieht sie kurz die Lefzen hoch."""
-    from wolf_wild_clips import maul
-    p = wolf_idle(fig, t, dauer)
-    knurrt = E.stufe(5.4, 6.2, t) * (1.0 - E.stufe(7.4, 8.2, t))
-    return pose(p, maul(0.55 * knurrt, lefze=knurrt))
-
-
-def wild_gesture(fig, t, dauer):
-    """Heult wie wolf_gesture, mit offenem Maul."""
-    from wolf_wild_clips import mit_maul
-    u = t / dauer
-    return mit_maul(wolf_gesture(fig, t, dauer), 1.4 * E.stufe(0.20, 0.36, u) * (1.0 - E.stufe(0.70, 0.90, u)))
-
-
 CLIPS = {'werwoelfin': [('idle', wolf_idle, 10.0), ('gesture', wolf_gesture, 5.0)],
-         'werwoelfin_wild': [('idle', wild_idle, 10.0), ('gesture', wild_gesture, 5.0)]}
+         'werwoelfin_wild': [('idle', M.wolf_idle, 14.0), ('track', M.wolf_track, 14.0), ('stretch', M.wolf_stretch, 10.5),
+                             ('gesture', M.wolf_gesture, 7.0)],
+         'fuchsmagierin_natur': [('idle', M.fuchs_idle, 16.0), ('gesture', M.fuchs_gesture, 5.0)],
+         'lamia': [('idle', M.lamia_idle, 12.0), ('gesture', M.lamia_gesture, 6.0)],
+         'lamia_fein': [('idle', M.lamia_idle, 12.0), ('gesture', M.lamia_gesture, 6.0)],
+         'harpie_fein': [('idle', M.harpie_idle, 14.0), ('scratch', M.harpie_scratch, 8.5), ('gesture', M.harpie_gesture, 5.0), ('flutter', M.harpie_flutter, 6.5)],
+         'harpie': [('idle', M.harpie_idle, 10.0), ('gesture', M.harpie_gesture, 5.0)],
+         'drachenmaid': [('idle', M.drache_idle, 12.0), ('gesture', M.drache_gesture, 4.5)],
+         'drachenmaid_natur': [('idle', M.drache_natur_idle, 14.0), ('gesture', M.drache_natur_gesture, 5.0)],
+         'drachenmaid_anmut': DM.CLIPS,
+         'feenkoenigin': [('idle', M.fee_idle, 12.0), ('gesture', M.fee_gesture, 7.0), ('wave', FM.fee_wave, 7.5), ('stretch', FM.fee_stretch, 16.5),
+                          ('pirouette', FM.fee_pirouette, 10.8)]}
 
 
 # =============================================================================
@@ -132,6 +138,30 @@ def wolf_haarlaenge(c, gruppe):
 
 
 HAARLAENGE = {'werwoelfin': wolf_haarlaenge}
+
+
+def unter_stoff(figur):
+    """Fuchsmagierin: die Rute zum Koerper nehmen (sie bekommt dasselbe Fell) und die Haare unter der
+    Robe weglassen, sonst stechen sie durch den Stoff."""
+    from mathutils.bvhtree import BVHTree
+    koerper, rute = figur.koerper, figur.objekte.pop('Rute')
+    bpy.ops.object.select_all(action='DESELECT')
+    rute.select_set(True)
+    koerper.select_set(True)
+    bpy.context.view_layer.objects.active = koerper
+    bpy.ops.object.join()
+    me = koerper.data
+    baeume = [BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])
+              for n, o in figur.objekte.items() if n.startswith(('Robe', 'Rock', 'Guertel'))]
+    haar = np.empty(len(me.vertices), dtype=np.float32)
+    me.attributes['haar'].data.foreach_get('value', haar)
+    kahl = 0
+    for i, v in enumerate(me.vertices):
+        if any(b.find_nearest(v.co, 0.020)[0] is not None for b in baeume):
+            haar[i] = 0.0
+            kahl += 1
+    me.attributes['haar'].data.foreach_set('value', haar)
+    E.log('  unter dem Stoff ohne Haare: %d von %d Punkten' % (kahl, len(haar)))
 
 
 def _nachbarn_mitteln(werte, kanten, runden):
@@ -221,6 +251,73 @@ def fell_vorbereiten(koerper, einheit):
 
 
 # =============================================================================
+# Haut, Schuppen, Federn
+# =============================================================================
+
+def haut_vorbereiten(figur, einheit):
+    """Schamaninnen ohne Fell: die Toene des Koerpers wandern in die Punktfarbe (so sind ihre Grenzen
+    weich statt gezackt), alles bekommt ein Material `koerper`. Die Feenkoenigin behaelt die Materialien
+    des Golems. Freie Teile (Flammenatem) kommen nicht mit."""
+    figur.nach = []
+    for n in [n for n, o in figur.objekte.items() if o.parent is None]:
+        bpy.data.objects.remove(figur.objekte.pop(n))
+    for o in figur.objekte.values():
+        for u in list(o.data.uv_layers):
+            o.data.uv_layers.remove(u)
+    if einheit == 'feenkoenigin':
+        return
+    if 'farbe' in figur.koerper.data.color_attributes:      # feine Figur (frau.py): die Farben je Punkt sind schon da
+        import frau
+        for o in figur.objekte.values():
+            if 'maske' in o.data.color_attributes:          # echse_natur.py: Stammesfarbe je Punkt einrechnen
+                import echse_natur
+                echse_natur.stammesfarbe_backen(o, SPIELERFARBE)
+            if 'farbe' in o.data.color_attributes:
+                o.data.color_attributes['farbe'].name = 'Col'
+                o.data.color_attributes.active_color = o.data.color_attributes['Col']
+                if not o.data.materials[0].name.startswith('koerper'):
+                    o.data.materials.clear()
+                    o.data.materials.append(frau.punktfarben_material('koerper', 0.50))
+                    o.data.polygons.foreach_set('material_index', [0] * len(o.data.polygons))
+        return
+    koerper = figur.koerper
+    me = koerper.data
+    n = len(me.vertices)
+    ton = [np.array(E.farbe(m.name)) for m in me.materials]
+    farbe, zahl = np.zeros((n, 3)), np.zeros(n)
+    for p in me.polygons:
+        for v in p.vertices:
+            farbe[v] += ton[p.material_index]
+            zahl[v] += 1
+    farbe /= np.maximum(zahl, 1)[:, None]
+    for a in [a.name for a in me.color_attributes]:
+        me.color_attributes.remove(me.color_attributes[a])
+    col = me.color_attributes.new(name='Col', type='FLOAT_COLOR', domain='POINT')
+    col.data.foreach_set('color', np.concatenate([farbe, np.ones((n, 1))], axis=1).astype(np.float32).ravel())
+    me.color_attributes.active_color = col
+    mat = bpy.data.materials.new('koerper')
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    bsdf = mat.node_tree.nodes.get('Principled BSDF')
+    knoten = mat.node_tree.nodes.new('ShaderNodeVertexColor')
+    knoten.layer_name = 'Col'
+    mat.node_tree.links.new(knoten.outputs['Color'], E.eingang(bsdf, 'Base Color'))
+    E.eingang(bsdf, 'Roughness').default_value = 0.62
+    me.materials.clear()
+    me.materials.append(mat)
+    me.polygons.foreach_set('material_index', [0] * len(me.polygons))
+    if n > PUNKTE_HAUT:
+        m = koerper.modifiers.new('duenn', 'DECIMATE')
+        m.ratio = PUNKTE_HAUT / n
+        bpy.context.view_layer.objects.active = koerper
+        koerper.modifiers.move(len(koerper.modifiers) - 1, 0)
+        bpy.ops.object.select_all(action='DESELECT')
+        koerper.select_set(True)
+        bpy.ops.object.modifier_apply(modifier='duenn')
+    E.log('  Haut: %d von %d Punkten' % (len(koerper.data.vertices), n))
+
+
+# =============================================================================
 # Export
 # =============================================================================
 
@@ -259,6 +356,18 @@ def _clip(figur, einheit, name, fn, dauer):
             vorher[pb.name] = q
             pb.keyframe_insert('rotation_quaternion', frame=i)
         sk.pose.bones['hips'].keyframe_insert('location', frame=i)
+        if einheit == 'feenkoenigin':           # der Fuss gleitet im Knoechel, siehe fee_menue.fuss_schub
+            for n in ('foot.L', 'foot.R'):
+                sk.pose.bones[n].keyframe_insert('location', frame=i)
+        if FF.KNOCHEN[0] in sk.pose.bones:      # Fuchsfeuer
+            FF.setzen(sk, p)
+            for n in FF.KNOCHEN:
+                for kanal in ('location', 'rotation_quaternion', 'scale'):
+                    sk.pose.bones[n].keyframe_insert(kanal, frame=i)
+        for n in ('tongue1',):                  # die Zunge schiebt sich heraus (Pose.schub, Meter in der Ruhehaltung)
+            if n in sk.pose.bones:
+                sk.pose.bones[n].location = figur.ruhe[n].inverted() @ getattr(p, 'schub', {}).get(n, Vector())
+                sk.pose.bones[n].keyframe_insert('location', frame=i)
     spur = sk.animation_data.nla_tracks.new()
     spur.name = name
     streifen = spur.strips.new(name, 0, akt)
@@ -268,10 +377,139 @@ def _clip(figur, einheit, name, fn, dauer):
     E.log('  Clip %s: %d Bilder' % (name, bilder + 1))
 
 
-def exportieren(figur, einheit):
-    os.makedirs(ZIEL, exist_ok=True)
-    fell_vorbereiten(figur.koerper, einheit)
-    _material('tuch', 0.55, farbe=SPIELERFARBE)
+DISTAL = ('forearm', 'hand')                     # was nirgends eindringen darf
+ARM = ('shoulder', 'upper_arm', 'forearm', 'hand', 'sec', 'prim')
+MESSUNG_SCHRITT = 6                              # jedes sechste Bild (0,25 s)
+
+
+def haende_messen(figur, einheit):
+    """Stecken Haende oder Unterarme im Koerper, in der Kleidung oder im anderen Arm? Schreibt je Clip die
+    Stellen ins Protokoll: Zeit, Seite, geschnittene Flaechen, Tiefe in mm und den getroffenen Teil.
+    Nutzervorgabe 2026-12-23: kein Handclipping in den Clips des Kampagnenmenues."""
+    from mathutils.bvhtree import BVHTree
+    teile = []
+    for name, o in figur.objekte.items():
+        if name.startswith(('Auge', 'Lid', 'Wimper', 'Braue', 'Zaehne', 'Zunge', 'Stirn', 'Haarkappe', 'Fuchsfeuer', 'Gesichtsfedern')):
+            continue
+        me = o.data
+        gruppen = [g.name for g in o.vertex_groups]
+        knochen = []
+        for v in me.vertices:
+            g = max(v.groups, key=lambda a: a.weight, default=None)
+            knochen.append(gruppen[g.group] if g else '')
+        me.calc_loop_triangles()
+        dreiecke = np.empty(len(me.loop_triangles) * 3, dtype=np.int64)
+        me.loop_triangles.foreach_get('vertices', dreiecke)
+        teile.append((name, o, np.array(knochen), dreiecke.reshape(-1, 3)))
+    wahl = {}
+    for s in ('.L', '.R'):
+        probe, ziel = [], []
+        for _, _, k, d in teile:
+            ist = np.array([x.endswith(s) and x.startswith(DISTAL) for x in k])
+            arm = np.array([x.endswith(s) and x.startswith(ARM) for x in k])
+            probe.append(d[ist[d].all(axis=1)])
+            schwanz = np.array([x.startswith('tail') and x[4:].isdigit() and int(x[4:]) > 6 for x in k])
+            ziel.append(d[~(arm | schwanz)[d].any(axis=1)])
+        wahl[s] = (probe, ziel, np.concatenate([np.char.add(teile[j][0] + ' ', teile[j][2][d[:, 0]]) for j, d in enumerate(ziel) if len(d)]))
+    if einheit in R.FORM:
+        gewaehlt = [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit]
+        R.messen(figur, gewaehlt, E.log, MESSUNG_SCHRITT, FPS)
+        if 'rute' in E.ARGS:
+            return 0
+    if einheit == 'harpie_fein':
+        M.stand_messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
+    schlimm = 0
+    nur = [a for a in E.ARGS if a in [c[0] for c in CLIPS[einheit]]]
+    for name, fn, dauer in CLIPS[einheit]:
+        if nur and name not in nur:
+            continue
+        funde = []
+        for i in range(0, int(round(dauer * FPS)) + 1, MESSUNG_SCHRITT):
+            p = fn(figur, i / FPS, dauer)
+            p = p if isinstance(p, B.Pose) else P(p)
+            p.passen = False
+            figur.setzen(p)
+            netze = [figur._netz(o) for _, o, _, _ in teile]
+            for s, (probe, ziel, wer) in wahl.items():
+                pk = [netze[j][d].reshape(-1, 3) for j, d in enumerate(probe)]
+                zk = [netze[j][d].reshape(-1, 3) for j, d in enumerate(ziel)]
+                pk, zk = np.concatenate(pk), np.concatenate(zk)
+                lo, hi = pk.min(axis=0) - 0.03, pk.max(axis=0) + 0.03          # nur die Umgebung des Arms
+                z3 = zk.reshape(-1, 3, 3)
+                nah = ((z3.max(axis=1) > lo) & (z3.min(axis=1) < hi)).all(axis=1)
+                z3, wer = z3[nah], wer[nah]
+                if not len(z3):
+                    continue
+                a = BVHTree.FromPolygons(pk.tolist(), np.arange(len(pk)).reshape(-1, 3).tolist(), all_triangles=True)
+                b = BVHTree.FromPolygons(z3.reshape(-1, 3).tolist(), np.arange(len(z3) * 3).reshape(-1, 3).tolist(), all_triangles=True)
+                paare = a.overlap(b)
+                if not paare:
+                    continue
+                tief = 0.0
+                for q in pk[::5]:
+                    ort, normale, _, weg = b.find_nearest(Vector(q), 0.08)
+                    if ort is not None and (Vector(q) - ort).dot(normale) < 0:
+                        tief = max(tief, weg)
+                namen, zahl = np.unique(wer[[x[1] for x in paare]], return_counts=True)
+                funde.append((i / FPS, s[1], len({x[0] for x in paare}), tief * 1000, namen[zahl.argmax()]))
+        schlimm += len(funde)
+        E.log('  Haende in %s: %s' % (name, 'frei' if not funde else '%d Stellen' % len(funde)))
+        for s in 'LR':                          # aufeinanderfolgende Stellen zu einer Zeile zusammenfassen
+            strecke = []
+            for f in [f for f in funde if f[1] == s] + [None]:
+                if strecke and (f is None or f[0] - strecke[-1][0] > 1.5 * MESSUNG_SCHRITT / FPS):
+                    m = max(strecke, key=lambda a: a[3])
+                    E.log('    %5.2f - %5.2f s  %s  bis %4d Flaechen, %5.1f mm bei %5.2f s  %s' % (
+                        strecke[0][0], strecke[-1][0], s, max(a[2] for a in strecke), m[3], m[0], m[4]))
+                    strecke = []
+                if f:
+                    strecke.append(f)
+    return schlimm
+
+
+def _zwischenstand(einheit):
+    return os.path.join(E.BASIS, 'werkbank', 'menue_%s%s.blend' % (einheit, '_entwurf' if 'entwurf' in E.ARGS else ''))
+
+
+def laden(einheit):
+    """Die fertig vorbereitete Figur vom letzten vollen Bau, fuer reine Arbeit an den Clips
+    (-- <einheit> menue clips): das spart den Bau des Netzes."""
+    bpy.ops.wm.open_mainfile(filepath=_zwischenstand(einheit))
+    d = json.loads(bpy.context.scene['figur'])
+    arme = {int(s): [Vector(v) for v in w] for s, w in d['arme'].items()}
+    ob = bpy.data.objects
+    if einheit == 'fuchsmagierin_natur':        # kommt erst hier dazu, darum auch bei -- menue clips immer neu
+        FF.anlegen(ob[d['skelett']])
+        d['objekte']['Fuchsfeuer'] = 'Fuchsfeuer'
+    if einheit == 'feenkoenigin':               # ebenso: Gelenk im Mittelfuss fuer den Spitzenstand
+        FM.mittelfuss(ob[d['skelett']], ob[d['koerper']])
+    if einheit == 'drachenmaid_anmut':          # ebenso: Fingerknochen
+        DM.finger_anlegen(ob[d['skelett']], {n: ob[o] for n, o in d['objekte'].items()})
+    figur = B.Figur(ob[d['skelett']], ob[d['koerper']], lambda s: arme[s], *(Vector(d[n]) for n in ('huefte', 'knie', 'knoechel')),
+                    {n: ob[o] for n, o in d['objekte'].items()})
+    figur.richtungen = figur.richtungen[:1]
+    if einheit == 'feenkoenigin':
+        figur.nach.append(FM.fuesse_schieben)
+    return figur
+
+
+def _sichern(figur, einheit):
+    a = figur.J0[1] + figur.a0[1] * figur.l1
+    d = {'arme': {s: [tuple(v) for v in figur.arm_punkte(s)] for s in (1, -1)}, 'huefte': tuple(figur.J0[1]), 'knie': tuple(a),
+         'knoechel': tuple(figur.A0[1]), 'skelett': figur.sk.name, 'koerper': figur.koerper.name,
+         'objekte': {n: o.name for n, o in figur.objekte.items()}}
+    bpy.context.scene['figur'] = json.dumps(d)
+    bpy.ops.wm.save_as_mainfile(filepath=_zwischenstand(einheit), copy=True)
+
+
+def vorbereiten(figur, einheit):
+    if einheit == 'fuchsmagierin_natur':
+        unter_stoff(figur)
+    if einheit in FELL:
+        fell_vorbereiten(figur.koerper, einheit)
+    else:
+        haut_vorbereiten(figur, einheit)
+    _material('tuch', 0.80 if einheit == 'fuchsmagierin_natur' else 0.55, farbe=SPIELERFARBE)
     _material('gold', 0.28, 0.9)
     _material('nase', 0.32)
     _material('kralle', 0.35)
@@ -279,12 +517,26 @@ def exportieren(figur, einheit):
     _material('auge', 0.15, glut=0.7)
     _material('glanz', 0.1, glut=1.0)
     for name, rau, glut in (('ww_nase', 0.30, 0.0), ('ww_kralle', 0.38, 0.0), ('ww_zahn', 0.28, 0.0), ('ww_zahnhals', 0.35, 0.0), ('ww_gaumen', 0.35, 0.0),
-                            ('ww_zunge', 0.38, 0.0), ('ww_auge', 0.12, 0.0), ('ww_iris', 0.15, 0.42), ('ww_iris_rand', 0.15, 0.20), ('ww_glanz', 0.1, 1.0)):
+                            ('ww_zunge', 0.38, 0.0), ('ww_auge', 0.12, 0.0), ('ww_iris', 0.15, 0.42), ('ww_iris_rand', 0.15, 0.20), ('ww_glanz', 0.1, 1.0),
+                            ('fx_borte', 0.75, 0.0), ('fn_nase', 0.30, 0.0), ('fn_kralle', 0.38, 0.0), ('fn_auge', 0.12, 0.0),
+                            ('fn_iris', 0.15, 0.42), ('fn_iris_rand', 0.15, 0.20), ('fn_glanz', 0.1, 1.0),
+                            ('lf_weiss', 0.18, 0.0), ('lf_iris', 0.12, 0.35), ('lf_rand', 0.12, 0.1), ('lf_pupille', 0.08, 0.0), ('lf_glanz', 0.1, 1.0), ('lf_stein', 0.10, 0.15), ('lf_zunge', 0.25, 0.08),
+                            ('hf_weiss', 0.18, 0.0), ('hf_iris', 0.12, 0.30), ('hf_rand', 0.12, 0.1), ('hf_pupille', 0.08, 0.0), ('hf_glanz', 0.1, 1.0)):
         _material(name, rau, glut=glut)
     figur.richtungen = figur.richtungen[:1]     # nicht fuer die schraege Sprite-Kamera anheben
+    _sichern(figur, einheit)
+
+
+def exportieren(figur, einheit):
+    os.makedirs(ZIEL, exist_ok=True)
+    if 'clips' not in E.ARGS:
+        vorbereiten(figur, einheit)
+        if einheit in ('fuchsmagierin_natur', 'feenkoenigin', 'drachenmaid_anmut'):
+            figur = laden(einheit)              # mit dem Fuchsfeuer, dem Mittelfuss bzw. den Fingerknochen
     bpy.context.scene.render.fps = FPS
-    for name, fn, dauer in CLIPS[einheit]:
-        _clip(figur, einheit, name, fn, dauer)
+    entwurf = 'entwurf' in E.ARGS                # Standbild zum Begutachten: nur Bild 1 des Idle, das Spiel bleibt unberuehrt
+    for name, fn, dauer in CLIPS[einheit][:1] if entwurf else CLIPS[einheit]:
+        _clip(figur, einheit, name, (lambda f, t, _: fn(f, 0.0, dauer)) if entwurf else fn, 2 / FPS if entwurf else dauer)
     for spur in figur.sk.animation_data.nla_tracks:
         spur.mute = False
     bpy.ops.object.select_all(action='DESELECT')
@@ -292,9 +544,14 @@ def exportieren(figur, einheit):
     figur.sk.select_set(True)
     for o in figur.objekte.values():
         o.select_set(True)
-    pfad = os.path.join(ZIEL, DATEI[einheit] + '.glb')
+    pfad = os.path.join(E.BASIS, 'werkbank', 'entwurf_%s.glb' % DATEI[einheit]) if entwurf else os.path.join(ZIEL, DATEI[einheit] + '.glb')
+    if 'probe' in E.ARGS:                        # volle Clips zum Begutachten, das Spiel bleibt unberuehrt
+        pfad = os.path.join(E.BASIS, 'werkbank', 'probe_%s.glb' % DATEI[einheit])
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', use_selection=True, export_animations=True,
                               export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_frame_step=1,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_texcoords=True,
                               export_normals=True, export_skins=True, export_def_bones=False, export_yup=True)
     E.log('  geschrieben: %s (%.1f MB)' % (pfad, os.path.getsize(pfad) / 1e6))
+    figur.sk.animation_data_clear()
+    if 'bau' not in E.ARGS:
+        haende_messen(figur, einheit)

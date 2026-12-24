@@ -12,7 +12,7 @@
   Textur "runen"; das Spiel laesst sie leuchten (DecorProp.set_glowing).
 - stumpf      -> decor/tree_stump.glb: Baumstumpf fuer das Feld im Kahlschlag (MultiMesh).
 - holzstapel  -> decor/wood_stack.glb: Staemme zwischen vier Pfaehlen, 3,2 m lang.
-- schwerter   -> decor/sword_rack.glb: Gestell mit fuenf Schwertern vor der Waffenkammer.
+- schwerter   -> decor/sword_rack.glb: Gestell mit fuenf Schwertern (seit 2026-12-23 nicht mehr in I.2 aufgestellt).
 
 Ursprung am Boden, Mitte des Modells; die Tuerseite zeigt nach -y (im Spiel +z).
 """

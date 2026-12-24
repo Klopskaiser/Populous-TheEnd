@@ -49,7 +49,7 @@ func _run() -> void:
 		rig.set_view(wolf.position, 22.0)
 		await _shot("start_nah")
 		var places: Dictionary = {"cage_1": 24.0, "mill_a": 34.0, "cage_2": 30.0, "catapult_1": 34.0,
-			"cage_3": 34.0, "armoury": 34.0, "gate": 40.0, "cage_4": 28.0, "stone": 30.0, "muster": 45.0}
+			"cage_3": 34.0, "barracks": 34.0, "gate": 40.0, "cage_4": 28.0, "stone": 30.0, "muster": 45.0}
 		for place in places:
 			var at: Vector3 = d.nav.cell_to_world(m.sites[place])
 			d.bring_back(wolf, d.nav.cell_to_world(d.nav.nearest_walkable_cell(

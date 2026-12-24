@@ -1,7 +1,7 @@
 extends TestBase
 
 ## Campaign mission I.2 "Funkenflug" (user spec 2026-12-22): the opening (played and
-## skipped), the cages, the catapults, the armoury, the jump stone and both defeats. Built
+## skipped), the cages, the catapults, the barracks, the jump stone and both defeats. Built
 ## without a scene like test_mission; time is stepped by hand.
 
 const GameStateScript: GDScript = preload("res://scripts/core/game_state.gd")
@@ -101,7 +101,7 @@ func test_world() -> void:
 	var m: MissionWolf2 = w.m
 	check(m.cages.size() == 4 and m.catapults.size() == 2, "four cages, two catapults")
 	check(m.escort.size() == 6 and m.helpers.size() == 4, "six soldiers, four workers at the fire")
-	check(m.armoury_guards.size() == 3, "three guard the armoury")
+	check(m.barracks_guards.size() == 3, "three guard the barracks")
 	check(m.tower != null and m.tower.crew_count() == 2, "the tower on the hill is manned")
 	check(w.d.player.spells.size() == 1 and w.d.player.get_spell(&"fireball") != null,
 		"the fireball is her only spell")
@@ -136,7 +136,7 @@ func _check_play_begins(w: Dictionary, how: String) -> void:
 		"cage 1 is very near (%s)" % how)
 	check(w.d.objective(MissionWolf2.GOAL_CAGES) != null
 		and w.d.objective(MissionWolf2.GOAL_CATAPULTS) != null
-		and w.d.objective(MissionWolf2.GOAL_ARMOURY).optional, "the goals are listed (%s)" % how)
+		and w.d.objective(MissionWolf2.GOAL_BARRACKS).optional, "the goals are listed (%s)" % how)
 	check(w.d.objective(MissionWolf2.GOAL_STONE) == null, "the stone comes later (%s)" % how)
 
 
@@ -163,6 +163,52 @@ func test_opening_played() -> void:
 	w.d.player.get_spell(&"fireball").consume_charge()
 	_think(w)
 	check(hints.size() == 2 and hints[1] == [&"fireball", false], "until the first one is thrown")
+	_free_world(w)
+
+
+## User report 2026-12-23: the wagon ran over workers, its escort jittered and fell behind.
+func test_ride_keeps_its_escort_and_a_clear_lane() -> void:
+	var w: Dictionary = _make_world()
+	var m: MissionWolf2 = w.m
+	w.d.start()
+	var tick: float = 1.0 / 30.0
+	var far: float = 0.0
+	var run_over: int = 0
+	var backward: int = 0
+	var rides: int = 0
+	var last: Array[Vector3] = []
+	var seconds: float = 0.0
+	while w.d.in_cutscene() and seconds < 200.0:
+		w.um.tick_units(tick)
+		w.um.tick(tick)
+		w.bm.tick(tick)
+		w.d.tick(tick)
+		w.d.advance(tick)
+		seconds += tick
+		if not m.wagon.rolling:
+			last.clear()
+			continue
+		rides += 1
+		var front: Vector3 = m.wagon.front()
+		var now: Array[Vector3] = []
+		for i in range(m.escort.size()):
+			var pos: Vector3 = m.escort[i].position
+			now.append(pos)
+			far = maxf(far, MissionDirector.flat_distance(pos, m._escort_spot(i)))
+			if last.size() == m.escort.size() and (pos - last[i]).dot(front) < -0.05 \
+					and pos.distance_to(last[i]) < 1.0:
+				backward += 1
+		last = now
+		for u in w.um.units:
+			if u in m.escort or u.state == Unit.State.DEAD:
+				continue
+			var rel: Vector3 = u.position - m.wagon.position
+			if absf(rel.dot(front)) < 1.6 and absf(rel.dot(Vector3(front.z, 0.0, -front.x))) < 1.15:
+				run_over += 1
+	check(rides > 400, "the wagon was on its way (%d ticks)" % rides)
+	check(far < 2.2, "every soldier stays at his place beside it (%.1f m off)" % far)
+	check(backward == 0, "nobody darts back (%d steps)" % backward)
+	check(run_over == 0, "nobody is run over (%d ticks)" % run_over)
 	_free_world(w)
 
 
@@ -260,27 +306,67 @@ func test_the_stone_sleeps_before() -> void:
 	_free_world(w)
 
 
-func test_armoury_after_its_guards() -> void:
+func test_barracks_after_its_guards() -> void:
 	var w: Dictionary = _started_world()
 	var m: MissionWolf2 = w.m
 	_think(w)
-	check(m.armoury.tribe_id == ENEMY, "guarded it is the enemy's")
-	for u in m.armoury_guards:
+	check(m.barracks.tribe_id == ENEMY, "guarded it is the enemy's")
+	for u in m.barracks_guards:
 		_kill(u)
 	_think(w)
-	check(m.armoury.tribe_id == PLAYER, "now it is hers")
-	check(w.d.objective_done(MissionWolf2.GOAL_ARMOURY), "side goal done")
+	check(m.barracks.tribe_id == PLAYER, "now it is hers")
+	check(w.d.objective_done(MissionWolf2.GOAL_BARRACKS), "side goal done")
 	var two: Array[Unit] = [m.followers()[0], m.followers()[1]]
 	for u in two:
-		w.d.bring_back(u, m.armoury.edge_spawn_position())
-	w.tc.order_train(m.armoury, two)
+		w.d.bring_back(u, m.barracks.edge_spawn_position())
+	w.tc.order_train(m.barracks, two)
 	_sim(w, 20.0)
 	var warriors: int = 0
 	for u in m.followers():
 		if u.unit_kind() == &"warrior":
 			warriors += 1
 	check(warriors == 2, "two came out with swords (%d)" % warriors)
-	check(m.armoury.stock == Balance.ARMOURY_STOCK - 2, "two swords fewer")
+	_free_world(w)
+
+
+## A normal barracks: more recruits than the old armoury had swords, and it can fall.
+func test_barracks_trains_without_limit() -> void:
+	var w: Dictionary = _started_world()
+	var m: MissionWolf2 = w.m
+	m.barracks.health = 40   # her people had begun to storm it
+	for u in m.barracks_guards:
+		_kill(u)
+	_think(w)
+	check(m.barracks.health == m.barracks.max_health, "it is whole when it changes hands")
+	check(m.barracks.is_attackable() and m.barracks.training_mana_rate() == Balance.TRAINING_MANA_PER_BUILDING,
+		"in all else an ordinary barracks")
+	var door: Vector3 = m.barracks.edge_spawn_position()
+	var recruits: Array[Unit] = []
+	for i in range(16):
+		recruits.append(w.um.spawn_unit(MissionWolf2.BRAVE_SCENE, PLAYER,
+			door + Vector3(float(i % 4), 0.0, 1.0 + float(i / 4))))
+	w.tc.order_train(m.barracks, recruits)
+	check(m.barracks.incoming.size() == 16, "all sixteen line up (%d)" % m.barracks.incoming.size())
+	for i in range(8):
+		_sim(w, 10.0)
+		if m.barracks.queue_load() == 0:
+			break
+	var warriors: int = 0
+	for u in m.followers():
+		if u.unit_kind() == &"warrior":
+			warriors += 1
+	check(warriors == 16, "sixteen warriors (%d)" % warriors)
+	_free_world(w)
+
+
+func test_barracks_torn_down_too_early() -> void:
+	var w: Dictionary = _started_world()
+	var m: MissionWolf2 = w.m
+	m.barracks.destroy()
+	_think(w)
+	check(w.d.objective(MissionWolf2.GOAL_BARRACKS).state == MissionObjective.State.FAILED,
+		"the side goal is lost")
+	check(m.phase == MissionWolf2.Phase.FREE, "the mission goes on")
 	_free_world(w)
 
 

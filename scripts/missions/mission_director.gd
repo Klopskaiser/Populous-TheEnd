@@ -36,6 +36,10 @@ signal title_card(heading: String, title: String, sub: String, seconds: float)
 signal flash(seconds: float)
 ## Point the player to a spell in the bar (it pulses), or stop doing so.
 signal spell_hint(spell_id: StringName, on: bool)
+## The bar under the goals: its text and how full it is (0 .. 1); below 0 it goes away.
+signal bar_changed(text: String, share: float)
+## The player may place another kind of building from now on (unlock_building).
+signal building_unlocked(kind: StringName)
 
 const PLAYER: int = 0
 ## Pause between two lines, seconds.
@@ -54,6 +58,9 @@ const MARKER_REACH: float = 8.0
 const MARKER_NEW_TARGET: float = 15.0
 ## Log seats stand this far from the middle of their campfire (metres).
 const FIREPLACE_SEAT_DIST: float = 1.35
+## What open_yaw keeps free of trees between a close view and what it shows (metres).
+const OPEN_VIEW_LENGTH: float = 6.5
+const OPEN_VIEW_SIDE: float = 2.2
 ## A fallen log lies only where its two ends differ by at most this much (metres).
 const LOG_MAX_DROP: float = 0.9
 
@@ -80,6 +87,9 @@ var end_screen: Control = null
 
 var player: Tribe = null
 var objectives: Array[MissionObjective] = []
+## The bar under the goals (set_bar); below 0 there is none.
+var bar_text: String = ""
+var bar_share: float = -1.0
 ## Mission time in seconds (world time: stands still in a frozen cutscene).
 var time: float = 0.0
 ## Every line shown so far, in order (the tests read it).
@@ -265,6 +275,25 @@ func spawn_group(scene: PackedScene, tribe_id: int, cell: Vector2i, count: int) 
 		if u != null:
 			out.append(u)
 	return out
+
+
+## One wild animal for the story at `pos`, a herd of its own (the AnimalManager of the
+## match is there from start() on, not yet in build_world). Null without one.
+func spawn_animal(kind: Animal.Kind, pos: Vector3) -> Animal:
+	var m: Object = AnimalHarm.manager()
+	return m.add_animal(kind, pos) if m != null else null
+
+
+## The place `metres` along `path` (its end when it is shorter; Vector3.INF: no path).
+static func along_path(path: PackedVector3Array, metres: float) -> Vector3:
+	if path.is_empty():
+		return Vector3.INF
+	for i in range(1, path.size()):
+		var leg: float = flat_distance(path[i - 1], path[i])
+		if leg >= metres:
+			return path[i - 1].lerp(path[i], metres / maxf(leg, 0.001))
+		metres -= leg
+	return path[path.size() - 1]
 
 
 ## Mans a watchtower at once (no walk-in). Returns the crew.
@@ -531,6 +560,14 @@ func set_weather(kind: Weather.Kind, seconds: float = Balance.WEATHER_FADE_TIME)
 		weather.set_weather(kind, seconds)
 
 
+## The player learns to build `kind` in the middle of the mission (user spec 2026-12-23).
+func unlock_building(kind: StringName) -> void:
+	if kind in player.mission_buildings:
+		return
+	player.mission_buildings.append(kind)
+	building_unlocked.emit(kind)
+
+
 # --- Goals ------------------------------------------------------------------------------
 
 func add_objective(id: StringName, text: String, optional: bool = false) -> MissionObjective:
@@ -548,6 +585,14 @@ func objective(id: StringName) -> MissionObjective:
 		if o.id == id:
 			return o
 	return null
+
+
+## Takes a goal off the list that the story has overtaken (neither reached nor failed).
+func drop_objective(id: StringName) -> void:
+	var o: MissionObjective = objective(id)
+	if o != null:
+		objectives.erase(o)
+		objectives_changed.emit()
 
 
 func objective_done(id: StringName) -> bool:
@@ -578,6 +623,19 @@ func set_progress(id: StringName, count: int, total: int) -> void:
 	o.count = count
 	o.total = total
 	objectives_changed.emit()
+
+
+## A bar under the goals (one at a time), e.g. how far an enemy has got.
+func set_bar(text: String, share: float) -> void:
+	bar_text = text
+	bar_share = clampf(share, 0.0, 1.0)
+	bar_changed.emit(bar_text, bar_share)
+
+
+func clear_bar() -> void:
+	bar_text = ""
+	bar_share = -1.0
+	bar_changed.emit(bar_text, bar_share)
 
 
 ## A beam of light over a goal on the map (one at a time).
@@ -680,7 +738,7 @@ func _show_line(line_id: StringName) -> float:
 	var text: String = String(entry.get("text", ""))
 	var seconds: float = MissionVoice.reading_time(text)
 	if voice != null:
-		seconds = voice.speak(mission.mission_id(), line_id, speaker, text)
+		seconds = voice.speak(mission.mission_id(), line_id, text)
 	_line_requested[line_id] = true
 	spoken.append(line_id)
 	line_shown.emit(speaker, text, seconds)
@@ -697,6 +755,29 @@ func in_cutscene() -> bool:
 ## `turn_degrees` (positive: the camera swings to the left of that line of sight).
 static func look_yaw(from: Vector3, to: Vector3, turn_degrees: float = 0.0) -> float:
 	return wrapf(atan2(from.x - to.x, from.z - to.z) + deg_to_rad(turn_degrees), -PI, PI)
+
+
+## The "yaw" next to `preferred` from which no tree hides `at` in a close view (2026-12-23,
+## places the script does not know beforehand): nothing within OPEN_VIEW_SIDE metres of the
+## line from there to the camera, OPEN_VIEW_LENGTH long. `preferred` when every way is grown over.
+func open_yaw(at: Vector3, preferred: float) -> float:
+	if tree_manager == null:
+		return preferred
+	var near: Array[Vector2] = []
+	for tree in tree_manager.trees:
+		if is_instance_valid(tree) \
+				and flat_distance(tree.position, at) <= OPEN_VIEW_LENGTH + OPEN_VIEW_SIDE:
+			near.append(Vector2(tree.position.x - at.x, tree.position.z - at.z))
+	for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7, PI]:
+		var end: Vector2 = Vector2(sin(preferred + turn), cos(preferred + turn)) * OPEN_VIEW_LENGTH
+		var open: bool = true
+		for p in near:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2.ZERO, end)) < OPEN_VIEW_SIDE:
+				open = false
+				break
+		if open:
+			return wrapf(preferred + turn, -PI, PI)
+	return preferred
 
 
 ## Plays `steps` (see the class comment). `freeze` pauses the world meanwhile;

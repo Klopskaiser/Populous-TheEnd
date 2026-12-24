@@ -59,7 +59,7 @@ func _kick_chance() -> float:
 
 
 func aggro_radius() -> float:
-	return RANGED_AGGRO
+	return minf(RANGED_AGGRO, tribe.aggro_cap) if tribe != null else RANGED_AGGRO
 
 
 ## Holds ground: melee an enemy in melee range if a slot is free (must defend

@@ -11,8 +11,8 @@ class_name MissionWolf2 extends MissionScript
 ##   2. Set the two catapults alight.
 ##   3. Then lead the followers to the jump stone; whoever stands near it when it is awake
 ##      comes along to the next world.
-## Side goal: the armoury. Its guards beaten it belongs to the player, and braves sent in
-## come out as warriors, as long as there are swords.
+## Side goal: the barracks. Its guards beaten it belongs to the player and trains warriors
+## like any other barracks, as many as there are braves (user spec 2026-12-23).
 ## Lost when she dies, or when no follower is alive any more, free or caged.
 ## Mana: the ordinary income per head, and every opened cage gives a fireball at once.
 ## Tribe 1 are the harpy's people: no shaman, no AI, driven here.
@@ -23,7 +23,7 @@ const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
 const FIREWARRIOR_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
 const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
 const CAGE_SCENE: PackedScene = preload("res://scenes/buildings/prison_cage.tscn")
-const ARMOURY_SCENE: PackedScene = preload("res://scenes/buildings/armoury.tscn")
+const BARRACKS_SCENE: PackedScene = preload("res://scenes/buildings/warrior_camp.tscn")
 const TOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
 const MILL_SCENE: PackedScene = preload("res://scenes/buildings/forester.tscn")
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
@@ -43,7 +43,7 @@ const CAGE_GUARDS: Array[int] = [1, 3, 2, 3]
 const TOWER_CREW: int = 2
 const CATAPULTS: Array[StringName] = [&"catapult_1", &"catapult_2"]
 const CATAPULT_CREW: int = 2
-const ARMOURY_GUARDS: int = 3
+const BARRACKS_GUARDS: int = 3
 ## The soldiers around the cage wagon; the first fireball kills them all.
 const ESCORT: int = 6
 ## Workers who follow her at once.
@@ -88,6 +88,22 @@ const RIDE_FROM: float = 26.0
 const LAST_LEG: float = 15.0
 ## A worker stops and stares while the wagon is this close.
 const STARE_DIST: float = 9.0
+## The wagon and the soldiers beside it need this much room to either side of the way.
+## Workers who stand in it step aside while the wagon is still LANE_AHEAD metres off.
+const LANE_HALF: float = 3.2
+const LANE_AHEAD: float = 14.0
+const LANE_BEHIND: float = 3.0
+## A worker who watches the wagon goes on once it is this far past it, or this far off
+## before it got there.
+const WATCH_PAST: float = 13.0
+const WATCH_AHEAD: float = 18.0
+## The escort walks towards a point this far ahead of its place and makes up for every
+## metre it is behind (or ahead) with ESCORT_CATCH_UP m/s.
+const ESCORT_LEAD: float = 1.5
+const ESCORT_CATCH_UP: float = 2.0
+const ESCORT_MAX_SPEED: float = 7.0
+## The workers at the great fire, degrees off the side the wagon comes from.
+const HELPER_ANGLES: Array[float] = [60.0, -60.0, 105.0, -105.0]
 # --- Decor --------------------------------------------------------------------------------
 ## The clear-cut reaches this far from the centre; the forest stands beyond.
 const CLEARING_R: float = 104.0
@@ -97,15 +113,15 @@ const STUMP_CLEAR: float = 7.0
 const GOAL_CAGES: StringName = &"cages"
 const GOAL_CATAPULTS: StringName = &"catapults"
 const GOAL_STONE: StringName = &"stone"
-const GOAL_ARMOURY: StringName = &"armoury"
+const GOAL_BARRACKS: StringName = &"barracks"
 
 var phase: Phase = Phase.INTRO
 var sites: Dictionary = {}
 var cages: Array[PrisonCage] = []
 var catapults: Array[CrewedVehicle] = []
 var tower: Watchtower = null
-var armoury: Armoury = null
-var armoury_guards: Array[Unit] = []
+var barracks: WarriorCamp = null
+var barracks_guards: Array[Unit] = []
 var escort: Array[Unit] = []
 var helpers: Array[Unit] = []
 var carriers: Array[Unit] = []
@@ -122,6 +138,7 @@ var saved_warriors: int = 0
 
 var _posts: Dictionary = {}          # unit instance id -> post (Vector3)
 var _carry_legs: Dictionary = {}     # worker instance id -> [from, to, loaded]
+var _watching: Dictionary = {}       # instance ids of workers who made way or stopped for the wagon
 var _route_index: Array[int] = [0, 0]
 var _patrols_out: bool = false
 var _patrol_timer: float = -1.0      # runs once the first cage is open
@@ -177,10 +194,10 @@ func lines() -> Dictionary:
 			"text": "Ein Katapult! Bleibt auseinander, bis es brennt."},
 		&"w2_tower": {"speaker": "Wölfin",
 			"text": "Der Turm da oben. In seiner Nähe erstickt mein Feuer. Er muss zuerst weg."},
-		&"w2_armoury": {"speaker": "Arbeiter",
-			"text": "Die Waffenkammer. Drei Wachen, und drinnen Schwerter für ein Dutzend von uns."},
-		&"w2_armoury_done": {"speaker": "Arbeiter",
-			"text": "Die Kammer gehört uns! Schick uns hinein, dann kämpfen wir an deiner Seite."},
+		&"w2_barracks": {"speaker": "Arbeiter",
+			"text": "Eine Kaserne. Drei Wachen, und drinnen Schwerter für jeden von uns."},
+		&"w2_barracks_done": {"speaker": "Arbeiter",
+			"text": "Die Kaserne gehört uns! Schick uns hinein, dann kämpfen wir an deiner Seite."},
 		&"w2_stone_dark": {"speaker": "Wölfin",
 			"text": "Ein Stein, der summt wie das Totem. Aber er schläft noch, und es fehlen welche."},
 		&"w2_few": {"speaker": "Wölfin",
@@ -232,7 +249,10 @@ func build_world() -> Vector2i:
 	d.place_prop_at(&"great_fire", fire)
 	d.block_ground(fire, 3)
 	for i in range(HELPERS):
-		helpers.append(d.spawn(BRAVE_SCENE, ENEMY, _ring_cell(fire, i + 2, 7.0)))
+		# Never on the side the wagon comes from.
+		var way: Vector3 = (d.cell_pos(sites["wagon"]) - fire) * Vector3(1.0, 0.0, 1.0)
+		helpers.append(d.spawn(BRAVE_SCENE, ENEMY, d.nav.world_to_cell(
+			fire + way.normalized().rotated(Vector3.UP, deg_to_rad(HELPER_ANGLES[i])) * 7.0)))
 
 	# The cages and their guards, the watchtower on the hill.
 	for i in range(CAGES.size()):
@@ -255,14 +275,12 @@ func build_world() -> Vector2i:
 			u.order_crew(siege)
 			siege.on_crew_boarded(u)
 
-	# The armoury.
-	var at: Vector2i = sites["armoury"]
-	armoury = d.place(ARMOURY_SCENE, ENEMY, at - Vector2i(2, 2)) as Armoury
-	armoury_guards = d.spawn_group(WARRIOR_SCENE, ENEMY, at + Vector2i(1, 6), ARMOURY_GUARDS)
-	for g in armoury_guards:
+	# The barracks.
+	var at: Vector2i = sites["barracks"]
+	barracks = d.place(BARRACKS_SCENE, ENEMY, at - Vector2i(2, 2)) as WarriorCamp
+	barracks_guards = d.spawn_group(WARRIOR_SCENE, ENEMY, at + Vector2i(1, 6), BARRACKS_GUARDS)
+	for g in barracks_guards:
 		_post(g)
-	d.place_prop(&"sword_rack", at + Vector2i(-3, 5))
-	d.place_prop(&"sword_rack", at + Vector2i(4, 5))
 	d.place_fireplace(at + Vector2i(-7, 4), 2, 0.8)
 	d.place_fireplace(sites["gate"] + Vector2i(12, -4), 2, 2.0)
 
@@ -457,12 +475,14 @@ func _ride() -> void:
 	wagon.put_at(RIDE_FROM)
 	wagon.rolling = true
 	_place_escort()
+	_clear_the_lane()
 
 
 func _roll_to_the_fire() -> void:
 	wagon.put_at(wagon.path_length() - LAST_LEG)
 	wagon.rolling = true
 	_place_escort()
+	_clear_the_lane()
 
 
 ## The place of escort `i` beside the rolling wagon.
@@ -477,6 +497,61 @@ func _escort_spot(i: int) -> Vector3:
 func _place_escort() -> void:
 	for i in range(escort.size()):
 		d.bring_back(escort[i], _escort_spot(i))
+		if _walks(escort[i]):
+			escort[i].set_path(PackedVector3Array())   # not one step more on the old route
+
+
+## The escort walks beside the wagon. Its places move all the time, so it gets no orders
+## (every order plans a new route from the middle of the cell, the soldiers dart back and
+## wait for it): it walks straight towards its place, as fast as it takes to keep up.
+func _march_escort() -> void:
+	var front: Vector3 = wagon.front()
+	for i in range(escort.size()):
+		var u: Unit = escort[i]
+		if not _walks(u):
+			continue
+		var spot: Vector3 = _escort_spot(i)
+		var behind: float = (spot - u.position).dot(front)
+		u.set_walk_speed(clampf(CageWagon.SPEED + behind * ESCORT_CATCH_UP, 0.5, ESCORT_MAX_SPEED))
+		u.set_path(PackedVector3Array([spot + front * ESCORT_LEAD]))
+
+
+## The wagon stands: each soldier to his place beside it.
+func _halt_escort() -> void:
+	for i in range(escort.size()):
+		if _walks(escort[i]):
+			escort[i].set_walk_speed(Balance.WARRIOR_SPEED)
+			escort[i].set_path(PackedVector3Array([_escort_spot(i)]))
+
+
+## On its feet and free to walk (not tumbling, not dead).
+func _walks(u: Unit) -> bool:
+	return MissionDirector.is_alive(u) and u.state in [Unit.State.IDLE, Unit.State.MOVE]
+
+
+## Where somebody at `pos` has to step so that the wagon can pass; INF when out of its way.
+func _step_aside(pos: Vector3) -> Vector3:
+	var on_way: Vector3 = wagon.nearest_on_way(pos, LANE_BEHIND, LANE_AHEAD)
+	var off: Vector3 = Vector3(pos.x - on_way.x, 0.0, pos.z - on_way.z)
+	if off.length() >= LANE_HALF:
+		return Vector3.INF
+	var side: Vector3 = off.normalized() if off.length() > 0.2 \
+		else Vector3(wagon.front().z, 0.0, -wagon.front().x)
+	for dir in [side, -side]:
+		var goal: Vector3 = on_way + dir * (LANE_HALF + 1.0)
+		if d.nav.is_cell_walkable(d.nav.world_to_cell(goal)):
+			return goal
+	return Vector3.INF
+
+
+## The camera cut to another stretch of the way: nobody stands on it.
+func _clear_the_lane() -> void:
+	_watching.clear()
+	for u in carriers:
+		if MissionDirector.is_alive(u):
+			var goal: Vector3 = _step_aside(u.position)
+			if goal != Vector3.INF:
+				d.bring_back(u, goal)
 
 
 ## She sees the flames, and it answers.
@@ -552,7 +627,7 @@ func _begin_play() -> void:
 
 	d.add_objective(GOAL_CAGES, "Sprenge die Käfige auf")
 	d.add_objective(GOAL_CATAPULTS, "Zünde die Katapulte an")
-	d.add_objective(GOAL_ARMOURY, "Überfalle die Waffenkammer im Südwesten", true)
+	d.add_objective(GOAL_BARRACKS, "Erobere die Kaserne im Südwesten", true)
 	d.set_progress(GOAL_CAGES, 0, cages.size())
 	d.set_progress(GOAL_CATAPULTS, 0, catapults.size())
 	d.reveal(cages[0].center_world(), 8.0)
@@ -596,7 +671,7 @@ func tick(delta: float) -> void:
 	_tick_posts()
 	_tick_patrols(elapsed)
 	_tick_catapults()
-	_tick_armoury()
+	_tick_barracks()
 	_tick_hints()
 	match phase:
 		Phase.FREE:
@@ -636,7 +711,12 @@ func _watch_first_cast() -> void:
 
 
 func _tick_opening(delta: float) -> void:
+	var rolled: bool = wagon.rolling
 	wagon.tick(delta)
+	if wagon.rolling:
+		_march_escort()
+	elif rolled:
+		_halt_escort()
 	if _fall_time >= 0.0 and _faller != null:
 		_fall_time += delta
 		var t: float = minf(_fall_time / FALL_TIME, 1.0)
@@ -650,25 +730,15 @@ func _tick_opening(delta: float) -> void:
 	if _think < 0.3:
 		return
 	_think = 0.0
-	if wagon.rolling:
-		for i in range(escort.size()):
-			if MissionDirector.is_alive(escort[i]):
-				d.commands.order_move([escort[i]] as Array[Unit],
-					_escort_spot(i) + wagon.front() * 1.6)
 	for u in carriers:
 		_tick_carrier(u)
 
 
-## Back and forth with wood; they stop and stare while the cage rolls by.
+## Back and forth with wood; they make way for the cage and stare while it rolls by.
 func _tick_carrier(u: Unit) -> void:
 	if not MissionDirector.is_alive(u) or not _carry_legs.has(u.get_instance_id()):
 		return
-	if wagon.rolling and MissionDirector.flat_distance(u.position, wagon.position) < STARE_DIST:
-		if u.state == Unit.State.MOVE:
-			var load: int = (u as Brave).carried_wood
-			(u as Brave).carried_wood = 0
-			d.commands.order_move([u] as Array[Unit], u.position)
-			(u as Brave).carried_wood = load
+	if wagon.rolling and _watches(u):
 		return
 	if u.state != Unit.State.IDLE:
 		return
@@ -681,6 +751,41 @@ func _tick_carrier(u: Unit) -> void:
 	d.commands.order_move([u] as Array[Unit], goal
 		+ TribeCommands.group_slot_offset(u.get_instance_id() % 6))
 	(u as Brave).carried_wood = 2 if leg[2] else 0
+
+
+## The wagon is near: the worker steps out of its way if it has to, then stands and looks
+## until it is well past. True as long as it has nothing else to do.
+func _watches(u: Unit) -> bool:
+	var id: int = u.get_instance_id()
+	var to_wagon: Vector3 = (wagon.position - u.position) * Vector3(1.0, 0.0, 1.0)
+	if _watching.has(id):
+		if to_wagon.length() > (WATCH_PAST if to_wagon.dot(wagon.front()) > 0.0 else WATCH_AHEAD):
+			_watching.erase(id)
+			return false
+		if u.state == Unit.State.MOVE:
+			return true   # on its way out of the lane: one order, not one every time
+	var goal: Vector3 = _step_aside(u.position)
+	if goal != Vector3.INF:
+		_watching[id] = true
+		_send_with_load(u, goal)
+		return true
+	if _watching.has(id):
+		u.facing = to_wagon.normalized()
+		return true
+	if to_wagon.length() < STARE_DIST:
+		_watching[id] = true
+		if u.state == Unit.State.MOVE:
+			_send_with_load(u, u.position)
+		return true
+	return false
+
+
+## An order that does not make the worker put its wood down.
+func _send_with_load(u: Unit, goal: Vector3) -> void:
+	var wood: int = (u as Brave).carried_wood
+	(u as Brave).carried_wood = 0
+	d.commands.order_move([u] as Array[Unit], goal)
+	(u as Brave).carried_wood = wood
 
 
 ## Guards that have nothing to fight walk back to their post.
@@ -737,16 +842,22 @@ func _tick_catapults() -> void:
 	_mark_next()
 
 
-## Its guards beaten, the armoury belongs to her people.
-func _tick_armoury() -> void:
-	if armoury.tribe_id == MissionDirector.PLAYER \
-			or not MissionDirector.living(armoury_guards).is_empty():
+## Its guards beaten, the barracks belongs to her people, whole again: they may have
+## started to storm it on their own. Torn down before that, there is nothing to win.
+func _tick_barracks() -> void:
+	if d.objective_done(GOAL_BARRACKS):
 		return
-	d.building_manager.hand_over(armoury, d.player)
-	armoury.rally_point = armoury.edge_spawn_position() + Vector3(0.0, 0.0, 4.0)
-	d.reveal(armoury.center_world(), 10.0)
-	d.complete(GOAL_ARMOURY)
-	d.say_once(&"w2_armoury_done")
+	if not MissionDirector.stands(barracks):
+		d.fail(GOAL_BARRACKS)
+		return
+	if not MissionDirector.living(barracks_guards).is_empty():
+		return
+	barracks.health = barracks.max_health   # before hand_over(), which builds the look anew
+	d.building_manager.hand_over(barracks, d.player)
+	barracks.rally_point = barracks.edge_spawn_position() + Vector3(0.0, 0.0, 4.0)
+	d.reveal(barracks.center_world(), 10.0)
+	d.complete(GOAL_BARRACKS)
+	d.say_once(&"w2_barracks_done")
 
 
 func _tick_hints() -> void:
@@ -756,8 +867,9 @@ func _tick_hints() -> void:
 	if MissionDirector.stands(tower) and tower.crew_count() > 0 \
 			and d.shaman_distance(tower.center_world()) <= HINT_DIST:
 		d.say_once(&"w2_tower")
-	if armoury.tribe_id == ENEMY and d.shaman_distance(armoury.center_world()) <= HINT_DIST + 4.0:
-		d.say_once(&"w2_armoury")
+	if MissionDirector.stands(barracks) and barracks.tribe_id == ENEMY \
+			and d.shaman_distance(barracks.center_world()) <= HINT_DIST + 4.0:
+		d.say_once(&"w2_barracks")
 	if phase == Phase.FREE and d.shaman_distance(stone_pos) <= HINT_STONE_DIST:
 		d.say_once(&"w2_stone_dark")
 	if _open_cages > 0 and followers().size() <= FEW_LEFT:

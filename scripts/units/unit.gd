@@ -1153,7 +1153,7 @@ func flash_target_ring(color: Color = Color(0.9, 0.2, 0.15)) -> void:
 ## farther so they react to threats near their fire range — including an enemy
 ## shooting a neighbour — instead of only enemies right on top of them.
 func aggro_radius() -> float:
-	return AGGRO_RADIUS
+	return minf(AGGRO_RADIUS, tribe.aggro_cap) if tribe != null else AGGRO_RADIUS
 
 
 ## Melee damage multiplier (Warrior returns 3.0; everyone else brawls at 1.0).

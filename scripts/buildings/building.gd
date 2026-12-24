@@ -936,6 +936,13 @@ func begin_storm() -> void:
 		eject_occupants(false)
 
 
+## The storm is over with the building still standing (it changed hands): the
+## demolishers step out, and the next storm throws the occupants out again.
+func end_storm() -> void:
+	_release_raiders()
+	_storm_started = false
+
+
 ## Nearest LIVE enemy of the building owner (defender / ejected occupant) within
 ## ENTRANCE_CLEAR_RADIUS of the entrance that is not in a conversion (SIT). Null
 ## when the entrance is clear. Drives the "clear before you demolish" rule.

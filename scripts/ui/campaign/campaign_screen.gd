@@ -141,6 +141,9 @@ func _fill_texts() -> void:
 	elif not CampaignCatalog.is_built(campaign, index):
 		_start.text = "In Vorbereitung"
 		_status.text = "Diese Mission gibt es noch nicht."
+	elif CampaignCatalog.is_placeholder(campaign, index):
+		_start.text = "Startmission starten"
+		_status.text = "Platzhalter für diese Kampagne."
 	else:
 		_start.text = "Mission starten"
 		_status.text = "Schon gewonnen." if CampaignProgress.is_completed(CampaignCatalog.key(campaign, index)) else ""
@@ -199,8 +202,8 @@ func _build_shades() -> void:
 
 func _build_left() -> void:
 	_stage = ShamanStage.new()
-	_anchor(_stage, Vector2(0, 0.5), Vector2(0, 0.5), Vector2(EDGE + MEDALLION + 8.0, -STAGE_SIZE.y * 0.5 + 60.0),
-		Vector2(EDGE + MEDALLION + 8.0 + STAGE_SIZE.x, STAGE_SIZE.y * 0.5 + 60.0))
+	_anchor(_stage, Vector2(0, 0.5), Vector2(0, 0.5), Vector2(EDGE + MEDALLION + 8.0, -STAGE_SIZE.y * 0.5 + 60.0) - ShamanStage.MARGIN,
+		Vector2(EDGE + MEDALLION + 8.0 + STAGE_SIZE.x + ShamanStage.MARGIN.x, STAGE_SIZE.y * 0.5 + 60.0))
 	add_child(_stage)
 
 	var head: VBoxContainer = VBoxContainer.new()

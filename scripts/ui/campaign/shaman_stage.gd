@@ -1,32 +1,66 @@
 class_name ShamanStage extends SubViewportContainer
 
 ## The shaman of the chosen campaign in 3D (user spec 2026-12-22): on a floating rock, in
-## her idle clip, now and then a gesture (the werewolf howls). Models come from
-## tools/einheiten/menue.py; a shaman without one leaves the rock empty.
+## her idle clip, in between her other clips one after the other (the werewolf takes up a
+## trail, howls, stretches; the harpy scratches the ground, calls and flies on the spot; the fairy
+## queen waves in the air and lands for a pirouette and a stretch; the dragon maid has eight, among
+## them a small flame, user spec 2026-12-24; the others have one gesture). They may differ from the sprites and
+## run longer (user spec 2026-12-23). Every clip starts and ends in the pose the idle clip starts
+## with, so they follow each other without a jump. Models come from tools/einheiten/menue.py.
+## Dragging with the left mouse button turns her together with her rock (user spec 2026-12-23).
 
 const MODELS: Dictionary = {
 	ShamanKind.WEREWOLF: "models/shamans/werewolf_wild.glb",
+	ShamanKind.LAMIA: "models/shamans/lamia.glb",
+	ShamanKind.DRAGON_MAID: "models/shamans/dragon_maid_graceful.glb",
+	ShamanKind.FAIRY_QUEEN: "models/shamans/fairy_queen.glb",
+	ShamanKind.HARPY: "models/shamans/harpy.glb",
+	ShamanKind.FOX_MAGE: "models/shamans/fox_mage.glb",
 }
+## Smaller than built, or the tuft of the harpy and the fairy queen's raised arms leave the picture.
+const SIZES: Dictionary = {ShamanKind.FAIRY_QUEEN: 0.84, ShamanKind.HARPY: 0.95}
 const CLIP_IDLE: String = "idle"
 const CLIP_GESTURE: String = "gesture"
-## Seconds between two gestures, and before the first one.
-const GESTURE_PAUSE: float = 24.0
-const FIRST_GESTURE: float = 9.0
-const BLEND: float = 0.5
+## What she does between two idle clips, in this order; a model has only some of them.
+const EXTRAS: Array[String] = ["track", "scratch", "wave", "pirouette", "claws", "stalk", "gesture", "turn", "ember",
+	"flutter", "tail", "dance", "stretch"]
+## Idle clips before each extra when she has only one of them.
+const PAUSE_WITH_ONE: int = 2
+## The poses already match; this only softens the change of speed.
+const BLEND: float = 0.25
 ## Fur shells over the skin (campaign_fur.gdshader). More = denser, and slower.
 const FUR_SHELLS: int = 12
 ## She looks to the middle of the screen.
 const TURN: float = 0.52
+## Radians per pixel of a drag: a pull across the stage is a good half turn.
+const DRAG_TURN: float = 0.010
+## Let go while moving, she turns on for a moment: share of the speed left after one second.
+const SPIN_KEEP: float = 0.02
+const SPIN_MAX: float = 6.0
+## The picture is larger than the part that takes the mouse, or the harpy's wings and tuft leave it
+## when she flies (user spec 2026-12-23): pixels left and right, and above.
+const MARGIN: Vector2 = Vector2(136, 130)
+## Camera of the part without the margin: its opening angle and the height it was set up for.
+const FOV: float = 23.0
+const VIEW_HEIGHT: float = 760.0
+const CAMERA_DISTANCE: float = 5.5
 
 var _viewport: SubViewport = null
+## Carries her and the rock; dragging turns it.
+var _turntable: Node3D = null
 var _figure: Node3D = null
 var _player: AnimationPlayer = null
-var _next_gesture: float = FIRST_GESTURE
+var _extras: Array[String] = []
+var _next_extra: int = 0
+var _idles: int = 0
+var _dragging: bool = false
+var _spin: float = 0.0          # rad/s
 
 
 func _init() -> void:
 	stretch = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
@@ -34,6 +68,8 @@ func _init() -> void:
 	_viewport.handle_input_locally = false
 	_viewport.positional_shadow_atlas_size = 0
 	add_child(_viewport)
+	_turntable = Node3D.new()
+	_viewport.add_child(_turntable)
 	_build_stage()
 
 
@@ -42,31 +78,57 @@ func show_shaman(kind: StringName) -> void:
 		_figure.queue_free()
 		_figure = null
 		_player = null
-	_next_gesture = FIRST_GESTURE
+	_extras.clear()
+	_next_extra = 0
+	_idles = 0
+	_turntable.rotation.y = 0.0
+	_stop_drag()
+	_spin = 0.0
 	if not MODELS.has(kind):
 		return
 	_figure = AssetLibrary.instantiate_model(MODELS[kind])
 	if _figure == null:
 		return
 	_figure.rotation.y = TURN
-	_viewport.add_child(_figure)
+	_figure.scale = Vector3.ONE * float(SIZES.get(kind, 1.0))
+	_turntable.add_child(_figure)
 	for node in _figure.find_children("*", "MeshInstance3D", true, false):
 		_dress(node as MeshInstance3D)
 	var players: Array[Node] = _figure.find_children("*", "AnimationPlayer", true, false)
 	if players.is_empty():
 		return
 	_player = players[0]
+	for clip in EXTRAS:
+		if _player.has_animation(clip):
+			_extras.append(clip)
+	for clip in _player.get_animation_list():
+		_player.get_animation(clip).loop_mode = Animation.LOOP_NONE
+	_player.animation_finished.connect(_on_clip_finished)
+	if _player.has_animation(EmberBreath.CLIP):
+		_add_ember()
 	if _player.has_animation(CLIP_IDLE):
-		_player.get_animation(CLIP_IDLE).loop_mode = Animation.LOOP_LINEAR
 		_player.play(CLIP_IDLE)
 
 
-## The body gets its fur; the other parts keep the materials of the model.
+## The flame of the dragon maid; it follows the clip by itself.
+func _add_ember() -> void:
+	var skeletons: Array[Node] = _figure.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return
+	var ember: EmberBreath = EmberBreath.new()
+	ember.player = _player
+	skeletons[0].add_child(ember)
+
+
+## A body with fur gets its shells, one with skin or scales shows the colours of its points; the
+## other parts keep the materials of the model.
 func _dress(inst: MeshInstance3D) -> void:
 	for s in range(inst.mesh.get_surface_count()):
 		var mat: Material = inst.mesh.surface_get_material(s)
 		if mat != null and mat.resource_name.begins_with("campaign_fur"):
 			inst.set_surface_override_material(s, fur_material(FUR_SHELLS))
+		elif mat is BaseMaterial3D and mat.resource_name.begins_with("koerper"):
+			(mat as BaseMaterial3D).vertex_color_use_as_albedo = true
 
 
 ## Skin plus `shells` layers, chained through next_pass.
@@ -82,19 +144,77 @@ static func fur_material(shells: int) -> ShaderMaterial:
 	return next
 
 
+func _on_clip_finished(clip: StringName) -> void:
+	play_clip(_clip_after(clip))
+
+
+## Idle after every extra; after enough idle clips the next extra in turn.
+func _clip_after(clip: StringName) -> String:
+	if clip != CLIP_IDLE or _extras.is_empty():
+		return CLIP_IDLE
+	_idles += 1
+	if _extras.size() == 1 and _idles < PAUSE_WITH_ONE:
+		return CLIP_IDLE
+	_idles = 0
+	_next_extra += 1
+	return _extras[(_next_extra - 1) % _extras.size()]
+
+
+## Plays one of her clips right away (also for the picture check).
+func play_clip(clip: String) -> void:
+	if _player != null and _player.has_animation(clip):
+		_player.play(clip, BLEND)
+
+
+## The margin lets the mouse through to the planets.
+func _has_point(point: Vector2) -> bool:
+	return Rect2(MARGIN.x, MARGIN.y, size.x - 2.0 * MARGIN.x, size.y - MARGIN.y).has_point(point)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_dragging = true
+			_spin = 0.0
+			mouse_default_cursor_shape = Control.CURSOR_DRAG
+		else:
+			_stop_drag()
+		accept_event()
+	elif event is InputEventMouseMotion and _dragging:
+		# A release outside the window never arrives.
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_stop_drag()
+			return
+		turn_by(event.relative.x * DRAG_TURN)
+		_spin = clampf(event.velocity.x * DRAG_TURN, -SPIN_MAX, SPIN_MAX)
+		accept_event()
+
+
+func _stop_drag() -> void:
+	_dragging = false
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+## Turns her and the rock; pulled to the right, her front follows the mouse.
+func turn_by(angle: float) -> void:
+	_turntable.rotation.y = wrapf(_turntable.rotation.y + angle, -PI, PI)
+
+
 func _process(delta: float) -> void:
-	if _player == null or not is_visible_in_tree():
-		return
-	_next_gesture -= delta
-	if _next_gesture <= 0.0 and _player.has_animation(CLIP_GESTURE):
-		_next_gesture = GESTURE_PAUSE
-		_player.play(CLIP_GESTURE, BLEND)
-		_player.queue(CLIP_IDLE)
+	if _dragging:
+		# Held still before letting go: no swing.
+		_spin = move_toward(_spin, 0.0, SPIN_MAX * 4.0 * delta)
+	elif _spin != 0.0:
+		turn_by(_spin * delta)
+		_spin *= pow(SPIN_KEEP, delta)
+		if absf(_spin) < 0.02:
+			_spin = 0.0
 
 
-## Plays the gesture with the next frame (picture check).
-func gesture() -> void:
-	_next_gesture = 0.0
+## The viewport stops drawing while the menu is hidden; so does she.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _player != null:
+		_player.active = is_visible_in_tree()
 
 
 func _build_stage() -> void:
@@ -111,8 +231,11 @@ func _build_stage() -> void:
 	_viewport.add_child(world)
 
 	var camera: Camera3D = Camera3D.new()
-	camera.fov = 23.0
-	camera.transform = Transform3D(Basis(Vector3.RIGHT, -0.07), Vector3(0.0, 1.16, 5.5))
+	# The margin above opens the angle and moves the middle up, she keeps her size and place.
+	var half: float = tan(deg_to_rad(FOV) * 0.5)
+	camera.fov = rad_to_deg(2.0 * atan(half * (VIEW_HEIGHT + MARGIN.y) / VIEW_HEIGHT))
+	camera.v_offset = CAMERA_DISTANCE * half * MARGIN.y / VIEW_HEIGHT
+	camera.transform = Transform3D(Basis(Vector3.RIGHT, -0.07), Vector3(0.0, 1.16, CAMERA_DISTANCE))
 	camera.current = true
 	_viewport.add_child(camera)
 
@@ -123,7 +246,7 @@ func _build_stage() -> void:
 
 	var rock: DiscPlanet = DiscPlanet.new()
 	rock.build_pedestal(0.50)
-	_viewport.add_child(rock)
+	_turntable.add_child(rock)
 
 
 func _light(direction: Vector3, tint: Color, energy: float, shadow: bool) -> void:

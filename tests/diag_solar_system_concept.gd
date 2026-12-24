@@ -3,7 +3,8 @@ extends SceneTree
 ## Übersichtsbild des Sonnensystems (2026-12-22): alle 30 Bahnen der Kampagnenkarte
 ## (SolarSystemView) mit ALLEN Welten, auch denen der Kampagnen, die es noch nicht gibt.
 ## Deren Bahnen und Aussehen stehen nur hier und sind ein Vorschlag nach
-## docs/kampagne/03_welten.md; die der Wölfin kommen aus CampaignCatalog. Ohne --headless:
+## docs/kampagne/03_welten.md; die Welten der Wölfin und die erste jeder weiteren Kampagne
+## zeichnet DiscPlanet. Ohne --headless:
 ##   -s res://tests/diag_solar_system_concept.gd -- <ordner>
 
 const PICTURE: Vector2i = Vector2i(2560, 1440)
@@ -15,11 +16,11 @@ const TURN_PER_WORLD: float = 0.80
 const WORLDS: Array = [
 	["Dornwildnis", &"dornwildnis"], ["Spanwelt", &"spanwelt"], ["Nebeltal", &"nebeltal"],
 	["Furtwacht", &"furtwacht"], ["Steinhain", &"steinhain"], ["Kahle Höhe", &"kahle_hoehe"],
-	["Perlgrund", &"c_pearl"], ["Hütergrund", &"c_lake"], ["Totemgrund", &"c_totem"], ["Tausendbecken", &"c_isles"],
+	["Perlgrund", &"perlgrund"], ["Hütergrund", &"c_lake"], ["Totemgrund", &"c_totem"], ["Tausendbecken", &"c_isles"],
 	["", &""], ["Himmelsspiegel", &"c_mirror"],
-	["Glutpfad", &"c_glow"], ["Aschenschüssel", &"c_ash"], ["Schlackenweg", &"c_glow"], ["", &""], ["Sonnenstufe", &"c_sun"],
-	["Stillwinkel", &"c_quiet"], ["Mondschale", &"kahle_hoehe"], ["", &""], ["Spiegelmoor", &"c_moor"],
-	["Hochhorst", &"c_eyrie"], ["Kliffgang", &"spanwelt"], ["", &""], ["", &""],
+	["Glutpfad", &"glutpfad"], ["Aschenschüssel", &"c_ash"], ["Schlackenweg", &"glutpfad"], ["", &""], ["Sonnenstufe", &"c_sun"],
+	["Stillwinkel", &"stillwinkel"], ["Mondschale", &"kahle_hoehe"], ["", &""], ["Spiegelmoor", &"spiegelmoor"],
+	["Hochhorst", &"hochhorst"], ["Kliffgang", &"spanwelt"], ["", &""], ["", &""],
 	["Stummwelt", &"c_mute"], ["Vortor", &"furtwacht"], ["", &""], ["", &""], ["Weltennabel", &"c_navel"],
 ]
 ## Kampagne, erste und letzte Bahn (von aussen gezählt, ab 0), Farbe.
@@ -32,25 +33,15 @@ const BANDS: Array = [
 	[ShamanKind.FOX_MAGE, 25, 29, Color(1.0, 0.56, 0.20)],
 ]
 const LOOKS: Dictionary = {
-	&"c_pearl": {"low": Color(0.80, 0.72, 0.50), "high": Color(0.88, 0.82, 0.62), "tree_count": 40, "trees": "models/trees/tree_palm.glb",
-		"water_shallow": Color(0.35, 0.85, 0.85), "water_deep": Color(0.10, 0.52, 0.66), "air": Color(0.4, 0.9, 1.0)},
 	&"c_lake": {"low": Color(0.24, 0.44, 0.20), "high": Color(0.40, 0.55, 0.28), "tree_count": 260, "air": Color(0.3, 0.7, 1.0)},
 	&"c_totem": {"low": Color(0.34, 0.33, 0.30), "high": Color(0.40, 0.50, 0.28), "tree_count": 90, "air": Color(1.0, 0.6, 0.5)},
 	&"c_isles": {"low": Color(0.34, 0.50, 0.22), "high": Color(0.50, 0.58, 0.30), "tree_count": 160, "trees": "models/trees/tree_palm.glb"},
 	&"c_mirror": {"low": Color(0.62, 0.66, 0.62), "high": Color(0.75, 0.78, 0.74), "tree_count": 20,
 		"water_shallow": Color(0.70, 0.84, 0.95), "water_deep": Color(0.40, 0.58, 0.82), "air": Color(0.7, 0.85, 1.0)},
-	&"c_glow": {"low": Color(0.12, 0.11, 0.12), "high": Color(0.22, 0.19, 0.19), "sand": Color(0.45, 0.14, 0.04), "tree_count": 0,
-		"rock": Color(0.16, 0.14, 0.15), "under": Color(0.20, 0.12, 0.11), "water_shallow": Color(1.0, 0.46, 0.06),
-		"water_deep": Color(0.85, 0.16, 0.02), "air": Color(1.0, 0.35, 0.12)},
 	&"c_ash": {"low": Color(0.28, 0.24, 0.24), "high": Color(0.42, 0.36, 0.34), "tree_count": 12, "sand": Color(0.36, 0.26, 0.24),
 		"water_shallow": Color(0.62, 0.08, 0.08), "water_deep": Color(0.30, 0.02, 0.04), "air": Color(1.0, 0.25, 0.25)},
 	&"c_sun": {"sea": false, "low": Color(0.72, 0.56, 0.28), "high": Color(0.86, 0.72, 0.40), "tree_count": 40,
 		"trees": "models/trees/tree_palm.glb", "air": Color(1.0, 0.85, 0.4)},
-	&"c_quiet": {"low": Color(0.34, 0.52, 0.26), "high": Color(0.56, 0.62, 0.36), "tree_count": 150, "trees": "models/trees/tree_leaf.glb",
-		"air": Color(1.0, 0.6, 0.9)},
-	&"c_moor": {"low": Color(0.24, 0.26, 0.22), "high": Color(0.36, 0.34, 0.36), "tree_count": 90, "air": Color(0.7, 0.35, 1.0),
-		"water_shallow": Color(0.36, 0.26, 0.46), "water_deep": Color(0.16, 0.10, 0.26)},
-	&"c_eyrie": {"low": Color(0.50, 0.46, 0.40), "high": Color(0.66, 0.62, 0.52), "tree_count": 50},
 	&"c_mute": {"sea": false, "low": Color(0.30, 0.30, 0.31), "high": Color(0.44, 0.44, 0.45), "tree_count": 0, "air": Color(0.5, 0.5, 0.6)},
 	&"c_navel": {"sea": false, "low": Color(0.30, 0.28, 0.36), "high": Color(0.52, 0.48, 0.60), "tree_count": 0, "air": Color(1.0, 0.8, 0.4)},
 }
@@ -70,7 +61,7 @@ class ConceptPlanet extends DiscPlanet:
 
 	func height_at(p: Vector2) -> float:
 		var h: float = super(p)
-		if look_id == &"c_isles" or look_id == &"c_pearl" or look_id == &"c_glow" or look_id == &"c_moor":
+		if look_id == &"c_isles":
 			h += _noise.get_noise_2dv(p * 150.0 + Vector2(77, 13)) * 1.1 - 0.22
 		elif String(look_id).begins_with("c_"):
 			h += maxf(_noise.get_noise_2dv(p * 110.0 + Vector2(77, 13)), 0.0) * 1.3

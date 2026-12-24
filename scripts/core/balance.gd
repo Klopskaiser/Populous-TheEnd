@@ -3689,8 +3689,6 @@ const TOTEM_FOOTPRINT: Vector2i = Vector2i(3, 3)
 const PRISON_CAGE_FOOTPRINT: Vector2i = Vector2i(3, 3)
 const PRISON_CAGE_HP: int = 200
 const PRISON_CAGE_PRISONERS: int = 6
-## Schwerter im Vorrat der Waffenkammer (Armoury, Nutzervorgabe 2026-12-22, Kampagne I.2).
-const ARMOURY_STOCK: int = 12
 ## Nur fuer Anzeigen: das Totem nimmt keinen Schaden.
 const TOTEM_HP: int = 1000
 ## "Ausbildungszeit" des Totems (Nutzervorgabe 2026-12-12: 3 min 50 s, vorher 2 s): so

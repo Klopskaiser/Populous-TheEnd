@@ -8,10 +8,13 @@ seit 2026-12-20 das kleinste Missionssystem mit Mission I.1 „Gejagt“ auf der
 |---|---|
 | `01_welt_und_rahmen.md` | die Geschichte, Schamaninnen und Göttinnen, Reisen zwischen den Welten, Aufbau in sechs Kampagnen, Techtree, Regeln für Missionen, Grenzen der Engine, Bausteine B01–B32, offene Annahmen |
 | `02_missionen.md` | alle 31 Missionen im Umriss |
-| `03_welten.md` | die 23 Welten: 14 neue, 9 vorhandene Karten, Wiederverwendung |
+| `03_welten.md` | die 23 Welten: 16 neue, 7 vorhandene Karten, Wiederverwendung |
 | `04_kampagne_1_woelfin.md` | Kampagne I in sechs Missionen (Vorgaben 2026-12-20), I.1 wie gebaut, Steckbrief Dornwildnis, Sprachausgabe |
 | `05_deko_und_vegetation.md` | Deko, Vegetation und Props der Welten: Grundsätze, drei Schichten, was gebaut ist (Lagerfeuer, Sitzstamm, Farne), Katalog je Welt, Reihenfolge |
 | `06_mission_1_2_funkenflug.md` | Mission I.2 nach der Fassung des Nutzers vom 2026-12-22, gebaut am selben Tag, Abnahme offen |
+| `07_mission_1_3_dorf.md` | Mission I.3 nach der Fassung des Nutzers vom 2026-12-23, gebaut am selben Tag, Abnahme offen |
+| `08_mission_1_4_hintertuer.md` | Mission I.4 nach der Fassung des Nutzers vom 2026-12-23, gebaut, Abnahme offen |
+| `09_mission_1_5_drei_steine.md` | Mission I.5 als Entwurf mit Fahrplan (2026-12-23), noch nicht abgenommen, nichts gebaut |
 | `anhang_technik_inventar.md` | was der Code für ein Missionssystem schon hergibt und was fehlt (am Code gelesen, 2026-12-19) |
 | `anhang_faktenblatt.md` | Karten, Goleminnen, Totem, Wellen, Fahrzeuge in Kurzform |
 | `alt_entwurf_1\` | erste Fassung mit anderer Geschichte; gilt nicht mehr, taugt als Ideenvorrat |
@@ -33,8 +36,8 @@ vier Göttinnen als Goleminnen; damit erklärt die Kampagne, woher die Goleminne
 kommen.
 
 Von 31 Missionen kommen 13 ohne Basisbau aus, 8 drehen sich um Totemdienst, 6 um eine Göttin,
-die man nicht bekämpfen darf. Nur zwei (I.4, III.5) sind Schlachten um eine Stellung, beide mit
-einem Schonziel.
+die man nicht bekämpfen darf. Nur III.5 ist eine Schlacht um eine Stellung, mit einem
+Schonziel; I.4 ist seit 2026-12-23 ein Diebstahl mit Abwehrschlacht.
 
 ## Was dafür gebaut werden muss
 
@@ -46,7 +49,7 @@ Stämme, Weltbruch, handgesetzte Aufstellungen); es fehlen Ziele und Auslöser, 
 Briefing und Dialog, die Sperren für Zauber, Gebäude und Fahrzeuge und der Kampagnenfortschritt.
 Einzelheiten und Vorschlag zur Architektur stehen im Technik-Inventar.
 
-**2. Die Welten.** Vierzehn neue Welten (eine davon, die Dornwildnis, ist gebaut), je ein Generator mit eigenem Aussehen. Das ist der größte
+**2. Die Welten.** Sechzehn neue Welten (gebaut: Dornwildnis, Spanwelt, Nebeltal, Furtwacht), je ein Generator mit eigenem Aussehen. Das ist der größte
 Posten an Handarbeit und lässt sich gut vom Missionssystem getrennt erledigen. Vier der neuen
 Welten eignen sich auch für den Skirmish, zwei weitere bedingt.
 
@@ -83,7 +86,7 @@ deshalb liegen sie hinter II, obwohl die Geschichte II und III gleichzeitig erz�
 | Baustein | Missionen | Erstmals in |
 |---|---|---|
 | B07 Zauber als Ziel | 9 | I.2 |
-| B03 Überleben, Wellen | 8 | I.3 |
+| B03 Überleben, Wellen | 7 | I.6 |
 | B06 Totemdienst als Ziel | 8 | II.2 |
 | B01 Zielzone | 7 | I.1 |
 | B02 Eskorte | 7 | III.4 |
@@ -93,11 +96,11 @@ deshalb liegen sie hinter II, obwohl die Geschichte II und III gleichzeitig erz�
 | B14 Göttin | 6 | V.2 |
 | B17 Terrain-Rätsel | 6 | II.4 |
 | B25 Mengen- und Ausbauziele | 6 | I.5 |
-| B11 neutraler Stamm | 4 | I.4 |
+| B11 neutraler Stamm | 3 | II.2 |
 | B31 abrufbare Hilfe | 4 | V.4 |
-| B32 Entdeckung und Alarm | 4 | I.1 |
-| B08 Schützen, Schonen | 3 | I.4 |
-| B04 Holzziel | 2 | I.3 |
+| B32 Entdeckung und Alarm | 5 | I.1 |
+| B08 Schützen, Schonen | 2 | II.4 |
+| B04 Holzziel | 2 | offen (bis 2026-12-23 I.3, Vorschlag I.5) |
 | B09 Bekehrungen | 2 | II.1 |
 | B18 Lava nach Zeitplan | 2 | III.2 |
 | B20 Weltbruch | 2 | V.2 |
@@ -123,6 +126,13 @@ Mission der Kampagnen III und IV, B29 (neue Welt) zwölf Missionen.
   Minuten), nicht von Hand. Schwierigkeit, Texte und Kamerafahrten brauchen dein Urteil.
 - Mission I.2 ist ebenso nur von einem Bot durchgespielt (acht von acht Läufen gewonnen, 10 bis 25
   Minuten, 7 bis 18 Gerettete) und in Bildern angesehen.
+- Mission I.3 ebenso (dreizehn von dreizehn Läufen gewonnen, 5½ bis 8 Minuten) und in Bildern angesehen.
+- Mission I.4 ebenso (Zahlen in `08_mission_1_4_hintertuer.md`) und in Bildern angesehen.
+
+## Für später vorgemerkt
+
+- Zwischensequenzen zwischen Missionen oder Kampagnen in 3D (Nutzer, 2026-12-24: „das kommt später“). Welche Figuren
+  dafür mehr Skelett brauchen, steht in `tools/einheiten/LIESMICH.md`, „Später: mehr Skelett für Filmszenen“.
 
 ## Was du entscheiden müsstest
 
@@ -131,12 +141,12 @@ Die Annahmen stehen ausführlich in `01_welt_und_rahmen.md`, Abschnitt 8. Kurz:
 1. Welche Göttin zu welcher Schamanin gehört (vorgeschlagen: Lamia und Engelsgolemin, Echse und
    Dämonengolemin, Fuchsmagierin und Genesisgolemin).
 2. Ob die Feenkönigin Kampagne IV allein trägt oder sich mit der Wölfin abwechselt.
-3. Ob die neun vorhandenen Karten als Welten dienen dürfen oder alle 21 Welten neu entstehen.
+3. Ob die acht übrigen vorhandenen Karten als Welten dienen dürfen oder alle 21 Welten neu entstehen.
 4. Wie das Dunkle im Finale zu sehen ist, und was die fünfte Golemin danach im Spiel wird.
 5. Ob die Kampagnen streng nacheinander freigeschaltet werden oder II und III wählbar sind.
 
 ## Nächster Schritt
 
-I.1 und I.2 von Hand spielen und die Vorschläge in `04_kampagne_1_woelfin.md` und
-`06_mission_1_2_funkenflug.md` (Abschnitte „Eigene Zutaten“) bestätigen oder ändern. Danach I.3.
+I.1 bis I.4 von Hand spielen und die Vorschläge in `04_kampagne_1_woelfin.md`,
+`06_mission_1_2_funkenflug.md`, `07_mission_1_3_dorf.md` und `08_mission_1_4_hintertuer.md` bestätigen oder ändern. Danach I.5.
 Dem Missionssystem fehlt noch der Spielstand.
