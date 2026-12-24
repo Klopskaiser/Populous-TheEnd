@@ -16373,3 +16373,22 @@ Nutzervorgabe: in der Ruhe passiert zu wenig; Vorschläge passend zu Charakter u
   geändert, `test_campaign_screen` erneut 272 grün); Hände alle 0,25 s frei, in `tail` streift die Hand den Schwanz (unter 1 mm); Anfang
   und Ende jedes Clips höchstens 0,4 Grad neben der Ruhe; Reihenfolge und Bilder im echten Menü. Film: `tools/einheiten/bilder/drachenmaid_menue.mp4`.
 - **Stand:** vorerst in Ordnung (Nutzer, 2026-12-24), Änderungen folgen später.
+
+## Lamia: Schlangenkopf, Klauenhände und neue Sprites (2026-12-24)
+
+Nutzervorgabe: das Menschengesicht sah nicht gut aus; flacher Schlangenkopf nach dem Rezept der Harpie, Fänge immer sichtbar, kein Oberteil,
+keine Kette, weichere Übergänge zur Haut, drei starre Klauen statt Finger, Augen 15 % größer. Beschreibung in `docs/game_spec.md`
+„Schlangenkopf der Lamia“, Bau in `tools/einheiten/LAMIA_SCHLANGENKOPF.md`.
+
+- **Gebaut:** `lamia_kopf.py`, `lamia_klauen.py`, `lamia_fein_clips.py`; `lamia.glb` (30 MB), 13 Sheets `shaman_lamia` jetzt aus `lamia_fein`,
+  Icon der Kampagnenauswahl, Handbuch- und README-Bild. Bewegungen wie bisher, dazu der Unterkiefer. Spielwerte unverändert.
+- **Erkenntnis:** In Spielgröße ist ein Bildpunkt gut 2 cm breit; Fänge, Klauen und Augen sind in den Sheets deshalb größer als im Menümodell.
+- **Geprüft:** Import und Ladecheck ohne Fehler; ganze Testsuite in sechs Teilen, 0 fehlgeschlagen; Hände in beiden Menüclips frei; kein Sheet angeschnitten; Bilder im Spielrenderer und im
+  Kampagnenmenü. Nicht geprüft: von Hand gespielt.
+- **Abgenommen** durch den Nutzer am 2026-12-24 (Menüfigur, Sprites, Icon).
+
+## 2026-12-24: Version 1.3
+
+`config/version` in `project.godot` auf 1.3, Tag `v1.3`. Seit 1.2 neu: Kampagnenmenü als Sonnensystem mit allen sechs Schamaninnen in 3D,
+Missionen I.2 bis I.4, wilde Tiere mit Jagd, Wetter, Göttervision und Stampede, Schadenszauber an Goleminnen, neue Ausbildungshalle,
+Kartenflora sowie neues Aussehen von Werwölfin, Fuchsmagierin, Harpie, Drachenmaid und Lamia.

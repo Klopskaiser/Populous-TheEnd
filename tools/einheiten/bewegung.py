@@ -410,8 +410,8 @@ def arme_stand(e):
 
 
 def stand(e):
-    if e == 'lamia':            # keine Beine: der Schwanz liegt in der Ruhe so, wie er gebaut ist
-        return pose(arme_stand(e), rumpf())
+    if e in ('lamia', 'lamia_fein'):    # keine Beine: der Schwanz liegt in der Ruhe so, wie er gebaut ist
+        return pose(arme_stand('lamia'), rumpf())
     if e == 'werwoelfin':       # die Rute haengt nicht gerade nach hinten, sondern schwingt zu ihrer Linken
         return pose(arme_stand(e), rumpf(), fuesse(), {'tail1': [(Z, -24)], 'tail2': [(Z, -12)]})
     if e == 'werwoelfin_wild':  # dieselbe Haltung, das Maul halb offen: wolf_wild_clips.py
@@ -923,6 +923,8 @@ import harpie_fein_clips  # noqa: E402  (feine Harpie: ruckartig wie ein Vogel, 
 CLIPS['harpie_fein'] = harpie_fein_clips.CLIPS
 import lamia_clips  # noqa: E402  (Lamia: der Schwanz macht die Beinarbeit)
 CLIPS['lamia'] = lamia_clips.CLIPS
+import lamia_fein_clips  # noqa: E402  (Lamia mit Schlangenkopf: dieselben Clips, dazu der Unterkiefer)
+CLIPS['lamia_fein'] = lamia_fein_clips.CLIPS
 import fuchs_clips  # noqa: E402  (Fuchsmagierin: eigene Clips nach denen der Werwoelfin)
 CLIPS['fuchsmagierin'] = fuchs_clips.CLIPS
 import fuchs_natur_clips  # noqa: E402  (natuerliche Fuchsmagierin: dieselben Clips, dazu der Unterkiefer)

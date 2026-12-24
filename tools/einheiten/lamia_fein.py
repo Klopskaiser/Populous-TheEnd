@@ -3,7 +3,7 @@
 
 Nutzervorgabe 2026-12-23: der Schwanz ist in Ordnung, Koerper, Haende und Gesicht waren zu grob, und sie
 soll ihre gespaltene Zunge zeigen. Seit 2026-12-24 Schlangenkopf statt Menschengesicht (lamia_kopf.py). Skelett, Schwanz und Gewichte kommen aus lamia.py, der Oberkoerper aus
-frau.py. Die Sheets im Spiel bleiben bei lamia.py.
+frau.py. Seit 2026-12-24 kommen auch die Sheets im Spiel von hier (fuer_sheets, Clips in lamia_fein_clips.py).
 """
 import math
 
@@ -32,11 +32,12 @@ class MASS(F.Mass):
     schulter = tuple(L.SCHULTER)
     schaedel = ((0, -0.018, 0.004), (0.0840, 0.0600, 0.0465))       # flache Decke unter dem Haar
     auge = (0.0455, 0.0640, 0.0125)
-    auge_r = 0.0140
+    auge_r = 0.0161                                                 # Nutzervorgabe 2026-12-24: Augen 15 % groesser (vorher 0.0140)
     auge_dreh = 42.0
     blick = 20.0                                                    # die Pupillen sehen schraeg nach vorn
-    lid = (0.0140, 0.0090, 0.0080)
+    lid = (0.0161, 0.01035, 0.0092)
     lid_schraeg = 14.0
+    glanz_r = 0.0010
     lid_bis = 2.05                                                  # grosse Augen: das Lid muss 76 Grad weit zugehen
     iris = 2.1
     schlitz = True
@@ -45,7 +46,7 @@ class MASS(F.Mass):
     gelenk = (-0.010, -0.014)
     ohr_spitz = True
     brust = 0.97
-    klauen = False                                                  # Versuch mit drei Klauen statt Fingern (lamia_klauen.py)
+    klauen = True                                                   # drei starre Klauen statt Finger (lamia_klauen.py), Nutzervorgabe 2026-12-24
     haut, haut_rot, haut_tief = '#E4AE8B', '#CE7A66', '#B4735A'
 
 
@@ -61,6 +62,8 @@ def rumpf_netz(rumpf_dazu=None, h=0.0026, ziel=400000):
     pk, vier = F.netz_gespiegelt(lambda p: F.feld(p, MASS, arm, rumpf_dazu), (0, -0.175, 0.845), (0.545, 0.135, F.HALS_SCHNITT + 0.026), h)
     ob = F.netz_objekt('Rumpf', pk, vier, ['haut_hell'])
     F.beschneiden(ob, lambda c: (c[:, 2] > F.HALS_SCHNITT + 0.006) | (c[:, 2] < 0.852))
+    H, f = [np.array(q) for q in (arm_punkte(1)[2], arm_punkte(1)[4])]
+    F.beschneiden(ob, lambda c: (np.abs(c * (1, 0, 0)) + c * (0, 1, 1) - H) @ f > -0.024)      # unter dem Armreif Schluss, sonst sticht das Ende durch den Handruecken
     F.duenner(ob, ziel)
     rumpf_faerben(ob)
     return ob
@@ -86,7 +89,8 @@ def hand_netz(s):
     if MASS.klauen:
         import lamia_klauen
         lamia_klauen.E = E
-        return lamia_klauen.hand_bauen(s, MASS, arm_punkte, hand_achsen)
+        mehr = {'groesse': 1.25 * lamia_klauen.GROESSE} if E.MODUS == 'sheets' else {}      # im Spiel sind die Klauen sonst nur zwei Punkte
+        return lamia_klauen.hand_bauen(s, MASS, arm_punkte, hand_achsen, **mehr)
     return F.hand_bauen(s, MASS, arm_punkte, hand_achsen, nagel='#8E2430', nagel_lang=0.011, groesse=0.96)
 
 
@@ -248,6 +252,59 @@ def reif_bauen(skelett, teile):
     return [ob, stein]
 
 
+def kiefer_dunkel(kopf):
+    """Nur fuer die Sheets: der Unterkiefer hinter den Faengen ist dunkler, damit sie sich abheben."""
+    co, _ = F.punkte(kopf)
+    x, f, z = F.kopfmass(co.T, MASS)
+    n = len(co)
+    a = np.empty(n * 4, dtype=np.float32)
+    kopf.data.color_attributes['farbe'].data.foreach_get('color', a)
+    rgb = a.reshape(-1, 4)[:, :3].astype(np.float64)
+    w = F.st(0.030, 0.050, f) * F.st(-0.012, -0.018, z) * F.st(-0.080, -0.062, z)
+    F.farbe_setzen(kopf, rgb * (1 - 0.55 * w)[:, None])
+
+
+GEDECKT = 0.86              # helle Haut und rosa Bauch ueberstrahlen sonst im Licht der Sheets
+
+
+def fuer_sheets(teile):
+    """Jedes Teil bekommt `farbe` und `maske` (Anteil der Stammesfarbe), so liest sie echse_natur.aufnehmen().
+    Die Stammesfarbe traegt allein das Haar."""
+    for o in teile:
+        me = o.data
+        if 'farbe' in me.color_attributes:
+            n = len(me.vertices)
+            a = np.empty(n * 4, dtype=np.float32)
+            me.color_attributes['farbe'].data.foreach_get('color', a)
+            rgb, maske, ecken = a.reshape(-1, 4)[:, :3].astype(np.float64), np.zeros(n), 'POINT'
+            if o.name.startswith('Haar'):
+                hell = rgb.max(axis=1)
+                rgb = np.repeat(0.86 * np.clip(hell / np.percentile(hell, 80), 0.30, 1.0)[:, None], 3, axis=1)      # Helligkeit der Straehne bleibt
+                maske[:] = 1
+            elif not o.name.startswith('Augen'):
+                rgb = rgb * GEDECKT
+        else:                                               # Teile mit einfachen Materialien
+            mat = np.empty(len(me.polygons), dtype=np.int32)
+            me.polygons.foreach_get('material_index', mat)
+            lang = np.empty(len(me.polygons), dtype=np.int32)
+            me.polygons.foreach_get('loop_total', lang)
+            rgb = np.array([tuple(E.farbe(m.name))[:3] for m in me.materials])[np.repeat(mat, lang)]
+            if o.name.startswith('Augen') and E.MODUS == 'sheets':
+                rgb[:] = F.srgb('#FFD21E')                  # ein Auge ist im Spiel kaum einen Bildpunkt breit: ganz gelb, ohne Pupille
+                co, _ = F.punkte(o)                         # und groesser
+                for s in (1, -1):
+                    w = co[:, 0] * s > 0
+                    co[w] = co[w].mean(axis=0) + (co[w] - co[w].mean(axis=0)) * 1.6
+                me.vertices.foreach_set('co', co.astype(np.float32).ravel())
+                me.update()
+            maske, ecken = np.zeros(len(rgb)), 'CORNER'
+        for name, w in (('farbe', rgb), ('maske', np.repeat(maske[:, None], 3, axis=1))):
+            if name in me.color_attributes:
+                me.color_attributes.remove(me.color_attributes[name])
+            at = me.color_attributes.new(name=name, type='FLOAT_COLOR', domain=ecken)
+            at.data.foreach_set('color', np.concatenate([w, np.ones((len(w), 1))], axis=1).astype(np.float32).ravel())
+
+
 def armreife_bauen(skelett):
     """Schmale Reife: drei duenne am Handgelenk (ueber der Naht zur Hand), eine Schlange am Oberarm."""
     teile = []
@@ -321,7 +378,8 @@ def figur_bauen():
                 g = (q - ort).length
                 aus[i] = r[i] * (1 - w[i]) + w[i] * (g if (q - ort).dot(n) >= 0 else -g)
         return aus
-    rumpf = rumpf_netz(schwanz_dazu)
+    grob = E.MODUS == 'sheets'                      # dort sind keine einzelnen Schuppen zu sehen
+    rumpf = rumpf_netz(schwanz_dazu, *((0.0036, 40000) if grob else ()))
     co, _ = F.punkte(rumpf)
     unten = np.nonzero(co[:, 2] < 1.0)[0]
     a = rumpf.data.color_attributes['farbe']
@@ -331,7 +389,7 @@ def figur_bauen():
             a.data[int(i)].color = (*c, 1.0)
     alt.gewichte(rumpf, skelett)
     K.E = E
-    kopf = F.kopf_bauen(m, arm, h=0.0018, punkte_ziel=400000)      # nicht ausduennen: sonst verschmieren die Schuppen
+    kopf = F.kopf_bauen(m, arm, h=0.0018, punkte_ziel=60000 if grob else 400000)      # nicht ausduennen: sonst verschmieren die Schuppen
     F.kopf_gewichte(kopf, m, alt, skelett)
     bpy.ops.object.select_all(action='DESELECT')
     for o in (rumpf, kopf):
@@ -339,6 +397,8 @@ def figur_bauen():
     bpy.context.view_layer.objects.active = kopf
     bpy.ops.object.join()                           # die Schuppen laufen ueber die Naht am Hals
     K.schuppen(kopf, m)
+    if grob:
+        kiefer_dunkel(kopf)
     gesicht = gesicht_dazu(kopf, skelett) + [zunge_bauen(skelett)]
     # alter Koerper: nur der Schwanz bleibt
     co, _ = F.punkte(koerper)
@@ -386,5 +446,7 @@ def figur_bauen():
     skelett.data.transform(schub)
     bpy.context.view_layer.update()
     skelett.hide_render = True
+    if E.MODUS in ('sheets', 'bild', 'entwurf'):
+        fuer_sheets(teile)
     E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.vertices)) for o in teile))
     return E.bewegung.Figur(skelett, koerper, arm_punkte, L.HUEFTE, L.KNIE, L.KNOECHEL, {o.name: o for o in teile})

@@ -96,7 +96,7 @@ vorigen. Am Clipende läuft der Nachlauf aus, deshalb sollten die Schlüssel dor
 je Clip „Rute in idle: … frei“ oder wie tief sie in Körper oder Rock steckt. Im Menü hat der Rock der Füchsin hinten nur ein
 Loch für die Rute statt des Schlitzes, und der Wölfin fehlen die Fellzacken hinten am Schenkel.
 
-**Feine Figuren nur für das Menü** (seit 2026-12-23): `lamia_fein` und `harpie_fein`. Skelett, Schwanz, Schwingen und
+**Feine Figuren** (seit 2026-12-23, seit 2026-12-24 beide auch für die Sheets): `lamia_fein` und `harpie_fein`. Skelett, Schwanz, Schwingen und
 Bewegungen kommen aus `lamia.py` und `harpie.py`, Kopf, Oberkörper, Hände, Haar und Oberteil aus `frau.py` (Abstandsfelder,
 Farbe je Punkt). Maße und Farben stehen je Figur in der Klasse `MASS`. Zusätzliche Knochen: `jaw`, `lid.L/.R`, bei der Lamia
 `tongue1` bis `tongue5`; `blinzeln` und `zuengeln` in `menue_clips.py` bewegen sie. `lamia menue` und `harpie menue` bauen
@@ -106,8 +106,8 @@ noch die alten groben Modelle in dieselbe GLB, also nicht mehr verwenden.
 in `FANG` (hängen außen am schmaleren Unterkiefer vorbei), Schuppen und Farben in `schuppen()` (läuft über Kopf und Rumpf, nachdem beide
 verbunden sind). `MASS.ort` stellt die Kopfhöhe und damit die Halslänge, `MASS.blick` die Pupillen, `MASS.lid_bis` die Länge des Oberlids.
 Wo sich die Schuppen auflösen, steht am Ende von `schuppen()` (`hoehe` an Brust und Schultern, `hu` an der Hüfte); der Rumpf wird dafür nicht
-ausgedünnt. Schnelle Bilder ohne Bau der Figur: `lamia_kopf_probe.py` (rund eine Minute). Versuch mit drei starren Klauen statt Fingern:
-`lamia_klauen.py`, im Modell mit `MASS.klauen = True`. Hintergrund und nächste Schritte: `LAMIA_SCHLANGENKOPF.md`.
+ausgedünnt. Schnelle Bilder ohne Bau der Figur: `lamia_kopf_probe.py` (rund eine Minute). Hände mit drei starren Klauen statt
+Fingern: `lamia_klauen.py` (`MASS.klauen`). Hintergrund und nächste Schritte: `LAMIA_SCHLANGENKOPF.md`.
 
 **Beine der Harpie im Menü** (`harpie_bein.py`, seit 2026-12-23): ein Abstandsfeld für Schenkel, Lauf, Ballen und drei Zehen, darüber
 Schuppen als Zellen um Keimpunkte (`keime`). Maße stehen in `FORM` und `ZEHEN` (Fächer, Länge, Kralle), Töne in `FARBEN`. Je Zehe
@@ -530,6 +530,14 @@ Fell des Spiels zeigt `modell_ansehen.gd` (Aufruf im Kopf der Datei).
 - Diese Variante liegt nur hier, nicht in der Kopie unter `gymnastikschuh\einheiten`.
 
 ## Lamia (`lamia.py`, `lamia_clips.py`, Einheit `lamia`)
+
+**Seit 2026-12-24 kommen die Sheets im Spiel aus der feinen Figur `lamia_fein`** (Schlangenkopf, Klauen, Abschnitt oben):
+`lamia_fein sheets [clip,clip]` schreibt nach `sheets\shaman_lamia`. Die Clips sind die aus `lamia_clips.py`; `lamia_fein_clips.py`
+öffnet dazu das Maul (`MAUL`, Grad je Bild) und hält die Klauen offen statt gefaltet. `fuer_sheets()` in `lamia_fein.py` legt Farbe und
+Stammesfarbe je Punkt an, das Bild macht `echse_natur.aufnehmen()`. Nur für die Sheets übertrieben, weil ein Bildpunkt gut 2 cm breit ist:
+Fänge (`lamia_kopf.SPIEL_FANG`), Klauen 25 % größer, Augen ganz gelb und 1,6-mal so groß, Kiefer hinter den Fängen dunkler, helle Töne
+gedeckter (`GEDECKT`). `lamia sheets` schreibt nur noch nach `sheets\shaman_lamia_alt`; der Rest dieses Abschnitts beschreibt die alte
+Figur, deren Skelett, Schwanz und Clips weiter verwendet werden.
 
 Seit 2026-12-11. **Stand: das Modell ist abgenommen („ja, passt, kannst die Animationen umsetzen“,
 2026-12-11). Alle 13 Sheets sind gerendert (`sheets\shaman_lamia`), die Abnahme der Animationen

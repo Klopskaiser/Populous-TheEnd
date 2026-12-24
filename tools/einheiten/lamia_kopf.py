@@ -27,6 +27,7 @@ WINKEL = 0.004                  # Maulwinkel (f)
 LOCH = (0.0175, 0.1235, 0.0010)
 GRUBE = (0.0400, 0.0960, 0.0040)                # Waermegrube zwischen Nasenloch und Auge
 FANG = [(0.0345, 0.0980, -0.0150, 0.0062), (0.0365, 0.1010, -0.0270, 0.0056), (0.0370, 0.0995, -0.0420, 0.0042), (0.0362, 0.0945, -0.0560, 0.0024), (0.0350, 0.0885, -0.0665, 0.0004)]
+SPIEL_FANG = [(a * 1.10, b, -0.012 + (c + 0.015) * 1.55, d * 2.1) for a, b, c, d in FANG]
 TOENE = {'rot': '#B3282D', 'dunkel': '#6E141C', 'rosa': '#F2A7B4', 'rosa_tief': '#DD8799', 'fuge': '#4A0E14', 'maul': '#7E2436', 'schwarz': '#1E0A0C'}
 
 
@@ -110,7 +111,9 @@ def scheitel(m, n, rng, f_von=0.006, f_bis=-0.070, weg=0.0012):
 
 
 def faenge(m, skelett):
-    """Zwei lange, nach hinten gebogene Giftzaehne; sie gehoeren zum Oberkopf."""
+    """Zwei lange, nach hinten gebogene Giftzaehne; sie gehoeren zum Oberkopf. In den Sheets ist ein Bildpunkt gut 2 cm breit:
+    dort sind sie dicker, laenger und stehen etwas weiter aussen, sonst waeren sie nicht zu sehen."""
+    FANG = SPIEL_FANG if E.MODUS == 'sheets' else globals()['FANG']
     bm = bmesh.new()
     for s in (1, -1):
         pk = [F.welt(s * a[0], a[1], a[2], m) for a in FANG]

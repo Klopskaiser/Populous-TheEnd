@@ -358,7 +358,7 @@ def c_stand(fig, e, i, n):
     return P(st())
 
 
-def c_idle(fig, e, i, n):
+def c_idle(fig, e, i, n, beten=beten):
     """Andacht: sie legt die Haende vor der Brust zusammen und senkt den Kopf; dabei richtet
     sich das Schwanzende neben ihr auf wie ein Krummstab und wiegt hin und her. Dann sieht sie
     hin, und er legt sich wieder ab."""
@@ -578,7 +578,7 @@ def sitz(fig, p):
     return pk, hw
 
 
-def c_sit(fig, e, i, n):
+def c_sit(fig, e, i, n, beten=beten):
     """Sitzt tief in ihrem eingerollten Schwanz, die Haende im Schoss gefaltet, den Kopf geneigt."""
     p = P(pose(rumpf(vor=6, kopf_nick=14), hals(6), beten(0.15), ort=(0.0, 0.0, -0.33)))
     pk, hw = sitz(fig, p)
@@ -683,7 +683,7 @@ def liegend(drehung, *teile, mitte=True):
     return P(pose(p, liegt=True, mitte=mitte, boden=False, passen=False))
 
 
-def c_airborne(fig, e, i, n):
+def c_airborne(fig, e, i, n, beuge=80):
     """Flug: waagerecht, Bauch nach unten, je Bild 360/n Grad um die Hochachse weitergedreht.
     Die Arme rudern, durch den Schwanz laeuft eine Schlangenlinie. Sie ist so eng gelegt, dass
     der Schwanz nicht weiter reicht als der Kopf auf der anderen Seite: so fuellt die Figur das
@@ -691,8 +691,8 @@ def c_airborne(fig, e, i, n):
     w = 2 * math.pi * i / n
     a, b = math.sin(w), math.cos(w)
     p = liegend(-45.0 - 360.0 * i / n,
-                arm(1, ab=64 + 14 * a, dreh=-85, vor=-3, beuge=80 - 16 * a),
-                arm(-1, ab=64 - 14 * a, dreh=-85, vor=-3, beuge=80 + 16 * a),
+                arm(1, ab=64 + 14 * a, dreh=-85, vor=-3, beuge=beuge - 16 * a),
+                arm(-1, ab=64 - 14 * a, dreh=-85, vor=-3, beuge=beuge + 16 * a),
                 rumpf(vor=-8, seit=5 * a, kopf_nick=-18, kopf_dreh=12 * b), hals(-8), mitte=False)
     pk, weit = welle(i / n, 100, 110, 1.60, hub=0.05, ringel=0.8)
     if i == 0:
