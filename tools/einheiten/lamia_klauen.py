@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Klauenhand der Lamia: VERSUCH vom 2026-12-24 (Nutzervorgabe), nur auf Probebildern; im Modell erst mit MASS.klauen = True.
+"""Klauenhand der Lamia (Nutzervorgabe 2026-12-24, im Modell ueber MASS.klauen = True).
 
 Keine Finger mit langen Naegeln, sondern drei starre, fingerlange Klauen: zwei Fingerklauen und eine Daumenklaue, etwas dicker
-als Finger, an einer etwas kleineren Handflaeche. Handmass wie in frau.hand_feld: a laengs, b zur Daumenseite, c zur Handflaeche."""
+als Finger. Groesse der Hand: GROESSE. Handmass wie in frau.hand_feld: a laengs, b zur Daumenseite, c zur Handflaeche."""
 import math
 
 import bmesh
@@ -20,6 +20,8 @@ KLAUEN = [((0.0690, 0.0165, 0.0000), (0.98, 0.13, 0.10), 0.0920, 0.0112, 48),
           ((0.0330, 0.0070, 0.0270), (0.50, 0.02, 0.86), 0.0760, 0.0108, 52)]         # Daumen: innen an der Handflaeche, den Fingerklauen gegenueber
 DICKE = [(0.0, 1.0), (0.25, 0.97), (0.5, 0.80), (0.7, 0.57), (0.88, 0.27), (1.0, 0.03)]
 HORN = ('#8A3A38', '#4A1A1E', '#160A0C')
+GROESSE = 1.15                                                      # Nutzervorgabe 2026-12-24: Hand 20 % groesser (vorher 0.96)
+GELENK = 0.96 / GROESSE                                             # das Handgelenk waechst nicht mit: Unterarm und Armreife bleiben
 
 
 DAUMEN_BEUGE = (0.95, 0.0, -0.30)                                   # er kruemmt sich den Fingerklauen entgegen
@@ -40,7 +42,7 @@ def bahn(k, n=22):
 
 
 def hand_feld(p):
-    d = F._kapsel(p, (-0.040, 0.0, 0.0), (0.002, 0.0, 0.0), 0.0258, 0.0235, flach=((0, 0, 1), 0.78))        # Handgelenk wie bei der Fingerhand
+    d = F._kapsel(p, (-0.040, 0.0, 0.0), (0.002, 0.0, 0.0), 0.0258 * GELENK, 0.0235 * (0.35 + 0.65 * GELENK), flach=((0, 0, 1), 0.78))        # Handgelenk wie bei der Fingerhand
     hand = None
     for ort, r, _, rad, _ in KLAUEN[:2]:
         s = F._kapsel(p, (0.006, ort[1] * 0.55, 0.0), (ort[0] - 0.006, ort[1], 0.0), 0.0150, 0.0128)
@@ -54,7 +56,7 @@ def hand_feld(p):
     return d.astype(np.float32)
 
 
-def hand_bauen(s, m, arm_punkte, hand_achsen, groesse=0.96):
+def hand_bauen(s, m, arm_punkte, hand_achsen, groesse=GROESSE):
     hand = np.array(arm_punkte(s)[2])
     f, innen, vorn = hand_achsen(s)
     h = 0.00125
@@ -66,9 +68,9 @@ def hand_bauen(s, m, arm_punkte, hand_achsen, groesse=0.96):
     if np.linalg.det(achsen) < 0:
         vier = vier[:, ::-1]
     ob = F.netz_objekt('Hand' + ('.L' if s > 0 else '.R'), welt(pk), vier, ['haut_hell'])
-    F.beschneiden(ob, lambda c: (c - hand) @ np.array(f) < -0.036 * groesse)
+    F.beschneiden(ob, lambda c: (c - hand) @ np.array(f) < -0.036 * 0.96)
     F.groesste_insel(ob)
-    F.duenner(ob, 7000)
+    F.duenner(ob, 14000)
     co, no = F.punkte(ob)
     q = (co - hand) @ achsen.T / groesse
     rgb = F.haut_ton(co, m, 11)

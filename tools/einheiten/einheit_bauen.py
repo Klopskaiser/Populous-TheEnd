@@ -49,7 +49,8 @@ MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
 # Name des Laufs fuer Protokoll und Zwischenbild: zwei Laeufe mit verschiedenen Clips stoeren sich nicht
 LAUF = '_'.join([EINHEIT, MODUS] + [a.replace(',', '-').replace(':', '_') for a in ARGS[2:3] if MODUS in ('sheets', 'probe', 'posen')] + (ARGS[2:4] if 'messen' in ARGS else []))
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
-                   'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia'}
+                   'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia_alt'}
+ORDNER_IM_SPIEL['lamia_fein'] = 'shaman_lamia'       # seit 2026-12-24 das Aussehen der Lamia im Spiel (Schlangenkopf)
 ORDNER_IM_SPIEL['werwoelfin_wild'] = 'shaman_werewolf_wild'     # seit 2026-12-23 das Aussehen der Werwoelfin im Spiel
 ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy_alt'
 ORDNER_IM_SPIEL['harpie_fein'] = 'shaman_harpy'      # seit 2026-12-23 das Aussehen der Harpie im Spiel
@@ -2029,8 +2030,9 @@ def figur_bauen(name):
         harpie.E = frau.E = harpie_fein.E = wolf_wild.E = echse_natur.E = sys.modules[__name__]
         globals()['aufnehmen_comic'] = echse_natur.aufnehmen     # Farbe und Stammesfarbe je Punkt
         return harpie_fein.figur_bauen()
-    if name == 'lamia_fein':            # nur fuer das Kampagnenmenue: feiner Oberkoerper, siehe lamia_fein.py
-        lamia.E = frau.E = lamia_fein.E = wolf_wild.E = sys.modules[__name__]
+    if name == 'lamia_fein':            # Schlangenkopf, seit 2026-12-24 auch fuer die Sheets: lamia_fein.py
+        lamia.E = frau.E = lamia_fein.E = wolf_wild.E = echse_natur.E = sys.modules[__name__]
+        globals()['aufnehmen_comic'] = echse_natur.aufnehmen     # Farbe und Stammesfarbe je Punkt
         return lamia_fein.figur_bauen()
     if name == 'fuchsmagierin':         # Statur der Werwoelfin, eigener Kopf, Rute und Robe: fuchs.py
         wolf.E = fuchs.E = sys.modules[__name__]

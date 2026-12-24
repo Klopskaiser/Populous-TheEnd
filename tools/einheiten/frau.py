@@ -57,6 +57,7 @@ class Mass:
     blick = None                        # Blickachse gegen die Augachse zurueckgedreht (Grad), sonst fast gleichlaufend
     lid = (0.0162, 0.0074, 0.0050)      # Lidspalte: halbe Breite, nach oben, nach unten
     lid_schraeg = 7.0                   # aeusserer Winkel hoeher (Grad)
+    glanz_r = 0.0016                    # Lichtpunkt im Auge; er muss unter das geschlossene Lid passen
     lid_bis = 1.25                      # so weit reicht die Schale des Oberlids nach hinten (Bogenmass)
     schlitz = False                     # Schlitzpupille
     nase_ruecken = 0.0                  # + = gebogener Nasenruecken
@@ -626,7 +627,7 @@ def augen_bauen(m, skelett, mats):
                     fl = bm.faces.new((reihen[i - 1][k], reihen[i][k], reihen[i][k2], reihen[i - 1][k2]))
                 fl.material_index = ringe[i][1] if i > 1 else 3
                 fl.smooth = True
-        E.kugel(bm, auge_welt(-0.0030 * s, 0.0036, R - 0.0005, s, m), (0.0016 * m.mass,) * 3, seg=8, mat=4)
+        E.kugel(bm, auge_welt(-0.0030 * s, 0.0036, R - 0.0005, s, m), (m.glanz_r * m.mass,) * 3, seg=8, mat=4)
     ob = E.objekt('Augen', bm, list(mats))
     return starr_an(ob, skelett, 'head')
 

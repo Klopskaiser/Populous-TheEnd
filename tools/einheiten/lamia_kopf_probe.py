@@ -4,7 +4,7 @@ Minute, zwei nebeneinander moeglich:
 
     blender-launcher.exe --background --factory-startup --python D:/game/Populous-TheEnd/tools/einheiten/lamia_kopf_probe.py -- bueste|maul|klauen
 
-schreibt bilder/lamia_schlange_<name>.png; klauen: Hand mit Fingern und Versuch mit Klauen (lamia_klauen.py) nebeneinander."""
+schreibt bilder/lamia_schlange_<name>.png; klauen: Klauenhand (lamia_klauen.py)."""
 import math
 import os
 import runpy
@@ -37,14 +37,10 @@ def bauen(modul, einheit, teile):
     if WAS == 'klauen':
         F.beschneiden(LF.rumpf_netz(h=0.0036, ziel=40000), lambda c: np.abs(c[:, 0]) < 0.27)       # nur die Arme
         a = LF.arm_punkte(1)
-        for klauen in (False, True):
-            M.klauen = klauen
-            haende = [LF.hand_netz(s) for s in (1,)]
-            name = 'hand_klauen' if klauen else 'hand_finger'
-            for zusatz, neigung, drehungen in (('', 8, (0, 60, 150, 270)), ('_unten', -35, (-30, 20, 270, 320))):
-                bild(name + zusatz, a[2] + a[4] * 0.06, 0.32, drehungen, neigung=neigung, px=700)
-            for o in haende:
-                bpy.data.objects.remove(o)
+        LF.hand_netz(1)
+        LF.armreife_bauen(sk)
+        for zusatz, neigung, drehungen in (('', 8, (0, 60, 150, 270)), ('_unten', -35, (-30, 20, 270, 320))):
+            bild('hand_klauen' + zusatz, a[2] + a[4] * 0.06, 0.32, drehungen, neigung=neigung, px=700)
         return
     kopf = F.kopf_bauen(M, LF.arm, h=0.0018, punkte_ziel=400000)
     rumpf = LF.rumpf_netz()

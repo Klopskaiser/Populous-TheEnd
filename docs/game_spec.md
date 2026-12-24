@@ -442,16 +442,19 @@ diese sechs Hauptkampagnen.
   beide zusammen, das Licht bleibt stehen. Wer im Schwung loslässt, dreht sie kurz weiter. Beim Wechsel der Kampagne steht sie
   wieder in der Grundansicht (`ShamanStage.turn_by`, `DRAG_TURN`, `SPIN_KEEP`). Ihr Bild ist seitlich und oben größer als die Fläche,
   die die Maus annimmt (`ShamanStage.MARGIN`), damit ausgebreitete Flügel nicht abgeschnitten werden.
-- **Lamia und Harpie sind für das Menü fein neu gebaut** (Nutzervorgabe 2026-12-23; die Sprites der Lamia bleiben): eigenes Gesicht mit
+- **Lamia und Harpie sind für das Menü fein neu gebaut** (Nutzervorgabe 2026-12-23; die Sprites der Lamia folgten am 2026-12-24): eigenes Gesicht mit
   beweglichen Lidern und Kiefer, Haar aus einzelnen Strähnen, natürlicher Oberkörper mit Bauchnabel. Die Lamia hat menschliche
   Hände und zeigt ihre gespaltene Zunge; der Schwanz blieb (Gesicht und Oberteil der Lamia sind seit 2026-12-24 ersetzt, siehe
   nächster Punkt). Die Harpie hat flache, gefiederte Unterarme
   passend zu den Schwingen und sturmzerzaustes Haar mit Schopffedern; die Flügel blieben.
-- **Schlangenkopf der Lamia** (Nutzervorgabe 2026-12-24, Kopfform abgenommen; bisher nur im Menü, die Sprites haben noch das
-  Menschengesicht): flacher, breiter Vipernkopf statt des Menschengesichts, groß genug für den Menschenoberkörper; **die Fangzähne sind
+- **Schlangenkopf der Lamia** (Nutzervorgabe 2026-12-24, abgenommen am selben Tag; im Kampagnenmenü, im Icon der Kampagnenauswahl und in den
+  Sprites): flacher, breiter Vipernkopf statt des Menschengesichts, groß genug für den Menschenoberkörper; **die Fangzähne sind
   immer sichtbar**, auch bei geschlossenem Maul. **Kein Oberteil, keine Halskette**: das Haar fällt über die Brust, Haut darf zu sehen sein. Rote Schuppen
   oben, rosa Kehle; sie reichen bis auf Brust und Schultern und verlieren sich dort einzeln in der Haut, ebenso die des Schwanzes an der
-  Hüfte. Haar in Stammesfarbe, spitze Ohren, Stirnreif und Armreife bleiben. Sie züngelt bei
+  Hüfte. **Klauenhände**: zwei starre, fingerlange Fingerklauen und innen an der Handfläche ihnen gegenüber eine Daumenklaue, keine Finger;
+  die Hand ist bewusst groß, die Augen sind 15 % größer als im Entwurf. In den Sprites reißt sie bei Schlag, Stoß, Schwanzhieb und Zauber das
+  Maul auf.
+  Haar in Stammesfarbe, spitze Ohren, Stirnreif und Armreife bleiben. Sie züngelt bei
   geschlossenem Maul, am Ende ihrer Geste faucht sie mit offenen Armen.
 - **Beine der Harpie im Menü** (Nutzervorgabe 2026-12-23 mit Vorlagenbild, nur die Beine zählen): sandfarbene Vogelhaut bis zum
   oberen Schenkel mit großen unregelmäßigen Platten, einer Platte auf dem Knie und Querschilden auf Lauf und Zehen. Drei Zehen mit
