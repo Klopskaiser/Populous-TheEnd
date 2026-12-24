@@ -105,7 +105,9 @@ Animation, für die ein solcher Ordner kein Sheet hat, zeichnet die klassische S
 Geliefert sind bisher `shaman_werewolf`, seit 2026-12-11 spätabends `shaman_harpy` und `shaman_lamia` und seit
 2026-12-11 nachts `shaman_fox_mage` (je 13 Sheets;
 `attack` und `jump` braucht nur der Brave). Die Werwölfin zeichnet seit 2026-12-23 aus `shaman_werewolf_wild/`
-(`UnitSpriteLibrary.ART_FOLDERS`); `shaman_werewolf/` ist ihre frühere Fassung und wird nicht mehr gezeigt.
+(`UnitSpriteLibrary.ART_FOLDERS`); die frühere Fassung `shaman_werewolf/` ist gelöscht.
+Ebenso die Fuchsmagierin: `shaman_fox_mage_natural/`; die frühere Fassung `shaman_fox_mage/` ist gelöscht.
+Die Drachenmaid zeichnet seit 2026-12-23 aus `shaman_dragon_maid_graceful/` (ein Angriff: `shove`, ohne `punch` und `kick`); `shaman_dragon_maid_natural/` bleibt als Variante liegen und wird nicht gezeichnet, die erste Fassung `shaman_dragon_maid/` ist gelöscht.
 Krieger und Techniker werden seit 2026-12-10 aus einer 3D-Figur gerendert (`tools/einheiten/LIESMICH.md`),
 seit 2026-12-11 auch der Brave (dieselbe Figur ohne Ausrüstung) und seit 2026-12-11 abends Feuerkrieger und
 Prediger, die Schamanin aus ihrer eigenen; die Stammesfarbe (Maske) trägt der Lendenschurz, beim Prediger
@@ -326,8 +328,10 @@ Die zugehörigen Stufentexturen heißen ebenfalls nach dem `<kind>` — für die
 ### Schamaninnen im Kampagnenmenü — `models/shamans/<name>.glb`, `ui/campaign/portrait_<schamanin>.png`
 
 Seit 2026-12-22, `ShamanStage` und `CampaignScreen`. Das Modell entsteht mit `tools/einheiten/menue.py` und bringt die
-Clips `idle` (Schleife) und `gesture` mit; das Material `campaign_fur` ersetzt das Spiel durch seinen Fell-Shader. Bisher
-nur die Werwölfin, seit 2026-12-23 `werewolf_wild.glb` (`werewolf.glb` ist die frühere Fassung). Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
+Clips `idle` und `gesture` mit, die Werwölfin dazu `track` und `stretch`; alle beginnen und enden in derselben Haltung. Das
+Material `campaign_fur` ersetzt das Spiel durch seinen Fell-Shader, Materialien `koerper…` zeigen die Punktfarben. Seit
+2026-12-23 alle sechs: `werewolf_wild`, `lamia`, `dragon_maid_graceful`, `fairy_queen`, `harpy`, `fox_mage`; `lamia` und `harpy` entstehen aus den Einheiten `lamia_fein` und
+`harpie_fein` (16 und 26 MB; aus `harpie_fein` entstehen seit 2026-12-23 auch die Sprites `shaman_harpy`). Die Drachenmaid ist seit 2026-12-23 `dragon_maid_graceful` (aus `drachenmaid_anmut`); `dragon_maid` (27 MB, aus `drachenmaid_natur`) bleibt als Variante liegen. Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
 Entwurfsbildern.
 
 ### Fahrzeuge und Golem — `models/units/<kind>.glb`
@@ -345,7 +349,7 @@ Größenreferenz die Platzhalter:
 
 | `golem.glb` | Golem (Zauber 13) | Modell **4 m hoch gebaut** (`Golem.MODEL_HEIGHT`) — das Spiel skaliert es auf `Balance.GOLEM_HEIGHT` (5,25 m, so hoch wie der Wachturm); schlanke Figur, im Spiel 2,3 m breit × 1,8 m tief, Ursprung an den Füßen mittig; Platzhalter: Beine, Rumpf, Schultern, Kopf, zwei hängende Arme | **`AnimationPlayer`** (optional) mit den Clips `idle` / `walk` / `slam` / `kick` / `swat` / `death` (s. u.). **`Flag`** (`MeshInstance3D`, optional): Teil in Stammesfarbe (leuchtet leicht) — beim Projektmodell seit 2026-11-17 eine **Raute auf der Brust** (die Figur trägt jetzt einen weißen Gymnastikanzug; vorher die Krawattenschleife der Schuluniform). `grow` und `stomp` seit 2026-11-17 in der **niedlichen Fassung** wie beim Dämonengolem (Namen und Zeiten unverändert). **`Arm`** (`Node3D`, optional, nur für Modelle ohne Clips): Schulter-Pivot beider Arme, schwingt beim Angriff um seine X-Achse. |
 | `golem_demon.glb` | Dämonengolem (Zauber 14) | Modell **4 m hoch gebaut** wie `golem.glb`; das Spiel skaliert es auf seine Größe (2 m beim Erscheinen, +3 m je Wachstumsstufe, seit 2026-11-17) und zeigt es **25 % breiter und tiefer** als den Golem gleicher Höhe (`DemonGolem.model_scale`). Die Figur mit den Jeansschuhen, muskulöser; fehlt die Datei: derselbe Platzhalter wie beim Golem | Wie `golem.glb`: **`AnimationPlayer`** mit denselben 16 Clipnamen und Zeiten, **`Flag`** (Krawattenschleife). `walk` deckt 2,575 m je Durchlauf (`DemonGolem.WALK_CLIP_STRIDE`). Erzeugt von `D:\game\gymnastikschuh\golem_export.mjs` aus `jeans_variante/out/avatar_1_example_daemon.vrm`. Seit 2026-11-17 mit der **niedlichen Fassung** von `grow` und `stomp` (`--bewegung=./golem_bewegung_niedlich.mjs`: Schuhspitzen nach innen, graziles Strecken, Mädchensprung) — Namen und Zeiten unverändert. |
-| `golem_genesis.glb` | Genesisgolem (Zauber 15) | Modell **4 m hoch gebaut** wie `golem.glb` und im Spiel genauso skaliert (seit 2026-12-07 gleichmäßig, `Golem.model_scale`; vorher 10 % niedriger als breit). Die Figur mit den rosa Schuhen in Shorts und Top, seit 2026-12-07 das überarbeitete Modell („Golem fein“, eigene Texturen `golem_genesis_top_*`, `golem_genesis_shorts_*`); fehlt die Datei: derselbe Platzhalter wie beim Golem | Wie `golem.glb`: **`AnimationPlayer`** mit denselben Clipnamen und Zeiten, **`Flag`** (Raute auf der Brust). `walk` deckt 2,681 m je Durchlauf (`GenesisGolem.WALK_CLIP_STRIDE`), `crab_walk` 1,038 m. Erzeugt von `golem_fein/golem_fein_export.mjs` aus `out/golem_fein/genesis_vorlage.vrm` (Werkstatt, `LIESMICH_POPULOUS.md`, „Golem fein“). |
+| `golem_genesis.glb` | Genesisgolem (Zauber 15) | Modell **4 m hoch gebaut** wie `golem.glb` und im Spiel genauso skaliert (seit 2026-12-07 gleichmäßig, `Golem.model_scale`; vorher 10 % niedriger als breit). Die Figur mit den rosa Schuhen in Shorts und Top, seit 2026-12-07 das überarbeitete Modell („Golem fein“, eigene Texturen `golem_genesis_top_*`, `golem_genesis_shorts_*`); fehlt die Datei: derselbe Platzhalter wie beim Golem | Wie `golem.glb`: **`AnimationPlayer`** mit denselben Clipnamen und Zeiten, **`Flag`** (Raute auf der Brust). `walk` deckt 2,691 m je Durchlauf (`GenesisGolem.WALK_CLIP_STRIDE`), `crab_walk` 1,042 m. Seit 2026-12-23 mit dem rosa Schuh des HD-Golems, erzeugt von `golem_fein/genesis_hd_bauen.sh` (Werkstatt, `LIESMICH_POPULOUS.md`, „Genesisgolem mit dem Schuh des HD-Golems“). |
 | `golem_angel.glb` | Engelsgolemin (Zauber 17, 2026-12-19) | Modell **4 m hoch gebaut** wie `golem.glb`, im Spiel gleichmäßig skaliert (`Golem.model_scale`), 6 m beim Erscheinen. Der Ballettgolem: Albino-Haut, rosa Anzug, Ballettschuhe an Füßen, Händen und als Kopf, 32.920 Dreiecke (seit 2026-12-22 Beinbänder ohne Einschnitt in die Haut) | Wie `golem.glb`: **`AnimationPlayer`** mit denselben 41 Clipnamen und Zeiten, **`Flag`** (Raute auf der Brust). `walk` deckt 2,697 m je Durchlauf (`AngelGolem.WALK_CLIP_STRIDE`), `crab_walk` 1,044 m. Kopie von `D:\game\gymnastikschuh\ballett_variante\out\golem\ballett_golem.glb` (Werkstatt, `ballett_variante/LIESMICH.md`). |
 
 Das Katapult ohne `Arm` feuert trotzdem — nur ohne die Schnapp-Animation; der Golem
@@ -510,9 +514,9 @@ Seit 2026-12-05 liegen alle vier hier. Erzeugt werden sie mit
 - **Sprachaufnahmen der Missionen** (seit 2026-12-20): `audio/voice/<mission>/<zeile>.ogg`, auch
   .wav oder .mp3. `<mission>` ist die Kennung aus `MissionCatalog` (`wolf_1`), `<zeile>` die
   Kennung der Textzeile (`w1_intro_1` …; alle Zeilen mit Sprecher und Text stehen in der Funktion
-  `lines()` des Missionsskripts, für I.1 `scripts/missions/mission_wolf_1.gd`). Fehlt die Datei,
-  liest die Sprachausgabe des Systems den Text als Platzhalter vor; die Textbox bleibt so lange
-  stehen, wie die Aufnahme dauert.
+  `lines()` des Missionsskripts, für I.1 `scripts/missions/mission_wolf_1.gd`). Die
+  vorhandenen .mp3 sind Platzhalter der Windows-Stimmen (`tools/stimmen/LIESMICH.md`); eine .ogg
+  oder .wav daneben geht vor. Die Textbox bleibt so lange stehen, wie die Aufnahme dauert.
 
 - Format: **.ogg** (empfohlen) oder .wav (auch .mp3 wird gelesen).
 - **Neue Sounddateien wirken sofort** — sie werden notfalls direkt von der Platte

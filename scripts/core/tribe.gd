@@ -340,6 +340,11 @@ const SPELL_PREREQUISITES: Dictionary = {
 ## limited by the set it is handed (set_spells), so there is no second list for them.
 var mission_limits: bool = false
 var mission_buildings: Array[StringName] = []
+## Campaign missions (user spec 2026-12-23, I.4): the tribe's people on foot see at most
+## `sight_cap` metres and attack on their own only from `aggro_cap` metres on. INF = the
+## ordinary values. Set by the mission's script, never in a skirmish.
+var sight_cap: float = INF
+var aggro_cap: float = INF
 
 
 ## Whether this tribe may place a building of `kind` (asset_kind) right now.

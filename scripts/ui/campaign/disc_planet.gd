@@ -60,6 +60,41 @@ const LOOKS: Dictionary = {
 		"air": Color(0.70, 0.80, 1.0), "clouds": 0.30, "cloud_tint": Color(0.86, 0.90, 1.0),
 		"pearl": Color(0.78, 0.80, 0.88),
 	},
+	# The first worlds of the other five campaigns (placeholders since 2026-12-23, a draft
+	# after docs/kampagne/03_welten.md).
+	&"perlgrund": {
+		"sand": Color(0.86, 0.78, 0.56), "low": Color(0.42, 0.56, 0.28), "high": Color(0.60, 0.66, 0.36),
+		"rock": Color(0.66, 0.58, 0.48), "under": Color(0.50, 0.44, 0.36), "tree_count": 90, "tree_size": 0.46,
+		"trees": "models/trees/tree_palm.glb", "air": Color(0.40, 0.90, 1.0), "clouds": 0.30,
+		"pearl": Color(0.90, 0.42, 0.48),
+		"water_shallow": Color(0.35, 0.85, 0.85), "water_deep": Color(0.10, 0.52, 0.66),
+	},
+	&"glutpfad": {
+		"sand": Color(0.50, 0.15, 0.04), "low": Color(0.12, 0.11, 0.12), "high": Color(0.23, 0.20, 0.20),
+		"rock": Color(0.17, 0.15, 0.16), "under": Color(0.20, 0.12, 0.11), "tree_count": 0,
+		"air": Color(1.0, 0.35, 0.12), "clouds": 0.30, "cloud_tint": Color(0.52, 0.42, 0.40),
+		"pearl": Color(0.92, 0.34, 0.12),
+		"water_shallow": Color(1.0, 0.46, 0.06), "water_deep": Color(0.85, 0.16, 0.02),
+	},
+	&"stillwinkel": {
+		"low": Color(0.32, 0.50, 0.25), "high": Color(0.56, 0.62, 0.36), "tree_count": 170, "tree_size": 0.46,
+		"trees": "models/trees/tree_leaf.glb", "air": Color(1.0, 0.60, 0.90), "clouds": 0.36,
+		"cloud_tint": Color(1.0, 0.93, 0.97), "pearl": Color(0.94, 0.56, 0.80),
+		"water_shallow": Color(0.30, 0.66, 0.78), "water_deep": Color(0.10, 0.32, 0.56),
+	},
+	&"hochhorst": {
+		"low": Color(0.44, 0.48, 0.30), "high": Color(0.62, 0.60, 0.44), "rock": Color(0.56, 0.52, 0.47),
+		"tree_count": 60, "tree_size": 0.40, "air": Color(0.98, 0.88, 0.52), "clouds": 0.46,
+		"pearl": Color(0.94, 0.80, 0.34),
+		"water_shallow": Color(0.24, 0.58, 0.72), "water_deep": Color(0.06, 0.26, 0.50),
+	},
+	&"spiegelmoor": {
+		"sand": Color(0.30, 0.26, 0.24), "low": Color(0.24, 0.27, 0.20), "high": Color(0.38, 0.36, 0.34),
+		"rock": Color(0.32, 0.30, 0.34), "under": Color(0.24, 0.20, 0.26), "tree_count": 150, "tree_size": 0.44,
+		"air": Color(0.70, 0.35, 1.0), "clouds": 0.52, "cloud_tint": Color(0.84, 0.72, 0.98),
+		"pearl": Color(0.62, 0.38, 0.90),
+		"water_shallow": Color(0.46, 0.40, 0.62), "water_deep": Color(0.20, 0.14, 0.34),
+	},
 	## The small rock a shaman stands on (ShamanStage).
 	&"pedestal": {
 		"sea": false, "low": Color(0.20, 0.26, 0.17), "high": Color(0.30, 0.34, 0.24), "sand": Color(0.30, 0.27, 0.24),
@@ -67,6 +102,8 @@ const LOOKS: Dictionary = {
 	},
 }
 
+## Hochhorst: the middle platform, then the four that carry the moon totems.
+const EYRIES: Array[Vector2] = [Vector2(0, 0), Vector2(-0.48, -0.26), Vector2(0.30, -0.50), Vector2(0.50, 0.24), Vector2(-0.20, 0.50)]
 const STONE_KNOLLS: Array[Vector2] = [Vector2(-0.46, -0.20), Vector2(0.38, -0.40), Vector2(0.06, 0.52)]
 
 var look_id: StringName = &""
@@ -170,14 +207,14 @@ func height_at(p: Vector2) -> float:
 			h += ring * gap * (0.95 + rough * 0.7)
 			h -= 0.12 * _bump(r, 0.10, 0.34)
 		&"furtwacht":
-			# The river across the disc with three fords.
-			var bed: float = absf(p.y - 0.10 * sin(p.x * 5.0) - n * 0.05)
-			var ford: float = minf(minf(absf(p.x + 0.52), absf(p.x - 0.04)), absf(p.x - 0.58))
+			# The river from the mountain in the east to the western rim, two fords.
+			var bed: float = absf(p.y - 0.06 * sin(p.x * 5.0) - n * 0.04)
+			var ford: float = minf(absf(p.x + 0.42), absf(p.x - 0.10))
 			var cut: float = _bump(bed, 0.06, 0.15) * lerpf(0.42, 1.0, smoothstep(0.03, 0.09, ford))
+			cut *= 1.0 - smoothstep(0.46, 0.54, p.x)
 			h -= cut * 0.75
-			h += 0.38 * smoothstep(0.24, 0.42, -p.y) * (1.0 + n)
-			h += 0.75 * _bump(p.distance_to(Vector2(-0.62, 0.50)), 0.03, 0.20) * (1.0 + rough)
-			h += 0.65 * _bump(p.distance_to(Vector2(0.66, 0.42)), 0.03, 0.17) * (1.0 + rough)
+			var chain: float = Vector2(maxf(0.62 - p.x, 0.0), p.y + 0.06).length() + n * 0.06
+			h += 1.25 * _bump(chain, 0.03, 0.24) * (1.0 + rough * 0.7)
 		&"steinhain":
 			# Three flat knolls with the totems, diggings between them.
 			for c in STONE_KNOLLS:
@@ -189,6 +226,34 @@ func height_at(p: Vector2) -> float:
 			var dome: float = _bump(r + rough * 0.05, 0.16, 0.74)
 			var slope: float = 1.0 - _bump(r, 0.12, 0.24)
 			h = 0.16 + dome * 2.1 + (rough * 0.16 + n * 0.12) * slope
+		&"perlgrund":
+			# Sandbanks in a shallow sea, one larger island with the shrine.
+			h = -0.24 + _noise.get_noise_2dv(p * 165.0 + Vector2(77, 13)) * 1.25
+			h = maxf(h, lerpf(-0.45, 0.42 + n * 0.3, _bump(p.distance_to(Vector2(-0.10, 0.06)) + n * 0.10, 0.12, 0.30)))
+		&"glutpfad":
+			# Basalt plates, lava in the cracks between them, the shrine's hill in the north.
+			var crack: float = absf(_noise.get_noise_2dv(p * 105.0 + Vector2(77, 13)))
+			h = 0.40 + rough * 0.35 - 0.75 * _bump(crack, 0.02, 0.09)
+			h += 1.05 * _bump(p.distance_to(Vector2(0.16, -0.48)) + rough * 0.04, 0.07, 0.30)
+			h += 0.80 * _bump(p.distance_to(Vector2(-0.55, 0.12)), 0.02, 0.20) * (1.0 + rough)
+		&"stillwinkel":
+			# One small island with a sheltered hollow, rocks in the sea around it.
+			h = lerpf(-0.45, 0.42 + n * 0.25, _bump(r + n * 0.16, 0.40, 0.58))
+			h += 0.75 * _bump(p.distance_to(Vector2(-0.22, -0.26)), 0.03, 0.22) * (1.0 + rough)
+			h += 0.95 * _bump(p.distance_to(Vector2(0.64, -0.36)), 0.02, 0.08)
+			h += 0.85 * _bump(p.distance_to(Vector2(-0.60, 0.44)), 0.02, 0.07)
+		&"hochhorst":
+			# High platforms over the sea, a long ramp from the middle one to each other.
+			h = -0.42 + n * 0.10
+			for i in range(EYRIES.size()):
+				var top: float = 1.15 if i == 0 else 0.85 + 0.12 * i
+				h = maxf(h, lerpf(-0.42, top, _bump(p.distance_to(EYRIES[i]) + rough * 0.03, 0.17, 0.23)))
+				var t: float = clampf(p.dot(EYRIES[i]) / maxf(EYRIES[i].length_squared(), 0.001), 0.0, 1.0)
+				h = maxf(h, lerpf(-0.42, lerpf(1.15, top, t), _bump(p.distance_to(EYRIES[i] * t), 0.045, 0.075)))
+		&"spiegelmoor":
+			# Flat moor full of ponds.
+			h = 0.20 + n * 0.10 - 0.55 * smoothstep(0.10, 0.24, _noise.get_noise_2dv(p * 210.0 + Vector2(77, 13)))
+			h = lerpf(h, 0.34, _bump(p.distance_to(Vector2(0.06, -0.12)), 0.14, 0.22))
 	if bool(_look["sea"]):
 		# The land ends in a beach, the sea reaches to the rim.
 		var coast: float = 0.86 + _noise.get_noise_2dv(p.normalized() * 60.0) * 0.10
@@ -348,6 +413,11 @@ func _tree_density(p: Vector2) -> float:
 		&"nebeltal":
 			return 0.25 + 0.75 * grove if p.length() > 0.24 else 0.05
 		&"furtwacht":
+			for c in [Vector2(-0.43, -0.48), Vector2(0.30, -0.50), Vector2(-0.10, 0.54)]:
+				if p.distance_to(c) < 0.16:
+					return 0.0
+			if p.x > 0.45 and absf(p.y + 0.06) < 0.24:
+				return 0.0   # the mountain
 			return grove if absf(p.y) > 0.22 else 0.10
 		&"steinhain":
 			for c in STONE_KNOLLS:
@@ -356,6 +426,10 @@ func _tree_density(p: Vector2) -> float:
 			return grove if p.length() > 0.22 else 0.0
 		&"kahle_hoehe":
 			return 0.6 if p.length() > 0.66 else 0.0
+		&"stillwinkel":
+			return 0.30 + 0.70 * grove if p.distance_to(Vector2(0.12, 0.12)) > 0.17 else 0.0
+		&"spiegelmoor":
+			return grove if p.distance_to(Vector2(0.06, -0.12)) > 0.20 else 0.0
 	return grove
 
 
@@ -467,19 +541,40 @@ func _build_places() -> void:
 			_place("watchtower", Vector2(0.52, 0.34), 0.70)
 			_place("warrior_camp", Vector2(0.62, 0.44), 0.55, 0.9)
 		&"furtwacht":
-			_place("warrior_camp", Vector2(0.04, -0.46), 0.72)
-			_place("hut3", Vector2(-0.24, -0.52), 0.62, 0.8)
-			_place("workshop", Vector2(0.34, -0.52), 0.55, 2.6)
-			_place("watchtower", Vector2(0.06, -0.22), 0.72)
-			_place("watchtower", Vector2(0.58, -0.25), 0.72)
-			_place("hut1", Vector2(-0.18, 0.48), 0.40, 3.0)
-			_place("hut1", Vector2(0.04, 0.54), 0.40, 1.0)
+			# Left base, right base with the hall of the plans, her camp, the woodcutter.
+			_place("warrior_camp", Vector2(-0.43, -0.44), 0.72)
+			_place("hut3", Vector2(-0.56, -0.54), 0.58, 0.8)
+			_place("hut2", Vector2(-0.31, -0.58), 0.50, 2.2)
+			_place("training_hall", Vector2(0.30, -0.50), 0.66)
+			_place("hut1", Vector2(0.44, -0.54), 0.40, 2.6)
+			_place("hut1", Vector2(-0.18, 0.52), 0.40, 3.0)
+			_place("hut1", Vector2(0.02, 0.56), 0.40, 1.0)
+			_place("wood_depot", Vector2(0.45, 0.40), 0.32, 0.6)
 		&"steinhain":
 			for i in range(STONE_KNOLLS.size()):
 				_totem(STONE_KNOLLS[i], 1.05, Color(0.70, 0.50, 1.0))
 				_place("watchtower", STONE_KNOLLS[i] + Vector2(0.17, 0.10).rotated(i * 2.1), 0.62)
 		&"kahle_hoehe":
 			_stone_circle()
+		&"perlgrund":
+			_totem(Vector2(-0.10, 0.06), 0.95, Color(0.45, 0.95, 1.0))
+			_place("hut1", Vector2(-0.22, 0.10), 0.38, 0.7)
+			_place("hut1", Vector2(0.02, 0.14), 0.38, 2.6)
+		&"glutpfad":
+			_totem(Vector2(0.16, -0.48), 1.05, Color(1.0, 0.72, 0.25))
+		&"stillwinkel":
+			_place("hut2", Vector2(0.12, 0.08), 0.52, 0.8)
+			_place("hut1", Vector2(0.20, 0.18), 0.40, 2.2)
+			_place("hut1", Vector2(0.03, 0.18), 0.40, -0.6)
+		&"hochhorst":
+			_place("training_hall", EYRIES[0], 0.66, 0.4)
+			for i in range(1, EYRIES.size()):
+				_totem(EYRIES[i], 0.85, Color(0.80, 0.88, 1.0))
+				_place("watchtower", EYRIES[i] + Vector2(0.10, 0.05).rotated(i * 1.7), 0.60)
+		&"spiegelmoor":
+			_totem(Vector2(0.06, -0.14), 0.95, Color(0.75, 0.40, 1.0))
+			_place("hut1", Vector2(0.17, -0.06), 0.40, 1.2)
+			_place("hut2", Vector2(-0.05, -0.04), 0.50, -0.7)
 
 
 ## A carved pillar with a light in it (the campaign's totems have no model of their own yet).

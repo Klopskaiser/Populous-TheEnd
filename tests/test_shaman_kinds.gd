@@ -238,8 +238,8 @@ func test_fairy_queen_look() -> void:
 
 
 ## Drachenmaid (Nutzervorgabe 2026-12-19): Echsenfrau mit kurzem Poncho, eigene Sheets in
-## assets/units/shaman_dragon_maid. Ihr einziger Angriff ist der Flammenatem: punch, kick und
-## shove zeigen ihn (im Sprite). Nur Aussehen; ihre Idle ruht wie bei den anderen.
+## assets/units (UnitSpriteLibrary.art_folder). Ihr einziger Angriff ist der Flammenatem: punch und
+## kick zeigen auf shove (SHARED_ANIMS, ohne eigene Zellen). Nur Aussehen; ihre Idle ruht wie bei den anderen.
 func test_dragon_maid_look() -> void:
 	var look: StringName = Shaman.look_for(ShamanKind.DRAGON_MAID)
 	check(look == &"shaman_dragon_maid", "her look slot")
@@ -252,6 +252,11 @@ func test_dragon_maid_look() -> void:
 		check(dragon.has(anim) and dragon[anim] != table[&"shaman"][anim]
 			and dragon[anim] != table[&"shaman_werewolf"][anim],
 			"%s comes from the dragon maid's own sheet" % anim)
+	for anim in [&"punch", &"kick"]:
+		check(dragon[anim] == dragon[&"shove"], "%s is her breath of fire, her only attack" % anim)
+	var portrait: SpriteFrames = UnitSpriteLibrary.make_portrait_frames(look).frames
+	check(portrait.get_frame_count(&"punch_front") == portrait.get_frame_count(&"shove_front"),
+		"her portrait breathes fire as well")
 	for anim in [&"attack", &"jump"]:
 		check(dragon[anim] == table[&"shaman"][anim], "%s (no dragon sheet) points at the classic frames" % anim)
 	check(UnitRenderer.idle_interval_ms(look, Balance.UNIT_IDLE_ANIM_INTERVAL)
@@ -290,6 +295,38 @@ func test_werewolf_art_is_the_wild_one() -> void:
 		check(not sheet.is_empty() and not (sheet.masks as Dictionary).is_empty(),
 			"wild werewolf: %s with its mask" % anim)
 	check(AssetLibrary.exists(ShamanStage.MODELS[ShamanKind.WEREWOLF]), "her model for the campaign menu is there")
+
+
+## The natural fox mage (user spec 2026-12-23): same as with the werewolf.
+func test_fox_mage_art_is_the_natural_one() -> void:
+	check(UnitSpriteLibrary.art_folder(&"shaman_fox_mage") == &"shaman_fox_mage_natural",
+		"the fox mage's sheets come from the natural folder")
+	var manifest: Dictionary = UnitSpriteLibrary.manifest_of(&"shaman_fox_mage")
+	for anim in [&"idle", &"walk", &"cast", &"punch", &"kick", &"shove", &"sit", &"roll",
+			&"drown", &"airborne", &"stand", &"dead"]:
+		var sheet: Dictionary = UnitSpriteLibrary._slice_sheet(&"shaman_fox_mage", anim, manifest)
+		check(not sheet.is_empty() and not (sheet.masks as Dictionary).is_empty(),
+			"natural fox mage: %s with its mask" % anim)
+	check(AssetLibrary.exists(ShamanStage.MODELS[ShamanKind.FOX_MAGE]), "her model for the campaign menu is there")
+
+
+## The graceful dragon maid (user spec 2026-12-23): a single attack sheet, no punch and kick; the
+## natural version stays next to her as a variant.
+func test_dragon_maid_art_is_the_graceful_one() -> void:
+	check(UnitSpriteLibrary.art_folder(&"shaman_dragon_maid") == &"shaman_dragon_maid_graceful",
+		"the dragon maid's sheets come from the graceful folder")
+	var manifest: Dictionary = UnitSpriteLibrary.manifest_of(&"shaman_dragon_maid")
+	for anim in [&"idle", &"walk", &"cast", &"shove", &"sit", &"roll",
+			&"drown", &"airborne", &"stand", &"dead"]:
+		var sheet: Dictionary = UnitSpriteLibrary._slice_sheet(&"shaman_dragon_maid", anim, manifest)
+		check(not sheet.is_empty() and not (sheet.masks as Dictionary).is_empty(),
+			"graceful dragon maid: %s with its mask" % anim)
+	for anim in [&"punch", &"kick"]:
+		check(UnitSpriteLibrary._slice_sheet(&"shaman_dragon_maid", anim, manifest).is_empty(),
+			"graceful dragon maid: no own %s sheet" % anim)
+	check(AssetLibrary.exists(ShamanStage.MODELS[ShamanKind.DRAGON_MAID]), "her model for the campaign menu is there")
+	check(AssetLibrary.exists("units/shaman_dragon_maid_natural/shove.png")
+		and AssetLibrary.exists("models/shamans/dragon_maid.glb"), "the natural version is still there")
 
 
 func test_atlas_draws_the_werewolf_and_borrows_the_rest() -> void:

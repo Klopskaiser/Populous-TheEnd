@@ -3,7 +3,11 @@ class_name MissionWolf1 extends MissionScript
 ## Campaign I, mission 1 "Gejagt" on the Dornwildnis (user spec 2026-12-20).
 ##
 ## The werewolf is alone: no tribe, no spell, no reincarnation circle; she does not
-## know what she is. Hunters of the harpy drive her out of her den.
+## know what she is.
+##   0. She is hungry (user spec 2026-12-23): a deer grazes on the clearing before her
+##      den, she hunts it down. A brave sees the kill and runs in panic; she thinks
+##      nothing of it and goes for a second deer. While she chases that one the hunters
+##      of the harpy turn up ("this monster eats our food").
 ##   1. Flee: get across the Dornkamm. The hunting party is too strong to stand
 ##      against; the Holzweg is watched by a horn post, the Wildwechsel is not.
 ##   2. Bring the village Federhang to its knees: tear down its hunting hall and beat
@@ -27,7 +31,9 @@ const TOTEM_SCENE: PackedScene = preload("res://scenes/buildings/totem.tscn")
 
 const ENEMY: int = 1
 
-enum Phase { INTRO, FLEE, VILLAGE, TOTEM, DONE }
+## HUNGER: the first deer. WITNESS: the brave sees her (cutscene). SECOND: the second
+## deer. HUNTERS: the party turns up (cutscene).
+enum Phase { INTRO, HUNGER, WITNESS, SECOND, HUNTERS, FLEE, VILLAGE, TOTEM, DONE }
 
 # --- Mission values (tuned for one werewolf: about 35 damage/s, 300 life) ---------------
 ## She tears a building down alone: in this mission RAID_MULT times as fast as an
@@ -38,12 +44,33 @@ const RAID_MULT: float = 3.0
 const HALL_HP: int = 240       # 13 s
 const TOWER_HP: int = 90       # 5 s
 const LUMBER_HP: int = 120     # 7 s
-## The hunting party at the den: too many to stand against.
+## The hunting party: too many to stand against.
 const HUNTER_WARRIORS: int = 3
 const HUNTER_FIREWARRIORS: int = 2
-## How far the party starts from the den, and where it halts during the opening.
+## How far from her the party appears on the way from the Holzweg, and where it halts
+## during its cutscene (metres of way). Nearer than HUNTER_MIN_DIST as the crow flies
+## (she stands in the Holzweg herself) it comes from the den instead.
 const HUNTER_START_DIST: float = 46.0
 const HUNTER_HOLD_DIST: float = 34.0
+const HUNTER_MIN_DIST: float = 26.0
+## The second deer grazes this far from her (metres of way), out of her sight, toward the
+## Holzweg: the hunters come from there and the whole flight still lies before her.
+const SECOND_DEER_DIST: float = 38.0
+## The hunters turn up once the second deer has run from her for GUARDS_AFTER seconds,
+## when she kills it, or after GUARDS_LATEST seconds in any case.
+const GUARDS_AFTER: float = 3.0
+const GUARDS_LATEST: float = 90.0
+## The brave who sees the kill stands this far from her, and runs for this long.
+const WITNESS_DIST: float = 12.0
+const WITNESS_PANIC: float = 12.0
+## Open ground behind him to run over.
+const WITNESS_ROOM: float = 12.0
+const WITNESS_RUN: float = 2.6
+## The first deer grazes on the spot this long, so the opening finds it (seconds).
+const OPENING_GRAZE: float = 40.0
+## The player always sees the ground around the deer she is after.
+const QUARRY_SIGHT: float = 9.0
+const QUARRY_SIGHT_INTERVAL: float = 1.0
 ## The party hunts her while she is this close; farther away it loses her track.
 const HUNT_SIGHT: float = 40.0
 ## A guard this far from its post walks back once it has nothing to fight.
@@ -72,6 +99,8 @@ const TOTEM_REACH: float = 7.0
 const NEAR_WOLF: float = 5.0
 const NEAR_HUNTERS: float = 5.5
 const NEAR_TOTEM: float = 6.0
+const NEAR_DEER: float = 6.0
+const NEAR_WITNESS: float = 5.0
 ## How far the view lifts on its way between the wolf and the hunters (metres).
 const NEAR_ARC: float = 14.0
 ## Trees cleared around the hunters' halt, so nothing hides them (metres).
@@ -97,6 +126,8 @@ const SEEK_INTERVAL: float = 2.0
 const THICKET_MIN: int = 4
 const FALLEN_LOGS: int = 14
 
+const GOAL_DEER: StringName = &"deer"
+const GOAL_SECOND: StringName = &"second_deer"
 const GOAL_CROSS: StringName = &"cross"
 const GOAL_HALL: StringName = &"hall"
 const GOAL_GUARDS: StringName = &"guards"
@@ -105,6 +136,11 @@ const GOAL_TOTEM: StringName = &"totem"
 
 var phase: Phase = Phase.INTRO
 var sites: Dictionary = {}
+## The deer she is after (HUNGER, SECOND).
+var quarry: Animal = null
+## The brave who saw her kill; on the map only during that cutscene.
+var witness: Unit = null
+## The hunting party; empty until it turns up.
 var hunters: Array[Unit] = []
 var village_guard: Array[Unit] = []
 var village_braves: Array[Unit] = []
@@ -119,6 +155,11 @@ var _guard_total: int = 0
 var _posts: Dictionary = {}          # unit instance id -> post (Vector3)
 var _hunter_post: Vector3 = Vector3.ZERO
 var _hold_pos: Vector3 = Vector3.ZERO
+var _kill_pos: Vector3 = Vector3.INF      # where she killed a deer (INF: not yet)
+var _witness_spot: Vector3 = Vector3.ZERO
+var _chase_time: float = 0.0              # seconds the second deer has run from her
+var _second_time: float = 0.0             # seconds since the second hunt began
+var _quarry_sight: float = 0.0
 var _hall_post: Vector3 = Vector3.ZERO
 var _think: float = 0.0
 var _party_hunting: bool = false
@@ -139,10 +180,25 @@ func lines() -> Dictionary:
 		&"w1_intro_1": {"speaker": "Erzählerin",
 			"text": "Die Dornwildnis. Solange sie denken kann, lebt die Wölfin hier allein."},
 		&"w1_intro_2": {"speaker": "Wölfin",
-			"text": "Rauch im Wind. Schon wieder Fremde in meinem Wald."},
-		&"w1_intro_3": {"speaker": "Jäger",
-			"text": "Da ist der Bau! Die Harpie will das Fell der Bestie. Treibt sie heraus!"},
-		&"w1_intro_4": {"speaker": "Wölfin",
+			"text": "Mein Magen knurrt. Seit zwei Tagen habe ich nichts gefressen."},
+		&"w1_intro_3": {"speaker": "Wölfin",
+			"text": "Da, auf der Lichtung. Ein Reh, und es hat mich noch nicht gewittert."},
+		&"w1_hint_hunt": {"speaker": "Hinweis",
+			"text": "Wähle die Wölfin aus und klicke mit rechts auf das Reh. Erst ist es "
+				+ "schneller als sie, aber bald geht ihm die Luft aus."},
+		&"w1_kill": {"speaker": "Wölfin",
+			"text": "Hab ich dich. Und noch ganz warm."},
+		&"w1_witness": {"speaker": "Sammler",
+			"text": "Sie … sie hat es zerrissen! Ein Monster! Hilfe, ein Monster!"},
+		&"w1_shrug_1": {"speaker": "Wölfin",
+			"text": "So viel Geschrei um ein Reh. Soll er laufen."},
+		&"w1_shrug_2": {"speaker": "Wölfin",
+			"text": "Satt bin ich noch nicht. Da drüben steht noch eins."},
+		&"w1_hunters_1": {"speaker": "Jäger",
+			"text": "Da ist es! Dieses Monster frisst uns unser Essen weg!"},
+		&"w1_hunters_2": {"speaker": "Jäger",
+			"text": "Die Harpie will sein Fell. Treibt es durch den Wald, bis es umfällt!"},
+		&"w1_hunters_3": {"speaker": "Wölfin",
 			"text": "Zu viele. Über den Dornkamm, durch den Wildwechsel im Nordwesten. "
 				+ "Den kennen sie nicht."},
 		&"w1_holzweg": {"speaker": "Wölfin",
@@ -197,8 +253,9 @@ func build_world() -> Vector2i:
 	var camp: Vector2i = sites["camp"]
 	var gate_top: Vector2i = sites["gate_top"]
 
-	# Clearings: the den, the lumber camp, the village terrace.
+	# Clearings: the den, the deer's clearing, the lumber camp, the village terrace.
 	d.clear_trees(den, 9.0)
+	d.clear_trees(sites["clearing"], WorldDornwildnis.CLEARING_R + 1.0)
 	d.clear_trees(camp, WorldDornwildnis.CAMP_R)
 	d.clear_trees(village, WorldDornwildnis.VILLAGE_R + 2.0)
 
@@ -207,17 +264,8 @@ func build_world() -> Vector2i:
 	if wolf != null:
 		wolf.raid_damage_mult = RAID_MULT
 
-	# The hunting party, on its way from the Holzweg.
-	var den_pos: Vector3 = d.cell_pos(den)
-	var to_road: Vector3 = d.cell_pos(sites["road_south"]) - den_pos
-	to_road.y = 0.0
-	to_road = to_road.normalized()
-	_hold_pos = den_pos + to_road * HUNTER_HOLD_DIST
+	# The hunting party comes later (_hunters_turn_up); this is its post after the chase.
 	_hunter_post = d.cell_pos(sites["road_south"])
-	var hunter_cell: Vector2i = d.nav.world_to_cell(den_pos + to_road * HUNTER_START_DIST)
-	hunters = d.spawn_group(WARRIOR_SCENE, ENEMY, hunter_cell, HUNTER_WARRIORS)
-	hunters.append_array(d.spawn_group(FIREWARRIOR_SCENE, ENEMY, hunter_cell,
-		HUNTER_FIREWARRIORS))
 
 	# Wood gatherers at the far end of the Wildwechsel.
 	d.spawn_group(BRAVE_SCENE, ENEMY, sites["trail_north"], 2)
@@ -276,7 +324,6 @@ func build_world() -> Vector2i:
 	for key in sites:
 		keep.append(d.cell_pos(sites[key]))
 	d.place_fallen_logs(FALLEN_LOGS, 811, keep)
-	d.clear_trees(d.nav.world_to_cell(_hold_pos), HOLD_CLEARING)
 
 	d.set_defeat_text("Die Wölfin ist gefallen.")
 	return den
@@ -293,33 +340,233 @@ func _post(unit: Unit) -> Unit:
 
 func start() -> void:
 	var den_pos: Vector3 = d.cell_pos(sites["den"])
+	var clearing: Vector3 = d.cell_pos(sites["clearing"])
 	var wolf: Unit = d.shaman()
 	var wolf_pos: Vector3 = wolf.position if wolf != null else den_pos
+	var animals: Object = AnimalHarm.manager()
+	if animals != null:
+		animals.animal_killed.connect(_on_animal_killed)
+	quarry = d.spawn_animal(Animal.Kind.DEER, clearing)
+	if quarry != null:
+		quarry.facing = Vector3(WorldDornwildnis.ALONG.x, 0.0, WorldDornwildnis.ALONG.y)   # seen from the side
+		quarry.timer = OPENING_GRAZE
 	d.play_cutscene([
+		{"call": func() -> void: d.see(clearing, 16.0, 40.0)},
 		{"cam": den_pos, "boom": 30.0, "time": 0.1},
 		{"title": 4.0},
 		{"cam": wolf_pos, "boom": NEAR_WOLF, "time": 2.5},
 		{"say": &"w1_intro_1"},
 		{"say": &"w1_intro_2"},
-		{"call": _hunters_approach},
+		# Past her, out of the den's opening, to the deer.
+		{"cam": clearing, "track": _quarry_pos, "boom": NEAR_DEER, "time": 3.0,
+			"arc": NEAR_ARC * 0.5, "yaw": MissionDirector.look_yaw(den_pos, clearing, 30.0)},
+		{"say": &"w1_intro_3"},
+		{"call": _begin_hunger},
+	])
+
+
+# --- Phase 0: hunger (user spec 2026-12-23) --------------------------------------------------
+
+func _begin_hunger() -> void:
+	if phase != Phase.INTRO:
+		return
+	phase = Phase.HUNGER
+	d.add_objective(GOAL_DEER, "Erlege das Reh auf der Lichtung")
+	d.say(&"w1_hint_hunt")
+	_mark_quarry()
+
+
+func _quarry_pos() -> Vector3:
+	return quarry.position if quarry != null else d.cell_pos(sites["clearing"])
+
+
+## Any deer or stag she strikes down stills her hunger, not only the marked one.
+func _on_animal_killed(a: Animal, killer: Node) -> void:
+	if killer != null and killer == d.shaman() and not a.is_monkey():
+		_kill_pos = a.position
+
+
+## One decision step of the two hunts.
+func _tick_hunger(elapsed: float, wolf: Unit) -> void:
+	if _kill_pos != Vector3.INF:
+		if phase == Phase.HUNGER:
+			_witness_sees_her(wolf)
+		else:
+			_hunters_turn_up(wolf)
+		return
+	if _in_a_pass(wolf.position):
+		_hunters_turn_up(wolf)   # she leaves her forest: the story does not wait
+		return
+	if quarry == null or not quarry.is_alive():
+		_pick_quarry(wolf)   # it died some other way: there is another one
+	if quarry == null:
+		_hunters_turn_up(wolf)
+		return
+	_quarry_sight -= elapsed
+	if _quarry_sight <= 0.0:
+		_quarry_sight = QUARRY_SIGHT_INTERVAL
+		d.see(quarry.position, QUARRY_SIGHT, QUARRY_SIGHT_INTERVAL + THINK_INTERVAL)
+	_mark_quarry()
+	if phase == Phase.SECOND:
+		_second_time += elapsed
+		if quarry.state == Animal.State.FLEE:
+			_chase_time += elapsed
+		if _chase_time >= GUARDS_AFTER or _second_time >= GUARDS_LATEST:
+			_hunters_turn_up(wolf)
+
+
+func _mark_quarry() -> void:
+	if quarry != null:
+		d.set_marker(quarry.position)
+
+
+## On the ridge line in one of the passes, half way to the other side?
+func _in_a_pass(pos: Vector3) -> bool:
+	var half: float = float(d.td.size) * 0.5
+	var rel: Vector2 = Vector2(pos.x - half, pos.z - half)
+	return rel.dot(WorldDornwildnis.SW) \
+		< WorldDornwildnis.ridge_offset(rel.dot(WorldDornwildnis.ALONG)) + 4.0
+
+
+## Another deer SECOND_DEER_DIST of way from her, toward the Holzweg; where that is too
+## near, toward the Wildwechsel.
+func _pick_quarry(wolf: Unit) -> void:
+	var spot: Vector3 = Vector3.INF
+	for key in ["road_south", "trail_south"]:
+		spot = MissionDirector.along_path(
+			d.nav.find_path(wolf.position, d.cell_pos(sites[key])), SECOND_DEER_DIST)
+		if spot != Vector3.INF \
+				and MissionDirector.flat_distance(spot, wolf.position) >= SECOND_DEER_DIST * 0.7:
+			break
+	quarry = null
+	if spot != Vector3.INF:
+		quarry = d.spawn_animal(Animal.Kind.DEER,
+			d.cell_pos(d.nav.nearest_walkable_cell(d.nav.world_to_cell(spot))))
+
+
+## The first deer is down, and a gatherer has seen it.
+func _witness_sees_her(wolf: Unit) -> void:
+	phase = Phase.WITNESS
+	_kill_pos = Vector3.INF
+	d.complete(GOAL_DEER)
+	d.clear_marker()
+	_halt(wolf)
+	var at: Vector3 = wolf.position
+	_witness_spot = _find_witness_spot(at)
+	var his_yaw: float = d.open_yaw(_witness_spot, MissionDirector.look_yaw(at, _witness_spot, 25.0))
+	_pick_quarry(wolf)   # the next deer, still out of sight
+	var deer: Vector3 = _quarry_pos()
+	d.play_cutscene([
+		# Seen from where he is about to stand, so he comes into the world behind the view.
+		{"cam": at, "boom": NEAR_WOLF, "time": 1.6,
+			"yaw": d.open_yaw(at, MissionDirector.look_yaw(_witness_spot, at, 20.0))},
+		{"call": _place_witness},
+		{"say": &"w1_kill"},
+		{"cam": _witness_spot, "boom": NEAR_WITNESS, "time": 1.4,
+			"yaw": his_yaw},
+		{"say": &"w1_witness"},
+		{"call": _witness_runs},
+		{"cam": _witness_spot, "track": _witness_pos, "boom": NEAR_WITNESS + 3.0,
+			"time": WITNESS_RUN, "yaw": his_yaw},
+		{"cam": at, "boom": NEAR_WOLF, "time": 1.6, "yaw": d.open_yaw(at, 0.0)},
+		{"say": &"w1_shrug_1"},
+		{"call": func() -> void: d.see(_quarry_pos(), 14.0, 12.0)},
+		{"cam": deer, "track": _quarry_pos, "boom": NEAR_DEER, "time": 2.4, "arc": NEAR_ARC,
+			"yaw": d.open_yaw(deer, 0.0)},
+		{"say": &"w1_shrug_2"},
+		{"call": _begin_second_hunt},
+	])
+
+
+## Open ground WITNESS_DIST from her with a clear view of her and WITNESS_ROOM behind him to
+## run, as much as possible toward the Holzweg, where he came from.
+func _find_witness_spot(at: Vector3) -> Vector3:
+	var road: Vector3 = d.cell_pos(sites["road_south"]) - at
+	var toward: float = atan2(road.z, road.x)
+	for room: float in [WITNESS_ROOM, WITNESS_ROOM * 0.5, 0.0]:
+		for turn: float in [0.0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7, PI]:
+			var out: Vector3 = Vector3(cos(toward + turn), 0.0, sin(toward + turn))
+			if AnimalHarm.line_free(at, at + out * (WITNESS_DIST + room)):
+				return d.cell_pos(d.nav.world_to_cell(at + out * WITNESS_DIST))
+	return d.cell_pos(d.nav.nearest_walkable_cell(d.nav.world_to_cell(
+		at + Vector3(cos(toward), 0.0, sin(toward)) * WITNESS_DIST)))
+
+
+func _place_witness() -> void:
+	d.see(_witness_spot, 14.0, 16.0)
+	witness = d.spawn(BRAVE_SCENE, ENEMY, d.nav.world_to_cell(_witness_spot))
+	if witness != null and d.shaman() != null:
+		witness.facing = (d.shaman().position - witness.position).normalized()
+
+
+func _witness_pos() -> Vector3:
+	return witness.position if MissionDirector.is_alive(witness) else _witness_spot
+
+
+func _witness_runs() -> void:
+	if MissionDirector.is_alive(witness) and d.shaman() != null:
+		witness.start_panic(d.shaman().position, WITNESS_PANIC)
+
+
+func _begin_second_hunt() -> void:
+	if phase != Phase.WITNESS:
+		return
+	phase = Phase.SECOND
+	if MissionDirector.is_alive(witness):
+		d.dismiss(witness)   # he got away: the hunters hear of it
+	witness = null
+	d.add_objective(GOAL_SECOND, "Erlege noch ein Reh")
+	_mark_quarry()
+
+
+## She stands still while a cutscene shows her.
+func _halt(wolf: Unit) -> void:
+	d.commands.order_move([wolf] as Array[Unit], wolf.position)
+
+
+## The hunting party comes down the way from the Holzweg and sees her.
+func _hunters_turn_up(wolf: Unit) -> void:
+	phase = Phase.HUNTERS
+	for goal in [GOAL_DEER, GOAL_SECOND]:
+		if _kill_pos != Vector3.INF:
+			d.complete(goal)
+		elif not d.objective_done(goal):
+			d.drop_objective(goal)
+	d.clear_marker()
+	_halt(wolf)
+	var at: Vector3 = wolf.position
+	var way: PackedVector3Array = d.nav.find_path(at, _hunter_post)
+	way.append_array(d.nav.find_path(_hunter_post, d.cell_pos(sites["road_north"])))
+	_hold_pos = MissionDirector.along_path(way, HUNTER_HOLD_DIST)
+	if _hold_pos == Vector3.INF or MissionDirector.flat_distance(_hold_pos, at) < HUNTER_MIN_DIST:
+		way = d.nav.find_path(at, d.cell_pos(sites["den"]))
+		_hold_pos = MissionDirector.along_path(way, HUNTER_HOLD_DIST)
+	var from: Vector3 = MissionDirector.along_path(way, HUNTER_START_DIST)
+	d.play_cutscene([
+		{"call": _hunters_approach.bind(from)},
 		# They come towards the camera.
 		{"cam": _hold_pos, "boom": NEAR_HUNTERS, "time": 3.0, "arc": NEAR_ARC,
-			"yaw": MissionDirector.look_yaw(den_pos, _hold_pos, 30.0)},
-		{"say": &"w1_intro_3"},
-		{"cam": wolf_pos, "boom": NEAR_WOLF, "time": 2.2, "arc": NEAR_ARC, "yaw": 0.0},
-		{"say": &"w1_intro_4"},
+			"yaw": MissionDirector.look_yaw(at, _hold_pos, 30.0)},
+		{"say": &"w1_hunters_1"},
+		{"say": &"w1_hunters_2"},
+		{"cam": at, "boom": NEAR_WOLF, "time": 2.2, "arc": NEAR_ARC, "yaw": d.open_yaw(at, 0.0)},
+		{"say": &"w1_hunters_3"},
 		{"call": _begin_flight},
 	])
 
 
-## Opening: the party walks up to its halt, in the player's sight for the cutscene.
-func _hunters_approach() -> void:
+## The party appears at `from` and walks up to its halt, in the player's sight.
+func _hunters_approach(from: Vector3) -> void:
+	d.clear_trees(d.nav.world_to_cell(_hold_pos), HOLD_CLEARING)
+	var cell: Vector2i = d.nav.world_to_cell(from)
+	hunters = d.spawn_group(WARRIOR_SCENE, ENEMY, cell, HUNTER_WARRIORS)
+	hunters.append_array(d.spawn_group(FIREWARRIOR_SCENE, ENEMY, cell, HUNTER_FIREWARRIORS))
 	d.commands.order_move(MissionDirector.living(hunters), _hold_pos)
 	d.see(_hold_pos, 16.0, 14.0)
 
 
 func _begin_flight() -> void:
-	if phase != Phase.INTRO:
+	if phase != Phase.HUNTERS:
 		return
 	phase = Phase.FLEE
 	d.add_objective(GOAL_CROSS, "Entkomme den Jägern über den Dornkamm")
@@ -330,8 +577,8 @@ func _begin_flight() -> void:
 
 
 func tick(delta: float) -> void:
-	if phase == Phase.INTRO or phase == Phase.DONE:
-		return
+	if phase in [Phase.INTRO, Phase.WITNESS, Phase.HUNTERS, Phase.DONE]:
+		return   # a cutscene has the word
 	_think += delta
 	if _think < THINK_INTERVAL:
 		return
@@ -340,6 +587,9 @@ func tick(delta: float) -> void:
 	var wolf: Unit = d.shaman()
 	if wolf == null:
 		return   # she fell: GameState's defeat rule ends the mission
+	if phase == Phase.HUNGER or phase == Phase.SECOND:
+		_tick_hunger(elapsed, wolf)
+		return
 	_tick_hunters(wolf)
 	_tick_fear(wolf)
 	_tick_posts()

@@ -3,11 +3,16 @@ class_name MissionVoice extends Node
 ## Voice output of the campaign missions (user spec 2026-12-20: "Sprachausgabe, erstmal
 ## Platzhalter ok"). A line is spoken from its recording when there is one:
 ##
-##   assets/audio/voice/<mission id>/<line id>.ogg   (or .wav / .mp3)
+##   assets/audio/voice/<mission id>/<line id>.ogg   (or .wav / .mp3, in this order)
 ##
-## Without a recording the system's speech synthesis reads the text as a placeholder
-## (a German voice if the system has one, otherwise nothing is spoken and the text
-## alone stands). Recordings therefore replace the placeholder file by file.
+## The placeholders are .mp3 files spoken by the Windows voices beforehand
+## (tools/stimmen/LIESMICH.md); a real recording as .ogg or .wav next to one replaces it.
+## A line without any file is not spoken, its text alone stands.
+##
+## Never the system's speech synthesis while the game runs (bug report 2026-12-23):
+## Godot 4.7's Windows driver can block the main thread for good in tts_stop(), the game
+## froze in the patrol's cutscene of mission I.3, and every line cost 0.2 s. The project
+## setting audio/general/text_to_speech therefore stays off.
 ## speak() returns how long the line takes, so the caller can time the text box.
 
 const VOICE_DIR: String = "audio/voice/"
@@ -16,32 +21,8 @@ const EXTENSIONS: Array[String] = [".ogg", ".wav", ".mp3"]
 const TEXT_BASE_SECONDS: float = 1.4
 const TEXT_SECONDS_PER_CHAR: float = 0.062
 const TEXT_MIN_SECONDS: float = 2.4
-## Pitch per speaker for the placeholder voice, so two speakers can be told apart.
-const DEFAULT_PITCH: float = 1.0
-const SPEAKER_PITCH: Dictionary = {
-	"Wölfin": 0.85,
-	"Erzählerin": 1.0,
-	"Jäger": 1.15,
-	"Jagdmeister": 0.75,
-	"Dorfbewohner": 1.35,
-}
-
-## Which system voice a speaker gets, by a part of the voice's id (the German voices of
-## Windows are Katja and Hedda, female, and Stefan, male); without a match the first one.
-const SPEAKER_VOICE_HINT: Dictionary = {
-	"Wölfin": "Katja",
-	"Erzählerin": "Hedda",
-	"Jäger": "Stefan",
-	"Jagdmeister": "Stefan",
-	"Dorfbewohner": "Stefan",
-}
-
-## The placeholder voice can be switched off (tests, a later options entry).
-static var placeholder_enabled: bool = true
 
 var _player: AudioStreamPlayer = null
-var _tts_voices: PackedStringArray = PackedStringArray()
-var _tts_checked: bool = false
 
 
 func _ready() -> void:
@@ -69,7 +50,7 @@ static func recording_path(mission_id: StringName, line_id: StringName) -> Strin
 
 ## Speaks a line and returns its length in seconds (recording length, else the
 ## reading time of the text). A line still running is cut off.
-func speak(mission_id: StringName, line_id: StringName, speaker: String, text: String) -> float:
+func speak(mission_id: StringName, line_id: StringName, text: String) -> float:
 	stop()
 	var rel: String = recording_path(mission_id, line_id)
 	if rel != "":
@@ -79,35 +60,9 @@ func speak(mission_id: StringName, line_id: StringName, speaker: String, text: S
 			_player.play()
 			var length: float = stream.get_length()
 			return length + 0.3 if length > 0.0 else reading_time(text)
-	_speak_placeholder(speaker, text)
 	return reading_time(text)
 
 
 func stop() -> void:
 	if _player != null and _player.playing:
 		_player.stop()
-	if not _tts_voices.is_empty():
-		DisplayServer.tts_stop()
-
-
-## The system voice as a stand-in. Silent in headless runs, without the project
-## setting audio/general/text_to_speech, or when the system has no German voice.
-func _speak_placeholder(speaker: String, text: String) -> void:
-	if not placeholder_enabled or DisplayServer.get_name() == "headless":
-		return
-	if not _tts_checked:
-		_tts_checked = true
-		if DisplayServer.has_feature(DisplayServer.FEATURE_TEXT_TO_SPEECH):
-			_tts_voices = DisplayServer.tts_get_voices_for_language("de")
-	if _tts_voices.is_empty():
-		return
-	var voice_id: String = _tts_voices[0]
-	var hint: String = String(SPEAKER_VOICE_HINT.get(speaker, ""))
-	if hint != "":
-		for id in _tts_voices:
-			if id.contains(hint):
-				voice_id = id
-				break
-	var master: float = db_to_linear(AudioServer.get_bus_volume_db(0))
-	DisplayServer.tts_speak(text, voice_id, clampi(int(round(master * 80.0)), 0, 100),
-		float(SPEAKER_PITCH.get(speaker, DEFAULT_PITCH)), 1.05)

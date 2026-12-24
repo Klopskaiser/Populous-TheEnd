@@ -25,6 +25,9 @@ var side_panel: Control = null
 var _director: MissionDirector = null
 var _goal_box: VBoxContainer = null
 var _goal_title: Label = null
+var _bar_box: VBoxContainer = null
+var _bar_label: Label = null
+var _bar: ProgressBar = null
 var _line_panel: PanelContainer = null
 var _speaker: Label = null
 var _text: Label = null
@@ -75,6 +78,7 @@ func setup(director: MissionDirector) -> void:
 	director.title_card.connect(_on_title_card)
 	director.flash.connect(_on_flash)
 	director.spell_hint.connect(_on_spell_hint)
+	director.bar_changed.connect(_on_bar_changed)
 	if _goal_title != null:
 		_goal_title.text = MissionCatalog.title(director.mission.mission_id())
 	_refresh_goals()
@@ -123,6 +127,7 @@ func _ready() -> void:
 	_goal_title.add_theme_font_size_override("font_size", 18)
 	_goal_title.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
 	_goal_box.add_child(_goal_title)
+	_build_bar()
 
 	# Text box of the spoken lines, bottom centre.
 	_line_panel = PanelContainer.new()
@@ -173,6 +178,38 @@ func _ready() -> void:
 	if _director != null:
 		_goal_title.text = MissionCatalog.title(_director.mission.mission_id())
 	_refresh_goals()
+
+
+## The bar under the goals; hidden until the mission sets it.
+func _build_bar() -> void:
+	_bar_box = VBoxContainer.new()
+	_bar_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_box.add_theme_constant_override("separation", 2)
+	_bar_label = Label.new()
+	_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bar_label.custom_minimum_size = Vector2(GOALS_WIDTH - 24.0, 0.0)
+	_bar_label.add_theme_font_size_override("font_size", 14)
+	_bar_label.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	_bar_box.add_child(_bar_label)
+	_bar = ProgressBar.new()
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar.max_value = 1.0
+	_bar.step = 0.001
+	_bar.show_percentage = false
+	_bar.custom_minimum_size = Vector2(0.0, 12.0)
+	var fill: StyleBoxFlat = StyleBoxFlat.new()
+	fill.bg_color = C_FAILED
+	_bar.add_theme_stylebox_override("fill", fill)
+	_bar_box.add_child(_bar)
+	_bar_box.visible = false
+	_goal_box.add_child(_bar_box)
+
+
+func _on_bar_changed(text: String, share: float) -> void:
+	_bar_box.visible = share >= 0.0
+	_bar_label.text = text
+	_bar.value = maxf(share, 0.0)
 
 
 func _make_bar(preset: Control.LayoutPreset) -> ColorRect:
@@ -249,6 +286,8 @@ func _refresh_goals() -> void:
 		return
 	for i in range(_goal_box.get_child_count() - 1, 0, -1):
 		var old: Node = _goal_box.get_child(i)
+		if old == _bar_box:
+			continue
 		_goal_box.remove_child(old)
 		old.queue_free()
 	# Main goals first, side goals below.
@@ -263,6 +302,7 @@ func _refresh_goals() -> void:
 			label.text = goal_text(o)
 			label.add_theme_color_override("font_color", goal_color(o))
 			_goal_box.add_child(label)
+	_goal_box.move_child(_bar_box, -1)
 	_fade_panels()
 
 

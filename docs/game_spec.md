@@ -385,7 +385,10 @@ diese sechs Hauptkampagnen.
 - **Inhalt:** `CampaignCatalog` (`scripts/missions/campaign_catalog.gd`): Reihenfolge der Kampagnen, je Mission
   Schlüssel, Titel, Welt, Art, Einleitung, Neuerung, Aussehen des Planeten (`look`) und Bahn (`orbit`). `mission` verweist auf die
   gebaute Mission in `MissionCatalog`; ohne diesen Eintrag steht „In Vorbereitung“ auf dem Knopf. Ausgearbeitet ist die
-  Werwölfin, die anderen fünf erscheinen als dunkles Medaillon („folgt noch“).
+  Werwölfin. **Die anderen fünf haben je eine Platzhalter-Mission** (Nutzervorgabe 2026-12-23, damit man jede Schamanin
+  und ihre Bahn sieht): `mission` = `CampaignCatalog.PLACEHOLDER`, der Knopf heißt „Startmission starten“ und startet die
+  alte Startmission, gewonnen wird dabei nichts. Lamia Perlgrund (Bahn 24), Drachenmaid Glutpfad (18), Feenkönigin
+  Stillwinkel (13), Harpie Hochhorst (9), Fuchsmagierin Spiegelmoor (5); Titel, Welt und Bahn sind Entwürfe.
 - **Freischaltung:** `CampaignProgress`, eigene Datei `user://campaign.cfg`. Offen ist die erste Mission und jede, deren
   Vorgängerin gewonnen ist; `Main._setup_mission` trägt den Sieg ein (nicht headless). Gesperrte Planeten kann man
   ansehen, sie liegen im Dunkeln und lassen sich nicht starten. **Vorübergehend (Nutzervorgabe 2026-12-23) sind alle
@@ -408,17 +411,72 @@ diese sechs Hauptkampagnen.
 - **Bewegung:** Die Kamera fährt mit dem gewählten Planeten mit und dreht sich mit ihm um die Sonne; Bahnmarken und
   Felsbrocken ziehen vorbei. Weil die Bahnen so weit sind, dreht sich der Sternenhimmel zusätzlich von selbst
   (`SKY_DRIFT`). Felsbrocken liegen nur neben dem Bahnstück, das ein Planet in 15 Minuten durchläuft (`ROCK_TIME`).
-- **Vorschlag für die übrigen Kampagnen** (nicht im Katalog, nur im Übersichtsbild `tests/diag_solar_system_concept.gd`):
+- **Vorschlag für die übrigen Kampagnen** (bis auf die Platzhalter nicht im Katalog, nur im Übersichtsbild `tests/diag_solar_system_concept.gd`):
   Lamia 24 bis 19, Drachenmaid 18 bis 14, Feenkönigin 13 bis 10, Harpie 9 bis 6, Fuchsmagierin 5 bis 1; 23 Welten,
   7 Bahnen frei.
 - **Planeten:** `DiscPlanet`, eine Ähnlichkeit der Missionswelt aus Code (`LOOKS`, `height_at`, `_build_places`), nicht
   ihre Karte. Bäume und Gebäude sind die Modelle des Spiels. Eine neue Welt braucht dort einen Eintrag.
 - **Schamanin:** `ShamanStage` zeigt sie in 3D (`assets/models/shamans/<name>.glb`, gebaut mit
-  `tools/einheiten/menue.py`): Clip `idle` als Schleife, alle 24 s `gesture` (die Werwölfin heult). Das Fell besteht aus
-  zwölf Schalen (`shaders/campaign_fur.gdshader`, `FUR_SHELLS`).
-- Prüfung: `tests/test_campaign_screen.gd`; Bilder `tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps]`
+  `tools/einheiten/menue.py`), seit 2026-12-23 alle sechs. Alle Clips beginnen und enden in derselben Haltung, die Bühne
+  spielt `idle` und dazwischen reihum die übrigen (`EXTRAS`). **Die Menüclips dürfen vom Sprite abweichen und länger
+  sein** (Nutzervorgabe 2026-12-23). Die Werwölfin arbeitet mit den Beinen: `idle` (14 s) im versetzten Stand mit
+  Schritten, `track` (14 s, in die Hocke, Fährte aufnehmen), `gesture` (7 s, Heulen), `stretch` (10,5 s, strecken und
+  ausschütteln). Wer nur `idle` und eine Geste hat, zeigt sie nach jedem zweiten `idle`. Das Fell besteht aus zwölf
+  Schalen (`shaders/campaign_fur.gdshader`, `FUR_SHELLS`), Haut, Schuppen und Federn tragen Punktfarben.
+- **Bewegungen der Drachenmaid im Menü** (Nutzervorgabe 2026-12-24, „da passiert zu wenig“; vorerst in Ordnung (Nutzer, 2026-12-24), Änderungen folgen später): stolz, Raubkatze und
+  Tänzerin. `idle` dauert 9 s statt 14: wacher Blick zur Seite mit aufgestelltem, zitterndem Kragen, zwei kräftige Hüftwechsel mit
+  Armtausch, Krallentrommeln, pendelnder Schwanz. Nach jeder Ruhe kommt reihum eine von acht Einlagen: `claws` (mustert ihre Krallen,
+  sieht dann von oben herab auf den Betrachter), `stalk` (erstarrt, duckt sich wie vor dem Sprung, richtet sich gelassen auf),
+  `gesture` (Brüllen), `turn` (dreht sich mit kleinen Schritten um sich selbst, hält inne und blickt über die Schulter), `ember`
+  (kleine Flamme mit Rauch, wischt sich danach mit dem Handrücken über das Maul), `tail` (holt den Schwanz nach vorn und streicht
+  darüber), `dance` (Krallenbögen im Ausfallschritt, schnelle Drehung, tiefe Endpose), `stretch` (Katzenstreckung). Ein Sonnengruß war
+  vorgeschlagen und ist abgelehnt. Flamme und Rauch zeichnet `EmberBreath` (`shaders/ember_jet.gdshader`) nach der Zeit des Clips.
+- **Haltung in den Menüclips** (Nutzervorgabe 2026-12-23): In Ruhe hängen die Arme entspannt, nicht abgespreizt wie vor einem
+  Angriff. Die Fuchsmagierin lässt zwischendurch ein blaues Fuchsfeuer über der offenen Hand aufgehen (ersetzt die
+  verschränkten Arme, vom Nutzer am 2026-12-23 abgelehnt), die Wölfin legt eine Hand auf die Hüfte. **Hände und Unterarme dürfen nirgends eindringen**; der Bau misst das bei jedem Lauf.
+- **Ruten von Werwölfin und Fuchsmagierin** (Nutzervorgabe 2026-12-23, ersetzt „der Schwanz bewegt sich sichtbar“): Lage und Bewegung
+  müssen natürlich sein, dauernd bewegen müssen sie sich nicht. Sie setzen am Ende des Kreuzbeins an, beginnen dünn, hängen
+  hinter den Läufen und sind unterhalb der Mitte am vollsten. In Ruhe hängen sie still; bei Gewichtswechseln pendeln sie nach, und
+  sie heben sich beim Knurren, Wittern, Strecken, Heulen und Zaubern. Das gilt nur für das Menü, die Sprites behalten ihre Ruten.
+- **Die Schamanin lässt sich mit der Maus drehen** (Nutzervorgabe 2026-12-23): Linke Maustaste auf ihr oder der Insel ziehen dreht
+  beide zusammen, das Licht bleibt stehen. Wer im Schwung loslässt, dreht sie kurz weiter. Beim Wechsel der Kampagne steht sie
+  wieder in der Grundansicht (`ShamanStage.turn_by`, `DRAG_TURN`, `SPIN_KEEP`). Ihr Bild ist seitlich und oben größer als die Fläche,
+  die die Maus annimmt (`ShamanStage.MARGIN`), damit ausgebreitete Flügel nicht abgeschnitten werden.
+- **Lamia und Harpie sind für das Menü fein neu gebaut** (Nutzervorgabe 2026-12-23; die Sprites der Lamia bleiben): eigenes Gesicht mit
+  beweglichen Lidern und Kiefer, Haar aus einzelnen Strähnen, natürlicher Oberkörper mit Bauchnabel. Die Lamia hat menschliche
+  Hände und zeigt ihre gespaltene Zunge; der Schwanz blieb (Gesicht und Oberteil der Lamia sind seit 2026-12-24 ersetzt, siehe
+  nächster Punkt). Die Harpie hat flache, gefiederte Unterarme
+  passend zu den Schwingen und sturmzerzaustes Haar mit Schopffedern; die Flügel blieben.
+- **Schlangenkopf der Lamia** (Nutzervorgabe 2026-12-24, Kopfform abgenommen; bisher nur im Menü, die Sprites haben noch das
+  Menschengesicht): flacher, breiter Vipernkopf statt des Menschengesichts, groß genug für den Menschenoberkörper; **die Fangzähne sind
+  immer sichtbar**, auch bei geschlossenem Maul. **Kein Oberteil, keine Halskette**: das Haar fällt über die Brust, Haut darf zu sehen sein. Rote Schuppen
+  oben, rosa Kehle; sie reichen bis auf Brust und Schultern und verlieren sich dort einzeln in der Haut, ebenso die des Schwanzes an der
+  Hüfte. Haar in Stammesfarbe, spitze Ohren, Stirnreif und Armreife bleiben. Sie züngelt bei
+  geschlossenem Maul, am Ende ihrer Geste faucht sie mit offenen Armen.
+- **Beine der Harpie im Menü** (Nutzervorgabe 2026-12-23 mit Vorlagenbild, nur die Beine zählen): sandfarbene Vogelhaut bis zum
+  oberen Schenkel mit großen unregelmäßigen Platten, einer Platte auf dem Knie und Querschilden auf Lauf und Zehen. Drei Zehen mit
+  dunklen Krallen nach vorn, **hinten keine Stützzehe; das Gewicht liegt deshalb immer auf dem Ballen**, auch auf einem Bein. In
+  `idle` zieht sie das rechte Bein hoch und rollt die Krallen ein.
+- **Vogelkopf und Bewegung der Harpie** (Nutzervorgaben 2026-12-23, Aussehen und Bewegungen abgenommen, im Menü und als Sprites im Spiel): Amselschnabel
+  statt Mund und Nase, keine Kieferlinie, spitze Ohren, kurzer dicker Hals; Körper kürzer, Beine länger; die Federn laufen am
+  Schlüsselbein allmählich in die Haut aus, Halsband und Träger liegen darüber; das Oberteil ist von der Seite rund ausgeschnitten.
+  **Sie bewegt sich ruckartig wie ein Vogel**: hält still und springt in die nächste Haltung. Im Menü droht sie mit aufgerissenen
+  Flügeln und kreischt dreimal (`gesture`). Sprites (`shaman_harpy`): beim Gehen bleibt der Kopf stehen und schnellt nach, der Hieb ist
+  ein **Schnabelhieb**, der Stoß schlägt mit beiden Flügeln wie ein Hahn, der Tritt zeigt die Krallen, sitzend hockt sie wie ein
+  Vogel. Haar und Scheitelfedern tragen die Stammesfarbe.
+  Rückmeldung am selben Tag („schon recht gut“) und umgesetzt: der **Körper ist 15 % schmaler** (Kopf, Arme und Dicke der Beine bleiben);
+  sie **scharrt mit den Krallen am Boden** (`scratch`, dreimal rechts, zweimal links; in den Sprites Teil von `idle`) und **springt in die
+  Luft und fliegt sechs Flügelschläge auf der Stelle, die Beine angezogen** (`flutter`, nur im Menü). Abnahme der Bewegungen offen.
+- **Bewegungen der Feenkönigin im Menü** (Nutzervorgabe 2026-12-23, abgenommen 2026-12-24): Sie **winkt dem Betrachter im Fliegen zu** (`wave`, 7,5 s, sie steigt
+  und wendet sich ihm zu), **landet für eine Pirouette** (`pirouette`, 10,8 s, drei Umdrehungen **ganz auf der flachen Schuhspitze** (Nutzervorgabe am selben Tag; der Fuß wölbt sich dabei in einem leichten Bogen, der Knöchel knickt nicht ab, Nutzervorgabe 2026-12-24), der Kopf hält den Blick,
+  Schlusspose und kleine Verneigung) und **landet für eine Dehnübung** (`stretch`, 16,5 s, lang strecken auf halber Spitze, zu beiden Seiten
+  neigen, über das vorgestellte Bein beugen). Dazu bleibt das Port de bras (`gesture`). Zwischen zwei Clips läuft einmal `idle` (12 s),
+  Reihenfolge `wave`, `pirouette`, `gesture`, `stretch`, also abwechselnd Luft und Boden. Nur im Menü, die Sprites bleiben.
+  Im Schweben schlagen die **Flügel 1,5-mal je Sekunde** (vorher 0,67), und die gestreckten Füße **wölben sich im Bogen**, statt als gerades Brett
+  im Knöchel abzuknicken (Nutzervorgabe 2026-12-24, `SCHLAEGE`, `fuesse_woelben` in `fee_menue.py`).
+- Prüfung: `tests/test_campaign_screen.gd`; Bilder `tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps] [campaigns]`
   (nicht headless; gemessen 95 Bilder je Sekunde in 1920 × 1080 auf der Radeon-Grafik des Prozessors).
-- Offen: Abnahme des Aussehens; Missionen I.3 bis I.6; die Modelle der anderen fünf Schamaninnen; nach einem Sieg führt
+- Offen: Abnahme des Aussehens; Missionen I.4 bis I.6; die echten Missionen der anderen fünf Kampagnen; nach einem Sieg führt
   der Endbildschirm weiter ins Hauptmenü, nicht zurück auf die Karte.
 
 ### Kampagnenmissionen und Mission I.1 „Gejagt“ (Nutzervorgabe 2026-12-20)
@@ -464,11 +522,13 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
 - **Anzeige:** `MissionHud`: Zielliste oben rechts (Hauptziele, darunter Nebenziele), Textbox unten in der Mitte
   mit Sprecher, Titelkarte, Lichtblitz.
 - **Sprachausgabe:** `MissionVoice`. Aufnahme unter `assets/audio/voice/<mission>/<zeile>.ogg` (auch .wav, .mp3),
-  sonst liest die Sprachausgabe des Systems den Text als Platzhalter (deutsche Stimme, Tonhöhe je Sprecher;
-  Projekteinstellung `audio/general/text_to_speech`). Ohne Aufnahme bleibt die Zeile
+  in dieser Reihenfolge. Platzhalter sind vorab von den deutschen Windows-Stimmen gesprochene .mp3
+  (`tools/stimmen/LIESMICH.md`, Tonhöhe je Sprecher). Die Systemstimme im laufenden Spiel ist seit 2026-12-23
+  abgeschaltet (`audio/general/text_to_speech` = false), weil der Windows-Sprachtreiber von Godot 4.7 das Spiel
+  einfrieren kann. Ohne Datei bleibt die Zeile
   `1,4 s + 0,062 s je Zeichen`, mindestens 2,4 s stehen.
 - **Mission I.1 „Gejagt“** (`MissionWolf1`): die Werwölfin allein, ohne Zauber, ohne Gebäude, ohne
-  Reinkarnationsplatz. Ziele: dem Jagdtrupp (3 Krieger, 2 Feuerkrieger; verfolgt sie auf 40 m, nicht über den
+  Reinkarnationsplatz. Anfang seit 2026-12-23 siehe nächster Punkt. Ziele: dem Jagdtrupp (3 Krieger, 2 Feuerkrieger; verfolgt sie auf 40 m, nicht über den
   Kamm) über den Dornkamm entkommen; die Jagdhalle von Federhang niederreißen und alle Bewaffneten des Dorfes
   besiegen; zum Totem gehen. Nebenziel: die Holzfällerhütte niederreißen (sonst rüstet die Halle nach 150 s und
   dann alle 90 s einen Jäger aus, höchstens zwei). Missionswerte als Konstanten im Skript: `HALL_HP` 240,
@@ -476,6 +536,16 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   Nutzervorgabe 2026-12-22: `RAID_MULT` 3 auf `Unit.raid_damage_mult`, 18 statt 6 Leben/s), `FEAR_RADIUS` 10 m (Unbewaffnete
   fliehen in Panik vor ihr, nur Bewaffnete kämpfen), `HUNT_SIGHT`, `REINFORCE_*`, `TOTEM_REACH` 7 m. Niederlage:
   sie stirbt.
+- **Neuer Anfang von I.1 (Nutzervorgabe 2026-12-23:** „es ist momentan zu plötzlich, wie man da reingeworfen wird“):
+  Die Wölfin hat Hunger, auf der Lichtung vor dem Bau (`WorldDornwildnis` Ort `clearing`) grast ein Reh. Phasen
+  `HUNGER` (Ziel „Erlege das Reh auf der Lichtung“, Rechtsklick wie jede Jagd), `WITNESS` (Zwischensequenz: ein
+  Sammler sieht den Riss und läuft in Panik davon, sie denkt sich nicht viel dabei), `SECOND` (Ziel „Erlege noch ein
+  Reh“, `SECOND_DEER_DIST` 38 m Weg entfernt Richtung Holzweg), `HUNTERS` (Zwischensequenz: „Dieses Monster frisst uns
+  unser Essen weg!“), dann `FLEE` wie bisher. Der Jagdtrupp entsteht erst jetzt, 46 m Weg vor ihr aus Richtung Holzweg,
+  und hält bei 34 m. Er kommt, sobald das zweite Reh `GUARDS_AFTER` 3 s vor ihr geflohen ist, wenn sie es erlegt, nach
+  `GUARDS_LATEST` 90 s oder wenn sie vorher in einen der Pässe läuft. Jedes Reh und jeder Hirsch zählt, Affen nicht;
+  stirbt das markierte Reh anders, erscheint ein neues. Bausteine: `MissionDirector.spawn_animal`, `along_path`,
+  `drop_objective` (überholtes Ziel von der Liste nehmen), `open_yaw` (Blickrichtung ohne Baum vor der Kamera).
 - **Wachen-Ziel (Fehlerbericht 2026-12-21):** Der Zähler schien nicht zu laufen. Im Nachbau (Bot, Hauptszene)
   zählt er richtig; mitgezählt werden aber nur die vier Wachen von Federhang (zwei Feuerkrieger auf den
   Tortürmen, der Krieger am Tor, der Krieger an der Halle, dazu der Nachschub), nicht Hornposten, Holzfällerlager
@@ -489,6 +559,13 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   freigegeben war, brach `MissionDirector.living` mit einem Skriptfehler ab und lieferte eine leere Liste; das Ziel
   sprang auf 4/4. `is_alive` und `stands` nehmen ihr Argument jetzt untypisiert (freigegebene Objekte erlaubt).
 - **Mission I.2 „Funkenflug“** (`MissionWolf2`, Welt `WorldSpanwelt`): eigener Abschnitt unten.
+- **Mission I.3 „Unter eigenem Dach“** (`MissionWolf3`, Welt `WorldNebeltal`): eigener Abschnitt unten.
+- **Mission I.4 „Die Hintertür“** (`MissionWolf4`, Welt `WorldFurtwacht`): eigener Abschnitt unten.
+- **Gebäude mitten in der Mission freischalten (2026-12-23):** `MissionDirector.unlock_building(kind)`; die Seitenleiste folgt
+  über das Signal `building_unlocked`.
+- **Sicht und Angriffslust je Stamm (2026-12-23):** `Tribe.sight_cap` und `Tribe.aggro_cap` begrenzen Sichtweite und
+  Angriffsradius aller Einheiten eines Stammes (Vorgabe `INF`, also ohne Grenze).
+- **Balken (2026-12-23):** `MissionDirector.set_bar(text, anteil)` / `clear_bar()` zeigen einen Balken unter den Zielen.
 - **Feuerstellen (Nutzervorgabe 2026-12-21, nur Aussehen):** drei Lagerfeuer mit Sitzstämmen (Rastplatz der Jäger
   am Holzweg, Holzfällerlager, Dorfmitte) über `MissionDirector.place_fireplace`. Props: `DecorProp`
   (`scripts/core/decor_prop.gd`), siehe „Bodendeko“ und `docs/kampagne/05_deko_und_vegetation.md`.
@@ -533,25 +610,80 @@ in I.1) oder `-- mission=wolf_2`. Einziger Zauber ist der **Feuerball**, Gebäud
 - **Ziele:** vier Käfige aufsprengen (je sechs Anhänger, jeder geöffnete gibt sofort eine Ladung Feuerball), zwei
   Katapulte anzünden, dann die Anhänger zum Sprungstein führen. Der Stein ist vorher dunkel. Erreicht ihn die Wölfin
   **mit mindestens einem Anhänger**, leuchtet er `GLOW_TIME` 20 s; mit kommt, wer dann im Umkreis `GATHER_RADIUS` 15 m
-  steht. Nebenziel: die Wachen der Waffenkammer besiegen, dann gehört sie dem Spieler.
+  steht. Nebenziel: die Wachen der Kaserne besiegen, dann gehört sie dem Spieler.
 - **Niederlage:** Die Wölfin stirbt, oder kein Anhänger lebt mehr, weder frei noch im Käfig.
 - **Druck:** zwei Streifen zu je zwei Kriegern, erst `PATROL_DELAY` 45 s nach dem ersten offenen Käfig; nach den beiden
   Hauptzielen acht langsame Verfolger (2,9 m/s, ihre Leute laufen 4).
 - **Käfig als Baustein:** `PrisonCage` (`Balance.PRISON_CAGE_*`, 3 × 3 Zellen) ist ein gewöhnliches Gebäude und in
   späteren Missionen verwendbar: `imprison(art, zahl, stamm)`, Signal `opened(cage, freed)`. Ein Feuerball öffnet ihn
   (`Building.on_fire_blast`), den Gefangenen geschieht nichts. Andere Gebäude lässt der Feuerball weiter unberührt.
-- **Waffenkammer:** `Armoury` (erbt von der Kaserne): Braves werden ohne Mana und Holz Krieger, Vorrat
-  `Balance.ARMOURY_STOCK` 12, nicht angreifbar.
+- **Kaserne** (Nutzervorgabe 2026-12-23, vorher eine Waffenkammer mit zwölf Schwertern): eine gewöhnliche `WarriorCamp`,
+  bildet beliebig viele Braves zu den üblichen Kosten aus und ist angreifbar. Mit der Übernahme
+  (`BuildingManager.hand_over`) hat sie wieder volles Leben. Wird sie vorher zerstört, ist das Nebenziel verloren.
+- **Käfigfahrt** (Nutzermeldung 2026-12-23): Arbeiter gehen `LANE_AHEAD` 14 m vor dem Wagen aus dem Fahrstreifen
+  (`LANE_HALF` 3,2 m) und warten, bis er vorbei ist. Die Bewacher bekommen keine Marschbefehle, sie gehen jeden Tick
+  geradewegs auf ihren Platz neben dem Wagen zu und regeln dabei ihr Tempo. Messung: `tests/diag_wolf2_ride.gd`.
 - **Gebundene Katapulte:** `CrewedVehicle.bound_to_tribe`: niemand übernimmt sie, ohne Besatzung zerfallen sie nicht.
 - **Hinweis in der Leiste:** `MissionDirector.spell_hint` öffnet den Reiter „Zauber“ und lässt den Knopf pulsieren, bis
   der Zauber zum ersten Mal gewirkt ist.
 - **Mitnahme:** `MissionScript.carry_over()` liefert beim Sieg die Geretteten und die Krieger darunter;
-  `CampaignProgress.carry(key)` gibt sie der nächsten Mission. I.3 liest sie noch nicht, die Mission fehlt.
+  `CampaignProgress.carry(key)` gibt sie der nächsten Mission (I.3).
 - **Modelle:** `tools/gebaeude/modelle/spanwelt.py` (Käfig, Käfigwagen, großes Feuer, Sprungstein, Baumstumpf,
   Holzstapel, Schwertständer).
 - **Prüfung:** `tests/test_mission_wolf2.gd`, `test_prison_cage.gd`, `test_world_spanwelt.gd`; Bot
-  `tests/diag_mission_wolf2.gd -- seed=1 [armoury=0]`; Bilder `tests/diag_mission_wolf2_look.gd -- <ordner> [orte|ende]`
+  `tests/diag_mission_wolf2.gd -- seed=1 [barracks=0]`; Bilder `tests/diag_mission_wolf2_look.gd -- <ordner> [orte|ende]`
   und für die Eröffnung `-- mission=wolf_2 mission-shots=<ordner>`.
+- **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
+
+### Mission I.3 „Unter eigenem Dach“ (Nutzervorgabe und gebaut 2026-12-23)
+
+Vorgaben und Vorschläge in `docs/kampagne/07_mission_1_3_dorf.md`. Start über die Kampagne (nach einem Sieg in I.2) oder
+`-- mission=wolf_3`. Baubar ist nur die **Hütte**, einziger Zauber der Feuerball.
+
+- **Start:** die Geretteten aus I.2 (`CampaignProgress.carry`), mindestens `MIN_BRAVES` 4 Braves, auch wenn weniger oder
+  nur Krieger mitkamen. Ohne gewonnene I.2 zwölf Braves (`DEFAULT_FOLLOWERS`). Der Reinkarnationsplatz steht.
+- **Ziel 1:** `HUTS` 5 fertige Hütten und `FOLLOWERS` 50 Anhänger. Einmal erreicht, bleibt jedes erfüllt. Die Wölfin zählt nicht
+  als Anhänger, belegt aber einen Platz: Fünf unausgebaute Hütten reichen allein nicht.
+- **Ziel 2, Patrouille:** 6 Krieger, dazu einer je zwei mitgebrachte Krieger (`patrol_size`), Tempo 2,9 m/s. Weg
+  `WorldNebeltal.TRAIL`: Pass im Nordwesten, im Bogen um das Dorf, Talausgang im Südosten, Signalfeuer. Dreimal Rast am
+  Lagerfeuer, je `REST_TIME` 25 s. Rastplätze und Signalfeuer sind während der Jagd immer einsehbar (`REST_SIGHT` 11 m), der
+  Zielstrahl steht neben der nächsten Rast, ein Balken zeigt den Weg. Wer angegriffen wird, kämpft und zieht danach weiter.
+- **Spiegel** (`MirrorVision`, nur Figuren): Kommt die Wölfin dem alten Totem auf `MIRROR_REACH` 13 m nahe und kämpft nicht,
+  hält die Welt an, und sie sieht sich mit Blitzen vor einem Heer. Sonst folgt die Szene beim Abschied.
+- **Ziel 3, Abschied:** zum Totem gehen. Die `COMPANIONS` 8 nächsten **Braves** kommen mit, notfalls aus den Hütten. Krieger
+  und Dorf bleiben. Mitnahme: `{followers: 8, warriors: 0}`.
+- **Nebenziel:** in der Jagd keinen Anhänger verlieren.
+- **Niederlage:** Ein Krieger erreicht das Signalfeuer, oder kein Anhänger lebt mehr. Stirbt die Wölfin, kehrt sie zurück.
+- **Wetter:** beginnt im Nebel (`MissionCatalog` „weather“). Ist das Dorf groß genug, klart es auf, und die Patrouille sieht es.
+- **Prüfung:** `tests/test_mission_wolf3.gd`, `test_world_nebeltal.gd`; Bot `tests/diag_mission_wolf3.gd` (Argumente im Kopf);
+  Bilder `tests/diag_mission_wolf3_look.gd -- <ordner> <dorf|patrouille|spiegel|abschied>`.
+- **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
+
+### Mission I.4 „Die Hintertür“ (Nutzervorgabe und gebaut 2026-12-23)
+
+Vorgaben, Vorschläge und Bot-Zahlen in `docs/kampagne/08_mission_1_4_hintertuer.md`. Start über die Kampagne (nach einem Sieg
+in I.3) oder `-- mission=wolf_4`. Baubar ist zuerst nur die **Hütte**, einziger Zauber der Feuerball.
+
+- **Start:** die Mitgebrachten aus I.3, mindestens `MIN_BRAVES` 8 Braves. Der Reinkarnationsplatz steht. Wetter sonnig.
+- **Gegner:** Stamm 1 ohne Schamanin und ohne KI, vom Skript geführt. `ARMY_WARRIORS` 30 und `ARMY_FIREWARRIORS` 10 stehen je zur
+  Hälfte hinter den beiden Furten, eine Wache und fünf Arbeiter in der rechten Basis. Bis zum Angriff sehen sie `SIGHT` 6 m weit
+  und greifen ab `AGGRO` 5 m an.
+- **Ziel 1, Holzfäller:** mit ihm sprechen (Wölfin ab `TALK_WOLF` 13 m, Anhänger ab 8 m). Er zeigt den Pfad über den Berg und
+  schließt sich an.
+- **Ziel 2, Technikerhütte** (`TrainingHall`, `HALL_HP` 150): Fällt sie, ist die **Kaserne** baubar, auch nach einem Alarm.
+- **Alarm** (`raise_alarm`): wenn die Hütte fällt, ein Anhänger `NOTICE_TIME` 3 s in Sicht eines Kämpfers bleibt oder die Armee
+  Schaden nimmt. Arbeiter und Gebäude bemerken nichts. Die Uhr läuft `ALARM_TIME` 300 s (Balken), in Zwischensequenzen steht sie.
+- **Verstärkung:** Beim Alarm und beim Angriff wird die Armee auf `ARMY_PER_FOLLOWER` 0,5 je Anhänger aufgefüllt; Gefallene zählen mit.
+- **Angriff** (`_march`, `_hunt`): über beide Furten ins Lager, ohne Kriegsnebel und ohne Sichtgrenze. Wer nichts zu tun hat, geht
+  auf den nächsten Anhänger los, danach auf die Gebäude.
+- **Ziel 3:** die Armee besiegen. **Ziel 4:** zum halb ausgegrabenen Stein der rechten Basis; nach `GLOW_TIME` 15 s kommt mit, wer im
+  Umkreis von 15 m steht (`carry_over`).
+- **Nebenziel:** die Technikerhütte unbemerkt erreichen.
+- **Niederlage:** Die Wölfin ist tot und kein Anhänger lebt mehr.
+- **Quelle:** `SpringFall` (`scripts/core/spring_fall.gd`, Shader `spring_water`, `spring_foam`, `spring_mist`) zeigt Bach, Fall in
+  zwei Stufen, Schaum und Gischt, nur Aussehen. Verlauf in `WorldFurtwacht.WATER_PROFILE`.
+- **Prüfung:** `tests/test_mission_wolf4.gd`, `test_world_furtwacht.gd`; Bot `tests/diag_mission_wolf4.gd` (Argumente im Kopf);
+  Bilder `tests/diag_mission_wolf4_look.gd -- <ordner> <anfang|holz|raub|marsch|ende>` und `tests/diag_spring_fall_look.gd`.
 - **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
 
 ### Fahrzeugszenarien (Nutzervorgabe 2026-12-12)
@@ -647,6 +779,9 @@ in I.1) oder `-- mission=wolf_2`. Einziger Zauber ist der **Feuerball**, Gebäud
   Symbol fragt höchstens alle 0,1 s nach (`BADGE_INTERVAL`), weil die Auswahl unter dem Zeiger alle Einheiten
   durchgeht. Headless passiert nichts. Der Zähler der Auswahl am Zeiger (`CursorCountLabel.OFFSET`) rückt unter das
   Symbol (26, 24 statt 18, 14).
+- Das Licht läuft bis `GLOW_REACH` (14 px) um den Blitz weich auf null aus; die Menübilder haben dafür ringsum
+  `GLOW_MARGIN` (8 px) mehr Platz, der Klickpunkt rückt mit (`GameCursor.hotspot_for`). Vorher war es an der Spitze
+  als Rechteck abgeschnitten (behoben 2026-12-23).
 - Prüfung: `tests/test_game_cursor.gd` (Bilder, Symbolwahl); Optik `tests/diag_cursor_look.gd -- <bild.png>`
   (Bogen aller Bilder, läuft headless); in einer echten Partie `tests/diag_cursor_badge.gd` (Symbol über Baum,
   Ausbildungslager, Baustelle, Haus, Gegner, Boden).
@@ -1562,6 +1697,21 @@ vier wie die bisherige Schamanin.
   geänderten Ballettgolem neu gerendert (Flügel unverändert). Am 2026-12-20 sind beide noch einmal neu gerendert und
   eingespielt: die Feenkönigin auf dem zuletzt gebauten Ballettgolem (2026-12-19, 18:16), die Drachenmaid mit fest
   sitzenden Poncho-Fransen (Baukette jetzt reproduzierbar, `tools/einheiten/LIESMICH.md`, „Stolpersteine“).
+  **Natürliche Drachenmaid (Nutzervorgabe 2026-12-23), ersetzt dieses Aussehen im ganzen Spiel:** nach Vorlagenbildern des
+  Nutzers eine Echsenfrau mit grüner Schuppenhaut, dunklen Panzerplatten, Kopfkamm und gezacktem Kragen. Die Stammesfarbe trägt
+  die Haut des Kragens, der Poncho entfällt. Sie läuft wie ein Model (ruhiger Oberkörper, geschmeidige Hüfte), kämpft elegant wie
+  Raubkatze und Tänzerin und steht mit großem Hohlkreuz, ein Arm angewinkelt, der andere lang. Im Sprite ist die Flamme nur kurz,
+  den Strahl zeichnet die Spielwelt. Größe, Werte und Gaben bleiben. Sheets in `assets/units/shaman_dragon_maid_natural`
+  (`UnitSpriteLibrary.ART_FOLDERS`, Kennung bleibt `shaman_dragon_maid`), 3D-Modell für das Kampagnenmenü
+  `assets/models/shamans/dragon_maid.glb`, Baukette `tools/einheiten/echse_natur.py`.
+  **Stolze Drachenmaid (Nutzervorgabe 2026-12-23, abends), im Spiel, abgenommen 2026-12-23; die natürliche bleibt als Variante liegen:**
+  Schenkel leicht nach vorn, Brust weit zurückgelehnt, sehr großes Hohlkreuz, der Hals gleicht aus und der Kopf bleibt gerade; der
+  hängende Arm geht hinter dem Oberschenkel vorbei. Platten dunkelgrau und narbig wie auf den Vorlagenbildern. In der Bewegung darf sich
+  die Haltung lösen, die Bewegungen sollen möglichst elegant sein. **Ein einziger Angriff:** nur noch das Sheet `shove` (Flammenatem);
+  `punch` und `kick` zeigen darauf (`UnitSpriteLibrary.SHARED_ANIMS`). Beim Nachladen steht sie ruhig und holt vor dem nächsten Strahl
+  Luft (`Shaman._between_breaths`). Sheets in `assets/units/shaman_dragon_maid_graceful`, Menümodell
+  `assets/models/shamans/dragon_maid_graceful.glb`, Baukette `tools/einheiten/echse_anmut.py`. Zurück zur natürlichen:
+  `UnitSpriteLibrary.ART_FOLDERS`, `ShamanStage.MODELS` und das Medaillon umstellen.
 - **Gaben von Drachenmaid und Feenkönigin (Nutzervorgabe 2026-12-21):** ersetzt das Konzept vom 2026-12-16
   (`plans/10n_shaman_kinds.md`). Beide stehen in `ShamanKind.WITH_BOONS`; der Zufall wählt unter allen sechs.
   - **Größe:** beide 1,1-mal so groß wie die anderen Schamaninnen (2,2 statt 2 m;
@@ -1599,7 +1749,8 @@ vier wie die bisherige Schamanin.
     Feuerramme zu sehen: 20 Flammen aus dem gemeinsamen Flammenmaterial schießen in 0,18 s aus dem Maul, fallen
     zum Boden (ab 60 % der Länge) und laufen dort bis ans Ende der 5 m, so breit wie der brennende Kegel
     (`FlameJet.place_breath`, `scripts/units/flame_jet.gd`; der Strahl der Ramme nutzt dieselbe Klasse,
-    `place_beam`). Nur Optik, die Trefferfläche bleibt `FlameBurst`. Die Sheets sind unverändert; die drei
+    `place_beam`). Nur Optik, die Trefferfläche bleibt `FlameBurst`. Der Strahl beginnt am Maul der Figur (seit 2026-12-23 für das
+    neue Aussehen nachgemessen, `Shaman.BREATH_MOUTH_FORWARD` 0,60, `BREATH_MOUTH_HEIGHT` 1,68); die drei
     Bilder mit offenem Maul wiederholen sich, solange sie speit (`Shaman._hold_breath_pose`). Der Nebel des
     Krieges verbirgt die Flammen mit ihr. Standbilder: `tests/diag_dragon_breath_look.gd`.
 - **Anzeige:** Tooltip der Stammesbalken in der Seitenleiste („KI – Ökonom, Harpie“) und Endbildschirm
@@ -1619,14 +1770,17 @@ vier wie die bisherige Schamanin.
   Armreifen**, die die **Stammesfarbe** tragen. Grobvorlage war ein früherer Entwurf des Auftraggebers
   (`ronja.blend`). **Stand 2026-12-11:** Modell abgenommen (zweite, kräftigere Fassung; `tools\einheiten\wolf.py`,
   Einheit `werwoelfin`, Abschnitt „Werwölfin“ in `tools\einheiten\LIESMICH.md`), 13 Sheets gerendert
-  nach `tools\einheiten\sheets\shaman_werewolf` (im Spiel seit 2026-12-11 abends).
+  nach `tools\einheiten\sheets\shaman_werewolf` (im Spiel vom 2026-12-11 bis 2026-12-23, danach gelöscht).
   **Wilde Werwölfin (Nutzervorgabe 2026-12-23), ersetzt dieses Aussehen im ganzen Spiel:** die erste war zu
   comicartig, besonders der Kopf. Jetzt realistischer, mit fast schwarzem Fell nach einem Referenzbild, passender Kopfgröße und
   Halslänge; **Zähne sichtbar, aber nicht dauernd gefletscht** (in Ruhe nur die oberen Eckzähne, voll bei Angriff, Zauber und
   Heulen), **Augen leuchtend gelb**, Körper etwas muskulöser, **kein goldener Anhänger** am Halsband; im Sitzen
-  liegt je eine Hand auf jedem Knie. Halsband und Armreifen tragen weiter die Stammesfarbe. Werte und Gaben sind unverändert.
+  liegt je eine Hand auf jedem Knie. Am selben Tag nachgebessert: **Augen 15 % größer**, **Oberkiefer dünner**,
+  **Beine und Pfoten nach einem zweiten Referenzbild** (kräftige Schenkel, Sprunggelenk nach hinten, große Pfoten mit vier Zehen),
+  **Hinterkopf größer**, Augen höher und ohne Brauenwulst.
+  Halsband und Armreifen tragen weiter die Stammesfarbe. Werte und Gaben sind unverändert.
   `UnitSpriteLibrary.ART_FOLDERS` (Kennung bleibt `shaman_werewolf`), `ShamanStage.MODELS`; Baukette
-  `tools\einheiten\wolf_wild.py`. Die Fuchsmagierin soll später im selben Verfahren folgen.
+  `tools\einheiten\wolf_wild.py`.
   **Lamia (Nutzervorgabe 2026-12-11):** „etwas religiös angehaucht“; ab der Hüfte ein **roter
   Schuppenschwanz mit rosa Unterseite**, länger als Beine, aber etwas geschlängelt, damit er nicht zu viel
   Platz braucht; darüber ein menschlicher, weiblicher Oberkörper; **Haare in Stammesfarbe**, keine
@@ -1657,7 +1811,8 @@ vier wie die bisherige Schamanin.
   nicht eingebaut. Nicht vorgegeben und mit dem Modell abgenommen: helle
   Haut, weißes Gefieder mit dunklen Spitzen, gelbe Vogelhaut ab halber Höhe des Oberschenkels,
   schieferblaues Neckholder-Top, braune Shorts, schulterlanges Haar mit Federschopf, bernsteinfarbene
-  Augen, zwei kleine Krallen an der Flügelhand. Sheets später nach `assets\units\shaman_harpy`.
+  Augen, zwei kleine Krallen an der Flügelhand. **Seit 2026-12-23 abgelöst** durch die Fassung mit Vogelkopf (§ Kampagnenmenü,
+  Einheit `harpie_fein`).
   **Fuchsmagierin (Nutzervorgabe 2026-12-11):** **Statur der Werwölfin** (die abgenommene, kräftigere
   Fassung), aber eine **andere Felltextur**; eine **Robe, nicht zu lang, die Beine bleiben zu sehen**,
   mit **kurzen Ärmeln**; **kein Halsband und keine Armreife**; die **Stammesfarbe liegt auf der Robe**.
@@ -1665,8 +1820,8 @@ vier wie die bisherige Schamanin.
   der Werwölfin, `fuchs.HALS_KUERZER`).
   **Stand 2026-12-11:** Modell abgenommen (`tools\einheiten\fuchs.py`, Einheit `fuchsmagierin`,
   Abschnitt „Fuchsmagierin“ in `tools\einheiten\LIESMICH.md`), die 13 Sheets gerendert
-  (`fuchs_clips.py`) und vom Nutzer zum Einbau freigegeben; seit 2026-12-11 nachts im Spiel
-  (`assets\units\shaman_fox_mage`, nur Aussehen). Idle und Zaubern sind die einer Magierin
+  (`fuchs_clips.py`) und vom Nutzer zum Einbau freigegeben; im Spiel vom 2026-12-11 nachts
+  bis 2026-12-23, danach gelöscht. Idle und Zaubern sind die einer Magierin
   (Hand mit Zauberlicht betrachten; Kraft sammeln, heben, mit der Rechten vorstoßen), sie geht statt zu
   rennen, und sie sitzt im Fersensitz, damit der Rock über den Oberschenkeln liegt. Nicht vorgegeben und
   mit dem Modell abgenommen: Fuchsrot mit weißer Kehle, Backen und Rutenspitze, dunkle Hände und Unterarme
@@ -1674,6 +1829,12 @@ vier wie die bisherige Schamanin.
   größere Ohren als die Wölfin, breiter weißer Backenbart; dickere, buschige Rute; die ganze Robe in der
   Stammesfarbe (Kittel mit V-Ausschnitt bis zur Mitte der Oberschenkel, Schlitz hinten für die Rute),
   dunkelviolette Borten und Gürtel mit Knoten vorn links.
+  **Natürliche Fuchsmagierin (Nutzervorgabe 2026-12-23), ersetzt dieses Aussehen im ganzen Spiel:** realistischer wie die
+  wilde Werwölfin, aber **„nicht ganz so wild“**: wacher Blick, **Augen 15 % größer** als im ersten Entwurf, in Ruhe geschlossenes
+  Maul ohne sichtbare Zähne, weiche Fellübergänge, kürzere Krallen. Statur, Robe und Stammesfarbe bleiben, Werte und Gaben auch.
+  Am selben Tag nachgebessert: **Beinform der wilden Werwölfin**, für sie schlanker, mit schmalen Pfoten und glattem Lauf; **Hinterkopf größer**.
+  `UnitSpriteLibrary.ART_FOLDERS` (Kennung bleibt `shaman_fox_mage`); für das Kampagnenmenü liegt ihr 3D-Modell bereit
+  (`ShamanStage.MODELS`, Geste: sie zaubert), zu sehen, sobald ihre Kampagne Missionen hat. Baukette `tools\einheiten\fuchs_natur.py`.
 
 ### Tiere (Nutzervorgabe 2026-12-21)
 

@@ -13,9 +13,9 @@ config/icon="res://icon.svg"
 
 [audio]
 
-; Campaign missions (2026-12-20): the system voice reads a line that has no
-; recording yet (MissionVoice, placeholder).
-general/text_to_speech=true
+; Stays off (2026-12-23): the Windows speech driver of Godot 4.7 can freeze the game
+; for good (MissionVoice plays files only).
+general/text_to_speech=false
 
 [autoload]
 

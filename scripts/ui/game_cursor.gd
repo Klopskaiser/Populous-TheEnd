@@ -22,6 +22,11 @@ enum Badge { NONE, WALK, SWORD, HAMMER, AXE, SHIELD }
 const SIZE: int = 48
 ## The bolt's tip: the click point.
 const HOTSPOT: Vector2 = Vector2(7.0, 7.0)
+## The light fades to nothing this far from the bolt (px). The images with light have
+## GLOW_MARGIN more pixels on every side for it: the tip sits only 7 px from the edge
+## of the plain image, which cut the light off as a rectangle (bug 2026-12-23).
+const GLOW_REACH: float = 14.0
+const GLOW_MARGIN: int = 8
 const FRAMES: int = 8
 const FRAME_TIME: float = 0.09
 ## How often the badge asks what a right-click would do (s): the pick walks every
@@ -79,7 +84,7 @@ func _process(delta: float) -> void:
 	if key == _shown_key:
 		return
 	_shown_key = key
-	Input.set_custom_mouse_cursor(texture_for(frame, glow_on(), badge), Input.CURSOR_ARROW, HOTSPOT)
+	Input.set_custom_mouse_cursor(texture_for(frame, glow_on(), badge), Input.CURSOR_ARROW, hotspot_for(glow_on()))
 
 
 ## Light on: the main menu, or a menu over the match (the match is paused then).
@@ -135,6 +140,16 @@ static func cursor_key(frame: int, glow: bool, p_badge: int) -> int:
 	return (frame % FRAMES) | (int(glow) << 4) | (p_badge << 5)
 
 
+## Extra pixels on every side of the image (room for the light).
+static func margin_for(glow: bool) -> int:
+	return GLOW_MARGIN if glow else 0
+
+
+## The click point (the bolt's tip) in the image.
+static func hotspot_for(glow: bool) -> Vector2:
+	return HOTSPOT + Vector2.ONE * float(margin_for(glow))
+
+
 static func texture_for(frame: int, glow: bool, p_badge: int) -> ImageTexture:
 	var key: int = cursor_key(frame, glow, p_badge)
 	if not _cache.has(key):
@@ -143,8 +158,11 @@ static func texture_for(frame: int, glow: bool, p_badge: int) -> ImageTexture:
 
 
 ## One animation frame: the bolt (light around it when `glow`), the badge beside it.
+## SIZE pixels square, plus margin_for(glow) on every side.
 static func cursor_image(frame: int, glow: bool, p_badge: int) -> Image:
-	var img: Image = Image.create_empty(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var margin: int = margin_for(glow)
+	var size: int = SIZE + 2 * margin
+	var img: Image = Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 	var poly: PackedVector2Array = bolt_polygon()
 	var phase: float = float(frame % FRAMES) / float(FRAMES)
@@ -153,9 +171,16 @@ static func cursor_image(frame: int, glow: bool, p_badge: int) -> Image:
 	var tip_gain: float = 0.82 + 0.18 * (0.5 + 0.5 * cos(phase * TAU * 2.0))
 	var pulse_at: float = (1.0 - phase) * (length + 8.0) - 4.0
 	var glow_gain: float = 0.70 + 0.30 * (0.5 + 0.5 * sin(phase * TAU))
-	for y in range(SIZE):
-		for x in range(SIZE):
-			var p: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5)
+	# Nothing is drawn further out than this: skip those pixels.
+	var bounds: Rect2 = Rect2(poly[0], Vector2.ZERO)
+	for v in poly:
+		bounds = bounds.expand(v)
+	bounds = bounds.grow(GLOW_REACH if glow else 2.0)
+	for y in range(size):
+		for x in range(size):
+			var p: Vector2 = Vector2(float(x - margin) + 0.5, float(y - margin) + 0.5)
+			if not bounds.has_point(p):
+				continue
 			var sd: float = _polygon_sd(p, poly)
 			var out: Color = Color(0, 0, 0, 0)
 			if glow:
@@ -163,7 +188,8 @@ static func cursor_image(frame: int, glow: bool, p_badge: int) -> Image:
 				var tip_d: float = p.distance_to(HOTSPOT)
 				var star: float = exp(-tip_d / 4.0) * 0.9 * glow_gain
 				var light: Color = C_GLOW.lerp(C_TIP, clampf(star, 0.0, 1.0))
-				out = _over(out, Color(light, clampf(halo + star, 0.0, 0.95)))
+				var fade: float = 1.0 - smoothstep(GLOW_REACH * 0.4, GLOW_REACH, sd)
+				out = _over(out, Color(light, clampf(halo + star, 0.0, 0.95) * fade))
 			# Dark rim, then the body.
 			out = _over(out, Color(C_OUTLINE, _cover(sd - 1.3)))
 			var body: float = _cover(sd)
@@ -177,7 +203,7 @@ static func cursor_image(frame: int, glow: bool, p_badge: int) -> Image:
 				out = _over(out, Color(col, body))
 			img.set_pixel(x, y, out)
 	if p_badge != Badge.NONE:
-		_draw_badge(img, p_badge)
+		_draw_badge(img, p_badge, margin)
 	return img
 
 
@@ -219,12 +245,12 @@ static func _side(p: Vector2, poly: PackedVector2Array) -> float:
 
 # --- Badge icons ------------------------------------------------------------------------
 
-static func _draw_badge(img: Image, p_badge: int) -> void:
-	var c: Vector2 = BADGE_CENTER
+static func _draw_badge(img: Image, p_badge: int, margin: int) -> void:
+	var c: Vector2 = BADGE_CENTER + Vector2.ONE * float(margin)
 	var lo: Vector2i = Vector2i(int(c.x - BADGE_RADIUS - 2.0), int(c.y - BADGE_RADIUS - 2.0))
 	var hi: Vector2i = Vector2i(int(c.x + BADGE_RADIUS + 2.0), int(c.y + BADGE_RADIUS + 2.0))
-	for y in range(maxi(lo.y, 0), mini(hi.y + 1, SIZE)):
-		for x in range(maxi(lo.x, 0), mini(hi.x + 1, SIZE)):
+	for y in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
+		for x in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
 			var p: Vector2 = Vector2(float(x) + 0.5, float(y) + 0.5)
 			var disc: float = p.distance_to(c) - BADGE_RADIUS
 			var col: Color = img.get_pixel(x, y)

@@ -218,3 +218,22 @@ func test_breath_shows_flames_in_the_world() -> void:
 	s.tick(TICK)
 	check(not s._breath_jet.visible, "her death puts the flames out")
 	_free_world(w)
+
+
+## One attack only (user spec 2026-12-23): between two breaths she stands calm instead of repeating
+## the sheet without flames, and draws breath right before the next jet.
+func test_she_stands_calm_between_two_breaths() -> void:
+	var w: Dictionary = _make_world(ShamanKind.DRAGON_MAID)
+	var s: Shaman = _spawn(w, SHAMAN_SCENE, Vector3(60, 5, 60)) as Shaman
+	s.attack_anim = Shaman.BREATH_ANIM
+	s.state = Unit.State.ATTACK
+	s._in_melee = true
+	s._breath_time = 0.5
+	check(s._anim_base() == Shaman.BREATH_ANIM, "breathing: the breath sheet")
+	s._breath_time = 0.0
+	for step: Array in [[Balance.FIRERAM_COOLDOWN_FULL_CREW - 0.05, Shaman.BREATH_ANIM, "her mouth closes"],
+			[Balance.FIRERAM_COOLDOWN_FULL_CREW * 0.5, &"idle", "she stands calm"],
+			[0.2, Shaman.BREATH_ANIM, "she draws breath"]]:
+		s._breath_reload = step[0]
+		check(s._anim_base() == step[1], "%.2f s before the next jet: %s (%s)" % [step[0], step[2], s._anim_base()])
+	_free_world(w)

@@ -15,12 +15,12 @@ ZIEL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 GRUND = (107, 128, 97)
 # Schamanin -> (Bild, linke obere Ecke x, y, Kantenlaenge) in Bildpunkten der Vorlage
 AUSSCHNITT = {
-    'werewolf': ('werwoelfin_wild_kopf', 110, 98, 378),          # bis 2026-12-23: ('werwoelfin_kopf', 90, 60, 420)
+    'werewolf': ('werwoelfin_wild_kopf', 104, 82, 392),
     'lamia': ('lamia_kopf', 134, 80, 332),
-    'dragon_maid': ('drachenmaid_kopf', 750, 60, 340),
+    'dragon_maid': ('drachenmaid_anmut_kopf', 730, 5, 450),
     'fairy_queen': ('feenkoenigin_ruhe', 306, 100, 270),
-    'harpy': ('harpie_kopf', 130, 84, 340),
-    'fox_mage': ('fuchsmagierin_kopf', 112, 50, 376),
+    'harpy': ('harpie_fein_stand0_kopf', 126, 36, 384),
+    'fox_mage': ('fuchsmagierin_natur_kopf', 105, 74, 390),
 }
 
 os.makedirs(ZIEL, exist_ok=True)

@@ -43,11 +43,11 @@ const HARVEST_REPATH: float = 1.0
 ## How often the trampling checks for trees under him (from stage 8).
 const TRAMPLE_WOOD_INTERVAL: float = 0.25
 ## Ground one loop of the walk clip covers in the 4-m model (golem_fein_export.mjs
-## prints it): 2,681 m since the refined model (2026-12-07; the old one 2,614, the
+## prints it): 2,691 m since the HD golem's shoe (2026-12-23; 2,681 before, the
 ## golem 2,658 — the figure is a little shorter, so the 4-m model's legs are longer).
-const WALK_CLIP_STRIDE: float = 2.681
-## The same for one loop of crab_walk (crab walk, 2026-11-18): 1,038 m (old model 1,012).
-const CRAB_CLIP_STRIDE_GENESIS: float = 1.038
+const WALK_CLIP_STRIDE: float = 2.691
+## The same for one loop of crab_walk (crab walk, 2026-11-18): 1,042 m (1,038 before the new shoe).
+const CRAB_CLIP_STRIDE_GENESIS: float = 1.042
 
 ## Stage 0..8 and the experience (braves assigned to him) behind it.
 var stage: int = 0

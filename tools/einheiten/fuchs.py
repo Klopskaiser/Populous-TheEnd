@@ -100,6 +100,7 @@ OBERTEIL_UNTEN = 1.080      # unter dem Rock
 ROCK_OBEN, SAUM = 1.150, 0.665
 ROCK_PLUS = 0.012
 ROCK_WEITE = 0.050          # so viel weiter wird der Rock unten (A-Linie)
+LOCH_PLUS = 0.030           # Luft im Stoff um die Rutenwurzel
 SCHLITZ = 0.032             # halbe Breite des Schlitzes hinten
 GUERTEL_Z = (1.118, 1.168)
 # Hals kuerzer als bei der Werwoelfin (Rueckmeldung 2026-12-11): Kopf, Kopfknochen und das obere
@@ -506,6 +507,11 @@ def koerper_bvh(koerper):
     return BVHTree.FromPolygons(pk, flaechen)
 
 
+def falte(phi, t):
+    """Falten des Rocks: Faktor auf den Radius, t = 0 oben .. 1 am Saum (fuchs_natur.py setzt eigene)."""
+    return 1.0 + 0.035 * t * math.cos(phi * 9)
+
+
 def rock_bauen(koerper, haut, skelett):
     """Glocke von der Taille bis zur Mitte der Oberschenkel: oben eng am Koerper, unter der
     breitesten Stelle der Huefte zieht sie nicht mehr ein und wird zum Saum etwas weiter.
@@ -539,8 +545,7 @@ def rock_bauen(koerper, haut, skelett):
         z = zs[i]
         phi = 2 * math.pi * j / n_phi
         t = E.stufe(0.96, SAUM, z)
-        falte = 1.0 + 0.035 * t * math.cos(phi * 9)
-        r = (rad[i][j] + ROCK_WEITE * t) * falte
+        r = (rad[i][j] + ROCK_WEITE * t) * falte(phi, t)
         cy = E.tabelle(W.RUMPF, max(z, 0.79))[2]
         return V(r * math.cos(phi), cy + r * math.sin(phi), z)
 
@@ -552,7 +557,7 @@ def rock_bauen(koerper, haut, skelett):
             return False
         for k in range(9):                      # Loch um die Rutenwurzel
             c, _, r = rute_punkt(k * 0.25)
-            if (p - c).length < r + 0.030:
+            if (p - c).length < r + LOCH_PLUS:
                 return False
         return True
 

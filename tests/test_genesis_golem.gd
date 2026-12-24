@@ -120,7 +120,7 @@ func test_he_has_his_own_model_in_the_golems_build() -> void:
 	check(g.model_file() == "models/units/golem_genesis.glb", "his own model")
 	check(g.model_scale().is_equal_approx(Vector3(Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE_Y, Golem.MODEL_SCALE_Y)),
 		"his refined model (2026-12-07) scaled evenly like the golem's (until then squashed: 10 % lower than wide)")
-	check_near(g.walk_clip_speed(), 2.681 * Golem.MODEL_SCALE_Y, "the walk clip's stride is his model's (2,681 m since 2026-12-07)")
+	check_near(g.walk_clip_speed(), 2.691 * Golem.MODEL_SCALE_Y, "the walk clip's stride is his model's (2,691 m since 2026-12-23)")
 	check_near(g.sit_hand_back(), Balance.GOLEM_FINE_SIT_HAND_BACK, "his zones hang on the refined models' measures (2026-12-07)")
 	check_near(g.sit_kick_from(), 1.44, "the seated kick from his own hip (user spec 2026-12-07)")
 	check_near(g.sit_kick_to(), 0.993 + 0.14, "to just beyond his toe")

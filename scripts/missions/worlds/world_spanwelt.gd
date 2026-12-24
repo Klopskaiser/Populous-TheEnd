@@ -4,7 +4,7 @@ class_name WorldSpanwelt extends RefCounted
 ## and dusty, clear-felled down to the stumps, without a sea. In the south-east a terraced
 ## pit with the great fire on its floor; the muster ground lies on its rim and the
 ## Fahrweg winds from there past two sawmills down to the fire. A hill in the north-east,
-## the armoury off the way in the south-west, and in the north-west the jump stone on its
+## the barracks off the way in the south-west, and in the north-west the jump stone on its
 ## hill inside a ring of crags with one gate. Laid out like the planet of the campaign
 ## menu (DiscPlanet, look "spanwelt").
 ##
@@ -57,7 +57,7 @@ static func _centre(td: TerrainData) -> Vector2:
 ## muster (where she falls), road_1 .. road_4 (the Fahrweg, down to the pit floor), mill_a /
 ## mill_b (the two sawmills at it), fire (the great fire), wagon (where the cage wagon
 ## stops), cage_1, ramp_mid / ramp_north (upper ends of the other two ramps), mill_c (the
-## sawmill in the middle), cage_2, catapult_1, hill_foot, cage_3, tower_3, armoury, gate,
+## sawmill in the middle), cage_2, catapult_1, hill_foot, cage_3, tower_3, barracks, gate,
 ## cage_4, catapult_2, stone_foot, stone.
 static func sites(td: TerrainData) -> Dictionary:
 	var c: Vector2 = _centre(td)
@@ -83,7 +83,7 @@ static func sites(td: TerrainData) -> Dictionary:
 		"hill_foot": hill + hill_dir() * (HILL_R + HILL_RAMP + 3.0),
 		"cage_3": hill - hill_dir() * 6.0,
 		"tower_3": hill + hill_dir() * 5.0,
-		"armoury": c + Vector2(-62.0, 60.0),
+		"barracks": c + Vector2(-62.0, 60.0),
 		"gate": stone + gate_dir() * RING_R,
 		"cage_4": stone + gate_dir() * (RING_R + 11.0) + gate_dir().orthogonal() * 7.0,
 		"catapult_2": stone + gate_dir() * (RING_R + 8.0) - gate_dir().orthogonal() * 6.0,
@@ -135,7 +135,7 @@ static func generate(td: TerrainData, p_seed: int) -> void:
 	# Level ground for buildings: [centre, radius].
 	var level: Array = [
 		[Vector2(s["muster"]), MUSTER_R], [Vector2(s["mill_a"]), 9.0], [Vector2(s["mill_b"]), 9.0],
-		[Vector2(s["mill_c"]), 9.0], [Vector2(s["cage_2"]), 6.0], [Vector2(s["armoury"]), 12.0],
+		[Vector2(s["mill_c"]), 9.0], [Vector2(s["cage_2"]), 6.0], [Vector2(s["barracks"]), 12.0],
 		[Vector2(s["cage_4"]), 6.0], [Vector2(s["catapult_2"]), 5.0],
 	]
 	var gate_angle: float = gate_dir().angle()

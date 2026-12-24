@@ -19,7 +19,7 @@ func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.size() > 0:
 		out = args[0]
-	var s: int = GameCursor.SIZE
+	var s: int = GameCursor.SIZE + 2 * GameCursor.GLOW_MARGIN   # the larger image (with light)
 	var cell: int = s * ZOOM + PAD
 	var rows: Array = []
 	for glow in [false, true]:
@@ -33,17 +33,18 @@ func _initialize() -> void:
 		var glow: bool = rows[r][0]
 		var badge: int = rows[r][1]
 		var y: int = PAD + r * cell
+		var at: Vector2i = Vector2i.ONE * (GameCursor.GLOW_MARGIN - GameCursor.margin_for(glow))
 		# Original size on the ground colour and on the menu colour.
 		for k in range(2):
 			var bg: Image = Image.create_empty(s, s, false, Image.FORMAT_RGBA8)
 			bg.fill(C_GROUND if k == 0 else C_MENU)
-			bg.blend_rect(GameCursor.cursor_image(0, glow, badge), Rect2i(0, 0, s, s), Vector2i.ZERO)
+			bg.blend_rect(GameCursor.cursor_image(0, glow, badge), Rect2i(0, 0, s, s), at)
 			sheet.blit_rect(bg, Rect2i(0, 0, s, s), Vector2i(PAD + k * (s + PAD), y))
 		for f in range(GameCursor.FRAMES):
 			var img: Image = GameCursor.cursor_image(f, glow, badge)
 			var bg2: Image = Image.create_empty(s, s, false, Image.FORMAT_RGBA8)
 			bg2.fill(C_MENU if glow else C_GROUND)
-			bg2.blend_rect(img, Rect2i(0, 0, s, s), Vector2i.ZERO)
+			bg2.blend_rect(img, Rect2i(0, 0, s, s), at)
 			bg2.resize(s * ZOOM, s * ZOOM, Image.INTERPOLATE_NEAREST)
 			sheet.blit_rect(bg2, Rect2i(0, 0, s * ZOOM, s * ZOOM),
 				Vector2i(PAD + (s + PAD) * 2 + f * cell, y))

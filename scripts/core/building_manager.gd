@@ -119,13 +119,15 @@ func register(building: Building, tribe: Tribe) -> void:
 	building.destroyed.connect(_on_building_destroyed)
 
 
-## `building` changes hands (campaign I.2: the armoury once its guards are beaten). Whoever
-## is inside or in line for the old owner leaves it.
+## `building` changes hands (campaign I.2: the barracks once its guards are beaten). Whoever
+## is inside or in line for the old owner leaves it, and so does whoever storms it (the new
+## owner's people would go on tearing down their own building).
 func hand_over(building: Building, tribe: Tribe) -> void:
 	if not is_instance_valid(building) or building.tribe_id == tribe.id:
 		return
 	if building.has_occupants():
 		building.eject_occupants(false)
+	building.end_storm()
 	if building.tribe != null:
 		building.tribe.remove_building(building)
 	building.tribe_id = tribe.id

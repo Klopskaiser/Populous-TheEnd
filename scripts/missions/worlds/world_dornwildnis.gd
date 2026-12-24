@@ -60,6 +60,12 @@ const DEN_RING_SLOPE: float = 1.8
 const DEN_RING_HALF: float = DEN_RING_HEIGHT / DEN_RING_SLOPE + 1.0
 const DEN_OPENING: float = 0.95        # radians to each side of the north-east
 
+## The clearing before the den's opening where the first deer grazes (user spec
+## 2026-12-23): its place along the ridge line and how far south-west of it.
+const CLEARING_U: float = -22.0
+const CLEARING_ACROSS: float = 47.0
+const CLEARING_R: float = 9.0
+
 ## The village terrace (an edge too steep to climb all round, two ramps) and the totem
 ## knoll on it. The edge drops over VILLAGE_EDGE cells.
 const VILLAGE_DIST: float = 70.0       # from the centre toward the north-east
@@ -111,7 +117,7 @@ static func ridge_point(td: TerrainData, u: float, across: float = 0.0) -> Vecto
 
 
 ## The named places of the world as cells:
-## den, road (the Holzweg in the ridge), road_south / road_north (its two ends),
+## den, clearing (before its opening), road (the Holzweg in the ridge), road_south / road_north (its two ends),
 ## trail (the Wildwechsel), trail_south / trail_north, camp (lumber camp), pond,
 ## village (terrace centre), gate_top / gate_foot (main ramp), back_top / back_foot
 ## (rear ramp), totem.
@@ -121,6 +127,7 @@ static func sites(td: TerrainData) -> Dictionary:
 	var back_dir: Vector2 = -ALONG
 	var out: Dictionary = {
 		"den": c + DEN_OFFSET,
+		"clearing": ridge_point(td, CLEARING_U, CLEARING_ACROSS),
 		"road": ridge_point(td, ROAD_U),
 		"road_south": ridge_point(td, ROAD_U, PASS_END),
 		"road_north": ridge_point(td, ROAD_U, -PASS_END),
@@ -240,11 +247,12 @@ static func generate(td: TerrainData, p_seed: int) -> void:
 	var totem: Vector2 = village - SW * TOTEM_DIST
 	var camp: Vector2 = Vector2(s["camp"])
 	var pond: Vector2 = Vector2(s["pond"])
+	var clearing: Vector2 = Vector2(s["clearing"])
 	var north_east: float = (-SW).angle()
 	# Places the outcrops keep clear of: [centre, radius].
 	var clear: Array = [
 		[den, DEN_RING + 14.0], [village, VILLAGE_R + RAMP_LENGTH + 10.0],
-		[camp, CAMP_R + 8.0], [pond, POND_R + 6.0],
+		[camp, CAMP_R + 8.0], [pond, POND_R + 6.0], [clearing, CLEARING_R + 6.0],
 		[Vector2(s["road_south"]), 14.0], [Vector2(s["road_north"]), 14.0],
 		[Vector2(s["trail_south"]), 12.0], [Vector2(s["trail_north"]), 12.0],
 	]
@@ -271,6 +279,11 @@ static func generate(td: TerrainData, p_seed: int) -> void:
 			var cd: float = p.distance_to(camp)
 			if cd < CAMP_R + 6.0:
 				h = lerpf(h, LAND + 0.2, 1.0 - smoothstep(CAMP_R, CAMP_R + 6.0, cd))
+
+			# The clearing before the den.
+			var gd: float = p.distance_to(clearing)
+			if gd < CLEARING_R + 6.0:
+				h = lerpf(h, LAND + 0.2, 1.0 - smoothstep(CLEARING_R, CLEARING_R + 6.0, gd))
 
 			# The pond.
 			var pd: float = p.distance_to(pond)

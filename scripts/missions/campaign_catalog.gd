@@ -6,8 +6,10 @@ class_name CampaignCatalog extends RefCounted
 ## to one through `mission` (missing = not built yet, title and texts are the draft from
 ## docs/kampagne/04_kampagne_1_woelfin.md).
 ##
-## A campaign without missions here is not open yet; the screen shows its shaman as a
-## medallion only.
+## The campaigns after the werewolf's have one PLACEHOLDER each for now (user request
+## 2026-12-23): it makes the shaman, her world and her stretch of the solar system visible, and
+## its button starts the old start mission. Title, world and orbit are the draft from
+## docs/kampagne. A campaign without missions would be shown as a dark medallion only.
 
 const MISSIONS_PER_CAMPAIGN: int = 6
 
@@ -18,6 +20,11 @@ const ORDER: Array[StringName] = [ShamanKind.WEREWOLF, ShamanKind.LAMIA, ShamanK
 ## All campaigns share one solar system (user spec 2026-12-22): this many orbits, 1 next to
 ## the sun, ORBITS at the rim. The journey of the whole story leads from the rim inwards.
 const ORBITS: int = 30
+
+## `mission` of a placeholder: not a MissionCatalog id, the main menu starts
+## MatchConfig.start_mission() for it.
+const PLACEHOLDER: StringName = &"start_mission"
+const PLACEHOLDER_NOTE: String = "\n\nPlatzhalter: Die Kampagne folgt noch, der Knopf startet solange die Startmission."
 
 ## `look`: the world on the solar system map (DiscPlanet). `orbit`: the world's orbit; two
 ## missions on the same world share it. `kind`: what sort of mission.
@@ -41,18 +48,20 @@ const CAMPAIGNS: Dictionary = {
 					+ "Was dort in ihr aufwacht, reicht für vier Käfige und zwei Katapulte. Befreie die "
 					+ "Gefangenen und führe sie zum Sprungstein am anderen Ende der Welt.",
 				"unlocks": "Zauber Feuerball"},
-			{"key": &"wolf_3", "title": "Zweihundert Scheite", "world": "Nebeltal", "look": &"nebeltal", "orbit": 28,
-				"kind": "Holzrennen, dann Verteidigung",
-				"intro": "Ein stilles Waldtal. Die befreiten Arbeiter sind bei ihr geblieben, und zum "
-					+ "ersten Mal erklärt ihr jemand, was sie ist: eine Schamanin.\n\n"
-					+ "Sie brauchen Dächer und Holz, bevor die Streifen aus dem Fort am Talausgang "
-					+ "merken, dass die Wölfin nicht mehr allein ist.",
+			{"key": &"wolf_3", "mission": MissionCatalog.WOLF_3, "look": &"nebeltal", "orbit": 28,
+				"kind": "Dorf bauen, dann Patrouille abfangen",
+				"intro": "Ein stilles Waldtal im Nebel. Die Befreiten sind bei ihr geblieben, und "
+					+ "niemand ist ihnen gefolgt. Zum ersten Mal können sie bauen.\n\n"
+					+ "Gib ihnen fünf Hütten und lass das Dorf auf fünfzig Anhänger wachsen. Entdeckt "
+					+ "eine Patrouille die Dächer, darf keiner von ihr das Signalfeuer am Talausgang "
+					+ "erreichen.",
 				"unlocks": "Gebäude Hütte"},
-			{"key": &"wolf_4", "title": "Aufstand an der Furt", "world": "Furtwacht", "look": &"furtwacht", "orbit": 27,
-				"kind": "Angriff",
-				"intro": "Am Nordufer hält eine Garnison der Harpie die übrigen Gefangenen fest. "
-					+ "Dazwischen liegen ein Fluss und drei Furten.\n\n"
-					+ "Bilde die ersten eigenen Krieger aus, stürme die Kommandohalle und öffne das Lager.",
+			{"key": &"wolf_4", "mission": MissionCatalog.WOLF_4, "look": &"furtwacht", "orbit": 27,
+				"kind": "Wissen stehlen, dann eine Armee abwehren",
+				"intro": "Am Nordufer hält eine Streitmacht der Harpie zwei Furten besetzt. Offen ist sie "
+					+ "nicht zu schlagen, und niemand hier weiß, wie man eine Kaserne baut.\n\n"
+					+ "Doch die Pläne liegen in der Technikerhütte am anderen Ufer. Finde einen Weg daran "
+					+ "vorbei und mach dich bereit, denn danach kommt die ganze Armee.",
 				"unlocks": "Gebäude Kaserne"},
 			{"key": &"wolf_5", "title": "Die drei Steine", "world": "Steinhain", "look": &"steinhain", "orbit": 26,
 				"kind": "Totems einnehmen",
@@ -70,11 +79,61 @@ const CAMPAIGNS: Dictionary = {
 				"unlocks": "Gebäude Wachturm"},
 		],
 	},
-	ShamanKind.LAMIA: {"title": "Die Lamia", "tagline": "Das Wort und das Wasser", "missions": []},
-	ShamanKind.DRAGON_MAID: {"title": "Die Drachenmaid", "tagline": "Asche und Sonne", "missions": []},
-	ShamanKind.FAIRY_QUEEN: {"title": "Die Feenkönigin", "tagline": "Die ohne Gesicht", "missions": []},
-	ShamanKind.HARPY: {"title": "Die Harpie", "tagline": "Der Mond kommt", "missions": []},
-	ShamanKind.FOX_MAGE: {"title": "Die Fuchsmagierin", "tagline": "Was vor den Göttinnen war", "missions": []},
+	ShamanKind.LAMIA: {
+		"title": "Die Lamia",
+		"tagline": "Das Wort und das Wasser",
+		"missions": [
+			{"key": &"lamia_1", "mission": PLACEHOLDER, "title": "Die Stimme im Wasser", "world": "Perlgrund", "look": &"perlgrund", "orbit": 24,
+				"kind": "Sammeln und Bekehren",
+				"intro": "Ein flaches, helles Meer voller Sandinseln. Die Lamia schwimmt geradeaus, ihre Prediger "
+					+ "brauchen die Sandbänke. Irgendwo dazwischen liegt ein versunkener Schrein." + PLACEHOLDER_NOTE,
+				"unlocks": "steht noch nicht fest"},
+		],
+	},
+	ShamanKind.DRAGON_MAID: {
+		"title": "Die Drachenmaid",
+		"tagline": "Asche und Sonne",
+		"missions": [
+			{"key": &"dragon_1", "mission": PLACEHOLDER, "title": "Feuerprobe", "world": "Glutpfad", "look": &"glutpfad", "orbit": 18,
+				"kind": "Allein durch das Feuer",
+				"intro": "Schwarzer Basalt, Lavaströme, wenige Brücken. Für die Drachenmaid ist die Glut eine "
+					+ "Abkürzung, für ihre Verfolger das Ende. Am Ziel steht der Sonnenschrein." + PLACEHOLDER_NOTE,
+				"unlocks": "steht noch nicht fest"},
+		],
+	},
+	ShamanKind.FAIRY_QUEEN: {
+		"title": "Die Feenkönigin",
+		"tagline": "Die ohne Gesicht",
+		"missions": [
+			{"key": &"fairy_1", "mission": PLACEHOLDER, "title": "Besuch", "world": "Stillwinkel", "look": &"stillwinkel", "orbit": 13,
+				"kind": "Aufbau auf Zeit, verdeckt",
+				"intro": "Eine kleine, abgelegene Insel. Die Wölfin kommt mit erschöpften Leuten und bittet um "
+					+ "Gehör, und am Himmel kreisen die Späherschiffe der Harpie." + PLACEHOLDER_NOTE,
+				"unlocks": "steht noch nicht fest"},
+		],
+	},
+	ShamanKind.HARPY: {
+		"title": "Die Harpie",
+		"tagline": "Der Mond kommt",
+		"missions": [
+			{"key": &"harpy_1", "mission": PLACEHOLDER, "title": "Die Anrufung", "world": "Hochhorst", "look": &"hochhorst", "orbit": 9,
+				"kind": "Ritual verteidigen",
+				"intro": "Hohe Plattformen über dem Meer, lange Rampen, vier Mondtotems. Die Harpie ruft ihre "
+					+ "Göttin, und die Wölfin stürmt die Rampe." + PLACEHOLDER_NOTE,
+				"unlocks": "steht noch nicht fest"},
+		],
+	},
+	ShamanKind.FOX_MAGE: {
+		"title": "Die Fuchsmagierin",
+		"tagline": "Was vor den Göttinnen war",
+		"missions": [
+			{"key": &"fox_1", "mission": PLACEHOLDER, "title": "Scherben", "world": "Spiegelmoor", "look": &"spiegelmoor", "orbit": 5,
+				"kind": "Wirtschaft unter Druck",
+				"intro": "Ein Moor voller Spiegelteiche in violettem Dunst. Ihr Totem ist gesprungen, die Visionen "
+					+ "schweigen, und die Plünderer haben es gemerkt." + PLACEHOLDER_NOTE,
+				"unlocks": "steht noch nicht fest"},
+		],
+	},
 }
 
 
@@ -112,15 +171,19 @@ static func is_built(campaign: StringName, index: int) -> bool:
 	return mission_id(campaign, index) != &""
 
 
+static func is_placeholder(campaign: StringName, index: int) -> bool:
+	return mission_id(campaign, index) == PLACEHOLDER
+
+
 ## Title and world of a built mission come from MissionCatalog, so they exist only once.
 static func title(campaign: StringName, index: int) -> String:
 	var id: StringName = mission_id(campaign, index)
-	return MissionCatalog.title(id) if id != &"" else String(entry(campaign, index)["title"])
+	return MissionCatalog.title(id) if MissionCatalog.has(id) else String(entry(campaign, index)["title"])
 
 
 static func world_name(campaign: StringName, index: int) -> String:
 	var id: StringName = mission_id(campaign, index)
-	return MissionCatalog.world_name(id) if id != &"" else String(entry(campaign, index)["world"])
+	return MissionCatalog.world_name(id) if MissionCatalog.has(id) else String(entry(campaign, index)["world"])
 
 
 static func look(campaign: StringName, index: int) -> StringName:

@@ -18,9 +18,13 @@ mit einer LIESMICH zu den Rechenmethoden; Ergebnisse dort in `einheiten\out`). B
 | `bewegung.py` | Haltungen und Clips (von `einheit_bauen.py` geladen), Tabelle `CLIPS` am Ende |
 | `wolf.py`, `wolf_clips.py`, `lamia.py`, `lamia_clips.py` | die Schamaninnen: eigene Figur je Modul (Abschnitte „Werwölfin“ und „Lamia“) |
 | `wolf_wild.py`, `wolf_wild_clips.py` | die wilde, realistischere Werwölfin (Abschnitt „Wilde Werwölfin“), seit 2026-12-23 im Spiel |
+| `bein_natur.py` | Beine und Pfoten nach Vorlagenbild für die realistischeren Schamaninnen, seit 2026-12-23 an der wilden Werwölfin (im Spiel); die Fuchsmagierin folgt |
+| `fuchs_natur.py`, `fuchs_natur_clips.py` | die natürliche, realistischere Fuchsmagierin (Abschnitt „Natürliche Fuchsmagierin“), seit 2026-12-23 im Spiel |
 | `harpie.py`, `harpie_clips.py` | die Harpie (Abschnitt „Harpie“), Modell und 13 Sheets, im Spiel eingebaut |
 | `fuchs.py`, `fuchs_clips.py` | die Fuchsmagierin (Abschnitt „Fuchsmagierin“): Modell abgenommen, 13 Sheets im Spiel |
-| `echse.py`, `echse_clips.py` | die Drachenmaid (Abschnitt „Drachenmaid“): Echsenfrau mit kurzem Poncho, Flammenatem als einziger Angriff, 13 Sheets, seit 2026-12-19 im Spiel |
+| `echse.py`, `echse_clips.py` | die Drachenmaid (Abschnitt „Drachenmaid“): Echsenfrau mit kurzem Poncho, Flammenatem als einziger Angriff, 13 Sheets, bis 2026-12-23 im Spiel, seitdem Bauvorlage |
+| `echse_natur.py`, `echse_natur_clips.py` | die natürliche, realistischere Drachenmaid (Abschnitt „Natürliche Drachenmaid“), seit 2026-12-23 im Spiel |
+| `echse_anmut.py`, `echse_anmut_clips.py` | die stolze Drachenmaid (Abschnitt „Stolze Drachenmaid“), seit 2026-12-23 im Spiel; ihre Menüclips stehen in `drache_menue.py` |
 | `fee.py`, `fee_clips.py` | die Feenkönigin (Abschnitt „Feenkönigin“): Ballettgolem mit Flügeln, 13 Sheets, seit 2026-12-19 im Spiel |
 | `tiere.py`, `tiere_clips.py` | die neutralen Tiere (Abschnitt „Tiere“): Reh, Hirsch, Affe mit `eat`, `walk`, `fly`, `roll`, `dead`, `attack`, seit 2026-12-21 im Spiel (`assets\animals`) |
 | `vorschau.py` | Python mit Pillow: Sheets vergrößert ansehen, GIF aller Animationen; Zellgröße aus dem Manifest |
@@ -58,22 +62,128 @@ gebückt und fest, die Arme angewinkelt und beide zusammen, daraus schießt der 
 ## 3D-Modell für das Kampagnenmenü (`menue.py`, seit 2026-12-22)
 
 ```powershell
-& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- werwoelfin menue
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- werwoelfin_wild menue
 ```
 
-Dieselbe Figur wie in den Sheets, als GLB mit Skelett und zwei Clips nach `assets\models\shamans\werewolf.glb` (rund
-eine halbe Minute, Protokoll `bau_protokoll_werwoelfin_menue.txt`). Danach im Spiel `--headless --import`. Das Netz wird
+Dieselbe Figur wie in den Sheets, als GLB mit Skelett und Clips nach `assets\models\shamans\werewolf_wild.glb` (rund
+eine halbe Minute, Protokoll `bau_protokoll_werwoelfin_wild_menue.txt`). Danach im Spiel `--headless --import`. Das Netz wird
 auf rund 48.000 Punkte ausgedünnt, die Felltöne werden an den Grenzen weich. Farbe, Ruhelage und Haarlänge stehen in
 Punktfarbe und beiden UV-Sätzen, daraus zeichnet `shaders\campaign_fur.gdshader` das Fell. Stellschrauben:
-`wolf_haarlaenge` (Länge je Körperstelle, unter dem Halsband kurz), `wolf_idle`, `wolf_gesture`. Eine weitere Schamanin
-braucht einen Eintrag in `DATEI`, `CLIPS` und, wenn sie Fell hat, `HAARLAENGE` (für Haut und Stoff ist noch nichts
-vorgesehen: `exportieren` legt über den Körper immer Fell). `portraets.py` schneidet die Medaillonbilder. Beide Dateien
-und der Modus `menue` liegen nur hier, nicht in der Kopie unter `gymnastikschuh\einheiten`.
+`wolf_haarlaenge` (Länge je Körperstelle, unter dem Halsband kurz). Eine weitere Schamanin braucht einen Eintrag in `DATEI`, `CLIPS` und, wenn sie Fell hat, in `FELL` und
+`HAARLAENGE`. Ohne Fell backt `haut_vorbereiten` die Farben in die Punkte (höchstens `PUNKTE_HAUT`). `portraets.py`
+schneidet die Medaillonbilder. Diese Dateien und der Modus `menue` liegen nur hier, nicht in der Kopie unter
+`gymnastikschuh\einheiten`.
+
+**Bewegungen** seit 2026-12-23 in `menue_clips.py`, unabhängig von den Sheets und länger (Fuchsmagierin noch in
+`menue.py`). Gebaut mit `menue`: `werwoelfin_wild` (`idle`, `track`, `gesture`, `stretch`), `lamia`, `harpie`,
+`drachenmaid` (je `idle`, `gesture`), `drachenmaid_anmut` (neun Clips, `drache_menue.py`, siehe „Stolze Drachenmaid“), `feenkoenigin` (dazu `wave`, `pirouette`, `stretch`, siehe unten). Regeln:
+
+- Alle Clips einer Figur beginnen und enden in Bild 1 des Idle, das Spiel hängt sie beliebig aneinander.
+- Die Wölfin wird über Schlüsselwerte gestellt (`spur`, `schritt`): Die Ballen stehen fest, `greifen` führt eine Hand zu
+  einem Punkt. Ein neuer Clip ist eine Liste von Schlüsseln und ein Eintrag in `CLIPS`; reihum gespielt wird er
+  erst, wenn sein Name in `ShamanStage.EXTRAS` steht.
+- Sichtbar sind rund 1,2 m Breite und 2,2 m Höhe. Was darüber hinausragt, enger führen oder die Figur in
+  `ShamanStage.SIZES` verkleinern (Feenkönigin 0,84, Harpie 0,95).
+- Die Drachenmaid brüllt im Menü ohne Flamme; nur in `ember` speit sie eine kleine, die zeichnet das Spiel (`EmberBreath`).
+- Hände und Unterarme dringen nirgends ein. `haende_messen` prüft das alle 0,25 s gegen Körper, Kleidung und den anderen Arm;
+  im Protokoll steht je Clip „Haende in idle: frei“ oder Zeit, Seite, Tiefe in mm und getroffener Teil.
+
+**Ruten im Menü** (`rute_menue.py`, seit 2026-12-23): `werwoelfin_wild` und `fuchsmagierin_natur` bekommen im Modus `menue` eine
+eigene Rute; die Sheets behalten die aus `wolf_wild.py` und `fuchs.py`. `FORM` enthält je Figur Mittellinie, Dicke und Haarlänge.
+Acht Knochen (`tail1` bis `tail8`), das erste Stück gehört zum Rumpf. `haltung()` stellt sie als Letztes in jedem Clip aus
+`rute_hoch`, `rute_bogen`, `rute_seit` und `rute_wedel`: Die Schwerkraft gibt die Lage vor, jedes Glied folgt 0,075 s nach dem
+vorigen. Am Clipende läuft der Nachlauf aus, deshalb sollten die Schlüssel dort schon auf den Ruhewerten stehen. Im Protokoll steht
+je Clip „Rute in idle: … frei“ oder wie tief sie in Körper oder Rock steckt. Im Menü hat der Rock der Füchsin hinten nur ein
+Loch für die Rute statt des Schlitzes, und der Wölfin fehlen die Fellzacken hinten am Schenkel.
+
+**Feine Figuren nur für das Menü** (seit 2026-12-23): `lamia_fein` und `harpie_fein`. Skelett, Schwanz, Schwingen und
+Bewegungen kommen aus `lamia.py` und `harpie.py`, Kopf, Oberkörper, Hände, Haar und Oberteil aus `frau.py` (Abstandsfelder,
+Farbe je Punkt). Maße und Farben stehen je Figur in der Klasse `MASS`. Zusätzliche Knochen: `jaw`, `lid.L/.R`, bei der Lamia
+`tongue1` bis `tongue5`; `blinzeln` und `zuengeln` in `menue_clips.py` bewegen sie. `lamia menue` und `harpie menue` bauen
+noch die alten groben Modelle in dieselbe GLB, also nicht mehr verwenden.
+
+**Schlangenkopf der Lamia** (`lamia_kopf.py`, seit 2026-12-24 in `lamia_fein.py`): Ober- und Unterkopf als Bahnen (`OBEN`, `UNTEN`), Fänge
+in `FANG` (hängen außen am schmaleren Unterkiefer vorbei), Schuppen und Farben in `schuppen()` (läuft über Kopf und Rumpf, nachdem beide
+verbunden sind). `MASS.ort` stellt die Kopfhöhe und damit die Halslänge, `MASS.blick` die Pupillen, `MASS.lid_bis` die Länge des Oberlids.
+Wo sich die Schuppen auflösen, steht am Ende von `schuppen()` (`hoehe` an Brust und Schultern, `hu` an der Hüfte); der Rumpf wird dafür nicht
+ausgedünnt. Schnelle Bilder ohne Bau der Figur: `lamia_kopf_probe.py` (rund eine Minute). Versuch mit drei starren Klauen statt Fingern:
+`lamia_klauen.py`, im Modell mit `MASS.klauen = True`. Hintergrund und nächste Schritte: `LAMIA_SCHLANGENKOPF.md`.
+
+**Beine der Harpie im Menü** (`harpie_bein.py`, seit 2026-12-23): ein Abstandsfeld für Schenkel, Lauf, Ballen und drei Zehen, darüber
+Schuppen als Zellen um Keimpunkte (`keime`). Maße stehen in `FORM` und `ZEHEN` (Fächer, Länge, Kralle), Töne in `FARBEN`. Je Zehe
+zwei Knochen (`zeh1a.L` bis `zeh3b.R`). `vogelbein` in `menue_clips.py` hält die Ballen fest, die Haltung steht in `HARPIE`.
+`stand_messen` rechnet je Clip nach, ob der Schwerpunkt des Körpers über den stehenden Ballen und Zehen liegt; Zeile „Stand in idle: …“.
+
+**Harpie mit Schnabel** (seit 2026-12-23 im Menü und in den Sheets, Aussehen und Bewegungen abgenommen): `harpie_kopf.py` (Vogelkopf mit
+Amselschnabel, `gefieder` für Gesicht und Hals) und `STRECKUNG` und `HALS` in `harpie_fein.py` (Rumpf und Hals kürzer, Beine länger, zuletzt
+auf Netz und Knochen gerechnet). Die Federn laufen nach `harpie_fein.verlauf()` in die Haut aus, unter Halsband und Trägern flach
+(`unter_stoff`); die Naht von Kopf und Rumpf liegt unter dem Halsband (`einstellen()`). Schnabelgröße: `GROSS`, `BREIT`, `LOCH`; das
+Kiefergelenk (`MASS.gelenk`) sitzt dicht am Mundwinkel, so klappt der Schnabel als V auf. Nur ansehen: `harpie_fein menue bau entwurf`
+schreibt Bild 1 nach `werkbank\entwurf_harpy.glb`, `harpie_fein probe top` nur das Oberteil (rund 30 s).
+**Ruckartig wie ein Vogel** (Nutzervorgabe): `ruck()` in `menue_clips.py` macht aus (Zeit, Dauer, Haltung) Schlüssel, die eine Haltung
+stehen lassen und in 0,1 bis 0,2 s zur nächsten springen. In den Sheets hat jedes Bild seine eigene Haltung ohne Zwischenbilder.
+**Breite:** `SCHMAL` in `harpie_fein.py` (0,85) macht den Rumpf seitlich schmaler als gebaut, `breite()` rückt Hüftgelenke, Beine und Arme nach
+innen, ohne sie dünner zu machen. Wer den Wert ändert, muss die Gewichtsverlagerung in den Clips nachstellen (`x` in `ein`, `links`, `rechts`).
+**Scharren und Flattersprung:** `harpie_scratch` und `harpie_flutter` in `menue_clips.py`, Takt und Zahl der Schläge in `FLATTERN`. In der Luft
+hängen die Fußziele an der Höhe des Körpers. `harpie_fein menue messen scratch` prüft Schwerpunkt, tiefsten Punkt (Krallen beim Scharren bis
+1 cm im Boden sind gewollt) und Hände.
+
+**Feenkönigin am Boden und in der Luft** (`fee_menue.py`, seit 2026-12-23): `fee_wave`, `fee_pirouette` und `fee_stretch` als Schlüssel je
+Stellgröße (`RUHE` nennt alle). `fluss()` läuft ohne Halt durch die Schlüssel; stehen bleibt sie nur zwischen zwei gleichen Werten. Gestellt wird die
+**Schuhspitze** (`*_vor`, `*_seit`, `*_hoch`), Fuß und Ballen neigen sich getrennt (`*_fuss`, `*_zeh`; -45 und 0 = halbe Spitze, -58 und -90 = ganz auf der Spitze; das flache Ende liegt nur mit senkrechten Zehen satt auf, 49 × 28 mm); `_schuh` rechnet
+aus den Punkten des Schuhs den tiefsten Punkt, deshalb steht sie genau auf dem Boden. `landen()` und `abheben()` sind die Bausteine für weitere
+Clips am Boden. `gier` dreht die ganze Figur um die Hochachse (Pirouette: Tabelle `DREHUNG`). Der ebene Teil der Insel reicht am Modell nur rund
+0,33 m um die Mitte. Bauen: `feenkoenigin menue clips`; ansehen: `feenkoenigin posen menue:stretch`.
+**Bogen des Fußes** (Nutzervorgabe 2026-12-24): `mittelfuss()` setzt beim Laden den Knochen `arch.L/.R` ein (nur im Menümodell) und lässt die Haut am Knöchel
+früher ins Schienbein übergehen (`KNOECHEL`). Der Mittelfuß steht halb zwischen Fuß und Zehen, wenn diese steiler zeigen. `fuss_schub()` schiebt den
+gestreckten Fuß im Knöchel bis 32 mm nach vorn (`SCHUB`), sonst springt der Spann hinter das Schienbein zurück; ab 50 mm staucht die Achillessehne.
+Fuß und Zehen nie auf denselben Winkel stellen (Sohle wie ein Brett), dann knickt der Knöchel ab. Im Schweben (`fee_idle`, `fee_gesture`) macht das
+`fuesse_woelben()`: der Knöchel streckt sich um `KNICK` (34°, bei gebeugtem Knie weniger), Mittelfuß und Ballen je `WOELBUNG` (17°) weiter.
+Flügeltakt: `SCHLAEGE` je Idle (18 in 12 s), daraus `SCHLAG`; `abspielen()` lässt die Flügel auch in den Übergängen durchschlagen.
+
+**Fuchsfeuer** (`fuchsfeuer.py`, seit 2026-12-23): Flamme aus drei leuchtenden Schichten an den Knochen `feuer` und `feuer2`. Ein Clip
+zeigt sie, indem er `p.feuer` setzt, sonst ist sie auf ein Tausendstel verkleinert. Sie entsteht erst in `menue.laden`, Änderungen
+an ihr brauchen darum nur `menue clips`.
+
+| Aufruf hinter `--` | Zweck |
+|---|---|
+| `<einheit> menue` | voller Bau mit Messung |
+| `<einheit> menue bau` | dasselbe ohne Messung (Lamia und Harpie rund 90 s) |
+| `<einheit> menue clips [bau]` | nur die Clips neu, auf der Figur vom letzten vollen Bau (`werkbank\menue_<einheit>.blend`) |
+| `<einheit> menue rute` | voller Bau, misst nur die Rute, nicht die Hände |
+| `<einheit> menue messen [idle]` | nur messen, je Clip ein Lauf nebeneinander möglich |
+| `lamia_fein probe kopf` (auch `rumpf`, `hand`, `haar`), `harpie_fein probe arm` (auch `kopf`, `rumpf`, `haar`, `bein`) | Probebilder einzelner Teile nach `bilder\` |
+
+### Später: mehr Skelett für Filmszenen (Vermerk 2026-12-24)
+
+**Zurückgestellt vom Nutzer („das kommt später“), nichts davon ist eingebaut.** Anlass: Zwischensequenzen
+zwischen Missionen oder Kampagnen vielleicht einmal in 3D. Empfehlung aus der Untersuchung: nicht alle Figuren auf
+Vorrat ausbauen, sondern mit der Werwölfin anfangen und an ihr eine kurze Szene testen. Augen und Lider bringen mehr
+als Finger. Die Knochen kommen nur ins Menü- und Filmmodell (in `menue.laden`, Muster `drache_menue.finger_anlegen`),
+die Sprites bleiben.
+
+| Reihenfolge | Figur | Was fehlt |
+|---|---|---|
+| 1 | Werwölfin | Finger, Augen, Lider, Ohren |
+| 2 | Fuchsmagierin | dasselbe; gleiche Hand (`wolf.hand_bauen`), also derselbe Fingeraufbau. Für längere Szenen mehr Knochen in der Robe |
+| 3 | Drachenmaid | Augen, Lider (Finger und Kiefer sind da) |
+| 4 | Harpie | Augen, eventuell Schopf (Lider, Zehen, Schwungfedern sind da; die Flügelhand hat keine Finger) |
+| 5 | Feenkönigin | nur je ein Biegegelenk in Hand- und Kopfschuh |
+| – | Goleminnen | Spielmodelle nicht ausbauen; für Nahaufnahmen die HD-Golems (`gymnastikschuh\hd`, 34 statt 22 Knochen) |
+| – | Lamia | nicht bewertet, wird gerade überarbeitet |
+
+Versuch an Wölfin und Fuchs (nur im Speicher, je Finger zwei Glieder, Gewichte nach Abstand zur Fingerkette):
+
+- Spreizen, Faust und Zeigen gehen mit den vorhandenen Netzen. Bei voller Faust (62° und 82°) stechen die langen Krallen der
+  Wölfin durch die Hand; sie braucht eine offenere Faust.
+- Augen: das Objekt `Augen` je Seite an einen eigenen Knochen in der Augenmitte; 24° zur Seite und 14° nach oben bleiben in der Höhle.
+- Ohren: 30° zur Seite geht gut. Beim Anlegen (48°) verzieht sich der Schädel, vor allem bei der Wölfin; der Übergang muss sauberer werden.
+- Lider nicht getestet; sie müssen neu modelliert werden (Vorlage `frau.lider_bauen`, `frau.gesichtsknochen`) und sind der aufwendigste Teil.
 
 ## Aufrufe
 
 Der Store-Starter von Blender kehrt sofort zurück und gibt nichts aus. Fertig ist ein Lauf, wenn
-in `bau_protokoll_<einheit>_<modus>.txt` die Zeile `fertig` steht; bei einem Fehler stehen dort
+in `bau_protokoll_<einheit>_<modus>.txt` (bei `sheets` mit Auswahl zusätzlich `_<clips>`, so können zwei Läufe mit verschiedenen Clips nebeneinander laufen) die Zeile `fertig` steht; bei einem Fehler stehen dort
 der Traceback und `ABBRUCH`. Zwei Läufe nebeneinander gehen (je Einheit einer).
 
 ```powershell
@@ -274,6 +384,9 @@ weniger als 2 px frei sind (`ANGESCHNITTEN`).
 
 ## Werwölfin (`wolf.py`, Einheit `werwoelfin`)
 
+**Seit 2026-12-23 nicht mehr im Spiel, nur noch Bauvorlage der wilden Werwölfin (nächster Abschnitt).** Was hier zum Einbau
+steht, ist der frühere Stand.
+
 Seit 2026-12-11. **Stand: Modell vom Auftraggeber abgenommen (zweite Fassung), alle 13 Sheets
 gerendert nach `sheets\shaman_werewolf` und seit 2026-12-11 abends im Spiel eingebaut
 (`assets\units\shaman_werewolf`, nur das Aussehen); Abnahme der Animationen offen.**
@@ -366,12 +479,12 @@ Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\werwoelfin.blend`
 ## Wilde Werwölfin (`wolf_wild.py`, `wolf_wild_clips.py`, Einheit `werwoelfin_wild`)
 
 Seit 2026-12-23. **Abgenommen („Passt, einbauen“) und im Spiel: so sieht die Werwölfin jetzt überall aus.** Die Werwölfin
-oben ist unverändert, ihre Sheets und ihr Modell liegen weiter in `assets`, werden aber nicht mehr gezeigt.
+oben gibt es nur noch als Bauvorlage (`wolf.py` liefert Rumpf, Arme und Hände); ihre Sheets und ihr Modell sind seit 2026-12-23 aus `assets` gelöscht
+(im Git-Verlauf bis `7066f6e`).
 
 **Einbau:** Die Kennung bleibt `shaman_werewolf`; `UnitSpriteLibrary.ART_FOLDERS` leitet nur den Bilderordner auf
 `assets\units\shaman_werewolf_wild` um. Dazu `ShamanStage.MODELS` (3D-Modell im Kampagnenmenü), das Medaillon
-(`portraets.py <bilder> werewolf`) und das Handbuchbild (`tests\render_handbook_images.gd`). Zurück zur alten: den Eintrag in
-`ART_FOLDERS` entfernen, in `MODELS` wieder `werewolf.glb`, Medaillon und Handbuchbild neu schneiden.
+(`portraets.py <bilder> werewolf`) und das Handbuchbild (`tests\render_handbook_images.gd`).
 
 **Vorgaben des Auftraggebers (2026-12-23):** Werwölfin und Fuchsmagierin wirken zu comicartig, besonders der Kopf;
 realistischer, ohne viel mehr Geometrie, Zähne sichtbar, Kopfgröße und Halslänge passend; zunächst nur die Werwölfin.
@@ -386,18 +499,28 @@ Ebenso `sheets` (nach `sheets\shaman_werewolf_wild`, von dort nach `assets\units
 (direkt nach `assets\models\shamans\werewolf_wild.glb`), danach `--headless --import`. `entwurf` zeigt den Kopf in `bilder\werwoelfin_wild_kopf.png` oben ruhig, unten gefletscht. Das 3D-Modell mit dem
 Fell des Spiels zeigt `modell_ansehen.gd` (Aufruf im Kopf der Datei).
 
-- **Aus `wolf.py`:** Rumpf, Arme, Beine, Hände, Pfoten, Skelett. `rumpf_bauen(mehr=...)` nimmt zusätzliche Teile vor dem
-  Verschmelzen auf: Hals, Mähne, Rute (`rumpf_mehr`) und Muskeln (`muskeln`).
+- **Aus `wolf.py`:** Rumpf, Arme, Hände, Skelett. `rumpf_bauen(mehr=..., bein=...)` nimmt zusätzliche Teile vor dem
+  Verschmelzen auf: Hals, Mähne, Rute (`rumpf_mehr`), Muskeln (`muskeln`) und die Beine aus `bein_natur.py`.
+- **Hinterkopf (abgenommen 2026-12-23):** Scheitel 2 cm höher, hinten 1,7 cm voller (`HIRN_ORT`, `HIRN_R`), Ohren
+  mit angehoben (`OHR_FUSS_Z`), Nackenfell (`NACKEN`). Anlass: die Schnauze war 66 % so hoch wie der ganze Kopf, jetzt 60 % (Fuchsmagierin 54 %).
+  Danach das Gesicht angepasst (mit dem hohen Schädel sah es nach Neandertaler aus): Augen 1 cm höher und weiter zur Seite gedreht
+  (`AUGE_Z`, `augen_achsen`), Brauenwulst fast weg, Stirn steigt flacher an, Grau vom Nasenrücken bis auf den Scheitel. Kiefer unverändert.
+- **Beine und Pfoten (`bein_natur.py`, abgenommen 2026-12-23):** kräftiger Oberschenkel, Sprunggelenk als Ecke nach hinten
+  (Gelenk 4 cm weiter hinten als in `wolf.py`), schmaler Mittelfuß, der zur Pfote breiter wird, vier hohe Zehen, längere Krallen, Fellzotteln.
+  Nahaufnahme: `bilder/werwoelfin_wild_beine.png` (Modus `entwurf`). Wer die Beine an eine andere Figur setzt, prüft Sitzen und Flug neu: die Winkel
+  gelten gegen die Ruhehaltung, dort steht das Sprunggelenk weiter hinten (hier eigene Clips `c_sit`, `c_airborne`).
+  Abwandeln: `bein(schlank=…, fell=…, zotteln=…)` und `pfote_bauen(kralle=…, mass=…)`; ohne Angaben kommt das Bein der Werwölfin heraus.
 - **Kopf:** Volumenform aus Abstandsfunktionen (`kopf_feld`), als Netz abgetastet (`feld_netz`). Formen in `SCHNAUZE`, `KIEFER`,
-  `KRAUSE`, `_grundform`; Größe `KOPF_MASS`, Lage `KOPF_ORT`. Zähne, Zunge, Augen und Nase sind eigene kleine Teile.
+  `KRAUSE`, `_grundform`; Größe `KOPF_MASS`, Lage `KOPF_ORT`. Auf Wunsch des Auftraggebers (2026-12-23) Augen 15 % größer
+  (`AUGE_MASS`) und Oberkiefer 10 % dünner (`SCHNAUZE_MASS`, Breite; `SCHNAUZE_HOEHE` 0,855, zum Auge hin auslaufend). Zähne, Zunge, Augen und Nase sind eigene kleine Teile.
 - **Maul:** gebaut ist der Kopf gefletscht. Zwei Knochen schließen es: `jaw` (Unterkiefer) und `lefze` (Oberlippe legt sich
   über die Zähne). `maul(0)` = zu, `maul(1)` = gefletscht, 1,5 = weit offen; je Clip in `MAUL`. Beim Ändern der Zahnlängen
   den Kopf mit `maul(0)` ansehen, sonst schauen Spitzen heraus. Nur die oberen Eckzähne sollen das: sie sitzen außen vor
-  dem Unterkiefer (x 0,0285) und sind länger, als die Lefze herunterreicht.
+  dem Unterkiefer (x 0,0282, bewusst nicht mit der Schnauze verschmälert) und sind länger, als die Lefze herunterreicht.
 - **Sitzen** ist ein eigener Clip (`c_sit`, `EIGENE`): Gesäß, Füße und Rute am Boden, je eine Hand liegt auf jedem Knie (am Netz
-  gemessen: je Hand 2 cm Abstand zur Mitte, 5 mm zum Knie, nichts durchdringt sich). In
+  gemessen: je Hand 1 cm Abstand zum Knie, nichts durchdringt sich). In
   `wolf_clips.c_sit` drückt die nach unten zeigende Rute die Figur vom Boden hoch, die Hände hängen dann in der Luft
-  unter den Beinen (Hinweis des Auftraggebers, 2026-12-23). Die alten Sheets haben diese Haltung noch.
+  unter den Beinen (Hinweis des Auftraggebers, 2026-12-23).
 - **Farbe und Haarlänge** stehen je Punkt im Netz (Attribute `farbe`, `haar`). Die Sheets nehmen dafür `wolf_wild.aufnehmen`
   statt `aufnehmen_comic`: weiches Licht, Linien nur um die Stammesfarbe, in Spielgröße heller und mit verbreiterter Iris.
 - **Netzgröße im 3D-Modell:** Körper 48.000 Punkte wie bei der Werwölfin (`menue.PUNKTE_WILD`), dazu rund 6.000 Flächen für Zähne,
@@ -554,6 +677,18 @@ ohne Verwindung mit), und `anlegen()` legt die Kette darauf und trägt die Knoch
 
 ## Harpie (`harpie.py`, `harpie_clips.py`, Einheit `harpie`)
 
+**Seit 2026-12-23 kommen die Sheets im Spiel aus der feinen Figur `harpie_fein`** (Vogelkopf, neue Beine, Abschnitt „Harpie mit
+Schnabel“ oben): `harpie_fein sheets [clip,clip]` schreibt nach `sheets\shaman_harpy`, die Clips stehen in `harpie_fein_clips.py`.
+Die Beine stehen wie im Menü auf festen Ballen (`steht()` nimmt die Stellgrößen von `menue_clips.HARPIE`). `walk`: der Kopf bleibt je
+Schritt drei Bilder stehen und schnellt nach; `punch`: Schnabelhieb; `sit`: Vogelhocke; `idle`: 16 Bilder mit 7 fps. `roll` (enge
+Kugel), `airborne` (Beine angezogen) und `fly` (vorgeneigt, die Fänge hängen wie bei einem Greifvogel) haben eigene Beine, weil die
+längeren sonst nicht in die Zelle passen. `fly` hat einen festen Platz in der Zelle: einzeln eingepasst zittert der Körper bis 18 cm,
+nur die Flügelspitzen sind wie bisher angeschnitten. `drown`, der Flügelschlag und die Leichen kommen von hier, dazu eingerollte
+Krallen und der Schnabel. Farben: `fuer_sheets()`
+legt je Punkt Farbe und Stammesfarbe an (Haar, Scheitelfedern), das Bild macht `echse_natur.aufnehmen()`. Schnelle Vorschau ohne
+Bau: `harpie_fein posen walk,punch` (Figur aus dem letzten Bau mit `menue`). `harpie sheets` schreibt nur noch nach
+`sheets\shaman_harpy_alt`; der Rest dieses Abschnitts beschreibt die alte Figur, deren Skelett und Schwingen weiter verwendet werden.
+
 Seit 2026-12-11. **Stand: das Modell (zweite Fassung, längere und dünnere Beine) ist abgenommen
 („Passt, animieren“, 2026-12-11). Alle 13 Sheets sind gerendert (`sheets\shaman_harpy`), die
 Abnahme der Animationen ist offen; seit 2026-12-11 spätabends im Spiel eingebaut
@@ -691,9 +826,10 @@ Zelle, nur zum Ansehen) und `werkbank\harpie.blend`.
 ## Fuchsmagierin (`fuchs.py`, `fuchs_clips.py`, Einheit `fuchsmagierin`)
 
 Seit 2026-12-11. **Stand: Modell abgenommen (2026-12-11), 13 Sheets gerendert und vom
-Auftraggeber zum Einbau freigegeben („ja, sprites einbauen“); seit 2026-12-11 nachts im Spiel
-(`assets\units\shaman_fox_mage`, nur Aussehen).** Im Spiel ist sie die dritte wählbare Schamanin
-(`ShamanKind.FOX_MAGE`, `&"fox_mage"`); ihre Sheets gehören nach `assets\units\shaman_fox_mage`
+Auftraggeber zum Einbau freigegeben („ja, sprites einbauen“); im Spiel vom 2026-12-11 bis
+2026-12-23.** Abgelöst von der natürlichen Fassung (nächster Abschnitt); diese hier gibt es nur noch als Bauvorlage
+(`fuchs_natur.py` baut darauf auf), ihre Sheets sind aus `assets` gelöscht (im Git-Verlauf bis `7066f6e`). Im Spiel ist sie die dritte wählbare Schamanin
+(`ShamanKind.FOX_MAGE`, `&"fox_mage"`); ihre Sheets lagen in `assets\units\shaman_fox_mage`
 (`ORDNER_IM_SPIEL`, `Shaman.sprite_kind`).
 
 **Vorgaben des Auftraggebers (2026-12-11):** die **Statur der Werwölfin** übernehmen (die abgenommene
@@ -793,6 +929,52 @@ Richtungen), `_spielgroesse_x5.png`, `_ruhe.png` und `werkbank\fuchsmagierin.ble
 - **Offen:** Ohren und Kiefer haben keine Knochen. Von hinten zeigt
   der Rock beim Gehen am Schlitz kurz einen kleinen Spalt.
 
+## Natürliche Fuchsmagierin (`fuchs_natur.py`, `fuchs_natur_clips.py`, Einheit `fuchsmagierin_natur`)
+
+Extravariante neben `fuchs.py`, seit 2026-12-23. **Modell abgenommen und im Spiel: so sieht die Fuchsmagierin jetzt überall aus**
+(Abnahme von Menümodell und Bewegungen mit dem neuen Kopf offen). Die alten Sheets sind gelöscht.
+
+**Einbau** wie bei der wilden Werwölfin: `UnitSpriteLibrary.ART_FOLDERS` leitet auf `assets\units\shaman_fox_mage_natural` um,
+`ShamanStage.MODELS` nennt `fox_mage.glb` (vorher gab es keines; zu sehen erst, wenn ihre Kampagne Missionen hat, bis dahin
+mit `modell_ansehen.gd`), Medaillon mit
+`portraets.py <bilder> fox_mage`, Handbuchbild mit `tests\render_handbook_images.gd`.
+
+Vorgabe des Auftraggebers: realistischer wie die wilde Werwölfin, aber „nicht ganz so wild“. Daraus: wacher statt böser Blick, Maul in
+Ruhe ganz geschlossen und ohne sichtbare Zähne, offen nur bei Zauber, Angriff und Not, kein Fletschen, keine zusätzlichen Muskeln,
+kürzere Krallen. Schnitt der Robe und Stammesfarbe bleiben.
+
+```bash
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- fuchsmagierin_natur entwurf
+```
+
+Ebenso `sheets` (danach nach `assets\units` kopieren) und `menue` (schreibt direkt nach `assets\models\shamans`).
+
+`bilder\fuchsmagierin_natur_kopf.png` zeigt den Kopf oben ruhig, unten mit offenem Maul.
+
+- **Herkunft der Teile:** Statur und Hände aus `wolf.py`, Beine und Pfoten aus `bein_natur.py`, Robe und Lage der Rute aus `fuchs.py`, Werkzeug (Abstandsfunktionen,
+  Farbe und Haarlänge je Punkt) aus `wolf_wild.py`. Die Rockfalten sind dafür in `fuchs.py` als Funktion `falte` herausgezogen;
+  die alte Fuchsmagierin rendert unverändert (Sheet `punch` bitgleich mit dem Bestand im Spiel).
+- **Hinterkopf (abgenommen und im Spiel seit 2026-12-23):** wie bei der Werwölfin zu klein, aber weniger ausgeprägt. Ohne Fell
+  gemessen: Scheitel 12 mm höher, Hinterkopf 20 mm tiefer, hinter den Ohren 152 statt 125 mm breit (`HIRN_ORT`, `HIRN_R`), Nacken aufgefüllt.
+  Ohren mit angehoben (`OHR_FUSS`), Augen 3 mm höher (`AUGE_Z`), Stirn und Braue leicht nachgezogen. Schnauze, Kiefer und Backenbart unverändert.
+- **Beine und Pfoten (abgenommen und im Spiel seit 2026-12-23):** Beinform der wilden Werwölfin, weil dem Auftraggeber die
+  früheren Beine nicht gefielen; für die Füchsin abgewandelt: Lauf 16 bis 20 % dünner (`BEIN_SCHLANK`), schmalere, kürzere Pfoten
+  (`PFOTE_MASS`), kurze Krallen (`PFOTE_KRALLE`), Fellzacken nur am Sprunggelenk (`BEIN_ZOTTELN`; am Schenkel weggelassen, dort liegt die Robe darüber).
+  Der dunkle Strumpf reicht vorn höher als hinten (`koerper_faerben`). Nahaufnahme: `bilder/fuchsmagierin_natur_beine.png`. Anders als bei der Werwölfin
+  passten Sitzen (Fersensitz) und Flug ohne eigene Clips.
+- **Verdeckte Haut:** Hüfte und Leiste unter dem Rock entfallen (`verdeckte_haut_weg`, `VERDECKT`), sonst drückt die Hautfalte beim Tritt und
+  beim Rollen durch den Stoff. Hinten in der Mitte bleibt sie, dort sind Schlitz und Rute.
+- **Lippen:** Beide Lippen sind aus einer Rohform (`LEFZE`, `KIEFERWULST`) eben abgeschnitten, die Oberlippe hängt um `UEBERHANG` über.
+  Die Maulhöhle misst ihre Wandstärke an derselben Rohform. Mit fester Breite oder festem Winkel gerechnet frisst sie die Lippe an,
+  und das geschlossene Maul zeigt Zähne.
+- **Kiefergewicht** richtet sich nach der Oberlippe (`kopf_gewichte`), sonst wandert sie am Mundwinkel mit dem Kiefer hoch.
+- **Schnauzenlänge:** `kurz()`. Tabellen, Zähne und Nase rechnen damit; neue Orte vor f = 0,105 auch durch `kurz()` schicken.
+- **Fellrelief am Hals** erst über dem Kragen (`koerper_struktur`): Darunter bricht es die Borte der Robe auf.
+- **Augengröße:** `AUGE_MASS` (1,15 – auf Wunsch des Auftraggebers 15 % größer als im ersten Entwurf, 2026-12-23).
+- **Menümodell** (`menue.py`): `unter_stoff` nimmt die Rute zum Körper, damit sie Fell bekommt, und lässt die Haare unter der Robe
+  weg. Clips `fuchs_idle` und `fuchs_gesture` (Haltungen aus `c_cast`).
+- **Augen in Spielgröße:** `aufnehmen` verbreitert die Iris und legt einen dunklen Rand darum, sonst geht das Gelb im Fuchsrot unter.
+
 ## Feenkönigin (`fee.py`, `fee_clips.py`, Einheit `feenkoenigin`)
 
 Seit 2026-12-19. **Stand: Modell und 13 Sheets gerendert (`sheets\shaman_fairy_queen`), vom
@@ -876,7 +1058,81 @@ und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
   zugeordnet. Prüfstand wie oben (`cast` Bild 6 oben 1 px in zwei Ansichten), Sheets ins Spiel kopiert.
 - **Offen:** Abnahme von Modell und Animationen; Gaben der Feenkönigin.
 
+## Natürliche Drachenmaid (`echse_natur.py`, `echse_natur_clips.py`, Einheit `drachenmaid_natur`)
+
+Seit 2026-12-23. **Abgenommen („Passt, einbauen“); seit dem Abend zeigt das Spiel die stolze Drachenmaid (nächster Abschnitt), diese
+hier bleibt als Variante (Sheets und Menümodell liegen noch in `assets`).** Vorlage sind sechs Bilder des
+Auftraggebers: Echsenfrau mit Schuppenhaut, dunklen Panzerplatten, Kopfkamm und gezacktem Kragen („Kopfschuppen“). Vorgabe: so, nur
+in Grün, weniger Detail ist in Ordnung, Kopf mit Kragen. Anlass ist vor allem das Kampagnenmenü.
+
+```bash
+& $B --background --factory-startup --python D:\game\Populous-TheEnd\tools\einheiten\einheit_bauen.py -- drachenmaid_natur entwurf
+```
+
+`entwurf grob` rechnet mit doppelter Rasterweite (schnelle Probe), `sheets [clip,clip]` schreibt nach
+`sheets\shaman_dragon_maid_natural`. Für das Menü: `menue probe bau` schreibt das Modell mit allen Clips nach
+`werkbank\probe_dragon_maid.glb`, ansehen mit `modell_ansehen.gd`. **`menue` ohne `probe` überschreibt `dragon_maid.glb` im Spiel.**
+
+- **Aufbau:** Haut, Kopf und Kiefer sind Abstandsfelder wie in `wolf_wild.py`, ausgewertet nur nahe der Oberfläche. Schuppen sind
+  Zellen um zufällig verteilte Keimpunkte (`zellen`), als Relief und als Farbe je Punkt (`farbe`). Die 167 Platten legt `Panzer.platte` auf die Haut.
+- **Stammesfarbe:** nur die Haut des Kragens, je Punkt im Attribut `maske`; `aufnehmen` rendert dafür einen eigenen Maskendurchgang,
+  für das Menümodell rechnet `stammesfarbe_backen` sie in die Farbe ein. Der Poncho der ersten Fassung entfällt.
+- **Kragen:** zwei Knochen `kragen.L/R`; `kragen(grad)` in den Clips: 0 aufgestellt, + angelegt, − nach vorn gerissen. Angelegt beim
+  Laufen und Luftholen, aufgerissen beim Flammenatem.
+- **Zelle:** Der Kragen reicht fast bis an den oberen Rand (64 × 96). Wer die oberen Rippen (`RIPPEN`) verlängert oder den Kopf
+  stärker neigt oder nickt, bekommt `ANGESCHNITTEN`. In `sit` und `roll` ist das Schwanzende dafür stärker eingerollt (`EINROLLEN`).
+- **Bewegungen (Vorgabe vom 2026-12-23):** Ruhehaltung wie auf den Vorlagenbildern, großes Hohlkreuz, ein Arm angewinkelt, der andere
+  lang (`stand`). Laufen wie ein Model: ruhiger Oberkörper, geschmeidige Hüfte, aristokratisch, die Füße fast auf einer Linie (`gang`).
+  Auch im Kampf elegant wie Raubkatze und Tänzerin: tief laden, lang gestreckt vorschnellen, die Arme fließen nach.
+  Die Flamme bleibt in den Sprites klein am Maul, den langen Strahl zeichnet die Spielwelt (Vorgabe).
+  Eigene Clips sind `stand`, `idle`, `walk`, `cast`, `punch`, `kick`, `shove` (`EIGENE`), der Rest kommt aus `echse_clips.py`.
+  Bausteine: `leib` (Hohlkreuz, Becken und Brust getrennt), `tatze` (Fuß rollt über den Ballen), `rute` (Schwanz als Welle).
+- **Einpassen in die Zelle:** `Pose.mitziehen` lässt die Fußziele mitwandern, wenn `setzen` den Körper verschiebt. Ohne das bleiben die
+  Füße stehen, und die Figur sackt ein.
+- **Schnelle Vorschau:** `posen walk,punch,menue:idle` zeigt Clips aus drei Richtungen in `bilder\posen` (rund 25 s, ohne Netzbau; braucht
+  einen früheren `menue`-Bau). Gilt für jede Einheit mit Menümodell.
+
+**Nach einer Änderung neu einspielen:** Sheets nach `assets\units\shaman_dragon_maid_natural` kopieren, `menue`, Medaillon
+(`portraets.py`), Handbuchbild, `--headless --import`, Tests. Ändert sich der Atem (`shove`), die Maulposition nachmessen
+(`Shaman.BREATH_MOUTH_FORWARD` und `BREATH_MOUTH_HEIGHT`, Bild mit `tests\diag_dragon_breath_look.gd`).
+
+## Stolze Drachenmaid (`echse_anmut.py`, `echse_anmut_clips.py`, Einheit `drachenmaid_anmut`)
+
+Neue Variante neben der natürlichen, seit 2026-12-23. **Abgenommen am 2026-12-23 und im Spiel; die natürliche bleibt als Variante.** Sheets
+`shaman_dragon_maid_graceful`, Menümodell `dragon_maid_graceful.glb`. Vergleich: `bilder\drachenmaid_anmut_vergleich.png`.
+
+**Vorgaben des Auftraggebers:** Schenkel leicht nach vorn, Brust nach hinten geneigt, von der Seite liegen die Schultern auf einer Ebene
+mit dem Schwanzansatz, noch stärkeres Hohlkreuz; der Hals gleicht aus, der Kopf ist gerade. Der hängende Arm geht hinter dem
+Oberschenkel vorbei. Halsansatz und Material näher an die Vorlagenbilder. Dorn am Knie kleiner. Nach dem ersten Entwurf: Kopf etwas
+weiter nach vorn, damit sich der Hals nicht so stark biegen muss.
+
+- **Aufbau:** Beide Dateien laden ihre Vorlage (`echse_natur*.py`) in den eigenen Namensraum und überschreiben nur, was anders ist.
+  Änderungen an der Vorlage wirken also auf beide Figuren.
+- **Haltung:** `BECKEN`, `LENDE`, `BRUST`, `NICK` in `echse_anmut_clips.py`; `arm` gleicht die Neigung der Brust aus. `posen` und
+  `entwurf` schreiben die Seitenlinie ins Protokoll (`linie_messen`: Schulter, Schwanzansatz, Kopf, Hand in cm nach hinten).
+- **Form:** `RUMPF`, `HALS`, `SCHULTER`: der Rumpf schwingt schon in der Ruhelage, der Hals ist unten breit und geht über den
+  Nackenmuskel in abfallende Schultern über, oben biegt er sich nach vorn zum Kopf. `KNIEDORN` = Länge und Dicke.
+- **Material:** Platten breiter, dunkelgrau und narbig wie Leder (`plattenrelief`, `plattenfarbe`), Schuppen als weiche Buckel, Hals und
+  Schultern fast glatt, zwischen den Platten sattes Grün. Haut, Platten, Kamm und Kragen glänzen verschieden (`RAU`).
+- **Bewegungen im Menü** (`drache_menue.py`, seit 2026-12-24, vorerst in Ordnung (Nutzer, 2026-12-24), Änderungen folgen später): `idle` und acht Einlagen als Schlüsselwerte. `RUHE` nennt alle
+  Stellgrößen, jeder Clip beginnt und endet dort. Eine ganze Drehung (`gier` 0 bis 360) endet bei 360, sonst dreht sie sich zurück.
+  Die Füße haben eigenes `l_gier`, `r_gier`; beim Drehen stehen sie eng (`eng`). Der Schwanz hängt fast senkrecht: seitlich
+  schwingt ihn `s_quer`, `s_seit` verdrillt ihn nur. `greifen` legt die Hand auf Schwanz und Maul. Fingerknochen (`finger_anlegen`,
+  `hand_f1a.L` …) gibt es nur im Menümodell. Beim Armwechsel schwingt die Hand außen um den Schenkel (`WEG`).
+  Die Zeiten der Flamme (`GLUT`) stehen auch in `ember_breath.gd` (`FIRE_FROM`, `FIRE_TO`).
+- **Ein Angriff:** nur `shove` (Vorgabe), `punch` und `kick` fehlen in `CLIPS`; das Spiel zeigt dafür `shove`. Bild 0 bis 2 Luft holen,
+  3 bis 5 der Strahl im Ausfallschritt (Schleife, solange sie speit), 6 und 7 aufrichten. Diese Aufteilung kennt
+  `Shaman` (`BREATH_ANIM_OPEN_MS`, `BREATH_ANIM_OPEN_SPAN_MS`, `BREATH_ANIM_CLOSE_MS`).
+- **Schwanz:** Er hängt in der Ruhelage steiler als bei der natürlichen. Winkel aus `echse_clips.py` passen deshalb nicht: Im Sitzen hob
+  er den Körper an, bei den Leichen stach er in den Boden. Eigene Fassungen: `sit`, `airborne`, `dead_back`, `dead_front`.
+
+**Nach einer Änderung neu einspielen:** wie bei der natürlichen, mit den Namen oben.
+
 ## Drachenmaid (`echse.py`, `echse_clips.py`, Einheit `drachenmaid`)
+
+**Seit 2026-12-23 nicht mehr im Spiel, ersetzt durch die natürliche Drachenmaid (voriger Abschnitt), ihre Sheets sind aus `assets`
+gelöscht; die meisten ihrer Clips braucht
+die neue Fassung weiter.** Das Folgende beschreibt den Stand davor.
 
 Seit 2026-12-19. **Stand: Modell abgenommen, 13 Sheets gerendert (`sheets\shaman_dragon_maid`),
 vom Auftraggeber zum Einbau freigegeben, seit 2026-12-19 im Spiel (`assets\units\shaman_dragon_maid`,

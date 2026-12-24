@@ -39,11 +39,22 @@ const MIRROR_SOURCE: Dictionary = {
 const VARIANT_PREFIX_BASE: Dictionary = {"shaman_": &"shaman"}
 
 
-## Sprite kinds whose sheets lie in another folder than assets/units/<kind>/. The werewolf is
-## drawn as the wild, more realistic wolf (user spec 2026-12-23); her first sheets stay in
-## assets/units/shaman_werewolf. Taking the entry out brings them back (her 3D model and
+## Sprite kinds whose sheets lie in another folder than assets/units/<kind>/. The werewolf,
+## the fox mage and the dragon maid are drawn as their more realistic versions (user spec 2026-12-23).
+## Their first sheets are deleted, so the entries have to stay; the dragon maid's natural version
+## (shaman_dragon_maid_natural) is kept next to the graceful one drawn now (3D model and
 ## medallion for the campaign menu: ShamanStage.MODELS, tools/einheiten/portraets.py).
-const ART_FOLDERS: Dictionary = {&"shaman_werewolf": &"shaman_werewolf_wild"}
+const ART_FOLDERS: Dictionary = {
+	&"shaman_werewolf": &"shaman_werewolf_wild",
+	&"shaman_fox_mage": &"shaman_fox_mage_natural",
+	&"shaman_dragon_maid": &"shaman_dragon_maid_graceful",
+}
+
+## Animations a look draws with another of its OWN sheets when it has none for them: the dragon
+## maid has a single attack, her breath of fire (user spec 2026-12-23).
+const SHARED_ANIMS: Dictionary = {
+	&"shaman_dragon_maid": {&"punch": &"shove", &"kick": &"shove"},
+}
 
 
 static func art_folder(kind: StringName) -> StringName:
@@ -130,6 +141,10 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 					images.append(frame_images[i])
 					masks.append(mask_images[i] if i < mask_images.size() else null)
 			per_base[anim] = per_view
+		var shared: Dictionary = SHARED_ANIMS.get(kind, {})
+		for anim: StringName in shared:
+			if not kind_sheets.has(anim) and kind_sheets.has(shared[anim]):
+				per_base[anim] = (per_base[shared[anim]] as Array).duplicate(true)   # no new cells
 		table[kind] = per_base
 
 	# 3) Blit colour + mask atlases with one uniform cell size.
@@ -204,6 +219,9 @@ static func make_portrait_frames(kind: StringName) -> Dictionary:
 	for anim in anims:
 		var sheet: Dictionary = _slice_sheet(kind, anim, manifest)
 		var used: Dictionary = manifest
+		var shared: Dictionary = SHARED_ANIMS.get(kind, {})
+		if sheet.is_empty() and shared.has(anim):
+			sheet = _slice_sheet(kind, shared[anim], manifest)
 		if sheet.is_empty() and base != kind:
 			# A look variant takes what it lacks from its base (as in the atlas).
 			sheet = _slice_sheet(base, anim, base_manifest)

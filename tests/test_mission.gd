@@ -37,15 +37,18 @@ func _make_world(with_trees: bool = false) -> Dictionary:
 		tm = TreeManager.new()
 		tm.setup(td, nav)
 		tm.spawn_trees(600, 1337)
+	var am: AnimalManager = AnimalManager.new()
+	am.setup(td, nav, um, bm, tm, 1337)
 	director.setup(mission, td, nav, tribes, um, bm, tc, gs, tm)
 	var winners: Array[int] = []
 	gs.match_ended.connect(func(id: int) -> void: winners.append(id))
 	return {"td": td, "nav": nav, "tribes": tribes, "um": um, "bm": bm, "tc": tc, "gs": gs,
-		"wpm": wpm, "d": director, "m": mission, "winners": winners, "tm": tm}
+		"wpm": wpm, "d": director, "m": mission, "winners": winners, "tm": tm, "am": am}
 
 
 func _free_world(w: Dictionary) -> void:
 	w.d.free()
+	w.am.free()
 	w.gs.free()
 	w.tc.free()
 	w.bm.free()
@@ -55,13 +58,29 @@ func _free_world(w: Dictionary) -> void:
 		w.tm.free()
 
 
-## World with the mission built and the opening cutscene played to its end.
+## World with the mission built, both hunts behind her and the hunters on her track: she
+## stands in her den, the flight begins.
 func _started_world() -> Dictionary:
+	var w: Dictionary = _hungry_world()
+	for i in range(2):
+		_kill_quarry(w)
+		_play_out(w)
+	return w
+
+
+## World with the mission built and the opening cutscene played to its end.
+func _hungry_world() -> Dictionary:
 	var w: Dictionary = _make_world()
 	w.d.build()
 	w.d.start()
 	_play_out(w)
 	return w
+
+
+## The wolf strikes the marked deer down (from where she stands).
+func _kill_quarry(w: Dictionary) -> void:
+	w.am.hurt(w.m.quarry, 999999, _wolf(w))
+	_think(w)
 
 
 ## Steps lines and cutscenes until nothing is left to show.
@@ -165,7 +184,7 @@ func test_voice_placeholder_timing() -> void:
 	check(MissionVoice.reading_time("x".repeat(120)) > MissionVoice.reading_time("x".repeat(60)),
 		"a longer line stands longer")
 	check(MissionVoice.recording_path(&"wolf_1", &"no_such_line") == "",
-		"no recording: the placeholder speaks")
+		"no recording: the text stands alone")
 	var lines: Dictionary = MissionWolf1.new().lines()
 	check(lines.size() >= 15, "the mission has its lines")
 	for id in lines:
@@ -173,6 +192,24 @@ func test_voice_placeholder_timing() -> void:
 		check(String(entry.get("text", "")) != "" and String(entry.get("speaker", "")) != "",
 			"line %s has a speaker and a text" % id)
 		check(String(id).begins_with("w1_"), "line %s is named after its mission" % id)
+
+
+## Bug report 2026-12-23 (the game froze in a cutscene): the voices are files, the system's
+## speech synthesis stays off. New lines: tools/stimmen/LIESMICH.md.
+func test_every_line_is_spoken_from_a_file() -> void:
+	check(not ProjectSettings.get_setting("audio/general/text_to_speech", false),
+		"the system voice stays off")
+	for mission: StringName in MissionCatalog.MISSIONS:
+		var lines: Dictionary = MissionCatalog.create(mission).lines()
+		for id: StringName in lines:
+			var path: String = MissionVoice.recording_path(mission, id)
+			check(path != "", "%s has a voice file" % id)
+			if path == "":
+				continue
+			var length: float = AssetLibrary.stream(path).get_length()
+			var reading: float = MissionVoice.reading_time(lines[id]["text"])
+			check(length > 0.5 and length < reading * 2.0 + 1.0,
+				"%s lasts %.1f s (reading %.1f s)" % [id, length, reading])
 
 
 func test_director_goals_and_signals() -> void:
@@ -313,8 +350,7 @@ func test_wolf1_world_and_limits() -> void:
 	check(w.tribes[ENEMY].building_unlocked(&"hut"), "the limit is the player's alone")
 	check(w.gs.is_defeat_exempt(ENEMY), "the harpy's people never drop out of the match")
 	# The harpy's people.
-	check(m.hunters.size() == MissionWolf1.HUNTER_WARRIORS + MissionWolf1.HUNTER_FIREWARRIORS,
-		"the hunting party is complete")
+	check(m.hunters.is_empty(), "no hunter yet: nobody knows of her")
 	check(m.village_guard.size() == 4, "four armed in the village (2 towers, gate, hall)")
 	check(m.village_braves.size() == 6, "six villagers")
 	check(w.tribes[ENEMY].shaman == null, "no enemy shaman on this world")
@@ -342,6 +378,7 @@ func test_wolf1_world_and_limits() -> void:
 	_free_world(w)
 
 
+## New start (user spec 2026-12-23): hungry in her den, a deer on the clearing.
 func test_wolf1_opening() -> void:
 	var w: Dictionary = _make_world()
 	var d: MissionDirector = w.d
@@ -350,28 +387,174 @@ func test_wolf1_opening() -> void:
 	d.start()
 	check(d.in_cutscene() and m.phase == MissionWolf1.Phase.INTRO, "the mission opens with a cutscene")
 	check(d.objectives.is_empty(), "no goal before the opening is over")
+	check(m.quarry != null and m.quarry.is_alive()
+		and MissionDirector.flat_distance(m.quarry.position, d.cell_pos(m.sites["clearing"])) < 2.0,
+		"a deer grazes on the clearing")
+	var gap: float = MissionDirector.flat_distance(m.quarry.position, _wolf(w).position)
+	check(gap > m.quarry.flee_radius() and gap < 40.0, "near the den, not scared yet (%.0f m)" % gap)
 	_think(w, 2.0)
 	check(m.phase == MissionWolf1.Phase.INTRO, "the mission waits for the opening")
 	_play_out(w)
-	check(d.spoken == [&"w1_intro_1", &"w1_intro_2", &"w1_intro_3", &"w1_intro_4"],
-		"the four opening lines, in order")
-	check(m.phase == MissionWolf1.Phase.FLEE, "then she has to flee")
-	check(d.objective(MissionWolf1.GOAL_CROSS) != null and d.objectives.size() == 1,
-		"one goal: across the ridge")
-	check(d.cutscenes_played == 1, "one cutscene so far")
+	check(d.spoken == [&"w1_intro_1", &"w1_intro_2", &"w1_intro_3", &"w1_hint_hunt"],
+		"three opening lines and how to hunt, in order")
+	check(m.phase == MissionWolf1.Phase.HUNGER, "then she hunts")
+	check(d.objective(MissionWolf1.GOAL_DEER) != null and d.objectives.size() == 1, "one goal: the deer")
+	check(d.marker_shown(), "the deer is marked")
+	check(m.hunters.is_empty(), "nobody hunts her yet")
 	_free_world(w)
 	# Skipped, the world ends up the same.
 	w = _make_world()
 	w.d.build()
 	w.d.start()
 	w.d.skip_cutscene()
+	check(w.m.phase == MissionWolf1.Phase.HUNGER and w.d.objective(MissionWolf1.GOAL_DEER) != null,
+		"a skipped opening still starts the hunt")
+	_free_world(w)
+
+
+## She runs the deer down with an ordinary order: it outruns her at first and then tires.
+func test_wolf1_she_can_catch_the_deer() -> void:
+	var w: Dictionary = _hungry_world()
+	var m: MissionWolf1 = w.m
+	check(w.tc.order_attack_animal([_wolf(w)] as Array[Unit], m.quarry) == 1, "she takes the order")
+	var seconds: float = 0.0
+	while m.phase == MissionWolf1.Phase.HUNGER and seconds < 90.0:
+		w.am.tick(TICK)
+		_sim(w, TICK)
+		seconds += TICK
+	check(m.phase == MissionWolf1.Phase.WITNESS, "the deer is hers")
+	check(seconds > 6.0 and seconds < 60.0, "after a chase (%.0f s)" % seconds)
+	_free_world(w)
+
+
+func test_wolf1_a_brave_sees_the_kill_and_runs() -> void:
+	var w: Dictionary = _hungry_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	var first: Animal = m.quarry
+	_kill_quarry(w)
+	check(d.objective_done(MissionWolf1.GOAL_DEER), "the first deer is down")
+	check(m.phase == MissionWolf1.Phase.WITNESS and d.in_cutscene(), "a cutscene shows who saw it")
+	var ran: bool = false
+	var brave: Unit = null
+	var gap: float = 0.0
+	for i in range(1200):
+		if not d.in_cutscene():
+			break
+		_sim(w, TICK)
+		if MissionDirector.is_alive(m.witness):
+			brave = m.witness
+			if m.witness.state == Unit.State.PANIC:
+				ran = true
+			gap = maxf(gap, MissionDirector.flat_distance(m.witness.position, _wolf(w).position))
+	check(ran, "the brave runs in panic")
+	check(gap > MissionWolf1.WITNESS_DIST + 4.0, "away from her (%.0f m)" % gap)
+	check(_wolf(w).state == Unit.State.IDLE, "she does not go after him")
+	check(m.phase == MissionWolf1.Phase.SECOND and m.witness == null
+		and not w.tribes[ENEMY].units.has(brave), "he got away, she is still hungry")
+	check(w.tribes[ENEMY].units_lost == 0, "nobody died")
+	check(d.objective(MissionWolf1.GOAL_SECOND) != null, "one more deer")
+	check(m.quarry != first and m.quarry.is_alive(), "there is another one")
+	gap = MissionDirector.flat_distance(m.quarry.position, _wolf(w).position)
+	check(gap > 20.0 and gap < 45.0, "a walk away (%.0f m)" % gap)
+	_free_world(w)
+
+
+func test_wolf1_the_hunters_interrupt_the_second_hunt() -> void:
+	var w: Dictionary = _hungry_world()
+	var d: MissionDirector = w.d
+	var m: MissionWolf1 = w.m
+	_kill_quarry(w)
+	_play_out(w)
+	_think(w, 5.0)
+	check(m.phase == MissionWolf1.Phase.SECOND, "nobody comes while the deer grazes in peace")
+	m.quarry.state = Animal.State.FLEE
+	_think(w, MissionWolf1.GUARDS_AFTER + 1.0)
+	check(m.phase == MissionWolf1.Phase.HUNTERS and d.in_cutscene(), "she chases it: the hunters turn up")
+	check(d.objective(MissionWolf1.GOAL_SECOND) == null, "the second deer is off the list")
+	check(m.hunters.size() == MissionWolf1.HUNTER_WARRIORS + MissionWolf1.HUNTER_FIREWARRIORS,
+		"the hunting party is complete")
+	var gap: float = INF
+	for h in m.hunters:
+		gap = minf(gap, MissionDirector.flat_distance(h.position, _wolf(w).position))
+	check(gap > MissionWolf1.HUNTER_MIN_DIST, "with a head start for her (%.0f m)" % gap)
+	_play_out(w)
+	check(d.was_said(&"w1_hunters_1"), "they say why they hunt her")
+	check(m.phase == MissionWolf1.Phase.FLEE and d.objective(MissionWolf1.GOAL_CROSS) != null,
+		"then she has to flee")
+	check(d.cutscenes_played == 3, "three cutscenes so far")
+	_free_world(w)
+	# All cutscenes skipped, the world ends up the same.
+	w = _make_world()
+	w.d.build()
+	w.d.start()
+	for i in range(2):
+		w.d.skip_cutscene()
+		_kill_quarry(w)
+	w.d.skip_cutscene()
 	check(w.m.phase == MissionWolf1.Phase.FLEE and w.d.objective(MissionWolf1.GOAL_CROSS) != null,
-		"a skipped opening still starts the flight")
+		"skipped, the flight starts all the same")
+	check(w.d.objective_done(MissionWolf1.GOAL_SECOND), "a second kill counts")
 	var marching: int = 0
 	for h in w.m.hunters:
 		if h.state == Unit.State.MOVE:
 			marching += 1
-	check(marching == w.m.hunters.size(), "a skipped opening still sends the party on its way")
+	check(marching == 5, "and the party is on its way (%d)" % marching)
+	_free_world(w)
+
+
+## The brave stands where he can run, wherever she makes her kill, and no tree hides a close view.
+func test_wolf1_witness_has_room_and_views_are_open() -> void:
+	var w: Dictionary = _make_world(true)
+	w.d.build()
+	var d: MissionDirector = w.d
+	for key in ["den", "clearing", "road_south", "trail_south"]:
+		var at: Vector3 = d.cell_pos(w.m.sites[key])
+		var spot: Vector3 = w.m._find_witness_spot(at)
+		check(absf(MissionDirector.flat_distance(spot, at) - MissionWolf1.WITNESS_DIST) < 1.5,
+			"%s: he stands a stone's throw away" % key)
+		var out: Vector3 = (spot - at).normalized()
+		check(w.am.line_free(spot, spot + out * 5.0), "%s: with open ground behind him" % key)
+	var open: Vector3 = d.cell_pos(w.m.sites["clearing"])
+	check_near(d.open_yaw(open, 0.3), 0.3, "nothing in the way: the view asked for")
+	var cell: Vector2i = d.nav.world_to_cell(open + Vector3(0, 0, 4))
+	d.tree_manager.spawn_tree(cell, 2)
+	var yaw: float = d.open_yaw(open, 0.0)
+	check(absf(yaw) >= 0.4 and absf(yaw) < 1.3, "a tree before the camera: it turns aside (%.1f)" % yaw)
+	_free_world(w)
+
+
+## Whatever the player does instead of hunting, the story goes on.
+func test_wolf1_hunger_has_no_dead_end() -> void:
+	# The deer dies by another hand: there is another one, the goal stays.
+	var w: Dictionary = _hungry_world()
+	var first: Animal = w.m.quarry
+	w.am.hurt(first, 999999)
+	_think(w)
+	check(w.m.phase == MissionWolf1.Phase.HUNGER and w.m.quarry != first and w.m.quarry.is_alive(),
+		"not her kill: another deer")
+	# She walks into a pass: the hunters do not wait for her to eat.
+	_put(_wolf(w), w.d.cell_pos(w.m.sites["trail"]))
+	_think(w)
+	check(w.m.phase == MissionWolf1.Phase.HUNTERS, "in the pass the hunters turn up")
+	_play_out(w)
+	check(w.d.objective(MissionWolf1.GOAL_DEER) == null and w.d.objectives.size() == 1, "one goal: flee")
+	_free_world(w)
+	# In the Holzweg itself they come from behind.
+	w = _hungry_world()
+	_put(_wolf(w), w.d.cell_pos(w.m.sites["road"]))
+	_think(w)
+	var gap: float = INF
+	for h in w.m.hunters:
+		gap = minf(gap, MissionDirector.flat_distance(h.position, _wolf(w).position))
+	check(w.m.hunters.size() == 5 and gap > 20.0, "never right on top of her (%.0f m)" % gap)
+	_free_world(w)
+	# She does nothing at all in the second hunt.
+	w = _hungry_world()
+	_kill_quarry(w)
+	_play_out(w)
+	_think(w, MissionWolf1.GUARDS_LATEST + 1.0)
+	check(w.m.phase == MissionWolf1.Phase.HUNTERS, "they come in the end anyway")
 	_free_world(w)
 
 
@@ -657,7 +840,7 @@ func test_marker_goes_out_where_she_has_been() -> void:
 	var w: Dictionary = _started_world()
 	var d: MissionDirector = w.d
 	var m: MissionWolf1 = w.m
-	check(d.marker_shown(), "the opening marks the Wildwechsel")
+	check(d.marker_shown(), "the flight marks the Wildwechsel")
 	var at: Vector3 = d.marker_pos
 	_put(_wolf(w), at + Vector3(3, 0, 0))
 	_think(w, 0.2)

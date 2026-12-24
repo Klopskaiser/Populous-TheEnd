@@ -69,16 +69,30 @@ def c_sit(fig, e, i, n):
     Hier liegt die Rute seitlich flach auf dem Boden. Die Armwinkel sind am Netz gesucht: je Hand
     2 cm Abstand zur Mitte, 5 mm ueber dem Knie, keine Durchdringung mit Bein oder Rumpf."""
     t = pose(rumpf(vor=34, becken_vor=-20, kopf_nick=-10),
-             bein(1, vor=100, knie=108, ab=16), bein(-1, vor=100, knie=108, ab=16),
+             bein(1, vor=100, knie=112, ab=16), bein(-1, vor=100, knie=112, ab=16),
              *[arm(s, ab=22, vor=24, dreh=27, beuge=94, udreh=8, hand_knick=-36) for s in (1, -1)],
              {'tail1': [(X, 12), (Z, -62)], 'tail2': [(X, 42), (Z, -44)],
               'tail3': [(X, 12), (Z, -40)], 'tail4': [(X, 2), (Z, -34)]})
     for k, s in (('.L', 1), ('.R', -1)):
-        t['@foot' + k] = [(X, -66), (Z, 7 * s)]
+        t['@foot' + k] = [(X, -59), (Z, 7 * s)]
         t['@toe' + k] = [(Z, 7 * s)]
     return P(t)
 
 
-EIGENE = {'sit': c_sit}
+def c_airborne(fig, e, i, n):
+    """Wie wolf_clips.c_airborne, die Beine haengen etwas tiefer: mit den grossen Pfoten waere
+    sie sonst laenger als das Querbild."""
+    w = 2 * math.pi * i / n
+    a, b = math.sin(w), math.cos(w)
+    return B.liegen(-45.0 - 360.0 * i / n,
+                    arm(1, ab=64 + 14 * a, dreh=-85, vor=-3, beuge=80 - 16 * a),
+                    arm(-1, ab=64 - 14 * a, dreh=-85, vor=-3, beuge=80 + 16 * a),
+                    rumpf(vor=-8, seit=5 * a, kopf_nick=-18, kopf_dreh=12 * b), W.hals(-8),
+                    bein(1, vor=-5 * b, ab=17 + 6 * a, knie=17 - 12 * b, fuss_rel=-30),
+                    bein(-1, vor=5 * b, ab=17 - 6 * a, knie=17 + 12 * b, fuss_rel=-30),
+                    W.rute(hoch=-30, seit=0, wedel=14 * a, streck=-6), mitte=False)
+
+
+EIGENE = {'sit': c_sit, 'airborne': c_airborne}
 
 CLIPS = [clip(c['name'], _clip_mit_maul(c['name'], EIGENE.get(c['name'], c['fn'])), c['n'], c['fps'], c['art'], c['zeigen']) for c in W.CLIPS]

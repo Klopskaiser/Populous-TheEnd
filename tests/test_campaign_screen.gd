@@ -29,8 +29,9 @@ func test_catalog() -> void:
 	var keys: Dictionary = {}
 	for campaign in CampaignCatalog.ORDER:
 		var count: int = CampaignCatalog.mission_count(campaign)
-		check(count == 0 or count == CampaignCatalog.MISSIONS_PER_CAMPAIGN,
-			"%s: six missions or none yet (%d)" % [campaign, count])
+		var is_placeholder: bool = count == 1 and CampaignCatalog.is_placeholder(campaign, 0)
+		check(count == CampaignCatalog.MISSIONS_PER_CAMPAIGN or is_placeholder,
+			"%s: six missions or one placeholder (%d)" % [campaign, count])
 		for i in range(count):
 			var key: StringName = CampaignCatalog.key(campaign, i)
 			check(not keys.has(key), "key %s is unique" % key)
@@ -38,7 +39,7 @@ func test_catalog() -> void:
 			check(CampaignCatalog.title(campaign, i) != "" and CampaignCatalog.world_name(campaign, i) != "",
 				"%s has a title and a world" % key)
 			check(DiscPlanet.LOOKS.has(CampaignCatalog.look(campaign, i)), "%s has a world of its own on the map" % key)
-			if CampaignCatalog.is_built(campaign, i):
+			if CampaignCatalog.is_built(campaign, i) and not CampaignCatalog.is_placeholder(campaign, i):
 				check(MissionCatalog.has(CampaignCatalog.mission_id(campaign, i)), "%s points to a built mission" % key)
 	check(CampaignCatalog.is_open(WOLF), "the werewolf's campaign is open")
 	for id in MissionCatalog.ids():
@@ -105,6 +106,27 @@ func test_screen_pages() -> void:
 	check(screen.index == 1, "after a win it opens at the next mission")
 	if not CampaignCatalog.is_built(WOLF, 1):
 		check(screen._start.disabled and screen._start.text == "In Vorbereitung", "unlocked, but not built yet")
+	screen.free()
+	_restore_progress()
+
+
+## The campaigns after the werewolf's are open with one placeholder (user request 2026-12-23):
+## the shaman and her world can be seen, the button asks for the old start mission.
+func test_placeholder_campaigns() -> void:
+	_use_test_progress()
+	var screen: CampaignScreen = CampaignScreen.new()
+	var started: Array[StringName] = []
+	screen.mission_requested.connect(func(id: StringName) -> void: started.append(id))
+	screen.open()
+	for campaign in CampaignCatalog.ORDER.slice(1):
+		started.clear()
+		check(not (screen._medallions[campaign] as Button).disabled, "%s can be chosen" % campaign)
+		(screen._medallions[campaign] as Button).pressed.emit()
+		check(screen.campaign == campaign and screen._stage._player != null, "%s stands on the stage" % campaign)
+		check(screen._system._planets.size() == 1, "%s: her world is on the map" % campaign)
+		check(screen._start.text == "Startmission starten" and not screen._start.disabled, "%s: the button names the start mission" % campaign)
+		screen._start.pressed.emit()
+		check(started == [CampaignCatalog.PLACEHOLDER], "%s: and asks for it" % campaign)
 	screen.free()
 	_restore_progress()
 
@@ -277,7 +299,109 @@ func test_pearls_lie_on_the_board() -> void:
 	pearls.free()
 
 
-## The werewolf's model carries what the stage needs (tools/einheiten/menue.py).
+## Idle, one of her other clips, idle, the next one (user spec 2026-12-23).
+func test_shaman_clips_take_turns() -> void:
+	var stage: ShamanStage = ShamanStage.new()
+	stage.show_shaman(WOLF)
+	var seen: Array[String] = []
+	var clip: String = ShamanStage.CLIP_IDLE
+	for i in range(7):
+		clip = stage._clip_after(clip)
+		seen.append(clip)
+	check(seen == ["track", "idle", "gesture", "idle", "stretch", "idle", "track"], "the werewolf: %s" % [seen])
+	stage.show_shaman(ShamanKind.LAMIA)
+	seen.clear()
+	clip = ShamanStage.CLIP_IDLE
+	for i in range(4):
+		clip = stage._clip_after(clip)
+		seen.append(clip)
+	check(seen == ["idle", "gesture", "idle", "idle"], "one gesture only: two idle clips before it (%s)" % [seen])
+	stage.show_shaman(ShamanKind.HARPY)
+	check(stage._extras == (["scratch", "gesture", "flutter"] as Array[String]), "the harpy scratches, calls and flies on the spot: %s" % [stage._extras])
+	stage.show_shaman(ShamanKind.FAIRY_QUEEN)
+	check(stage._extras == (["wave", "pirouette", "gesture", "stretch"] as Array[String]), "the fairy queen waves, turns and stretches: %s" % [stage._extras])
+	stage.show_shaman(ShamanKind.DRAGON_MAID)
+	check(stage._extras == (["claws", "stalk", "gesture", "turn", "ember", "tail", "dance", "stretch"] as Array[String]),
+		"the dragon maid has eight (user spec 2026-12-24): %s" % [stage._extras])
+	check(stage._player.get_animation("idle").length < 10.0, "short idle: something happens every few seconds")
+	stage.free()
+
+
+## The small flame of the dragon maid follows her clip (user spec 2026-12-24).
+func test_dragon_maid_ember() -> void:
+	var stage: ShamanStage = ShamanStage.new()
+	stage.show_shaman(ShamanKind.WEREWOLF)
+	check(stage._figure.find_children("*", "BoneAttachment3D", true, false).is_empty(), "no flame for the others")
+	stage.show_shaman(ShamanKind.DRAGON_MAID)
+	var found: Array[Node] = stage._figure.find_children("*", "BoneAttachment3D", true, false)
+	check(found.size() == 1 and found[0] is EmberBreath, "she has one flame")
+	if found.size() == 1 and found[0] is EmberBreath:
+		var ember: EmberBreath = found[0]
+		check(stage._player.get_animation(EmberBreath.CLIP).length > EmberBreath.PUFF_TO + EmberBreath.PUFF_LIFE, "the smoke is gone before the clip ends")
+		ember.show_at(-1.0)
+		check(not ember._fire.visible and ember._smoke.visible_instance_count == 0, "nothing in the other clips")
+		ember.show_at(2.3)
+		check(ember._fire.visible and ember._light.visible, "fire in the middle")
+		ember.show_at(3.2)
+		check(not ember._fire.visible and not ember._light.visible and ember._smoke.visible_instance_count > 0, "then only smoke")
+	stage.free()
+
+
+## The picture is larger than the part that takes the mouse (the harpy's wings, user spec 2026-12-23).
+func test_stage_margin_lets_the_mouse_through() -> void:
+	var stage: ShamanStage = ShamanStage.new()
+	stage.size = Vector2(430, 760) + Vector2(2.0 * ShamanStage.MARGIN.x, ShamanStage.MARGIN.y)
+	var margin: Vector2 = ShamanStage.MARGIN
+	check(stage._has_point(margin + Vector2(1, 1)) and stage._has_point(margin + Vector2(429, 759)), "her part takes the mouse")
+	check(not stage._has_point(margin - Vector2(1, -1)) and not stage._has_point(margin + Vector2(431, 100)), "not left and right of it")
+	check(not stage._has_point(margin + Vector2(100, -1)), "not above it")
+	stage.free()
+
+
+func _mouse_button(pressed: bool) -> InputEventMouseButton:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	return event
+
+
+func _mouse_motion(pixels: float, held: bool) -> InputEventMouseMotion:
+	var event: InputEventMouseMotion = InputEventMouseMotion.new()
+	event.relative = Vector2(pixels, 0.0)
+	event.velocity = Vector2(pixels * 10.0, 0.0)
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	return event
+
+
+## Dragging turns the shaman with her rock (user spec 2026-12-23).
+func test_drag_turns_shaman() -> void:
+	var stage: ShamanStage = ShamanStage.new()
+	stage.show_shaman(WOLF)
+	check(stage.mouse_filter == Control.MOUSE_FILTER_STOP, "the stage takes the mouse")
+	check(stage._figure.get_parent() == stage._turntable, "she stands on the turntable")
+	stage._gui_input(_mouse_motion(80.0, false))
+	check(is_zero_approx(stage._turntable.rotation.y), "moving without the button does nothing")
+	stage._gui_input(_mouse_button(true))
+	stage._gui_input(_mouse_motion(80.0, true))
+	check(is_equal_approx(stage._turntable.rotation.y, 80.0 * ShamanStage.DRAG_TURN), "a drag to the right turns her to the right")
+	stage._gui_input(_mouse_button(false))
+	var let_go: float = stage._turntable.rotation.y
+	stage._process(0.05)
+	check(stage._turntable.rotation.y > let_go, "let go while moving she turns on")
+	for i in range(200):
+		stage._process(0.05)
+	check(stage._spin == 0.0, "and comes to rest")
+	let_go = stage._turntable.rotation.y
+	stage._gui_input(_mouse_button(true))
+	stage._gui_input(_mouse_motion(50.0, false))
+	check(is_equal_approx(stage._turntable.rotation.y, let_go) and not stage._dragging, "a release outside the window ends the drag")
+	stage.turn_by(1.0)
+	stage.show_shaman(ShamanKind.LAMIA)
+	check(is_zero_approx(stage._turntable.rotation.y), "another shaman starts in the usual view")
+	stage.free()
+
+
+## Every model carries what the stage needs (tools/einheiten/menue.py).
 func test_shaman_models() -> void:
 	for kind in ShamanStage.MODELS:
 		var figure: Node3D = AssetLibrary.instantiate_model(ShamanStage.MODELS[kind])

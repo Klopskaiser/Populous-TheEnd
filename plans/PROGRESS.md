@@ -16124,3 +16124,252 @@ Nutzervorgabe: Die Werwölfin war zu comicartig. Beschreibung in `docs/game_spec
 - **Geprüft:** Ladecheck; Testsuite in vier Teilen 15916 bestanden, 0 fehlgeschlagen; Bilder aus dem Einheiten-Renderer, dem
   Kampagnenmenü und den Eröffnungen der Missionen I.1 und I.2. Nicht geprüft: von Hand gespielt.
 - **Auffällig:** Im Käfigwagen (I.2) hebt sich das dunkle Fell hinter den Gittern nur schwach ab (kein Vergleich mit der früheren Fassung gemacht).
+
+## Natürliche Fuchsmagierin im Spiel, Werwölfin nachgebessert (2026-12-23)
+
+Nutzervorgaben: Fuchsmagierin realistischer, aber „nicht ganz so wild“, Augen 15 % größer; Werwölfin ebenso größere Augen und ein
+10 % dünnerer Oberkiefer. Beschreibung in `docs/game_spec.md` §4, Bau in `tools/einheiten/LIESMICH.md` „Natürliche Fuchsmagierin“.
+
+- **Gebaut:** je 13 Sheets (`shaman_fox_mage_natural` neu, `shaman_werewolf_wild` ersetzt), `fox_mage.glb` neu, `werewolf_wild.glb`,
+  Medaillons und Handbuchbilder beider neu. Einträge in `UnitSpriteLibrary.ART_FOLDERS` und `ShamanStage.MODELS`.
+- **Geprüft:** Ladecheck; Testsuite in vier Teilen 15942 bestanden, 0 fehlgeschlagen; Bilder aus Einheiten-Renderer, Kampagnenmenü
+  (Werwölfin) und Menübühne (Fuchsmagierin). Nicht geprüft: von Hand gespielt.
+- **Bekannt:** Beim Rollen sticht am Gesäß ein 2 bis 3 Bildpunkte großer Fleck Fell durch die Robe, wie schon bei der früheren Fassung. (Behoben, siehe „Fuchsmagierin: neue Beine“.)
+
+## Mission I.2: Käfigfahrt und Kaserne (2026-12-23)
+
+Nutzermeldung: Der Käfigwagen fuhr durch Arbeiter hindurch, die Bewacher zitterten und blieben zurück. Nutzervorgabe: Das
+Nebenziel ist eine normale Kaserne. Beschreibung in `docs/game_spec.md` „Mission I.2“.
+
+- **Ursachen:** Die Bewacher bekamen alle 0,3 s einen Marschbefehl. Jeder plant eine neue Route ab der Mitte der eigenen Zelle,
+  daher Schritte zurück und Wartezeit. Die Arbeiter blieben zum Hinsehen auch mitten auf der Fahrbahn stehen, und ein Arbeiter
+  am Feuer stand genau in der Einfahrt.
+- **Gebaut:** `_march_escort` (gerader Weg zum Platz, Tempo nach Rückstand), `_watches`/`_step_aside` mit
+  `CageWagon.nearest_on_way`, `HELPER_ANGLES`. `Armoury` und `ARMOURY_STOCK` entfernt, `WarriorCamp` an ihrer Stelle.
+- **Erkenntnisse:** Wer einem bewegten Ziel folgt, nimmt `Unit.set_path` statt `order_move`. `BuildingManager.hand_over` muss
+  Stürmer im Gebäude entlassen (`Building.end_storm`), sonst reißen sie es für den neuen Besitzer weiter ab.
+- **Gemessen** (`tests/diag_wolf2_ride.gd`): Abstand der Bewacher zum Platz im Mittel 0,14 statt 1,62 m, am Ende der ersten
+  Fahrt 0,02 statt 4,07 m; niemand mehr im Wagen.
+- **Geprüft:** Ladecheck; Testsuite in Teilen 15951 bestanden, 0 fehlgeschlagen; Fahrt und Kaserne in Bildern. Bot mit 30 Startwerten:
+  22 Siege, vorheriger Stand 27 (im Rahmen des Zufalls, aber beobachten). Nicht geprüft: von Hand gespielt.
+
+## Werwölfin: neue Beine, größerer Hinterkopf (2026-12-23)
+
+Nutzervorgaben: Beine und Pfoten nach einem Referenzbild, Oberkiefer weitere 5 % flacher, größerer Hinterkopf, Gesicht dazu passend;
+danach „einbauen, altes kann weg“. Beschreibung in `docs/game_spec.md` §4, Bau in `tools/einheiten/LIESMICH.md` „Wilde Werwölfin“.
+
+- **Gebaut:** 13 Sheets `shaman_werewolf_wild`, `werewolf_wild.glb`, Medaillon und Handbuchbild neu. Beine in
+  `tools/einheiten/bein_natur.py`, auch für andere Figuren gedacht. Eigene Clips für Sitzen und Flug, weil die Winkel gegen die Ruhehaltung gelten.
+- **Gelöscht:** die erste Werwölfin, `assets/units/shaman_werewolf/` und `assets/models/shamans/werewolf.glb` (zusammen 5,4 MB, kein
+  Code nutzte sie noch). Im Git-Verlauf bis `7066f6e`; `tools/einheiten/wolf.py` bleibt als Bauvorlage.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in vier Teilen 15951 bestanden, 0 fehlgeschlagen; kein Bild angeschnitten,
+  `sheets_pruefen.py` mit den zwei bekannten Hinweisen (`cast`, `walk`); Menümodell in Bildern. Nicht geprüft: von Hand gespielt.
+
+## Mission I.3 „Unter eigenem Dach“ (2026-12-23)
+
+Nutzervorgabe: Dorf mit fünf Hütten und 50 Anhängern, dann eine Patrouille mit Rasten abfangen, Spiegel im Totem, Abschied mit
+acht Braves. Beschreibung in `docs/game_spec.md` „Mission I.3“, Vorgaben und Vorschläge in `docs/kampagne/07_mission_1_3_dorf.md`.
+
+- **Gebaut:** `MissionWolf3`, `WorldNebeltal`, `MirrorVision`, Balken in `MissionDirector`/`MissionHud`; Katalog- und Menüeintrag.
+- **Erkenntnis:** In einer anhaltenden Zwischensequenz (`freeze`) hellt sich der Nebel des Krieges nicht mehr auf und
+  versetzte Einheiten werden nicht neu gezeichnet. `d.see` deshalb mindestens eine Sekunde vorher rufen (`MIRROR_LEAD`).
+- **Geprüft:** Ladecheck; Testsuite in sechs Teilen 16159 bestanden, 0 fehlgeschlagen; Bot 13 von 13 Läufen gewonnen; Bilder
+  aller Szenen außer der Niederlage. Nicht geprüft: von Hand gespielt.
+
+## Fuchsmagierin: neue Beine, größerer Hinterkopf (2026-12-23)
+
+Nutzervorgaben: gleiche Beinform wie die Werwölfin, für die Füchsin abgewandelt; Hinterkopf wie bei der Werwölfin, an sie angepasst.
+Beschreibung in `docs/game_spec.md` §4, Bau in `tools/einheiten/LIESMICH.md` „Natürliche Fuchsmagierin“.
+
+- **Gebaut:** 13 Sheets `shaman_fox_mage_natural`, `fox_mage.glb`, Medaillon und Handbuchbild neu.
+- **Behoben:** Beim Tritt und beim Rollen drückte Fell durch die Robe; die Haut unter dem Rock entfällt jetzt.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in vier Teilen 16159 bestanden, 0 fehlgeschlagen; kein Bild angeschnitten,
+  `sheets_pruefen.py` nur mit dem bekannten Hinweis zu `cast`; Menümodell in Bildern. Nicht geprüft: von Hand gespielt.
+- **Gelöscht:** die erste Fassung `assets/units/shaman_fox_mage/` (1,7 MB, vom Nutzer freigegeben). Im Git-Verlauf bis `7066f6e`;
+  `tools/einheiten/fuchs.py` bleibt als Bauvorlage.
+
+## Spiel friert in der Zwischensequenz von Mission I.3 ein (2026-12-23)
+
+Fehlermeldung des Nutzers: Absturz in der Sequenz mit den Rastlagern. Windows meldete keinen Absturz, sondern einen Hänger (`AppHangB1`).
+
+- **Ursache (wahrscheinlich):** die Systemstimme als Platzhalter. Der Windows-Sprachtreiber von Godot 4.7 (`tts_driver_onecore.cpp`)
+  kann in `DisplayServer.tts_stop()` den Hauptthread für immer blockieren; mit genau gesetzten Abbrüchen fror er in 6 von 7 Läufen
+  nach 1 bis 4 Zeilen ein. Im natürlichen Tempo der Sequenz ließ es sich nicht auslösen, ein Speicherabbild des Hängers gibt es nicht.
+  Außerdem kostete jede Zeile rund 0,2 s, im Einzelfall 0,6 s. Kopflose Läufe sprechen nicht und konnten es nicht zeigen.
+- **Behoben:** `MissionVoice` spielt nur noch Dateien; `audio/general/text_to_speech` ist aus. Die 73 Zeilen von I.1 bis I.3 liegen als
+  Platzhalter-MP3 (2,4 MB) in `assets/audio/voice`, erzeugt mit `tools/stimmen` (LIESMICH.md dort, nach jeder neuen Zeile laufen lassen).
+- **Test:** `test_mission.gd` prüft, dass jede Zeile eine Datei hat und die Systemstimme aus bleibt.
+
+## Kampagnenmenü: alle sechs Schamaninnen, Werwölfin mit Beinarbeit (2026-12-23)
+
+Nutzervorgaben: je Schamanin eine Mission (darf auf die Startmission verweisen), damit man Figur und Planetenbahn sieht; die Werwölfin
+soll im Menü mehr mit den Beinen machen, die Animation darf vom Sprite abweichen und länger sein. Beschreibung in
+`docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“, Bau in `tools/einheiten/LIESMICH.md` „3D-Modell für das Kampagnenmenü“.
+
+- **Gebaut:** fünf Platzhalter-Missionen (`CampaignCatalog.PLACEHOLDER`) mit eigenen Planeten in `DiscPlanet`; Menümodelle `lamia`,
+  `dragon_maid`, `fairy_queen`, `harpy`; `menue_clips.py` mit vier langen Clips der Werwölfin; `ShamanStage` spielt die Clips reihum.
+- **Erkenntnis:** Godot übernimmt Punktfarben aus der GLB nur mit `vertex_color_use_as_albedo`, sonst ist der Körper weiß.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in sechs Teilen 16439 bestanden, 1 fehlgeschlagen (nächster Punkt);
+  Übergänge der Clips gemessen (0,0000 m, höchstens 0,04 Grad); alle sechs Kampagnen in Bildern; Knopf der Lamia bis in die
+  Startmission. Nicht geprüft: von Hand bedient.
+- **Wackliger Test:** `test_mission.gd::test_wolf1_a_brave_sees_the_kill_and_runs` („he got away, she is still hungry“) fiel einmal durch.
+  Derselbe Teil lief danach dreimal, der Test allein 282-mal fehlerfrei. Ursache unbekannt; an Mission I.1 wurde hier nichts geändert.
+- **Offen:** Abnahme; Welten und Bahnen der fünf Platzhalter sind Entwürfe; die Drachenmaid brüllt ohne Flamme.
+
+## Mission I.1: neuer Anfang mit der Rehjagd (2026-12-23)
+
+Nutzervorgabe: nicht mehr sofort gejagt; Hunger, Reh auf einer Lichtung, ein Brave sieht den Riss und flieht in Panik, beim zweiten
+Reh tauchen die Wachen auf, dann die bisherige Verfolgung. Beschreibung in `docs/game_spec.md` „Neuer Anfang von I.1“.
+
+- **Gebaut:** vier neue Phasen in `MissionWolf1`, Lichtung in `WorldDornwildnis`, vier Helfer in `MissionDirector`, 10 neue Zeilen mit
+  Platzhalterstimme. Der Jagdtrupp entsteht erst, wenn er auftaucht.
+- **Erkenntnisse:** Der `AnimalManager` entsteht nach `build_world`; Tiere setzt eine Mission erst in `start()`. Diagnosen mit `-s` laden
+  `animal_manager.gd` zur Laufzeit (`load`), sonst fehlt das Autoload `Events` und der Lauf beendet sich nicht. Szenen an vorher
+  unbekannten Orten brauchen `open_yaw`, sonst steht ein Baum vor der Kamera.
+- **Bot** (`tests/diag_mission_wolf1.gd`, Startwerte 1 bis 5): alle über den Kamm, zwei Siege, drei Niederlagen im unveränderten Dorfteil.
+- **Geprüft:** Ladecheck; Testsuite in sechs Teilen 16450 bestanden, 0 fehlgeschlagen; alle neuen Szenen in Bildern. Nicht geprüft: von Hand gespielt.
+
+## Harpie: schmalerer Körper, Scharren und Flattersprung (2026-12-23)
+
+Nutzervorgaben und Ergebnis in `docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“, Bau in `tools/einheiten/LIESMICH.md` „Harpie mit
+Schnabel“.
+
+- **Gebaut:** `SCHMAL` und `breite()` in `harpie_fein.py`; Menüclips `scratch` und `flutter`; `idle` der Sprites mit Scharren, alle 13 Sheets,
+  Porträt und Handbuchbild neu; `ShamanStage` mit Rand (`MARGIN`, `_has_point`), Test `test_stage_margin_lets_the_mouse_through`.
+- **Geprüft:** Hände in allen vier Menüclips frei, Schwerpunkt mindestens 14 mm innerhalb der Standfläche, Übergänge ohne Sprung, tiefster
+  Punkt am Boden (beim Scharren greifen die Krallen gewollt knapp 1 cm hinein); Bilder im Kampagnenmenü: nichts abgeschnitten, die anderen
+  fünf Schamaninnen stehen unverändert groß an derselben Stelle; Sheets mit angeschnittenen Pixeln an den Flügelspitzen in `fly` und
+  wenigen an Krallen und Rand in `drown`, `punch`, `idle`, `walk`, `shove` und `sit`; Ladecheck ohne Fehler; Testsuite in sechs Teilen
+  17034 bestanden, 0 fehlgeschlagen. Bildzeit der größeren Bühne nicht neu gemessen. Aussehen und Bewegungen vom Nutzer abgenommen (2026-12-23).
+
+## Harpie mit Amselschnabel im Menü und als Sprite, ruckartige Bewegungen (2026-12-23)
+
+Nutzervorgaben und Ergebnis in `docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“, Bau in `tools/einheiten/LIESMICH.md` „Harpie mit
+Schnabel“ und „Harpie“.
+
+- **Gebaut:** `harpie_kopf.py` (Vogelkopf, Kiefergelenk am Mundwinkel), kürzerer Körper und längere Beine in `harpie_fein.py`; beide
+  Menüclips ruckartig (`ruck()` in `menue_clips.py`); alle 13 Sheets neu aus derselben Figur (`harpie_fein_clips.py`); Porträt und
+  Handbuchbild.
+- **Erkenntnis:** Der Flug war Bild für Bild in die Zelle eingepasst, dadurch sprang der Körper bis 18 cm vor und zurück. `c_fly` hat
+  jetzt einen festen Platz (`passen = False`).
+- **Geprüft:** Hände in beiden Menüclips frei, Schwerpunkt mindestens 18 mm innerhalb der Standfläche, Übergänge ohne Sprung; Bühne 6,7 ms
+  je Bild; Sheets angeschnitten nur an den Flügelspitzen in `fly` (wie bisher) und mit einzelnen
+  Randpixeln in `drown`, `punch`, `walk`, `shove` und `sit`; Bilder im Kampagnenmenü, mit
+  `diag_shaman_looks` und `diag_harpy_flight_look`; Ladecheck ohne Fehler; Testsuite in sechs Teilen 17030 bestanden, 0 fehlgeschlagen.
+  Aussehen und Bewegungen vom Nutzer abgenommen (2026-12-23).
+
+## Kampagnenmenü: Vogelbeine der Harpie, Fuchsfeuer statt verschränkter Arme (2026-12-23)
+
+Nutzervorgaben und Ergebnis in `docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“, Bau in `tools/einheiten/LIESMICH.md`.
+
+- **Gebaut:** `harpie_bein.py` (Beine nach dem Vorlagenbild, drei Zehen mit eigenen Knochen), neue Haltung und beide Clips der Harpie,
+  Messung `stand_messen`; `fuchsfeuer.py` und neuer `idle` der Fuchsmagierin, ihr Kopf steht in Ruhe etwas tiefer.
+- **Geprüft:** Schwerpunkt der Harpie in beiden Clips mindestens 24 mm innerhalb der Standfläche und 1 bis 36 mm vor den Ballen, auf einem
+  Bein seitlich 10 mm daneben; Hände und Rute frei, Übergänge ohne Sprung; Testsuite in sechs Teilen 16458 bestanden, 0
+  fehlgeschlagen, nach der letzten Änderung an der Füchsin `test_campaign_screen` erneut 257 bestanden; Bilder im echten Menü.
+  Bühne der Harpie rund 8 ms je Bild. Offen: Abnahme durch den Nutzer.
+
+## Kampagnenmenü: hängende Ruten, Figuren mit der Maus drehbar (2026-12-23)
+
+Nutzervorgaben und Ergebnis in `docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“, Bau in `tools/einheiten/LIESMICH.md`
+„Ruten im Menü“.
+
+- **Gebaut:** `rute_menue.py` (Form, acht Knochen, Haltung mit Nachlauf, Messung `messen`); alle sechs Clips von Wölfin und
+  Fuchsmagierin umgestellt; `ShamanStage` dreht Figur und Insel (`_turntable`), Test `test_drag_turns_shaman`.
+- **Rückseiten:** Seit dem Drehen sieht man sie. Im Menümodell hat der Rock der Füchsin keinen Schlitz mehr, ihr Rückenteil ist
+  geglättet, und der Wölfin fehlen die Fellzacken hinten am Schenkel. Die Sprites sind unverändert.
+- **Geprüft:** Rute in keinem Clip in Körper, Rock oder Boden, Hände frei, Clipübergänge ohne Sprung; Testsuite in sechs Teilen
+  16458 bestanden, 0 fehlgeschlagen; Drehen im Menü mit simulierten Mausereignissen. Offen: Abnahme durch den Nutzer.
+
+## Kampagnenmenü: Lamia und Harpie fein, entspannte Haltung, kein Handclipping (2026-12-23)
+
+Nutzervorgaben und Ergebnis in `docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“, Bau in `tools/einheiten/LIESMICH.md`
+„3D-Modell für das Kampagnenmenü“.
+
+- **Gebaut:** `frau.py` (feiner Kopf, Rumpf, Hände, Haar, Oberteil), `lamia_fein.py`, `harpie_fein.py`; Ruheclips von Wölfin und
+  Fuchsmagierin neu gestellt; Messung `haende_messen` und schnelle Aufrufe (`menue clips`, `menue messen`, `probe`).
+- **Fund der Messung:** Neben der Fuchsmagierin steckten auch bei der Feenkönigin die Hände ineinander (Geste, bis 35 mm); behoben.
+- **Geprüft:** alle 14 Clips ohne eindringende Hände (Stichprobe alle 0,25 s); Übergänge 0,0000 m, höchstens 0,04 Grad; Import und Ladecheck
+  ohne Fehler; Testsuite in sechs Teilen 16450 bestanden, 0 fehlgeschlagen (danach nur noch Mundwinkel von Lamia und Harpie
+  geändert, `test_campaign_screen` erneut 249 bestanden); Bilder im echten Menü. Rechenzeit der Bühne je Bild, bei fremder Last nebenher: Lamia 10 bis 12 ms, Harpie 6 bis 8 ms, Wölfin 14 bis 24 ms.
+- **Offen:** Abnahme; Beine der Harpie (Anweisungen des Nutzers folgen); die Porträts zeigen noch die Köpfe der Sprites.
+
+## Genesisgolem mit dem Schuh des HD-Golems (2026-12-23)
+
+Nutzervorgabe: Der rosa Schuh des HD-Golems ist die einzig aktuelle Form; der Genesisgolem trägt ihn an Füßen, Händen und Kopf.
+
+- **Gebaut:** `golem_genesis.glb` und seine Texturen ersetzt (30.146 Dreiecke, Werkstatt `golem_fein/genesis_hd_bauen.sh`); Schrittwege
+  `WALK_CLIP_STRIDE` 2,691 und `CRAB_CLIP_STRIDE_GENESIS` 1,042. Zonen und Balance unverändert (Abweichung höchstens 2 cm am 4-m-Modell).
+- **Geprüft:** Import und Ladecheck ohne Fehler; alle Testdateien, die Golems benutzen: 8055 bestanden, 0 fehlgeschlagen. Die ganze Suite
+  lief nicht. Standbilder aus `diag_golem_model.gd` angesehen, nicht im laufenden Spiel gespielt.
+
+## Mission I.4 „Die Hintertür“ mit Wasserfall (2026-12-23)
+
+Nutzervorgabe: Wissen für die Kaserne stehlen, Alarm mit fünf Minuten, dann greift die Armee an; animierter Wasserfall an der Quelle.
+Beschreibung in `docs/game_spec.md` „Mission I.4“, Vorgaben und Vorschläge in `docs/kampagne/08_mission_1_4_hintertuer.md`.
+
+- **Gebaut:** `MissionWolf4`, `WorldFurtwacht`, `SpringFall` mit drei Shadern, `Tribe.sight_cap`/`aggro_cap`,
+  `MissionDirector.unlock_building`; Katalog- und Menüeintrag, Planet, 34 Platzhalterstimmen.
+- **Erkenntnis:** Lädt ein Diagnoseskript mit `preload` eine Gebäudeszene, bevor das Missionsskript geladen ist, bleibt die Szene dort
+  leer (Ringbezug), und die Hütten der Gegner fehlen. Szenen deshalb über `MissionWolf4.HUT_SCENE` holen. Im Spiel tritt es nicht auf.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in sechs Teilen 16948 bestanden, 34 fehlgeschlagen (nur die noch fehlenden
+  Sprachdateien von I.4); danach mit Sprachdateien alle Missionstests, Kampagnenmenü und Welt erneut, 1448 bestanden, 0 fehlgeschlagen.
+  Sechs Bot-Läufe (Zahlen in der Datei 08), Bilder aller Abschnitte und des Planeten.
+- **Offen:** Abnahme durch den Nutzer; nicht von Hand gespielt.
+
+## Natürliche Drachenmaid im Spiel (2026-12-23)
+
+Nutzervorgabe: feinere Drachenmaid nach Vorlagenbildern, nur in Grün, mit Kopfschuppen; Modellgang, im Kampf wie Raubkatze und Tänzerin.
+Abgenommen („Passt, einbauen“). Beschreibung in `docs/game_spec.md` §4, Bau in `tools/einheiten/LIESMICH.md` „Natürliche Drachenmaid“.
+
+- **Gebaut:** 13 Sheets `shaman_dragon_maid_natural` (`UnitSpriteLibrary.ART_FOLDERS`), `dragon_maid.glb` (27 MB), Medaillon, Handbuchbild,
+  `Shaman.BREATH_MOUTH_FORWARD` 0,57 (vorher 0,45), Test `test_dragon_maid_art_is_the_natural_one`.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in sechs Teilen 17030 bestanden, 0 fehlgeschlagen; Bilder im Spielrenderer
+  (Blau, Rot), vom Flammenatem und im echten Kampagnenmenü. Nicht geprüft: von Hand gespielt.
+- **Gelöscht:** die erste Fassung `assets/units/shaman_dragon_maid/` (1,4 MB, vom Nutzer freigegeben). Im Git-Verlauf bis `d4ca93c`;
+  `tools/einheiten/echse.py` bleibt als Bauvorlage.
+
+## Feenkönigin im Kampagnenmenü: Winken, Pirouette, Dehnübung (2026-12-23)
+
+Nutzervorgabe: mehr Bewegungen im Idle; sie soll landen und sich dehnen, eine Pirouette drehen und dem Betrachter im Fliegen zuwinken.
+Beschreibung in `docs/game_spec.md` „Bewegungen der Feenkönigin im Menü“, Bau in `tools/einheiten/LIESMICH.md`.
+
+- **Gebaut:** `tools/einheiten/fee_menue.py` mit drei Clips, `fairy_queen.glb` neu (2,3 MB), `ShamanStage.EXTRAS` um `wave` und `pirouette` ergänzt.
+- **Nachtrag am selben Tag:** Die Pirouette dreht auf der vollen statt der halben Spitze, Drehachse durch die Mitte der Auflagefläche.
+- **Nachtrag 2026-12-24:** Fuß im Spitzenstand mit Bogen statt Knick im Knöchel (Knochen `arch.L/.R`, `fuss_schub`), auch beim Landen, Abheben und im Passé.
+- **Nachtrag 2026-12-24, Idle:** linker Knöchel knickte um 47° bei gerader Sohle; jetzt 32°, der Rest liegt im Fuß (`fuesse_woelben`, auch in `gesture`, `wave`, `stretch`). Flügel 1,5 statt 0,67 Schläge je Sekunde, ohne Stillstand an den Clipgrenzen. `test_campaign_screen` 264 grün. **Abgenommen** durch den Nutzer am 2026-12-24.
+- **Geprüft:** Hände und Unterarme in allen drei Clips frei (alle 0,25 s); Schuhe nie unter dem Boden, in der Dehnübung kein Rutschen des
+  Standfußes; Anfang und Ende höchstens 0,3 mm neben der Ruhepose; Import und Ladecheck ohne Fehler; `test_campaign_screen` 264 bestanden,
+  0 fehlgeschlagen; Standbilder im echten Menü. Nicht geprüft: die ganze Testsuite, der Ablauf in Echtzeit.
+- **Abgenommen** durch den Nutzer am 2026-12-24.
+
+
+## Stolze Drachenmaid im Spiel, ein einziger Angriff (2026-12-23)
+
+Nutzervorgabe: die neue Haltung einbauen, die bisherige Fassung als Variante behalten, Bewegungen eleganter, nur ein Flammenangriff.
+Beschreibung in `docs/game_spec.md` §4 „Stolze Drachenmaid“, Bau in `tools/einheiten/LIESMICH.md`.
+
+- **Gebaut:** Sheets `shaman_dragon_maid_graceful` (ohne `punch` und `kick`), `dragon_maid_graceful.glb` (30 MB), Medaillon, Handbuchbild;
+  `UnitSpriteLibrary.SHARED_ANIMS` (Schlag und Tritt zeigen den Flammenatem), `Shaman._between_breaths` (steht beim Nachladen ruhig),
+  `BREATH_MOUTH_FORWARD` 0,60, `BREATH_MOUTH_HEIGHT` 1,68. Schaden, Reichweite und Takt unverändert.
+- **Erkenntnis:** Eine Haltung mit festen Fußzielen, die `setzen` in die Zelle anhebt, lässt die Füße stehen; für `sit` hebt
+  `Pose.mitheben` sie mit an.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in sechs Teilen 17043 bestanden, 0 fehlgeschlagen; Bilder im Spielrenderer, vom
+  Flammenatem und im Kampagnenmenü. Nicht geprüft: von Hand gespielt.
+- **Abgenommen** durch den Nutzer am 2026-12-23.
+
+## Drachenmaid im Kampagnenmenü: acht Einlagen und lebendigere Ruhe (2026-12-24)
+
+Nutzervorgabe: in der Ruhe passiert zu wenig; Vorschläge passend zu Charakter und Statur, alle außer dem Sonnengruß. Beschreibung in
+`docs/game_spec.md` „Bewegungen der Drachenmaid im Menü“, Bau in `tools/einheiten/LIESMICH.md` „Stolze Drachenmaid“.
+
+- **Gebaut:** `tools/einheiten/drache_menue.py` (`idle` 9 statt 14 s, `claws`, `stalk`, `gesture`, `turn`, `ember`, `tail`, `dance`,
+  `stretch`; Fingerknochen nur im Menümodell), `dragon_maid_graceful.glb` neu (31 MB), `ShamanStage.EXTRAS` erweitert, `EmberBreath` mit
+  `shaders/ember_jet.gdshader` für die kleine Flamme und den Rauch.
+- **Erkenntnisse:** Additives Leuchten bleibt auf der durchsichtigen Bühne unsichtbar, deshalb Alpha-Scissor wie bei `flame.gdshader`.
+  Eine volle Drehung muss bei 360 Grad enden, sonst spult sie zurück. Standbilder zeigen keine Ruckler: zwei Sprünge (Finger, Hand am
+  Schwanz) fielen erst beim Vergleich der Knochendrehung von Bild zu Bild auf.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in sechs Teilen 17051 bestanden, 0 fehlgeschlagen (danach nur noch Clipdaten
+  geändert, `test_campaign_screen` erneut 272 grün); Hände alle 0,25 s frei, in `tail` streift die Hand den Schwanz (unter 1 mm); Anfang
+  und Ende jedes Clips höchstens 0,4 Grad neben der Ruhe; Reihenfolge und Bilder im echten Menü. Film: `tools/einheiten/bilder/drachenmaid_menue.mp4`.
+- **Stand:** vorerst in Ordnung (Nutzer, 2026-12-24), Änderungen folgen später.

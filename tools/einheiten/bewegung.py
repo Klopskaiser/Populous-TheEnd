@@ -35,12 +35,15 @@ class Pose:
         self.boden = True       # tiefsten Punkt des Koerpers auf den Boden setzen
         self.hoch = 0.0         # danach anheben
         self.passen = True      # in die Zelle einpassen (Koerper verschieben, wenn etwas hinausragt)
+        self.mitziehen = False  # beim Einpassen wandern die Fussziele mit (sonst steht die Huefte neben den Fuessen)
         self.liegt = False      # liegend: Koerper auf den Boden, kein Einpassen
         self.mitte = True       # liegend: Mitte der Figur ueber den Fusspunkt (Leiche); False = die Huefte bleibt dort (Flug)
         self.fx = {}            # Stellgroessen der freien Teile (Flammen, Buch), siehe FX
 
 
 def P(spec):
+    if isinstance(spec, Pose):
+        return spec
     p = Pose()
     for k, v in spec.items():
         if k == 'ort':
@@ -88,6 +91,7 @@ RAND_UNTEN = (7 - 1) / 46.0          # so weit darf etwas unter den Fusspunkt re
 class Figur:
     def __init__(self, skelett, koerper, arm_punkte, huefte, knie, knoechel, objekte):
         self.sk, self.koerper, self.objekte = skelett, koerper, objekte
+        self.arm_punkte = arm_punkte
         self.namen = [b.name for b in skelett.data.bones]
         self.eltern = {b.name: (b.parent.name if b.parent else None) for b in skelett.data.bones}
         self.ruhe = {b.name: b.matrix_local.to_3x3().to_quaternion() for b in skelett.data.bones}
@@ -234,6 +238,9 @@ class Figur:
             self.schub = self._schub()
             if self.schub.length > 1e-4:
                 ort += self.schub
+                if p.mitziehen:
+                    for s in p.ziel:
+                        p.ziel[s] = Vector(p.ziel[s]) + self.schub
                 self._legen(p, ort)
         if p.boden:
             for _ in range(2 if p.ziel else 1):
@@ -246,6 +253,9 @@ class Figur:
                 heben = self._heben()
                 if heben > 1e-3:
                     ort.z += heben
+                    if getattr(p, 'mitheben', False):       # im Sitzen: die Fuesse steigen mit
+                        for s in p.ziel:
+                            p.ziel[s] = Vector(p.ziel[s]) + Vector((0.0, 0.0, heben))
                     self._legen(p, ort)
 
     def _schub(self):
@@ -408,10 +418,18 @@ def stand(e):
         return wolf_wild_clips.stand()
     if e == 'harpie':           # Arme und geschlossene Fluegel: harpie_clips.py
         return harpie_clips.stand()
+    if e == 'harpie_fein':      # der Stand aus dem Kampagnenmenue: harpie_fein_clips.py
+        return harpie_fein_clips.stand()
     if e == 'fuchsmagierin':    # Statur der Werwoelfin, Robe und buschige Rute: fuchs_clips.py
         return fuchs_clips.stand()
+    if e == 'fuchsmagierin_natur':      # dieselbe Haltung, Maul geschlossen
+        return fuchs_natur_clips.stand()
     if e == 'feenkoenigin':     # schwebt; Ruhepose = erstes Bild des Idle: fee_clips.py
         return fee_clips.stand()
+    if e == 'drachenmaid_natur':        # Hohlkreuz, ein Arm angewinkelt: echse_natur_clips.py
+        return echse_natur_clips.stand()
+    if e == 'drachenmaid_anmut':        # Brust zurueckgelehnt: echse_anmut_clips.py
+        return echse_anmut_clips.stand()
     if e == 'drachenmaid':      # Echsenfrau, langer Schwanz: echse_clips.py
         return echse_clips.stand()
     return pose(arme_stand(e), rumpf(), fuesse())
@@ -901,13 +919,21 @@ import wolf_wild_clips  # noqa: E402  (wilde Werwoelfin: dieselben Clips, dazu d
 CLIPS['werwoelfin_wild'] = wolf_wild_clips.CLIPS
 import harpie_clips  # noqa: E402  (Harpie: bisher nur die Ruhepose)
 CLIPS['harpie'] = harpie_clips.CLIPS
+import harpie_fein_clips  # noqa: E402  (feine Harpie: ruckartig wie ein Vogel, hackt mit dem Schnabel)
+CLIPS['harpie_fein'] = harpie_fein_clips.CLIPS
 import lamia_clips  # noqa: E402  (Lamia: der Schwanz macht die Beinarbeit)
 CLIPS['lamia'] = lamia_clips.CLIPS
 import fuchs_clips  # noqa: E402  (Fuchsmagierin: eigene Clips nach denen der Werwoelfin)
 CLIPS['fuchsmagierin'] = fuchs_clips.CLIPS
+import fuchs_natur_clips  # noqa: E402  (natuerliche Fuchsmagierin: dieselben Clips, dazu der Unterkiefer)
+CLIPS['fuchsmagierin_natur'] = fuchs_natur_clips.CLIPS
 import fee_clips  # noqa: E402  (Feenkoenigin: Ballettschuh-Golem mit Fluegeln, schwebt)
 CLIPS['feenkoenigin'] = fee_clips.CLIPS
 import echse_clips  # noqa: E402  (Drachenmaid: Echsenfrau mit Poncho; einziger Angriff ist der Flammenatem)
 CLIPS['drachenmaid'] = echse_clips.CLIPS
+import echse_natur_clips  # noqa: E402  (natuerliche Drachenmaid: dieselben Clips, dazu der Kragen)
+CLIPS['drachenmaid_natur'] = echse_natur_clips.CLIPS
+import echse_anmut_clips  # noqa: E402  (stolze Drachenmaid: dieselben Clips in neuer Haltung)
+CLIPS['drachenmaid_anmut'] = echse_anmut_clips.CLIPS
 import tiere_clips  # noqa: E402  (Tiere der Welt: Hirschkuh, Hirsch, Affe; nur Fressen und Laufen)
 CLIPS.update(tiere_clips.CLIPS)

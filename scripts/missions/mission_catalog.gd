@@ -9,6 +9,8 @@ class_name MissionCatalog extends RefCounted
 
 const WOLF_1: StringName = &"wolf_1"
 const WOLF_2: StringName = &"wolf_2"
+const WOLF_3: StringName = &"wolf_3"
+const WOLF_4: StringName = &"wolf_4"
 
 ## `shamans`: index = tribe id, an empty name = that tribe has no shaman in the mission.
 ## `weather` (optional, 2026-12-23): the weather it starts in, one of Weather.IDS; without
@@ -22,8 +24,8 @@ const MISSIONS: Dictionary = {
 		"map": WorldDornwildnis.MAP_ID,
 		"tribes": 2,
 		"shamans": [ShamanKind.WEREWOLF, &""],
-		"brief": "Jäger der Harpie treiben die Wölfin aus ihrem Bau. Sie hat keine Zauber, "
-			+ "keinen Stamm und weiß nicht, was sie ist.",
+		"brief": "Die Wölfin lebt allein im Wald und hat Hunger. Doch das Wild wollen auch die "
+			+ "Leute der Harpie, und für sie ist sie ein Monster.",
 	},
 	WOLF_2: {
 		"campaign": "Die Werwölfin",
@@ -35,6 +37,29 @@ const MISSIONS: Dictionary = {
 		"shamans": [ShamanKind.WEREWOLF, &""],
 		"brief": "Der erste Sprung wirft die Wölfin mitten in ein Lager der Harpie. Sie soll über "
 			+ "dem großen Feuer enden, doch die Flammen wecken etwas in ihr.",
+	},
+	WOLF_3: {
+		"campaign": "Die Werwölfin",
+		"number": 3,
+		"title": "Unter eigenem Dach",
+		"world": "Nebeltal",
+		"map": WorldNebeltal.MAP_ID,
+		"tribes": 2,
+		"shamans": [ShamanKind.WEREWOLF, &""],
+		"weather": &"fog",
+		"brief": "Ein stilles Tal im Nebel. Zum ersten Mal jagt sie niemand, und die Befreiten "
+			+ "wollen ein Dorf bauen.",
+	},
+	WOLF_4: {
+		"campaign": "Die Werwölfin",
+		"number": 4,
+		"title": "Die Hintertür",
+		"world": "Furtwacht",
+		"map": WorldFurtwacht.MAP_ID,
+		"tribes": 2,
+		"shamans": [ShamanKind.WEREWOLF, &""],
+		"brief": "Zwei Furten, und hinter jeder eine halbe Armee. Offen ist hier nichts zu gewinnen, "
+			+ "doch ein Holzfäller kennt einen anderen Weg.",
 	},
 }
 
@@ -114,4 +139,8 @@ static func create(id: StringName) -> MissionScript:
 			return MissionWolf1.new()
 		WOLF_2:
 			return MissionWolf2.new()
+		WOLF_3:
+			return MissionWolf3.new()
+		WOLF_4:
+			return MissionWolf4.new()
 	return MissionWolf1.new()

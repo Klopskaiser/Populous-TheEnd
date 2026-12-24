@@ -1,9 +1,10 @@
 extends SceneTree
 
 ## Optik-Diagnose (2026-12-22): das Kampagnenmenue als Bilder. Ohne --headless starten:
-##   -s res://tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps]
+##   -s res://tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps] [campaigns]
 ## Ohne Zusatz: erste Mission. all = alle Welten nacheinander (samt einem Bild aus dem Flug),
-## open = alle Missionen freigeschaltet, howl = dazu die Geste der Schamanin, fps = 5 s messen.
+## open = alle Missionen freigeschaltet, howl = dazu die Geste der Schamanin, fps = 5 s messen,
+## campaigns = von jeder Kampagne die erste Mission und die Geste ihrer Schamanin.
 ## Der Fortschritt des Spielers bleibt unberuehrt (eigene Datei).
 
 func _initialize() -> void:
@@ -35,7 +36,7 @@ func _initialize() -> void:
 			frames += 1
 		print("Bilder je Sekunde: %.1f" % (frames / 5.0))
 	if args.has("howl"):
-		screen._stage.gesture()
+		screen._stage.play_clip(ShamanStage.CLIP_GESTURE)
 		await _wait(2.6)
 		await _shot(out, "kampagne_geste")
 	if args.has("all"):
@@ -46,6 +47,14 @@ func _initialize() -> void:
 				await _shot(out, "kampagne_flug")
 			await _wait(2.8)
 			await _shot(out, "kampagne_%d" % (i + 1))
+	if args.has("campaigns"):
+		for campaign in CampaignCatalog.ORDER:
+			screen.open(campaign)
+			await _wait(1.5)
+			await _shot(out, "kampagne_%s" % campaign)
+			screen._stage.play_clip(ShamanStage.CLIP_GESTURE)
+			await _wait(2.6)
+			await _shot(out, "kampagne_%s_geste" % campaign)
 	quit(0)
 
 

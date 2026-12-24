@@ -97,6 +97,39 @@ static func for_map(map_id: String) -> WorldLook:
 			"nebula": Color(0.30, 0.17, 0.06),
 			"nebula_strength": 0.50,
 		}
+	elif map_id == WorldNebeltal.MAP_ID:
+		# Campaign I.3 (2026-12-23): cool green, a clear pond under a pale blue nebula.
+		look.ground_tint = Color(0.30, 0.42, 0.34)
+		look.ground_tint_strength = 0.25
+		look.water_deep = Color(0.03, 0.12, 0.20)
+		look.water_crest = Color(0.14, 0.32, 0.40)
+		look.sky_params = {
+			"sky_top": Color(0.010, 0.016, 0.028),
+			"sky_bottom": Color(0.028, 0.042, 0.062),
+			"nebula": Color(0.12, 0.18, 0.28),
+			"nebula_strength": 0.45,
+		}
+		look.fern_density = 0.02
+		look.mushroom_density = 0.006
+		look.animal_density = 0.00012
+	elif map_id == WorldFurtwacht.MAP_ID:
+		# Campaign I.4 (2026-12-23): warm grassland, a clear mountain river, snow on the peak.
+		look.ground_tint = Color(0.42, 0.44, 0.22)
+		look.ground_tint_strength = 0.22
+		look.water_deep = Color(0.02, 0.13, 0.27)
+		look.water_crest = Color(0.10, 0.34, 0.50)
+		look.minimap_water = Color(0.20, 0.50, 0.66)
+		look.minimap_water_deep = Color(0.06, 0.26, 0.46)
+		look.sky_params = {
+			"sky_top": Color(0.008, 0.014, 0.034),
+			"sky_bottom": Color(0.022, 0.038, 0.074),
+			"nebula": Color(0.10, 0.18, 0.34),
+			"nebula_strength": 0.42,
+		}
+		look.fern_density = 0.010
+		look.mushroom_density = 0.003
+		look.snow_height = 28.0
+		look.animal_density = 0.00008
 	elif map_id in MapGenerator.map_ids():
 		# Skirmish maps (2026-12-21): used with MatchConfig.animals (on by default).
 		look.animal_density = Balance.ANIMAL_DENSITY_SKIRMISH
