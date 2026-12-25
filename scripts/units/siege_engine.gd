@@ -235,7 +235,7 @@ func _refresh_attack_target() -> void:
 ## that crept inside the minimum range is swapped for another in-band enemy.
 func _bombard_unit(target: Unit, delta: float) -> void:
 	_track_target(target, delta)
-	var dist: float = _flat_dist(position, target.position)
+	var dist: float = reach_dist_to(target)   # to the rim of a golem (user spec 2026-12-25)
 	var reach: float = fire_range_vs(target)   # farther against a big golem (user spec 2026-11-23)
 	if dist > reach:
 		if not _target_ordered:
@@ -246,7 +246,7 @@ func _bombard_unit(target: Unit, delta: float) -> void:
 		_approach(target.position, delta)
 		_face_point(target.position)
 		return
-	if dist < MIN_RANGE:
+	if _flat_dist(position, target.position) < MIN_RANGE:
 		# A target that crept too close cannot be hit. Prefer ANY shootable
 		# enemy in the firing band over holding fire — even over an ordered
 		# target (it is unhittable from here anyway). _nearest_enemy_unit only
@@ -263,6 +263,8 @@ func _bombard_unit(target: Unit, delta: float) -> void:
 		_in_melee = true
 		_face_point(target.position)
 		return   # too close — hold fire until it clears the minimum
+	# The stone flies to the middle: from here on the reach counts to there.
+	reach += target.target_radius()
 	_bombard_point(_lead_aim(target, reach), delta, false, reach,
 		_track_time >= Balance.SIEGE_LEAD_MIN_TRACK)
 
@@ -449,7 +451,8 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 		position, max_range, tribe_id, SCAN_MAX_CANDIDATES)
 	cands.append_array(
 		path_service.get_enemy_vehicles_in_radius(position,
-			max_range + Golem.max_ranged_reach_bonus(path_service, tribe_id), tribe_id))
+			max_range + Golem.max_ranged_reach_bonus(path_service, tribe_id)
+				+ path_service.max_target_radius(), tribe_id))
 	for cand in cands:
 		# A passenger counts as its airship hull (_hull_for): range and choice by the hull.
 		var u: Unit = _hull_for(cand)
@@ -466,9 +469,9 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 		# only an explicit order bombards it; airships stay auto-attackable.
 		if u is CrewedVehicle and not u.auto_attackable():
 			continue
-		var d: float = _flat_dist(position, u.position)
+		var d: float = reach_dist_to(u)   # to the rim of a golem (user spec 2026-12-25)
 		# Against a golem she reaches farther (Golem.ranged_reach_bonus, user spec 2026-11-23).
-		if d < MIN_RANGE or d > max_range + Golem.ranged_reach_bonus(u):
+		if _flat_dist(position, u.position) < MIN_RANGE or d > max_range + Golem.ranged_reach_bonus(u):
 			continue
 		if d < best_d:
 			best_d = d
@@ -645,6 +648,6 @@ func fire_range() -> float:
 
 
 ## How far she fires at `u`: fire_range(), against a golem plus +2 m for every full 10 m of its height
-## (Golem.ranged_reach_bonus, user spec 2026-11-23).
+## (Golem.ranged_reach_bonus, user spec 2026-11-23), to the rim of its target circle (2026-12-25).
 func fire_range_vs(u) -> float:
 	return fire_range() + Golem.ranged_reach_bonus(u)

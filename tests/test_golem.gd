@@ -6682,14 +6682,15 @@ func test_catapult_and_deck_firewarriors_reach_farther_at_big_golems() -> void:
 			if crew.siege_boarded:
 				break
 	check(cat.active_crew_count() >= 2, "(the catapult is manned)")
-	var spot: Vector3 = cat.position + Vector3(cat.fire_range() + 5.0, 0, 0)
+	# (to the rim of her target circle since 2026-12-25)
+	var spot: Vector3 = cat.position + Vector3(cat.fire_range() + 5.0 + g.target_radius(), 0, 0)
 	brave.position = cat.position + Vector3(0, 0, cat.fire_range() + 5.0)
 	brave._sync_soa_pos()
 	_pin(g, spot)
 	w.um.tick(TICK)
 	check_near(cat.fire_range_vs(g), cat.fire_range() + 6.0, "the catapult's range against her: 16 + 6 m")
-	check(cat._nearest_enemy_unit(cat.fire_range()) == g, "she stands 21 m away: in its range")
-	_pin(g, cat.position + Vector3(cat.fire_range() + 6.5, 0, 0))
+	check(cat._nearest_enemy_unit(cat.fire_range()) == g, "her rim is 21 m away: in its range")
+	_pin(g, cat.position + Vector3(cat.fire_range() + 6.5 + g.target_radius(), 0, 0))
 	w.um.tick(TICK)
 	check(cat._nearest_enemy_unit(cat.fire_range()) == null, "22,5 m: out of it (and the brave at 21 m too)")
 	var hurt: bool = false
@@ -6701,7 +6702,20 @@ func test_catapult_and_deck_firewarriors_reach_farther_at_big_golems() -> void:
 		if int(g.damage_taken.get(&"siege", 0)) + int(g.damage_taken.get(&"other", 0)) > 0:
 			hurt = true
 			break
-	check(hurt, "it fires at her from 21 m and hits (%s)" % str(g.damage_taken))
+	check(hurt, "it fires at her from 21 m off her rim and hits (%s)" % str(g.damage_taken))
+	# Ordered from far off it drives up and stops with her rim in reach, not her middle.
+	var before: int = int(g.damage_taken.get(&"siege", 0)) + int(g.damage_taken.get(&"other", 0))
+	brave.position = Vector3(110, 5, 110)
+	brave._sync_soa_pos()
+	spot = cat.position + Vector3(cat.fire_range_vs(g) + 3.0 + g.target_radius(), 0, 0)
+	_pin(g, spot)
+	cat.order_attack(g)
+	for i in range(200):
+		_pin(g, spot)
+		_tick_world(w)
+	check(cat.reach_dist_to(g) > cat.fire_range_vs(g) - 1.5 and cat.reach_dist_to(g) <= cat.fire_range_vs(g),
+		"ordered: it stops %.1f m off her rim (range %.1f)" % [cat.reach_dist_to(g), cat.fire_range_vs(g)])
+	check(int(g.damage_taken.get(&"siege", 0)) + int(g.damage_taken.get(&"other", 0)) > before, "and goes on hitting her")
 	_free_world(w)
 	# The airship's deck firewarriors: 9 + 3 m to her rim, +6 m against her.
 	var w2: Dictionary = _make_world()
@@ -6732,6 +6746,18 @@ func test_catapult_and_deck_firewarriors_reach_farther_at_big_golems() -> void:
 			break
 	var gap: float = UnitManager.rim_dist(ship.position, g2)
 	check(shot and gap > reach, "the deck firewarrior hits her from %.1f m (%s)" % [gap, str(g2.damage_taken)])
+	# With a preacher aboard the ordered approach counts to her rim as well (2026-12-25; before: her middle).
+	check_near(ship._golem_reach_extra(g2), g2.target_radius() + 6.0, "firewarriors only: rim and bonus")
+	var pr: Unit = _spawn(w2, PREACHER_SCENE, 0, Vector3(ship.position.x + 1.0, 5, ship.position.z))
+	pr.order_crew(ship)
+	for i in range(300):
+		_pin(g2, Vector3(110, 5, 20))
+		_tick_world(w2)
+		if pr.siege_boarded:
+			break
+	check(pr.siege_boarded, "(a preacher on deck)")
+	check_near(ship._golem_reach_extra(g2), g2.target_radius(), "with a preacher: the rim, no bonus")
+	check_near(ship._golem_reach_extra(pr), 0.0, "anyone else: nothing")
 	_free_world(w2)
 
 
