@@ -44,8 +44,8 @@ const CRAB_CLIP_STRIDE_DEMON: float = 1.020
 ## game. Read once, so that a golem keeps her model when the switch is flipped.
 const MODEL_FILE: String = "models/units/golem_demon.glb"
 const MODEL_FILE_BALLERINA: String = "models/units/golem_demon_ballerina.glb"
-const WALK_CLIP_STRIDE_BALLERINA: float = 2.666
-const CRAB_CLIP_STRIDE_BALLERINA: float = 1.032
+const WALK_CLIP_STRIDE_BALLERINA: float = 2.668
+const CRAB_CLIP_STRIDE_BALLERINA: float = 1.033
 
 var _ballerina: bool = GameSettings.demon_ballerina()
 
