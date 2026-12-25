@@ -338,6 +338,35 @@ func test_the_battle_and_its_end() -> void:
 	_free_world(w)
 
 
+## User report 2026-12-25: after the talk the wolf stood behind her people all of a sudden.
+func test_she_runs_back_after_the_talk() -> void:
+	var w: Dictionary = _settled()
+	var m: MissionWolf6 = w.m
+	m.raged = true
+	m._meet(false)
+	var last: Vector3 = Vector3.INF
+	var leap: float = 0.0
+	var start: float = 0.0
+	var t: float = 0.0
+	while m.phase == MissionWolf6.Phase.TALK and t < 120.0:
+		_sim(w, 0.1)
+		t += 0.1
+		if m.harpy.shaman() == null or w.d.shaman() == null or not w.d.shaman().in_world:
+			continue
+		var gap: float = w.d.shaman_distance(m.harpy.shaman().position)
+		if gap < 14.0 and start == 0.0:
+			start = gap   # she has stepped out before the harpy
+			last = w.d.shaman().position
+		if start > 0.0:
+			leap = maxf(leap, w.d.shaman_distance(last))
+			last = w.d.shaman().position
+	check(m.phase == MissionWolf6.Phase.BATTLE and start > 0.0, "they talked (%.0f s)" % t)
+	check(leap < 1.0, "she never leaps (%.1f m in a tenth of a second)" % leap)
+	check(w.d.shaman_distance(m.harpy.shaman().position) >= MissionWolf6.STEP_BACK_GAP,
+		"and is out of reach when the fight begins (%.0f m)" % w.d.shaman_distance(m.harpy.shaman().position))
+	_free_world(w)
+
+
 # --- The second half ---------------------------------------------------------------------------
 
 ## The battle is won, the deer waits.
@@ -400,6 +429,38 @@ func test_the_deer_leads_her_to_the_totem() -> void:
 		_sim(w, 8.0)
 		check(MissionDirector.flat_distance(warrior.position, hollow) < far - 10.0, "who came along goes back")
 	_free_world(w)
+
+
+## User report 2026-12-25: people stood before the deer. They run to the circle first.
+func test_nobody_hides_the_deer() -> void:
+	for watched in [true, false]:
+		var w: Dictionary = _settled()
+		var m: MissionWolf6 = w.m
+		m.raged = true
+		m._meet(false)
+		w.d.skip_cutscene()
+		_kill(MissionDirector.living(m.army).slice(MissionWolf6.ROUT_LEFT))
+		_think(w, 4.0)
+		check(m.phase == MissionWolf6.Phase.DEER and w.d.in_cutscene(), "the scene has begun")
+		var i: int = 0
+		for u in m._free_people():   # all of them right where the deer will stand
+			w.d.bring_back(u, m._deer_spot() + Vector3(float(i % 6) - 2.5, 0.0, float(i / 6) - 2.5))
+			i += 1
+		check(i > 20, "a crowd (%d)" % i)
+		m._gather()
+		if watched:
+			var t: float = 0.0
+			while m.guide == null and t < 60.0:
+				_sim(w, 0.5)
+				t += 0.5
+		else:
+			w.d.skip_cutscene()
+		check(m.guide != null, "the deer is there")
+		var nearest: float = INF
+		for u in m._free_people():
+			nearest = minf(nearest, MissionDirector.flat_distance(u.position, m.guide.animal.position))
+		check(nearest > 7.0, "nobody stands near it (%.1f m)" % nearest)
+		_free_world(w)
 
 
 func test_the_power() -> void:
@@ -502,8 +563,9 @@ func test_the_last_army_storms_in() -> void:
 	var nearer: int = 0
 	for i in range(from.size()):
 		var u: Variant = m.raiders[i]
-		if not MissionDirector.is_alive(u) or MissionDirector.flat_distance(u.position, hollow) < from[i] - 8.0:
-			nearer += 1
+		if not MissionDirector.is_alive(u) or MissionDirector.flat_distance(u.position, hollow) < from[i] - 8.0 \
+				or m.followers().any(func(o: Unit) -> bool: return MissionDirector.flat_distance(o.position, u.position) < 4.0):
+			nearer += 1   # on the way, or already at somebody's throat
 	check(nearer > from.size() * 3 / 4, "they storm in (%d of %d)" % [nearer, from.size()])
 	_free_world(w)
 
@@ -532,7 +594,7 @@ func test_the_jump() -> void:
 		check(MissionDirector.is_alive(wolf) and not wolf.in_world, "she alone is gone, alive")
 		check(m._stones.visible and MissionDirector.flat_distance(m.harpy.shaman().position, m._stones.position) < 7.0
 			and not m.harpy.shaman().in_flight(), "the harpy stands at the stones")
-		check(CampaignCatalog.key_for_mission(MissionCatalog.WOLF_6) == &"", "a draft leaves no trace in the campaign")
+		check(CampaignCatalog.key_for_mission(MissionCatalog.WOLF_6) == &"wolf_6", "the win is recorded in the campaign")
 		_free_world(w)
 
 

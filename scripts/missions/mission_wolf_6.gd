@@ -17,7 +17,6 @@ class_name MissionWolf6 extends MissionScript
 ##   7. TOTEM    She gathers POWER_NEEDED for the long jump: what her living followers bring in
 ##               mana, and a little of the totem's own.
 ##   8. JUMP     A scene: the settlement falls, the stones hold her back, she leaves them.
-## Not in the menu yet (MissionCatalog "draft": `-- mission=wolf_6` only).
 ##
 ## The harpy's strength is fixed, whatever the player brought along (user spec).
 ## Tribe 1 are her people: no AI, no economy, driven here; she herself by MissionShaman.
@@ -136,6 +135,14 @@ const FALL_TIME: float = 7.0
 const FALL_DELAY: float = 2.0    ## they have to get there first
 
 const NEAR_WOLF: float = 5.5
+## After the talk she runs back to her people this long before the battle begins (user report
+## 2026-12-25: she used to be there all of a sudden), and is this far from the harpy at least.
+const STEP_BACK: float = 4.0
+const STEP_BACK_GAP: float = 18.0
+## Before the deer appears her people run to the circle (user spec 2026-12-25): this far east of
+## it, and whoever still stands this near to her and the deer then is brought there.
+const GATHER_EAST: Vector2i = Vector2i(9, 1)
+const DEER_ROOM: float = 9.0
 const NEAR_MAN: float = 7.0
 
 const GOAL_WAGON: StringName = &"wagon"
@@ -964,12 +971,17 @@ func _meet(too_early: bool) -> void:
 				_put(d.shaman(), ours)
 				_face(d.shaman(), hers)
 			_face(harpy.shaman(), ours)},
-		{"cam": middle, "boom": 34.0, "time": 1.8, "yaw": 0.0},
-		{"wait": 1.2},
+		{"cam": middle, "boom": 34.0, "time": 0.01, "yaw": 0.0},   # a cut: she does not vanish from the niche
+		{"wait": 1.8},
 		at_wolf, {"say": &"w6_talk_1"},
 		at_harpy, {"say": &"w6_talk_2"}, {"say": &"w6_talk_3"},
 		at_wolf, {"say": &"w6_talk_4"},
 		at_harpy, {"say": &"w6_talk_5"},
+		{"call": _hush},
+		{"call": _step_back},
+		{"cam": ours, "track": func() -> Vector3: return d._return_target(), "boom": 12.0, "time": 1.0,
+			"yaw": MissionDirector.look_yaw(hers, ours, 25.0)},
+		{"wait": STEP_BACK - 1.0},
 		{"call": _start_battle},
 	])
 	d.play_cutscene(steps)
@@ -1023,13 +1035,24 @@ func _set_up_army(stand: Vector3) -> void:
 
 # --- 5. The battle ------------------------------------------------------------------------------------------
 
+## Where she waits for the attack, among her people.
+func _behind_the_lines() -> Vector3:
+	var at: Array[Vector3] = _spots(sites["circle"] + Vector2i(-4, -8), 1, 1, 12)
+	return at[0] if not at.is_empty() else d.cell_pos(sites["hollow"])
+
+
+## The harpy has given the order: the wolf turns and runs, still in the truce.
+func _step_back() -> void:
+	if d.shaman() != null:
+		d.commands.order_move([d.shaman()] as Array[Unit], _behind_the_lines())
+
+
 func _start_battle() -> void:
 	phase = Phase.BATTLE
-	# She steps back to her people: nobody has to die in the middle of a scene.
-	if d.shaman() != null:
-		var back: Array[Vector3] = _spots(sites["circle"] + Vector2i(-4, -8), 1, 1, 12)
-		if not back.is_empty():
-			_put(d.shaman(), back[0])
+	# Nobody has to die in the middle of a scene: only when it was skipped is she there at once.
+	if d.shaman() != null and harpy.shaman() != null \
+			and d.shaman_distance(harpy.shaman().position) < STEP_BACK_GAP:
+		_put(d.shaman(), _behind_the_lines())
 	_truce(false)
 	d.add_objective(GOAL_BATTLE, "Schlag den Angriff der Harpie zurück")
 	_peak = maxi(MissionDirector.living(army).size(), 1)
@@ -1160,7 +1183,10 @@ func _battle_won() -> void:
 	var camp: Vector3 = d.cell_pos(sites["camp"])
 	var towers: Vector3 = d.cell_pos(sites["tower_1"]).lerp(d.cell_pos(sites["tower_2"]), 0.5)
 	var at_wolf: Callable = func() -> Vector3: return d._return_target()
+	# From a side where no tree stands before the deer.
+	var deer_yaw: float = d.open_yaw(_deer_spot(), 0.3)
 	d.play_cutscene([
+		{"call": _gather},
 		{"cam": hollow, "boom": 40.0, "time": 2.0, "yaw": 0.0},
 		{"say": &"w6_won"},
 		{"call": _next_army},
@@ -1170,6 +1196,7 @@ func _battle_won() -> void:
 		{"cam": camp, "boom": 34.0, "time": 0.01, "yaw": 0.0},
 		{"say": &"w6_next"},
 		{"call": _hush},
+		{"call": _clear_the_way},
 		# She tries to jump.
 		{"cam": hollow, "track": at_wolf, "boom": NEAR_WOLF + 2.0, "time": 0.01, "yaw": -0.4},
 		{"wait": 0.7},
@@ -1181,11 +1208,11 @@ func _battle_won() -> void:
 		{"say": &"w6_stuck"},
 		{"call": _hush},
 		# A moment of quiet, then somebody looks at her.
-		{"cam": hollow, "track": at_wolf, "boom": NEAR_WOLF + 1.0, "time": 0.01, "yaw": 0.3},
+		{"cam": hollow, "track": at_wolf, "boom": NEAR_WOLF + 1.0, "time": 0.01, "yaw": deer_yaw},
 		{"wait": 2.0},
 		{"call": _deer_appears},
 		{"cam": hollow, "track": func() -> Vector3: return guide.animal.position if guide != null else d._return_target(),
-			"boom": 9.0, "time": 2.4, "yaw": 0.3},
+			"boom": 9.0, "time": 2.4, "yaw": deer_yaw},
 		{"wait": 0.8},
 		{"say": &"w6_deer"},
 		{"call": _follow_the_deer},
@@ -1194,16 +1221,63 @@ func _battle_won() -> void:
 
 # --- 6. The deer ------------------------------------------------------------------------------------------------
 
+## Everybody who is not in a building, on an engine or in the foresters' service.
+func _free_people() -> Array[Unit]:
+	var out: Array[Unit] = []
+	for u in followers():
+		if u.in_world and u.can_take_orders() and u.siege_engine == null and u.garrison_target == null \
+				and u.state != Unit.State.TRAIN and u.get("forester_home") == null:
+			out.append(u)
+	return out
+
+
+## They run to the circle, away from where the deer will stand.
+func _gather() -> void:
+	var people: Array[Unit] = _free_people()
+	if not people.is_empty():
+		d.commands.order_move(people, d.cell_pos(sites["circle"] + GATHER_EAST))
+
+
+## Out of the picture: whoever has not made it yet and would stand between her and the deer.
+func _clear_the_way() -> void:
+	var wolf: Vector3 = _wolf_at_the_circle()
+	var deer: Vector3 = _deer_spot()
+	var late: Array[Unit] = []
+	for u in _free_people():
+		var near: Vector3 = Geometry3D.get_closest_point_to_segment(u.position, wolf, deer)
+		if MissionDirector.flat_distance(u.position, near) < DEER_ROOM:
+			late.append(u)
+	var spots: Array[Vector3] = _spots(sites["circle"] + GATHER_EAST, late.size(), 1, 14, func(cell: Vector2i) -> bool:
+		return cell.x > (sites["circle"] as Vector2i).x + 2)
+	for i in range(mini(late.size(), spots.size())):
+		_put(late[i], spots[i])
+
+
+## Where she stands after the battle, west of the circle.
+func _wolf_at_the_circle() -> Vector3:
+	var at: Array[Vector3] = _spots(sites["circle"] + Vector2i(-5, 3), 1, 1, 12)
+	return at[0] if not at.is_empty() else d.cell_pos(sites["circle"])
+
+
+func _deer_goal() -> Vector3:
+	return d.cell_pos(sites["totem"] + Vector2i(5, 3))
+
+
+## Where the deer will appear on the way to the totem.
+func _deer_spot() -> Vector3:
+	var wolf: Vector3 = _wolf_at_the_circle()
+	var way: PackedVector3Array = d.nav.find_path(wolf, _deer_goal())
+	return MissionDirector.along_path(way, DEER_LEAD) if way.size() > 1 else wolf
+
+
 ## The first raid stands in the camp, the second leaves the gate; the wolf stands in the settlement
 ## with the stones, wherever the battle left her.
 func _next_army() -> void:
 	for u in MissionDirector.living(army):
 		if u.siege_engine == null:
 			d.dismiss(u)
-	var circle: Vector2i = sites["circle"]
-	var at: Array[Vector3] = _spots(circle + Vector2i(-5, 3), 1, 1, 12)
-	if d.shaman() != null and not at.is_empty():
-		_put(d.shaman(), at[0])
+	if d.shaman() != null:
+		_put(d.shaman(), _wolf_at_the_circle())
 	_stones.visible = false   # she carries them
 	_spawn_raid(sites["camp"], _next_raid())
 	var column: Array[Unit] = _spawn_raid(sites["gate"], _next_raid())
@@ -1237,7 +1311,7 @@ func _light_out() -> void:
 
 
 func _deer_appears() -> void:
-	guide = MissionGuide.create(d, Animal.Kind.DEER, d.cell_pos(sites["totem"] + Vector2i(5, 3)), DEER_LEAD)
+	guide = MissionGuide.create(d, Animal.Kind.DEER, _deer_goal(), DEER_LEAD)
 	if guide != null:
 		d.see(guide.animal.position, 10.0, 12.0)
 
