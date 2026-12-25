@@ -1,0 +1,5 @@
+# Rede der Werwoelfin, ein Satz je Zeile (Drehbuch: gymnastikschuh/einheiten/TRAILER.md, Nr. 3 und 4). Zeiten: ton_bauen.py
+Viele von euch kamen in Ketten hierher.
+Jetzt habt ihr ein eigenes Dach.
+Doch auf den anderen Welten herrscht Krieg.
+Vier Schamaninnen hören nachts ihre Göttinnen flüstern.
