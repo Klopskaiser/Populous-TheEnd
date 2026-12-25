@@ -58,9 +58,9 @@ const LOOKS: Dictionary = {
 		"pearl": Color(0.60, 0.46, 0.86),
 	},
 	&"kahle_hoehe": {
-		"sea": false, "low": Color(0.36, 0.36, 0.33), "high": Color(0.62, 0.61, 0.58), "sand": Color(0.42, 0.38, 0.33),
-		"rock": Color(0.36, 0.36, 0.40), "under": Color(0.25, 0.25, 0.30), "tree_count": 14, "tree_size": 0.38,
-		"air": Color(0.70, 0.80, 1.0), "clouds": 0.30, "cloud_tint": Color(0.86, 0.90, 1.0),
+		"sea": false, "low": Color(0.40, 0.40, 0.41), "high": Color(0.58, 0.57, 0.56), "sand": Color(0.42, 0.38, 0.33),
+		"rock": Color(0.31, 0.31, 0.35), "under": Color(0.25, 0.25, 0.30), "tree_count": 0,
+		"air": Color(0.70, 0.80, 1.0), "clouds": 0.40, "cloud_tint": Color(0.86, 0.90, 1.0),
 		"pearl": Color(0.78, 0.80, 0.88),
 	},
 	# The first worlds of the other five campaigns (placeholders since 2026-12-23, a draft
@@ -113,6 +113,12 @@ const THORN_RING: Vector2 = Vector2(0.0, -0.40)
 const THORN_RING_R: float = 0.37
 const PITS: Array[Vector2] = [Vector2(0.06, -0.56), Vector2(0.22, -0.52), Vector2(0.17, -0.36)]
 const LOOKOUT: Vector2 = Vector2(-0.04, 0.24)
+## Kahle Höhe is drawn from the places of its real map (WorldKahleHoehe): metres per disc radius,
+## heights of the hollow's ground, the high ground and the fortress.
+const BARE_SCALE: float = 216.0
+const BARE_LOW: float = 0.20
+const BARE_HIGH: float = 1.10
+const BARE_FORT: float = 1.72
 
 var look_id: StringName = &""
 var _look: Dictionary = {}
@@ -232,10 +238,7 @@ func height_at(p: Vector2) -> float:
 			for pit in PITS:
 				h -= 0.42 * _bump(p.distance_to(pit), 0.02, 0.07)
 		&"kahle_hoehe":
-			# One bald dome with a flat top, scree below.
-			var dome: float = _bump(r + rough * 0.05, 0.16, 0.74)
-			var slope: float = 1.0 - _bump(r, 0.12, 0.24)
-			h = 0.16 + dome * 2.1 + (rough * 0.16 + n * 0.12) * slope
+			return _bare_height(p, n, rough)
 		&"perlgrund":
 			# Sandbanks in a shallow sea, one larger island with the shrine.
 			h = -0.24 + _noise.get_noise_2dv(p * 165.0 + Vector2(77, 13)) * 1.25
@@ -273,6 +276,34 @@ func height_at(p: Vector2) -> float:
 	return h
 
 
+## Kahle Höhe: the harpy's high ground with her fortress, the scarp, and the corner below it.
+func _bare_height(p: Vector2, n: float, rough: float) -> float:
+	var at: Vector2 = p * BARE_SCALE
+	var above: float = WorldKahleHoehe.scarp_distance(at)
+	var rise: float = smoothstep(-5.0, 5.0, above + rough * 6.0)
+	# The serpentines come down a gentler slope.
+	var bends: float = 1.0 - smoothstep(34.0, 46.0, absf(at.x - 95.0))
+	if absf(at.y - 24.0) < 60.0:
+		rise = lerpf(rise, 1.0 - smoothstep(-16.0, 62.0, at.y), bends)
+	var h: float = lerpf(BARE_LOW, BARE_HIGH, rise) + n * 0.08 + rough * 0.06
+	h += rough * 0.10 * smoothstep(0.86, 0.98, p.length()) - 0.12 * smoothstep(0.92, 1.0, p.length())
+	# Crags on the bare rock, clear of everything else.
+	var crag: float = smoothstep(0.33, 0.45, _noise.get_noise_2dv(p * 330.0 + Vector2(77, 13)))
+	if crag > 0.0 and not WorldKahleHoehe._is_used(at, 6.0):
+		h += 0.42 * crag * (1.0 + rough)
+	if above < 12.0:   # the walls stand below the scarp only
+		for wall in WorldKahleHoehe.WALLS:
+			h += 0.40 * _bump(WorldKahleHoehe._line_distance(at, wall), 1.5, 7.0) * (1.0 + rough * 0.6)
+		return h
+	var fort: Vector2 = at - WorldKahleHoehe.FORT
+	var top: float = _bump(fort.length() + rough * 3.0, WorldKahleHoehe.FORT_R, WorldKahleHoehe.FORT_R + 6.0)
+	if fort.x < 0.0:
+		# The ramp in the west, from the plateau's edge down to the road.
+		var up: float = 1.0 - smoothstep(WorldKahleHoehe.FORT_R - 4.0, WorldKahleHoehe.FORT_R + WorldKahleHoehe.RAMP_LENGTH, -fort.x)
+		top = lerpf(top, up, _bump(absf(fort.y), 6.0, 10.0))
+	return lerpf(h, BARE_FORT + rough * 0.03, top)
+
+
 func _ground_point(p: Vector2) -> Vector3:
 	return Vector3(p.x * RADIUS, height_at(p), p.y * RADIUS)
 
@@ -285,6 +316,8 @@ func _ground_color(p: Vector2, h: float, up: float) -> Color:
 		col = (_look["under"] as Color).lerp(col, smoothstep(-0.40, -0.12, h))
 	elif look_id != &"pedestal":
 		col = col.lerp(_look["sand"], 1.0 - smoothstep(-0.05, 0.12, h))
+	if look_id == &"kahle_hoehe":   # withered grass below the scarp
+		col = col.lerp(Color(0.40, 0.41, 0.25), (1.0 - smoothstep(0.30, 0.62, h)) * (0.45 + 0.55 * tone))
 	return col.lerp(_look["rock"], 1.0 - smoothstep(0.66, 0.86, up))
 
 
@@ -450,8 +483,6 @@ func _tree_density(p: Vector2) -> float:
 					or p.distance_to(Vector2(-0.38, 0.55)) < 0.09:
 				return 0.0
 			return _bump(absf(_noise.get_noise_2dv(p * 230.0 + Vector2(300, 300))), 0.05, 0.13)
-		&"kahle_hoehe":
-			return 0.6 if p.length() > 0.66 else 0.0
 		&"stillwinkel":
 			return 0.30 + 0.70 * grove if p.distance_to(Vector2(0.12, 0.12)) > 0.17 else 0.0
 		&"spiegelmoor":
@@ -590,7 +621,7 @@ func _build_places() -> void:
 			_place("hut2", Vector2(-0.42, 0.52), 0.34, 0.6)
 			_place("workshop", Vector2(-0.35, 0.57), 0.40, 2.2)
 		&"kahle_hoehe":
-			_stone_circle()
+			_bare_heights()
 		&"perlgrund":
 			_totem(Vector2(-0.10, 0.06), 0.95, Color(0.45, 0.95, 1.0))
 			_place("hut1", Vector2(-0.22, 0.10), 0.38, 0.7)
@@ -646,16 +677,115 @@ func _thorn_ring() -> void:
 		_light_spot(_ground_point(at) + Vector3(0, 0.22, 0), 1.1, Color(0.66, 0.32, 1.0), 0.55)
 
 
-func _stone_circle() -> void:
-	var stone: StandardMaterial3D = _plain_material(Color(0.46, 0.47, 0.52))
-	for i in range(9):
-		var a: float = TAU * i / 9.0
-		var slab: BoxMesh = BoxMesh.new()
-		slab.size = Vector3(0.20, 0.62 + 0.18 * _pick(i, 31), 0.12)
-		var at: Vector3 = _ground_point(Vector2.from_angle(a) * 0.145)
-		var inst: MeshInstance3D = _add_mesh(slab, stone, at + Vector3(0, slab.size.y * 0.42, 0))
-		inst.rotation = Vector3(0.10 * (_pick(i, 32) - 0.5), PI * 0.5 - a, 0.14 * (_pick(i, 33) - 0.5))
-	_light_spot(_ground_point(Vector2.ZERO) + Vector3(0, 0.35, 0), 2.6, Color(0.55, 0.75, 1.0), 1.1)
+## Kahle Höhe: the harpy's fortress and its wood, the wagon with the stones on the road to it, the
+## serpentines, and in the far corner the settlement, the clump of trees and the totem.
+func _bare_heights() -> void:
+	var fort: Vector2 = WorldKahleHoehe.FORT
+	var spots: Dictionary = WorldKahleHoehe.FORT_SITES
+	var models: Dictionary = {"hall": "training_hall", "barracks": "warrior_camp", "temple": "firewarrior_camp",
+		"workshop": "workshop", "wharf": "airship_wharf", "hut_1": "hut3", "hut_3": "hut3", "hut_4": "hut3",
+		"tower_1": "reinforced_watchtower", "tower_2": "reinforced_watchtower",
+		"tower_3": "reinforced_watchtower", "tower_4": "reinforced_watchtower"}
+	for key: String in models:
+		var size: float = 0.62 if key.begins_with("tower") else 0.38 if key.begins_with("hut") else 0.44
+		_place(models[key], (fort + (spots[key] as Vector2)) / BARE_SCALE, size, float(key.length()) * 1.3)
+	_wood(fort + WorldKahleHoehe.WOOD, WorldKahleHoehe.WOOD_R, 34, 0.36, 51)
+	_wood(WorldKahleHoehe.CLUMP, WorldKahleHoehe.CLUMP_R + 2.0, 11, 0.34, 55)
+	var road: PackedVector2Array = PackedVector2Array(WorldKahleHoehe.ROAD)
+	road.append(fort - Vector2(WorldKahleHoehe.FORT_R - 8.0, 0.0))
+	_way(road, 4.6)
+	var trail: PackedVector2Array = PackedVector2Array()
+	for p in WorldKahleHoehe.TRAIL:
+		trail.append(Vector2(p.x, p.z))
+	_way(trail, 3.6)
+	_stone_wagon(WorldKahleHoehe.ROAD[2].lerp(WorldKahleHoehe.ROAD[3], 0.5), WorldKahleHoehe.ROAD[3] - WorldKahleHoehe.ROAD[2])
+	var hollow: Vector2 = WorldKahleHoehe.HOLLOW
+	_place("reincarnation_site", (hollow + Vector2(3, -6)) / BARE_SCALE, 0.30)
+	_place("hut2", (hollow + Vector2(-19, -10)) / BARE_SCALE, 0.38, 0.6)
+	_place("hut1", (hollow + Vector2(22, -14)) / BARE_SCALE, 0.32, 2.4)
+	_place("warrior_camp", (hollow + Vector2(0, 17)) / BARE_SCALE, 0.38, 3.0)
+	for side in [Vector2(-20, 15), Vector2(20, 19)]:
+		_place("forester", (hollow + side) / BARE_SCALE, 0.34, side.x)
+		_wood(hollow + side * 1.45, 7.0, 6, 0.24, 59 + int(side.y))
+	_totem(WorldKahleHoehe.TOTEM / BARE_SCALE, 0.85, Color(0.55, 0.75, 1.0))
+
+
+## A small wood of `count` trees around `middle` (metres).
+func _wood(middle: Vector2, reach: float, count: int, size: float, salt: int) -> void:
+	var places: Array[Transform3D] = []
+	for i in range(count):
+		var p: Vector2 = (middle + _pick_spot(i, salt, reach)) / BARE_SCALE
+		places.append(Transform3D(Basis(Vector3.UP, TAU * _pick(i, salt + 2)).scaled(
+			Vector3.ONE * size * lerpf(0.75, 1.2, _pick(i, salt + 3))), _ground_point(p) - Vector3(0, 0.01, 0)))
+	_scatter(String(_look["trees"]), places)
+
+
+## A beaten track that lies on the ground, `half` metres to either side of `points`.
+func _way(points: PackedVector2Array, half: float) -> void:
+	for cut in range(2):   # rounds the corners
+		var round_points: PackedVector2Array = PackedVector2Array([points[0]])
+		for i in range(1, points.size()):
+			round_points.append(points[i - 1].lerp(points[i], 0.25))
+			round_points.append(points[i - 1].lerp(points[i], 0.75))
+		round_points.append(points[-1])
+		points = round_points
+	var line: PackedVector2Array = PackedVector2Array()
+	for i in range(1, points.size()):
+		var steps: int = maxi(int(points[i - 1].distance_to(points[i]) / 3.0), 1)
+		for k in range(steps):
+			line.append(points[i - 1].lerp(points[i], float(k) / steps))
+	line.append(points[-1])
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(line.size()):
+		var dir: Vector2 = (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		for side in range(-1, 2):
+			var at: Vector3 = _ground_point((line[i] + dir.orthogonal() * half * side) / BARE_SCALE)
+			st.set_color(Color(0.47, 0.40, 0.31).srgb_to_linear())
+			st.set_normal(Vector3.UP)
+			st.add_vertex(at + Vector3(0, 0.035 if side == 0 else 0.015, 0))
+	for i in range(line.size() - 1):
+		for side in range(2):
+			var a: int = i * 3 + side
+			for index in [a, a + 1, a + 3, a + 1, a + 4, a + 3]:
+				st.add_index(index)
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = load("res://shaders/campaign_planet.gdshader")
+	mat.set_shader_parameter("rim_tint", _look["air"])
+	_add_mesh(st.commit(), mat, Vector3.ZERO, false)
+
+
+## The wagon on its way to the fortress, the moon stones shining on it.
+func _stone_wagon(at: Vector2, front: Vector2) -> void:
+	var holder: Node3D = Node3D.new()
+	holder.position = _ground_point(at / BARE_SCALE) + Vector3(0, 0.09, 0)
+	holder.rotation.y = -front.angle()
+	_spin_root.add_child(holder)
+	var bed: BoxMesh = BoxMesh.new()
+	bed.size = Vector3(0.30, 0.06, 0.18)
+	var wood: StandardMaterial3D = _plain_material(Color(0.42, 0.28, 0.17))
+	var parts: Array = [[bed, Vector3.ZERO, wood]]
+	for x in [-0.09, 0.09]:
+		for z in [-0.10, 0.10]:
+			var wheel: CylinderMesh = CylinderMesh.new()
+			wheel.top_radius = 0.055
+			wheel.bottom_radius = 0.055
+			wheel.height = 0.025
+			wheel.radial_segments = 10
+			parts.append([wheel, Vector3(x, -0.03, z), wood])
+	var stone: BoxMesh = BoxMesh.new()
+	stone.size = Vector3(0.05, 0.13, 0.05)
+	for x in [-0.08, 0.0, 0.08]:
+		parts.append([stone, Vector3(x, 0.09, 0.0), _plain_material(Color(0.72, 0.82, 1.0))])
+	for part in parts:
+		var inst: MeshInstance3D = MeshInstance3D.new()
+		inst.mesh = part[0]
+		inst.position = part[1]
+		inst.material_override = part[2]
+		if part[0] is CylinderMesh:
+			inst.rotation.x = PI * 0.5
+		holder.add_child(inst)
+	_light_spot(holder.position + Vector3(0, 0.12, 0), 0.9, Color(0.55, 0.78, 1.0), 1.0)
 
 
 func _light_spot(at: Vector3, size: float, tint: Color, strength: float) -> void:

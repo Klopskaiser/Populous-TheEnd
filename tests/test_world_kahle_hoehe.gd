@@ -2,7 +2,7 @@ extends TestBase
 
 ## Kahle Höhe (campaign I.6, 2026-12-24): one ramp into the fortress, one way down the scarp,
 ## one cleft to the totem; the harpy's march is as long as the plan counts on; room to build
-## and to plant in the hollow; trees in two places only. And the draft mission that puts the
+## and to plant in the hollow; trees in two places only. And the mission that puts the
 ## fortress and the landing on it.
 
 const GameStateScript: GDScript = preload("res://scripts/core/game_state.gd")
@@ -41,13 +41,13 @@ func _way(w: Dictionary, from: String, to: String) -> float:
 	return length
 
 
-func test_registered_as_a_draft() -> void:
+func test_registered_as_a_mission_world() -> void:
 	check(MapGenerator.mission_map_ids().has(WorldKahleHoehe.MAP_ID), "listed as a mission world")
 	check(not MapGenerator.map_ids().has(WorldKahleHoehe.MAP_ID), "not offered in the skirmish menu")
 	check(MapGenerator.map_size(WorldKahleHoehe.MAP_ID) == MapGenerator.HUGE_SIZE, "as large as the large skirmish maps")
 	check(MapGenerator.display_name(WorldKahleHoehe.MAP_ID) == "Kahle Höhe", "display name")
-	check(MissionCatalog.has(MissionCatalog.WOLF_6) and not MissionCatalog.ids().has(MissionCatalog.WOLF_6),
-		"mission 6 starts from the command line only")
+	check(MissionCatalog.ids().has(MissionCatalog.WOLF_6) and MissionCatalog.map_id(MissionCatalog.WOLF_6) == WorldKahleHoehe.MAP_ID,
+		"the campaign menu offers mission 6 on it")
 	check(MissionCatalog.weather(MissionCatalog.WOLF_6) == &"rain", "in the rain")
 
 
@@ -109,8 +109,8 @@ func test_room_in_the_hollow() -> void:
 		check(grass == 96, "ground to plant all around %s (%d of 96)" % [key, grass])
 
 
-## The draft mission: the fortress stands, the people land on the road, trees in two places.
-func test_the_draft_mission() -> void:
+## The mission: the fortress stands, the people land on the road, trees in two places.
+func test_the_mission() -> void:
 	var td: TerrainData = MapGenerator.create_terrain(WorldKahleHoehe.MAP_ID, 1337)
 	var nav: NavGrid = NavGrid.new(td)
 	var tribes: Array[Tribe] = [Tribe.new(0), Tribe.new(1)]

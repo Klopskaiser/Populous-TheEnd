@@ -23,7 +23,7 @@ class_name MissionWolf5 extends MissionScript
 ## Tribe 1 are the harpy's people: no shaman, no AI, no economy, driven here.
 ##
 ## In the campaign menu since 2026-12-24, its strength confirmed by the user. What it hands on
-## (carry_over, the answer to `w5_captain`) waits for mission 6, which is not built yet.
+## (carry_over, the answer to `w5_captain`) goes on to mission 6, which takes the people along.
 ##   godot --path . -- mission=wolf_5
 
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")

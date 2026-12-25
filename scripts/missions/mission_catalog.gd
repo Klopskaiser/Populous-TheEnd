@@ -85,7 +85,6 @@ const MISSIONS: Dictionary = {
 		"tribes": 2,
 		"shamans": [ShamanKind.WEREWOLF, ShamanKind.HARPY],
 		"weather": &"rain",
-		"draft": true,
 		"brief": "Die Steine sind auf dem Weg zur Festung der Harpie. Die Wölfin landet dicht hinter "
 			+ "dem Wagen, auf einer Welt aus nacktem Fels.",
 	},

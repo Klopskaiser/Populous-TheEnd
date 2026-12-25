@@ -71,13 +71,14 @@ const CAMPAIGNS: Dictionary = {
 					+ "Dornen kommt keine Axt, aber im verlassenen Dorf liegen alte Pläne. Trödle nicht, "
 					+ "denn dahinter wächst ein Heer.",
 				"unlocks": "Gebäude Werkstatt mit der Feuerramme, Pläne der Försterei"},
-			{"key": &"wolf_6", "title": "Der weite Sprung", "world": "Kahle Höhe", "look": &"kahle_hoehe", "orbit": 25,
-				"kind": "Durchhalten",
-				"intro": "Eine kahle Kuppe, ein alter Steinkreis, ringsum der Abgrund. Die Harpie ist "
-					+ "zurück und folgt ihr mit allem, was sie mitnehmen kann.\n\n"
-					+ "Halte die Hänge, bis die Kraft für den weiten Sprung reicht, und bring so viele "
-					+ "wie möglich zum Kreis.",
-				"unlocks": "Gebäude Wachturm"},
+			{"key": &"wolf_6", "mission": MissionCatalog.WOLF_6, "look": &"kahle_hoehe", "orbit": 25,
+				"kind": "Wagen abfangen, Siedlung halten, allein entkommen",
+				"intro": "Nackter Fels im Regen, und auf der Straße rollt der Wagen mit den Steinen zur "
+					+ "Festung der Harpie. Hol ihn ein, bevor er das Tor erreicht.\n\n"
+					+ "Danach kommt sie selbst, mit allem, was sie hat. Auf der kahlen Höhe wächst kein "
+					+ "Baum von allein, also besetze die Förstereien, bau eine Siedlung und halte sie, "
+					+ "bis die Kraft für den weiten Sprung reicht.",
+				"unlocks": "Gebäude Försterei"},
 		],
 	},
 	ShamanKind.LAMIA: {
