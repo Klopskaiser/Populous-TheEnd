@@ -7,7 +7,7 @@ Kopf, recht flach, aber groß genug für den Menschenoberkörper. Die Fangzähne
 Halskette weg, Schuppen am Hals weiter nach unten, Übergang vom Schwanz zur Haut gradueller.
 
 **Stand:** im Menümodell eingebaut (`lamia_kopf.py`, `lamia_fein.py`). Seit 2026-12-24 auch in den Sprites im Spiel
-(`assets\units\shaman_lamia`) und im Icon der Kampagnenauswahl, alles abgenommen am 2026-12-24. Bilder: `bilder\lamia_schlange_*.png` (aus `lamia_kopf_probe.py`).
+(`assets\units\shaman_lamia`) und im Icon der Kampagnenauswahl, alles abgenommen am 2026-12-24. Bilder: `bilder\lamia_schlange_*.png` (aus `lamia_kopf_probe.py`; am 2026-12-25 bis auf die Vergleiche und die Klauenhand gelöscht).
 
 ## Form
 
