@@ -319,6 +319,12 @@ func _place_middle(scene: PackedScene, key: String) -> Building:
 	return d.place(scene, ENEMY, sites[key] - half)
 
 
+## A method, no lambda: a lambda holds the mission, the mission holds her, and neither is ever freed.
+func _on_harpy_beaten() -> void:
+	if phase == Phase.BATTLE:
+		d.say_once(&"w6_harpy_flees")
+
+
 ## Her army on the mustering ground, in the groups in which it will march, and the garrison.
 func _muster() -> void:
 	var ground: Vector2i = sites["muster"]
@@ -339,9 +345,7 @@ func _muster() -> void:
 		_squad(second[i], SECOND_TROOP + GROUP_GAP * i, FOOT_ON + GROUP_GAP * (first.size() + i))
 	var s: Shaman = d.spawn(SHAMAN_SCENE, ENEMY, sites["gate"] + Vector2i(3, -7)) as Shaman
 	harpy = MissionShaman.new(d, s, d.cell_pos(sites["gate"] + Vector2i(6, 0)))
-	harpy.beaten.connect(func() -> void:
-		if phase == Phase.BATTLE:
-			d.say_once(&"w6_harpy_flees"))
+	harpy.beaten.connect(_on_harpy_beaten)
 	_squad([s] as Array[Unit], SECOND_TROOP - GROUP_GAP, FOOT_ON + GROUP_GAP)
 	# Nobody storms the fortress: the others stay, and there are many of them.
 	var posts: Array[Vector2i] = [sites["gate"] + Vector2i(8, 0), sites["fort"], sites["fort"] + Vector2i(-6, 0),
