@@ -305,7 +305,7 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 | `halle` | `training_hall.glb` | 4 × 4 | 840 | `stamm_hammer` | `halle_kammrad`, `halle_messing`, `halle_zifferblatt`, `halle_bretter`, `halle_hellholz` |
 | `saegewerk` (Auftrag `saege`) | `sawmill.glb` | 7 × 7 | 1090 | `stamm_saege` | `saegewerk_stahl`, `saegewerk_kupfer`, `saegewerk_brett`, `saegewerk_rad`, `saegewerk_kessel` |
 | `wachturm2` (Auftrag `turm2`) | `reinforced_watchtower.glb` | 3 × 3 | 504 | `stamm_auge` (wie Wachturm) | – |
-| `dampfhalle` (Auftrag `dampf`) | `steam_factory.glb` | 8 × 10 | 1506 (Hülle 1276, fünf bewegte Teile 230) | `stamm_zahnrad` | `dampfhalle_wand` (Bretterwand), `dampfhalle_luefter`, `dampfhalle_rad`, `dampfhalle_kupfer`, `dampfhalle_stahl`, `dampfhalle_kessel`, `dampfhalle_riemen`, `dampfhalle_kohle` |
+| `dampfhalle` (Auftrag `dampf`) | `steam_factory.glb` | 8 × 10 | 2044 (Hülle 1814, fünf bewegte Teile 230) | `stamm_zahnrad` | `dampfhalle_wand` (Bretterwand), `dampfhalle_luefter`, `dampfhalle_rad`, `dampfhalle_kupfer`, `dampfhalle_stahl`, `dampfhalle_kessel`, `dampfhalle_riemen`, `dampfhalle_kohle` |
 | `tierfarm` (Auftrag `tier`) | `animal_farm.glb` | 7 × 5 | 1294 (Hülle 539, Hirsch 167, Rehe je 103, Affen je 116, zehn Fleischstücke je 15) | `stamm_hufeisen` | `tierfarm_rehfell`, `tierfarm_geweih`, `tierfarm_affenfell`, `tierfarm_affengesicht`, `tierfarm_fleisch`, `tierfarm_streu`, `tierfarm_heu` |
 
 - Hütte: der Grundriss wächst nicht (Wände höchstens ±1,85 m, Braves stehen an der Grenze), nur
@@ -472,8 +472,13 @@ Glutfront an der Tür ist geblieben“, „der Kessel kann größer“): wieder 
 eingebunden (zweite Hallenesse durchs Ostdach); im Torschlund keine Glut mehr, stattdessen Laufkran
 mit Kette und Werkzeugbrett; Kessel 1,5-mal so breit und höher.
 
-**Modell** (`modelle\dampfhalle.py` → `steam_factory.glb`, Footprint 8 × 10, Maße 7,95 × 9,69 × 8,21 m,
-von x −4,00 bis 3,95 und y −4,97 bis 4,72). Sechs Knoten: die Hülle `steam_factory` (1276 Dreiecke)
+Runde Schornsteine seit 2026-12-25 (Nutzer: „runde schornsteine, aber aus dem normalen stein, kein Ziegel“,
+auch im Spiel; der am Dampfkessel „etwas höher als die anderen beiden“): alle drei als Drehkörper mit zwölf
+Ecken, Kesselschornstein 9,00 statt 8,20 m. Dasselbe Modell ist die Fabrik im Trailer.
+Am selben Tag die beiden Hallenessen rund 20 % dicker (Nutzer: „wieder kräftiger“).
+
+**Modell** (`modelle\dampfhalle.py` → `steam_factory.glb`, Footprint 8 × 10, Maße 7,95 × 9,78 × 9,01 m,
+von x −4,00 bis 3,95 und y −4,97 bis 4,81). Sechs Knoten: die Hülle `steam_factory` (1814 Dreiecke)
 und die bewegten Teile (zusammen 230). Aufbau von links nach rechts, wie die Kamera es von Süden sieht:
 - **Werkhalle** links, 4,40 × 8,00 m (x −3,75 … 0,65, y −4,30 … 3,70), Traufe 3,90 m. Bruchsteinsockel
   (`stein`) bis 1,00 m, Steinpfeiler an den vier Ecken und beiderseits des Tors, darüber Bretterwände:
@@ -488,15 +493,19 @@ und die bewegten Teile (zusammen 230). Aufbau von links nach rechts, wie die Kam
   Spiel, nur Kulisse), darüber ein Laufkran quer unter der Decke (Katze, Kette, Haken über dem Rumpf),
   an der linken Wand ein Werkzeugbrett. Davor ein Plattenvorplatz bis an die Kante (y −4,97),
   der nach rechts in den Hammerhof übergeht.
-- **Drei Schornsteine** aus Bruchstein (`schlot()`: Rechteckringe mit `stumpf()` wie in `halle.py`,
-  auskragender Kranz, dunkler Schlund ohne Glut). Zwei **Hallenessen** stehen in der Halle ab dem Boden
+- **Drei runde Schornsteine** aus Bruchstein (`schlot()`: Ringe aus Radius, Höhe und Kachelzahl, zwölf
+  Ecken und dadurch glatt schattiert, auskragender Kranz, dunkler Schlund ohne Glut). Um den Umfang liegt
+  immer eine ganze Zahl Steinkacheln, die Höhe läuft im selben Maßstab: keine sichtbare Naht, nichts
+  gestaucht; die Steine werden mit dem Schaft nur etwas kleiner. Zwei **Hallenessen** stehen in der Halle ab dem Boden
   und gehen durchs Dach: hinten auf der Westseite (x −2,95, y 2,60, **7,00 m**) und in der Mitte auf der
-  Ostseite (x −0,15, y −1,30, **7,60 m**). Der breite Fuß (0,96 m) reicht bis 5,00 m, also über den
-  höchsten Dachanschluss (4,80 m), darüber Schulter, verjüngter Schaft, Kranz. Beide stehen zwischen
+  Ostseite (x −0,15, y −1,30, **7,60 m**). Der breite Fuß (Ø 1,08 m, in der Halle bis 3,78 m nur 0,96 m wegen des Abstands zum Skelett) reicht bis 5,00 m, also über den
+  höchsten Dachanschluss (4,84 m), darüber Schulter, verjüngter Schaft (Ø 0,92 auf 0,78 m), Kranz (Ø 1,00 m). Beide stehen zwischen
   zwei Bindern des Skeletts und meiden die Laterne. Der **Kesselschornstein** (x 2,95,
-  y 4,10, **8,20 m**) hat einen breiten Sockel (1,50 × 1,24 m bis 1,55 m), Schulter bis 2,15 m, Schaft,
-  Kranz; der Feuerkasten des Kessels ist über einen gemauerten Fuchs angeschlossen, und das eiserne
-  Rauchrohr (Ø 0,28 m) führt vom Kesselscheitel in den Schaft (4,10 m).
+  y 4,10, **9,00 m**, `HK`) hat einen breiten runden Sockel (Ø 1,44 m bis 1,55 m) mit einer flachen
+  Mauervorlage nach Osten für das Stammeszeichen, Schulter bis 2,12 m, ein schmales Gesims (Ø 1,12 m, es
+  verdeckt den Wechsel von drei auf zwei Steinkacheln), Schaft (Ø 0,98 auf 0,76 m), Kranz (Ø 1,00 m); der
+  Feuerkasten des Kessels ist über einen gemauerten Fuchs auf der Linie der beiden Mitten angeschlossen,
+  und das eiserne Rauchrohr (Ø 0,28 m) führt vom Kesselscheitel in den Schaft (4,10 m).
 - **Kessel** rechts hinten (Mitte x 2,40, y 2,30): stehend, genietet (`dampfhalle_kessel`, Ø 2,00 m bis
   3,86 m), auf gemauertem Feuerkasten (Zehneck, Ø 2,44 m, 0,90 m hoch, eine Fläche genau nach Süden).
   Darin eine kleine Feuertür: eiserner Rahmen 0,50 × 0,52 m, Glut nur 0,28 × 0,28 m, Flügel offen nach

@@ -16,10 +16,10 @@ Aufbau (von links nach rechts, wie die Standardkamera es von Sueden sieht):
     genieteten Panzerrumpf auf Boecken, darueber ein Laufkran mit Kette und Haken, an der linken
     Wand ein Werkzeugbrett. Davor ein
     Plattenvorplatz bis an die Footprintkante, ueber den die Panzer herausrollen.
-  - Drei gemauerte Schornsteine aus Bruchstein, alle Teil des Baus: zwei Hallenessen stehen in
+  - Drei runde gemauerte Schornsteine aus Bruchstein (rund seit 2026-12-25, kein Ziegel), alle Teil des Baus: zwei Hallenessen stehen in
     der Halle und gehen durchs Dach, hinten auf der Westseite (7,0 m) und in der Mitte auf der
     Ostseite (7,6 m), je breiter Fuss bis ueber den Dachanschluss, Schulter, verjuengter Schaft,
-    Kranz; der Kesselschornstein rechts hinten (8,2 m) hat
+    Kranz; der Kesselschornstein rechts hinten (9,0 m, der hoechste) hat
     einen breiten Sockel, an den der Feuerkasten des Kessels mit einem Fuchs anschliesst, und
     oben fuehrt das eiserne Rauchrohr vom Kessel hinein.
   - Rechts hinten ein grosser stehender, genieteter Kessel (Durchmesser 2,0 m, mit Dom 4,3 m;
@@ -225,6 +225,8 @@ HUB = 0.50                      # Fallweg des Baers
 SX1, SY1 = XM - 1.40, 2.60
 SX2, SY2 = 2.95, 4.10
 SX3, SY3 = XM + 1.40, -1.30
+SEG = 12                        # Ecken der runden Schornsteine (30 Grad: glatt schattiert)
+RS, HK = 0.72, 9.00             # Kesselschornstein: Sockelradius, Hoehe
 
 
 def dach_z(dx):
@@ -232,33 +234,31 @@ def dach_z(dx):
     return ZL0 - (dx - LW) * NEIG
 
 
-def stumpf(b, a, za, c, zc, mat):
-    """Vier Flaechen zwischen zwei Rechtecken a = (x0, x1, y0, y1) auf Hoehe za und c auf
-    Hoehe zc (Mauerstueck, das sich verjuengt oder auskragt), wie in halle.py."""
-    ax0, ax1, ay0, ay1 = a
-    cx0, cx1, cy0, cy1 = c
-    poly(b, [(ax0, ay0, za), (ax1, ay0, za), (cx1, cy0, zc), (cx0, cy0, zc)], mat, (0, -1, 0))
-    poly(b, [(ax1, ay0, za), (ax1, ay1, za), (cx1, cy1, zc), (cx1, cy0, zc)], mat, (1, 0, 0))
-    poly(b, [(ax1, ay1, za), (ax0, ay1, za), (cx0, cy1, zc), (cx1, cy1, zc)], mat, (0, 1, 0))
-    poly(b, [(ax0, ay1, za), (ax0, ay0, za), (cx0, cy0, zc), (cx0, cy1, zc)], mat, (-1, 0, 0))
-
-
-def schlot(b, mx, my, ringe, kranz, mat='stein'):
-    """Gemauerter Schornstein: Rechteckringe [(hx, hy, z), ...] von unten nach oben, dann
-    kranz = (h, z0, z1) als auskragender Kopf, oben ein Band und ein dunkler Schlund (keine
-    Glut im Schlot, Nutzervorgabe 2026-12-10)."""
-    r = lambda hx, hy: (mx - hx, mx + hx, my - hy, my + hy)
-    for (ax, ay, za), (cx, cy, zc) in zip(ringe, ringe[1:]):
-        stumpf(b, r(ax, ay), za, r(cx, cy), zc, mat)
-    hx, hy, zs = ringe[-1]
-    k, z0, z1 = kranz
-    stumpf(b, r(hx, hy), zs, r(k, k), z0, mat)
-    stumpf(b, r(k, k), z0, r(k, k), z1, mat)
-    i = min(hx, hy) - 0.07
-    pfad = lambda h: [(mx - h, my - h), (mx + h, my - h), (mx + h, my + h), (mx - h, my + h), (mx - h, my - h)]
-    band(b, pfad(k), pfad(i), z1, mat)
-    poly(b, [(x, y, z1 - 0.12) for x, y in pfad(i)[:4]], 'dunkel', (0, 0, 1))
-    wand(b, pfad(i)[::-1], z1 - 0.12, z1, 'dunkel')
+def schlot(b, mx, my, ringe, kranz, seg=SEG):
+    """Runder gemauerter Schornstein aus Bruchstein (Nutzervorgabe 2026-12-25): Ringe
+    [(r, z, n), ...] von unten nach oben, dann kranz = (r, z0, z1, n) als auskragender Kopf,
+    oben ein Band und ein dunkler Schlund (keine Glut im Schlot, Nutzervorgabe 2026-12-10).
+    n = ganze Kacheln um den Umfang bis zum naechsten Ring: so schliesst die Steinnaht, und
+    weil v mit derselben Kachelgroesse laeuft wie u, werden die Steine nicht gestaucht. Eine
+    Flaeche zeigt genau nach Osten (Mauervorlage des Kesselschornsteins)."""
+    a0 = -math.pi / seg
+    ring = lambda r, z: kreis(r, z, seg, a0=a0, mx=mx, my=my)
+    rk, z0, z1, nk = kranz
+    prof = ringe + [(rk, z0, nk), (rk, z1, nk)]
+    v = 0.0
+    for (ra, za, n), (rc, zc, _) in zip(prof, prof[1:]):
+        unten, oben = ring(ra, za), ring(rc, zc)
+        v1 = v + math.hypot(rc - ra, zc - za) * n / (math.pi * (ra + rc))
+        for j in range(seg):
+            k = (j + 1) % seg
+            u0, u1 = mx + n * j / seg, mx + n * (j + 1) / seg
+            b.flaeche([unten[j], unten[k], oben[k], oben[j]], [(u0, v), (u1, v), (u1, v1), (u0, v1)], 'stein')
+        v = v1
+    i, zu = ringe[-1][0] - 0.06, z1 - 0.20
+    pfad = lambda r: [(x, y) for x, y, _ in ring(r, 0.0)] + [ring(r, 0.0)[0][:2]]
+    band(b, pfad(rk), pfad(i), z1, 'stein')
+    poly(b, ring(i, zu), 'dunkel', (0, 0, 1))
+    wand(b, pfad(i)[::-1], zu, z1, 'dunkel')
 
 
 def kiste(b, mitte, groesse, mat):
@@ -399,23 +399,30 @@ def _halle(b):
 
 
 def _schornsteine(b):
-    """Drei gemauerte Schornsteine aus Bruchstein. Hallenessen (West hinten, Ost Mitte): stehen
+    """Drei runde, gemauerte Schornsteine aus Bruchstein. Hallenessen (West hinten, Ost Mitte): stehen
     in der Halle (Fuss ab dem Boden), der breite Fuss reicht bis ueber den hoechsten
     Dachanschluss, darueber Schulter, verjuengter Schaft und Kranz; beide stehen zwischen zwei
-    Bindern des Skeletts. Kesselschornstein: breiter Sockel, Schulter, Schaft,
-    Kranz; der Feuerkasten des Kessels schliesst ueber einen gemauerten Fuchs an den Sockel an."""
-    schlot(b, SX1, SY1, [(0.48, 0.48, 0.0), (0.48, 0.48, 5.00), (0.38, 0.38, 5.30), (0.30, 0.30, 6.62)],
-           (0.40, 6.68, 7.00))
+    Bindern des Skeletts. In der Halle ist der Fuss schmaler (Abstand zu den Pfosten), er wird
+    erst dicht unter dem Dach auf 0,54 breiter. Kesselschornstein (hoeher als die beiden, Nutzervorgabe 2026-12-25):
+    breiter runder Sockel mit Mauervorlage nach Osten, Schulter, Gesims, Schaft, Kranz; der
+    Feuerkasten des Kessels schliesst ueber einen gemauerten Fuchs an den Sockel an."""
+    schlot(b, SX1, SY1, [(0.48, 0.0, 2), (0.48, 3.78, 2), (0.54, 4.00, 2), (0.54, 5.00, 2), (0.46, 5.30, 2), (0.39, 6.62, 2)],
+           (0.50, 6.68, 7.00, 2))
     effekt(M, 'rauch', (SX1, SY1, 7.05), staerke=1.3)
-    schlot(b, SX3, SY3, [(0.48, 0.48, 0.0), (0.48, 0.48, 5.00), (0.38, 0.38, 5.30), (0.30, 0.30, 7.22)],
-           (0.40, 7.28, 7.60))
+    schlot(b, SX3, SY3, [(0.48, 0.0, 2), (0.48, 3.78, 2), (0.54, 4.00, 2), (0.54, 5.00, 2), (0.46, 5.30, 2), (0.39, 7.22, 2)],
+           (0.50, 7.28, 7.60, 2))
     effekt(M, 'rauch', (SX3, SY3, 7.65), staerke=1.3)
-    schlot(b, SX2, SY2, [(0.75, 0.62, 0.0), (0.75, 0.62, 1.55), (0.47, 0.47, 2.15), (0.36, 0.36, 7.72)],
-           (0.47, 7.80, 8.20))
-    effekt(M, 'rauch', (SX2, SY2, 8.25), staerke=1.5)
-    # Fuchs: niedriger Mauerkanal vom Feuerkasten zum Sockel
-    y0, y1 = BY + RF * 0.80, SY2 - 0.62 + 0.04
-    kiste(b, (BX + 0.10, (y0 + y1) / 2, 0.30), (0.56, y1 - y0, 0.60), 'stein')
+    schlot(b, SX2, SY2, [(RS, 0.0, 3), (RS, 1.55, 3), (0.50, 2.12, 2), (0.56, 2.16, 2),
+                        (0.56, 2.30, 2), (0.49, 2.35, 2), (0.38, HK - 0.48, 2)],
+           (0.50, HK - 0.40, HK, 2))
+    effekt(M, 'rauch', (SX2, SY2, HK + 0.05), staerke=1.5)
+    # Mauervorlage am Sockel nach Osten: ebene Flaeche fuer das Stammeszeichen
+    kiste(b, (SX2 + 0.555, SY2, 0.64), (0.39, 0.84, 1.28), 'stein')
+    # Fuchs: niedriger Mauerkanal vom Feuerkasten zum Sockel, auf der Linie der beiden Mitten
+    dx, dy = SX2 - BX, SY2 - BY
+    y0, y1 = RF * 0.80, math.hypot(dx, dy) - RS + 0.12
+    with trafo(b, Matrix.Translation((BX, BY, 0)) @ Matrix.Rotation(-math.atan2(dx, dy), 4, 'Z')):
+        kiste(b, (0.0, (y0 + y1) / 2, 0.30), (0.56, y1 - y0, 0.60), 'stein')
 
 
 def _kessel(b):
@@ -442,7 +449,7 @@ def _kessel(b):
     schild(b, (BX, BY - am, 2.30), 0.40, (0, -1, 0))
     w = math.radians(-18)
     schild(b, (BX + am * math.cos(w), BY + am * math.sin(w), 2.30), 0.40, (math.cos(w), math.sin(w), 0))
-    schild(b, (SX2 + 0.75 + 0.03, SY2, 0.80), 0.40, (1, 0, 0))
+    schild(b, (SX2 + 0.75 + 0.015, SY2, 0.80), 0.40, (1, 0, 0))
     # Rauchrohr vom Kesselscheitel in den Schornsteinschaft
     rohr(b, [(BX, BY + 0.55, 3.70), (BX, BY + 0.55, 4.10), (SX2 - 0.07, SY2 - 0.30, 4.10)], 0.14, 'eisen',
          seg=6, enden=False)
