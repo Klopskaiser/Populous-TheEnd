@@ -114,6 +114,8 @@ docs\  plans\  tools\
 - Nach `git pull` auf einem anderen Rechner einmal `--headless --import`: der Klassen-Cache
   in `.godot\` ist nicht im Repo, neue `class_name`-Skripte fehlen sonst („Could not find
   type …", Folgefehler wie Minimap-`nil`, weil `Main._ready` nie durchläuft).
+  Der Import läuft in einem Thread (`import/use_multiple_threads=false` in `project.godot`): mit
+  mehreren stürzt Godot 4.7 dabei gelegentlich ab. Hilft es nicht, den Import wiederholen.
 - Keine erfolgreiche Prüfung behaupten, die nicht lief; Gründe für ausgelassene Checks nennen.
 
 ## 7. Doku pflegen

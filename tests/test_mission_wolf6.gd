@@ -53,6 +53,18 @@ func _free_world(w: Dictionary) -> void:
 	w.tm.free()
 
 
+## The mission goes with its world (2026-12-25: a lambda on the harpy kept both alive at exit).
+func test_the_mission_is_freed() -> void:
+	var w: Dictionary = _make_world()
+	var mission: WeakRef = weakref(w.m)
+	var harpy: WeakRef = weakref(w.m.harpy)
+	check(harpy.get_ref() != null, "the harpy is on the map")
+	_free_world(w)
+	w.clear()
+	check(mission.get_ref() == null, "the mission is freed with its world")
+	check(harpy.get_ref() == null, "and her script too")
+
+
 func _sim(w: Dictionary, seconds: float) -> void:
 	for i in range(int(ceil(seconds / TICK))):
 		w.um.tick_units(TICK)

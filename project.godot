@@ -30,6 +30,12 @@ window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor]
+
+; Off (2026-12-25): with several threads the import of Godot 4.7 crashes now and then with a
+; segmentation fault (godotengine/godot#125245). Affects only the import, not the game.
+import/use_multiple_threads=false
+
 [input]
 
 camera_forward={
