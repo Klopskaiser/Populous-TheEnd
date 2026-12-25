@@ -16,7 +16,7 @@ GRUND = (107, 128, 97)
 # Schamanin -> (Bild, linke obere Ecke x, y, Kantenlaenge) in Bildpunkten der Vorlage
 AUSSCHNITT = {
     'werewolf': ('werwoelfin_wild_kopf', 104, 82, 392),
-    'lamia': ('lamia_fein_stand0_kopf', 754, 126, 332),
+    'lamia': ('lamia_fein_stand0_kopf', 768, 146, 332),
     'dragon_maid': ('drachenmaid_anmut_kopf', 730, 5, 450),
     'fairy_queen': ('feenkoenigin_ruhe', 306, 100, 270),
     'harpy': ('harpie_fein_stand0_kopf', 752, 36, 384),

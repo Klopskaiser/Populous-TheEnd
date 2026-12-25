@@ -115,6 +115,9 @@ verbunden sind). `MASS.ort` stellt die Kopfhöhe und damit die Halslänge, `MASS
 Wo sich die Schuppen auflösen, steht am Ende von `schuppen()` (`hoehe` an Brust und Schultern, `hu` an der Hüfte); der Rumpf wird dafür nicht
 ausgedünnt. Schnelle Bilder ohne Bau der Figur: `lamia_kopf_probe.py` (rund eine Minute). Hände mit drei starren Klauen statt
 Fingern: `lamia_klauen.py` (`MASS.klauen`). Hintergrund und nächste Schritte: `LAMIA_SCHLANGENKOPF.md`.
+Seit 2026-12-25 sanftere Kopfform, Hals 1,5 cm kürzer, ohne Ohren, hoch gebundener Pferdeschwanz: Kopfform und Haar wählt
+`lamia_arten.py` (`IM_SPIEL`), die Knochenkette des Zopfs stellt `lamia_zopf.py`. `vernaehen()` in `lamia_fein.py` verbindet Kopf und Rumpf zu
+einem Netz.
 
 **Einlagen der Lamia im Menü** (`lamia_menue.py`, seit 2026-12-24): Gähnen, Drohen, Schwanzpflege, Schlangentanz, Sprungfeder; Einzelheiten in
 `LAMIA_SCHLANGENKOPF.md`, Abschnitt „Bewegung im Menü“.

@@ -355,6 +355,7 @@ def _clip(figur, einheit, name, fn, dauer):
         p = fn(figur, i / FPS, dauer)
         p = p if isinstance(p, B.Pose) else P(p)
         p.passen = False                        # keine Sprite-Zelle: nichts hineinschieben
+        figur.zopf_t = (i / FPS, dauer, 1 / FPS)        # nur die Lamia: lamia_zopf.py laesst den Pferdeschwanz nachschwingen
         figur.setzen(p)
         for pb in sk.pose.bones:
             q = pb.rotation_quaternion.copy()
@@ -376,6 +377,7 @@ def _clip(figur, einheit, name, fn, dauer):
             if n in sk.pose.bones:
                 sk.pose.bones[n].location = figur.ruhe[n].inverted() @ getattr(p, 'schub', {}).get(n, Vector())
                 sk.pose.bones[n].keyframe_insert('location', frame=i)
+    figur.zopf_t = None
     spur = sk.animation_data.nla_tracks.new()
     spur.name = name
     streifen = spur.strips.new(name, 0, akt)
@@ -427,6 +429,10 @@ def haende_messen(figur, einheit):
     if einheit == 'harpie_fein':
         M.stand_messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
     if einheit == 'lamia_fein':
+        if 'zopf' in E.ARGS:
+            import lamia_zopf
+            lamia_zopf.messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
+            return 0
         LM.schwanz_messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
         if 'schwanz' in E.ARGS:
             return 0

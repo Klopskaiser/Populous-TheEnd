@@ -19,6 +19,7 @@ import frau as F
 import lamia as L
 import lamia_kopf as K
 import lamia_menue as LM
+import lamia_zopf as LZ
 from frau import V, X, Y, Z
 from lamia import arm_punkte, hand_achsen
 
@@ -31,7 +32,7 @@ class MASS(F.Mass):
     rumpf = [(0.860, 0.176, 0.114, 0.010), (0.900, 0.184, 0.116, 0.014), (0.950, 0.182, 0.114, 0.014), (1.000, 0.166, 0.106, 0.008),
              (1.050, 0.141, 0.095, 0.000), (1.100, 0.121, 0.087, -0.006), (1.150, 0.114, 0.083, -0.008), (1.205, 0.120, 0.085, -0.007),
              (1.265, 0.131, 0.090, -0.003), (1.325, 0.134, 0.090, 0.002), (1.375, 0.122, 0.080, 0.007), (1.412, 0.090, 0.064, 0.010),
-             (1.440, 0.062, 0.054, 0.011)]
+             (1.440, 0.062, 0.054, 0.011), (1.470, 0.046, 0.042, 0.012), (1.500, 0.034, 0.032, 0.012)]     # laeuft im Hals aus: eine flache Kappe drueckte als Stufe durch
     schulter = tuple(L.SCHULTER)
     schaedel = ((0, -0.018, 0.004), (0.0840, 0.0600, 0.0465))       # flache Decke unter dem Haar
     auge = (0.0455, 0.0640, 0.0125)
@@ -61,15 +62,44 @@ def arm(p):
     return F.menschenarm(p, MASS, arm_punkte)
 
 
-def rumpf_netz(rumpf_dazu=None, h=0.0026, ziel=400000):
-    pk, vier = F.netz_gespiegelt(lambda p: F.feld(p, MASS, arm, rumpf_dazu), (0, -0.175, 0.845), (0.545, 0.135, F.HALS_SCHNITT + 0.026), h)
+def rumpf_netz(rumpf_dazu=None, h=0.0026, ziel=400000, ab=0.845):
+    pk, vier = F.netz_gespiegelt(lambda p: F.feld(p, MASS, arm, rumpf_dazu), (0, -0.175, ab), (0.545, 0.135, F.HALS_SCHNITT + 0.026), h)
     ob = F.netz_objekt('Rumpf', pk, vier, ['haut_hell'])
-    F.beschneiden(ob, lambda c: (c[:, 2] > F.HALS_SCHNITT + 0.006) | (c[:, 2] < 0.852))
+    F.beschneiden(ob, lambda c: (c[:, 2] > F.HALS_SCHNITT + 0.006) | (c[:, 2] < ab + 0.007))
     H, f = [np.array(q) for q in (arm_punkte(1)[2], arm_punkte(1)[4])]
     F.beschneiden(ob, lambda c: (np.abs(c * (1, 0, 0)) + c * (0, 1, 1) - H) @ f > -0.024)      # unter dem Armreif Schluss, sonst sticht das Ende durch den Handruecken
     F.duenner(ob, ziel)
     rumpf_faerben(ob)
     return ob
+
+
+def vernaehen(rumpf, kopf):
+    """Kopf- und Rumpfnetz glatt abschneiden und die Raender mit einem Band verbinden. Vorher lagen sie 6 mm uebereinander, das war
+    am Halsansatz als Kante zu sehen (Nutzervorgabe 2026-12-25). Liefert das gemeinsame Netz."""
+    zu, zo = F.HALS_SCHNITT + 0.0010, F.HALS_SCHNITT + 0.0032
+    for ob, z, oben in ((rumpf, zu, True), (kopf, zo, False)):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-6, plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_outer=oben, clear_inner=not oben)
+        bm.to_mesh(ob.data)
+        bm.free()
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in (rumpf, kopf):
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = kopf
+    bpy.ops.object.join()
+    bm = bmesh.new()
+    bm.from_mesh(kopf.data)
+    rand = [e for e in bm.edges if e.is_boundary and any(abs(e.verts[0].co.z - z) < 1e-4 and abs(e.verts[1].co.z - z) < 1e-4 for z in (zu, zo))]
+    neu = bmesh.ops.bridge_loops(bm, edges=rand)['faces']
+    for f in neu:
+        f.smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    offen = sum(1 for e in bm.edges if e.is_boundary and abs(e.verts[0].co.z - zu) < 0.006)
+    E.log('  Naht am Hals: %d Raender, %d Flaechen, offen %d' % (len(rand), len(neu), offen))
+    bm.to_mesh(kopf.data)
+    bm.free()
+    return kopf
 
 
 def rumpf_faerben(ob):
@@ -152,6 +182,110 @@ FARBEN = {
 # Haar und Schmuck
 # =============================================================================
 
+# Pferdeschwanz (Nutzervorgabe 2026-12-25): None = Haar hinten offen. winkel: Lage des Haarrings am Hinterkopf (Grad ueber der Waagrechten),
+# ab: Abstand der Mitte des Rings von der Haut, ende: so tief reicht die Spitze, breit/tief: Halbmesser des Schweifs, fall: wie schnell er sich neigt
+ZOPF = None
+ZOPF_HOCH = dict(winkel=34, ab=0.028, ende=1.03, breit=0.056, tief=0.043, fall=0.13, ring=0.0185, schwung=0.024)
+ZOPF_TIEF = dict(winkel=-14, ab=0.026, ende=1.03, breit=0.054, tief=0.040, fall=0.18, ring=0.0185, schwung=0.020)
+
+
+def zopf_linie(fn):
+    """Mitte des Haarrings, Richtung des Schweifs dort und seine Mittellinie bis zur Spitze; fn = Feld der Haut."""
+    z, m = ZOPF, MASS
+    a = math.radians(z['winkel'])
+    r = np.array((0.0, math.cos(a), math.sin(a)))
+    c = np.array(F.welt(0, m.schaedel[0][1] - 0.010, m.schaedel[0][2], m))
+    weg = np.linspace(0.0, 0.30, 601)
+    d = fn((c + r * weg[:, None]).T)
+    ort = c + r * weg[np.nonzero(d > z['ab'])[0][0]]
+    linie, p, v = [ort], ort.copy(), r.copy()
+    H = F.Haar(fn)
+    while p[2] > z['ende'] and len(linie) < 160:
+        v = v * (1 - z['fall']) + np.array((0, 0, -1.0)) * z['fall']
+        v /= np.linalg.norm(v)
+        i = len(linie)
+        neu = H._heraus((p + v * 0.008)[None], np.array([min(z['ab'] + 0.002 * i, z['tief'] + 0.006)]))[0]
+        v = (neu - p) / np.linalg.norm(neu - p)
+        p = neu
+        linie.append(p)
+    linie = np.array(linie)
+    u = np.linspace(0, 1, len(linie))                           # leichter S-Schwung, die Spitze zeigt nach hinten
+    linie[:, 1] += z['schwung'] * (0.9 * u ** 3 - np.sin(2 * math.pi * u) * u)
+    for _ in range(12):
+        linie[1:-1] = (linie[:-2] + 2 * linie[1:-1] + linie[2:]) / 4
+    return ort, r, linie
+
+
+def zopf_bahnen(H, ort, plus):
+    """Straehnen von den Wurzeln eng am Kopf zum Haarring und dahinter als Schweif nach unten."""
+    z, rng, n = ZOPF, H.rng, len(ort)
+    mitte, r, linie = zopf_linie(H.feld)
+    hoch = np.cross(r, (1.0, 0, 0))
+    hoch = hoch if hoch[2] > 0 else -hoch
+    ab = ort - mitte
+    u, v = ab[:, 0], ab @ hoch
+    w = np.arctan2(v, u) + rng.uniform(-0.35, 0.35, n)          # jede Straehne kommt auf ihrer Seite im Ring an
+    s = np.sqrt(rng.uniform(0.10, 1.0, n))
+    a, b = np.cos(w) * s, np.sin(w) * s
+    ring = mitte + np.outer(a, (1.0, 0, 0)) * z['ring'] + np.outer(b, hoch) * z['ring']
+    t = np.linspace(0, 1, 18)[None, :, None]
+    kopf = ort[:, None] * (1 - t) + ring[:, None] * t
+    for lauf in range(4):                                       # um den Schaedel herum statt hindurch
+        innen = kopf[:, 1:-1]
+        k = innen.shape[1]
+        kopf[:, 1:-1] = H._heraus(innen.reshape(-1, 3), np.repeat(plus, k) * np.tile(np.minimum(1.0, 0.5 + 3 * t[0, 1:-1, 0]), n)).reshape(n, k, 3)
+        if lauf < 3:
+            for _ in range(2):
+                kopf[:, 1:-1] = (kopf[:, :-2] + 2 * kopf[:, 1:-1] + kopf[:, 2:]) / 4
+    m = 44
+    e = np.linspace(0, 1, m)[None] * rng.uniform(0.72, 1.0, n)[:, None]        # unterschiedlich lang
+    q = e * (len(linie) - 1)
+    i = np.minimum(q.astype(int), len(linie) - 2)
+    rest = (q - i)[..., None]
+    tang = np.gradient(linie, axis=0)
+    tang /= np.linalg.norm(tang, axis=1)[:, None]
+    quer = np.cross(tang, (1.0, 0, 0))
+    quer *= np.sign(quer @ hoch)[:, None] * np.where(np.abs(quer @ hoch) < 1e-6, 0, 1)[:, None]
+    for j in range(1, len(quer)):                               # die Querrichtung darf nicht umschlagen
+        if quer[j] @ quer[j - 1] < 0:
+            quer[j] *= -1
+    lage, qk = (x[i] * (1 - rest) + x[i + 1] * rest for x in (linie, quer))
+    fx = np.interp(e, (0, 0.05, 0.28, 0.65, 1.0), (z['ring'], z['ring'] * 1.15, z['breit'], z['breit'] * 0.86, z['breit'] * 0.22))
+    fy = np.interp(e, (0, 0.05, 0.28, 0.65, 1.0), (z['ring'], z['ring'] * 1.10, z['tief'], z['tief'] * 0.86, z['tief'] * 0.25))
+    ph = rng.uniform(0, 2 * math.pi, (n, 2))
+    welle = 0.0065 * F.st(0.05, 0.35, e)
+    x = a[:, None] * fx + welle * np.sin(5.5 * e + ph[:, :1])
+    y = b[:, None] * fy + welle * np.sin(4.5 * e + ph[:, 1:])
+    schweif = lage + x[..., None] * np.array((1.0, 0, 0)) + y[..., None] * qk
+    schweif = H._heraus(schweif.reshape(-1, 3), np.full(n * m, 0.004)).reshape(n, m, 3)
+    bahn = np.concatenate([kopf[:, :-1], schweif], axis=1)
+    for _ in range(3):
+        bahn[:, 14:22] = (bahn[:, 13:21] + 2 * bahn[:, 14:22] + bahn[:, 15:23]) / 4
+    ab = bahn - mitte                                           # im Ring zusammengeschnuert, davor und dahinter oeffnet sich das Haar
+    laengs = ab @ r
+    rad = ab - laengs[..., None] * r
+    weit = np.linalg.norm(rad, axis=2)
+    platz = z['ring'] - 0.0035 + np.where(laengs < 0, 2.2, 0.9) * np.maximum(0.0, np.abs(laengs - 0.004) - 0.011)
+    eng = np.where((np.abs(laengs) < 0.05) & (weit < 0.09), np.minimum(1.0, platz / np.maximum(weit, 1e-6)), 1.0)
+    return mitte + laengs[..., None] * r + rad * eng[..., None]
+
+
+def zopf_ring(skelett):
+    """Goldener Haarring wie die Armreife: drei Reife, der mittlere dicker."""
+    ort, r, linie = zopf_linie(F.beidseitig(type('OhneOhren', (MASS,), {'ohren': False}), arm))
+    r = V(*r)
+    hoch = r.cross(X).normalized()
+    bm = bmesh.new()
+    for ab, dick, weit in ((-0.0085, 0.0030, 0.0), (0.0, 0.0060, 0.0015), (0.0085, 0.0030, 0.0)):
+        c = V(*ort) + r * (ab + 0.004)
+        rad = ZOPF['ring'] + 0.0050 + weit
+        kreis = [c + (X * math.cos(w) + hoch * math.sin(w)) * rad for w in (2 * math.pi * i / 40 for i in range(41))]
+        E.glied(bm, kreis, [(dick, dick)] * 41, r, seg=8, deckel=(False, False))
+    ob = E.objekt('Zopfring', bm, ['gold'])
+    E.starr(ob, skelett, 'head')
+    return ob
+
+
 def haar_bauen(alt, skelett):
     """Langes, glattes Haar mit Mittelscheitel: ueber Ruecken und Schultern bis zur Huefte, vorn je Seite
     ein Vorhang ueber der Brust. Ein Oberteil traegt sie nicht (Nutzervorgabe 2026-12-24)."""
@@ -159,7 +293,7 @@ def haar_bauen(alt, skelett):
     fn = F.beidseitig(type('OhneOhren', (m,), {'ohren': False}), arm)      # die Ohren stehen durch das Haar
     H = F.Haar(fn, saat=4)
     rng = H.rng
-    teile = []
+    teile, zopf = [], []
 
     def lage(ort, aus, seite, plus_von, plus_bis, breit, kuerzer=0.0, locke=None):
         n = len(ort)
@@ -178,7 +312,7 @@ def haar_bauen(alt, skelett):
         plus = rng.uniform(plus_von, plus_bis, n)
 
         def zug(p, t):
-            z = np.interp(p[:, 2], (1.440, 1.590, m.ort[2] + 0.055), (1.440, 1.590, 1.780))        # Hoehen am Menschenkopf -> flacher Kopf
+            z = np.interp(p[:, 2], (1.440, m.ort[2] - 0.056, m.ort[2] + 0.055), (1.440, 1.590, 1.780))        # Hoehen am Menschenkopf -> flacher Kopf
             v = H.zur_haut(p, plus + 0.002) * (0.30 + 0.70 * F.st(1.60, 1.68, z) + 0.30 * (1 - F.st(1.36, 1.44, z)))[:, None]
             v[:, 2] -= 0.8
             kopf = F.st(1.68, 1.78, z)
@@ -193,8 +327,15 @@ def haar_bauen(alt, skelett):
             v[:, 0] += np.where(vorn, unten * 12 * np.clip(ziel_x - p[:, 0], -0.05, 0.05),
                                 (1 - F.st(1.50, 1.74, z)) * 7 * np.clip(hinten_x * (1 - 0.35 * F.st(1.42, 1.60, z)) - p[:, 0], -0.06, 0.06))
             return v
-        bahn = H.laufen(ort, r, lang, 40, zug, plus, wirbel=0.12, steif=0.62, frequenz=7.0)
-        teile.append(H.netz(bahn, rng.uniform(0.75, 1.2, n) * breit, rng.uniform(0.0018, 0.0028, n), seg=5))
+        breiten, dicken = rng.uniform(0.75, 1.2, n) * breit, rng.uniform(0.0018, 0.0028, n)
+        if ZOPF and not vorn.all():                 # alles Haar hinten laeuft zum Haarring
+            h = ~vorn
+            zopf.append(H.netz(zopf_bahnen(H, ort[h], plus[h]), breiten[h] * 0.52, dicken[h], seg=5, spitz=0.80))
+            ort, r, lang, plus, seite, ziel_x, hinten_x, breiten, dicken = (a[vorn] for a in (ort, r, lang, plus, seite, ziel_x, hinten_x, breiten, dicken))
+            vorn = vorn[vorn]
+        if len(ort):
+            bahn = H.laufen(ort, r, lang, 40, zug, plus, wirbel=0.12, steif=0.62, frequenz=7.0)
+            teile.append(H.netz(bahn, breiten, dicken, seg=5))
     for n, a, b, breit, kurz in ((230, 0.0045, 0.0085, 0.0140, 0.0), (190, 0.0085, 0.0150, 0.0095, 0.03)):
         ort, aus = F.kopfhaut(m, K.haaransatz, n, rng, 0.004)
         lage(ort, aus, np.where(ort[:, 0] < 0, -1, 1), a, b, breit, kurz)
@@ -202,12 +343,23 @@ def haar_bauen(alt, skelett):
         ort, aus = K.scheitel(m, n, rng)
         lage(ort, aus, np.sign(ort[:, 0]), a, b, breit)
     haar = H.objekt('Haar_lang', teile, m)
-    F.duenner(haar, 60000)
+    F.duenner(haar, 34000 if zopf else 60000)
+    alles = [haar]
+    if zopf:
+        schweif = H.objekt('Haar_zopf', zopf, m)
+        alles.append(schweif)
+        if skelett is not None:
+            je = zopf[0][0].shape[0] // (int(zopf[0][2].max()) + 1)                # Punkte je Straehne; die ersten 17 Ringe liegen am Kopf
+            frei = np.concatenate([np.arange(len(q[0])) % je >= 17 * 5 for q in zopf])
+            LZ.binden(schweif, skelett, zopf_linie(fn)[2], frei, F)
+        F.duenner(schweif, 42000)
+        if skelett is not None:
+            E._binden(schweif, skelett)
     if skelett is None:                             # Probebild
-        return [haar]
+        return alles
     haar_gewichte(alt, haar, skelett)
     if E.MODUS != 'menue':                          # die Sheets brauchen keine bewegliche Straehne
-        return [haar]                               # unter den Straehnen sind die Schuppen dunkelblau, eine Kappe entfaellt
+        return alles                               # unter den Straehnen sind die Schuppen dunkelblau, eine Kappe entfaellt
     teile.clear()
     ort, aus = F.kopfhaut(m, K.haaransatz, 260, rng, 0.004)
     f = -(ort[:, 1] - m.ort[1]) / m.mass
@@ -216,7 +368,7 @@ def haar_bauen(alt, skelett):
     locke = H.objekt('Haar_locke', teile, m)
     haar_gewichte(alt, locke, skelett)
     locke_binden(alt, locke, skelett)
-    return [haar, locke]
+    return alles + [locke]
 
 
 def haar_gewichte(alt, haar, skelett):
@@ -290,14 +442,18 @@ class Figur(B.Figur):
     def _legen(self, p, ort):
         super()._legen(p, ort)
         LM.locke_stellen(self, p)
+        LZ.stellen(self, p)
+
+
+REIF = (0.020, 0.010, 104, False)       # f am Scheitel, um so viel weiter vorn an den Enden, Winkel (Grad), Enden unter dem Haar
 
 
 def reif_bauen(skelett, teile):
     """Goldener Buegel quer ueber den flachen Kopf, haelt hinter den Augen das Haar; auf der Stirn die Sonnenscheibe."""
     m = MASS
-    baeume = [BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()) for o in teile]
-    n, weit_w = 60, math.radians(104)
-    mitte = lambda w: F.welt(0, 0.020 + 0.010 * (w / weit_w) ** 2, 0.000, m)
+    baeume = [BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()) for o in teile if not (REIF[3] and o.name.startswith('Haar'))]
+    n, weit_w = 60, math.radians(REIF[2])
+    mitte = lambda w: F.welt(0, REIF[0] + REIF[1] * (w / weit_w) ** 2, 0.000, m)
     strahl = lambda w: V(math.sin(w), 0, math.cos(w))
     wk = [weit_w * (2 * j / (n - 1) - 1) for j in range(n)]
     rad = []
@@ -328,7 +484,7 @@ def reif_bauen(skelett, teile):
     stein = E.objekt('Stirnstein', st, ['lf_stein'])
     for o in (ob, stein):
         E.starr(o, skelett, 'head')
-    return [ob, stein]
+    return [ob, stein] + ([zopf_ring(skelett)] if ZOPF else [])
 
 
 def kiefer_dunkel(kopf):
@@ -470,11 +626,7 @@ def figur_bauen():
     K.E = E
     kopf = F.kopf_bauen(m, arm, h=0.0018, punkte_ziel=60000 if grob else 400000)      # nicht ausduennen: sonst verschmieren die Schuppen
     F.kopf_gewichte(kopf, m, alt, skelett)
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in (rumpf, kopf):
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = kopf
-    bpy.ops.object.join()                           # die Schuppen laufen ueber die Naht am Hals
+    vernaehen(rumpf, kopf)                          # die Schuppen laufen ueber die Naht am Hals
     K.schuppen(kopf, m)
     if grob:
         kiefer_dunkel(kopf)

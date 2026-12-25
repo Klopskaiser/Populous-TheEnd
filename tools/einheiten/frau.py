@@ -68,6 +68,7 @@ class Mass:
     schaedel = ((0, -0.010, 0.030), (0.0745, 0.0945, 0.0820))       # Mitte, Halbmesser
     kopf_feld = kiefer = kopf_farbe = None      # eigener Kopf statt des Menschengesichts, siehe harpie_kopf.py
     vorn = 0.128                        # so weit reicht das Gitter des Kopfes nach vorn
+    nacken = (1.482, 1.552)             # zwischen diesen Hoehen geht der Hals in den Kopf ueber (Gewichte)
     ohren = True                        # False: fuer das Feld, auf dem die Haare liegen
     # Rumpf: (z, halbe Breite, halbe Tiefe, Mitte y)
     rumpf = None
@@ -392,9 +393,32 @@ def gitter(lo, hi, h):
     return tuple(np.meshgrid(*achsen, indexing='ij')), (-float(achsen[0][-1]), lo[1], lo[2])
 
 
+SCHNELL = False             # Probebilder: nur nahe der Oberflaeche fein rechnen, siehe _nah_rechnen
+
+
+def _nah_rechnen(fn, p, h, s=4):
+    """Erst jeder s-te Gitterpunkt, dann fein nur, wo die Oberflaeche liegen kann. Jeder Block enthaelt Punkte aus dem ganzen Gitter:
+    feld() entscheidet nach der Hoehe des Blocks, ob Kopf und Rumpf mitrechnen."""
+    form = p[0].shape
+
+    def rechnen(q):
+        n = max(1, q[0].size // 300000)
+        aus = np.empty(q[0].size, dtype=np.float32)
+        for k in range(n):
+            aus[k::n] = fn(tuple(c[k::n] for c in q))
+        return aus
+    achsen = [np.unique(np.append(np.arange(0, n, s), n - 1)) for n in form]
+    grob = rechnen(tuple(c[np.ix_(*achsen)].ravel() for c in p)).reshape([len(a) for a in achsen])
+    naechster = [np.abs(np.arange(n)[:, None] - a[None]).argmin(axis=1) for n, a in zip(form, achsen)]
+    d = grob[np.ix_(*naechster)]
+    nah = np.abs(d) < 1.8 * s * h
+    d[nah] = rechnen(tuple(c[nah] for c in p))
+    return d
+
+
 def netz_gespiegelt(fn, lo, hi, h):
     p, o = gitter(lo, hi, h)
-    d = np.concatenate([fn(tuple(c[a:a + 24] for c in p)) for a in range(0, p[0].shape[0], 24)], axis=0)       # scheibenweise: passt in den Cache
+    d = _nah_rechnen(fn, p, h) if SCHNELL else np.concatenate([fn(tuple(c[a:a + 24] for c in p)) for a in range(0, p[0].shape[0], 24)], axis=0)       # scheibenweise: passt in den Cache
     d = np.concatenate([d[:0:-1], d], axis=0)
     return feld_netz(d, o, h)
 
@@ -564,7 +588,7 @@ def kopf_gewichte(ob, m, alt, skelett):
     co, _ = punkte(ob)
     alt.gewichte(ob, skelett, erlaubt=['neck', 'chest', 'spine'] + ['shoulder.L', 'shoulder.R'])
     vor = np.maximum(0, -(co[:, 1] - m.ort[1]) - 0.040)
-    w = st(1.482, 1.552, co[:, 2] + 0.9 * vor)
+    w = st(*m.nacken, co[:, 2] + 0.9 * vor)
     j = (m.kiefer or kiefer_anteil)(co, m) * w
     for g in ob.vertex_groups:
         for i in range(len(co)):

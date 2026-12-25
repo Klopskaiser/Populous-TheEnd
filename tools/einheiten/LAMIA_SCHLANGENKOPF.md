@@ -31,7 +31,7 @@ Halskette weg, Schuppen am Hals weiter nach unten, Übergang vom Schwanz zur Hau
 - Oben das Rot des Schwanzes mit dunkler Zeichnung, Lippen, Kehle und Halsschilde im Rosa seiner Unterseite.
 - An Brust und Schultern lösen sich die Schuppen einzeln in Haut auf (wie die Federn der Harpie). Rumpf, Arme und Schwanz bleiben.
 - Die Schuppen des Schwanzes verlieren sich an der Hüfte ebenso.
-- Das lange Haar bleibt als Träger der Stammesfarbe, ebenso die spitzen Ohren.
+- Das lange Haar bleibt als Träger der Stammesfarbe, die spitzen Ohren sind seit 2026-12-25 weg.
 
 ## Bewegung im Menü
 
@@ -85,3 +85,23 @@ sonst sticht sein Ende durch den Handrücken.
 ## Offen
 
 - Vordere Haarsträhnen: kleiner Knick in Schulterhöhe; hebt sie beim Fauchen den Arm, schaut die Schulter kurz durch.
+
+## Überarbeitung am 2026-12-25 (im Spiel, abgenommen am selben Tag)
+
+Nutzervorgabe: Ohren weg wie bei der Harpie, Kante am Halsansatz weg, Hals ggf. etwas kürzer, aber nicht gedrungen, Kopf runder (Vorschläge).
+
+- **Kopfformen** in `lamia_arten.py` (`sanft`, `python`, `natter`, `rund`; Zusatz `_hals15` = Hals 15 mm kürzer). Ansehen:
+  `lamia_kopf_probe.py -- bueste|nackt|maul rund_hals15` (rund 30 s). Vergleiche: `bilder\lamia_schlange_vergleich_koepfe.png`, `_hals.png`, `_maul.png`.
+  **Gewählt am 2026-12-25: `sanft_hals15`** (`IM_SPIEL`, gilt für alle Läufe von `lamia_fein` außer `probe`). Gähnen im Probebild geprüft; `MASS.nacken`
+  (Übergang vom Hals in den Kopf) wandert mit der Halslänge.
+- **Pferdeschwanz** (Nutzerwunsch, gewählt: hoch gebunden, `_zopfhoch` in `IM_SPIEL`): nur das hintere Haar läuft durch einen goldenen Haarring, die vorderen Strähnen bleiben.
+  `ZOPF_HOCH`, `ZOPF_TIEF` in `lamia_fein.py`; ansehen mit `lamia_kopf_probe.py -- zopf sanft_hals15_zopfhoch|_zopftief`, Bild
+  `bilder\lamia_schlange_vergleich_zopf.png`.
+- **Zopf in Bewegung** (`lamia_zopf.py`): Kette `zopf1` bis `zopf10`, die erste hängt am Kopf. `stellen()` lässt sie je Bild fallen und hält sie hinter Kopf und
+  Rücken; in den Menüclips schwingt sie gedämpft nach. `menue messen zopf` prüft das: überall frei, in `tail` 4 mm bei 3,00 s.
+- **Haarfarbe auf der Haut:** `lamia_kopf.HAARGRUND` lässt sie hinten 2 cm höher beginnen. Das hochgebundene Haar deckt den Rand nicht mehr, dort war sonst ein
+  violetter Streifen auf den roten Schuppen.
+- **Kante am Halsansatz**, zwei Ursachen, beide in `lamia_fein.py` behoben: Kopf- und Rumpfnetz lagen 6 mm unverbunden übereinander
+  (`vernaehen()` schneidet und verbindet sie), und der Rumpf endete in einer flachen Kappe (`MASS.rumpf` läuft jetzt im Hals aus).
+- **Reif:** ohne Ohren liegt er am Kopf an und läuft an der Schläfe unter das Haar (`REIF`).
+- `frau.SCHNELL` rechnet das Netz nur nahe der Oberfläche fein (Bild pixelgleich, 6 statt 100 s); an bei allen Läufen von `lamia_fein`.
