@@ -180,7 +180,7 @@ def fuchs_pounce(fig, t, dauer):
         # blickt auf
         (6.75, dict(hocke, vor=46, kopf_nick=-34, hals_nick=-12, kopf_seit=0, kopf_dreh=-14, hals_dreh=-5)), (7.35, dict(hocke, vor=45, kopf_nick=-34, hals_nick=-12, kopf_seit=7, kopf_dreh=-14, hals_dreh=-5)),
         # richtet sich auf, sieht verlegen zur Seite, die rechte Pfote dreht auf dem Ballen
-        (6.6, dict(arme(ab=36, vor=14, beuge=40, knick=8))), (7.7, dict(arme(ab=34, vor=10, beuge=44, knick=8))),
+        (6.6, dict(arme(ab=42, vor=14, beuge=40, knick=8))), (7.7, dict(arme(ab=38, vor=10, beuge=44, knick=8))),
         (8.35, dict(z=-0.018, y=0.0, becken_vor=0, vor=3, l_neig=0, r_neig=0, kopf_nick=12, hals_nick=4, kopf_dreh=20, hals_dreh=8, kopf_seit=8, x=0.020, becken_seit=2.2, seit=-2, r_aus=10)),
         (8.75, dict(kopf_nick=16, hals_nick=6, kopf_dreh=30, hals_dreh=11, kopf_seit=9, r_neig=-20, r_aus=0, x=0.026, z=-0.020, vor=2, dreh=5)),
         (9.05, dict(r_neig=-20, r_aus=20, seit=-2)), (9.35, dict(r_neig=-20, r_aus=2, kopf_nick=16, hals_nick=6, kopf_dreh=30, hals_dreh=11, x=0.026, dreh=5, becken_seit=2.2)),

@@ -180,11 +180,12 @@ def rute_punkt(t):
     return c, V(0, b[0] - a[0], b[1] - a[1]).normalized(), a[2] + (b[2] - a[2]) * k
 
 
-def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None, bein=None):
+def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None, bein=None, ohne=()):
     """Stellschrauben fuer die Fuchsmagierin (fuchs.py): ohne Rute (sie baut ihre eigene), ohne
     Brustfell (es laege unter der Robe), mit eigener Tonfunktion und eigenen Felltoenen. mehr(bm)
     fuegt vor dem Verschmelzen Teile hinzu (wolf_wild.py), bein(bm, s) ersetzt das Bein samt Muskeln
-    (bein_natur.py). Ohne Angaben: die Werwoelfin."""
+    (bein_natur.py), ohne laesst Teile weg ('brust', 'schulterblatt': wolf_wild.py formt sie selbst).
+    Ohne Angaben: die Werwoelfin."""
     bm = bmesh.new()
     E.loft(bm, [E.ring(V(0, cy, z), X, Y, rx, ry, 28, RUMPF_EXP) for z, rx, ry, cy in RUMPF])
     E.loft(bm, [E.ring(V(0, cy, z), X, Y, r, r * 1.04, 16) for z, r, cy in
@@ -205,9 +206,11 @@ def rumpf_bauen(mit_rute=True, ton=None, mats=PELZ3, brustfell=True, mehr=None, 
         buschel(bm, c + aus * r * 0.55, c + aus * (r * 1.22) + tang * 0.075, 0.030, ref=X if abs(aus.x) < 0.5 else quer)
     for s in (1, -1):
         e = 1 if s > 0 else -1
-        E.kugel(bm, V(0.068 * s, -0.082, 1.300), (0.068, 0.054, 0.062))          # Brust
+        if 'brust' not in ohne:
+            E.kugel(bm, V(0.068 * s, -0.082, 1.300), (0.068, 0.054, 0.062))      # Brust
         E.kugel(bm, V(0.076 * s, 0.072, 0.905), (0.090, 0.084, 0.096))           # Gesaess
-        E.kugel(bm, V(0.072 * s, 0.078, 1.300), (0.050, 0.026, 0.066))           # Schulterblatt
+        if 'schulterblatt' not in ohne:
+            E.kugel(bm, V(0.072 * s, 0.078, 1.300), (0.050, 0.026, 0.066))       # Schulterblatt
         # Schulterguertel: Kappenmuskel vom Hals zur Schulter, Schluesselbein, Fuellung zur Achsel.
         # Damit waechst der Arm aus dem Rumpf, statt an ihm zu kleben.
         E.kugel(bm, V(0.076 * s, 0.022, 1.404), (0.070, 0.048, 0.030), Matrix.Rotation(math.radians(22 * s), 3, 'Y'))

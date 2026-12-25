@@ -71,7 +71,7 @@ auf rund 48.000 Punkte ausgedünnt, die Felltöne werden an den Grenzen weich. F
 Punktfarbe und beiden UV-Sätzen, daraus zeichnet `shaders\campaign_fur.gdshader` das Fell. Stellschrauben:
 `wolf_haarlaenge` (Länge je Körperstelle, unter dem Halsband kurz). Eine weitere Schamanin braucht einen Eintrag in `DATEI`, `CLIPS` und, wenn sie Fell hat, in `FELL` und
 `HAARLAENGE`. Ohne Fell backt `haut_vorbereiten` die Farben in die Punkte (höchstens `PUNKTE_HAUT`). `portraets.py`
-schneidet die Medaillonbilder. Diese Dateien und der Modus `menue` liegen nur hier, nicht in der Kopie unter
+schneidet die Medaillonbilder (Feenkönigin: `tests\render_fairy_portrait.gd`). Diese Dateien und der Modus `menue` liegen nur hier, nicht in der Kopie unter
 `gymnastikschuh\einheiten`.
 
 **Bewegungen** seit 2026-12-23 in `menue_clips.py`, unabhängig von den Sheets und länger. Weitere Einlagen stehen seit 2026-12-24 je
@@ -108,6 +108,25 @@ Bewegungen kommen aus `lamia.py` und `harpie.py`, Kopf, Oberkörper, Hände, Haa
 Farbe je Punkt). Maße und Farben stehen je Figur in der Klasse `MASS`. Zusätzliche Knochen: `jaw`, `lid.L/.R`, bei der Lamia
 `tongue1` bis `tongue5`; `blinzeln` und `zuengeln` in `menue_clips.py` bewegen sie. `lamia menue` und `harpie menue` bauen
 noch die alten groben Modelle in dieselbe GLB, also nicht mehr verwenden.
+
+**Schultern und Rücken von Lamia und Harpie** (seit 2026-12-25, Form vom Nutzer als Standbild gewählt): `frau.rumpf_feld` legt Schulterblatt, Schulterblattgräte,
+Wirbelrinne und Rückenstrecker als flaches Relief auf den Brustkorb, vorher waren es zwei weiche Kugeln, die wie Polster aussahen. Regler: `SCHULTERBLATT`,
+`GRAETE`, `RINNE`, `STRECKER`, `KAPUZE` (Meter). `schultermuskel` setzt den Arm an Schlüsselbein, Schulterdach und Gräte an.
+- **Gewichte:** `frau.gewichte_glaetten` lässt sie über die Kanten des Netzes glatt laufen, das Armgewicht an der Flanke endet weich um die Achsel (`ACHSEL`), einen
+  Teil übernimmt dort die Schulter (`FLANKE`). GLB speichert nur vier Knochen je Punkt: schneidet der Export den fünften hart ab, läuft dort eine gezackte Falte.
+  Darum wirken am Rumpf nie mehr als vier. Ausdünnen erst danach, auf ungleich langen Kanten wird das Glätten fleckig.
+- **Schulter geht mit:** `bewegung.SCHULTERHUB`, eingeschaltet über `figur.schulterhub`, bei `lamia_fein`, `harpie_fein`, `werwoelfin_wild` und `fuchsmagierin_natur`. Ab 50° Hebung des Oberarms hebt sich
+  `shoulder`, bis 150° um 22°, dazu bis 9° nach vorn oder hinten. Der Oberarm behält seine Richtung, nur das Gelenk wandert (rund 5 cm). Ein Clip, der `shoulder`
+  selbst stellt, geht vor. `greifen()` rechnet das wandernde Gelenk mit ein (`Figur.gelenk`), Hände bleiben also auf ihrem Ziel.
+
+**Becken der Harpie, Oberkörper der Wölfin, Robe der Füchsin** (seit 2026-12-25, abgenommen und im Spiel):
+- **Harpie** (`harpie_becken.py`): Bein, Becken und Rumpf sind ein Abstandsfeld (`ganz`), Shorts und Bund eine Schale darum (`shorts`; Saum `SAUM`, Bund `BUND_OBEN`,
+  `BUND_BREIT`). `Traeger` ist ein Hilfsnetz mit glatten Gewichten, aus dem Haut und Stoff gemeinsam ablesen, so bleibt der Stoff auf der Haut. Der Po bleibt voll und die Hotpants liegen eng an, vorn zeichnet sich die Leiste ab (`LEISTE`, `SCHENKEL`). Shorts nicht ausdünnen,
+  sonst gibt es Dellen in den Clips.
+- **Wölfin** (`wolf_wild.formen`): Brust (`BUSEN`), Schulterblätter, Rückenstrecker und Bauch liegen als weiches Relief auf dem fertigen Netz statt als Kugeln darin.
+  Vorgabe: deutlich weiblich, keine übermäßigen Muskeln. Ein kurz geschorener Fleck im Fell lässt die Brust aufgesetzt wirken, darum gibt es dort keinen.
+- **Füchsin** (`fuchs_natur.spannen`, `robe_glaetten`): Der Stoff läuft an Flanke und Ausschnitt weich aus. Unter dem Gürtel und an den Ärmeln behält er die Gewichte der
+  Haut, sonst tritt der Saum durch den Rock oder das Fell durch den Ärmel. Haut, die immer unter der Robe liegt, entfällt (`verdeckte_haut_weg`).
 
 **Schlangenkopf der Lamia** (`lamia_kopf.py`, seit 2026-12-24 in `lamia_fein.py`): Ober- und Unterkopf als Bahnen (`OBEN`, `UNTEN`), Fänge
 in `FANG` (hängen außen am schmaleren Unterkiefer vorbei), Schuppen und Farben in `schuppen()` (läuft über Kopf und Rumpf, nachdem beide
@@ -1024,7 +1043,7 @@ Ebenso `sheets` (danach nach `assets\units` kopieren) und `menue` (schreibt dire
 
 Seit 2026-12-19. **Stand: Modell und 13 Sheets gerendert (`sheets\shaman_fairy_queen`), vom
 Auftraggeber zum Einbau freigegeben („Ja, einbauen“), seit 2026-12-19 im Spiel
-(`assets\units\shaman_fairy_queen`, nur Aussehen); Abnahme von Modell und Animationen offen.** Im
+(`assets\units\shaman_fairy_queen`, nur Aussehen); abgenommen 2026-12-25 mit den neuen Flügeln.** Im
 Spiel ist sie `ShamanKind.FAIRY_QUEEN`, seit 2026-12-19 im Skirmish wählbar, noch ohne Gaben; zu
 sehen über das Menü, mit `-- shamans=fairy_queen` oder `tests\diag_shaman_looks.gd -- <ordner> fairy_queen` (ohne
 `--headless`).
@@ -1084,7 +1103,7 @@ und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
   | `airborne` | 8 × 8 fps | Flug (`art='flug'`) |
   | `dead_back`, `dead_front` | 1 | liegt, Flügel flach auf dem Rücken |
 
-- **Prüfstand 2026-12-19:** `feenkoenigin sheets` ohne `ANGESCHNITTEN` bis auf `cast` Bild 6 in
+- **Prüfstand 2026-12-19 (alte Flügel):** `feenkoenigin sheets` ohne `ANGESCHNITTEN` bis auf `cast` Bild 6 in
   zwei Ansichten (oben 1 px); eingepasst bei kick bis 12 cm, shove 7, punch 5 cm.
   `sheets_pruefen.py` meldet zwei Hinweise: `cast` berührt in 2 von 64 Bildern den Rand, `walk` ist
   von hinten und rechts 4–6 % höher als `stand` (die Flügel schlagen höher). Vorschau:
@@ -1101,7 +1120,31 @@ und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
   dem `ballett_golem.glb` von 17:55 (hoher Hüftausschnitt, Halsbänder und Streben, Hand-Schuhe mit
   Armbändern, Kopfschuh 290 mm); Flügel, Farben und Clips unverändert, alle Materialien des Golems
   zugeordnet. Prüfstand wie oben (`cast` Bild 6 oben 1 px in zwei Ansichten), Sheets ins Spiel kopiert.
-- **Offen:** Abnahme von Modell und Animationen; Gaben der Feenkönigin.
+- **Handgelenk des Golems (2026-12-25):** `ballett_golem.glb` hat die Hilfsknochen `left/rightHandHalb`; `fee.halb_verteilen` legt ihr
+  Gewicht je zur Hälfte auf Unterarm und Hand. Die Kopie in `gymnastikschuh\einheiten` kennt das erst nach `abgleich.py holen`.
+- **Feine Figur im Kampagnenmenü (`fee_fein.py`, seit 2026-12-25, abgenommen am selben Tag):** `feenkoenigin menue bau` baut sie jetzt immer, mit den
+  Flügeln des Falters (Nutzervorgabe, `fee_fein.IM_SPIEL`). Die Flügel sind eine gewölbte Membran mit Adern und einem Ansatz aus Haut am Rücken, dazu
+  kommen glatte Schultern, eine saubere Hüftkante und die Texturen des Golems (Latex, Gummiband, Sohle mit Noppen). Die Sheets
+  zeigen dieselben Flügel vereinfacht, siehe unten.
+  - Die nicht gewählten Formen: `feenkoenigin menue bau probe fein <libelle|elfe>`, nur nach `werkbank\`, ohne `probe` bricht es ab. Mit
+    `nur=idle,wave` baut jede Probe nur diese Clips. Tafeln: `bilder\fee_fein_fluegel.png`, `bilder\fee_fein_koerper.png`.
+  - **Biegsame Spitzen:** Jeder Flügel hat drei Knochen (`wing_up`, `wing_up2`, `wing_up3`, ebenso `wing_low`). Die Clips stellen wie bisher nur den ersten,
+    `fee_fein.nachschwingen` biegt die anderen, wenn ein Clip fertig ist: Jedes Glied steht so, wie das davor `NACHLAUF` (0,06 s) früher stand. Das wirkt beim Schlag
+    (rund 12 Grad je Glied) und ebenso bei Drehungen (Pirouette bis 31, `GRENZE` 32). Zum Ende geht die Biegung auf die der Ruhe über, damit die Clips
+    in jeder Reihenfolge passen.
+  - Die Membran zeichnet im Spiel `shaders\fairy_wing.gdshader` (`ShamanStage.wing_material`, Materialname `fee_fluegel...`).
+  - Gemessen über alle acht Menüclips (alle 0,25 s): Die Flügel berühren nur den Rücken an der eigenen Wurzel, nicht Hüfte, Kopfschuh,
+    Arme oder einander. Die alten steckten je nach Clip 70 bis 100 % der Zeit in der Hüfte, meist 3 bis 4 cm.
+  - Bewegtes Bild: `bilder\fee_falter_menue.gif`.
+  - **Falter in den Sheets (seit 2026-12-25 im Spiel, helle Adern vom Nutzer gewählt, abgenommen am selben Tag):** `feenkoenigin sheets` rendert den Falter
+    vereinfacht (`fee_fein.fluegel_sprite`): deckend in der Stammesfarbe, breiter Rand, zwei Adern, drei Tupfen, oben kürzer und flacher (`SPRITE_FORM`),
+    sonst stößt er in der Zelle von 96 Bildpunkten oben an. Die Spitzen biegen sich im Takt des Schlags (`biegung_im_schlag`), der Körper ist der aus
+    `fee.py`. In cast, punch und kick steht sie dafür 2 bis 3,5 cm tiefer; oben bleibt in allen Bögen mindestens 1 px für die Kontur.
+    `falter dunkel` rendert die nicht gewählten dunklen Adern nach `sheets\shaman_fairy_queen_falter_dunkel`. Vergleich: `bilder\fee_sprite_*.png`.
+  - **Porträt:** aus der Menüfigur mit `tests\render_fairy_portrait.gd` (ohne `--headless`), nicht mehr über `portraets.py`; die Flügel der Sheets sind dafür
+    zu grob. Handbuchbild: `tests\render_handbook_images.gd -- <ordner> sprites`. Nach jeder Änderung an der Figur beide neu, dann `--headless --import`.
+  - In der Pirouette bleibt vorn an der Hüftkante eine kleine Stufe.
+- **Offen:** Gaben der Feenkönigin.
 
 ## Natürliche Drachenmaid (`echse_natur.py`, `echse_natur_clips.py`, Einheit `drachenmaid_natur`)
 

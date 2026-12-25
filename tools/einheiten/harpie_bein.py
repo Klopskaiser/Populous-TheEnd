@@ -23,7 +23,7 @@ import harpie as H
 from frau import V, X, Y, Z, ei, kegel, st, weich_min, weich_max
 
 E = None
-OBEN = 0.800                # darueber bleibt der alte Koerper (Becken, unter den Shorts)
+OBEN = 0.800                # darueber beginnt das Netz des Beckens (harpie_becken.py, unter den Shorts)
 SCHUPPEN_AB = 0.752         # bis hier reicht die Vogelhaut, zellenweise ausgefranst
 HU, KN, KC, BA = H.HUEFTE, H.KNIE, H.HOCKE, H.fuss_lage(1)[0](*H.BALLEN)
 L, _DREH = H.fuss_lage(1)
@@ -254,23 +254,10 @@ def schuppen(ob):
     E.log('  Beine: %d Punkte, %d Schuppen je Bein' % (len(co), n - int(ist_haut.sum())))
 
 
-def netz(alt=None, h=0.0030):
-    """alt: Haut des alten Koerpers; zum Becken hin geht die Form in ihn ueber."""
+def netz(ganz=None, h=0.0030):
+    """ganz: Feld von Bein, Becken und Rumpf in einem (harpie_becken.ganz); zum Becken hin geht das Bein darin auf."""
     def feld(p):
-        d = bein_feld(p)
-        z = p[2]
-        if alt is None or float(z.max()) < 0.70:
-            return d
-        w = st(0.700, 0.786, z)
-        aus = np.array(d, dtype=np.float32)
-        for i in np.argwhere((w > 0) & (np.abs(d) < 0.040)):
-            i = tuple(i)
-            q = Vector((float(p[0][i]), float(p[1][i]), float(z[i])))
-            ort, n, _, _ = alt.bvh.find_nearest(q, 0.06)
-            if ort is not None:
-                g = (q - ort).length
-                aus[i] = d[i] * (1 - w[i]) + w[i] * (g if (q - ort).dot(n) >= 0 else -g)
-        return aus
+        return bein_feld(p) if ganz is None or float(p[2].max()) < 0.70 else ganz(p).astype(np.float32)
     pk, vier = F.netz_gespiegelt(feld, (0, -0.365, AB.z - 0.006), (0.245, 0.150, OBEN + 0.012), h)
     ob = F.netz_objekt('Beine', pk, vier, ['hp_haut'])
     F.beschneiden(ob, lambda c: c[:, 2] > OBEN + 0.003)

@@ -23,7 +23,7 @@ import sys
 
 import numpy as np
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 from mathutils.kdtree import KDTree
 
 import bewegung as B
@@ -269,8 +269,9 @@ def haut_vorbereiten(figur, einheit):
     figur.nach = []
     for n in [n for n, o in figur.objekte.items() if o.parent is None]:
         bpy.data.objects.remove(figur.objekte.pop(n))
+    fein = einheit == 'feenkoenigin' and E.fee_fein.ART
     for o in figur.objekte.values():
-        for u in list(o.data.uv_layers):
+        for u in [] if fein else list(o.data.uv_layers):
             o.data.uv_layers.remove(u)
     if einheit == 'feenkoenigin':
         return
@@ -351,6 +352,7 @@ def _clip(figur, einheit, name, fn, dauer):
     sk.animation_data.action = akt
     bilder = int(round(dauer * FPS))
     vorher = {}
+    fluegel = {n: [] for n in ('wing_up.L', 'wing_up.R', 'wing_low.L', 'wing_low.R') if n[:-2] + '2' + n[-2:] in sk.pose.bones}     # Feenkoenigin
     for i in range(bilder + 1):
         p = fn(figur, i / FPS, dauer)
         p = p if isinstance(p, B.Pose) else P(p)
@@ -364,6 +366,8 @@ def _clip(figur, einheit, name, fn, dauer):
                 pb.rotation_quaternion = q
             vorher[pb.name] = q
             pb.keyframe_insert('rotation_quaternion', frame=i)
+        for n, l in fluegel.items():
+            l.append(figur.lage(n).to_quaternion() @ figur.ruhe[n].inverted())
         sk.pose.bones['hips'].keyframe_insert('location', frame=i)
         if einheit == 'feenkoenigin':           # der Fuss gleitet im Knoechel, siehe fee_menue.fuss_schub
             for n in ('foot.L', 'foot.R'):
@@ -378,6 +382,13 @@ def _clip(figur, einheit, name, fn, dauer):
                 sk.pose.bones[n].location = figur.ruhe[n].inverted() @ getattr(p, 'schub', {}).get(n, Vector())
                 sk.pose.bones[n].keyframe_insert('location', frame=i)
     figur.zopf_t = None
+    if fluegel:                                 # die Spitzen biegen sich und laufen nach
+        figur.q = B.q
+        for n, werte in E.fee_fein.nachschwingen(figur, fluegel, FPS).items():
+            for i, d in enumerate(werte):
+                sk.pose.bones[n].rotation_quaternion = figur.ruhe[n].inverted() @ d @ figur.ruhe[n]
+                sk.pose.bones[n].keyframe_insert('rotation_quaternion', frame=i)
+            sk.pose.bones[n].rotation_quaternion = Quaternion()
     spur = sk.animation_data.nla_tracks.new()
     spur.name = name
     streifen = spur.strips.new(name, 0, akt)
@@ -518,6 +529,8 @@ def laden(einheit):
         figur.nach.append(FM.fuesse_schieben)
     if einheit == 'lamia_fein':
         figur.nach.append(LM.schieben)
+    if einheit in ('lamia_fein', 'harpie_fein', 'werwoelfin_wild', 'fuchsmagierin_natur') or 'wing_up2.L' in ob[d['skelett']].data.bones:
+        figur.schulterhub = B.SCHULTERHUB
     return figur
 
 
@@ -563,7 +576,8 @@ def exportieren(figur, einheit):
             figur = laden(einheit)              # mit dem Fuchsfeuer, dem Mittelfuss bzw. den Fingerknochen
     bpy.context.scene.render.fps = FPS
     entwurf = 'entwurf' in E.ARGS                # Standbild zum Begutachten: nur Bild 1 des Idle, das Spiel bleibt unberuehrt
-    for name, fn, dauer in CLIPS[einheit][:1] if entwurf else CLIPS[einheit]:
+    nur = next((a[4:].split(',') for a in E.ARGS if a.startswith('nur=')), None) if 'probe' in E.ARGS else None     # nur=idle,wave: schnellere Probe
+    for name, fn, dauer in CLIPS[einheit][:1] if entwurf else [c for c in CLIPS[einheit] if not nur or c[0] in nur]:
         _clip(figur, einheit, name, (lambda f, t, _: fn(f, 0.0, dauer)) if entwurf else fn, 2 / FPS if entwurf else dauer)
     for spur in figur.sk.animation_data.nla_tracks:
         spur.mute = False
@@ -574,7 +588,7 @@ def exportieren(figur, einheit):
         o.select_set(True)
     pfad = os.path.join(E.BASIS, 'werkbank', 'entwurf_%s.glb' % (DATEI[einheit] + E.ART_ENDUNG)) if entwurf else os.path.join(ZIEL, DATEI[einheit] + '.glb')
     if 'probe' in E.ARGS:                        # volle Clips zum Begutachten, das Spiel bleibt unberuehrt
-        pfad = os.path.join(E.BASIS, 'werkbank', 'probe_%s.glb' % DATEI[einheit])
+        pfad = os.path.join(E.BASIS, 'werkbank', 'probe_%s.glb' % (DATEI[einheit] + E.ART_ENDUNG))
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', use_selection=True, export_animations=True,
                               export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_frame_step=1,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_texcoords=True,

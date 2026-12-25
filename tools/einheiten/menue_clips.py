@@ -134,18 +134,18 @@ def greifen(fig, p, s, ziel, anteil, pol, zeigt, flaeche, punkte=None, knick=Non
     fig._legen(p, p.ort)
     schulter, ellbogen, hand, d, f = punkte or wolf.arm_punkte(s)
     l1, l2 = (ellbogen - schulter).length, (hand - ellbogen).length
-    a = fig.lage('upper_arm' + e).translation
-    n = ziel - a
-    weite = min(max(n.length, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.995)
-    n.normalize()
-    pol = V(pol)
-    pol = (pol - n * pol.dot(n)).normalized()
-    ca = (l1 * l1 + weite * weite - l2 * l2) / (2 * l1 * weite)
-    ober = n * ca + pol * math.sqrt(max(0.0, 1.0 - ca * ca))
-    unter = (n * weite - ober * l1).normalized()
     go, gu, gh = (fig.G(p, k + e) for k in ('upper_arm', 'forearm', 'hand'))
-    r1 = (go @ d).rotation_difference(ober)
-    zo = r1 @ go
+    zo, pol0 = go, V(pol)
+    for _ in range(5 if fig.schulterhub else 1):            # die Schulter geht mit dem Arm mit, ihr Gelenk haengt also vom Ergebnis ab
+        n = ziel - fig.gelenk(p, s, zo)
+        weite = min(max(n.length, abs(l1 - l2) + 1e-3), (l1 + l2) * 0.995)
+        n.normalize()
+        pol = (pol0 - n * pol0.dot(n)).normalized()
+        ca = (l1 * l1 + weite * weite - l2 * l2) / (2 * l1 * weite)
+        ober = n * ca + pol * math.sqrt(max(0.0, 1.0 - ca * ca))
+        unter = (n * weite - ober * l1).normalized()
+        r1 = (go @ d).rotation_difference(ober)
+        zo = r1 @ go
     zu = (r1 @ gu @ f).rotation_difference(unter) @ r1 @ gu
     # Hand: Finger und Handflaeche ausrichten (in Ruhe zeigt die Flaeche zum Koerper)
 

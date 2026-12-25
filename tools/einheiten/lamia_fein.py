@@ -614,7 +614,7 @@ def figur_bauen():
                 aus[i] = r[i] * (1 - w[i]) + w[i] * (g if (q - ort).dot(n) >= 0 else -g)
         return aus
     grob = E.MODUS == 'sheets'                      # dort sind keine einzelnen Schuppen zu sehen
-    rumpf = rumpf_netz(schwanz_dazu, *((0.0036, 40000) if grob else ()))
+    rumpf = rumpf_netz(schwanz_dazu, *((0.0036,) if grob else ()))
     co, _ = F.punkte(rumpf)
     unten = np.nonzero(co[:, 2] < 1.0)[0]
     a = rumpf.data.color_attributes['farbe']
@@ -623,6 +623,9 @@ def figur_bauen():
         if np.abs(c - haut).max() > 1e-4:
             a.data[int(i)].color = (*c, 1.0)
     alt.gewichte(rumpf, skelett)
+    E.log(F.gewichte_glaetten(rumpf, 1.00, F.HALS_SCHNITT, arm_punkte))
+    if grob:
+        F.duenner(rumpf, 40000)                     # erst nach dem Glaetten: ausgeduennt sind die Kanten ungleich lang, dann wird es fleckig
     K.E = E
     kopf = F.kopf_bauen(m, arm, h=0.0018, punkte_ziel=60000 if grob else 400000)      # nicht ausduennen: sonst verschmieren die Schuppen
     F.kopf_gewichte(kopf, m, alt, skelett)
@@ -682,4 +685,6 @@ def figur_bauen():
     if E.MODUS in ('sheets', 'bild', 'entwurf'):
         fuer_sheets(teile)
     E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.vertices)) for o in teile))
-    return Figur(skelett, koerper, arm_punkte, L.HUEFTE, L.KNIE, L.KNOECHEL, {o.name: o for o in teile})
+    figur = Figur(skelett, koerper, arm_punkte, L.HUEFTE, L.KNIE, L.KNOECHEL, {o.name: o for o in teile})
+    figur.schulterhub = B.SCHULTERHUB
+    return figur

@@ -3,7 +3,7 @@
 
 Nutzervorgabe 2026-12-23: Gesicht, Haende, Haare und Brustform der beiden waren zu grob. Hier stehen
 die gemeinsamen Teile: Kopf mit Lidern, Nase, Lippen, Ohren, Unterkiefer und Augaepfeln, Rumpf mit
-Schluesselbein, natuerlicher Brust und Bauchnabel, Hand mit Gelenken und Naegeln, Haar aus vielen
+Schluesselbein, Schulterblaettern, natuerlicher Brust und Bauchnabel, Hand mit Gelenken und Naegeln, Haar aus vielen
 duennen Straehnen. lamia_fein.py und harpie_fein.py setzen sie auf die Figuren der Sheets.
 
 Technik wie in wolf_wild.py: Abstandsfelder, Netz aus Surface Nets, Farbe je Punkt (Attribut `farbe`).
@@ -287,6 +287,31 @@ def brust_feld(p, g):
     return weich_min(d, kegel(p, (0.1120, -0.0300, 1.3300), (0.0800, -0.0640, 1.2880), 0.0260 * g, 0.0400 * g), 0.018)   # zur Achsel
 
 
+# Schultern und Ruecken seit 2026-12-25: vorher lagen dort weich verschmolzene Kugeln, die den Ruecken wie ein Polster aufblaehten.
+# Jetzt liegen Schulterblatt, Schulterblattgraete und Wirbelrinne als flaches Relief von wenigen Millimetern auf dem Brustkorb.
+SCHULTERBLATT = 0.0100          # so weit steht es vor (vorher rund 0.013)
+GRAETE = 0.0026
+RINNE = 0.0036
+STRECKER = 0.0030            # Rueckenstrecker neben der Rinne
+KAPUZE = 0.0024              # unterer Zug des Kapuzenmuskels, laeuft als V zur Wirbelsaeule
+
+
+def _dreieck(x, z, ecken):
+    """Abstand in der Flaeche x/z zum Rand des Dreiecks, innen positiv. Ecken gegen den Uhrzeigersinn (x nach rechts, z nach oben)."""
+    d = None
+    for (ax, az), (bx, bz) in zip(ecken, ecken[1:] + ecken[:1]):
+        l = math.hypot(bx - ax, bz - az)
+        s = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / l
+        d = s if d is None else -weich_max(-d, -s, 0.022)      # runde Ecken, keine Grate
+    return d
+
+
+def _strecke(x, z, a, b):
+    ux, uz = b[0] - a[0], b[1] - a[1]
+    t = np.clip(((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz), 0, 1)
+    return np.sqrt((x - a[0] - ux * t) ** 2 + (z - a[1] - uz * t) ** 2), t
+
+
 def rumpf_feld(p, m, brust=True):
     x, y, z = p
     rx, ry, cy = (_tab(m.rumpf, z, k) for k in (1, 2, 3))
@@ -296,10 +321,12 @@ def rumpf_feld(p, m, brust=True):
     d = (g - 1) * np.minimum(rx, ry)
     d = np.maximum(d, np.maximum(m.rumpf[0][0] - z, z - m.rumpf[-1][0]))
     sx, sy, sz = m.schulter
-    d = weich_min(d, ei(p, (0.058, 0.004, 1.300), (0.082, 0.086, 0.112)), 0.030)                    # Brustkorb
-    d = weich_min(d, ei(p, (0.085, 0.004, sz - 0.004), (0.078, 0.056, 0.042)), 0.030)               # Schulterguertel
-    d = weich_min(d, kegel(p, (0.026, 0.020, 1.480), (sx - 0.022, 0.010, sz + 0.012), 0.026, 0.027), 0.040)     # Kapuzenmuskel
-    d = weich_min(d, ei(p, (0.074, 0.066, 1.300), (0.044, 0.026, 0.066)), 0.024)                    # Schulterblatt
+    k, h = sx / 0.153, sz - 1.374                       # Masse gelten fuer die Schulter der Lamia
+    d = weich_min(d, ei(p, (0.050, 0.004, 1.300), (0.086, 0.082, 0.115)), 0.026)                    # Brustkorb
+    d = weich_min(d, ei(p, (0.080 * k, 0.006, sz - 0.004), (0.080 * k, 0.050, 0.042)), 0.034)       # Schulterguertel
+    d = weich_min(d, kegel(p, (0.020, 0.022, 1.490 + h), (sx - 0.020, 0.012, sz + 0.010), 0.024, 0.027), 0.055)       # Kapuzenmuskel oben
+    # breiter Rueckenmuskel: von den Rippen unter der Achsel zum Arm, bildet die hintere Achselfalte
+    d = weich_min(d, kegel(p, (0.074, 0.024, 1.160), (sx - 0.026, 0.024, sz - 0.050), 0.012, 0.034), 0.042)
     if brust:
         d = weich_min(d, brust_feld(p, m.brust), 0.022)
     d = weich_min(d, kegel(p, (0.014, -0.0500, sz + 0.026), (0.070, -0.0440, sz + 0.032), 0.0072, 0.0064), 0.016)       # Schluesselbein
@@ -311,9 +338,19 @@ def rumpf_feld(p, m, brust=True):
     rippe = 1.215 - 1.05 * np.maximum(x - 0.012, 0) ** 1.15
     d = d + 0.0013 * vorn * _glocke(z - rippe + 0.006, 0.014) * st(0.010, 0.030, x) * (1 - st(0.075, 0.105, x))
     d = weich_min(d, ei(p, (0.108, -0.052, 0.992), (0.024, 0.022, 0.030)), 0.030)                   # Beckenkamm
-    # Ruecken: Rinne der Wirbelsaeule
-    hinten = st(0.0, 0.5, v / ry)
-    d = d + hinten * st(0.94, 1.02, z) * (1 - st(1.38, 1.44, z)) * (0.0045 * _glocke(x, 0.014) - 0.0018 * _glocke(x - 0.034, 0.018))
+    # Ruecken als Relief
+    hinten = st(0.10, 0.45, v / ry)
+    zh = z - h
+    blatt = _dreieck(x / k, zh, [(0.050, 1.360), (0.068, 1.246), (0.146, 1.372)])
+    d = d - hinten * SCHULTERBLATT * st(-0.020, 0.020, blatt)
+    lang, t = _strecke(x / k, zh, (0.058, 1.350), (0.140, 1.388))
+    d = d - hinten * GRAETE * _glocke(lang, 0.012) * st(0.0, 0.40, t)          # laeuft innen aus, sonst Knubbel am Eck
+    # Wirbelrinne: im Kreuz tiefer, zwischen den Schulterblaettern flach und breit; daneben der Rueckenstrecker
+    kreuz = 1 - st(1.16, 1.30, z)
+    laengs = st(0.94, 1.02, z) * (1 - st(1.36, 1.44, z))
+    d = d + hinten * laengs * (RINNE * (0.75 + 0.55 * kreuz) * _glocke(x, 0.013 + 0.004 * (1 - kreuz)) - STRECKER * (0.35 + 0.65 * kreuz) * _glocke(x - 0.034, 0.017))
+    zug, t = _strecke(x / k, zh, (0.056, 1.345), (0.014, 1.205))
+    d = d - hinten * KAPUZE * _glocke(zug, 0.013) * st(0.0, 0.35, t) * (1.2 - 0.8 * t)
     return d
 
 
@@ -326,6 +363,18 @@ def nabel_schneiden(d, p, m):
     c = nabel_ort(m)
     d = d + 0.0030 * _glocke(np.sqrt(p[0] ** 2 + (0.8 * (p[2] - c[2])) ** 2 + (p[1] - c[1]) ** 2), 0.012)       # Mulde
     return weich_max(d, -ei(p, (0.0, c[1] - 0.001, c[2] - 0.0005), (0.0046, 0.0140, 0.0074)), 0.0035)
+
+
+def schultermuskel(d, p, S, r):
+    """Deltamuskel: setzt vorn am Schluesselbein, aussen am Schulterdach und hinten an der Graete an und laeuft auf halbem Oberarm
+    zusammen. d = Feld des Arms, S = Schultergelenk, r = Richtung des Oberarms."""
+    oben = V(math.sin(math.radians(45)), 0, math.cos(math.radians(45)))
+    ansatz = S + r * 0.135 + oben * 0.006
+    def ast(a, ra, rb):
+        return kegel(p, tuple(a), tuple(ansatz), ra, rb)
+    delta = weich_min(ast(S + oben * 0.006 + r * 0.012, 0.0400, 0.0180), ast(S + V(-0.030, 0.030, -0.002), 0.0290, 0.0170), 0.020)
+    delta = weich_min(delta, ast(S + V(-0.026, -0.018, 0.002), 0.0260, 0.0160), 0.020)
+    return weich_min(d, delta, 0.022)
 
 
 def menschenarm(p, m, arm_punkte, nur_ober=False):
@@ -352,10 +401,10 @@ def menschenarm(p, m, arm_punkte, nur_ober=False):
     ober = ast(S, d, lo, [(0.0, 0.0390), (0.05, 0.0385), (0.12, 0.0355), (0.19, 0.0325), (lo, 0.0300)], (1.0, 1.0),
                [(0.045, 0.045, 0.0055, 0), (0.135, 0.050, 0.0055, 1), (0.125, 0.055, 0.0055, -1)])
     if nur_ober:
-        return ober
+        return schultermuskel(ober, p, S, d)
     unter = ast(L, f, lu + 0.02, [(0.0, 0.0300), (0.05, 0.0325), (0.09, 0.0318), (0.15, 0.0275), (0.21, 0.0245), (lu + 0.02, 0.0240)], (0.98, 0.80),
                 [(0.055, 0.050, 0.0030, 0), (0.0, 0.018, 0.0035, -1)])
-    return weich_min(ober, unter, 0.008)
+    return schultermuskel(weich_min(ober, unter, 0.008), p, S, d)
 
 
 def hals_feld(p, m):
@@ -478,6 +527,90 @@ def duenner(ob, ziel):
         E.anwenden(ob)
     ob.data.polygons.foreach_set('use_smooth', [True] * len(ob.data.polygons))
     return ob
+
+
+ARM_KNOCHEN = ('upper_arm', 'forearm', 'hand', 'sec', 'prim', 'finger')
+ACHSEL = (0.046, 0.120)         # Abstand von der Achse des Oberarms, ueber den das Armgewicht am Rumpf auslaeuft
+FLANKE = 0.6                    # so viel vom Armgewicht unter der Achsel geht an die Schulter
+
+
+def gewichte_glaetten(ob, z_von, z_bis, arm_punkte, weit=0.018):
+    """Haut.gewichte mittelt sechs Punkte des alten groben Koerpers: das springt von Punkt zu Punkt. Hier laufen die Gewichte
+    ueber die Kanten des Netzes glatt; an den Naehten zu Kopf und Becken bleiben sie, wie sie sind."""
+    me = ob.data
+    n = len(me.vertices)
+    co, _ = punkte(ob)
+    w = np.zeros((n, len(ob.vertex_groups)), dtype=np.float32)
+    for v in me.vertices:
+        for g in v.groups:
+            w[v.index, g.group] = g.weight
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    ed = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get('vertices', ed)
+    a, b = ed.reshape(-1, 2).T
+    grad = np.maximum(np.bincount(np.r_[a, b], minlength=n), 1)[:, None]
+    frei = (st(z_von, z_von + 0.05, co[:, 2]) * (1 - st(z_bis - 0.03, z_bis, co[:, 2])))[:, None].astype(np.float32)
+    kante = float(np.median(np.linalg.norm(co[a] - co[b], axis=1)))
+    runden = int(round((weit / kante) ** 2 / 0.3))          # so oft, dass es auf rund weit Meter verlaeuft
+    vorher = np.abs(w[a] - w[b]).sum(1).max() / 2
+    for _ in range(runden):
+        su = np.stack([np.bincount(a, w[b, c], n) + np.bincount(b, w[a, c], n) for c in range(w.shape[1])], axis=1)
+        w += (0.6 * frei * (su / grad - w)).astype(np.float32)
+    # Bone Heat gibt der Flanke bis 17 cm unter dem Schultergelenk Armgewicht, das dort ploetzlich endet: mit gesenktem Arm
+    # stand da eine waagrechte Kante. Am Rumpf laeuft es darum rund um die Achsel aus.
+    S, _, _, richtung, _ = arm_punkte(1)
+    q = np.stack([np.abs(co[:, 0]) - S.x, co[:, 1] - S.y, co[:, 2] - S.z], axis=1)
+    t = np.maximum(q @ np.array(richtung), 0.0)[:, None]
+    ab = np.linalg.norm(q - t * np.array(richtung), axis=1)
+    bleibt = np.where(q[:, 0] < 0.05, 1 - st(ACHSEL[0], ACHSEL[1], ab), 1.0)
+    # Am Rumpf duerfen sich nie mehr als vier Knochen ueberlappen (siehe unten): Huefte endet, wo die Schulter anfaengt, der Hals
+    # reicht nicht unter das Schultergelenk, und nur der Oberarm derselben Seite wirkt dort.
+    z = co[:, 2] - S.z
+    rumpf = q[:, 0] < 0.05
+    for g in ob.vertex_groups:
+        if g.name.startswith(ARM_KNOCHEN):
+            if not g.name.startswith('upper_arm'):          # Unterarm, Hand und Schwingen am Rumpf gehen an den Oberarm
+                w[rumpf, ob.vertex_groups['upper_arm' + g.name[-2:]].index] += w[rumpf, g.index]
+                w[rumpf, g.index] = 0
+    for g in ob.vertex_groups:
+        seite = np.sign(co[:, 0]) * {'.L': 1, '.R': -1}.get(g.name[-2:], 0)
+        f = np.where(seite < 0, 1 - st(0.0, 0.03, np.abs(co[:, 0])), 1.0)
+        if g.name.startswith('upper_arm'):
+            f = f * bleibt
+        elif g.name.startswith('shoulder'):
+            f = f * st(-0.165, -0.060, z)
+        elif g.name.startswith(('hips', 'thigh', 'tail', 'shin')):
+            f = 1 - st(-0.260, -0.165, z)
+        elif g.name.startswith(('neck', 'head')):
+            f = st(-0.090, 0.0, z)
+        elif g.name == 'spine':
+            f = 1 - st(-0.150, -0.030, z)
+        else:
+            continue
+        w[:, g.index] *= np.where(rumpf, f, 1.0)
+    # Dreht sich der Oberarm um die eigene Achse, zoege er die Flanke als Spitze mit heraus: dort uebernimmt die Schulter einen Teil.
+    ab_gabe = FLANKE * st(0.040, 0.080, ab) * (1 - st(0.02, 0.05, q[:, 0]))
+    for e in ('.L', '.R'):
+        i, j = (ob.vertex_groups[n + e].index for n in ('upper_arm', 'shoulder'))
+        teil = w[:, i] * ab_gabe
+        w[:, i] -= teil
+        w[:, j] += teil
+    leer = w.sum(1) < 1e-4
+    w[leer, ob.vertex_groups['chest'].index] = 1.0
+    w /= w.sum(1, keepdims=True)
+    ob_teil = rumpf & (z > -0.35) & (z < 0.02)
+    fuenft = np.sort(w[ob_teil], axis=1)[:, -5]
+    # GLB speichert vier Knochen je Punkt. Schneidet der Export den Rest hart ab, laeuft dort eine gezackte Falte ueber den
+    # Ruecken. Darum weich: wer dem fuenftgroessten Gewicht nahe kommt,
+    # laeuft bis dort auf null aus, auch ohne Knick (blosses Abziehen liess an der Flanke eine feine Linie stehen).
+    w *= st(0.0, 0.75, 1 - np.sort(w, axis=1)[:, -5][:, None] / np.maximum(w, 1e-9))
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    for g in ob.vertex_groups:
+        z = w[:, g.index]
+        g.remove(np.nonzero(z <= 0)[0].tolist())
+        for i in np.nonzero(z > 0)[0]:
+            g.add([int(i)], float(z[i]), 'REPLACE')
+    return 'fuenfter Knochen am Rumpf ueber 0.005 bei %d Punkten, hoechstens %.3f; ' % ((fuenft > 0.005).sum(), fuenft.max()) + '%d Punkte, Kante %.1f mm, %d Runden, groesster Gewichtssprung je Kante %.2f -> %.2f' % (n, kante * 1000, runden, vorher, np.abs(w[a] - w[b]).sum(1).max() / 2)
 
 
 def farbe_setzen(ob, rgb):

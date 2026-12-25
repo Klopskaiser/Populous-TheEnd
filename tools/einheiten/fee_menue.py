@@ -532,9 +532,9 @@ def _flaechen(fig):
         sohle = np.zeros(len(ort), dtype=bool)
         for f in me.polygons:
             name = me.materials[f.material_index].name
-            if name in ('fk_sohle', 'fk_rosa', 'fk_rand'):
+            if name in ('fk_sohle', 'fk_rosa', 'fk_rand', 'Schuh_Sohle', 'Schuh_Latex', 'Schuh_Einfassung', 'Schuh_Schleife'):
                 schuh[list(f.vertices)] = True
-            if name == 'fk_sohle':
+            if name in ('fk_sohle', 'Schuh_Sohle'):
                 sohle[list(f.vertices)] = True
         rechts = ort[:, 0] < -0.60
         rumpf_ = _teil(fig, frei & (np.abs(ort[:, 0]) < FELD[0]) & (ort[:, 2] > FELD[1]) & (ort[:, 2] < FELD[2]))

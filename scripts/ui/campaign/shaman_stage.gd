@@ -152,8 +152,8 @@ func _add_ember() -> void:
 	skeletons[0].add_child(ember)
 
 
-## A body with fur gets its shells, one with skin or scales shows the colours of its points; the
-## other parts keep the materials of the model.
+## A body with fur gets its shells, one with skin or scales shows the colours of its points, the
+## wings of the fairy queen shimmer; the other parts keep the materials of the model.
 func _dress(inst: MeshInstance3D) -> void:
 	for s in range(inst.mesh.get_surface_count()):
 		var mat: Material = inst.mesh.surface_get_material(s)
@@ -161,6 +161,16 @@ func _dress(inst: MeshInstance3D) -> void:
 			inst.set_surface_override_material(s, fur_material(FUR_SHELLS))
 		elif mat is BaseMaterial3D and mat.resource_name.begins_with("koerper"):
 			(mat as BaseMaterial3D).vertex_color_use_as_albedo = true
+		elif mat is BaseMaterial3D and mat.resource_name.begins_with("fee_fluegel"):
+			inst.set_surface_override_material(s, wing_material((mat as BaseMaterial3D).albedo_texture))
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func wing_material(picture: Texture2D) -> ShaderMaterial:
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = load("res://shaders/fairy_wing.gdshader")
+	mat.set_shader_parameter("picture", picture)
+	return mat
 
 
 ## Skin plus `shells` layers, chained through next_pass.
