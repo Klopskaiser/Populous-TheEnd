@@ -29,14 +29,16 @@ der Wölfin ihre Zukunft. Einzelheiten in `07_mission_1_3_dorf.md`. Neu: Hütte.
 Über einen Bergpfad in die schwach bewachte Basis, die Technikerhütte zerstören, dann mit eigenen Kriegern
 die Armee der Harpie schlagen. Erste Spur zum Ritual. Gebaut, Einzelheiten in `08_mission_1_4_hintertuer.md`. Neu: Kaserne.
 
-**I.5 Die drei Steine** · Steinhain · Totems einnehmen · mit Basis · 20 min
-Drei alte Totems, die die Harpie ausgraben lässt. An jedem durchflutet sie die Magie erneut; am
-dritten begreift sie den weiten Sprung, und die Harpie wird aufmerksam. Neu: Försterei und
-Baumwachstum.
+**I.5 Der Dornenring** · Dornenwelt · Durchbruch und Schlacht · mit Basis · 25 bis 30 min
+In der Dornenwildnis gelandet: freischlagen, vom Hügel den Weg finden, die Pläne der Werkstatt holen und mit der Feuerramme
+den magischen Dornenring um die Grabungsstätte durchbrechen, während das Heer des Gegners auf bis zu 300 Leute wächst. Die Steine sind
+schon fort, die Wölfin springt ihnen mit bis zu 30 Leuten hinterher. Fassung des Nutzers vom 2026-12-24, Einzelheiten in `09_mission_1_5_drei_steine.md`. Neu: Werkstatt mit Feuerramme.
 
-**I.6 Der weite Sprung** · Kahle Höhe · Durchhalten · mit Basis · 15 min
-Die Harpie kommt selbst, mit ihrer ganzen Armee. Kraft für den weiten Sprung sammeln (aus der
-lebenden Bevölkerung) und am Steinkreis springen; mit kommt, wer bei ihr steht. Neu: Wachturm.
+**I.6 Der weite Sprung** · Kahle Höhe · Abfangen, verteidigen, entkommen · mit Basis · 15 bis 20 min
+Den Wagen mit den Steinen vor der Festung der Harpie abfangen. Bis die Harpie da ist, studiert die Wölfin die Schrift, ihre Leute bauen
+derweil eine Verteidigung. Das Gespräch mit der Harpie scheitert, die Schlacht nicht, doch es kommen immer neue Truppen. Ein Reh führt sie
+zum Totem, dort lernt sie den langen Sprung und entkommt allein. Fassung des Nutzers vom 2026-12-24, Einzelheiten in
+`10_mission_1_6_weiter_sprung.md`. Neu: Försterei.
 
 ## II. Lamia: Das Wort und das Wasser
 
@@ -45,6 +47,7 @@ schnell, Stamm heilt schneller, Bekehrschutz, sie schwimmt) machen aus der Kampa
 Glauben, Wasser und Gelände statt über Schlachten.
 
 **II.1 Die Stimme im Wasser** · Perlgrund · Sammeln und Bekehren · ohne Basis · 12 min
+(Neuer Entwurf vom 2026-12-25 in `11_mission_2_1_stimme_im_wasser.md`, noch nicht abgenommen; hier der alte Umriss.)
 Ein flaches Meer voller Sandinseln. Die Lamia hat sechs Prediger bei sich; sie selbst schwimmt
 geradeaus, ihre Leute brauchen die Sandbänke. Ziel: mit mindestens 30 Gläubigen den versunkenen
 Schrein erreichen. Fischer und versprengte Wachen werden bekehrt, bemannte Wachtürme umgangen.
@@ -69,7 +72,7 @@ der anderen Seite.
 Bausteine: B06, B10, B29.
 
 **II.4 Die Fremde im Schilf** · Tausendbecken · Verteidigung mit Geländezauber · mit Basis · 15 min
-Auf einer Außeninsel ist eine Wölfin mit einem Häuflein Leute gelandet. Hinter ihr her kommen
+Auf einer Außeninsel ist eine Wölfin gelandet, allein (seit 2026-12-24, siehe I.6). Hinter ihr her kommen
 die Jäger der Harpie, mit Luftschiffen und über Landbrücken, und behandeln die Dörfer der Lamia
 als Feindesland. Ziel: 15 Minuten lang keine der vier Inselsiedlungen verlieren. Nebenziel: Die
 Insel der Fremden bleibt unberührt.
@@ -138,7 +141,7 @@ Zauberreichweite, Bautempo +50 %) machen sie zur Saboteurin aus der Ferne. Die W
 sie als Figur ohne Zauber, die überleben muss.
 
 **IV.1 Besuch** · Stillwinkel · Aufbau auf Zeit, verdeckt · mit kleiner Basis · 12 min
-Die Wölfin kommt mit 30 erschöpften Leuten und bittet um Gehör. Späherschiffe der Harpie
+Die Wölfin kommt mit 30 erschöpften Leuten (offen, woher; aus I.6 entkommt sie allein) und bittet um Gehör. Späherschiffe der Harpie
 kreisen. Ziel: in zehn Minuten Unterkunft für alle 30 bauen; bei jedem der drei Überflüge darf
 kein Fremder im Freien stehen.
 Kniff: Ihr Bautempo; und Verstecken statt Kämpfen. Wer zu oft gesehen wird, verkürzt die Zeit
@@ -288,8 +291,8 @@ Neu: die vier Goleminnen (ab jetzt als Zauber). Bausteine: B15, B02, B03, B20, B
 | I.2 | Funkenflug | Ausbruch, Befreiung | Spanwelt | nein | Feuerball |
 | I.3 | Unter eigenem Dach | Dorfbau, Abfangen | Nebeltal | ja | Hütte |
 | I.4 | Die Hintertür | Diebstahl, Abwehrschlacht | Furtwacht | ja | Kaserne |
-| I.5 | Die drei Steine | Totems einnehmen | Steinhain | ja | Försterei, Baumwachstum |
-| I.6 | Der weite Sprung | Durchhalten | Kahle Höhe | ja | Wachturm |
+| I.5 | Der Dornenring | Durchbruch und Schlacht | Dornenwelt | ja | Werkstatt mit Feuerramme |
+| I.6 | Der weite Sprung | Abfangen, verteidigen, entkommen | Kahle Höhe | ja | Försterei |
 | II.1 | Die Stimme im Wasser | Sammeln, Bekehren | Perlgrund | nein | Hypnose |
 | II.2 | Vier Stimmen | Sieg durch Bekehrung | Hütergrund | ja | Tempel, Prediger |
 | II.3 | Streit am Totemgrund | Totems halten | Totemgrund | Lager | – |

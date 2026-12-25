@@ -85,10 +85,9 @@ Weglaufen, Aufhalten und Nichtfüttern.
 - **Nur Schamaninnen reisen.** Der Sprung nimmt mit, wer nahe bei ihr steht. Deshalb beginnt man
   auf einer neuen Welt klein, und deshalb gibt es Missionen ohne Basis.
 - **Eine Welt weiter.** Der gewöhnliche Sprung reicht nur zur Nachbarwelt. So ist die Wölfin
-  bisher geflohen, ohne zu wissen, was sie tat. Der **weite Sprung** (Teleport) ist ein Zauber,
-  den sie am Ende ihrer Kampagne meistert. Im Spiel ist er ein Zauber mit teurer Ladung: Er lädt
-  aus Mana, also aus lebender Bevölkerung, und beendet die Mission. Wie viele Anhänger im Kreis
-  stehen, zählt als Ergebnis.
+  bisher geflohen, ohne zu wissen, was sie tat. Der **weite Sprung** ist kein Zauber im Spiel (Nutzervorgabe 2026-12-24). Sie
+  lernt ihn am Ende ihrer Kampagne an einem Totem, sammelt dort Mana aus der lebenden Bevölkerung und springt. Er trägt nur sie
+  selbst: Anhänger und Steine bleiben zurück.
 - **Eine Welt kann untergehen.** Der Weltbruch ist im Spiel vorhanden. Wo eine Göttin erscheint,
   bleibt von der Welt nichts.
 
@@ -117,7 +116,7 @@ Lamia, als Verbündete der Feenkönigin, als Saboteurin gegen die Harpie, am End
 |---|---|---|
 | 1 | Die Wölfin wird gejagt und findet Anhänger | I.1–I.4 |
 | 1 | Lamia und Echse bereiten ihre Rituale vor | II.1–II.3, III.1–III.4 |
-| 2 | Die Harpie kehrt zurück; die Wölfin springt weit | I.5 |
+| 2 | Die Harpie kehrt zurück; die Wölfin springt weit | I.6 |
 | 3 | Die Wölfin landet bei der Lamia, die Jäger der Harpie hinterher | II.4 |
 | 3 | Ritualplätze werden fertig | II.5, III.5 |
 | 4 | Die Wölfin bei der Feenkönigin; die Harpie greift an | IV.1, IV.2 |
@@ -156,12 +155,12 @@ Leihgaben dieser Mission (Erbeutetes, Hilfe anderer). Jede Mission bringt **ein*
 Element (Vorgabe 2026-12-20; ausnahmsweise zwei, wenn das eine ohne das andere sinnlos ist), und
 ihr Ziel verlangt genau dieses. Für Kampagne I ist das in `04_kampagne_1_woelfin.md` umgesetzt;
 die Tabellenzeilen II bis VI stammen aus dem Umriss davor und sind noch nicht darauf gekürzt.
-Schwarm stand im Umriss bei der Wölfin und ist dort herausgefallen; er muss später einen Platz
-finden.
+Schwarm und (Nutzervorgabe 2026-12-24) Baumwachstum standen im Umriss bei der Wölfin und sind dort herausgefallen;
+sie müssen später einen Platz finden.
 
 | Kampagne | Zauber (zum ersten Mal) | Gebäude | Einheiten, Fahrzeuge | Sonstiges |
 |---|---|---|---|---|
-| I Werwölfin | Feuerball, Baumwachstum | Hütte, Kaserne, Försterei, Wachturm (Reinkarnationsplatz und Holzstation stellt das Skript) | Brave, Krieger | je Mission eine Neuerung (Vorgabe 2026-12-20); der Weltensprung ist nie ein Zauber in der Leiste |
+| I Werwölfin | Feuerball | Hütte, Kaserne, Werkstatt (nur Feuerramme), Försterei (Reinkarnationsplatz und Holzstation stellt das Skript) | Brave, Krieger | je Mission eine Neuerung (Vorgabe 2026-12-20); der Weltensprung ist nie ein Zauber in der Leiste |
 | II Lamia | Hypnose, Absinken, Ebene | Tempel | Prediger | Totemdienst an fremden Totems |
 | III Echse | Erdbeben, Vulkan, Feuerregen | Feuertempel | Feuerkrieger | Hütte Stufe 3–5, Totem der Vulkanwelt |
 | IV Feenkönigin | Tornado, Supertornado | – | kleiner Stamm, Leihgaben der Wölfin | Reichweite und Bautempo als Schlüssel |
@@ -212,7 +211,7 @@ Aus `anhang_technik_inventar.md` (geprüft am Code, Stand 2026-12-19):
 | B07 | Bestimmten Zauber einsetzen (N-mal oder auf ein Ziel) | S |
 | B08 | Gebäude oder Einheit beschützen bzw. unzerstört einnehmen | S |
 | B09 | Bekehrungen zählen | S |
-| B10 | Feindliche Schamanin als Gegnerin mit Skript (statt Skirmish-KI) | M |
+| B10 | Feindliche Schamanin als Gegnerin mit Skript (statt Skirmish-KI); gebaut 2026-12-24 als `MissionShaman` | M |
 | B11 | Passiver oder neutraler Stamm (ohne KI) | S–M |
 | B12 | Verbündete KI (Bündnisse) | L |
 | B13 | Mehrere Schamaninnen auf Spielerseite mit eigenen Zaubern | L |
@@ -232,7 +231,7 @@ Aus `anhang_technik_inventar.md` (geprüft am Code, Stand 2026-12-19):
 | B27 | Gaben der Drachenmaid bzw. der Feenkönigin | L |
 | B28 | Sonstiges, in der Mission beschrieben | – |
 | B29 | Neue Welt (Generator und Aussehen) | M je Welt |
-| B30 | Weiter Sprung (Zauber, der die Mission beendet und zählt, wer mitkommt) | S–M |
+| B30 | Weiter Sprung (Mana am Totem sammeln, dann endet die Mission; seit 2026-12-24 kein Zauber, niemand kommt mit) | S |
 | B31 | Abrufbare Hilfe einer verbündeten Schamanin (Knopf mit Abklingzeit) | M |
 | B32 | Entdeckung und Alarm (wer gesehen wird, löst Verstärkung aus) | M |
 
@@ -241,6 +240,9 @@ Aus `anhang_technik_inventar.md` (geprüft am Code, Stand 2026-12-19):
 1. **Göttinnen:** Sternengöttin = Engelsgolemin (Lamia), Sonnengöttin = Dämonengolemin (Echse),
    Erdgöttin = Genesisgolemin (Fuchsmagierin). Die Genesisgolemin frisst das eigene Volk, das
    passt zu den Opfern der Fuchsmagierin.
+   **Neue Vorgabe (2026-12-25, beim Trailertext):** Ehrgeiz = Golemin (Harpie), Stärke = Dämonengolemin
+   (Echse), Wachstum = Genesisgolemin (Lamia), Anmut = Engelsgolemin (Fuchsmagierin). In
+   Kampagnentexten und Missionen noch nicht nachgezogen (dort weiter Mond, Sonne, Sterne, Erde).
 2. **Der Sprung der Wölfin** (geklärt 2026-12-20): Am Totem im Dorf der Jäger durchflutet sie
    Magie, und sie springt zum ersten Mal, eine Welt weit. Den weiten Sprung meistert sie am Ende
    von Kampagne I. Keiner der beiden Sprünge steht in der Zauberleiste.

@@ -18,8 +18,8 @@ dass beide Stellen je Karte verzweigen. Die erste neue Welt, die Dornwildnis, is
 |---|---|---|---|---|
 | **Dornwildnis** (gebaut) | I.1 | Wald, quer durch die Welt der Dornkamm mit zwei Pässen, Bau der Wölfin im Südwesten, Dorf Federhang auf einer Terrasse im Nordosten, Totemhügel; grün, dunstig. Steckbrief in `04_kampagne_1_woelfin.md` | Heimat der Wölfin; ein Dorf der Harpie | nein (zwei ungleiche Hälften) |
 | **Spanwelt** (gebaut) | I.2 | Kahlschlag mit Baumstümpfen, sandige Grube in zwei Stufen mit dem großen Feuer, drei Sägewerke, Anhöhe im Nordosten, Sprungstein im Felsenring im Nordwesten; fahl, staubig | Arbeitswelt der Harpie | bedingt |
-| **Steinhain** | I.5 | lichter Hain mit drei alten Totems auf flachen Kuppen, dazwischen Gruben und Schleifspuren der Kolonnen | Grabungswelt der Harpie | bedingt |
-| **Kahle Höhe** | I.6 | baumarme Kuppe mit Steinkreis auf dem Gipfel, drei Hänge, ringsum Abbruch | niemandem | nein |
+| **Dornenwelt** (bisher Steinhain) | I.5 | Dornenwildnis mit Aussichtshügel und zugewachsenem Dorf; im Norden, hinter einem Ring magischer Dornen, die Grabungsstätte mit drei leeren Gruben (2026-12-24) | Grabungswelt der Harpie | bedingt |
+| **Kahle Höhe** | I.6 | grauer Fels ohne Bäume, Regen; im Norden die Festung der Harpie auf einer Hochfläche mit dem einzigen Wald, ganz im Südosten eine weite Mulde für die Siedlung, abseits ein Totem; 432 Zellen, die anderen Missionswelten haben 288 (2026-12-24) | Festungswelt der Harpie | nein |
 | **Perlgrund** | II.1 | flaches, helles Meer mit vielen Sandinseln und Sandbänken, ein versunkener Schrein | niemandem | nein |
 | **Totemgrund** | II.3, III.3 | Ring aus drei alten Totems; eine Seite Lagune, eine Seite Ascheebene, dazwischen ein Damm | neutral, umkämpft | ja, mit Totem-Haltepunkten als eigenem Modus |
 | **Himmelsspiegel** | II.5, IV.4, V.5 | weite, spiegelglatte Lagune mit vier Untiefen, flaches Ufer ringsum; Sternenhimmel | Ritualwelt der Lamia | ja (nach II.5 mit vier Inseln) |
