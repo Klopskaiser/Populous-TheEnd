@@ -127,7 +127,7 @@ Einkommen ohne Abnehmer (alles voll oder abgeschaltet) verfällt.
 | **Werwölfin** | ja | 300 Leben, je Kill (Einheit oder Tier) 20 HP Heilung (10 sofort, 10 über 5 s; seit 2026-12-22 statt +3 HP/s), 4,8 m/s (+20 %), Nahkampf ×4,0; Kaserne ×2 (Krieger 1 s); Försterei ×2 |
 | **Lamia** | ja | Tempel ×2 (Prediger 2 s), Feuertempel ×2 (Feuerkrieger 1,5 s); alle Leute und sie selbst heilen immer 1 HP/s, auch im Kampf (außerhalb zusammen 6; seit 2026-12-22, ohne Golems und Fahrzeuge); schwimmt selbst (ertrinkt nicht, gerader Weg übers Wasser, im Wasser 0,5 m tiefer gezeichnet) |
 | **Drachenmaid** | ja (2026-12-21) | 2,2 m (×1,1); Feueratem statt aller Angriffe = Flammenstoß der Feuerramme mit 4 Leuten (1,1 s, Nachladen 1,4 s, 1–5 m, Kegel 2 → 3 m, 5 Schaden + Brand, Gebäude Lavakontakt, zündet Bäume/Stapel), verschont eigene Leute und Gebäude, nicht gegen Luftziele; Brand höchstens 5 HP/s; Sägewerk ×2; Reparatur von Dampfpanzer und Bolzenwerfer Ausf. B 10 statt 5 HP/s |
-| **Feenkönigin** | ja (2026-12-21) | 2,2 m (×1,1); fliegt über Klippen (kein Fallschaden) und schwimmt (ertrinkt nicht, gerader Weg übers Wasser), ohne Einsinken und ohne Fluganimation; Tierfarm ×2; Hüttenausbau 2 statt 4 Holz (4 Arbeiter-s; seit 2026-12-22, vorher 3); Neubauten ohne 4-s-Abschluss |
+| **Feenkönigin** | ja (2026-12-21) | 2,2 m (×1,1); fliegt über Klippen (kein Fallschaden) und schwimmt (ertrinkt nicht, gerader Weg übers Wasser), ohne Einsinken und ohne Fluganimation; Tierzucht ×2; Hüttenausbau 2 statt 4 Holz (4 Arbeiter-s; seit 2026-12-22, vorher 3); Neubauten ohne 4-s-Abschluss |
 
 „×2" heißt doppeltes Tempo (`Balance.SHAMAN_BUILDING_SPEED`); Mana für Ausbildung läuft je Sekunde
 weiter, die Einheit kostet dann die Hälfte. Alle anderen Modi haben die klassische Schamanin ohne Boni.
@@ -163,7 +163,7 @@ Im Skirmish einschaltbar, ab Werk aus; Regeln in `docs/game_spec.md` §3 „Wett
 
 ### Tiere (neutral, seit 2026-12-21)
 
-Keine Einheiten, gehören keinem Stamm, keine Einheit nimmt sie von sich aus ins Ziel, wilde Tiere wehren sich nicht; Schaden über `AnimalManager.hurt`. Jeder Flächen-, Trampel- und Nahkampfschaden trifft sie mit den Werten der Quelle (über `AnimalHarm`, außerhalb von Zielhöchstzahlen, ohne Würfel). Rechtsklick auf ein Tier: Braves jagen es und tragen die Beute zum Reinkarnationsplatz (`HUNT_*`), alle anderen Einheiten mit Angriff töten es ohne Fleisch, Golems und Bodenfahrzeuge mit ihrer eigenen Waffe (das Luftschiff nicht). Jedes heimgebrachte Tier ist 1 Fleisch: **10 Hüttenbewohner 90 s +25 %** Nachwuchs (`HUNT_MEAT_BONUS`), bei jeder Bevölkerungsgröße, nur für Bewohner ohne Farmfleisch; kein Lager, es verfällt, wenn alle versorgt sind oder die Bevölkerung voll ist. Regeln in `docs/game_spec.md` §4 „Tiere“.
+Keine Einheiten, gehören keinem Stamm, keine Einheit nimmt sie von sich aus ins Ziel, wilde Tiere wehren sich nicht; Schaden über `AnimalManager.hurt`. Jeder Flächen-, Trampel- und Nahkampfschaden trifft sie mit den Werten der Quelle (über `AnimalHarm`, außerhalb von Zielhöchstzahlen, ohne Würfel). Rechtsklick auf ein Tier: Braves jagen es und tragen die Beute zum Reinkarnationsplatz (`HUNT_*`), alle anderen Einheiten mit Angriff töten es ohne Fleisch, Golems und Bodenfahrzeuge mit ihrer eigenen Waffe (das Luftschiff nicht). Jedes heimgebrachte Tier ist 1 Fleisch: **10 Hüttenbewohner 90 s +25 %** Nachwuchs (`HUNT_MEAT_BONUS`), bei jeder Bevölkerungsgröße, nur für Bewohner ohne Zuchtfleisch; kein Lager, es verfällt, wenn alle versorgt sind oder die Bevölkerung voll ist. Regeln in `docs/game_spec.md` §4 „Tiere“.
 
 | Wert | Reh / Hirsch | Affe | Konstante |
 |---|---|---|---|
@@ -185,7 +185,7 @@ beim Grasen, 32 m beim Start; 26 m zu Einheiten beim Start (`ANIMAL_BUILDING_AVO
 Dichte je Welt `WorldLook.animal_density`: Dornwildnis 0,00018 Rudel/m² (rund 11 Rudel); Skirmish-Karten außer der
 Vulkanwelt 0,00015 (`ANIMAL_DENSITY_SKIRMISH`), abschaltbar im Skirmish-Menü („Wilde Tiere“, `MatchConfig.animals`).
 Im Nebel sind Tiere 8 m weiter zu sehen als alles andere (`ANIMAL_SIGHT_BONUS`), Jäger folgen der Fährte bis 30 m
-(`HUNT_TRACK_RADIUS`). Taste `L` „Tiere jagen“: Rechteck, Rudel daraus bis 70 m darum (`HUNT_AREA_*`), ohne Pause, bis kein Tier mehr da ist; sind alle versorgt, setzt Jagdfleisch den ältesten Jagdbuff wieder auf 90 s, es verfällt nur, wenn Farmfleisch alle versorgt (seit 2026-12-22). KI: höchstens 3 Jäger, Umkreis 60 m, lässt jedem Rudel 2 erwachsene Tiere (`AI_HUNT_*`).
+(`HUNT_TRACK_RADIUS`). Taste `L` „Tiere jagen“: Rechteck, Rudel daraus bis 70 m darum (`HUNT_AREA_*`), ohne Pause, bis kein Tier mehr da ist; sind alle versorgt, setzt Jagdfleisch den ältesten Jagdbuff wieder auf 90 s, es verfällt nur, wenn Zuchtfleisch alle versorgt (seit 2026-12-22). KI: höchstens 3 Jäger, Umkreis 60 m, lässt jedem Rudel 2 erwachsene Tiere (`AI_HUNT_*`).
 
 **Plagetiere** (Zauber Stampede, `PLAGUE_*`, seit 2026-12-22): Obergrenze ×4, Vermehrung und Wachstum ×7, Lebenspunkte
 ×2 (60 / Affe 40), keine Flucht außer brennend, nächster Baum egal wo; wer sie angreift, wird gebissen (6, Affen 8 Schaden alle
@@ -267,13 +267,13 @@ unverändert. Vorher pauschal 5 Arbeitersekunden je Gebäude.
 | **Sägewerk** | 7×7 | 12 | **720** | Seit 2026-12-20. Braucht eine fertige **Ausbildungshalle**. 4 Braves sägen aus **2 Holz 1 Brett** (20 Arbeitersekunden; 4 Arbeiter 5 s). Lager **20 Bretter**; voll: ein Arbeiter trägt es ganz leer zum Sammelpunkt, sonst zum nächsten Holzstapel/zur Holzstation in 25 m, sonst 3 m vor den Eingang (Rechtsklick mit Braves auf ein volles Sägewerk ebenso). „Sägen aus“ = Stillstand. Zerstört: Lager und Material in Arbeit bleiben liegen. |
 | **Verstärkter Wachturm** | 3×3 | **4 Bretter** | **1200** (verstärkt) | Seit 2026-12-20. Braucht ein fertiges **Sägewerk**. Wie der Wachturm, aber **3 Plätze**, **18 m Sicht**, **Zauberbann 15 m**; Abreißer 5. Bau und Reparatur nur mit Brettern. |
 | **Dampfmaschinenhalle** | 8×10 | **13 Bretter** (bis 2026-12-21 15) | **1950** | Seit 2026-12-20. Braucht ein fertiges **Sägewerk**. **3 Techniker** bauen Bolzenwerfer Ausf. B (5 Bretter, 25 Arbeitersekunden) und Dampfpanzer (7 Bretter, 35 Arbeitersekunden): 5 Arbeitersekunden je Brett. Kein Panzerlimit, Fertigungsschalter je Panzer. |
-| **Tierfarm** | 7×5 | 25 | **750** (fragil) | Seit 2026-12-20. Braucht eine fertige **Försterei**. Schaltet seit 2026-12-21 den Zauber **Genesisgolemin** frei. **3 Braves** (bis 2026-12-21 6, dann 5): **3 Holz → 1 Fleisch** in 30 Arbeitersekunden; bis 25 Holz Vorrat vor der Farm, bis **10 Fleisch** auf dem Gestell. Ein Fleisch: **10 Hüttenbewohner 90 s +75 %** Nachwuchs (ab 200 Anhängern +50 %; bis 2026-12-21 +50/+35 %), stapelt nicht; ruht bei voller Bevölkerung (Buff läuft nicht ab, kein Verbrauch); neues Fleisch wird genommen, solange Bewohner ungebufft sind. |
+| **Tierzucht** | 7×5 | 25 | **750** (fragil) | Seit 2026-12-20. Braucht eine fertige **Försterei**. Schaltet seit 2026-12-21 den Zauber **Genesisgolemin** frei. **3 Braves** (bis 2026-12-21 6, dann 5): **3 Holz → 1 Fleisch** in 30 Arbeitersekunden; bis 25 Holz Vorrat vor der Farm, bis **10 Fleisch** auf dem Gestell. Ein Fleisch: **10 Hüttenbewohner 90 s +75 %** Nachwuchs (ab 200 Anhängern +50 %; bis 2026-12-21 +50/+35 %), stapelt nicht; ruht bei voller Bevölkerung (Buff läuft nicht ab, kein Verbrauch); neues Fleisch wird genommen, solange Bewohner ungebufft sind. |
 | **Holzstation** | 1×1 | 1 | **120** (verstärkt) | Lager für **25 Holz** (5 Stapel à 5, der fünfte in der Mitte; bis 2026-12-06 20 Holz). Untätige Braves tragen das Holz eines Genesisgolems in 24 m Reichweite hinein (bis 4 je Station), aber erst nach Baustellen, Ausbauten und Werkstätten in seiner Nähe. |
 | **Reinkarnationsplatz** | 3×3 | — | 750 | Respawn-Ort der Schamanin; Braves beten hier (Mana-Bonus). Kann **nicht von Einheiten gestürmt** werden (nur Beschuss/Zauber). Erscheint die Schamanin, wird der Kreis auf mindestens 1 m über das Meer gehoben und der Umkreis von 7 m auf seine Höhe eingeebnet (Böschung 1 m je Meter, andere Gebäude bleiben). Zum Kartenstart erscheint die Schamanin ebenso aus dem Kreis, nach **2 s** (`SHAMAN_START_SPAWN_DELAY`). |
 
 **Lebenspunkte der Gebäude** (Nutzervorgabe 2026-12-21): **LP = Kosten × Satz × Faktor**, Satz
 **60 je Holz** (`BUILDING_HP_PER_WOOD`) bzw. **150 je Brett** (`BUILDING_HP_PER_BOARD` = 2,5 × 60),
-Faktor **0,5 fragil** (Ausbildungshalle, Försterei, Ritualkammer, Tierfarm), **1 normal** oder
+Faktor **0,5 fragil** (Ausbildungshalle, Försterei, Ritualkammer, Tierzucht), **1 normal** oder
 **2 verstärkt** (Kaserne, Holzstation, verstärkter Wachturm). Die Hütte rechnet ihr verbautes Holz
 samt Ausbaustufen zum Vollpreis (7 + 4 je Stufe; der Rabatt der Feenkönigin zählt nicht).
 Ritualkammer 25 × 60 × 0,5 = **750**. Reinkarnationsplatz und Totem rechnen nicht mit.
@@ -445,7 +445,7 @@ keiner davon rechtzeitig fertig wird. Die KI schaltet ebenfalls ab.
 
 **Zaubersperre** (seit 2026-12-20): Golemin, Dämonen- und Engelsgolemin laden nur, solange
 eine **fertige Ritualkammer** steht, die Genesisgolemin seit 2026-12-21 nur mit einer
-**fertigen Tierfarm** (vorher Ritualkammer), Baumwachstum nur mit einer **fertigen Försterei**
+**fertigen Tierzucht** (vorher Ritualkammer), Baumwachstum nur mit einer **fertigen Försterei**
 (`Tribe.SPELL_PREREQUISITES`). Gesperrt nehmen sie kein Mana; gespeicherte Ladungen
 bleiben einsetzbar. Die Golemzauber halten seitdem nur **1 Ladung** (vorher 2).
 

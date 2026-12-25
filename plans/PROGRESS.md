@@ -16684,6 +16684,27 @@ kürzer, hoch gebunden. Beschreibung in `docs/game_spec.md` „Schlangenkopf der
   Kampagnenmenü und mit `diag_shaman_looks`; Ladecheck ohne Fehler; Testsuite in sechs Teilen 23649 bestanden, 1 fehlgeschlagen (`test_mission_wolf6.gd`, „they storm in“, die Mission wurde währenddessen geändert; danach einzeln 135 bestanden, 0 fehlgeschlagen).
 - **Abgenommen** am 2026-12-25.
 
+## Totem: neues Modell und Animation bei der Arbeit (2026-12-25)
+
+Nutzervorgabe: Das Totem soll etwas besser aussehen, ohne die Geometrie aufzublasen, und sich bewegen, wenn dort gearbeitet wird. Beschreibung in `docs/game_spec.md` „Totem (Vulkanwelt)“, Bau in
+`tools/gebaeude/LIESMICH.md`.
+
+- **Modell:** `tools/gebaeude/modelle/totem.py`, 458 statt 696 Dreiecke; Maße, Klickfläche und Stimmung der Augen wie vorher. Es gilt überall, wo das Totem steht, auch in den Missionen. Handbuchbild neu.
+- **Animation:** `TotemLook`, an `Totem.is_working()` gekoppelt; keine Spielregel geändert.
+- **Falle:** Feine Muster in Stammesfarbe werden bei Standardzoom grau (Mipmaps unter der Schwelle des Farbshaders).
+- **Geprüft:** Bilder mit `tests/diag_totem_look.gd` (Ruhe, Ablauf, Standardzoom, alle Drehungen) und auf der Vulkanwelt; zwei neue Tests in `test_totem_world.gd` mit einem echten Opfer; Ladecheck ohne Fehler;
+  Testsuite in acht Teilen 23671 bestanden, 0 fehlgeschlagen. Keine ganze Partie gespielt.
+- **Offen:** Abnahme durch den Nutzer.
+
+## Import mit einem Thread, Mission I.6 gibt sich frei (2026-12-25)
+
+- **Import:** Auf einem anderen Rechner stürzte `--headless --import` nach dem Pull zweimal mit Segmentation Fault ab, der dritte Versuch lief durch. Letzte Zeile war `w6_won.mp3`; Godot importiert die Liste rückwärts, das ist die erste
+  Tondatei, also der Anfang des Teils mit mehreren Threads. Passt zum offenen Fehler godotengine/godot#125245. Deshalb `import/use_multiple_threads=false` in `project.godot`. Hier nicht nachgestellt: 39 Importe mit und 38 ohne Threads
+  ohne Absturz; frischer Klon mit einem Thread vollständig importiert (1102 Zieldateien, 437 s bei belastetem Rechner).
+- **Beenden:** „16 ObjectDB instances were leaked“, „9 resources still in use“ kam aus Mission I.6: ein Lambda an `harpy.beaten` hielt die Mission, die Mission die Harpie. Jetzt eine Methode (`_on_harpy_beaten`), Test
+  `test_the_mission_is_freed`. Merke: an Signale von RefCounted-Objekten, die die Mission selbst hält, keine Lambdas hängen.
+- **Geprüft:** I.2 bis I.6 beenden sich ohne diese Meldungen; Missionstests 642 bestanden, 0 fehlgeschlagen.
+
 ## Dämonengolemin mit Ballerinas, Schalter in den Optionen (2026-12-25)
 
 Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, sonst bleibt das alte. Beschreibung in `docs/game_spec.md` „Dämonengolemin mit Ballerinas“.
@@ -16692,3 +16713,55 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
 - **Nachgebessert** am selben Tag: Modell neu mit kräftigerem Rosa und Weiß, ohne aufgemalte Schleife; Golem- und Menütests 2625 bestanden, 0 fehlgeschlagen.
 - **Geprüft:** Menü und beide Modelle nebeneinander als Bild, Speichern und Neuladen der Einstellung; Ladecheck ohne Fehler; Testsuite in vier Teilen 23773 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
 - **Abgenommen** am 2026-12-25; der Schalter bleibt als Vorgabe aus.
+- **Danach** Sohle beruhigt (Stollen nicht mehr doppelt, ebene Klötze, glatte Normalen), Schrittlängen 2,668 m und 1,033 m.
+- **Danach** Nacken neu (keine Kante und keine Schattenzacken mehr beim Beugen, vor allem in `death`); Schrittlängen unverändert.
+- **Danach** Handrücken abgesenkt und Handgelenk ohne Delle beim Beugen, dafür zwei Hilfsknochen `leftHandHalb`/`rightHandHalb`; Clips und Schrittlängen unverändert. Die vier
+  Golem-Testdateien 2601 bestanden, 0 fehlgeschlagen, Ladecheck ohne Fehler.
+- **Danach** dasselbe Handgelenk auch bei `golem_genesis.glb`, `golem_demon.glb` und `golem_angel.glb` (Nutzervorgabe); Clips und Schrittlängen unverändert, Golem-Tests erneut 2601 bestanden.
+- **Danach** `golem.glb` mit flacherem Handrücken (Nutzervorgabe); nur Haut und Kreuzbänder an den Händen geändert, Golem-Tests erneut 2601 bestanden.
+- **Danach** `golem_demon_ballerina.glb`: Im Sitzen und in der Krabbe steckte das Bein zu weit vorn im Fußschuh, hinten stand ein Wulst (Nutzermeldung). Haut am Knöchel und Schuhlage
+  korrigiert; Clips und Schrittlängen unverändert, Golem-Tests erneut 2601 bestanden. Im Match nicht gespielt.
+
+## 2026-12-25: Handbuch aufgefrischt, Tierfarm heißt Tierzucht
+
+- Nutzervorgabe: Schamanin mit Fragezeichen statt Testfigur, Bilder für alle Zauber und Pflanzen, Tiere ins Handbuch,
+  „Tierfarm“ → „Tierzucht“ in allen sichtbaren Texten (Bezeichner bleiben `animal_farm`).
+- `scripts/ui/handbook.gd`: Reiter „Tiere“, Abschnitt „Nebel des Krieges“, sechs statt vier Schamaninnen, Kampagne und
+  Bretter/Fleisch im Reiter „Spiel“ nachgetragen.
+- `tests/render_handbook_images.gd`: neue Gruppen `animals`, `shaman`, `scenes`, `land`, `weather`; Bilder werden in einem
+  zweiten Durchgang auf die gezeichneten Pixel eingepasst (Goleminnen füllten nur das halbe Bild). Alle Bilder neu.
+  Erkenntnis: `set_physics_process(false)` wirkt erst **nach** `add_child`, vorher schaltet der Eintritt in den Baum es wieder ein.
+- Prüfung: `tests/test_handbook.gd`, Bilder mit `tests/diag_handbook_look.gd`.
+
+## 2026-12-25: Licht der blauen Sonne
+
+- Nutzervorgabe: Das Licht auf den Karten soll etwas besser zur blauen Sonne passen, aber nicht komplett blau werden.
+- `WorldLook.sun_color`, `sun_energy`, `sprite_tint` je Karte (Vulkanwelt und Spanwelt milder, `_soften_sun`), gesetzt von
+  `WeatherView._light_star`; `ambient_light_sky_contribution = 0.9` in `scenes/main.tscn`. `WeatherView.LOOKS` neu
+  abgestimmt, damit sich das Blau von Sonne und Wetter nicht addiert.
+- Von vier Stärken im Bildvergleich die dritte gewählt, **abgenommen** am 2026-12-25. Handbuchbilder und Trailer haben eigenes
+  Licht und sind unverändert.
+- Prüfung: `test_star_light` in `tests/test_weather.gd`, Bilder mit `tests/diag_weather_look.gd`; Testsuite in sechs Teilen
+  23912 bestanden, 0 fehlgeschlagen.
+
+## 2026-12-25: Schultern und Rücken von Lamia und Harpie
+
+- Nutzervorgabe: Schultern und Rücken wirkten „nicht ganz richtig“. Drei Ursachen: Schulterblätter als zwei weiche Kugeln, sprunghafte Gewichte aus dem
+  alten groben Körper (dazu schneidet der GLB-Export hart auf vier Knochen je Punkt), und `shoulder` stand in allen Clips still.
+- Form als Standbild gewählt (die kräftigere), jetzt fest in `tools/einheiten/frau.py` (`rumpf_feld`, `schultermuskel`, `gewichte_glaetten`); Schultern gehen mit
+  den Armen mit (`bewegung.SCHULTERHUB`, `Figur.schulter`, `Figur.gelenk`). Einzelheiten: `tools/einheiten/LIESMICH.md`.
+- Neu gebaut: `lamia.glb`, `harpy.glb`, alle Sheets beider, Porträts und Handbuchbilder.
+- Prüfung: `menue messen` ohne eindringende Hände in allen 17 Clips, Zopf der Lamia mit `menue messen zopf`; Menüfiguren im Spiel als Bild von hinten; `fly` an
+  den Flügelspitzen angeschnitten wie vorher (40 Zellen). **Abgenommen** am 2026-12-25.
+
+## 2026-12-25: Körperform von Wölfin, Füchsin und Harpie
+
+- Nutzervorgaben: Schultern von Wölfin und Füchsin wie bei Lamia und Harpie; Po und Schritt der Harpie; Brust der Wölfin deutlich weiblich, ohne übermäßige
+  Muskeln. Zweite Runde nach dem ersten Entwurf: Brust der Wölfin etwas kleiner, Harpie wieder mit vollem Po und eng anliegenden Hotpants mit Kontur von vorn.
+- **Wölfin** (`wolf_wild.formen`, `BUSEN`): Brust, Schulterblätter, Rückenstrecker und Bauch als Relief auf dem Netz statt verschmolzener Kugeln. **Füchsin**
+  (`fuchs_natur.spannen`, `robe_glaetten`, `verdeckte_haut_weg`): Falten und Risse der Robe weg, Armhaltung in `pounce` angepasst. **Harpie** (neu:
+  `harpie_becken.py`): Becken, Beine und Rumpf als ein Abstandsfeld, Shorts als Schale darum. `schulterhub` jetzt auch bei Wölfin und Füchsin.
+- Neu gebaut: `werewolf_wild.glb`, `fox_mage.glb`, `harpy.glb`, alle Sheets der drei, Porträts und Handbuchbilder.
+- Prüfung: `menue messen` ohne eindringende Hände in allen 24 Clips; Haut der Harpie tritt rechnerisch bis 1,8 mm durch die Shorts, in Nahaufnahmen nicht
+  sichtbar; `fly` an den Flügelspitzen angeschnitten wie vorher (40 Zellen). Import und Ladecheck ohne Fehler, Testsuite in sechs Teilen 23912 bestanden,
+  0 fehlgeschlagen. **Abgenommen** am 2026-12-25.
