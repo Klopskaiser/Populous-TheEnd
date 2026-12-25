@@ -2162,6 +2162,10 @@ def main():
         if ART_ENDUNG and not (MODUS in ('bild', 'probe') or MODUS == 'menue' and 'entwurf' in ARGS and 'clips' not in ARGS):
             raise RuntimeError('Die Art %s ist nur ein Entwurf: bild, probe oder menue bau entwurf' % ART)
         harpie_arten.waehlen(ART, FARBEN)
+    if EINHEIT == 'lamia_fein' and MODUS != 'probe':       # Kopfform, auch fuer Laeufe ohne figur_bauen() (Lidachsen in den Clips)
+        import lamia_arten
+        lamia_arten.waehlen(lamia_arten.IM_SPIEL)
+        frau.SCHNELL = True
     if MODUS in ('posen', 'handgelenke') or MODUS == 'menue' and ('clips' in ARGS or 'messen' in ARGS):       # ohne figur_bauen()
         frau.E = lamia.E = harpie.E = wolf_wild.E = lamia_fein.E = harpie_fein.E = echse_natur.E = sys.modules[__name__]
     if MODUS == 'posen':

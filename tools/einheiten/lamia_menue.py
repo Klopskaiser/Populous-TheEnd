@@ -18,6 +18,7 @@ from mathutils import Vector
 
 import bewegung as B
 import lamia_clips as L
+import lamia_zopf
 from bewegung import P, X, Y, Z, pose, rumpf
 from fee_menue import fluss
 from menue_clips import greifen, huelle, lidachsen, stufe
@@ -178,6 +179,7 @@ def schieben(fig, p):
     for n in ('jaw', 'tongue1'):
         fig.sk.pose.bones[n].location = fig.ruhe[n].inverted() @ getattr(p, 'schub', {}).get(n, V())
     locke_stellen(fig, p)
+    lamia_zopf.stellen(fig, p)
 
 
 def _winkel(d, seite):
