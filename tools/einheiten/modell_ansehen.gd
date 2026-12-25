@@ -1,7 +1,7 @@
 extends SceneTree
 ## Zeigt ein Schamaninnen-Modell (GLB) auf der Buehne des Kampagnenmenues, mit dessen Fell (2026-12-23). Ohne --headless:
 ##   -s D:/game/Populous-TheEnd/tools/einheiten/modell_ansehen.gd -- <glb> <ordner> <kuerzel> [maul]
-## maul = dazu Knurren (idle, 6,8 s) und Heulen aus der Naehe (nur wilde Werwoelfin). Schreibt nichts ins Spiel.
+## maul = dazu Knurren (idle_b, 5,8 s) und Heulen aus der Naehe (nur wilde Werwoelfin). Schreibt nichts ins Spiel.
 func _initialize() -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	root.size = Vector2i(1920, 1080)
@@ -36,7 +36,7 @@ func _initialize() -> void:
 			cam.transform = Transform3D(Basis(Vector3.RIGHT, -0.04), Vector3(0.0, 1.80, 4.2))
 		await _shot("%s/%s_%s.png" % [a[1], a[2], k])
 	if a.size() > 3:
-		ap.play("idle"); ap.seek(6.8, true); ap.pause()
+		ap.play("idle_b"); ap.seek(5.8, true); ap.pause()
 		for k in ["kopf_vorn", "kopf_schraeg", "kopf_seite"]:
 			fig.rotation.y = sicht[k][0]
 			cam.fov = 8.0

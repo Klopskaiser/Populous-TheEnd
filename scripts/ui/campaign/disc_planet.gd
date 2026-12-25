@@ -14,6 +14,9 @@ const SEGMENTS: int = 176
 ## How far down the rock below the disc reaches.
 const DEPTH: float = 4.6
 const TREE_TRIES: int = 2600
+## The falling water: how deep it falls, and how far the rock stays behind it (disc radii).
+const FALL_DEPTH: float = 2.3
+const FALL_CLEARANCE: float = 0.02
 
 const PLAIN: Dictionary = {
 	"sea": true, "sand": Color(0.72, 0.62, 0.42), "low": Color(0.30, 0.42, 0.20), "high": Color(0.42, 0.52, 0.28),
@@ -48,10 +51,10 @@ const LOOKS: Dictionary = {
 		"pearl": Color(0.28, 0.52, 0.86),
 		"water_shallow": Color(0.20, 0.56, 0.70), "water_deep": Color(0.05, 0.24, 0.48),
 	},
-	&"steinhain": {
-		"sea": false, "low": Color(0.42, 0.46, 0.28), "high": Color(0.56, 0.55, 0.38), "sand": Color(0.45, 0.35, 0.24),
-		"rock": Color(0.50, 0.48, 0.46), "tree_count": 150, "tree_size": 0.46, "trees": "models/trees/tree_leaf.glb",
-		"air": Color(0.62, 0.45, 1.0), "clouds": 0.34, "cloud_tint": Color(0.93, 0.88, 1.0),
+	&"dornenwelt": {
+		"sea": false, "low": Color(0.36, 0.36, 0.20), "high": Color(0.50, 0.45, 0.28), "sand": Color(0.66, 0.55, 0.36),
+		"rock": Color(0.46, 0.44, 0.44), "tree_count": 640, "tree_size": 0.27, "trees": "models/decor/thorn_bush.glb",
+		"air": Color(0.62, 0.45, 1.0), "clouds": 0.30, "cloud_tint": Color(0.93, 0.88, 1.0),
 		"pearl": Color(0.60, 0.46, 0.86),
 	},
 	&"kahle_hoehe": {
@@ -75,6 +78,7 @@ const LOOKS: Dictionary = {
 		"air": Color(1.0, 0.35, 0.12), "clouds": 0.30, "cloud_tint": Color(0.52, 0.42, 0.40),
 		"pearl": Color(0.92, 0.34, 0.12),
 		"water_shallow": Color(1.0, 0.46, 0.06), "water_deep": Color(0.85, 0.16, 0.02),
+		"water_foam": Color(1.0, 0.80, 0.36),
 	},
 	&"stillwinkel": {
 		"low": Color(0.32, 0.50, 0.25), "high": Color(0.56, 0.62, 0.36), "tree_count": 170, "tree_size": 0.46,
@@ -104,7 +108,11 @@ const LOOKS: Dictionary = {
 
 ## Hochhorst: the middle platform, then the four that carry the moon totems.
 const EYRIES: Array[Vector2] = [Vector2(0, 0), Vector2(-0.48, -0.26), Vector2(0.30, -0.50), Vector2(0.50, 0.24), Vector2(-0.20, 0.50)]
-const STONE_KNOLLS: Array[Vector2] = [Vector2(-0.46, -0.20), Vector2(0.38, -0.40), Vector2(0.06, 0.52)]
+## Dornenwelt: the middle and radius of the ring of magic thorns, the three pits in it, the lookout.
+const THORN_RING: Vector2 = Vector2(0.0, -0.40)
+const THORN_RING_R: float = 0.37
+const PITS: Array[Vector2] = [Vector2(0.06, -0.56), Vector2(0.22, -0.52), Vector2(0.17, -0.36)]
+const LOOKOUT: Vector2 = Vector2(-0.04, 0.24)
 
 var look_id: StringName = &""
 var _look: Dictionary = {}
@@ -215,12 +223,14 @@ func height_at(p: Vector2) -> float:
 			h -= cut * 0.75
 			var chain: float = Vector2(maxf(0.62 - p.x, 0.0), p.y + 0.06).length() + n * 0.06
 			h += 1.25 * _bump(chain, 0.03, 0.24) * (1.0 + rough * 0.7)
-		&"steinhain":
-			# Three flat knolls with the totems, diggings between them.
-			for c in STONE_KNOLLS:
-				h += 0.52 * _bump(p.distance_to(c), 0.12, 0.20)
-			h -= 0.32 * _bump(r, 0.04, 0.17)
-			h -= 0.22 * _bump(p.distance_to(Vector2(0.55, 0.45)), 0.03, 0.12)
+		&"dornenwelt":
+			# Crags in the wilderness, the bald lookout, and the levelled field with its pits.
+			h = 0.32 + n * 0.12 + 0.95 * smoothstep(0.20, 0.34, _noise.get_noise_2dv(p * 210.0 + Vector2(77, 13)))
+			h = lerpf(h, 0.32, maxf(_bump(p.distance_to(THORN_RING), THORN_RING_R, THORN_RING_R + 0.06),
+				_bump(p.distance_to(Vector2(-0.38, 0.55)), 0.10, 0.16)))
+			h += 0.85 * _bump(p.distance_to(LOOKOUT) + rough * 0.04, 0.04, 0.15)
+			for pit in PITS:
+				h -= 0.42 * _bump(p.distance_to(pit), 0.02, 0.07)
 		&"kahle_hoehe":
 			# One bald dome with a flat top, scree below.
 			var dome: float = _bump(r + rough * 0.05, 0.16, 0.74)
@@ -321,6 +331,8 @@ func _build_underside(st: SurfaceTool, first: int) -> void:
 			var r: float = (1.0 - pow(t, 1.45)) * (1.0 + wob * 0.42 * sin(PI * minf(t * 1.3, 1.0)))
 			# The ragged ends calm down towards the tip, where all segments meet.
 			var y: float = lerpf(top, -DEPTH * (0.62 + 0.84 * absf(wob) * (1.0 - pow(t, 4.0)) + 0.22 * pow(t, 4.0)), pow(t, 0.80))
+			if bool(_look["sea"]):
+				r = _behind_fall(r, y)
 			profile.append(Vector3(dir.x * r * RADIUS, y, dir.y * r * RADIUS))
 	for level in range(levels + 1):
 		for s in range(row):
@@ -336,6 +348,19 @@ func _build_underside(st: SurfaceTool, first: int) -> void:
 			st.set_normal(normal if normal.length() > 0.1 else Vector3.DOWN)
 			st.add_vertex(here)
 	_quads(st, first, levels)
+
+
+## Radius of the falling water at height `y`, in disc radii.
+static func fall_radius(y: float) -> float:
+	return 1.006 + 0.035 * sqrt(clampf(-y / FALL_DEPTH, 0.0, 1.0))
+
+
+## Keeps a rock radius behind the falling water. A soft minimum: the bulges flatten before
+## they reach the water instead of being cut off along a cylinder.
+static func _behind_fall(r: float, y: float) -> float:
+	const SOFT: float = 0.05
+	var limit: float = fall_radius(y) - FALL_CLEARANCE
+	return limit - SOFT * log(1.0 + exp((limit - r) / SOFT))
 
 
 ## Indices for `rows` bands of quads whose points start at `first`.
@@ -375,7 +400,7 @@ func _build_water() -> void:
 	curtain.shader = shader
 	curtain.set_shader_parameter("fall", 1.0)
 	for mat in [sea, curtain]:
-		for key in ["shallow", "deep"]:
+		for key in ["shallow", "deep", "foam"]:
 			if _look.has("water_" + key):
 				mat.set_shader_parameter(key, _look["water_" + key])
 	# The water runs over the rim: an open band, wider at the bottom.
@@ -385,10 +410,10 @@ func _build_water() -> void:
 		var t: float = level / 8.0
 		for s in range(SEGMENTS + 1):
 			var a: float = TAU * s / SEGMENTS
-			var r: float = RADIUS * (1.006 + 0.035 * sqrt(t))
+			var r: float = RADIUS * fall_radius(-FALL_DEPTH * t)
 			st.set_uv(Vector2(float(s) / SEGMENTS, t))
 			st.set_normal(Vector3(cos(a), 0.2, sin(a)).normalized())
-			st.add_vertex(Vector3(cos(a) * r, -2.3 * t, sin(a) * r))
+			st.add_vertex(Vector3(cos(a) * r, -FALL_DEPTH * t, sin(a) * r))
 	_quads(st, 0, 8)
 	_add_mesh(st.commit(), curtain, Vector3.ZERO, false)
 
@@ -419,11 +444,12 @@ func _tree_density(p: Vector2) -> float:
 			if p.x > 0.45 and absf(p.y + 0.06) < 0.24:
 				return 0.0   # the mountain
 			return grove if absf(p.y) > 0.22 else 0.10
-		&"steinhain":
-			for c in STONE_KNOLLS:
-				if p.distance_to(c) < 0.17:
-					return 0.0
-			return grove if p.length() > 0.22 else 0.0
+		&"dornenwelt":
+			# Hedges that wind through the wilderness; the ring itself is built by hand.
+			if p.distance_to(THORN_RING) < THORN_RING_R + 0.06 or p.distance_to(LOOKOUT) < 0.15 \
+					or p.distance_to(Vector2(-0.38, 0.55)) < 0.09:
+				return 0.0
+			return _bump(absf(_noise.get_noise_2dv(p * 230.0 + Vector2(300, 300))), 0.05, 0.13)
 		&"kahle_hoehe":
 			return 0.6 if p.length() > 0.66 else 0.0
 		&"stillwinkel":
@@ -550,10 +576,19 @@ func _build_places() -> void:
 			_place("hut1", Vector2(-0.18, 0.52), 0.40, 3.0)
 			_place("hut1", Vector2(0.02, 0.56), 0.40, 1.0)
 			_place("wood_depot", Vector2(0.45, 0.40), 0.32, 0.6)
-		&"steinhain":
-			for i in range(STONE_KNOLLS.size()):
-				_totem(STONE_KNOLLS[i], 1.05, Color(0.70, 0.50, 1.0))
-				_place("watchtower", STONE_KNOLLS[i] + Vector2(0.17, 0.10).rotated(i * 2.1), 0.62)
+		&"dornenwelt":
+			_thorn_ring()
+			_place("warrior_camp", THORN_RING + Vector2(-0.14, -0.02), 0.52)
+			_place("firewarrior_camp", THORN_RING + Vector2(-0.05, -0.17), 0.52, 0.5)
+			for at in [Vector2(-0.24, -0.12), Vector2(-0.26, 0.09), Vector2(-0.13, 0.19)]:
+				_place("hut3", THORN_RING + at, 0.44, at.x * 9.0)
+			_place("watchtower", THORN_RING + Vector2(0.02, 0.29), 0.62)
+			_place("watchtower", THORN_RING + Vector2(-0.31, 0.01), 0.62)
+			for pit in PITS:
+				_light_spot(_ground_point(pit) + Vector3(0, 0.18, 0), 0.9, Color(0.55, 0.80, 1.0), 0.9)
+			# The overgrown village.
+			_place("hut2", Vector2(-0.42, 0.52), 0.34, 0.6)
+			_place("workshop", Vector2(-0.35, 0.57), 0.40, 2.2)
 		&"kahle_hoehe":
 			_stone_circle()
 		&"perlgrund":
@@ -593,6 +628,22 @@ func _totem(p: Vector2, size: float, glow: Color) -> void:
 		inst.rotation.y = y * 2.0
 		y += block.height
 	_light_spot(at + Vector3(0, size * 0.72, 0), size * 1.6, glow, 1.3)
+
+
+## Two rows of magic thorns around the harpy's field, closed all round, with a violet shimmer.
+func _thorn_ring() -> void:
+	var places: Array[Transform3D] = []
+	for row in range(2):
+		for i in range(84):
+			var a: float = TAU * (float(i) + 0.5 * row) / 84.0
+			var p: Vector2 = THORN_RING + Vector2.from_angle(a) * (THORN_RING_R - 0.028 * row)
+			var size: float = 0.30 * lerpf(0.85, 1.2, _pick(i, 41 + row))
+			places.append(Transform3D(Basis(Vector3.UP, TAU * _pick(i, 43 + row)).scaled(Vector3.ONE * size),
+				_ground_point(p) - Vector3(0, 0.01, 0)))
+	_scatter("models/decor/magic_thorn_bush.glb", places)
+	for i in range(16):
+		var at: Vector2 = THORN_RING + Vector2.from_angle(TAU * i / 16.0) * (THORN_RING_R - 0.014)
+		_light_spot(_ground_point(at) + Vector3(0, 0.22, 0), 1.1, Color(0.66, 0.32, 1.0), 0.55)
 
 
 func _stone_circle() -> void:

@@ -14,7 +14,7 @@ flach. Die Haende koennen einem Punkt folgen (greifen()).
 """
 import math
 
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 import bewegung as B
 import rute_menue as R
@@ -122,10 +122,11 @@ def atmen(k, t, staerke=1.0, periode=ATEM):
     return k
 
 
-def greifen(fig, p, s, ziel, anteil, pol, zeigt, flaeche, punkte=None):
+def greifen(fig, p, s, ziel, anteil, pol, zeigt, flaeche, punkte=None, knick=None):
     """Legt das Handgelenk der Seite s auf den Punkt `ziel` (Welt), der Ellbogen weicht nach `pol` aus.
     zeigt: Richtung der Finger, flaeche: Richtung der Handflaeche. anteil 0 .. 1 blendet ein. punkte: Arm der Figur
-    (figur.arm_punkte(s)), ohne Angabe der der Werwoelfin."""
+    (figur.arm_punkte(s)), ohne Angabe der der Werwoelfin. knick: so weit darf die Hand hoechstens vom Unterarm
+    abweichen (Grad); sie dreht dann mit dem Unterarm zusammen statt allein im Handgelenk."""
     if anteil <= 0.0:
         return
     import wolf
@@ -153,52 +154,78 @@ def greifen(fig, p, s, ziel, anteil, pol, zeigt, flaeche, punkte=None):
         innen = V(innen)
         innen = (innen - finger * innen.dot(finger)).normalized()
         return Matrix((finger, innen, finger.cross(innen))).transposed()
+    if knick is not None:
+        zeigt = V(zeigt).normalized()
+        weg = math.degrees(unter.angle(zeigt))
+        if weg > knick:
+            zeigt = unter.slerp(zeigt, knick / weg)
     zh = (achsen(zeigt, flaeche) @ achsen(f, V((f.z, 0, -f.x)) * s).transposed()).to_quaternion()
+    if knick is not None:                       # Speiche und Elle: den groessten Teil der Drehung macht der Unterarm
+        r = zu.inverted() @ zh
+        dreh = 2.0 * math.atan2(V((r.x, r.y, r.z)).dot(f), r.w)
+        dreh = (dreh + math.pi) % (2.0 * math.pi) - math.pi
+        zu = zu @ Quaternion(f, 0.65 * dreh)
     p.W['upper_arm' + e] = go.slerp(zo, anteil)
     p.W['forearm' + e] = gu.slerp(zu, anteil)
     p.W['hand' + e] = gh.slerp(zh, anteil)
 
 
-def heranlegen(fig, p, s, knochen, nah, vor, u, pol, zeigt, flaeche):
+def heranlegen(fig, p, s, knochen, nah, vor, u, pol, zeigt, flaeche, punkte=None, knick=None):
     """Hand auf eine Stelle am Koerper legen (Punkte in der Ruhehaltung, am Knochen mitgefuehrt): erst
     frei heraus nach `vor`, dann heran an `nah`; zurueck denselben Weg. So streift sie nichts."""
     if u > 0.0:
         fig._legen(p, p.ort)
         ziel = fig.starr(knochen) @ V(vor).lerp(V(nah), stufe(0.40, 1.0, u))
-        greifen(fig, p, s, ziel, stufe(0.0, 0.55, u), pol, zeigt, flaeche)
+        greifen(fig, p, s, ziel, stufe(0.0, 0.55, u), pol, zeigt, flaeche, punkte, knick)
 
 
 def wolf_idle(fig, t, dauer):
-    """Steht versetzt, sieht sich um, holt den hinteren Fuss nach vorn und steht mit dem Gewicht auf
-    der anderen Seite (der linke Lauf entlastet, Ferse hoch), knurrt kurz und tritt zurueck."""
+    """Teil 1 der Ruhe: steht versetzt, sieht sich nach beiden Seiten um und verlagert dabei das Gewicht."""
+    keys = [
+        (1.4, dict(kopf_dreh=17, hals_dreh=8, kopf_nick=-2)), (2.9, dict(kopf_dreh=17, hals_dreh=8, kopf_nick=-2)),
+        (1.2, dict(x=-0.030, y=0.025, z=-0.030, becken_seit=-3.5, seit=3.0, dreh=5.0)),
+        (3.2, dict(x=-0.004, y=0.012, z=-0.036, becken_seit=-0.5, seit=1.0, dreh=1.0)),
+        (3.9, dict(kopf_dreh=-13, hals_dreh=-7, kopf_nick=3, kopf_seit=0)), (5.0, dict(kopf_dreh=-13, hals_dreh=-7, kopf_nick=2, kopf_seit=3)),
+        (4.8, dict(x=-0.004, y=0.012, z=-0.036, becken_seit=-0.5, seit=1.0, dreh=1.0)),
+        (1.6, dict(al_ab=12, ar_ab=12)), (3.3, dict(al_ab=16, ar_ab=15)), (4.9, dict(al_ab=16, ar_ab=15)),
+        (1.8, dict(rute_seit=5)), (2.9, dict(rute_seit=-8)), (4.0, dict(rute_seit=6)), (4.9, dict(rute_seit=2)), (6.0, dict(rute_seit=5)),
+    ]
+    stell = lambda z: spur(keys, z, dauer, WOLF)
+    p = wolf_pose(atmen(stell(t), t))
+    R.haltung(fig, p, stell, t, dauer)
+    return p
+
+
+def wolf_idle_b(fig, t, dauer):
+    """Teil 2 der Ruhe: holt den hinteren Fuss nach vorn und steht mit dem Gewicht auf der anderen Seite (der linke
+    Lauf entlastet, Ferse hoch), knurrt kurz und tritt zurueck."""
     vorn, hinten = (WOLF['l_vor'], WOLF['l_seit']), (WOLF['r_vor'], WOLF['r_seit'])
     neben = (0.05, 0.09)
     keys = [
-        (1.6, dict(kopf_dreh=17, hals_dreh=8, kopf_nick=-2)), (3.4, dict(kopf_dreh=17, hals_dreh=8, x=-0.030, becken_seit=-3.5)),
         # Gewicht nach vorn auf links, die rechte Pfote kommt nach
-        (4.4, dict(x=0.045, y=-0.030, z=-0.045, becken_seit=3.0, becken_dreh=-6, seit=-1.0, kopf_dreh=2, hals_dreh=0, dreh=2)),
-        *schritt('r', 4.1, 5.2, hinten, neben),
-        (4.1, dict(r_aus=20)), (5.2, dict(r_aus=14)),
+        (1.2, dict(x=0.045, y=-0.030, z=-0.045, becken_seit=3.0, becken_dreh=-6, seit=-1.0, kopf_dreh=2, hals_dreh=0, dreh=2)),
+        *schritt('r', 0.9, 2.0, hinten, neben),
+        (0.9, dict(r_aus=20)), (2.0, dict(r_aus=14)),
         # Gewicht auf rechts, der linke Lauf wird locker
-        (6.2, dict(x=-0.062, y=-0.020, z=-0.022, becken_seit=-5.5, becken_dreh=5, seit=4.5, dreh=-5, l_neig=0)),
-        (6.9, dict(l_neig=-17, kopf_dreh=-14, hals_dreh=-8, kopf_nick=2, vor=2)),
-        (8.0, dict(lefze=0.0, maul=0.0)), (8.7, dict(lefze=1.0, maul=0.55, kopf_nick=6)), (9.7, dict(lefze=1.0, maul=0.5, kopf_nick=6)),
-        (10.4, dict(lefze=0.0, maul=0.0, kopf_dreh=-14, hals_dreh=-8, kopf_nick=0)),
-        (10.2, dict(l_neig=-17, x=-0.062, becken_seit=-5.5, becken_dreh=5, seit=4.5, dreh=-5)),
-        (11.0, dict(l_neig=0, x=0.040, y=-0.020, z=-0.045, becken_seit=3.0, becken_dreh=-2, seit=0.0, dreh=0, kopf_dreh=0)),
-        *schritt('r', 10.9, 12.1, neben, hinten), (10.9, dict(r_aus=14)), (12.1, dict(r_aus=20)),
-        (4.6, dict(ar_ab=20)), (5.6, dict(ar_ab=15)), (10.7, dict(ar_ab=15)), (11.4, dict(ar_ab=20)), (3.3, dict(al_ab=24)), (5.2, dict(al_ab=16)),
+        (3.0, dict(x=-0.062, y=-0.020, z=-0.022, becken_seit=-5.5, becken_dreh=5, seit=4.5, dreh=-5, l_neig=0)),
+        (3.7, dict(l_neig=-17, kopf_dreh=-14, hals_dreh=-8, kopf_nick=2, vor=2)),
+        (4.8, dict(lefze=0.0, maul=0.0)), (5.5, dict(lefze=1.0, maul=0.55, kopf_nick=6)), (6.5, dict(lefze=1.0, maul=0.5, kopf_nick=6)),
+        (7.2, dict(lefze=0.0, maul=0.0, kopf_dreh=-14, hals_dreh=-8, kopf_nick=0)),
+        (7.0, dict(l_neig=-17, x=-0.062, becken_seit=-5.5, becken_dreh=5, seit=4.5, dreh=-5)),
+        (7.8, dict(l_neig=0, x=0.040, y=-0.020, z=-0.045, becken_seit=3.0, becken_dreh=-2, seit=0.0, dreh=0, kopf_dreh=0)),
+        *schritt('r', 7.7, 8.9, neben, hinten), (7.7, dict(r_aus=14)), (8.9, dict(r_aus=20)),
+        (1.4, dict(ar_ab=20)), (2.4, dict(ar_ab=15)), (7.5, dict(ar_ab=15)), (8.2, dict(ar_ab=20)), (0.9, dict(al_ab=22)), (2.0, dict(al_ab=16)),
         # die Rute haengt; sie pendelt nur beim Umsetzen einmal aus und hebt sich beim Knurren
-        (3.9, dict(rute_seit=5)), (4.8, dict(rute_seit=-13)), (5.8, dict(rute_seit=8)), (6.7, dict(rute_seit=-3)), (7.6, dict(rute_seit=0)),
-        (8.0, dict(rute_hoch=0, rute_bogen=10)), (8.9, dict(rute_hoch=20, rute_bogen=2)), (9.7, dict(rute_hoch=20, rute_bogen=2)),
-        (10.7, dict(rute_hoch=0, rute_bogen=10)),
-        (10.9, dict(rute_seit=0)), (11.7, dict(rute_seit=12)), (12.5, dict(rute_seit=2)), (13.1, dict(rute_seit=5)),
+        (0.7, dict(rute_seit=5)), (1.6, dict(rute_seit=-13)), (2.6, dict(rute_seit=8)), (3.5, dict(rute_seit=-3)), (4.4, dict(rute_seit=0)),
+        (4.8, dict(rute_hoch=0, rute_bogen=10)), (5.7, dict(rute_hoch=20, rute_bogen=2)), (6.5, dict(rute_hoch=20, rute_bogen=2)),
+        (7.5, dict(rute_hoch=0, rute_bogen=10)),
+        (7.7, dict(rute_seit=0)), (8.5, dict(rute_seit=12)), (9.3, dict(rute_seit=2)), (9.9, dict(rute_seit=5)),
     ]
     stell = lambda z: spur(keys, z, dauer, WOLF)
     p = wolf_pose(atmen(stell(t), t))
     R.haltung(fig, p, stell, t, dauer)
     # entlastet: die linke Hand liegt auf der Huefte
-    heranlegen(fig, p, 1, 'hips', (0.242, -0.015, 1.074), (0.37, -0.09, 1.02), huelle(t, 5.4, 7.0, 9.7, 11.3), (0.9, 0.35, -0.1),
+    heranlegen(fig, p, 1, 'hips', (0.242, -0.015, 1.074), (0.37, -0.09, 1.02), huelle(t, 2.2, 3.8, 6.5, 8.1), (0.9, 0.35, -0.1),
                (-0.20, -0.78, -0.58), (-1.0, 0.0, -0.15))
     return p
 
@@ -325,35 +352,47 @@ def _fuchs_maul(auf, lefze=0.0):
 
 
 def fuchs_idle(fig, t, dauer):
-    """Steht ruhig, sieht sich um und laesst dann ein Fuchsfeuer ueber der offenen rechten Hand aufgehen. Sie sieht
-    ihm zu, es steigt etwas auf, erlischt, und die Hand sinkt. Die Hand bleibt frei in der Luft (Nutzervorgabe
-    2026-12-23: keine verschraenkten Arme). Die Rute haengt ruhig und pendelt bei den Gewichtswechseln aus."""
+    """Teil 1 der Ruhe: steht ruhig, sieht sich nach beiden Seiten um und verlagert das Gewicht; die Rute haengt und pendelt aus."""
+    keys = [
+        (1.2, dict(kopf_dreh=14, hals_dreh=6, kopf_seit=-3)), (2.8, dict(kopf_dreh=14, hals_dreh=6, kopf_seit=-3, x=-0.012, becken_seit=-1.5)),
+        (1.4, dict(seit=1.5, dreh=2, z=-0.012)), (4.0, dict(x=0.012, becken_seit=1.2, seit=-0.5, dreh=-1, z=-0.014)),
+        (4.2, dict(kopf_dreh=-13, hals_dreh=-5, kopf_seit=3, kopf_nick=7)), (5.6, dict(kopf_dreh=-13, hals_dreh=-5, kopf_seit=5, kopf_nick=6)),
+        (5.4, dict(x=0.012, becken_seit=1.2, seit=-0.5, dreh=-1, z=-0.014)),
+        (2.6, dict(rute_seit=-6)), (3.8, dict(rute_seit=8)), (4.9, dict(rute_seit=0)), (5.7, dict(rute_seit=3)), (6.6, dict(rute_seit=-9)), (7.3, dict(rute_seit=-6)),
+    ]
+    stell = lambda z: spur(keys, z, dauer, FUCHS)
+    p = wolf_pose(atmen(stell(t), t, periode=dauer / 2), _fuchs_maul)
+    R.haltung(fig, p, stell, t, dauer)
+    return p
+
+
+def fuchs_idle_b(fig, t, dauer):
+    """Teil 2 der Ruhe: laesst ein Fuchsfeuer ueber der offenen rechten Hand aufgehen. Sie sieht ihm zu, es steigt etwas
+    auf, erlischt, und die Hand sinkt. Die Hand bleibt frei in der Luft (Nutzervorgabe 2026-12-23: keine verschraenkten Arme)."""
     import fuchsfeuer as FF
     schaut = dict(kopf_dreh=-25, hals_dreh=-10, kopf_nick=20, hals_nick=9)
     keys = [
-        (1.2, dict(kopf_dreh=14, hals_dreh=6, kopf_seit=-3)), (3.2, dict(kopf_dreh=14, hals_dreh=6, kopf_seit=-3, x=-0.012, becken_seit=-1.5)),
         # Gewicht auf links, die rechte Hand kommt nach aussen vor
-        (4.8, dict(schaut, kopf_seit=0, x=0.022, becken_seit=2.5, seit=-1.5, becken_dreh=0, dreh=-4, vor=0)),
-        (6.6, dict(schaut, kopf_seit=0)), (7.6, dict(schaut, kopf_seit=9)), (9.0, dict(schaut, kopf_seit=9, kopf_nick=14, hals_nick=7)),
-        (10.2, dict(kopf_dreh=-10, hals_dreh=-4, kopf_seit=2, kopf_nick=8, hals_nick=FUCHS['hals_nick'])),
-        (10.6, dict(x=0.022, becken_seit=2.5, seit=-1.5, becken_dreh=0, dreh=-4, vor=0)),
-        (13.2, dict(x=-0.020, becken_seit=-2.5, seit=2.0, kopf_dreh=2, hals_dreh=0, kopf_seit=-4, kopf_nick=7, dreh=3, vor=1)),
-        (3.8, dict(rute_seit=-6)), (4.8, dict(rute_seit=10)), (5.8, dict(rute_seit=1)), (6.9, dict(rute_seit=5, rute_bogen=16)),
-        (7.6, dict(rute_seit=20, rute_bogen=30)), (8.3, dict(rute_seit=-14, rute_bogen=30)), (9.1, dict(rute_seit=6, rute_bogen=18)),
-        (10.0, dict(rute_seit=2, rute_bogen=16)), (11.4, dict(rute_seit=2)), (12.5, dict(rute_seit=-15)), (13.5, dict(rute_seit=-2)), (14.5, dict(rute_seit=-6)),
+        (1.9, dict(schaut, kopf_seit=0, x=0.022, becken_seit=2.5, seit=-1.5, becken_dreh=0, dreh=-4, vor=0)),
+        (3.7, dict(schaut, kopf_seit=0)), (4.7, dict(schaut, kopf_seit=9)), (6.1, dict(schaut, kopf_seit=9, kopf_nick=14, hals_nick=7)),
+        (7.3, dict(kopf_dreh=-10, hals_dreh=-4, kopf_seit=2, kopf_nick=8, hals_nick=FUCHS['hals_nick'])),
+        (7.7, dict(x=0.022, becken_seit=2.5, seit=-1.5, becken_dreh=0, dreh=-4, vor=0)),
+        (0.6, dict(rute_seit=-6)), (1.9, dict(rute_seit=10)), (2.9, dict(rute_seit=1)), (4.0, dict(rute_seit=5, rute_bogen=16)),
+        (4.7, dict(rute_seit=20, rute_bogen=30)), (5.4, dict(rute_seit=-14, rute_bogen=30)), (6.2, dict(rute_seit=6, rute_bogen=18)),
+        (7.1, dict(rute_seit=2, rute_bogen=16)), (7.8, dict(rute_seit=2)), (8.7, dict(rute_seit=-10)), (9.3, dict(rute_seit=-6)),
     ]
     stell = lambda z: spur(keys, z, dauer, FUCHS)
-    p = wolf_pose(atmen(stell(t), t, periode=dauer / 4), _fuchs_maul)
+    p = wolf_pose(atmen(stell(t), t, periode=dauer / 3), _fuchs_maul)
     R.haltung(fig, p, stell, t, dauer)
-    u = huelle(t, 3.5, 5.2, 9.7, 11.7)              # Handflaeche nach oben, wie eine Schale
-    hub = 0.012 * welle(t, 2.6)
+    u = huelle(t, 0.6, 2.3, 6.8, 8.8)               # Handflaeche nach oben, wie eine Schale
+    hub = 0.012 * welle(t + 2.9, 2.6)
     heranlegen(fig, p, -1, 'chest', (-0.385, -0.250, 1.165 + hub), (-0.385, -0.195, 1.045), u, (-0.35, 0.75, -0.55), (-0.42, -0.88, 0.16), (0.10, 0.10, 1.0))
-    an = huelle(t, 5.2, 6.1, 9.2, 9.8)
+    an = huelle(t, 2.3, 3.2, 6.3, 6.9)
     if an > 0.0:
         fig._legen(p, p.ort)
         gross, nx, ny, streck = FF.flackern(t, an)
         hand = fig.lage('hand.R')
-        p.feuer = (hand @ V((0, 0.075, 0)) + V((0, 0, 0.048 + 0.040 * stufe(6.6, 9.4, t))), gross, nx, ny, streck)
+        p.feuer = (hand @ V((0, 0.075, 0)) + V((0, 0, 0.048 + 0.040 * stufe(3.7, 6.5, t))), gross, nx, ny, streck)
     return p
 
 
@@ -361,7 +400,7 @@ def fuchs_gesture(fig, t, dauer):
     """Zaubert einmal (Haltungen aus c_cast): Kraft sammeln, heben, mit der Rechten vorstossen."""
     from fuchs_clips import c_cast, arme
     u = t / dauer
-    ruhe = fuchs_idle(fig, 0.0, 16.0)
+    ruhe = fuchs_idle(fig, 0.0, 8.0)
     sammeln, heben, stoss, nach = (c_cast(fig, None, i, 8) for i in (0, 2, 4, 5.5))
     sammeln = P(pose(rumpf(vor=6, kopf_nick=14), arme(ab=13, vor=36, dreh=24, beuge=92, udreh=-20)))
     for q in (sammeln, heben, stoss, nach):         # Beine und Rute bleiben die der Ruhehaltung
@@ -423,31 +462,43 @@ def zuengeln(p, t, zeiten, lang=0.085, dauer=0.85, zischen=0.0):
 # Lamia: der Schwanz ist nie ganz still
 # =============================================================================
 
-def lamia_idle(fig, t, dauer):
-    """Wiegt sich ueber der Schnecke, sieht sich um; das Schwanzende hebt sich und schwingt hin und her."""
+def _lamia_ruhe(fig, t, dauer, zu, blick, neig, schwung, lider, zunge):
+    """Wiegt sich einmal zur Seite `zu` (1 = links, -1 = rechts) und zurueck; das Schwanzende hebt sich und schwingt mit
+    `schwung` Grad. Alles steht am Anfang und Ende still, nur so folgen die Teile in jeder Reihenfolge aufeinander."""
     import lamia_clips as L
-    atem = 0.5 + 0.5 * welle(t, dauer / 3, -0.25)
-    w = welle(t, dauer)
-    blick = B_kurve([(0, 0), (0.18, 15), (0.40, 15), (0.58, -17), (0.82, -17), (1, 0)], t / dauer)
-    p = P(pose(L.st(), rumpf(vor=2 - 2.2 * atem, dreh=5 * w, seit=4 * w, becken_seit=-2.5 * w, kopf_nick=2 * atem, kopf_dreh=blick, kopf_seit=-0.3 * blick),
-               L.hals(nick=1 - 1.2 * atem, dreh=0.4 * blick),
+    atem = 0.5 + 0.5 * welle(t, dauer / 2, -0.25)
+    w = zu * (0.5 + 0.5 * welle(t, dauer, -0.25))
+    dreh = B_kurve(blick, t / dauer)
+    p = P(pose(L.st(), rumpf(vor=2 - 2.2 * atem, dreh=5 * w, seit=4 * w, becken_seit=-2.5 * w, kopf_nick=2 * atem, kopf_dreh=dreh, kopf_seit=-neig * dreh),
+               L.hals(nick=1 - 1.2 * atem, dreh=0.4 * dreh),
                B.arm(1, ab=16 + 2 * atem, vor=9 + 4 * w, dreh=16, beuge=36 + 5 * atem, hand_knick=-8),
                B.arm(-1, ab=16 + 2 * atem, vor=9 - 4 * w, dreh=16, beuge=36 + 5 * atem, hand_knick=-8),
                ort=(0.022 * w, 0.0, 0.0)))
-    form = L.Form().misch(L.aufgerichtet(1.92, hoch=74, dreh=16 * welle(t, dauer / 3)), 0.55 + 0.22 * welle(t, dauer / 2, -0.25))
+    aus = huelle(t, 0.0, 1.4, dauer - 1.4, dauer)
+    form = L.Form().misch(L.aufgerichtet(1.92, hoch=74, dreh=zu * schwung * aus * welle(t, dauer / 2)), 0.55 + 0.22 * welle(t, dauer, -0.25))
     p = L.mit_schwanz(fig, p, form)
     if 'jaw' in fig.eltern:
         import lamia_fein
-        blinzeln(p, t, (1.3, 4.6, 8.1, 8.45), zu=76.0, achsen=lidachsen(lamia_fein.MASS))
-        zuengeln(p, t, (3.0, 6.3, 7.25, 10.4))
+        blinzeln(p, t, lider, zu=76.0, achsen=lidachsen(lamia_fein.MASS))
+        zuengeln(p, t, zunge)
     return p
+
+
+def lamia_idle(fig, t, dauer):
+    """Teil 1 der Ruhe: wiegt sich nach links ueber die Schnecke, sieht dorthin und zuengelt."""
+    return _lamia_ruhe(fig, t, dauer, 1, [(0, 0), (0.30, 15), (0.66, 15), (1, 0)], 0.3, 15.0, (1.1, 4.9), (2.6, 3.6))
+
+
+def lamia_idle_b(fig, t, dauer):
+    """Teil 2 der Ruhe: wiegt sich nach rechts, sieht hin, legt den Kopf schraeger und zuengelt zuletzt nach vorn."""
+    return _lamia_ruhe(fig, t, dauer, -1, [(0, 0), (0.24, -17), (0.56, -20), (0.82, 0), (1, 0)], 0.5, 18.0, (2.0, 2.35, 5.0), (5.6,))
 
 
 def lamia_gesture(fig, t, dauer):
     """Andacht: haelt die Haende wie eine Schale vor die Brust und senkt den Kopf, das Schwanzende steht auf
     wie ein Krummstab und wiegt sich; dann oeffnet sie die Arme."""
     import lamia_clips as L
-    ruhe = lamia_idle(fig, 0.0, 12.0)
+    ruhe = lamia_idle(fig, 0.0, 6.5)
     andacht = P(pose(L.st(), rumpf(vor=6, kopf_nick=16), L.hals(6), L.arme(ab=20, vor=30, beuge=70, dreh=10) if 'jaw' in fig.eltern else L.beten(1.0)))
     offen = P(pose(L.st(), rumpf(vor=-7, kopf_nick=-12), L.hals(-6), L.arme(ab=28, vor=36, beuge=62, dreh=-12, hand_knick=-20)))
     for q in (ruhe, andacht, offen):                # der Schwanz kommt unten neu dazu
@@ -459,8 +510,9 @@ def lamia_gesture(fig, t, dauer):
         import lamia
         a = huelle(u, 0.02, 0.26, 0.50, 0.70)
         for s in (1, -1):
-            nah, vor = (V(q) + lamia.VERSATZ for q in ((s * 0.070, -0.270, 1.170), (s * 0.16, -0.300, 1.080)))
-            heranlegen(fig, p, s, 'chest', nah, vor, a, (s * 0.9, 0.15, -0.6), (0.0, -0.62, 0.62), (-s * 0.30, 0.55, 0.70))
+            nah, vor = (V(q) + lamia.VERSATZ for q in ((s * 0.115, -0.285, 1.215), (s * 0.17, -0.300, 1.120)))
+            heranlegen(fig, p, s, 'chest', nah, vor, a, (s * 0.45, 0.30, -0.9), (-s * 0.25, -0.75, 0.62), (-s * 0.30, 0.55, 0.70),
+                       fig.arm_punkte(s), knick=18.0)
     anfang = L.Form().misch(L.aufgerichtet(1.92, hoch=74), 0.33)
     steht = L.aufgerichtet(1.92, hoch=80, dreh=14 * welle(t, 1.8))
     p = L.mit_schwanz(fig, p, anfang.misch(steht, huelle(u, 0.04, 0.26, 0.74, 0.98)))
@@ -893,30 +945,54 @@ def drache_natur_gesture(fig, t, dauer, C=None):
 # Feenkoenigin
 # =============================================================================
 
-def fee_idle(fig, t, dauer):
-    """Schwebt, die Fluegel schlagen und heben sie dabei ein wenig, Arme und Beine pendeln; sie sieht sich langsam um."""
+def _fee_ruhe(fig, t, dauer, blick, neig, nick, links=0.0):
+    """Schwebt, die Fluegel schlagen und heben sie dabei ein wenig, Arme und Beine pendeln einmal je Teil. Anfang und Ende
+    haben dieselbe Haltung und dasselbe Tempo, die Teile gehen in jeder Reihenfolge nahtlos ineinander ueber. links: diese
+    Hand oeffnet sich in der Mitte des Teils (0 .. 1)."""
     import fee_clips as F
     import fee_menue as FM
     u = t / dauer
-    blick = B_kurve([(0, 0), (0.20, 14), (0.42, 14), (0.62, -14), (0.84, -14), (1, 0)], u)
-    p = F.schwebe((2 * u) % 1.0)
-    p.update(F.schlag(FM.SCHLAEGE * u + F.RUHE_PH))
-    p['hoch'] += 0.005 * welle(u, 1.0 / FM.SCHLAEGE)
-    p.update(rumpf(vor=-2 + 1.5 * welle(u, 0.5), dreh=0.3 * blick, kopf_dreh=blick, kopf_seit=-0.3 * blick, kopf_nick=-2 + 2 * welle(u, 0.5)))
-    return FM.fuesse_woelben(fig, P(p), 5.0 * welle(u, 0.5))
+    schlaege = round(FM.SCHLAG * dauer)
+    dreh = B_kurve(blick, u)
+    p = F.schwebe(u % 1.0)
+    p.update(F.schlag(schlaege * u + F.RUHE_PH))
+    p['hoch'] += 0.005 * welle(u, 1.0 / schlaege)
+    p.update(rumpf(vor=-2 + 1.5 * welle(u, 1.0), dreh=0.3 * dreh, kopf_dreh=dreh, kopf_seit=-neig * dreh, kopf_nick=-2 + 2 * welle(u, 1.0) + nick * huelle(u, 0.1, 0.4, 0.6, 0.9)))
+    p = FM.ruhehand(fig, P(p), u, links * huelle(u, 0.22, 0.46, 0.56, 0.86))
+    return FM.fuesse_woelben(fig, p, 5.0 * welle(u, 1.0))
+
+
+def fee_idle(fig, t, dauer):
+    """Teil 1 der Ruhe: sieht im Schweben langsam nach links."""
+    return _fee_ruhe(fig, t, dauer, [(0, 0), (0.38, 14), (0.66, 14), (1, 0)], 0.3, 0.0, links=1.0)
 
 
 def fee_gesture(fig, t, dauer):
+    """Port de bras; die Haende folgen den Armen."""
+    import fee_menue as FM
+    return FM.mit_haenden(_fee_port_de_bras)(fig, t, dauer)
+
+
+# Haende im Port de bras: (Anteil der Dauer, Handgelenk, Schuh) in Grad zur Sohle hin; links, rechts etwas spaeter
+FEE_HAENDE = ([(0.16, 5, 12), (0.27, 14, 32), (0.37, 5, 14), (0.47, 9, 26), (0.54, 4, 12), (0.64, 3, 8), (0.75, 0, -6), (0.88, 14, 32)],
+              [(0.18, 4, 14), (0.285, 13, 36), (0.39, 4, 12), (0.49, 8, 22), (0.565, 5, 14), (0.665, 2, 4), (0.77, 1, -8), (0.90, 12, 36)])
+
+
+def _fee_port_de_bras(fig, t, dauer):
     """Port de bras (Haltungen aus c_cast), dabei schlagen die Fluegel weiter."""
     import fee_clips as F
     import fee_menue as FM
     u = t / dauer
-    ruhe = fee_idle(fig, 0.0, FM.IDLE)
+    ruhe = P(F.schwebe(0.0))
     avant, haut, frei = (F.c_cast(fig, None, i, 8) for i in (2, 4, 5.5))
     p = fig.folge([(0.0, ruhe), (0.22, avant), (0.44, haut), (0.56, haut), (0.74, frei), (1.0, ruhe)], u)
     for n, d in F.schlag(round(dauer * FM.SCHLAG) * u + F.RUHE_PH).items():
         p.L[n] = B.q(d)
-    weiter = 27.0 * huelle(u, 0.12, 0.30, 0.56, 0.72)        # sonst beruehren sich die Haende (im Sprite faellt es nicht auf)
+    weiter = 31.0 * huelle(u, 0.12, 0.30, 0.56, 0.72)        # sonst beruehren sich die Haende (im Sprite faellt es nicht auf)
     for s, e in ((1, '.L'), (-1, '.R')):
         p.W['forearm' + e] = B.q([(B.Y, s * weiter)]) @ fig.G(p, 'forearm' + e)
+        beugt, woelbt = (FM.RUHE['a' + 'lr'[s < 0] + n] for n in ('_hand_beugt', '_hand_woelbt'))
+        keys = [(0.0, beugt, woelbt)] + FEE_HAENDE[s < 0] + [(1.0, beugt, woelbt)]
+        beugt, woelbt = (FM.fluss([(k[0], k[i]) for k in keys], u) for i in (1, 2))
+        FM.hand_stellen(p, s, beugt, 0.5 * woelbt, 0.5 * woelbt)
     return FM.fuesse_woelben(fig, p)

@@ -468,8 +468,8 @@ def c_cast(fig, e, i, n):
     hoch = pose(rumpf(vor=-8, kopf_nick=-14), hals(-6), arme(ab=48, vor=62, beuge=76, dreh=-10, hand_knick=-20), ort=(0.0, 0.02, 0.0))
     weit = pose(rumpf(vor=-5, dreh=6, kopf_nick=-10), hals(-4), arm(1, ab=60, vor=48, beuge=64, dreh=-10, hand_knick=-20),
                 arm(-1, ab=42, vor=70, beuge=68, dreh=-10, hand_knick=-20), ort=(0.0, 0.02, 0.0))
-    stoss = pose(rumpf(vor=12, kopf_nick=2), arme(ab=12, vor=66, beuge=60, dreh=14, hand_knick=-48), ort=(0.0, -0.05, -0.03))
-    nach = pose(stoss, rumpf(vor=14, dreh=-5, kopf_nick=4), arme(ab=16, vor=64, beuge=52, dreh=14, hand_knick=-48))
+    stoss = pose(rumpf(vor=12, kopf_nick=2), arme(ab=12, vor=66, beuge=28, dreh=14, hand_knick=-16), ort=(0.0, -0.05, -0.03))
+    nach = pose(stoss, rumpf(vor=14, dreh=-5, kopf_nick=4), arme(ab=16, vor=64, beuge=22, dreh=14, hand_knick=-18))
     t = i * 8.0 / n
     p = fig.folge([(0, hoch), (2, weit), (4, stoss, 'an'), (5, nach, 'aus'), (8, hoch)], t)
     ab = 1.95
@@ -489,9 +489,9 @@ def c_punch(fig, e, i, n):
     Der Stamm des Schwanzes geht mit der Huefte mit, die Spitze schnellt als Gegenschwung hoch."""
     aus = pose(rumpf(dreh=-24, vor=-4, kopf_dreh=18), arm(-1, ab=68, vor=26, dreh=-24, beuge=96, hand_knick=-20),
                arm(1, ab=20, vor=40, dreh=20, beuge=84), ort=(0.0, 0.04, 0.0))
-    treffer = pose(rumpf(dreh=24, vor=14, kopf_dreh=-14), arm(-1, ab=22, vor=74, dreh=22, beuge=40, hand_knick=30),
+    treffer = pose(rumpf(dreh=24, vor=14, kopf_dreh=-14), arm(-1, ab=22, vor=74, dreh=22, beuge=52, hand_knick=18),
                    arm(1, ab=24, vor=0, beuge=72), ort=(0.0, -0.07, -0.03))
-    durch = pose(rumpf(dreh=32, vor=20, kopf_dreh=-18), arm(-1, ab=-6, vor=40, dreh=44, beuge=46, hand_knick=40),
+    durch = pose(rumpf(dreh=32, vor=20, kopf_dreh=-18), arm(-1, ab=-6, vor=40, dreh=44, beuge=66, hand_knick=20),
                  arm(1, ab=24, vor=-6, beuge=68), ort=(0.0, -0.08, -0.045))
     t = i / 10.0
     p = fig.folge([(0.0, st()), (0.22, aus, 'aus'), (0.38, treffer, 'an'), (0.50, durch, 'aus'), (0.80, st())], t)
@@ -502,8 +502,8 @@ def c_punch(fig, e, i, n):
 def c_shove(fig, e, i, n):
     """Stoss mit beiden Haenden: an die Brust ziehen, die Huefte schiebt vor, stossen."""
     aus = pose(rumpf(vor=-6, kopf_nick=-4), arme(ab=18, vor=24, dreh=26, beuge=122), ort=(0.0, 0.05, -0.01))
-    stoss = pose(rumpf(vor=12, kopf_nick=-10), arme(ab=8, vor=80, dreh=8, beuge=58, hand_knick=-50), ort=(0.0, -0.06, -0.04))
-    nach = pose(stoss, rumpf(vor=15, kopf_nick=-12), arme(ab=8, vor=78, dreh=8, beuge=48, hand_knick=-50))
+    stoss = pose(rumpf(vor=12, kopf_nick=-10), arme(ab=8, vor=80, dreh=8, beuge=26, hand_knick=-18), ort=(0.0, -0.06, -0.04))
+    nach = pose(stoss, rumpf(vor=15, kopf_nick=-12), arme(ab=8, vor=78, dreh=8, beuge=16, hand_knick=-18))
     t = i / 10.0
     p = fig.folge([(0.0, st()), (0.22, aus, 'aus'), (0.36, stoss, 'an'), (0.48, nach, 'aus'), (0.80, st())], t)
     f = form_folge([(0.0, Form()), (0.22, spitze(20)), (0.36, spitze(68), 'an'), (0.48, spitze(54), 'aus'), (0.80, Form())], t)

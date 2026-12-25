@@ -1,12 +1,16 @@
 class_name ShamanStage extends SubViewportContainer
 
 ## The shaman of the chosen campaign in 3D (user spec 2026-12-22): on a floating rock, in
-## her idle clip, in between her other clips one after the other (the werewolf takes up a
-## trail, howls, stretches; the harpy scratches the ground, calls and flies on the spot; the fairy
-## queen waves in the air and lands for a pirouette and a stretch; the dragon maid has eight, among
-## them a small flame, user spec 2026-12-24; the others have one gesture). They may differ from the sprites and
-## run longer (user spec 2026-12-23). Every clip starts and ends in the pose the idle clip starts
-## with, so they follow each other without a jump. Models come from tools/einheiten/menue.py.
+## her idle clips, in between one of her other clips in random order (the werewolf takes up a
+## trail, howls, stretches, scratches herself and swipes; the harpy scratches the ground, calls,
+## flies on the spot, preens and displays; the fairy queen waves in the air and lands for a
+## pirouette, a stretch and an arabesque; the dragon maid has eight, among them a small flame; the
+## lamia strokes her tail, threatens, dances, jumps on her coiled tail like a spring and yawns with
+## her jaw unhinged; the fox mage tosses her foxfire, pounces like after a mouse, grooms and twirls,
+## all user spec 2026-12-24). They may differ from the sprites and run longer (user spec
+## 2026-12-23). The idle comes in three parts (user spec 2026-12-24): two calm ones, of which often only
+## one runs, and a small action of its own (she taps her claws, polishes a sole) that comes only now and
+## then, or it wears off. Every clip starts and ends in the pose the idle clip starts with, so they follow each other in any order without a jump. Models come from tools/einheiten/menue.py.
 ## Dragging with the left mouse button turns her together with her rock (user spec 2026-12-23).
 
 const MODELS: Dictionary = {
@@ -20,12 +24,20 @@ const MODELS: Dictionary = {
 ## Smaller than built, or the tuft of the harpy and the fairy queen's raised arms leave the picture.
 const SIZES: Dictionary = {ShamanKind.FAIRY_QUEEN: 0.84, ShamanKind.HARPY: 0.95}
 const CLIP_IDLE: String = "idle"
+## The parts of her idle that nobody should notice; each can run alone.
+const CALM_IDLES: Array[String] = [CLIP_IDLE, "idle_c"]
+## The part with a small action, always alone.
+const LIVELY_IDLE: String = "idle_b"
+## It fills one pause out of this many, drawn anew each time (user spec 2026-12-24: not so often).
+const LIVELY_EVERY: Vector2i = Vector2i(4, 6)
 const CLIP_GESTURE: String = "gesture"
-## What she does between two idle clips, in this order; a model has only some of them.
+## What she does between two pauses, in random order; a model has only some of them.
 const EXTRAS: Array[String] = ["track", "scratch", "wave", "pirouette", "claws", "stalk", "gesture", "turn", "ember",
-	"flutter", "tail", "dance", "stretch"]
-## Idle clips before each extra when she has only one of them.
-const PAUSE_WITH_ONE: int = 2
+	"flutter", "tail", "threat", "dance", "spring", "yawn", "stretch",
+	"toss", "pounce", "groom", "twirl", "itch", "swipe", "preen", "display", "arabesque"]
+## How often both calm parts run in one pause, otherwise only one. With a single extra always
+## both, or she would repeat it every few seconds.
+const BOTH_IDLES_CHANCE: float = 0.35
 ## The poses already match; this only softens the change of speed.
 const BLEND: float = 0.25
 ## Fur shells over the skin (campaign_fur.gdshader). More = denser, and slower.
@@ -51,13 +63,25 @@ var _turntable: Node3D = null
 var _figure: Node3D = null
 var _player: AnimationPlayer = null
 var _extras: Array[String] = []
-var _next_extra: int = 0
-var _idles: int = 0
+var _calm: Array[String] = []
+var _has_lively: bool = false
+## Pauses until the lively part comes, that one included.
+var _until_lively: int = 0
+## The clips that come next: the rest of the pause and the extra after it.
+var _queue: Array[String] = []
+## The extras left in this round: each comes once before one comes again.
+var _round: Array[String] = []
+var _last_extra: String = ""
+## The calm part that ran last; the next pause begins with the other one.
+var _last_calm: String = ""
+## Her own dice: the picture must not touch the random numbers of the game.
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _dragging: bool = false
 var _spin: float = 0.0          # rad/s
 
 
 func _init() -> void:
+	_rng.randomize()
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -79,8 +103,11 @@ func show_shaman(kind: StringName) -> void:
 		_figure = null
 		_player = null
 	_extras.clear()
-	_next_extra = 0
-	_idles = 0
+	_calm.clear()
+	_queue.clear()
+	_round.clear()
+	_last_extra = ""
+	_last_calm = ""
 	_turntable.rotation.y = 0.0
 	_stop_drag()
 	_spin = 0.0
@@ -101,13 +128,18 @@ func show_shaman(kind: StringName) -> void:
 	for clip in EXTRAS:
 		if _player.has_animation(clip):
 			_extras.append(clip)
+	for clip in CALM_IDLES:
+		if _player.has_animation(clip):
+			_calm.append(clip)
+	_has_lively = _player.has_animation(LIVELY_IDLE)
+	_until_lively = _rng.randi_range(LIVELY_EVERY.x, LIVELY_EVERY.y)
 	for clip in _player.get_animation_list():
 		_player.get_animation(clip).loop_mode = Animation.LOOP_NONE
 	_player.animation_finished.connect(_on_clip_finished)
 	if _player.has_animation(EmberBreath.CLIP):
 		_add_ember()
-	if _player.has_animation(CLIP_IDLE):
-		_player.play(CLIP_IDLE)
+	if not _calm.is_empty():
+		_player.play(_next_clip())
 
 
 ## The flame of the dragon maid; it follows the clip by itself.
@@ -144,20 +176,54 @@ static func fur_material(shells: int) -> ShaderMaterial:
 	return next
 
 
-func _on_clip_finished(clip: StringName) -> void:
-	play_clip(_clip_after(clip))
+func _on_clip_finished(_clip: StringName) -> void:
+	play_clip(_next_clip())
 
 
-## Idle after every extra; after enough idle clips the next extra in turn.
-func _clip_after(clip: StringName) -> String:
-	if clip != CLIP_IDLE or _extras.is_empty():
-		return CLIP_IDLE
-	_idles += 1
-	if _extras.size() == 1 and _idles < PAUSE_WITH_ONE:
-		return CLIP_IDLE
-	_idles = 0
-	_next_extra += 1
-	return _extras[(_next_extra - 1) % _extras.size()]
+## A pause, then an extra, then the next pause.
+func _next_clip() -> String:
+	if _queue.is_empty():
+		_queue.append_array(_draw_pause())
+		if not _extras.is_empty():
+			_queue.append(_draw_extra())
+	return _queue.pop_front() if not _queue.is_empty() else CLIP_IDLE
+
+
+## One calm part of the idle or both, never the same one twice running; now and then the lively one.
+func _draw_pause() -> Array[String]:
+	if _has_lively:
+		_until_lively -= 1
+		if _until_lively <= 0:
+			_until_lively = _rng.randi_range(LIVELY_EVERY.x, LIVELY_EVERY.y)
+			return [LIVELY_IDLE]
+	var parts: Array[String] = _calm.duplicate()
+	_shuffle(parts)
+	if parts.size() > 1 and parts[0] == _last_calm:
+		parts.reverse()
+	if _extras.size() > 1 and _rng.randf() >= BOTH_IDLES_CHANCE:
+		parts.resize(1)
+	_last_calm = parts[parts.size() - 1]
+	return parts
+
+
+## Each extra once per round, and a new round does not begin with the last one of the old.
+func _draw_extra() -> String:
+	if _round.is_empty():
+		_round = _extras.duplicate()
+		_shuffle(_round)
+		if _round.size() > 1 and _round[0] == _last_extra:
+			_round.append(_round.pop_front())
+	_last_extra = _round.pop_front()
+	return _last_extra
+
+
+## Array.shuffle() would use the random numbers of the game.
+func _shuffle(clips: Array[String]) -> void:
+	for i in range(clips.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var swap: String = clips[i]
+		clips[i] = clips[j]
+		clips[j] = swap
 
 
 ## Plays one of her clips right away (also for the picture check).

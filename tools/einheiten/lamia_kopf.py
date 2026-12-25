@@ -72,7 +72,7 @@ def kopf_feld(q, m):
     d = d + 0.0030 * F._glocke(x, 0.011) * st(-0.03, 0.02, f) * (1 - st(0.07, 0.10, f)) * (z > 0)                   # flache Rinne auf dem Scheitel
     d = weich_min(d, kegel(q, (0, -0.0300, -0.0100), (0, -0.0060, -0.1700), 0.0455, 0.0400), 0.026)                  # Hals
     d = auge_feld(d, q, m)
-    d = weich_min(d, ei(q, (0.0340, 0.0985, -0.0135), (0.0098, 0.0125, 0.0105)), 0.007)                            # Wulst ueber dem Fang
+    d = weich_min(d, np.maximum(ei(q, (0.0340, 0.0985, -0.0135), (0.0098, 0.0125, 0.0105)), spalt_z(f) - z), 0.007)                            # Wulst ueber dem Fang
     breit = np.interp(f, [r[0] for r in OBEN], [r[3] for r in OBEN]) + 0.02
     spalt = np.maximum(np.maximum(np.abs(z - spalt_z(f)) - 0.0008, WINKEL - f), x - breit)
     hohl = maulhoehle(q)
@@ -88,8 +88,10 @@ def kopf_feld(q, m):
 def kiefer(co, m):
     x, f, z = F.kopfmass(co.T, m)
     dz = spalt_z(f) - z
-    a = np.where(dz > 0, 1.0, 0.0)
-    return a * st(-0.030, 0.012, f) * st(-0.085, -0.060, z)
+    band = np.maximum(0.0, WINKEL + 0.006 - f) * 0.75      # um den Maulwinkel dehnt sich die Haut, nach hinten immer weicher
+    a = np.where(band <= 0.0, np.where(dz > 0, 1.0, 0.0), st(-band - 1e-5, band + 1e-5, dz))
+    kehle = st(-0.150, -0.055, z)                   # die Kehle weicht dem Kiefer aus, sonst steckt er bei weit offenem Maul im Hals
+    return a * st(-0.030, 0.012, f) * np.maximum(st(-0.085, -0.060, z), kehle)
 
 
 def farbe(rgb, q, no, m):
@@ -124,7 +126,52 @@ def faenge(m, skelett):
         r = np.interp(np.linspace(0, len(FANG) - 1, len(fein)), range(len(FANG)), [a[3] * m.mass for a in FANG])
         E.glied(bm, fein, [(a, a * 1.05) for a in r], Y, seg=14)
     ob = E.objekt('Faenge', bm, ['ww_zahn'])
-    return F.starr_an(ob, skelett, 'head')
+    return F.starr_an(ob, skelett, 'fang' if skelett is not None and 'fang' in skelett.data.bones else 'head')
+
+
+# --- Maul weit offen (Gaehnen im Kampagnenmenue, Nutzervorgabe 2026-12-24) ---------------------------------------
+
+FANG_GELENK = (0.0980, -0.0140)                 # (f, z) hier klappen die Faenge nach vorn
+HAUT_BIS = 0.054                                # so weit nach vorn reicht die Haut zwischen den Kiefern
+
+
+def maulhaut(m, skelett):
+    """Dehnbare Haut zwischen den Kiefern hinter den Mundwinkeln. Geschlossen liegt sie gefaltet in der Maulspalte, offen spannt
+    sie sich vom Ober- zum Unterkiefer; der vordere Rand ist eingebuchtet."""
+    nu, nv = 25, 23
+    pk, vier, rgb, w = [], [], [], []
+    xs = np.linspace(0.0, 0.10, 401)
+
+    def lippe(f, feld, dz):                         # wie weit aussen die Lippe hier noch 1,5 mm Fleisch hat
+        d = feld((xs, np.full_like(xs, f), np.full_like(xs, float(spalt_z(f)) + dz)))
+        return float(xs[d < -0.0015].max())
+    t = {k: srgb(v) for k, v in TOENE.items()}
+    for s in (1, -1):
+        a0 = len(pk)
+        for j in range(nv):
+            v = j / (nv - 1)
+            for i in range(nu):
+                u = i / (nu - 1)
+                f = 0.002 + (HAUT_BIS * (1 - 0.42 * math.sin(math.pi * v) ** 0.8) - 0.002) * u
+                x = lippe(f, lambda q: _bahn(q, OBEN), 0.002) * (1 - v) + lippe(f, lambda q: _bahn(q, UNTEN), -0.002) * v - 0.004 * math.sin(math.pi * v) * st(0.0, 0.3, u)
+                pk.append(tuple(F.welt(s * x, f, float(spalt_z(f)) + 0.0006 * (1 - 2 * v), m)))
+                w.append(v * v * (3 - 2 * v))
+                falte = 0.5 + 0.5 * math.sin(2 * math.pi * (5.0 * u + 0.6 * math.sin(3 * v)))
+                c = t['rosa_tief'] * (0.70 + 0.20 * falte)
+                rgb.append(c * (0.62 + 0.38 * min(1.0, 3.0 * u)))
+        for j in range(nv - 1):
+            for i in range(nu - 1):
+                q = [a0 + j * nu + i, a0 + j * nu + i + 1, a0 + (j + 1) * nu + i + 1, a0 + (j + 1) * nu + i]
+                vier.append(q if s > 0 else q[::-1])
+    ob = F.netz_objekt('Maulhaut', np.array(pk), np.array(vier), ['haut_hell'])
+    F.farbe_setzen(ob, np.array(rgb))
+    gk, gj = ob.vertex_groups.new(name='head'), ob.vertex_groups.new(name='jaw')
+    for i, a in enumerate(w):
+        gk.add([i], 1.0 - a, 'REPLACE')
+        gj.add([i], a, 'REPLACE')
+    if skelett is not None and skelett.type == 'ARMATURE' and len(skelett.data.bones):
+        E._binden(ob, skelett)
+    return ob
 
 
 def schuppen(ob, m, haar=True):
@@ -177,10 +224,10 @@ def schuppen(ob, m, haar=True):
     c = mische(c, t['schwarz'], (ei(q, LOCH, (0.0034, 0.0046, 0.0030)) < 0) * 1.0)
     saum = np.exp(-((z - spalt_z(f)) / 0.0016) ** 2) * (f > WINKEL - 0.002) * kopf
     c = mische(c, t['maul'], 0.85 * saum)
-    innen = (np.minimum(ober_feld(q), 9) < -0.0035) & (np.abs(z - spalt_z(f)) < 0.012) & (f > WINKEL)
+    innen = (np.minimum(_bahn(q, OBEN), _bahn(q, UNTEN)) < -0.0045) & (np.abs(z - spalt_z(f)) < 0.012) & (f > WINKEL - 0.003)
     innen |= maulhoehle(q) < 0.0012
     fleisch = mische(np.tile(t['maul'], (n, 1)), t['rosa_tief'], 0.55 * st(0.010, 0.026, x) * st(0.020, 0.060, f))
-    fleisch = mische(fleisch, t['schwarz'], 0.85 * st(0.034, 0.008, f))                                       # Schlund
+    fleisch = mische(fleisch, t['maul'] * 0.16, 0.92 * st(0.036, 0.010, f))                                      # Schlund
     c = np.where(innen[:, None], fleisch, c)
     if haar:
         psi = np.arctan2(x, f - m.schaedel[0][1])

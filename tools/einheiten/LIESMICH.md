@@ -74,13 +74,20 @@ Punktfarbe und beiden UV-Sätzen, daraus zeichnet `shaders\campaign_fur.gdshader
 schneidet die Medaillonbilder. Diese Dateien und der Modus `menue` liegen nur hier, nicht in der Kopie unter
 `gymnastikschuh\einheiten`.
 
-**Bewegungen** seit 2026-12-23 in `menue_clips.py`, unabhängig von den Sheets und länger (Fuchsmagierin noch in
-`menue.py`). Gebaut mit `menue`: `werwoelfin_wild` (`idle`, `track`, `gesture`, `stretch`), `lamia`, `harpie`,
-`drachenmaid` (je `idle`, `gesture`), `drachenmaid_anmut` (neun Clips, `drache_menue.py`, siehe „Stolze Drachenmaid“), `feenkoenigin` (dazu `wave`, `pirouette`, `stretch`, siehe unten). Regeln:
+**Bewegungen** seit 2026-12-23 in `menue_clips.py`, unabhängig von den Sheets und länger. Weitere Einlagen stehen seit 2026-12-24 je
+Figur in einem eigenen Modul mit einer Liste `CLIPS` (Name, Funktion, Dauer), das `menue.py` (`_weitere`) nur beim Bau dieser Figur lädt:
+`wolf_menue.py` (`itch`, `swipe`), `fuchs_menue.py` (`toss`, `pounce`, `groom`, `twirl`), `harpie_menue.py` (`preen`, `display`),
+`lamia_menue.py`, `drache_menue.py` (alle Clips von `drachenmaid_anmut`), `fee_menue.py` (`wave`, `pirouette`, `stretch`, `idle_b`, in `WEITERE` `arabesque`).
+Nur Clips neu: `<einheit> menue clips bau`; mit `probe` dahinter entsteht `werkbank\probe_<name>.glb`, das Spiel bleibt unberührt. Nach einer
+Formänderung einmal ohne `clips` bauen. Regeln:
 
 - Alle Clips einer Figur beginnen und enden in Bild 1 des Idle, das Spiel hängt sie beliebig aneinander.
+- Die Ruhe besteht seit 2026-12-24 bei allen sechs aus drei Clips: `idle` und `idle_c` sind unauffällig und wechseln sich ab (`ShamanStage.CALM_IDLES`),
+  `idle_b` ist eine kleine Handlung und kommt nur ab und zu (`LIVELY_IDLE`). `idle_c` steht im Modul der Figur: keine Hand geht irgendwohin, kein Fuß
+  hebt ab, höchstens zwei sanfte Blicke, und er ist kein Spiegelbild von `idle` (Nutzervorgabe). Am Anfang und Ende muss die Bewegung stehen (oder, wie bei Flügeln und
+  Pendeln der Fee, in allen Teilen dasselbe Tempo haben), und der Atem geht in ganzen Zügen auf. Messen: `<einheit> menue messen idle idle_b idle_c`.
 - Die Wölfin wird über Schlüsselwerte gestellt (`spur`, `schritt`): Die Ballen stehen fest, `greifen` führt eine Hand zu
-  einem Punkt. Ein neuer Clip ist eine Liste von Schlüsseln und ein Eintrag in `CLIPS`; reihum gespielt wird er
+  einem Punkt. Ein neuer Clip ist eine Liste von Schlüsseln und ein Eintrag in `CLIPS`; gespielt wird er
   erst, wenn sein Name in `ShamanStage.EXTRAS` steht.
 - Sichtbar sind rund 1,2 m Breite und 2,2 m Höhe. Was darüber hinausragt, enger führen oder die Figur in
   `ShamanStage.SIZES` verkleinern (Feenkönigin 0,84, Harpie 0,95).
@@ -108,6 +115,9 @@ verbunden sind). `MASS.ort` stellt die Kopfhöhe und damit die Halslänge, `MASS
 Wo sich die Schuppen auflösen, steht am Ende von `schuppen()` (`hoehe` an Brust und Schultern, `hu` an der Hüfte); der Rumpf wird dafür nicht
 ausgedünnt. Schnelle Bilder ohne Bau der Figur: `lamia_kopf_probe.py` (rund eine Minute). Hände mit drei starren Klauen statt
 Fingern: `lamia_klauen.py` (`MASS.klauen`). Hintergrund und nächste Schritte: `LAMIA_SCHLANGENKOPF.md`.
+
+**Einlagen der Lamia im Menü** (`lamia_menue.py`, seit 2026-12-24): Gähnen, Drohen, Schwanzpflege, Schlangentanz, Sprungfeder; Einzelheiten in
+`LAMIA_SCHLANGENKOPF.md`, Abschnitt „Bewegung im Menü“.
 
 **Beine der Harpie im Menü** (`harpie_bein.py`, seit 2026-12-23): ein Abstandsfeld für Schenkel, Lauf, Ballen und drei Zehen, darüber
 Schuppen als Zellen um Keimpunkte (`keime`). Maße stehen in `FORM` und `ZEHEN` (Fächer, Länge, Kralle), Töne in `FARBEN`. Je Zehe
@@ -149,12 +159,17 @@ Stellgröße (`RUHE` nennt alle). `fluss()` läuft ohne Halt durch die Schlüsse
 aus den Punkten des Schuhs den tiefsten Punkt, deshalb steht sie genau auf dem Boden. `landen()` und `abheben()` sind die Bausteine für weitere
 Clips am Boden. `gier` dreht die ganze Figur um die Hochachse (Pirouette: Tabelle `DREHUNG`). Der ebene Teil der Insel reicht am Modell nur rund
 0,33 m um die Mitte. Bauen: `feenkoenigin menue clips`; ansehen: `feenkoenigin posen menue:stretch`.
+Stehen beide Füße hintereinander, braucht der hintere Schuh gut 5 cm mehr Abstand nach hinten und zur Seite, als es im Bild wirkt, sonst stecken
+die Schuhe ineinander (Nutzermeldung 2026-12-24 zu `arabesque`, ebenso `pirouette`). `menue messen` prüft nur die Hände, nicht die Füße.
+**Hände der Fee** (Nutzervorgabe 2026-12-24): `handgelenke()` setzt beim Laden je Hand-Schuh zwei Knochen ein (`hand2`, `hand3`, nur im Menümodell).
+`mit_haenden` lässt die Hand dem Arm verzögert folgen, `ruhehand` ist die leicht gebogene Ruhe. Zur Sohle hin biegt das Handgelenk bis 26 Grad,
+zum Handrücken höchstens 5. `idle_b` liegt mit der Sohle am Anzug an, `menue messen` meldet dort deshalb bis 1,5 mm.
 **Bogen des Fußes** (Nutzervorgabe 2026-12-24): `mittelfuss()` setzt beim Laden den Knochen `arch.L/.R` ein (nur im Menümodell) und lässt die Haut am Knöchel
 früher ins Schienbein übergehen (`KNOECHEL`). Der Mittelfuß steht halb zwischen Fuß und Zehen, wenn diese steiler zeigen. `fuss_schub()` schiebt den
 gestreckten Fuß im Knöchel bis 32 mm nach vorn (`SCHUB`), sonst springt der Spann hinter das Schienbein zurück; ab 50 mm staucht die Achillessehne.
 Fuß und Zehen nie auf denselben Winkel stellen (Sohle wie ein Brett), dann knickt der Knöchel ab. Im Schweben (`fee_idle`, `fee_gesture`) macht das
 `fuesse_woelben()`: der Knöchel streckt sich um `KNICK` (34°, bei gebeugtem Knie weniger), Mittelfuß und Ballen je `WOELBUNG` (17°) weiter.
-Flügeltakt: `SCHLAEGE` je Idle (18 in 12 s), daraus `SCHLAG`; `abspielen()` lässt die Flügel auch in den Übergängen durchschlagen.
+Flügeltakt: `SCHLAEGE` je Teil der Ruhe (9 in 6 s), daraus `SCHLAG`; `abspielen()` lässt die Flügel auch in den Übergängen durchschlagen.
 
 **Fuchsfeuer** (`fuchsfeuer.py`, seit 2026-12-23): Flamme aus drei leuchtenden Schichten an den Knochen `feuer` und `feuer2`. Ein Clip
 zeigt sie, indem er `p.feuer` setzt, sonst ist sie auf ein Tausendstel verkleinert. Sie entsteht erst in `menue.laden`, Änderungen
@@ -974,6 +989,10 @@ Ebenso `sheets` (danach nach `assets\units` kopieren) und `menue` (schreibt dire
 
 `bilder\fuchsmagierin_natur_kopf.png` zeigt den Kopf oben ruhig, unten mit offenem Maul.
 
+- **Schlankere Arme, breitere Schnauze** (Nutzervorgabe 2026-12-24, Form gutgeheißen): `arme_schlank` zieht die Arme der Wölfin zur Achse hin zusammen (Umfang
+  Oberarm 350 auf 278 mm, Unterarm 332 auf 240), `HAND_MASS` verkleinert die Hände, `SCHULTER` und `BRUSTKORB` machen den Rumpf oben schmaler.
+  `SCHNAUZE`, `KIEFER` und `NASE_MASS`: Schnauze vorn 63 statt 39 mm breit, Nase 41 statt 34. Seit 2026-12-24 auch in den 13 Sheets,
+  im Medaillon und im Handbuchbild.
 - **Herkunft der Teile:** Statur und Hände aus `wolf.py`, Beine und Pfoten aus `bein_natur.py`, Robe und Lage der Rute aus `fuchs.py`, Werkzeug (Abstandsfunktionen,
   Farbe und Haarlänge je Punkt) aus `wolf_wild.py`. Die Rockfalten sind dafür in `fuchs.py` als Funktion `falte` herausgezogen;
   die alte Fuchsmagierin rendert unverändert (Sheet `punch` bitgleich mit dem Bestand im Spiel).
@@ -1112,6 +1131,8 @@ in Grün, weniger Detail ist in Ordnung, Kopf mit Kragen. Anlass ist vor allem d
   Bausteine: `leib` (Hohlkreuz, Becken und Brust getrennt), `tatze` (Fuß rollt über den Ballen), `rute` (Schwanz als Welle).
 - **Einpassen in die Zelle:** `Pose.mitziehen` lässt die Fußziele mitwandern, wenn `setzen` den Körper verschiebt. Ohne das bleiben die
   Füße stehen, und die Figur sackt ein.
+- **Handgelenke messen:** `<einheit> handgelenke [punch,menue:idle]` (`handgelenk_messen.py`, rund 15 s) schreibt je Clip den größten Winkel
+  zwischen Unterarm und Hand ins Protokoll, `*` markiert mehr als 35 Grad. Braucht einen früheren `menue`-Bau.
 - **Schnelle Vorschau:** `posen walk,punch,menue:idle` zeigt Clips aus drei Richtungen in `bilder\posen` (rund 25 s, ohne Netzbau; braucht
   einen früheren `menue`-Bau). Gilt für jede Einheit mit Menümodell.
 
@@ -1139,10 +1160,21 @@ weiter nach vorn, damit sich der Hals nicht so stark biegen muss.
   Schultern fast glatt, zwischen den Platten sattes Grün. Haut, Platten, Kamm und Kragen glänzen verschieden (`RAU`).
 - **Bewegungen im Menü** (`drache_menue.py`, seit 2026-12-24, vorerst in Ordnung (Nutzer, 2026-12-24), Änderungen folgen später): `idle` und acht Einlagen als Schlüsselwerte. `RUHE` nennt alle
   Stellgrößen, jeder Clip beginnt und endet dort. Eine ganze Drehung (`gier` 0 bis 360) endet bei 360, sonst dreht sie sich zurück.
-  Die Füße haben eigenes `l_gier`, `r_gier`; beim Drehen stehen sie eng (`eng`). Der Schwanz hängt fast senkrecht: seitlich
-  schwingt ihn `s_quer`, `s_seit` verdrillt ihn nur. `greifen` legt die Hand auf Schwanz und Maul. Fingerknochen (`finger_anlegen`,
+  Die Füße haben eigenes `l_gier`, `r_gier`; beim Drehen stehen sie eng (`eng`). `greifen` legt die Hand auf Schwanz und Maul. Fingerknochen (`finger_anlegen`,
   `hand_f1a.L` …) gibt es nur im Menümodell. Beim Armwechsel schwingt die Hand außen um den Schenkel (`WEG`).
   Die Zeiten der Flamme (`GLUT`) stehen auch in `ember_breath.gd` (`FIRE_FROM`, `FIRE_TO`).
+- **Schwanz im Menü** (seit 2026-12-24, Vorgabe „zu starr“): zwölf Knochen statt vier, nur im Menümodell (`schwanz_anlegen`); die Sheets
+  behalten `tail1` bis `tail4`. `schwanz_stellen` dreht jedes Glied einzeln, jedes hinkt dem vorigen etwas nach (`NACHLAUF`). Stellgrößen:
+  `s_hoch` hebt, `s_quer` schwingt den ganzen Schwanz zur Seite, **`s_ende` nur das hintere Stück** (`stalk`: vorn ruhig, hinten deutlich,
+  Nutzervorgabe), `s_bogen` krümmt, `s_amp` Welle in Ruhe, `s_zuck` schnelles Zucken, `s_seit` dreht ihn um die Hochachse (hängt er
+  senkrecht, verdrillt ihn das nur).
+- **Geführter Schwanz** (`tail`, `clip(…, bahn=)`): folgt drei Linien `HINTEN`, `AUSGESTRECKT`, `VORN`. Gemischt wird die Biegung je Glied
+  (`_abschreiten`), nicht die Punkte: Beim Mischen der Punkte klappte die Spitze um 180° in einem Bild um. Die linke Hand hält das Ende
+  (`schwanz_ort`, Lage 0,86), die rechte streicht zweimal bis dorthin.
+- **Prüfen:** `drachenmaid_anmut menue messen <clip>` misst Schwanz und Hände, mit `schwanz` am Ende nur den Schwanz;
+  `posen menue:<clip>@2-4.5` zeigt nur dieses Zeitfenster. Menü- und Sheet-Clips nicht in einem Aufruf mischen (verschiedene Schwanzknochen).
+- **`idle` im Sheet ohne Feuer** (Nutzervorgabe 2026-12-24: Feuer nur im Kampf und beim Zaubern): Sie hebt die linke Hand, mustert die
+  Krallen, lässt sie sinken und sieht hochmütig weg.
 - **Ein Angriff:** nur `shove` (Vorgabe), `punch` und `kick` fehlen in `CLIPS`; das Spiel zeigt dafür `shove`. Bild 0 bis 2 Luft holen,
   3 bis 5 der Strahl im Ausfallschritt (Schleife, solange sie speit), 6 und 7 aufrichten. Diese Aufteilung kennt
   `Shaman` (`BREATH_ANIM_OPEN_MS`, `BREATH_ANIM_OPEN_SPAN_MS`, `BREATH_ANIM_CLOSE_MS`).

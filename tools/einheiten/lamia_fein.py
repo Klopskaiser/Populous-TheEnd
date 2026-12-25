@@ -5,6 +5,7 @@ Nutzervorgabe 2026-12-23: der Schwanz ist in Ordnung, Koerper, Haende und Gesich
 soll ihre gespaltene Zunge zeigen. Seit 2026-12-24 Schlangenkopf statt Menschengesicht (lamia_kopf.py). Skelett, Schwanz und Gewichte kommen aus lamia.py, der Oberkoerper aus
 frau.py. Seit 2026-12-24 kommen auch die Sheets im Spiel von hier (fuer_sheets, Clips in lamia_fein_clips.py).
 """
+import json
 import math
 
 import bmesh
@@ -13,9 +14,11 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
+import bewegung as B
 import frau as F
 import lamia as L
 import lamia_kopf as K
+import lamia_menue as LM
 from frau import V, X, Y, Z
 from lamia import arm_punkte, hand_achsen
 
@@ -158,11 +161,13 @@ def haar_bauen(alt, skelett):
     rng = H.rng
     teile = []
 
-    def lage(ort, aus, seite, plus_von, plus_bis, breit, kuerzer=0.0):
+    def lage(ort, aus, seite, plus_von, plus_bis, breit, kuerzer=0.0, locke=None):
         n = len(ort)
         x, f = (ort[:, 0] - m.ort[0]) / m.mass, -(ort[:, 1] - m.ort[1]) / m.mass
         vorn = f + 0.35 * np.abs(x) > rng.uniform(0.004, 0.020, n)
         ziel_x = seite * rng.uniform(0.032, 0.112, n)
+        if locke:
+            vorn, ziel_x = np.ones(n, bool), seite * rng.uniform(*locke, n)
         hinten_x = np.zeros(n)                       # hinten gleichmaessig ueber den Ruecken verteilt, in der Reihenfolge am Kopf
         k = np.nonzero(~vorn)[0]
         hinten_x[k[np.argsort(x[k])]] = np.linspace(-0.120, 0.120, len(k))
@@ -200,17 +205,91 @@ def haar_bauen(alt, skelett):
     F.duenner(haar, 60000)
     if skelett is None:                             # Probebild
         return [haar]
-    alt.gewichte(haar, skelett, erlaubt=['neck', 'chest', 'spine', 'hips'])
+    haar_gewichte(alt, haar, skelett)
+    if E.MODUS != 'menue':                          # die Sheets brauchen keine bewegliche Straehne
+        return [haar]                               # unter den Straehnen sind die Schuppen dunkelblau, eine Kappe entfaellt
+    teile.clear()
+    ort, aus = F.kopfhaut(m, K.haaransatz, 260, rng, 0.004)
+    f = -(ort[:, 1] - m.ort[1]) / m.mass
+    gut = (ort[:, 0] < -0.045) & (f > -0.030) & (f < 0.012)
+    lage(ort[gut], aus[gut], -np.ones(gut.sum()), *LOCKE['plus'], LOCKE['breit'], LOCKE['kuerzer'], locke=LOCKE['x'])
+    locke = H.objekt('Haar_locke', teile, m)
+    haar_gewichte(alt, locke, skelett)
+    locke_binden(alt, locke, skelett)
+    return [haar, locke]
+
+
+def haar_gewichte(alt, haar, skelett):
+    """Vorn bewegt sich das Haar wie die Haut darunter, also auch mit Schulter und Oberarm: sonst schiebt sich die Brust durch die
+    Straehnen, sobald sie den Arm hebt (Nutzervorgabe 2026-12-24). Hinten haengt es frei und folgt nur dem Rumpf."""
+    alt.gewichte(haar, skelett, erlaubt=['neck', 'chest', 'spine', 'hips'] + [n + e for n in ('shoulder', 'upper_arm') for e in ('.L', '.R')], k=24)
     co, _ = F.punkte(haar)
+    vorn = 1 - F.st(-0.020, 0.020, co[:, 1])
     w = F.st(1.450, 1.545, co[:, 2])
+    arm_nr = {g.index for g in haar.vertex_groups if g.name.startswith(('shoulder', 'upper_arm'))}
+    brust = haar.vertex_groups['chest'].index
     kopf = haar.vertex_groups.get('head') or haar.vertex_groups.new(name='head')
     for v in haar.data.vertices:
-        a = float(w[v.index])
+        a, b = float(w[v.index]), float(vorn[v.index])
+        neu = {g.group: g.weight * (b if g.group in arm_nr else 1.0) for g in v.groups}
+        summe = sum(neu.values())
+        if summe < 1e-6:                            # hinten unter dem Arm
+            neu[brust], summe = 1.0, 1.0
+        for nr, x in neu.items():
+            haar.vertex_groups[nr].add([v.index], x / summe * (1 - a), 'REPLACE')
         if a > 0.001:
-            for g in list(v.groups):
-                g.weight *= 1 - a
             kopf.add([v.index], a, 'REPLACE')
-    return [haar]                                   # unter den Straehnen sind die Schuppen dunkelblau, eine Kappe entfaellt
+
+
+# Lose Straehne vorn an der rechten Schulter, liegt ueber dem uebrigen Haar (idle_b streicht sie ueber die Schulter): Lage, Dicke, Knochen
+LOCKE = dict(x=(0.100, 0.130), plus=(0.0165, 0.0225), breit=0.0110, kuerzer=0.050, knochen=10, oben=1.468, unten=1.165)      # kuerzer: sonst streift sie der Unterarm in lamia_tail
+
+
+def locke_binden(alt, ob, skelett):
+    """Kette locke1 .. lockeN laengs der Straehne. Je Gelenk merkt sich das Skelett die Gewichte der Haut darunter, damit fuehrt
+    lamia_menue.locke_stellen die Straehne in allen anderen Clips mit der Haut mit."""
+    co, _ = F.punkte(ob)
+    n = LOCKE['knochen']
+    zk = np.linspace(LOCKE['oben'], LOCKE['unten'], n + 1)
+    unten = co[:, 2].min()
+    j = []
+    for z in zk:
+        nah = np.abs(co[:, 2] - max(z, unten + 0.03)) < 0.018
+        j.append(V(*co[nah, :2].mean(axis=0), z))
+    F.knochen_dazu(skelett, [('locke%d' % (k + 1), 'neck' if k == 0 else 'locke%d' % k, j[k], j[k + 1]) for k in range(n)])
+    schritt = zk[0] - zk[1]
+    u = (zk[0] - co[:, 2]) / schritt - 0.5                  # 0 = Mitte des ersten Knochens
+    an = F.st(LOCKE['oben'] + 0.035, LOCKE['oben'] - 0.015, co[:, 2])
+    gruppen = [ob.vertex_groups.new(name='locke%d' % (k + 1)) for k in range(n)]
+    for v in ob.data.vertices:
+        a = float(an[v.index])
+        if a <= 0.001:
+            continue
+        for g in list(v.groups):
+            g.weight *= 1 - a
+        q = min(max(float(u[v.index]), 0.0), n - 1.0)
+        k = min(int(q), n - 2)
+        for i, x in ((k, 1 - (q - k)), (k + 1, q - k)):
+            if x * a > 0.001:
+                gruppen[i].add([v.index], x * a, 'REPLACE')
+    haut = []
+    for q in j:                                             # Gewichte der Haut an jedem Gelenk
+        w = {}
+        for _, idx, dist in alt.kd.find_n(q, 24):
+            for g in alt.ob.data.vertices[idx].groups:
+                name = alt.namen[g.group]
+                if name.startswith(('neck', 'chest', 'spine', 'hips', 'shoulder', 'upper_arm')):
+                    w[name] = w.get(name, 0.0) + g.weight / (dist + 1e-4)
+        haut.append({name: x / sum(w.values()) for name, x in w.items()})
+    skelett['locke'] = json.dumps(haut)
+    E.log('  Locke: %d Punkte, Gelenke %s' % (len(co), ' '.join('(%.3f %.3f %.3f)' % tuple(q) for q in j)))
+
+
+class Figur(B.Figur):
+    """Stellt die Straehne in jeder Haltung, auch im vollen Bau (dort leert menue.haut_vorbereiten die Liste `nach`)."""
+    def _legen(self, p, ort):
+        super()._legen(p, ort)
+        LM.locke_stellen(self, p)
 
 
 def reif_bauen(skelett, teile):
@@ -360,7 +439,7 @@ def figur_bauen():
     bpy.context.view_layer.update()
     alt = E.Haut(koerper)
     m = MASS
-    F.knochen_dazu(skelett, F.gesichtsknochen(m))
+    F.knochen_dazu(skelett, F.gesichtsknochen(m) + [('fang', 'head', F.welt(0, *K.FANG_GELENK, m), F.welt(0, K.FANG_GELENK[0], -0.060, m))])
     zp = zunge_punkte()
     F.knochen_dazu(skelett, [('tongue%d' % (k + 1), 'jaw' if k == 0 else 'tongue%d' % k, zp[k], zp[k + 1]) for k in range(ZUNGE_KNOCHEN)])
 
@@ -400,6 +479,8 @@ def figur_bauen():
     if grob:
         kiefer_dunkel(kopf)
     gesicht = gesicht_dazu(kopf, skelett) + [zunge_bauen(skelett)]
+    if not grob:
+        gesicht.append(K.maulhaut(m, skelett))      # nur im Menue geht das Maul so weit auf
     # alter Koerper: nur der Schwanz bleibt
     co, _ = F.punkte(koerper)
     F.farbe_setzen(koerper, F.WW.mische(np.zeros((len(co), 3)), np.zeros(3), np.zeros(len(co))))
@@ -449,4 +530,4 @@ def figur_bauen():
     if E.MODUS in ('sheets', 'bild', 'entwurf'):
         fuer_sheets(teile)
     E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.vertices)) for o in teile))
-    return E.bewegung.Figur(skelett, koerper, arm_punkte, L.HUEFTE, L.KNIE, L.KNOECHEL, {o.name: o for o in teile})
+    return Figur(skelett, koerper, arm_punkte, L.HUEFTE, L.KNIE, L.KNOECHEL, {o.name: o for o in teile})

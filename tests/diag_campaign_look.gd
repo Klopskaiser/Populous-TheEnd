@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Optik-Diagnose (2026-12-22): das Kampagnenmenue als Bilder. Ohne --headless starten:
-##   -s res://tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps] [campaigns]
+##   -s res://tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps] [campaigns] [fuenf]
 ## Ohne Zusatz: erste Mission. all = alle Welten nacheinander (samt einem Bild aus dem Flug),
 ## open = alle Missionen freigeschaltet, howl = dazu die Geste der Schamanin, fps = 5 s messen,
 ## campaigns = von jeder Kampagne die erste Mission und die Geste ihrer Schamanin.
@@ -39,6 +39,11 @@ func _initialize() -> void:
 		screen._stage.play_clip(ShamanStage.CLIP_GESTURE)
 		await _wait(2.6)
 		await _shot(out, "kampagne_geste")
+	if args.has("fuenf"):   # only the fifth world, from three sides
+		screen.select_mission(4)
+		for i in range(3):
+			await _wait(4.5)
+			await _shot(out, "kampagne_5_%d" % i)
 	if args.has("all"):
 		for i in range(1, CampaignCatalog.mission_count(ShamanKind.WEREWOLF)):
 			screen.select_mission(i)
