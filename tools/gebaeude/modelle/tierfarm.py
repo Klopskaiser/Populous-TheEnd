@@ -1,4 +1,4 @@
-"""Tierfarm (buildings/animal_farm.glb): Endgebaeude des Natur-Zweigs (Kaserne -> Foersterei
+"""Tierzucht (buildings/animal_farm.glb): Endgebaeude des Natur-Zweigs (Kaserne -> Foersterei
 -> Tierzucht). Sie verarbeitet angeliefertes Holz zu Fleisch; jedes Stueck gibt einen
 befristeten Buff auf die Vermehrungsrate (Spiel folgt, Nutzervorgaben 2026-12-20).
 
@@ -439,7 +439,7 @@ def _fleisch(name, ort, drehung):
 
 
 # =============================================================================
-# Tierfarm  (Footprint 7 x 5, Eingang -Y)
+# Tierzucht  (Footprint 7 x 5, Eingang -Y)
 # =============================================================================
 
 # Scheune

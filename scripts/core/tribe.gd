@@ -68,7 +68,7 @@ var produce_catapults: bool = true
 var produce_fire_rams: bool = true
 var produce_airships: bool = true
 var produce_flaks: bool = true
-## Tierfarm (2026-12-20 night): remaining seconds of every active meat buff. One buff
+## Tierzucht (2026-12-20 night): remaining seconds of every active meat buff. One buff
 ## covers MEAT_BUFF_PEOPLE housed hut crew for MEAT_BUFF_TIME (tick_meat).
 var meat_buffs: PackedFloat32Array = PackedFloat32Array()
 ## The same for hunted meat (plans/10p stage 4): weaker (HUNT_MEAT_BONUS) and only for the
@@ -590,7 +590,7 @@ func tick_healing(delta: float) -> void:
 		u.health = mini(u.health + heal, u.max_health)
 
 
-## Meat buff (Tierfarm, user spec 2026-12-20 night): each meat gives MEAT_BUFF_PEOPLE
+## Meat buff (Tierzucht, user spec 2026-12-20 night): each meat gives MEAT_BUFF_PEOPLE
 ## people housed in huts more breeding for MEAT_BUFF_TIME — +75 % below
 ## MEAT_BONUS_POPULATION, +50 % from there on (+50/+35 % until 2026-12-21). It does not
 ## stack: no hut worker counts twice, so new meat is only taken off the farm racks while

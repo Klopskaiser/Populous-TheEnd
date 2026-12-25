@@ -1,6 +1,6 @@
 class_name AnimalFarm extends Workshop
 
-## Tierfarm (Natur-Richtung, user spec 2026-12-20 night): raises deer, stags and
+## Tierzucht (Natur-Richtung, user spec 2026-12-20 night): raises deer, stags and
 ## monkeys and turns wood into MEAT. Follows the forester (Tribe.BUILDING_PREREQUISITES),
 ## costs 25 wood, three worker slots for braves (six, then five until 2026-12-21).
 ##
@@ -22,7 +22,7 @@ const FARM_FOOTPRINT: Vector2i = Balance.ANIMAL_FARM_FOOTPRINT
 const FARM_MAX_HEALTH: int = Balance.ANIMAL_FARM_HP
 const MEAT_STORAGE: int = Balance.ANIMAL_FARM_MEAT_STORAGE
 ## Wood pile slots in the LOCAL frame (x right, z towards the entrance; turned with the
-## orientation), from tools/gebaeude (Tierfarm): the log store in front of the shed.
+## orientation), from tools/gebaeude (Tierzucht): the log store in front of the shed.
 const WOOD_SLOTS: Array[Vector2] = [
 	Vector2(-0.40, 1.95), Vector2(-1.25, 1.95), Vector2(-2.10, 1.95), Vector2(-2.95, 1.95),
 	Vector2(-2.95, 1.25),
@@ -59,7 +59,7 @@ func _ready() -> void:
 
 
 func display_name() -> String:
-	return "Tierfarm"
+	return "Tierzucht"
 
 
 func asset_kind() -> StringName:

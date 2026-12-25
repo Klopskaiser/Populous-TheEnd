@@ -9,12 +9,18 @@ extends SceneTree
 ##   godot --path . -s res://tests/render_handbook_images.gd [-- <output dir> [<groups>]]
 ## Without an output dir the images go to res://assets/handbook/ (overwritten). Then
 ## run `--headless --import` once. Rerun this after a model or sprite changed.
-## <groups> (comma list, default all): sprites, buildings, models, spells, trees, world.
+## <groups> (comma list, default all): sprites, animals, shaman, buildings, models, spells,
+## trees, scenes, land, weather, world.
 ##
 ## Since 2026-12-12 also the four tree types (tree_*.png) and shots from a real map
 ## (group "world", camera like the game at 55 degrees, opaque): the effects of volcano,
 ## firestorm, lightning, the green circle of tree growth and (since 2026-12-22) the opened fog of Göttervision (spell_*.png), cast with the
 ## real spells, and the ground types for the handbook's terrain page (terrain_*.png).
+##
+## Since 2026-12-25 every spell has a picture (group "scenes": landbridge, earthquake, flatten,
+## sink, hypnosis with warriors under its sign, stampede), the animals (animal_*.png), the thorn
+## bushes, the question mark for "a shaman" (shaman.png: she is always one of the six), more
+## ground (group "land") and the weather (weather_*.png).
 ##
 ## Every image is OUT_SIZE x OUT_SIZE with a transparent background; the 3D subjects
 ## are framed by an orthographic camera fitted to their visible meshes, so big and
@@ -27,6 +33,8 @@ const YAW_DEG: float = 35.0
 const PITCH_DEG: float = 32.0
 ## Margin around the fitted subject (share of the picture).
 const MARGIN: float = 0.08
+## The same in the second pass, which fits to the drawn pixels.
+const FIT_MARGIN: float = 0.04
 
 const BUILDINGS: Dictionary = {
 	&"hut": "res://scenes/buildings/hut.tscn",
@@ -62,13 +70,24 @@ const MODELS: Dictionary = {
 const TREES: Dictionary = {
 	&"tree_standard": TreeResource.TreeType.STANDARD, &"tree_leaf": TreeResource.TreeType.LEAF,
 	&"tree_bamboo": TreeResource.TreeType.BAMBOO, &"tree_palm": TreeResource.TreeType.PALM,
-	&"tree_fern": TreeResource.TreeType.FERN,
+	&"tree_fern": TreeResource.TreeType.FERN, &"tree_thorn": TreeResource.TreeType.THORN,
+	&"tree_magic_thorn": TreeResource.TreeType.MAGIC_THORN,
 }
+## Picture -> [sprite kind, colour it is multiplied with]. The plague animals of the spell
+## Stampede are the same sprites in AnimalRenderer.TINT_PLAGUE.
+const ANIMALS: Dictionary = {
+	&"animal_deer": [&"deer", Color.WHITE], &"animal_stag": [&"stag", Color.WHITE],
+	&"animal_monkey": [&"monkey", Color.WHITE], &"animal_plague": [&"stag", Color(1.0, 0.62, 0.55)],
+}
+## Loaded at run time: these use autoloads, which do not exist yet when this script compiles.
+const ANIMAL_MANAGER: String = "res://scripts/core/animal_manager.gd"
+const ANIMAL_RENDERER: String = "res://scripts/ui/animal_renderer.gd"
+const WEATHER_VIEW: String = "res://scripts/ui/weather_view.gd"
 ## The world shots: map, its seed, the game's camera pitch.
 const WORLD_SEED: int = 7
 const WORLD_PITCH_DEG: float = 55.0
 const SPRITES: Array[StringName] = [
-	&"brave", &"warrior", &"firewarrior", &"preacher", &"technician", &"shaman",
+	&"brave", &"warrior", &"firewarrior", &"preacher", &"technician",
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage", &"shaman_lamia",
 	&"shaman_dragon_maid", &"shaman_fairy_queen",
 ]
@@ -81,7 +100,10 @@ var _view: SubViewport = null
 var _stage: Node3D = null
 var _keep: Array = []
 var _written: PackedStringArray = PackedStringArray()
-var _groups: PackedStringArray = PackedStringArray(["sprites", "buildings", "models", "spells", "trees", "world"])
+var _groups: PackedStringArray = PackedStringArray(["sprites", "animals", "shaman", "buildings", "models",
+	"spells", "trees", "scenes", "land", "weather", "world"])
+var _world_env: WorldEnvironment = null
+var _sun: DirectionalLight3D = null
 
 
 func _initialize() -> void:
@@ -107,10 +129,12 @@ func _initialize() -> void:
 	var world_env: WorldEnvironment = WorldEnvironment.new()
 	world_env.environment = env
 	root.add_child(world_env)
+	_world_env = world_env
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50.0, 20.0, 0.0)
 	sun.light_energy = 1.1
 	root.add_child(sun)
+	_sun = sun
 	_camera = Camera3D.new()
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.far = 4000.0
@@ -126,6 +150,11 @@ func _run() -> void:
 	if _groups.has("sprites"):
 		for kind in SPRITES:
 			_sprite(kind)
+	if _groups.has("animals"):
+		for id in ANIMALS.keys():
+			_animal(id)
+	if _groups.has("shaman"):
+		await _question_mark(&"shaman")
 	if _groups.has("buildings"):
 		await _buildings()
 	if _groups.has("models"):
@@ -135,6 +164,12 @@ func _run() -> void:
 		await _spells()
 	if _groups.has("trees"):
 		await _trees()
+	if _groups.has("scenes"):
+		await _scenes()
+	if _groups.has("land"):
+		await _land()
+	if _groups.has("weather"):
+		await _weather()
 	if _groups.has("world"):
 		await _world()   # last: its terrain would stand behind the framed subjects
 	print("Handbuch-Bilder (%d) in %s:\n  %s" % [_written.size(),
@@ -175,6 +210,14 @@ func _sprite(kind: StringName) -> void:
 			var m: float = mask.get_pixel(x, y).r if mask != null else 1.0
 			frame.set_pixel(x, y, Color(c.r * lerpf(1.0, tint.r, m),
 				c.g * lerpf(1.0, tint.g, m), c.b * lerpf(1.0, tint.b, m), 1.0))
+	_save(_fill(frame), kind)
+	if source != kind:
+		print("  %s: aus %s" % [kind, source])
+
+
+## `frame` cropped to its drawing and scaled up to the picture's height, standing on the
+## lower edge.
+func _fill(frame: Image) -> Image:
 	var used: Rect2i = frame.get_used_rect()
 	var crop: Image = frame.get_region(used)
 	# Fill the picture's height (the handbook shows it scaled down anyway, so a
@@ -185,9 +228,52 @@ func _sprite(kind: StringName) -> void:
 	out.fill(Color(0, 0, 0, 0))
 	out.blit_rect(crop, Rect2i(Vector2i.ZERO, crop.get_size()),
 		Vector2i((OUT_SIZE - crop.get_width()) / 2, OUT_SIZE - crop.get_height() - 4))
-	_save(out, kind)
-	if source != kind:
-		print("  %s: aus %s" % [kind, source])
+	return out
+
+
+## The first frame of "walk" from the front right (the head is up; "eat" looks at the grass).
+func _animal(id: StringName) -> void:
+	var dir: String = "res://assets/animals/%s/" % ANIMALS[id][0]
+	var tint: Color = ANIMALS[id][1]
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "manifest.json"))
+	var size: Vector2i = Vector2i(int(manifest.frame_width), int(manifest.frame_height))
+	var sheet: Image = (load(dir + "walk.png") as Texture2D).get_image()
+	if sheet.is_compressed():
+		sheet.decompress()
+	sheet.convert(Image.FORMAT_RGBA8)
+	var row: int = PlaceholderSprites.VIEWS.find(&"front_right")
+	var frame: Image = sheet.get_region(Rect2i(Vector2i(0, row * size.y), size))
+	for y in range(size.y):
+		for x in range(size.x):
+			var c: Color = frame.get_pixel(x, y)
+			frame.set_pixel(x, y, Color(0, 0, 0, 0) if c.a < 0.5 \
+				else Color(c.r * tint.r, c.g * tint.g, c.b * tint.b))
+	_save(_fill(frame), id)
+
+
+## A big golden "?" (user spec 2026-12-25): "the shaman" is always one of the six below her.
+func _question_mark(id: StringName) -> void:
+	var view: SubViewport = SubViewport.new()
+	view.size = Vector2i(OUT_SIZE, OUT_SIZE)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var label: Label = Label.new()
+	label.text = "?"
+	label.size = Vector2(OUT_SIZE, OUT_SIZE)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 210)
+	label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.48))
+	label.add_theme_color_override("font_outline_color", Color(0.16, 0.11, 0.05))
+	label.add_theme_constant_override("outline_size", 22)
+	view.add_child(label)
+	await _wait(0.2)
+	await RenderingServer.frame_post_draw
+	var img: Image = view.get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	_save(img, id)
+	view.queue_free()
 
 
 # --- Buildings ----------------------------------------------------------------------
@@ -304,6 +390,245 @@ func _trees() -> void:
 	_clear_stage()
 
 
+# --- Spell scenes, ground and weather (2026-12-25) ----------------------------------------
+
+## The spells that need units, animals or a stretch of coast. Each gets a fresh world, so none
+## stands in the ground another one has torn up.
+func _scenes() -> void:
+	# Landbridge: from the shaman on the beach straight out over the water.
+	var w: Dictionary = await _build_world(MapGenerator.DEFAULT_MAP)
+	var td: TerrainData = w.td
+	var shore: Array[Vector3] = _find_shore(td, 15.0)
+	var tribe: Tribe = w.tribe
+	tribe.shaman_kind = ShamanKind.WEREWOLF
+	tribe.shaman = _spawn(w, "shaman", 0, shore[0], shore[1] - shore[0])
+	(LandbridgeSpell.new() as Spell).execute(tribe, shore[1], w.ctx)
+	await _tick_world(w.um, w.trees, td, LandbridgeSpell.DURATION + 0.3)
+	await _shoot_world(shore[0].lerp(shore[1], 0.5), 30.0, &"spell_landbridge")
+	_end_world(w)
+
+	# Earthquake: the scarp open, its lava still running.
+	w = await _build_world(MapGenerator.DEFAULT_MAP)
+	td = w.td
+	var at: Vector3 = _find_ground(td, func(c: Vector2i) -> bool:
+		return td.is_grass(c) and td.is_walkable(c), 9)
+	(EarthquakeSpell.new() as Spell).execute(w.tribe, at, w.ctx)
+	await _tick_world(w.um, w.trees, td, EarthquakeSpell.DURATION + 0.4)
+	await _shoot_world(at, 19.0, &"spell_earthquake")
+	_end_world(w)
+
+	# Flatten: a square cut into the near flank of a hill raised for it (the maps have no slope
+	# on which the cut shows from every side).
+	w = await _build_world(MapGenerator.DEFAULT_MAP)
+	td = w.td
+	at = _find_open_grass(td, w.trees, 10)
+	await _raise_hill(w, at + Vector3(0.0, 0.0, -6.0), 11.0, 8.0)
+	at.y = td.get_height(at.x, at.z)
+	(FlattenSpell.new() as Spell).execute(w.tribe, at, w.ctx)
+	await _tick_world(w.um, w.trees, td, FlattenSpell.DURATION + 0.5)
+	await _shoot_world(at, 25.0, &"spell_flatten")
+	_end_world(w)
+
+	# Sink: a stretch of coast that runs full of water.
+	w = await _build_world(MapGenerator.DEFAULT_MAP)
+	td = w.td
+	shore = _find_shore(td, 8.0)
+	at = shore[0] - (shore[1] - shore[0]).normalized() * 5.0
+	at.y = td.get_height(at.x, at.z)
+	(SinkSpell.new() as Spell).execute(w.tribe, at, w.ctx)
+	await _tick_world(w.um, w.trees, td, SinkSpell.DURATION + 0.5)
+	await _shoot_world(at, 25.0, &"spell_sink")
+	_end_world(w)
+
+	# Hypnosis: enemy warriors that have changed sides, its sign over their heads. Close up:
+	# the handbook shows the picture small.
+	w = await _build_world(MapGenerator.DEFAULT_MAP)
+	td = w.td
+	at = _find_open_grass(td, w.trees, 9)
+	for p in [Vector2(-1.5, -1.1), Vector2(0.1, -1.4), Vector2(1.6, -0.9), Vector2(-0.8, 0.7),
+			Vector2(0.9, 0.9)]:
+		_spawn(w, "warrior", 1, at + Vector3(p.x, 0.0, p.y), Vector3(0.6, 0.0, 1.0))
+	(HypnosisSpell.new() as Spell).execute(w.tribe, at, w.ctx)
+	await _wait(0.5)
+	await _shoot_world(at + Vector3(0.0, 1.5, 0.0), 6.8, &"spell_hypnosis")
+	_end_world(w)
+
+	# Stampede: the plague makes for the trees.
+	w = await _build_world(MapGenerator.DEFAULT_MAP)
+	td = w.td
+	at = _find_trees(td, w.trees, 6)
+	for k in range(2):   # two charges: one alone is thin in so small a picture
+		(StampedeSpell.new() as Spell).execute(w.tribe, at, w.ctx)
+	await _tick_world(w.um, w.trees, td, 2.0, w.animals)
+	var mid: Vector3 = _densest(w.animals.animals, 5.0)
+	await _shoot_world(mid, 9.0, &"spell_stampede")
+	_end_world(w)
+
+
+## Ground the terrain page had no picture for: open water, a slope too steep to walk, decoration.
+func _land() -> void:
+	var w: Dictionary = await _build_world(MapGenerator.DEFAULT_MAP)
+	var td: TerrainData = w.td
+	var shore: Array[Vector3] = _find_shore(td, 14.0)
+	await _shoot_world(shore[0].lerp(shore[1], 0.35), 20.0, &"terrain_water")
+	var decor: Vector3 = _find_ground(td, func(c: Vector2i) -> bool:
+		return td.is_grass(c) and td.is_walkable(c) and GroundDecor.grass_count(td, c, WORLD_SEED) >= 2, 3)
+	await _shoot_world(decor, 9.0, &"terrain_decor")
+	_end_world(w)
+	w = await _build_world("plateau")
+	td = w.td
+	await _shoot_world(_find_slope(td, 6.0, 30.0), 30.0, &"terrain_slope")
+	_end_world(w)
+
+
+## The same spot in fog, rain and storm, drawn by the game's own WeatherView.
+func _weather() -> void:
+	var w: Dictionary = await _build_world(MapGenerator.DEFAULT_MAP)
+	var td: TerrainData = w.td
+	var shore: Array[Vector3] = _find_shore(td, 14.0)
+	var at: Vector3 = shore[0] - (shore[1] - shore[0]).normalized() * 3.0
+	var env: Environment = _world_env.environment
+	var ambient: float = env.ambient_light_energy
+	var sun: float = _sun.light_energy
+	env.ambient_light_energy = ambient * 1.5   # the views darken it: keep a small picture readable
+	_sun.light_energy = sun * 1.5
+	var weather: Weather = Weather.new()
+	_stage.add_child(weather)
+	var look: Node3D = load(WEATHER_VIEW).new()
+	_view.add_child(look)   # it asks its viewport for the camera
+	var middle: float = float(td.size) * 0.5
+	look.setup(weather, _world_env, _sun, Vector2(middle, middle), td.rim_radius())
+	for kind in [Weather.Kind.FOG, Weather.Kind.RAIN, Weather.Kind.STORM]:
+		weather.set_weather(kind, 0.0)
+		var beam: LightningSpell.LightningBeam = null
+		if kind == Weather.Kind.STORM:
+			beam = LightningSpell.LightningBeam.new()
+			beam.position = at + Vector3(-2.0, 0.0, -1.5)
+			_stage.add_child(beam)
+		_aim_world(at, 24.0)
+		await _wait(0.1)
+		await _shoot_world(at, 24.0, StringName("weather_" + String(Weather.IDS[kind])))
+		if is_instance_valid(beam):
+			beam.queue_free()
+	look.free()
+	_world_env.environment = env
+	env.ambient_light_energy = ambient
+	_sun.light_energy = sun
+	_sun.light_color = Color.WHITE
+	_sun.shadow_opacity = 1.0
+	_end_world(w)
+
+
+## A unit of `kind` (scene name) for tribe `tribe_id` at `at`, looking along `facing`.
+func _spawn(w: Dictionary, kind: String, tribe_id: int, at: Vector3, facing: Vector3) -> Unit:
+	at.y = (w.td as TerrainData).get_height(at.x, at.z)
+	var u: Unit = (w.um as UnitManager).spawn_unit(
+		load("res://scenes/units/%s.tscn" % kind) as PackedScene, tribe_id, at)
+	u.facing = Vector3(facing.x, 0.0, facing.z).normalized()
+	return u
+
+
+## [beach point, point `reach` metres out in the water], the water to the right or the front
+## of the picture and the beach backed by land.
+func _find_shore(td: TerrainData, reach: float) -> Array[Vector3]:
+	var best: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var best_score: float = -INF
+	for z in range(4, td.size - 4, 2):
+		for x in range(4, td.size - 4, 2):
+			var c: Vector2i = Vector2i(x, z)
+			if not td.is_sand(c) or not td.is_walkable(c):
+				continue
+			var from: Vector3 = Vector3(float(x) + 0.5, 0.0, float(z) + 0.5)
+			for dir: Vector3 in [Vector3(1, 0, 0), Vector3(0.8, 0, 0.6), Vector3(0.8, 0, -0.6)]:
+				var score: float = 0.0
+				for m in range(1, int(reach) + 7):
+					var p: Vector3 = from + dir * float(m)
+					if not td.has_ground(p.x, p.z):
+						score -= 10.0
+						continue
+					if td.get_height(p.x, p.z) < TerrainData.SEA_LEVEL and m >= 2:
+						score += 1.0
+					var back: Vector3 = from - dir * float(m)
+					if td.get_height(back.x, back.z) > TerrainData.SEA_LEVEL:
+						score += 0.5
+				if score > best_score:
+					best_score = score
+					best = [from, from + dir * reach]
+	for i in range(2):
+		best[i].y = maxf(td.get_height(best[i].x, best[i].z), TerrainData.SEA_LEVEL)
+	return best
+
+
+## The land cell whose square of `half` metres rises most from its near edge to its far one,
+## evenly over its width and by no more than `most` metres: a slope the camera looks at.
+func _find_slope(td: TerrainData, half: float, most: float) -> Vector3:
+	var best: Vector3 = Vector3.ZERO
+	var best_rise: float = -INF
+	for z in range(12, td.size - 12, 2):
+		for x in range(12, td.size - 12, 2):
+			var near: float = 0.0
+			var far: float = 0.0
+			var uneven: float = 0.0
+			for i in range(-2, 3):
+				var px: float = float(x) + float(i) * half * 0.5
+				var h_near: float = td.get_height(px, float(z) + half)
+				var h_far: float = td.get_height(px, float(z) - half)
+				near += h_near / 5.0
+				far += h_far / 5.0
+				uneven = maxf(uneven, maxf(absf(h_near - td.get_height(float(x), float(z) + half)),
+					absf(h_far - td.get_height(float(x), float(z) - half))))
+			var rise: float = far - near - 2.0 * uneven
+			if near > TerrainData.SEA_LEVEL + 0.5 and far - near <= most and rise > best_rise:
+				best_rise = rise
+				best = Vector3(float(x), td.get_height(float(x), float(z)), float(z))
+	return best
+
+
+## A meadow without trees within `radius` cells.
+func _find_open_grass(td: TerrainData, trees: TreeManager, radius: int) -> Vector3:
+	return _find_ground(td, func(c: Vector2i) -> bool:
+		return td.is_grass(c) and td.is_walkable(c) and trees.count_trees_near(
+			Vector3(float(c.x), 0.0, float(c.y)), 3.0) == 0, radius)
+
+
+## A round hill `height` metres high at `at`, through the terrain morph of the spells.
+func _raise_hill(w: Dictionary, at: Vector3, radius: float, height: float) -> void:
+	var td: TerrainData = w.td
+	var indices: PackedInt32Array = PackedInt32Array()
+	var targets: PackedFloat32Array = PackedFloat32Array()
+	var lo: Vector2i = Vector2i(int(at.x - radius), int(at.z - radius))
+	var span: int = int(radius * 2.0) + 1
+	for z in range(lo.y, lo.y + span + 1):
+		for x in range(lo.x, lo.x + span + 1):
+			var t: float = clampf(1.0 - Vector2(float(x) - at.x, float(z) - at.z).length() / radius, 0.0, 1.0)
+			if t > 0.0:
+				var i: int = z * td.verts + x
+				indices.append(i)
+				targets.append(td.heights[i] + height * t * t * (3.0 - 2.0 * t))
+	var morph: TerrainMorph = TerrainMorph.new()
+	morph.setup(w.ctx, {"indices": indices, "targets": targets,
+		"rect": Rect2i(lo - Vector2i.ONE, Vector2i.ONE * (span + 2))}, 0.2)
+	(w.um as UnitManager).register_projectile(morph)
+	await _tick_world(w.um, w.trees, td, 0.4)
+
+
+## Where the most of `animals` stand within `radius` of one of them.
+func _densest(animals: Array, radius: float) -> Vector3:
+	var best: Vector3 = Vector3.ZERO
+	var most: int = -1
+	for a in animals:
+		var sum: Vector3 = Vector3.ZERO
+		var count: int = 0
+		for b in animals:
+			if a.position.distance_to(b.position) <= radius:
+				sum += b.position
+				count += 1
+		if count > most:
+			most = count
+			best = sum / float(count)
+	return best
+
+
 # --- World shots (2026-12-12) --------------------------------------------------------
 
 ## A real map (terrain, decoration, trees) with the spells cast on it through their own
@@ -367,7 +692,7 @@ func _world() -> void:
 			and Vector2(c.x - storm_at.x, c.y - storm_at.z).length() > 35.0, 10)
 	volcano_at.y = td.get_height(volcano_at.x, volcano_at.z)
 	(VolcanoSpell.new() as Spell).execute(tribe, volcano_at, ctx)
-	await _tick_world(um, trees, td, VolcanoSpell.DURATION + 1.7)
+	await _tick_world(um, trees, td, VolcanoSpell.DURATION * 2.0 + 3.4)
 	volcano_at.y = td.get_height(volcano_at.x, volcano_at.z)
 	await _shoot_world(volcano_at, 34.0, &"spell_volcano")
 
@@ -405,8 +730,8 @@ func _build_world(map_id: String) -> Dictionary:
 		bus.terrain_deformed.connect(terrain.apply_deformation)
 	var nav: NavGrid = NavGrid.new(td)
 	var trees: TreeManager = TreeManager.new()
-	trees.set_physics_process(false)
 	_stage.add_child(trees)
+	trees.set_physics_process(false)
 	trees.setup(td, nav)
 	var area: float = float(td.size * td.size) / float(MapGenerator.STANDARD_SIZE * MapGenerator.STANDARD_SIZE)
 	trees.spawn_trees(int(72.0 * area), WORLD_SEED)
@@ -422,10 +747,24 @@ func _build_world(map_id: String) -> Dictionary:
 	var wpm: WoodPileManager = WoodPileManager.new()
 	wpm.setup(td)
 	var um: UnitManager = UnitManager.new()
-	um.setup(td, nav, [tribe] as Array[Tribe], null, wpm)
-	um.set_physics_process(false)
-	um.set_process(false)
+	um.setup(td, nav, [tribe, Tribe.new(1)] as Array[Tribe], null, wpm)
+	# The sprite renderers ask their viewport for the camera, so they live in _view.
+	var units: UnitRenderer = UnitRenderer.new()
+	_view.add_child(units)
+	um.unit_renderer = units
 	_stage.add_child(um)
+	um.set_physics_process(false)   # after add_child: entering the tree turns it on
+	um.set_process(false)
+	var fx: StatusFxRenderer = StatusFxRenderer.new()
+	_view.add_child(fx)
+	fx.setup(um)
+	var animals: Node = load(ANIMAL_MANAGER).new()
+	_stage.add_child(animals)
+	animals.set_physics_process(false)
+	animals.setup(td, nav, um, null, trees, WORLD_SEED)
+	var animal_look: Node3D = load(ANIMAL_RENDERER).new()
+	_view.add_child(animal_look)
+	animal_look.setup(animals)
 	_keep.append_array([td, nav, tribe, wpm])
 	var ctx: SpellContext = SpellContext.new()
 	ctx.terrain_data = td
@@ -434,23 +773,29 @@ func _build_world(map_id: String) -> Dictionary:
 	ctx.tree_manager = trees
 	ctx.wood_pile_manager = wpm
 	await _wait(0.5)
-	return {"td": td, "terrain": terrain, "bus": bus, "trees": trees, "um": um, "tribe": tribe, "ctx": ctx}
+	return {"td": td, "terrain": terrain, "bus": bus, "trees": trees, "um": um, "tribe": tribe, "ctx": ctx,
+		"animals": animals, "looks": [units, fx, animal_look]}
 
 
 func _end_world(w: Dictionary) -> void:
 	if w.bus != null:
 		(w.bus as Node).terrain_deformed.disconnect((w.terrain as Terrain).apply_deformation)
+	for look: Node in w.looks:
+		look.free()
 	_clear_stage()
 
 
 ## Ticks projectiles, trees and the scorch layer like a running match would.
-func _tick_world(um: UnitManager, trees: TreeManager, td: TerrainData, seconds: float) -> void:
+func _tick_world(um: UnitManager, trees: TreeManager, td: TerrainData, seconds: float,
+		animals: Node = null) -> void:
 	var dt: float = 1.0 / 60.0
 	var t: float = 0.0
 	while t < seconds:
 		um._tick_projectiles(dt)
 		trees.tick(dt)
 		td.tick_scorch(dt)
+		if animals != null:
+			animals.tick(dt)
 		t += dt
 		await process_frame
 
@@ -458,17 +803,22 @@ func _tick_world(um: UnitManager, trees: TreeManager, td: TerrainData, seconds: 
 ## Perspective shot from the game's camera angle, `boom` metres from `pivot`; square
 ## and opaque (the ground fills it).
 func _shoot_world(pivot: Vector3, boom: float, name: StringName) -> void:
-	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-	_camera.fov = 45.0
-	var pitch: float = deg_to_rad(WORLD_PITCH_DEG)
-	_camera.look_at_from_position(pivot + Vector3(0.0, sin(pitch), cos(pitch)) * boom, pivot, Vector3.UP)
-	await RenderingServer.frame_post_draw
-	await RenderingServer.frame_post_draw
+	_aim_world(pivot, boom)
+	for i in range(8):   # the sprite renderers turn to the camera over a few frames
+		await RenderingServer.frame_post_draw
 	var img: Image = _view.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)   # opaque
 	img.convert(Image.FORMAT_RGBA8)
 	img.resize(OUT_SIZE, OUT_SIZE, Image.INTERPOLATE_LANCZOS)
 	_save(img, name)
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+
+
+func _aim_world(pivot: Vector3, boom: float) -> void:
+	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_camera.fov = 45.0
+	var pitch: float = deg_to_rad(WORLD_PITCH_DEG)
+	_camera.look_at_from_position(pivot + Vector3(0.0, sin(pitch), cos(pitch)) * boom, pivot, Vector3.UP)
 
 
 ## Centre of the cell with the most matching cells within `radius` around it (coarse scan).
@@ -530,10 +880,34 @@ func _shoot(subject: Node3D, name: StringName) -> void:
 	_camera.size = maxf(hi.x - lo.x, hi.y - lo.y) / (1.0 - 2.0 * MARGIN)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
+	# Second pass (2026-12-25): the box of a skinned model is far bigger than what is drawn (the
+	# golemins filled half the picture), so fit once more to the pixels.
+	var seen: Rect2i = _drawn_rect(_view.get_texture().get_image())
+	if seen.has_area():
+		var per_px: float = _camera.size / float(RENDER_SIZE)
+		var off: Vector2 = (Vector2(seen.get_center()) - Vector2.ONE * float(RENDER_SIZE) * 0.5) * per_px
+		_camera.global_position += _camera.global_basis.x * off.x - _camera.global_basis.y * off.y
+		_camera.size = float(maxi(seen.size.x, seen.size.y)) * per_px / (1.0 - 2.0 * FIT_MARGIN)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
 	var img: Image = _view.get_texture().get_image()
 	img.convert(Image.FORMAT_RGBA8)
 	img.resize(OUT_SIZE, OUT_SIZE, Image.INTERPOLATE_LANCZOS)
 	_save(img, name)
+
+
+## The part of `img` something is drawn in, without the faint rim of a blob shadow.
+func _drawn_rect(img: Image) -> Rect2i:
+	img.convert(Image.FORMAT_RGBA8)
+	var solid: BitMap = BitMap.new()
+	solid.create_from_image_alpha(img, 0.25)
+	var mask: Image = solid.convert_to_image()   # L8, white where solid
+	mask.convert(Image.FORMAT_RGBA8)
+	var data: PackedByteArray = mask.get_data()
+	for i in range(0, data.size(), 4):
+		data[i + 3] = data[i]
+	return Image.create_from_data(mask.get_width(), mask.get_height(), false,
+		Image.FORMAT_RGBA8, data).get_used_rect()
 
 
 ## World AABB of every visible GeometryInstance3D under `node`.

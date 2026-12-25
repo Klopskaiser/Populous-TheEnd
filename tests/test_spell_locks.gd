@@ -74,7 +74,7 @@ func test_golem_spells_hold_one_charge() -> void:
 	for e in Sidebar.default_spell_entries():
 		if e["id"] == &"genesis_golem":
 			# Since 2026-12-21 the genesis golem follows the animal farm.
-			check(int(e["max_charges"]) == 1 and String(e.get("requires", "")) == "Tierfarm",
+			check(int(e["max_charges"]) == 1 and String(e.get("requires", "")) == "Tierzucht",
 				"sidebar: genesis golem one pip, needs the animal farm")
 		elif e["id"] in GOLEM_SPELLS:
 			check(int(e["max_charges"]) == 1 and String(e.get("requires", "")) == "Ritualkammer",

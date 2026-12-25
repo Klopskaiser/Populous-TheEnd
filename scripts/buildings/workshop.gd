@@ -710,7 +710,7 @@ func destroy() -> void:
 
 ## Whether destroy() puts the material of the product in progress back on the
 ## ground. Off for the old workshops (their rule: lost with the building); the
-## Sägewerk, Dampfmaschinenhalle and Tierfarm turn it on.
+## Sägewerk, Dampfmaschinenhalle and Tierzucht turn it on.
 func returns_material_on_destroy() -> bool:
 	return false
 

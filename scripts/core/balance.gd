@@ -1547,7 +1547,7 @@ const SHAMAN_BUILDING_SPEED: Dictionary = {
 		&"firewarrior_camp": 2.0,   # Feuerkrieger in 1,5 statt 3 s
 	},
 	&"fairy_queen": {
-		&"animal_farm": 2.0,   # Tierfarm doppelt so schnell (Nutzervorgabe 2026-12-21)
+		&"animal_farm": 2.0,   # Tierzucht doppelt so schnell (Nutzervorgabe 2026-12-21)
 	},
 	&"dragon_maid": {
 		&"sawmill": 2.0,       # Saegewerk doppelt so schnell (Nutzervorgabe 2026-12-21)
@@ -2832,7 +2832,7 @@ const STEAM_FACTORY_WORKER_SLOTS: int = 3   # 4 until 2026-12-21 (user spec)
 ## Bezug ist die Werft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
 ## Holz): 5 Arbeitersekunden je Brett.
 const STEAM_WORK_PER_BOARD: float = WHARF_WORK_PER_FLAK / float(FLAK_WOOD) * 0.5
-## Tierfarm (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 3 Arbeiter (Braves; bis 2026-12-21 6, dann 5),
+## Tierzucht (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 3 Arbeiter (Braves; bis 2026-12-21 6, dann 5),
 ## 3 Holz und 30 Arbeitersekunden je Fleisch, bis 25 Holz Vorrat vor dem Gebaeude, bis 10
 ## Fleisch auf der Halde (im Modell sichtbar). Ein Fleisch gibt 10 einquartierten Leuten
 ## 90 s lang mehr Vermehrungsrate: +75 % unter 200 Bevoelkerung, sonst +50 % (bis 2026-12-21
@@ -3309,7 +3309,7 @@ const AI_SAWMILL_BOARD_RESERVE: int = 8
 ## Paket 3 (2026-12-20 nachts): eine Dampfmaschinenhalle je KI, sobald das Saegewerk
 ## steht und die 15 Bretter dafuer auf Lager liegen.
 const AI_TARGET_STEAM_FACTORIES: int = 1
-## Eine Tierfarm je KI, sobald die Foersterei steht und der Stamm AI_FIRST_SHOPS_POP hat.
+## Eine Tierzucht je KI, sobald die Foersterei steht und der Stamm AI_FIRST_SHOPS_POP hat.
 const AI_TARGET_ANIMAL_FARMS: int = 1
 ## AI_HUTS_PER_EXTRA_CAMP ist in 10g entfallen: die Lagerzahl kommt jetzt aus dem
 ## BRAVESTROM (AIState.camp_targets), nicht aus der Hüttenzahl — ein Lager bildet
@@ -3376,13 +3376,13 @@ const AI_RITUAL_BATCH: int = 2
 ## die Hütten nach, und das Opfer kostet den Stamm fast nichts.
 const AI_RITUAL_HOUSING_FULL_HEADROOM: int = 2
 ## Ausbaulinien der KI (Nutzervorgabe 2026-12-21): Dampf (Saegewerk + Dampfmaschinenhalle), Farm
-## (Tierfarm) und Ritual (Opfern fuer Golemin-Kills und die Engelsgolemin). Jede Persoenlichkeit hat ihre
+## (Tierzucht) und Ritual (Opfern fuer Golemin-Kills und die Engelsgolemin). Jede Persoenlichkeit hat ihre
 ## Reihenfolge (AIPersonality.tech_order); die erste Linie startet bei der ersten Bevoelkerung, die zweite
 ## bei der zweiten, die dritte bei der dritten. Die Kammer als Golem-Schluessel (AI_GOLEM_KEY_CHAMBERS)
 ## baut jede KI unabhaengig davon frueh.
 const AI_TECH_BRANCH_POPS: Array[int] = [100, 150, 200]
 ## Ab hier bekommt die Hauptlinie (die erste der Reihenfolge) ein zweites Gebaeude: zweite
-## Dampfmaschinenhalle mit zweitem Saegewerk, zweite Tierfarm oder zweite Ritualkammer.
+## Dampfmaschinenhalle mit zweitem Saegewerk, zweite Tierzucht oder zweite Ritualkammer.
 const AI_TECH_LEAD_EXTRA_POP: int = 260
 ## Hoechstens so viele Engelsgolemins haelt eine KI zugleich (sie wachsen nur durch Opfer).
 const AI_ANGEL_MAX: int = 1
@@ -3923,7 +3923,7 @@ const HUNT_AREA_SEARCH: float = 0.5
 ## fliehen bei 11 m, Einheiten sehen 10 m, sonst waeren sie nie anzuklicken.
 const ANIMAL_SIGHT_BONUS: float = 8.0
 ## Jagdfleisch (plans/10p Stufe 4, Nutzervorgabe 2026-12-21): ein abgegebenes Tier = 1 Fleisch,
-## wirkt sofort wie Farmfleisch (MEAT_BUFF_PEOPLE Huettenleute, MEAT_BUFF_TIME s), aber nur mit
+## wirkt sofort wie Zuchtfleisch (MEAT_BUFF_PEOPLE Huettenleute, MEAT_BUFF_TIME s), aber nur mit
 ## +25 % und unabhaengig von der Bevoelkerungsgroesse. Sind alle versorgt, setzt es den aeltesten
 ## Jagdbuff wieder auf MEAT_BUFF_TIME (Nutzervorgabe 2026-12-22, Tribe.deliver_hunt_meat).
 const HUNT_MEAT_BONUS: float = 0.25

@@ -91,7 +91,7 @@ static func description(id: StringName) -> String:
 				+ "verschont eigene Leute), feuerfest.\nStamm: Das Sägewerk arbeitet doppelt so schnell, " \
 				+ "Panzer reparieren sich außerhalb des Kampfes doppelt so schnell."
 		FAIRY_QUEEN:
-			return "Selbst: fliegt über Klippen und Wasser, ohne Fallschaden.\nStamm: Die Tierfarm arbeitet " \
+			return "Selbst: fliegt über Klippen und Wasser, ohne Fallschaden.\nStamm: Die Tierzucht arbeitet " \
 				+ "doppelt so schnell, der Hüttenausbau kostet 2 Holz weniger, neue Gebäude brauchen " \
 				+ "keinen Abschluss."
 		RANDOM:

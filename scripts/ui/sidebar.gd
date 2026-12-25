@@ -290,7 +290,7 @@ static func _base_build_entries() -> Array[Dictionary]:
 			"icon": &"forester", "wood_cost": Forester.WOOD_COST, "enabled": true,
 			"requires": "Kaserne"},
 		# Natur path (2026-12-20 night): meat for the breeding buff.
-		{"id": &"animal_farm", "name": "Tierfarm (Fleisch für mehr Nachwuchs)",
+		{"id": &"animal_farm", "name": "Tierzucht (Fleisch für mehr Nachwuchs)",
 			"scene": ANIMAL_FARM_SCENE, "icon": &"animal_farm",
 			"wood_cost": AnimalFarm.FARM_WOOD_COST, "enabled": true, "requires": "Försterei"},
 		# Combination shops (2026-12-11); the fire-ram workshop is retired.
@@ -357,7 +357,7 @@ static func default_spell_entries() -> Array[Dictionary]:
 			"requires": "Ritualkammer"},
 		{"id": &"genesis_golem", "name": "Genesisgolemin beschwören", "icon": &"genesis_golem",
 			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y",
-			"requires": "Tierfarm"},
+			"requires": "Tierzucht"},
 		{"id": &"tree_growth", "name": "Baumwachstum", "icon": &"tree_growth",
 			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N",
 			"requires": "Försterei"},
@@ -1441,7 +1441,7 @@ func _crew_view(target: Object) -> Dictionary:
 			"info": "Arbeiter: %d/%d   Holz: %d/%d   Bretter: %d/%d   %s" % [
 				sm.occupants.size(), sm.worker_slots(), sm.stock_wood(), sm.stock_target(),
 				sm.stored_boards(), Sawmill.BOARD_STORAGE, saw]}
-	# Tierfarm (2026-12-20 night): wood store, meat rack, the buff of the tribe.
+	# Tierzucht (2026-12-20 night): wood store, meat rack, the buff of the tribe.
 	if target is AnimalFarm:
 		var farm: AnimalFarm = target as AnimalFarm
 		var work: String = "pausiert" if farm.paused \

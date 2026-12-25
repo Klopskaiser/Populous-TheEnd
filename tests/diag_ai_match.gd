@@ -265,7 +265,7 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 				tanks += 1
 			if u is AngelGolem:
 				angels += 1
-		print("        Linien %s | Dampfhalle %d, Panzer %d | Tierfarm %d | Engelsgolemin %d" % [
+		print("        Linien %s | Dampfhalle %d, Panzer %d | Tierzucht %d | Engelsgolemin %d" % [
 			str(ai.personality.tech_order), int(kinds.get("steam_factory", 0)), tanks,
 			int(kinds.get("animal_farm", 0)), angels])
 		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s | Bann: %s" % [

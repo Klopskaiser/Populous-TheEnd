@@ -19,24 +19,30 @@ class_name Handbook extends Control
 ## gruenen Kreis des Baumwachstums (auf einer echten Karte gerendert), und ein eigener
 ## Reiter "Gelaende" mit den Bodenarten, den vier Baumarten und der Bodendeko (Inhalt
 ## nach docs/game_spec.md §3 "Bodendeko" und §5 "Palme und groessere Baeume").
+##
+## Nutzervorgabe 2026-12-25: jeder Zauber hat ein Bild, die Schamanin ein Fragezeichen (sie ist
+## immer eine der sechs darunter), und ein eigener Reiter "Tiere" beschreibt Rehe, Affen,
+## Plagetiere und die Jagd (docs/game_spec.md §4 "Tiere").
 
 signal closed
 
 ## "Technologiebaum" (Nutzervorgabe 2026-12-21) shows the drawn TechTree instead of the text.
-const TAB_TITLES: Array[String] = ["Spiel", "Gelände", "Gebäude", "Einheiten", "Zauber", "Technologiebaum",
-	"Steuerung"]
-const TECH_TREE_TAB: int = 5
+const TAB_TITLES: Array[String] = ["Spiel", "Gelände", "Gebäude", "Einheiten", "Tiere", "Zauber",
+	"Technologiebaum", "Steuerung"]
+const TECH_TREE_TAB: int = 6
 const IMAGE_DIR: String = "res://assets/handbook/"
 ## Shown size of an entry's picture (the files are 256 px).
 const IMAGE_SIZE: int = 140
-## Picture per spell id where one exists (the golem spells show their golemin).
+## Picture per spell id (the golem spells show their golemin).
 const SPELL_IMAGES: Dictionary = {
 	&"fireball": &"spell_fireball", &"swarm": &"spell_swarm", &"tornado": &"spell_tornado",
 	&"supertornado": &"spell_supertornado", &"volcano": &"spell_volcano",
 	&"lightning": &"spell_lightning", &"firestorm": &"spell_firestorm",
 	&"tree_growth": &"spell_tree_growth", &"golem": &"golem",
 	&"demon_golem": &"demon_golem", &"genesis_golem": &"genesis_golem", &"angel_golem": &"angel_golem",
-	&"god_vision": &"spell_god_vision",
+	&"god_vision": &"spell_god_vision", &"landbridge": &"spell_landbridge",
+	&"earthquake": &"spell_earthquake", &"flatten": &"spell_flatten", &"sink": &"spell_sink",
+	&"hypnosis": &"spell_hypnosis", &"stampede": &"spell_stampede",
 }
 
 var _text: RichTextLabel = null
@@ -150,10 +156,12 @@ static func page_text(index: int) -> String:
 		3:
 			return units_page()
 		4:
-			return spells_page()
+			return animals_page()
 		5:
-			return TechTree.page_text()
+			return spells_page()
 		6:
+			return TechTree.page_text()
+		7:
 			return controls_page()
 	return ""
 
@@ -218,6 +226,7 @@ static func game_page() -> String:
 	var t: String = _h("Ziel")
 	t += "Du führst einen Stamm mit seiner Schamanin. Im Skirmish kämpfst du gegen KI-Stämme: " \
 		+ "besiegt ist ein Stamm, der keine Anhänger mehr hat (Fahrzeuge und Goleminnen zählen dabei nicht). " \
+		+ "In der Kampagne hat jede Mission ihre eigenen Ziele. " \
 		+ "In den Überleben-Szenarien hältst du eine kleine Basis gegen Wellen von Gegnern.\n\n"
 	t += _h("Bevölkerung")
 	t += "Braves entstehen in Hütten — aber nur, wenn Braves in der Hütte wohnen (Besatzung). " \
@@ -226,7 +235,7 @@ static func game_page() -> String:
 		+ "(die Besatzung holt das Holz dafür). Der Wachstumsregler bestimmt, ob Hütten leer, minimal oder voll besetzt werden. " \
 		+ "Ein Stamm hat höchstens %d Einheiten.\n\n" % Balance.TRIBE_MAX_UNITS
 	t += _h("Holz")
-	t += "Holz ist die einzige Ressource zum Anfassen. Braves fällen Bäume und tragen das Holz " \
+	t += "Holz ist der wichtigste Rohstoff: das Sägewerk macht daraus Bretter, die Tierzucht Fleisch. Braves fällen Bäume und tragen das Holz " \
 		+ "zur Baustelle, zur Werkstatt oder in eine Holzstation, höchstens %d Holz je Gang; " \
 		% Brave.CARRY_CAPACITY \
 		+ "sie gehen erst los, wenn die Ladung voll ist oder nicht mehr gebraucht wird. " \
@@ -245,8 +254,8 @@ static func game_page() -> String:
 		+ "Stirbt sie, kehrt sie nach kurzer Zeit am Reinkarnationsplatz zurück — solange der Stamm noch " \
 		+ "Anhänger hat. Wer eine gegnerische Schamanin tötet, bekommt %d %% der Mana, die ihr Stamm in " \
 		% roundi(Balance.SHAMAN_KILL_MANA_MINUTE_SHARE * 100.0) + "einer Minute erzeugt.\n" \
-		+ "Jede Schamanin ist eine von vier mit eigenen Gaben (Reiter „Einheiten“): im Skirmish gewählt, " \
-		+ "sonst und bei „Zufällig“ ausgelost.\n\n"
+		+ "Jede Schamanin ist eine von sechs mit eigenen Gaben (Reiter „Einheiten“): im Skirmish gewählt " \
+		+ "oder bei „Zufällig“ ausgelost, in der Kampagne von der Mission bestimmt.\n\n"
 	t += _h("Kampf")
 	t += "Nahkämpfer schlagen, treten und schubsen; Feuerkrieger und Katapulte schießen. " \
 		+ "Verletzte Einheiten heilen sich nach einer Weile ohne Kampf selbst. " \
@@ -254,6 +263,12 @@ static func game_page() -> String:
 		+ "Wasser ist tödlich: wer hineinfällt oder hineinrollt, ertrinkt.\n" \
 		+ "Prediger bekehren Gegner zum eigenen Stamm; eine kämpfende gegnerische Schamanin in der Nähe " \
 		+ "unterbricht ihre Predigt.\n\n"
+	t += _h("Nebel des Krieges")
+	t += ("Im Skirmish und in der Kampagne siehst du nur, was deine Einheiten und Gebäude sehen: Fußeinheiten " \
+		+ "%s m weit, die Schamanin und ein Wachturm %s m, Gebäude %s m um sich herum. Was du einmal gesehen hast, " \
+		+ "bleibt abgedunkelt bekannt, auch feindliche Gebäude; feindliche Einheiten siehst du nur, solange " \
+		+ "jemand hinsieht.\n\n") % [_num(Balance.FOG_SIGHT_UNIT), _num(Balance.FOG_SIGHT_SHAMAN),
+			_num(Balance.FOG_SIGHT_BUILDING_MARGIN)]
 	t += _h("Gebäude, Schaden und Reparatur")
 	t += "Gebaut wird mit Holz, das Braves anliefern. Beschädigte Gebäude haben Zerstörungsstufen: " \
 		+ "ab der ersten Stufe produzieren sie nichts mehr, bis Arbeiter sie reparieren (Rechtsklick). " \
@@ -277,7 +292,8 @@ static func terrain_page() -> String:
 	t += _h("Geländearten")
 	t += _entry("Wasser", "unter der Wasserlinie",
 		"Einheiten kommen nicht hinein: wer hineinfällt oder hineinrollt, ertrinkt. Luftschiffe fliegen " \
-		+ "darüber, Goleminnen waten ab %s m Größe hindurch." % _num(Balance.GOLEM_WATER_WALK_HEIGHT))
+		+ "darüber, Goleminnen waten ab %s m Größe hindurch." % _num(Balance.GOLEM_WATER_WALK_HEIGHT),
+		&"terrain_water")
 	t += _entry("Sand", "bis %s m über dem Wasser" % _num(sand_top),
 		"Der Strand. Hier wachsen die Palmen: beim Kartenstart ist ein wilder Baum auf Sand zu %d %% eine " \
 		% roundi(Balance.TREE_PALM_SHARE * 100.0) \
@@ -297,23 +313,23 @@ static func terrain_page() -> String:
 			roundi(Balance.SCORCH_RECOVER_TIME)], &"terrain_scorched")
 	t += _entry("Hänge", "",
 		"Steigt der Boden auf einem Meter um mehr als %s m, ist er zu steil zum Gehen; die Wege führen " \
-		% _num(TerrainData.MAX_SLOPE) + "dann außen herum.")
+		% _num(TerrainData.MAX_SLOPE) + "dann außen herum.", &"terrain_slope")
 	t += _entry("Bodendeko", "nur zum Ansehen",
 		"Grasbüschel, Pilze, Feldsteine und Dünen sind Schmuck: sie halten niemanden auf und verändern " \
 		+ "das Gelände nicht. Auf verbranntem Boden zieht sich das Gras zurück und " \
-		+ "wächst mit dem Boden wieder nach.")
+		+ "wächst mit dem Boden wieder nach.", &"terrain_decor")
 	t += _h("Wetter")
 	t += "In manchen Missionen und, wenn im Menü eingeschaltet, im Skirmish. Es wirkt auf alle Stämme gleich " \
 		+ "und kündigt sich mit einer Meldung an. „Wechselhaft“ wechselt alle %d bis %d Minuten.\n\n" % [
 			roundi(Balance.WEATHER_CHANGE_MIN / 60.0), roundi(Balance.WEATHER_CHANGE_MAX / 60.0)]
 	t += _entry("Neblig", "", Weather.effect_text(Weather.Kind.FOG) + " für Einheiten, Türme und Gebäude. " \
-		+ "Einheiten greifen von sich aus nur an, was dein Stamm sieht.")
+		+ "Einheiten greifen von sich aus nur an, was dein Stamm sieht.", &"weather_fog")
 	t += _entry("Regen", "", Weather.effect_text(Weather.Kind.RAIN) + ". Schaden in ganzen " \
-		+ "Zerstörungsstufen bleibt gleich.")
+		+ "Zerstörungsstufen bleibt gleich.", &"weather_rain")
 	t += _entry("Sturm", "", ("Nebel und Regen zugleich, nur ohne den Vorteil für die Bäume. " \
 		+ "Alle %d bis %d s schlägt an zufälliger Stelle ein Blitz ein. Er wirkt wie der Zauber Blitz, " \
 		+ "trifft aber jeden Stamm, auch deinen.") % [
-			int(Balance.WEATHER_STRIKE_MIN), int(Balance.WEATHER_STRIKE_MAX)])
+			int(Balance.WEATHER_STRIKE_MIN), int(Balance.WEATHER_STRIKE_MAX)], &"weather_storm")
 	t += _h("Bäume")
 	t += "Bäume liefern das Holz. Sie wachsen in Stufen (etwa %s s je Stufe): der Setzling bringt nichts, " \
 		% _num(Balance.TREE_GROWTH_TIME) \
@@ -339,14 +355,14 @@ static func terrain_page() -> String:
 		"In der Kampagne und auf manchen Karten. Ein Dickicht, durch das niemand kommt und auf dem " \
 		+ "nichts gebaut werden kann. Er wächst nicht und sprosst nicht. Braves roden ihn wie " \
 		+ "einen Baum, Feuer brennt ihn nieder; danach ist der Weg frei. Eine Feuerramme brennt mit " \
-		+ "Rechtsklick auf einen Busch eine Bresche hinein.")
+		+ "Rechtsklick auf einen Busch eine Bresche hinein.", &"tree_thorn")
 	t += _entry("Magische Dornen", "kein Holz",
 		("Nur in der Kampagne: dunkler und höher als der Dornbusch, mit violett leuchtenden Ranken. " \
 		+ "Niemand kann sie roden, und Feuerball, Blitz, Lava, Wirbelsturm und Bolzen schaden ihnen nicht. Nur " \
 		+ "die Flamme einer Feuerramme brennt sie nieder, %d Flammenstöße je Busch: Ramme auswählen, " \
 		+ "Rechtsklick auf einen Busch. Sie brennt danach alle Büsche im Umkreis von %s m weg.") % [
 			int(Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.MAGIC_THORN].max_stage) + 1,
-			_num(Balance.FIRERAM_THORN_CLEAR_RADIUS)])
+			_num(Balance.FIRERAM_THORN_CLEAR_RADIUS)], &"tree_magic_thorn")
 	t += _entry("Farn", "%s, nur ausgewachsen" % _tree_facts(TreeResource.TreeType.FERN),
 		("Unterwuchs, wächst auf Gras und Fels, nur nicht auf Sand, und doppelt so schnell wie die Tanne. Auf freien " \
 		+ "Flächen breitet er sich auch doppelt so schnell aus, neben anderen Bäumen nur halb so gut. " \
@@ -357,7 +373,7 @@ static func terrain_page() -> String:
 
 ## A growth factor with up to two decimals (0,75), German comma.
 static func _factor(v: float) -> String:
-	return String.num(v, 2).replace(".", ",")
+	return _num(v) if is_equal_approx(v, roundf(v)) else String.num(v, 2).replace(".", ",")
 
 
 ## "bis 4 Holz" from the type's highest stage.
@@ -367,11 +383,11 @@ static func _tree_facts(type: int) -> String:
 
 
 ## Hunted meat in one sentence (user spec 2026-12-21, plans/10p stage 4).
-static func hunt_meat_text() -> String:
-	return ("Braves bringen erlegte Tiere hierher (ohne Platz zur nächsten Hütte): jedes Tier gibt " \
-		+ "sofort %d Leuten in den Hütten, die kein Farmfleisch haben, %s s lang +%d %% Nachwuchs. " \
+static func hunt_meat_text(where: String = "hierher") -> String:
+	return "Braves bringen erlegte Tiere %s " % where + ("(ohne Platz zur nächsten Hütte): jedes Tier gibt " \
+		+ "sofort %d Leuten in den Hütten, die kein Zuchtfleisch haben, %s s lang +%d %% Nachwuchs. " \
 		+ "Sind schon alle versorgt, setzt es den ältesten Jagdbonus wieder auf %s s; es verfällt nur, wenn " \
-		+ "Farmfleisch alle versorgt.") % [
+		+ "Zuchtfleisch alle versorgt.") % [
 			Balance.MEAT_BUFF_PEOPLE, _num(Balance.MEAT_BUFF_TIME),
 			int(round(Balance.HUNT_MEAT_BONUS * 100.0)), _num(Balance.MEAT_BUFF_TIME)]
 
@@ -450,14 +466,14 @@ static func _building_text(id: StringName) -> String:
 					Balance.STEAM_TANK_CANNON_BOARDS, _num(Balance.STEAM_WORK_PER_BOARD)]
 		&"animal_farm":
 			return ("Bis zu %d Braves züchten Hirsche, Rehe und Affen: aus je %d Holz wird ein " \
-				+ "Fleisch (%s Arbeitersekunden). Vor der Farm lagern bis zu %d Holz, auf dem " \
+				+ "Fleisch (%s Arbeitersekunden). Vor dem Stall lagern bis zu %d Holz, auf dem " \
 				+ "Fleischgestell bis zu %d Fleisch. Ein Fleisch gibt %d Leuten in den Hütten %s s " \
 				+ "lang mehr Nachwuchs: +%d %% unter %d Anhängern, sonst +%d %%. Der Bonus stapelt " \
 				+ "sich nicht; läuft er aus, wird neues Fleisch vom Gestell genommen, solange " \
 				+ "Hüttenbewohner ohne Bonus sind. Ist die Bevölkerung voll, ruht das Fleisch: der " \
-				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Farmfleisch zählt vor Jagdfleisch. " \
+				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Zuchtfleisch zählt vor Jagdfleisch. " \
 				+ "Baubar, solange eine fertige " \
-				+ "Försterei steht. Solange eine fertige Tierfarm steht, lädt der Zauber " \
+				+ "Försterei steht. Solange eine fertige Tierzucht steht, lädt der Zauber " \
 				+ "„Genesisgolemin beschwören“.") % [
 					Balance.ANIMAL_FARM_WORKER_SLOTS, Balance.ANIMAL_FARM_WOOD_PER_MEAT,
 					_num(Balance.ANIMAL_FARM_WORK_PER_MEAT), Balance.ANIMAL_FARM_STOCK_WOOD,
@@ -472,7 +488,7 @@ static func _building_text(id: StringName) -> String:
 				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist. Dazu zählt jedes " \
 				+ "Opfer für eine Engelsgolemin (reihum, gleich wie der Schalter steht). " \
 				+ "Baubar, solange ein fertiger Wachturm steht. Ohne fertige Ritualkammer laden Golemin, Dämonen- und Engelsgolemin " \
-				+ "nicht (die Genesisgolemin hängt an der Tierfarm).") % [
+				+ "nicht (die Genesisgolemin hängt an der Tierzucht).") % [
 					Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
 					Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
 	return ""
@@ -631,8 +647,8 @@ static func units_page() -> String:
 ## and fairy queen are offered since 2026-12-19 and have their boons since 2026-12-21.
 static func shamans_section() -> String:
 	var t: String = _h("Die Schamaninnen")
-	t += "Im Skirmish wählt jeder Stamm seine Schamanin; was nicht gewählt ist, entscheidet der Zufall, " \
-		+ "in allen anderen Modi immer. Ihre Gaben für den Stamm gelten " \
+	t += "Im Skirmish wählt jeder Stamm seine Schamanin; was nicht gewählt ist, entscheidet der Zufall. " \
+		+ "In der Kampagne bestimmt sie die Mission. Ihre Gaben für den Stamm gelten " \
 		+ "auch, während sie tot ist — nur Holz und Mana bringt sie bloß, solange sie lebt.\n\n"
 	for kind in ShamanKind.SELECTABLE:
 		t += _entry(ShamanKind.display_name(kind), shaman_facts(kind), shaman_text(kind),
@@ -689,7 +705,7 @@ static func shaman_text(kind: StringName) -> String:
 				+ "%s.") % [_size_percent(kind), _times(Balance.DRAGON_TANK_REPAIR_MULT)]
 		ShamanKind.FAIRY_QUEEN:
 			return ("[b]Selbst:[/b] %d %% größer. Sie fliegt über Klippen ohne Fallschaden und schwebt " \
-				+ "über das Wasser, ohne zu ertrinken. [b]Stamm:[/b] Die Tierfarm arbeitet doppelt so schnell; " \
+				+ "über das Wasser, ohne zu ertrinken. [b]Stamm:[/b] Die Tierzucht arbeitet doppelt so schnell; " \
 				+ "der Hüttenausbau kostet %d statt %d Holz; Neubauten sind mit dem letzten Holz fertig, " \
 				+ "ohne die %s s Abschluss.") % [
 					_size_percent(kind),
@@ -826,6 +842,49 @@ static func genesis_golem_text() -> String:
 			_num(Balance.GENESIS_GOLEM_MAX_HEIGHT)]
 
 
+## The neutral animals (user spec 2026-12-25; facts from docs/game_spec.md §4 "Tiere"), values
+## live from Balance.
+static func animals_page() -> String:
+	var t: String = _h("Wilde Tiere")
+	t += "Rehe und Affen gehören keinem Stamm. Es gibt sie in der Kampagne und im Skirmish (dort im Menü " \
+		+ "abschaltbar, auf der Vulkanwelt gar nicht). Sie leben in Rudeln bei Bäumen, meiden Gebäude und fliehen vor " \
+		+ "jeder Einheit; niemand greift sie von sich aus an, aber Flächenschaden trifft auch sie. " \
+		+ ("Auf der Flucht sprinten sie höchstens %s s, danach sind sie %s s lang erschöpft und leicht " \
+		+ "einzuholen.\n\n") % [_num(Balance.ANIMAL_SPRINT_TIME), _num(Balance.ANIMAL_EXHAUST_TIME)]
+	t += _entry("Hirschkuh", "%d Leben" % Balance.ANIMAL_HP_DEER,
+		("Rehe ziehen zu %d bis %d umher und fliehen schon auf %s m, mit %s m/s schneller als jeder Brave.") % [
+			Balance.ANIMAL_DEER_HERD_MIN, Balance.ANIMAL_DEER_HERD_MAX, _num(Balance.ANIMAL_FLEE_RADIUS_DEER),
+			_num(Balance.ANIMAL_FLEE_SPEED_DEER)], &"animal_deer")
+	t += _entry("Hirsch", "%d Leben" % Balance.ANIMAL_HP_STAG,
+		"Trägt ein Geweih und zieht mit den Hirschkühen. Junge Hirsche bekommen es erst, wenn sie " \
+		+ "ausgewachsen sind.", &"animal_stag")
+	t += _entry("Affe", "%d Leben" % Balance.ANIMAL_HP_MONKEY,
+		("Affen leben zu %d bis %d dort, wo mehrere Bäume beieinander stehen. Sie lassen dich auf %s m heran und " \
+		+ "sind mit %s m/s langsamer als Rehe.") % [Balance.ANIMAL_MONKEY_HERD_MIN, Balance.ANIMAL_MONKEY_HERD_MAX,
+			_num(Balance.ANIMAL_FLEE_RADIUS_MONKEY), _num(Balance.ANIMAL_FLEE_SPEED_MONKEY)], &"animal_monkey")
+	t += _entry("Plagetiere", "%d Leben, Affen %d" % [Balance.ANIMAL_HP_DEER * Balance.PLAGUE_HEALTH_FACTOR,
+			Balance.ANIMAL_HP_MONKEY * Balance.PLAGUE_HEALTH_FACTOR],
+		("Rötliche Rehe und Affen aus dem Zauber Stampede. Sie fressen den Wald, vermehren sich %s-mal so " \
+		+ "schnell, fliehen nicht und beißen zurück (%d Schaden, Affen %d). Ihr Nachwuchs ist auch dann eine Plage, " \
+		+ "wenn das andere Elternteil wild ist.") % [_num(Balance.PLAGUE_BIRTH_FACTOR), Balance.PLAGUE_DAMAGE,
+			Balance.PLAGUE_DAMAGE_MONKEY], &"animal_plague")
+	t += _h("Jagd")
+	t += "Rechtsklick auf ein Tier schickt die gewählten Einheiten hinterher, %s und ein gezogenes Rechteck schicken " \
+		% InputSettings.key_display_name(&"hunt_area_arm") \
+		+ "Braves auf alle Tiere eines Gebiets. Nur Braves machen Beute, alle anderen Einheiten töten nur. " \
+		+ "Luftschiffe jagen nicht. Plagetiere geben nur in %d %% der Fälle Fleisch.\n\n" \
+		% roundi(Balance.PLAGUE_MEAT_CHANCE * 100.0)
+	t += _entry("Jagdfleisch", "+%d %% Nachwuchs" % roundi(Balance.HUNT_MEAT_BONUS * 100.0),
+		hunt_meat_text("zum Reinkarnationsplatz") + " Mehr bringt das Fleisch der Tierzucht.")
+	t += _h("Vermehrung")
+	t += ("Ein ruhiges Rudel mit zwei erwachsenen Tieren bekommt alle %d bis %d s ein Junges. Die Mutter frisst " \
+		+ "dafür erst ein Holz von einem Baum in der Nähe. Junge sind nach %d s erwachsen. Die Welt trägt höchstens ein " \
+		+ "Tier je %s Bäume: wer den Wald rodet, hat bald weniger Tiere. Sind alle erlegt, kommen im Skirmish keine nach.") % [
+			int(Balance.ANIMAL_BIRTH_TIME_MIN), int(Balance.ANIMAL_BIRTH_TIME_MAX), int(Balance.ANIMAL_GROW_TIME),
+			_num(Balance.ANIMAL_TREES_PER_ANIMAL)]
+	return t
+
+
 ## Hand-written effect descriptions per spell id.
 static func _spell_text(id: StringName) -> String:
 	match id:
@@ -912,7 +971,7 @@ static func spells_page() -> String:
 	t += "Zauber im Reiter „Zauber“ (Stern-Symbol) oder per Taste wählen und mit Linksklick zielen; Rechtsklick oder Esc " \
 		+ "bricht ab. Zauber mit Wirkbereich zeigen ihn am Mauszeiger. Kein Zauber hat eine Abklingzeit: " \
 		+ "jede gespeicherte Ladung ist sofort einsetzbar. Golemin, Dämonen- und Engelsgolemin laden nur, solange " \
-		+ "eine fertige Ritualkammer steht, die Genesisgolemin nur mit einer fertigen Tierfarm, Baumwachstum " \
+		+ "eine fertige Ritualkammer steht, die Genesisgolemin nur mit einer fertigen Tierzucht, Baumwachstum " \
 		+ "nur mit einer fertigen Försterei, die Göttervision nur mit einem fertigen verstärkten Wachturm; " \
 		+ "schon gespeicherte Ladungen " \
 		+ "bleiben einsetzbar.\n\n"

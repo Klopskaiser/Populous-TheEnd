@@ -1,6 +1,6 @@
 extends TestBase
 
-## KI-Ausbaulinien (Nutzervorgabe 2026-12-21): Dampf (Saegewerk + Dampfmaschinenhalle), Farm (Tierfarm)
+## KI-Ausbaulinien (Nutzervorgabe 2026-12-21): Dampf (Saegewerk + Dampfmaschinenhalle), Farm (Tierzucht)
 ## und Ritual (Opfern, Engelsgolemin) in der Reihenfolge der Persoenlichkeit, jede ab ihrer Bevoelkerung
 ## (Balance.AI_TECH_BRANCH_POPS), die Hauptlinie ab AI_TECH_LEAD_EXTRA_POP doppelt. Die Schamanin schiebt
 ## ihre Linie schwach (einen Platz) nach vorn. Die Engelsgolemin beschwoert und bespart die KI nur, solange
