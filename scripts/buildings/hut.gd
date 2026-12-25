@@ -288,7 +288,7 @@ func _find_idle_brave_near() -> Unit:
 
 ## Spawn speed factor = crew count (10f: linear, no full-crew bonus). One worker
 ## needs HUT_SPAWN_SECONDS_PER_WORKER seconds per brave, six need a sixth of that.
-## The Tierfarm's meat buff (Tribe.tick_meat) raises it for the covered share of the
+## The Tierzucht's meat buff (Tribe.tick_meat) raises it for the covered share of the
 ## tribe's hut crew.
 func _spawn_rate_factor() -> float:
 	var bonus: float = tribe.meat_breeding_bonus if tribe != null else 0.0

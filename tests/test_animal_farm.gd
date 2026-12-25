@@ -1,6 +1,6 @@
 extends TestBase
 
-## Tierfarm (Natur-Richtung, user spec 2026-12-20 night): 25 wood, three brave slots (six, then five until 2026-12-21),
+## Tierzucht (Natur-Richtung, user spec 2026-12-20 night): 25 wood, three brave slots (six, then five until 2026-12-21),
 ## 3 wood and 30 worker-seconds per meat, a wood store of 25 in front (five pile slots),
 ## at most 10 meat on the rack (model nodes meat_01..10). Each meat gives 10 housed hut
 ## workers 90 s of more breeding (+50 % below 200 followers, else +35 %), not stacking;

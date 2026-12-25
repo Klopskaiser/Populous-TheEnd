@@ -55,6 +55,20 @@ func _run() -> void:
 	_hb._text.scroll_to_line(_hb._text.get_line_count() * 9 / 20)
 	await create_timer(0.3).timeout
 	await _shot("handbook_units_vehicles_b")
+	# The animals (2026-12-25) and the last spells (hypnosis, stampede).
+	_hb.show_tab(_tab("Tiere"))
+	await create_timer(0.3).timeout
+	await _shot("handbook_animals")
+	_hb._text.scroll_to_line(_hb._text.get_line_count())
+	await create_timer(0.3).timeout
+	await _shot("handbook_animals_hunt")
+	_hb.show_tab(_tab("Zauber"))
+	_hb._text.scroll_to_line(_hb._text.get_line_count() * 11 / 20)
+	await create_timer(0.3).timeout
+	await _shot("handbook_spells_hypnosis")
+	_hb.show_tab(_tab("Technologiebaum"))
+	await create_timer(0.3).timeout
+	await _shot("handbook_tech_tree")
 	var icon: Image = load("res://scripts/ui/ui_theme.gd").icon(&"tree_growth").get_image()
 	icon.resize(96, 96, Image.INTERPOLATE_NEAREST)
 	icon.save_png(_out.path_join("icon_tree_growth.png"))

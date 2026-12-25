@@ -383,7 +383,7 @@ func _tick_world(w: Dictionary) -> void:
 func test_which_kinds_ship_effects() -> void:
 	for kind in [&"hut", &"hut1", &"hut2", &"hut3", &"hut4", &"warrior_camp",
 			&"firewarrior_camp", &"temple", &"forester", &"training_hall", &"workshop",
-			&"airship_wharf", &"fireram_workshop", &"ritual_chamber"]:
+			&"airship_wharf", &"fireram_workshop", &"ritual_chamber", &"totem"]:
 		check(BuildingWorkFx.has_effects(kind), "%s ships work effects" % kind)
 	# User spec: watchtower, wood depot and reincarnation site need none.
 	for kind in [&"watchtower", &"wood_depot", &"reincarnation_site", &""]:

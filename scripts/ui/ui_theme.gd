@@ -410,7 +410,7 @@ static func _draw_steam_tank(img: Image, cannon: bool) -> void:
 		_disc(img, 6, 19, 2, I_DARK)
 
 
-## Paket 3: the Tierfarm — a fenced paddock with a shed and a little deer.
+## Paket 3: the Tierzucht — a fenced paddock with a shed and a little deer.
 static func _draw_animal_farm(img: Image) -> void:
 	const C_DEER: Color = Color(0.62, 0.4, 0.22)
 	_rect(img, 2, 6, 8, 8, I_LIGHT)           # shed
@@ -428,7 +428,7 @@ static func _draw_animal_farm(img: Image) -> void:
 	img.set_pixel(20, 4, I_DARK)
 
 
-## Paket 3: a joint of meat (Tierfarm store, breeding buff).
+## Paket 3: a joint of meat (Tierzucht store, breeding buff).
 static func _draw_meat(img: Image) -> void:
 	const C_MEAT: Color = Color(0.72, 0.22, 0.2)
 	const C_FAT: Color = Color(0.95, 0.85, 0.75)

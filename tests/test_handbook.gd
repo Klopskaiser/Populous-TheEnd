@@ -23,6 +23,31 @@ func test_every_building_and_spell_is_described() -> void:
 		"tree growth: circle and factor shown from the balance values")
 
 
+## Nutzervorgabe 2026-12-25: jeder Zauber hat ein Bild, jede Baumart und jede Tierart auch.
+func test_every_spell_tree_and_animal_is_pictured() -> void:
+	var spells: String = Handbook.spells_page()
+	for e in Sidebar.default_spell_entries():
+		var path: String = Handbook.image_path(Handbook.SPELL_IMAGES.get(e["id"], &""))
+		check(path != "" and spells.contains(path), "spell %s pictured" % e["name"])
+	var terrain: String = Handbook.terrain_page()
+	for id in [&"tree_thorn", &"tree_magic_thorn", &"terrain_water", &"terrain_slope", &"terrain_decor",
+			&"weather_fog", &"weather_rain", &"weather_storm"]:
+		check(Handbook.image_path(id) != "" and terrain.contains(Handbook.image_path(id)), "%s pictured" % id)
+	var idx: int = Handbook.TAB_TITLES.find("Tiere")
+	check(idx >= 0 and Handbook.page_text(idx) == Handbook.animals_page(), "the tab shows the animals page")
+	var animals: String = Handbook.animals_page()
+	for id in [&"animal_deer", &"animal_stag", &"animal_monkey", &"animal_plague"]:
+		check(Handbook.image_path(id) != "" and animals.contains(Handbook.image_path(id)), "%s pictured" % id)
+	check(animals.contains("Rechtsklick auf ein Tier") and animals.contains("+25 %"), "hunting and its meat")
+
+
+## Nutzervorgabe 2026-12-25: das Gebaeude heisst Tierzucht, nirgends mehr Tierfarm.
+func test_animal_farm_is_called_tierzucht() -> void:
+	for i in range(Handbook.TAB_TITLES.size()):
+		check(not Handbook.page_text(i).contains("Tierfarm"), "page %s without the old name" % Handbook.TAB_TITLES[i])
+	check(Handbook.buildings_page().contains("Tierzucht"), "the new name on the buildings page")
+
+
 func test_golemin_naming() -> void:
 	var units: String = Handbook.units_page()
 	for name in ["Golemin", "Dämonengolemin", "Genesisgolemin"]:

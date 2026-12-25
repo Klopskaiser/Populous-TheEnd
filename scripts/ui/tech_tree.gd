@@ -62,7 +62,7 @@ const NODES: Array = [
 		"from": &"airship_wharf"},
 	{"id": &"sawmill", "kind": Kind.BUILDING, "col": 5, "row": 3, "label": "Sägewerk"},
 	# Ausbau II
-	{"id": &"animal_farm", "kind": Kind.BUILDING, "col": 1, "row": 6, "label": "Tierfarm"},
+	{"id": &"animal_farm", "kind": Kind.BUILDING, "col": 1, "row": 6, "label": "Tierzucht"},
 	{"id": &"genesis_golem", "kind": Kind.SPELL, "col": 1, "row": 7, "label": "Genesis-\ngolemin",
 		"from": &"animal_farm"},
 	{"id": &"ritual_chamber", "kind": Kind.BUILDING, "col": 2, "row": 6, "label": "Ritualkammer"},
@@ -321,7 +321,7 @@ static func node_tooltip(n: Dictionary, shaman: StringName = &"") -> String:
 
 ## Hunted meat needs no building; one sentence at the farm, whose meat is the stronger one.
 static func hunt_note() -> String:
-	return "Schwächer, aber ohne Tierfarm: von Braves gejagte Tiere geben +%d %% Nachwuchs." \
+	return "Schwächer, aber ohne Tierzucht: von Braves gejagte Tiere geben +%d %% Nachwuchs." \
 		% int(round(Balance.HUNT_MEAT_BONUS * 100.0))
 
 

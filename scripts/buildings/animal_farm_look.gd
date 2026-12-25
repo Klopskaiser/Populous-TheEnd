@@ -1,12 +1,12 @@
 class_name AnimalFarmLook extends Node3D
 
-## The animals of the Tierfarm (user spec 2026-12-20 night): while the farm works
+## The animals of the Tierzucht (user spec 2026-12-20 night): while the farm works
 ## (AnimalFarm.is_working) the deer graze with their heads, one monkey hops on the
 ## climbing tree and the other one swings its tail; with no work or paused all animals
 ## lie asleep (the `_schlaf` nodes of the model, no animation).
 ##
 ## Purely visual: no simulation state, no RNG, nothing saved. The nodes are those of
-## tools/gebaeude/modelle/tierfarm.py (LIESMICH "Tierfarm", contract table): every
+## tools/gebaeude/modelle/tierfarm.py (LIESMICH "Tierzucht", contract table): every
 ## animal has its own pivot as origin and an identity basis at rest; `_kopf` turns about
 ## local z in the neck joint, `_schwanz` about local x at the tail root.
 ##

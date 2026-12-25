@@ -1,7 +1,7 @@
 extends TestBase
 
 ## Gaben von Feenkoenigin und Drachenmaid (Nutzervorgabe 2026-12-21): beide 1,1-mal so gross;
-## Fee: Tierfarm doppelt so schnell (Bewegung in test_shaman_movement, Bau in test_build_time);
+## Fee: Tierzucht doppelt so schnell (Bewegung in test_shaman_movement, Bau in test_build_time);
 ## Drachenmaid: Saegewerk doppelt so schnell, dauerhafter Feuerschutz und der Feueratem — der
 ## Flammenstoss einer Feuerramme mit vier Leuten (FlameBurst), der eigene Leute verschont
 ## (Panzerreparatur in test_steam_tank).
