@@ -79,3 +79,41 @@ static func stufen(figur: Node3D) -> void:
 				alt.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		neu.generate_lods(40.0, 60.0, [])
 		mi.mesh = neu.get_mesh()
+
+
+## Die Techniker sind im Trailer dicht und von unten zu sehen: unter dem Schurz tragen sie eine kurze Lederhose, abgenommen von der Haut
+## zwischen Guertel und halbem Oberschenkel und 4 mm nach aussen gerueckt.
+static func hose(mann: Node3D) -> void:
+	var koerper: MeshInstance3D = null
+	for mi: MeshInstance3D in mann.find_children("Koerper*", "MeshInstance3D", true, false):
+		koerper = mi
+	var netz: ArrayMesh = koerper.mesh
+	var neu: ArrayMesh = ArrayMesh.new()
+	for f in netz.get_surface_count():
+		var a: Array = netz.surface_get_arrays(f)
+		var ort: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var senk: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var drin: PackedByteArray = PackedByteArray()
+		drin.resize(ort.size())
+		for i in ort.size():
+			drin[i] = int(ort[i].y > 0.66 and ort[i].y < 1.02 and absf(ort[i].x) < 0.225)
+			ort[i] += senk[i] * 0.004
+		var ecken: PackedInt32Array = PackedInt32Array()
+		var alle: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, alle.size(), 3):
+			if drin[alle[i]] and drin[alle[i + 1]] and drin[alle[i + 2]]:
+				ecken.append_array([alle[i], alle[i + 1], alle[i + 2]])
+		if ecken.is_empty():
+			continue
+		a[Mesh.ARRAY_VERTEX] = ort
+		a[Mesh.ARRAY_INDEX] = ecken
+		neu.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, netz.surface_get_format(f) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+	var hose: MeshInstance3D = koerper.duplicate()
+	hose.name = "Hose"
+	hose.mesh = neu
+	koerper.get_parent().add_child(hose)
+	var leder: StandardMaterial3D = StandardMaterial3D.new()
+	leder.albedo_color = Color(0.20, 0.125, 0.085)
+	leder.roughness = 0.75
+	for f in neu.get_surface_count():
+		neu.surface_set_material(f, leder)
