@@ -39,12 +39,15 @@ shader_type canvas_item;
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D tint_mask : filter_nearest;
+uniform vec4 veil : source_color = vec4(1.0);
 
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
-	COLOR = vec4(tex.rgb * mix(vec3(1.0), tint.rgb, texture(tint_mask, UV).r), tex.a);
+	COLOR = vec4(tex.rgb * mix(vec3(1.0), tint.rgb, texture(tint_mask, UV).r), tex.a) * veil;
 }
 """
+## Her picture while a mission keeps her off the map (shaman_away_note).
+const PORTRAIT_AWAY_TINT: Color = Color(0.7, 0.75, 0.95, 0.7)
 const TAB_SPELLS: int = 1
 ## Index of the auto-activating crew tab.
 const TAB_CREW: int = 3
@@ -471,6 +474,11 @@ func _advance_charge_sweeps(delta: float) -> void:
 ## glows golden in a slow beat until the hint is taken back. &"" = none.
 var _hinted_spell: StringName = &""
 var _hint_time: float = 0.0
+
+
+## Where the minimap shows the goal of a mission (Callable -> Vector3, INF = none).
+func show_goal_marker(where: Callable) -> void:
+	_minimap.goal_marker = where
 
 
 func set_spell_hint(spell_id: StringName, on: bool) -> void:
@@ -1420,7 +1428,8 @@ func _crew_view(target: Object) -> Dictionary:
 	if target is Forester:
 		var f: Forester = target as Forester
 		return {"members": f.occupants, "cap": Forester.WORKER_SLOTS,
-			"info": "Arbeiter: %d/%d" % [f.occupants.size(), Forester.WORKER_SLOTS]}
+			"info": ("Arbeiter: %d/%d   %s" % [f.occupants.size(), Forester.WORKER_SLOTS,
+				f.work_text()]).strip_edges()}
 	# Sägewerk (Paket 2): wood stock at the entrance, the board store and the saw.
 	if target is Sawmill:
 		var sm: Sawmill = target as Sawmill
@@ -2115,13 +2124,19 @@ func _player_shaman_alive() -> bool:
 		and shaman.state != Unit.State.DEAD
 
 
+## Alive and not kept off the map by a mission (campaign I.6): she can be picked and casts.
+func _player_shaman_at_hand() -> bool:
+	var player: Tribe = _player_tribe()
+	return player != null and player.shaman_at_hand()
+
+
 func _on_spell_charges_changed(tribe_id: int) -> void:
 	if tribe_id == _player_id:
 		_refresh_spells()
 
 
 ## Feeds the charge system into the pip display: castable = stored charge +
-## living shaman.
+## shaman at hand.
 func _refresh_spells() -> void:
 	var player: Tribe = _player_tribe()
 	if player == null:
@@ -2132,10 +2147,10 @@ func _refresh_spells() -> void:
 		for entry in default_spell_entries():
 			set_spell_state(entry["id"], 0, entry["max_charges"], 0.0, false)
 		return
-	var alive: bool = _player_shaman_alive()
+	var at_hand: bool = _player_shaman_at_hand()
 	for spell in player.spells:
 		set_spell_state(spell.id, spell.charges, spell.max_charges,
-			spell.charge_progress, alive and spell.charges > 0, spell.active,
+			spell.charge_progress, at_hand and spell.charges > 0, spell.active,
 			player.seconds_to_next_charge(spell), spell.locked)
 
 
@@ -2154,7 +2169,7 @@ func _on_portrait_gui_input(event: InputEvent) -> void:
 ## (select_units replaces the whole selection and clears any building).
 func _on_portrait_pressed() -> void:
 	var player: Tribe = _player_tribe()
-	if player == null or not _player_shaman_alive():
+	if player == null or not _player_shaman_at_hand():
 		return
 	var shaman: Unit = player.shaman
 	if _selection != null:
@@ -2173,6 +2188,15 @@ func _apply_portrait_look(kind: StringName) -> void:
 	_portrait_masks = portrait.masks
 	_portrait_cell = portrait.cell
 	_portrait_kind = kind
+
+
+## What the shaman does while a mission keeps her off the map, with the time left ("3:20").
+static func shaman_away_note(tribe: Tribe) -> String:
+	if tribe.shaman_away_left < 0.0:
+		return tribe.shaman_away_text
+	var left: int = ceili(tribe.shaman_away_left)
+	@warning_ignore("integer_division")
+	return "%s\n%d:%02d" % [tribe.shaman_away_text, left / 60, left % 60]
 
 
 func _refresh_portrait() -> void:
@@ -2195,6 +2219,8 @@ func _refresh_portrait() -> void:
 		var mat: ShaderMaterial = _portrait_sprite.material as ShaderMaterial
 		if mat != null:
 			mat.set_shader_parameter("tint", player.color)
+			mat.set_shader_parameter("veil", PORTRAIT_AWAY_TINT
+				if _player_shaman_alive() and not player.shaman_at_hand() else Color.WHITE)
 	if _player_shaman_alive():
 		var shaman: Unit = player.shaman
 		# A standing shaman is frame-driven from _sync_portrait_rest (rest pose,
@@ -2205,8 +2231,9 @@ func _refresh_portrait() -> void:
 		else:
 			_sync_portrait_rest()
 		_portrait_hp.value = float(shaman.health) / float(maxi(shaman.max_health, 1))
-		_portrait_status.text = ""
-		_portrait_status.visible = false
+		var away: bool = not _player_shaman_at_hand()
+		_portrait_status.text = shaman_away_note(player) if away else ""
+		_portrait_status.visible = _portrait_status.text != ""
 		return
 	_set_portrait_anim(&"dead_front", &"dead")
 	_portrait_hp.value = 0.0

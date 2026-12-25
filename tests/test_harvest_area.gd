@@ -676,3 +676,72 @@ func test_pile_and_tree_marks_share_one_renderer() -> void:
 		"one area order marks its trees AND its lying wood")
 	marks.free()
 	_free_world(w)
+
+
+# --- Hedges (mission I.5, 2026-12-24) -------------------------------------------------
+
+## A strip of land 9 cells wide, closed by a hedge three bushes deep; water around it.
+func _hedge_world() -> Dictionary:
+	var td: TerrainData = _flat_terrain(0.0)
+	for vz in range(36, 46):
+		for vx in range(20, 71):
+			td.set_vertex_height(vx, vz, 5.0)
+	var w: Dictionary = _make_world(td)
+	for x in [40, 43, 46]:
+		for z in [37, 40, 43]:
+			w.tm.spawn_tree(Vector2i(x, z), 2, TreeResource.TreeType.THORN)
+	return w
+
+
+func _run(w: Dictionary, seconds: float, done: Callable) -> float:
+	var t: float = 0.0
+	while t < seconds and not done.call():
+		w.nav.refresh_islands()   # the labels age in real time, this runs faster
+		w.um.tick_units(TICK)
+		w.um.tick(TICK)
+		w.tm.tick(TICK)
+		t += TICK
+	return t
+
+
+## The free cell nearest to a bush may lie beyond the hedge: a crew cuts its way through all the
+## same, from either side, and nobody drops the order while the others still cut.
+func test_area_order_cuts_through_a_closed_hedge_from_both_sides() -> void:
+	for start: int in [30, 58]:
+		var w: Dictionary = _hedge_world()
+		var a: Vector3 = w.nav.cell_to_world(Vector2i(30, 40))
+		var b: Vector3 = w.nav.cell_to_world(Vector2i(58, 40))
+		check(not w.nav.same_island(a, b), "the hedge parts the strip (from %d)" % start)
+		var crew: Array[Unit] = []
+		for i in range(8):
+			crew.append(_brave_at(w, Vector2i(start + i % 2, 37 + i % 7)))
+		check(w.commands.order_chop_area(crew, _cell_rect(w, Vector2i(39, 36), Vector2i(47, 44))) == 8,
+			"all take the order")
+		var idle: Array[int] = [0]
+		_run(w, 240.0, func() -> bool:
+			if w.tm.trees.size() > 1:
+				for u in crew:
+					if u.state == Unit.State.IDLE:
+						idle[0] += 1
+			return w.tm.trees.is_empty())
+		check(w.tm.trees.is_empty(), "the hedge is gone (from %d, %d bushes left)" % [start, w.tm.trees.size()])
+		check(idle[0] == 0, "nobody gave up on the way (from %d, %d idle ticks)" % [start, idle[0]])
+		check(w.nav.same_island(a, b), "the way is free")
+		_free_world(w)
+
+
+## A click on a bush deep in the hedge starts with one at its edge.
+func test_click_on_a_bush_deep_in_the_hedge_starts_at_its_edge() -> void:
+	var w: Dictionary = _hedge_world()
+	var deep: TreeResource = null
+	for tree in w.tm.trees:
+		if w.nav.world_to_cell(tree.position) == Vector2i(43, 40):
+			deep = tree
+	var brave: Brave = _brave_at(w, Vector2i(54, 40))
+	check(w.tm.approach(deep, brave.position) == Vector3.INF, "nobody gets at the middle bush")
+	check(brave.order_chop(deep), "the order is taken")
+	check(brave.task_tree != null and w.nav.world_to_cell(brave.task_tree.position) == Vector2i(46, 40),
+		"it begins with the bush in front of it")
+	_run(w, 60.0, func() -> bool: return w.tm.trees.size() < 9)
+	check(w.tm.trees.size() == 8, "and fells it")
+	_free_world(w)

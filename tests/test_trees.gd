@@ -892,3 +892,52 @@ func test_thorn_bush_is_static_and_yields_two_wood() -> void:
 	check(thorns == 1, "it sprouts no other bushes (got %d)" % thorns)
 	check(w.tm.harvest_tree(bush) == 1 and bush.stage == 1, "the first cut leaves a smaller bush")
 	w.tm.free()
+
+
+# --- Magic thorns (user spec 2026-12-24, mission I.5) ---------------------------------
+
+## Magic thorns block like the thorn bush, hold no wood and count for none, and nothing but a
+## fire ram's flame harms them: fire goes out again, tornado, bolt, axe and golem fail.
+func test_magic_thorns_withstand_everything_but_the_ram() -> void:
+	var w: Dictionary = _make_tm(_flat_terrain(5.0))
+	var tm: TreeManager = w.tm
+	var bush: TreeResource = tm.spawn_tree(Vector2i(40, 40), 2, TreeResource.TreeType.MAGIC_THORN)
+	check(not w.nav.is_cell_walkable(Vector2i(41, 41)), "it closes the cells around it")
+	check(bush.wood_yield() == 0 and not bush.can_claim() and not bush.is_fellable(), "no wood, no fell order")
+	check(tm.area_trees(Rect2(35, 35, 12, 12)).is_empty(), "the fell rectangle leaves it out")
+	check(tm.count_trees_near(bush.position, 10.0) == 0 and tm.count_trees_near(bush.position, 10.0, true) == 0,
+		"it does not count as a tree nearby")
+	check(tm.wood_yield_near(bush.position, 10.0) == 0, "nor as wood")
+	check(tm.nearest_tree(bush.position) == null and tm.grove_candidates(bush.position).is_empty(),
+		"the AI finds no grove in it")
+	check(tm.ignite_in_radius(bush.position, 3.0) == 0, "fire does not set it alight")
+	check(bush.shows_flame() and not bush.is_burning(), "the flame only licks at it")
+	for i in range(60):
+		tm.tick(0.1)
+	check(not bush.shows_flame() and tm.burning_trees().is_empty(), "and goes out")
+	check(tm.uproot_in_radius(bush.position, 3.0).is_empty(), "the tornado does not take it")
+	check(tm.damage_tree(bush), "a bolt hits it")
+	check(tm.harvest_tree(bush) == 0 and tm.fell_tree(bush) == 0 and tm.browse_tree(bush, 2) == 0,
+		"no axe, golem or animal gets anything")
+	check(is_instance_valid(bush) and tm.trees.size() == 1 and bush.stage == 2, "it stands whole")
+	check(not w.nav.is_cell_walkable(Vector2i(41, 41)), "and still blocks")
+	tm.free()
+
+
+## Three bursts burn it down; within one burst it is hit once.
+func test_magic_thorns_burn_down_after_three_bursts() -> void:
+	var w: Dictionary = _make_tm(_flat_terrain(5.0))
+	var tm: TreeManager = w.tm
+	var bush: TreeResource = tm.spawn_tree(Vector2i(40, 40), 2, TreeResource.TreeType.MAGIC_THORN)
+	var plain: TreeResource = tm.spawn_tree(Vector2i(43, 40), 2, TreeResource.TreeType.THORN)
+	for burst in range(3):
+		check(not bush.is_burning(), "not alight before burst %d" % (burst + 1))
+		var struck: Dictionary = {}
+		check(tm.sear_in_radius(bush.position, 5.0, struck) == 1, "burst %d hits the magic bush only" % (burst + 1))
+		check(tm.sear_in_radius(bush.position, 5.0, struck) == 0, "once per burst")
+	check(bush.is_burning() and not plain.is_burning(), "the third burst sets it alight")
+	for i in range(25):
+		tm.tick(0.1)
+	check(tm.trees.size() == 1, "it burnt down")
+	check(w.nav.is_cell_walkable(Vector2i(39, 40)), "the way is open")
+	tm.free()

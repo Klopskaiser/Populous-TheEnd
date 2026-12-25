@@ -220,13 +220,18 @@ Seit 2026-12-21 abends dazu `pilze` (`decor/mushrooms.glb` mit `mushroom_1` Stei
 `wildnis_dornlaub`, `wildnis_beere`. Einzeln bauen: `bash tools/gebaeude/werkbank_bauen.sh wildnis pilze` (nicht
 zwei Aufträge desselben Moduls gleichzeitig: sie teilen die Werkbank).
 
+Seit 2026-12-24 `magiedorn` (`decor/magic_thorn_bush.glb`, 898 Dreiecke, 2,3 m hoch; Baumart `MAGIC_THORN`): der Dornbusch mit
+steileren Ranken und eigenen Texturen `wildnis_magielaub`, `wildnis_magieranke` und `wildnis_magiebeere` (die beiden letzten
+leuchten). Bilder im Spiel: `tests\diag_thorns_look.gd -- <ordner>`.
+
 ## Requisiten der Spanwelt (Mission I.2, seit 2026-12-22)
 
-Das Modul `modelle/spanwelt.py` baut sieben Aufträge: `kaefig` (`buildings/prison_cage.glb`, 688 Dreiecke),
+Das Modul `modelle/spanwelt.py` baut neun Aufträge: `kaefig` (`buildings/prison_cage.glb`, 688 Dreiecke),
 `kaefigwagen` (`decor/cage_wagon.glb`, 1432), `grossfeuer` (`decor/great_fire.glb`, 1350), `sprungstein`
-(`decor/jump_stone.glb`, 763), `stumpf` (`decor/tree_stump.glb`, 40), `holzstapel` (`decor/wood_stack.glb`, 608) und
-`schwerter` (`decor/sword_rack.glb`, 361). GLBs nach `assets\models\buildings\` und `decor\` kopieren, die beiden
-`_effekte.json` (großes Feuer, Sprungstein) nach `assets\models\buildings\`. Namen, an denen das Spiel hängt: das
+(`decor/jump_stone.glb`, 763), `stumpf` (`decor/tree_stump.glb`, 40), `holzstapel` (`decor/wood_stack.glb`, 608) ,
+`schwerter` (`decor/sword_rack.glb`, 361) und seit 2026-12-24 für die Grabung auf der Dornenwelt (I.5) `sockel`
+(`decor/stone_socket.glb`, 478) und `grabkran` (`decor/dig_crane.glb`, 530). GLBs nach `assets\models\buildings\` und `decor\` kopieren, die drei
+`_effekte.json` (großes Feuer, Sprungstein, Sockel) nach `assets\models\buildings\`. Namen, an denen das Spiel hängt: das
 Netz `door` mit dem Ursprung in der Mitte des Türblatts (`PrisonCage.throw_door`), die Räder `Wheel1` bis `Wheel4` mit
 dem Ursprung in der Nabe (`CageWagon`), das Material `runen` (`DecorProp.set_glowing`).
 

@@ -14,6 +14,8 @@ class_name Minimap extends Control
 
 ## Redraw interval for the moving overlay (dots + camera marker).
 const OVERLAY_INTERVAL: float = 0.2
+## Half the height of the goal diamond, pixels.
+const GOAL_SIZE: float = 5.0
 
 # Height colour steps — kept consistent with Terrain._color_for_height so the
 # minimap matches the 3D terrain.
@@ -40,6 +42,8 @@ var _unit_manager: UnitManager = null
 var _building_manager: BuildingManager = null
 var _tree_manager: TreeManager = null
 var _camera_rig: Node3D = null
+## Campaign missions: where the goal marker stands (Vector3.INF: none), asked at every redraw.
+var goal_marker: Callable = Callable()
 
 var _texture: ImageTexture = null
 var _image: Image = null
@@ -287,6 +291,17 @@ func _draw() -> void:
 				continue
 			_draw_point(_to_map(u.position, s, world), center, radius,
 				_tribe_color(u.tribe_id), 2.0)
+
+	# The mission's goal: a golden diamond, held at the rim when it lies outside.
+	var goal: Vector3 = goal_marker.call() if goal_marker.is_valid() else Vector3.INF
+	if goal != Vector3.INF:
+		var g: Vector2 = _to_map(goal, s, world)
+		if round_mask:
+			g = center + (g - center).limit_length(radius - GOAL_SIZE - 1.0)
+		for ring in [[GOAL_SIZE + 1.5, Color(0, 0, 0, 0.75)], [GOAL_SIZE, UiTheme.GOLD]]:
+			var r: float = ring[0]
+			draw_colored_polygon(PackedVector2Array([g + Vector2(0, -r), g + Vector2(r, 0),
+				g + Vector2(0, r), g + Vector2(-r, 0)]), ring[1])
 
 	# Camera view marker.
 	if _camera_rig != null:

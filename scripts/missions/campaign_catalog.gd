@@ -63,13 +63,14 @@ const CAMPAIGNS: Dictionary = {
 					+ "Doch die Pläne liegen in der Technikerhütte am anderen Ufer. Finde einen Weg daran "
 					+ "vorbei und mach dich bereit, denn danach kommt die ganze Armee.",
 				"unlocks": "Gebäude Kaserne"},
-			{"key": &"wolf_5", "title": "Die drei Steine", "world": "Steinhain", "look": &"steinhain", "orbit": 26,
-				"kind": "Totems einnehmen",
-				"intro": "In einem lichten Hain graben die Kolonnen der Harpie drei alte Totems aus. Mit "
-					+ "ihnen will sie die Mondgöttin rufen.\n\n"
-					+ "Die Wölfin will wissen, was am ersten Totem mit ihr geschehen ist. Nimm alle drei "
-					+ "ein und halte aus, während die Magie sie durchflutet.",
-				"unlocks": "Gebäude Försterei, Zauber Baumwachstum"},
+			{"key": &"wolf_5", "mission": MissionCatalog.WOLF_5, "look": &"dornenwelt", "orbit": 26,
+				"kind": "Weg freischlagen, Ring durchbrechen, Heer schlagen",
+				"intro": "Der Sprung zur Ausgrabungsstätte endet im Dickicht. Rundum stehen Dornen, und die "
+					+ "Harpie ist gewarnt.\n\n"
+					+ "Schlag dir den Weg zum Hügel frei und sieh dich um. Durch den Ring aus magischen "
+					+ "Dornen kommt keine Axt, aber im verlassenen Dorf liegen alte Pläne. Trödle nicht, "
+					+ "denn dahinter wächst ein Heer.",
+				"unlocks": "Gebäude Werkstatt mit der Feuerramme, Pläne der Försterei"},
 			{"key": &"wolf_6", "title": "Der weite Sprung", "world": "Kahle Höhe", "look": &"kahle_hoehe", "orbit": 25,
 				"kind": "Durchhalten",
 				"intro": "Eine kahle Kuppe, ein alter Steinkreis, ringsum der Abgrund. Die Harpie ist "

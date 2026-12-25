@@ -338,6 +338,45 @@ func add_animal(kind: Animal.Kind, pos: Vector3, herd_index: int = -1) -> Animal
 	return a
 
 
+## `a` leads the way in a mission from now on (Animal.guide): no herd, no young, no click body,
+## nothing hurts, throws or scares it.
+func make_guide(a: Animal) -> void:
+	_leave_herd(a)
+	_stop(a)
+	a.guide = true
+	a.feed_tree = null
+	a.foe = null
+	a.state = Animal.State.GRAZE
+	a.burn_time = 0.0
+	if a.body != null:
+		a.body.queue_free()
+		a.body = null
+	_harm_dirty = true
+
+
+## Sends a guide along `way` (walkable in straight legs) at `speed`.
+func guide_along(a: Animal, way: PackedVector3Array, speed: float) -> void:
+	a.path = way.slice(1)
+	_go(a, way[0], speed)
+	a.state = Animal.State.WANDER
+
+
+func remove_guide(a: Animal) -> void:
+	animals.erase(a)
+	_harm_dirty = true
+	animal_removed.emit(a)
+
+
+## A guide stops where it is and looks at `at`.
+func guide_wait(a: Animal, at: Vector3) -> void:
+	if a.is_moving():
+		_stop(a)
+	a.state = Animal.State.GRAZE
+	var to: Vector3 = _flat(at - a.position)
+	if to.length() > 0.01:
+		a.facing = to.normalized()
+
+
 ## The animal itself, standing grazing at `pos`, in `animals` but in no herd yet. Draws
 ## nothing from the generator (load_state builds through it too).
 func _make_animal(kind: Animal.Kind, pos: Vector3) -> Animal:
@@ -425,6 +464,8 @@ func _free_spot_near(center: Vector3, radius: float) -> Vector3:
 # --- Deciding ------------------------------------------------------------------------------
 
 func _think(a: Animal) -> void:
+	if a.guide:
+		return   # the mission's script sends it
 	if a.is_burning():
 		# Burning: it runs away from the fire, flat out, until it is out (or it is dead).
 		if a.state != Animal.State.FLEE or not a.is_moving():
@@ -662,7 +703,8 @@ func _move(a: Animal, delta: float) -> void:
 		return
 	a.facing = to / d
 	a.position = Vector3(next.x, terrain_data.get_height(next.x, next.z), next.z)
-	a.body.position = a.position
+	if a.body != null:
+		a.body.position = a.position
 	if step >= d:
 		_waypoint(a)
 
@@ -719,7 +761,7 @@ func _on_terrain_deformed(rect: Rect2i) -> void:
 ## gives up a feeding (its tree keeps its wood) and is announced once through
 ## animal_killed. It leaves the world on the next tick. Returns true when this killed it.
 func hurt(a: Animal, amount: int, attacker: Node = null, from: Vector3 = Vector3.INF) -> bool:
-	if a == null or not a.is_alive() or amount <= 0:
+	if a == null or not a.is_alive() or amount <= 0 or a.guide:
 		return false
 	if from == Vector3.INF and attacker != null and is_instance_valid(attacker) and attacker is Node3D:
 		from = (attacker as Node3D).position
@@ -854,7 +896,7 @@ func _leave_herd(a: Animal) -> void:
 ## panic. Touching it again only refreshes the fire. `attacker` (who lit it) is the killer
 ## if it burns to death. A burning animal sets nothing alight.
 func ignite(a: Animal, source_pos: Vector3, attacker: Node = null, contact: bool = true) -> void:
-	if a == null or not a.is_alive():
+	if a == null or not a.is_alive() or a.guide:
 		return
 	var fresh: bool = not a.is_burning()
 	a.burn_time = Weather.burn_duration()
@@ -886,7 +928,7 @@ func _tick_burning(a: Animal, delta: float) -> void:
 ## landing costs `fall_damage`. Another throw in the air adds to its velocity. A corpse
 ## is not thrown; one that was killed in the air flies on and lies where it stops.
 func throw_animal(a: Animal, velocity: Vector3, fall_damage: int = 0) -> void:
-	if a == null or a.is_corpse():
+	if a == null or a.is_corpse() or a.guide:
 		return
 	if a.state == Animal.State.FLY:
 		a.velocity += velocity
@@ -906,7 +948,7 @@ func throw_animal(a: Animal, velocity: Vector3, fall_damage: int = 0) -> void:
 ## without a push, `carrier` moves it (carry_to) until fling_from_carry. False when it
 ## cannot be taken: a corpse, or one already in the air.
 func carry(a: Animal, carrier: Object, fall_damage: int) -> bool:
-	if a == null or a.is_corpse() or a.state == Animal.State.FLY:
+	if a == null or a.is_corpse() or a.guide or a.state == Animal.State.FLY:
 		return false
 	throw_animal(a, Vector3.ZERO, fall_damage)
 	a.carrier = carrier
@@ -1003,7 +1045,7 @@ func _land(a: Animal, ground: float, lost: bool = false) -> void:
 ## (Balance.ROLL_DPS); one killed while rolling lies where it stops.
 func start_roll(a: Animal, dir: Vector3, duration: float = Balance.MINI_ROLL_DURATION,
 		initial_speed: float = 0.0) -> void:
-	if a == null or a.is_corpse() or a.state == Animal.State.FLY:
+	if a == null or a.is_corpse() or a.guide or a.state == Animal.State.FLY:
 		return
 	var flat: Vector3 = _flat(dir)
 	if flat.length_squared() > 0.000001:
@@ -1734,7 +1776,7 @@ func _rebuild_harm_buckets() -> void:
 	_harm_dirty = false
 	_harm_buckets.clear()
 	for a in animals:
-		if not a.is_alive():
+		if not a.is_alive() or a.guide:
 			continue
 		var key: Vector2i = Vector2i(floori(a.position.x / HARM_CELL), floori(a.position.z / HARM_CELL))
 		var bucket: Variant = _harm_buckets.get(key)
@@ -1852,7 +1894,7 @@ func by_id(id: int) -> Animal:
 func in_area(area: Rect2, poly: PackedVector2Array, tribe_id: int) -> Array[Animal]:
 	var out: Array[Animal] = []
 	for a in animals:
-		if a.is_alive() and not a.is_corpse() \
+		if a.is_alive() and not a.is_corpse() and not a.guide \
 				and TreeManager.point_in_area(Vector2(a.position.x, a.position.z), area, poly) \
 				and AnimalHarm.visible_to(tribe_id, a.position):
 			out.append(a)
@@ -1869,7 +1911,7 @@ func next_in_area(area: Rect2, poly: PackedVector2Array, ordered: PackedInt32Arr
 	var best_d: float = INF
 	var wide: Rect2 = area.grow(Balance.HUNT_AREA_STRAY)
 	for a in animals:
-		if not a.is_alive() or a.is_corpse() or skip.has(a):
+		if not a.is_alive() or a.is_corpse() or a.guide or skip.has(a):
 			continue
 		var p: Vector2 = Vector2(a.position.x, a.position.z)
 		if not wide.has_point(p):

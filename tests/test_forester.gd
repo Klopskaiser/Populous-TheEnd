@@ -158,6 +158,95 @@ func test_forester_mana_upkeep() -> void:
 	_free_world(w)
 
 
+## A lodge with `crew` stubbed workers inside.
+func _staffed(w: Dictionary, at: Vector2i, crew: int) -> Forester:
+	var f: Forester = w.building_manager.place(FORESTER_SCENE, w.tribe, at, 0, true) as Forester
+	for i in range(crew):
+		var b: Brave = Brave.new()
+		b.forester_home = f
+		b.forester_inside = true
+		w.tribe.add_unit(b)
+		f.occupants.append(b)
+	return f
+
+
+## Adds people until the income pays exactly `workers` foresters.
+func _pay_for(w: Dictionary, workers: int) -> void:
+	while w.tribe.mana_rate() < float(workers) * Forester.MANA_PER_WORKER:
+		w.tribe.add_unit(Brave.new())
+
+
+## One round; the workers at work in each lodge. `reverse`: the last lodge ticks first.
+func _working(w: Dictionary, lodges: Array[Forester], reverse: bool = false) -> Array[int]:
+	w.tribe.tick(0.0)
+	var order: Array[Forester] = lodges.duplicate()
+	if reverse:
+		order.reverse()
+	for f in order:
+		f._tick_active(TICK)
+	var out: Array[int] = []
+	for f in lodges:
+		out.append(f.crew_display_working())
+	return out
+
+
+func test_foresters_share_scarce_mana() -> void:
+	var w: Dictionary = _make_world()
+	var lodges: Array[Forester] = [_staffed(w, Vector2i(40, 40), 4), _staffed(w, Vector2i(60, 60), 4)]
+	_pay_for(w, 4)
+	check(_working(w, lodges) == [2, 2], "mana for four: two work in each lodge")
+	check(_working(w, lodges, true) == [2, 2], "whichever ticks first")
+	check(lodges[1].work_text() == "2 von 4 arbeiten (zu wenig Mana)", "the crew tab says so (%s)" % lodges[1].work_text())
+	check_near(w.tribe.upkeep_rate(), 4.0 * Forester.MANA_PER_WORKER, "and four are paid, not more")
+	_pay_for(w, 5)
+	check(_working(w, lodges) == [3, 2], "the odd one goes to the older lodge")
+	lodges[0].paused = true
+	check(_working(w, lodges) == [0, 4], "a paused lodge leaves its share to the other")
+	check(lodges[0].work_text() == "pausiert", "and says so")
+	lodges[0].paused = false
+	# A golem's upkeep before them or between them comes off the shared budget.
+	w.tribe.tick(0.0)
+	w.tribe.claim_upkeep_rate(3.0 * Forester.MANA_PER_WORKER)
+	for f in lodges:
+		f._tick_active(TICK)
+	check(lodges[0].crew_display_working() == 1 and lodges[1].crew_display_working() == 1, "other upkeep comes off first")
+	_pay_for(w, 8)
+	check(_working(w, lodges) == [4, 4], "with enough mana everybody works")
+	check(lodges[0].work_text() == "4 von 4 arbeiten", "without a complaint")
+	for u in w.tribe.units.duplicate():
+		w.tribe.remove_unit(u)
+		u.free()
+	_free_world(w)
+
+
+## Below 60 FPS several physics steps fall into one drawn frame, and only that one ticks the tribe.
+func test_foresters_work_in_every_physics_step() -> void:
+	var w: Dictionary = _make_world()
+	var lodges: Array[Forester] = [_staffed(w, Vector2i(40, 40), 4), _staffed(w, Vector2i(60, 60), 4)]
+	_pay_for(w, 4)
+	check(_working(w, lodges) == [2, 2], "the first step")
+	w.tribe._upkeep_frame -= 1   # the next physics step, without a tribe tick
+	for f in lodges:
+		f._tick_active(TICK)
+	check(lodges[0].crew_display_working() == 2 and lodges[1].crew_display_working() == 2, "the second step pays them as well")
+	check_near(w.tribe.upkeep_rate(), 4.0 * Forester.MANA_PER_WORKER, "and the rate is not counted twice")
+	for u in w.tribe.units.duplicate():
+		w.tribe.remove_unit(u)
+		u.free()
+	_free_world(w)
+
+
+func test_a_small_crew_leaves_its_share() -> void:
+	var w: Dictionary = _make_world()
+	var lodges: Array[Forester] = [_staffed(w, Vector2i(40, 40), 1), _staffed(w, Vector2i(60, 60), 4)]
+	_pay_for(w, 4)
+	check(_working(w, lodges) == [1, 3], "one works here, three there")
+	for u in w.tribe.units.duplicate():
+		w.tribe.remove_unit(u)
+		u.free()
+	_free_world(w)
+
+
 # --- Forester: eject & destruction ----------------------------------------------
 
 func _house_one_worker(w: Dictionary, f: Forester) -> Brave:

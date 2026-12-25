@@ -338,7 +338,15 @@ static func terrain_page() -> String:
 	t += _entry("Dornbusch", _tree_facts(TreeResource.TreeType.THORN),
 		"In der Kampagne und auf manchen Karten. Ein Dickicht, durch das niemand kommt und auf dem " \
 		+ "nichts gebaut werden kann. Er wächst nicht und sprosst nicht. Braves roden ihn wie " \
-		+ "einen Baum, Feuer brennt ihn nieder; danach ist der Weg frei.")
+		+ "einen Baum, Feuer brennt ihn nieder; danach ist der Weg frei. Eine Feuerramme brennt mit " \
+		+ "Rechtsklick auf einen Busch eine Bresche hinein.")
+	t += _entry("Magische Dornen", "kein Holz",
+		("Nur in der Kampagne: dunkler und höher als der Dornbusch, mit violett leuchtenden Ranken. " \
+		+ "Niemand kann sie roden, und Feuerball, Blitz, Lava, Wirbelsturm und Bolzen schaden ihnen nicht. Nur " \
+		+ "die Flamme einer Feuerramme brennt sie nieder, %d Flammenstöße je Busch: Ramme auswählen, " \
+		+ "Rechtsklick auf einen Busch. Sie brennt danach alle Büsche im Umkreis von %s m weg.") % [
+			int(Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.MAGIC_THORN].max_stage) + 1,
+			_num(Balance.FIRERAM_THORN_CLEAR_RADIUS)])
 	t += _entry("Farn", "%s, nur ausgewachsen" % _tree_facts(TreeResource.TreeType.FERN),
 		("Unterwuchs, wächst auf Gras und Fels, nur nicht auf Sand, und doppelt so schnell wie die Tanne. Auf freien " \
 		+ "Flächen breitet er sich auch doppelt so schnell aus, neben anderen Bäumen nur halb so gut. " \
@@ -385,7 +393,8 @@ static func _building_text(id: StringName) -> String:
 		&"training_hall":
 			return "Bildet Braves in %s s zu Technikern aus." % _num(Balance.TRAINING_HALL_TRAINING_TIME)
 		&"forester":
-			return ("Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter. " \
+			return ("Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter; " \
+				+ "reicht das Mana nicht für alle, teilen es sich die Förstereien gleichmäßig. " \
 				+ "Baubar, solange eine fertige Kaserne steht. Ohne fertige Försterei lädt der Zauber " \
 				+ "Baumwachstum nicht.") % Forester.WORKER_SLOTS
 		&"workshop":

@@ -169,6 +169,47 @@ func test_the_woodcutter_joins() -> void:
 	_free_world(w)
 
 
+## User report 2026-12-24: the talk came minutes late, because after every load he carried
+## his wood to the huts of the right base, 116 m away, and was put to work there.
+func test_the_woodcutter_stays_at_his_glade() -> void:
+	var w: Dictionary = _make_world()
+	var tm: TreeManager = TreeManager.new()
+	tm.setup(w.td, w.nav)
+	w.d.tree_manager = tm
+	w.um.tree_manager = tm
+	var glade: Vector3 = w.d.cell_pos(w.m.sites["glade"])
+	for offset in [Vector2i(-6, -4), Vector2i(-7, 2), Vector2i(5, 5)]:
+		tm.spawn_tree(w.m.sites["glade"] + offset, TreeResource.MAX_STAGE)
+	var man: Brave = w.m.woodcutter as Brave
+	man.tree_manager = tm
+	man.wood_pile_manager = w.wpm
+	w.d.start()
+	w.d.skip_cutscene()
+	var farthest: float = 0.0
+	var loads: int = 0
+	var carried: int = 0
+	for i in range(60):
+		_sim(w, 1.0)
+		farthest = maxf(farthest, MissionDirector.flat_distance(man.position, glade))
+		if man.carried_wood == 0 and carried > 0:
+			loads += 1
+		carried = man.carried_wood
+	check(loads >= 2, "he fells and puts his wood down (%d loads)" % loads)
+	check(farthest <= MissionWolf4.TALK_WOLF, "and never leaves the glade (%.1f m)" % farthest)
+	_free_world(w)
+	tm.free()
+
+
+func test_the_glade_is_enough_for_the_talk() -> void:
+	var w: Dictionary = _started_world()
+	var glade: Vector3 = w.d.cell_pos(w.m.sites["glade"])
+	w.d.bring_back(w.m.woodcutter, glade + Vector3(18.0, 0.0, 0.0))
+	w.d.bring_back(w.d.shaman(), glade + Vector3(-5.0, 0.0, 0.0))
+	_think(w)
+	check(w.d.was_said(&"w4_talk_1"), "at the marked place he talks, wherever he stands just now")
+	_free_world(w)
+
+
 func test_a_dead_woodcutter_blocks_nothing() -> void:
 	var w: Dictionary = _started_world()
 	_kill(w.m.woodcutter)
@@ -298,6 +339,31 @@ func test_victory_and_carry_over() -> void:
 	_play_out(w)
 	check(w.d.result == 1 and w.winners == [PLAYER], "won")
 	check(m.carry_over() == {"followers": 11, "warriors": 3}, "who stood there comes along: %s" % [m.carry_over()])
+	_free_world(w)
+
+
+## User report 2026-12-24: 280 of 600 came along.
+func test_the_stone_carries_only_twenty() -> void:
+	var w: Dictionary = _sneak_world()
+	var m: MissionWolf4 = w.m
+	_tear_down_hall(w)
+	var close: Array[Unit] = w.d.spawn_group(MissionWolf4.WARRIOR_SCENE, PLAYER, m.sites["camp"], 5)
+	w.d.spawn_group(MissionWolf4.BRAVE_SCENE, PLAYER, m.sites["camp"], 30)
+	for u in m.army():
+		_kill(u)
+	_think(w)
+	_play_out(w)
+	check(w.d.was_said(&"w4_won_4"), "what becomes of the others is told")
+	for u in m.followers():
+		w.d.bring_back(u, m.stone_pos + (Vector3(3.0, 0.0, 3.0) if u in close else Vector3(7.0, 0.0, 7.0)))
+	w.d.bring_back(w.d.shaman(), m.stone_pos + Vector3(0.0, 0.0, 4.0))
+	_think(w, 1.0)
+	var goal: MissionObjective = w.d.objective(MissionWolf4.GOAL_LEAVE)
+	check(goal.count == 20 and goal.total == 20, "the goal counts to twenty (%d/%d)" % [goal.count, goal.total])
+	_think(w, 16.0)
+	_play_out(w)
+	check(w.d.result == 1, "won")
+	check(m.carry_over() == {"followers": 20, "warriors": 5}, "twenty, the closest first: %s" % [m.carry_over()])
 	_free_world(w)
 
 

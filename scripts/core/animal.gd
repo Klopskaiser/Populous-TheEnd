@@ -115,6 +115,9 @@ var last_attacker = null
 ## A plague animal (spell Stampede and all young with such a parent, user spec 2026-12-22):
 ## Balance.PLAGUE_*. Set it through AnimalManager.make_plague (hit points).
 var plague: bool = false
+## Leads the player through a mission (AnimalManager.make_guide): it fears nobody, nothing
+## harms it, nobody hunts it, and it goes only where the mission sends it (guide_along).
+var guide: bool = false
 ## FIGHT: the unit it goes for (untyped: units load this class, and it may be freed), where
 ## the fight began, seconds until the next bite and until the next path search.
 var foe = null
@@ -250,6 +253,8 @@ func anim_name() -> StringName:
 		State.FIGHT:
 			if not is_moving():
 				return ANIM_ATTACK
+	if guide:
+		return ANIM_WALK   # standing: one frame of it, the head up (AnimalRenderer)
 	if state == State.GRAZE or not is_moving():
 		return ANIM_EAT
 	return ANIM_WALK

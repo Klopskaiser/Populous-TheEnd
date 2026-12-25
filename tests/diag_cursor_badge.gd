@@ -86,6 +86,24 @@ func _run(game_state: Node) -> void:
 	var ground: Vector3 = nav.cell_to_world(open_cell + Vector2i(2, 2))
 	ground.y = bm.terrain_data.get_height(ground.x, ground.z)
 	_expect(sel.cursor_badge(cam.unproject_position(ground)), B.WALK, "open ground")
+	# Magic thorns (2026-12-24): nothing for braves, the sword with a manned fire ram, and the
+	# click sends the ram burning; with Shift it waits for its march.
+	var bush = tm.spawn_tree(open_cell + Vector2i(2, 2), 2, TreeResource.TreeType.MAGIC_THORN)
+	var ram: FireRam = um.spawn_unit(load("res://scenes/units/fire_ram.tscn"), 0,
+		nav.cell_to_world(open_cell + Vector2i(2, 9))) as FireRam
+	var driver: Unit = um.spawn_unit(load("res://scenes/units/brave.tscn"), 0, ram.position + Vector3(1, 0, 0))
+	driver.order_crew(ram)
+	for i in range(90):
+		await physics_frame
+	var at: Vector2 = cam.unproject_position(bush.position + Vector3(0, 0.8, 0))
+	_expect(sel.cursor_badge(at), B.WALK, "magic thorns, braves")
+	sel.select_units([ram] as Array[Unit])
+	_expect(sel.cursor_badge(at), B.SWORD, "magic thorns, fire ram")
+	sel._command_move(at, false)
+	_check(ram.burns_thorns(), "the click sends the ram burning")
+	ram.order_move(ram.position + Vector3(3, 0, 0))
+	sel._command_move(at, true)
+	_check(not ram.burns_thorns() and ram.order_queue.size() == 1, "with Shift it goes into the queue")
 	sel.select_units([] as Array[Unit])
 	_expect(sel.cursor_badge(cam.unproject_position(ground)), B.NONE, "nothing selected")
 	print("CURSOR BADGE: %s (%d Fehler)" % ["OK" if _failures == 0 else "FEHLER", _failures])
@@ -113,5 +131,11 @@ func _trees_near(tm, c: Vector2i, fp: Vector2i) -> bool:
 func _expect(got: int, want: int, what: String) -> void:
 	var ok: bool = got == want
 	print(("  ok   " if ok else "  FAIL ") + "%s: %s (erwartet %s)" % [what, NAMES[got], NAMES[want]])
+	if not ok:
+		_failures += 1
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("  ok   " if ok else "  FAIL ") + what)
 	if not ok:
 		_failures += 1

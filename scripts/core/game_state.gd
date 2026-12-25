@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 		# charges. Without this it would keep charging spells forever.
 		if tribe.eliminated:
 			continue
-		tribe.tick(delta)
+		tribe.tick(delta, false)
 	if _win_tracking and not match_over:
 		_defeat_timer -= delta
 		if _defeat_timer <= 0.0:

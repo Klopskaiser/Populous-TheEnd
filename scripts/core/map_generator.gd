@@ -118,7 +118,7 @@ static func map_ids() -> PackedStringArray:
 ## map_ids() - the skirmish menu does not offer them.
 static func mission_map_ids() -> PackedStringArray:
 	return PackedStringArray([WorldDornwildnis.MAP_ID, WorldSpanwelt.MAP_ID, WorldNebeltal.MAP_ID,
-		WorldFurtwacht.MAP_ID])
+		WorldFurtwacht.MAP_ID, WorldDornenwelt.MAP_ID, WorldKahleHoehe.MAP_ID])
 
 static func display_name(map_id: String) -> String:
 	match map_id:
@@ -126,6 +126,8 @@ static func display_name(map_id: String) -> String:
 		WorldSpanwelt.MAP_ID: return "Spanwelt"
 		WorldNebeltal.MAP_ID: return "Nebeltal"
 		WorldFurtwacht.MAP_ID: return "Furtwacht"
+		WorldDornenwelt.MAP_ID: return "Dornenwelt"
+		WorldKahleHoehe.MAP_ID: return "Kahle Höhe"
 		"island": return "Insel"
 		ISLAND_LARGE: return "Große Insel"
 		"seenland": return "Seenland"
@@ -142,8 +144,8 @@ static func map_size(map_id: String) -> int:
 	match map_id:
 		"seenland", "flusstal", ISLAND_LARGE, "bergpass", VOLCANO_WORLD, \
 				WorldDornwildnis.MAP_ID, WorldSpanwelt.MAP_ID, WorldNebeltal.MAP_ID, \
-				WorldFurtwacht.MAP_ID: return LARGE_SIZE
-		"kontinent", "inselreich", "rampen": return HUGE_SIZE
+				WorldFurtwacht.MAP_ID, WorldDornenwelt.MAP_ID: return LARGE_SIZE
+		"kontinent", "inselreich", "rampen", WorldKahleHoehe.MAP_ID: return HUGE_SIZE
 	return STANDARD_SIZE
 
 ## Most wild trees on a skirmish map (user spec 2026-12-22), by its size.
@@ -184,6 +186,8 @@ static func generate(td: TerrainData, map_id: String, p_seed: int) -> void:
 		WorldSpanwelt.MAP_ID: WorldSpanwelt.generate(td, p_seed)
 		WorldNebeltal.MAP_ID: WorldNebeltal.generate(td, p_seed)
 		WorldFurtwacht.MAP_ID: WorldFurtwacht.generate(td, p_seed)
+		WorldDornenwelt.MAP_ID: WorldDornenwelt.generate(td, p_seed)
+		WorldKahleHoehe.MAP_ID: WorldKahleHoehe.generate(td, p_seed)
 		_: td.generate_island(p_seed)
 
 

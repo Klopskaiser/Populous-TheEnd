@@ -199,7 +199,7 @@ func test_voice_placeholder_timing() -> void:
 func test_every_line_is_spoken_from_a_file() -> void:
 	check(not ProjectSettings.get_setting("audio/general/text_to_speech", false),
 		"the system voice stays off")
-	for mission: StringName in MissionCatalog.MISSIONS:
+	for mission: StringName in MissionCatalog.ids():   # a draft may still be silent
 		var lines: Dictionary = MissionCatalog.create(mission).lines()
 		for id: StringName in lines:
 			var path: String = MissionVoice.recording_path(mission, id)
@@ -326,6 +326,59 @@ func test_cutscene_steps_and_skip() -> void:
 	d.advance(0.01)
 	check(shown == ["Eins.", "Zwei."], "then the second")
 	_free_world(w)
+
+
+## A decision (user spec 2026-12-24): the scene waits for the answer however long it takes,
+## goes on with that answer's steps only, and skipping stops at the question.
+func test_decision_waits_and_branches() -> void:
+	var w: Dictionary = _make_world()
+	var d: MissionDirector = w.d
+	d._lines = {&"one": {"speaker": "A", "text": "Eins."}, &"two": {"speaker": "B", "text": "Zwei."}}
+	var calls: Array[String] = []
+	var asked: Array = []
+	var made: Array = []
+	d.choice_asked.connect(func(q: String, a: Array[String]) -> void: asked.append([q, a]))
+	d.choice_made.connect(func(id: StringName, a: StringName) -> void: made.append([id, a]))
+	var steps: Array = [
+		{"say": &"one"},
+		{"call": func() -> void: calls.append("before")},
+		{"ask": &"captain", "question": "Was nun?", "answers": [
+			{"id": &"kill", "text": "Töten", "steps": [{"call": func() -> void: calls.append("kill")}]},
+			{"id": &"spare", "text": "Laufen lassen", "steps": [
+				{"say": &"two"}, {"call": func() -> void: calls.append("spare")}]}]},
+		{"call": func() -> void: calls.append("after")},
+	]
+	d.play_cutscene(steps)
+	check(not d.in_choice() and d.answer(&"captain") == &"", "nothing is decided yet")
+	d.skip_cutscene()
+	check(d.in_choice() and d.in_cutscene() and calls == ["before"], "skipping stops at the question")
+	check(asked == [["Was nun?", ["Töten", "Laufen lassen"]]], "it is put to the player once")
+	d.advance(500.0)
+	d.skip_cutscene()
+	d.choose(2)
+	d.choose(-1)
+	check(d.in_choice() and made.is_empty(), "no time limit, no skipping, no third answer")
+	d.choose(1)
+	check(not d.in_choice() and d.answer(&"captain") == &"spare" and made == [[&"captain", &"spare"]], "decided")
+	check(d.in_cutscene() and calls == ["before"], "the line of that answer plays")
+	d.advance(60.0)
+	check(calls == ["before", "spare", "after"] and not d.in_cutscene(), "then its call and the rest, not the other branch")
+	# On its own, asked again: the new answer replaces the old one. A line waits behind it.
+	d.ask(&"captain", "Und jetzt?", [{"id": &"kill", "text": "A"}, {"id": &"spare", "text": "B"}])
+	d.say(&"one")
+	d.advance(5.0)
+	check(d.in_choice() and not d._line_active, "the line waits for the answer")
+	d.choose(0)
+	d.advance(0.01)
+	check(d.answer(&"captain") == &"kill" and not d.in_cutscene() and d._line_active, "overwritten, the game goes on")
+	_free_world(w)
+
+
+func test_decision_keys() -> void:
+	check(ChoicePanel.index_of_key(KEY_1) == 0 and ChoicePanel.index_of_key(KEY_3) == 2, "keys 1 to 3")
+	check(ChoicePanel.index_of_key(KEY_KP_2) == 1, "also on the number pad")
+	for k: Key in [KEY_0, KEY_4, KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_4]:
+		check(ChoicePanel.index_of_key(k) == -1, "%s answers nothing" % OS.get_keycode_string(k))
 
 
 # --- Mission I.1 "Gejagt" ----------------------------------------------------------------

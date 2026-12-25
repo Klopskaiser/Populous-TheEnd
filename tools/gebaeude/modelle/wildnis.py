@@ -13,6 +13,9 @@
 - dornbusch  -> decor/thorn_bush.glb: dichtes Gestruepp aus dunklen Ranken mit Dornen,
   Blattbueschel und ein paar roten Beeren, etwa 2,4 m breit und 1,5 m hoch. Im Spiel ein
   angreifbares Hindernis (ThornBush).
+- magiedorn  -> decor/magic_thorn_bush.glb: magische Dornen (Nutzervorgabe 2026-12-24, nur die
+  Feuerramme brennt sie nieder): derselbe Busch hoeher und steiler, Laub fast schwarz mit
+  Violett, Ranken mit violett leuchtenden Adern, leuchtende Beeren.
 - stamm      -> decor/fallen_log.glb: umgestuerzter Stamm, 3,6 m, mit Wurzelteller am
   einen und abgebrochenem Ende am anderen Ende, Moos oben, zwei Aststummel.
 
@@ -125,6 +128,36 @@ textur_neu('wildnis_hallimasch', tex_hallimasch, kachel_m=0.3)
 textur_neu('wildnis_dornranke', tex_dornranke, kachel_m=0.6)
 textur_neu('wildnis_dornlaub', tex_dornlaub, kachel_m=1.2)
 textur_neu('wildnis_beere', tex_beere, kachel_m=0.2)
+
+
+def tex_magieranke(rng):
+    """Magische Ranke: fast schwarz, laengs gefasert, violett leuchtende Adern."""
+    col = np.ones((N, N, 3)) * farbe(44, 26, 58)
+    col *= (1 + 0.16 * rausch(rng, 50, 4))[..., None]
+    ader = np.abs(rausch(rng, 5, 2))
+    col = mische(col, farbe(112, 52, 170), glatt(0.45, 0.10, ader) * 0.8)
+    return mische(col, farbe(206, 130, 255), glatt(0.14, 0.02, ader) * 0.9)
+
+
+def tex_magielaub(rng):
+    """Laub der magischen Dornen: fast schwarzes Gruen mit schwarzen Luecken und
+    violetten Blattspitzen."""
+    col = np.ones((N, N, 3)) * farbe(34, 52, 34)
+    col *= (1 + 0.18 * fbm(rng, 6, 3))[..., None]
+    luecke = glatt(0.25, 0.02, np.abs(rausch(rng, 22)))
+    col = mische(col, farbe(12, 10, 18), luecke * 0.85)
+    return mische(col, farbe(118, 76, 160), glatt(1.4, 2.2, rausch(rng, 110)) * 0.7)
+
+
+def tex_magiebeere(rng):
+    """Leuchtende Beeren: helles Violett."""
+    col = np.ones((N, N, 3)) * farbe(196, 96, 255)
+    return mische(col, farbe(244, 214, 255), glatt(1.2, 2.2, rausch(rng, 30)) * 0.8)
+
+
+textur_neu('wildnis_magieranke', tex_magieranke, kachel_m=0.6, leucht=0.5)
+textur_neu('wildnis_magielaub', tex_magielaub, kachel_m=1.2)
+textur_neu('wildnis_magiebeere', tex_magiebeere, kachel_m=0.2, leucht=1.0)
 
 
 # --- Lagerfeuer -----------------------------------------------------------------------
@@ -331,14 +364,15 @@ def _bueschel(b, mitte, r, mat, rng, flach=0.75):
              verzerr=lambda j: (fx[j], fx[(j + 3) % 6]))
 
 
-def _ranke(b, start, richtung, laenge, hoch, rng, dornen=5):
+def _ranke(b, start, richtung, laenge, hoch, rng, dornen=5, mat='wildnis_dornranke', dick=0.03,
+           spitze=0.11):
     """Gebogene Ranke vom Kern nach aussen und oben, mit Dornen (kleine Spitzen)."""
     d = Vector(richtung).normalized()
     p0 = Vector(start)
     p1 = p0 + d * laenge * 0.35 + Vector((0, 0, hoch))
     p2 = p0 + d * laenge + Vector((0, 0, hoch * rng.uniform(0.3, 0.7)))
     pfad = [_bezier(p0, p1, p2, t) for t in (0.0, 0.33, 0.66, 1.0)]
-    rohr(b, pfad, 0.03, 'wildnis_dornranke', seg=4, enden=False)
+    rohr(b, pfad, dick, mat, seg=4, enden=False)
     for k in range(dornen):
         t = (k + 0.7) / (dornen + 0.5)
         p = _bezier(p0, p1, p2, t)
@@ -350,8 +384,7 @@ def _ranke(b, start, richtung, laenge, hoch, rng, dornen=5):
         w = rng.uniform(0, 2 * math.pi)
         aus = (seite * math.cos(w) + tan.cross(seite) * math.sin(w)).normalized()
         q = seite * 0.022
-        b.flaeche([p - q, p + q, p + aus * 0.11 + tan * 0.04], [(0, 0), (1, 0), (0.5, 1)],
-                  'wildnis_dornranke')
+        b.flaeche([p - q, p + q, p + aus * spitze + tan * 0.04], [(0, 0), (1, 0), (0.5, 1)], mat)
     return p2
 
 
@@ -384,6 +417,37 @@ def dornbusch():
             with trafo(b, Matrix.Translation(e + o)):
                 dreh(b, [(0.0, -0.035), (0.035, 0.0), (0.0, 0.035)], 'wildnis_beere', seg=4)
     return b.objekt('thorn_bush', schweissen=False)
+
+
+def magiedorn():
+    """Wie dornbusch(), aber gut 2 m hoch: steile Ranken, laengere Dornen, eigene Texturen."""
+    rng = np.random.default_rng(79)
+    b = Bau()
+    laub, ranke, beere = 'wildnis_magielaub', 'wildnis_magieranke', 'wildnis_magiebeere'
+    for (x, y, z, r) in ((0.0, 0.0, 1.0, 0.72), (0.38, 0.22, 0.72, 0.55), (-0.35, -0.25, 0.55, 0.58)):
+        _bueschel(b, (x, y, z), r, laub, rng, flach=0.95)
+    for i in range(6):
+        w = 2 * math.pi * i / 6 + rng.uniform(-0.3, 0.3)
+        d = rng.uniform(0.70, 0.88)
+        _bueschel(b, (d * math.cos(w), d * math.sin(w), rng.uniform(0.25, 0.42)),
+                  rng.uniform(0.30, 0.42), laub, rng, flach=0.8)
+    enden = []
+    for i in range(14):
+        w = 2 * math.pi * i / 14 + rng.uniform(-0.2, 0.2)
+        d = Vector((math.cos(w), math.sin(w), 0))
+        steil = i % 2 == 0
+        start = d * 0.25 + Vector((0, 0, 0.05))
+        enden.append(_ranke(b, start, d, rng.uniform(0.45, 0.75) if steil else rng.uniform(0.95, 1.25),
+                            rng.uniform(2.5, 3.2) if steil else rng.uniform(0.7, 1.1), rng,
+                            mat=ranke, dick=0.042, spitze=0.17))
+    for k, e in enumerate(enden):
+        if k % 2:
+            continue
+        for j in range(3):
+            o = Vector((rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.06), rng.uniform(-0.06, 0.02)))
+            with trafo(b, Matrix.Translation(e + o)):
+                dreh(b, [(0.0, -0.05), (0.05, 0.0), (0.0, 0.05)], beere, seg=4)
+    return b.objekt('magic_thorn_bush', schweissen=False)
 
 
 # --- Umgestuerzter Stamm --------------------------------------------------------------
@@ -443,4 +507,5 @@ auftrag_neu('sitzstamm', 'decor/log_seat.glb', sitzstamm)
 auftrag_neu('farne', 'decor/ferns.glb', farne)
 auftrag_neu('pilze', 'decor/mushrooms.glb', pilze)
 auftrag_neu('dornbusch', 'decor/thorn_bush.glb', dornbusch)
+auftrag_neu('magiedorn', 'decor/magic_thorn_bush.glb', magiedorn)
 auftrag_neu('stamm', 'decor/fallen_log.glb', stamm)

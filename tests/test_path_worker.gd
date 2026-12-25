@@ -139,6 +139,37 @@ func test_stale_result_is_discarded() -> void:
 	_shutdown(w)
 
 
+## User report 2026-12-24: clicking the same goal again while the shaman walked often
+## sent her backwards for a moment. The worker path began with the centre of her own
+## cell, and once she had walked past it, that point lay behind her.
+func test_a_repeated_order_does_not_walk_backwards() -> void:
+	var w: Dictionary = _make_world(_flat_terrain())
+	var um: UnitManager = w.um
+	for goal_cell: Vector2i in [Vector2i(80, 20), Vector2i(80, 80)]:
+		var goal: Vector3 = w.nav.cell_to_world(goal_cell)
+		var brave: Unit = um.spawn_unit(BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(20, 20)))
+		brave.order_move(goal)
+		_pump(w)
+		var past_centre: int = 0
+		var backwards: int = 0
+		for k in range(24):
+			for i in range(5):
+				brave.tick(1.0 / 30.0)
+			var dir: Vector3 = (goal - brave.position).normalized()
+			var centre: Vector3 = w.nav.cell_to_world(w.nav.world_to_cell(brave.position))
+			if (centre - brave.position).dot(dir) < -0.05:
+				past_centre += 1
+			brave.order_move(goal)
+			_pump(w)
+			var before: Vector3 = brave.position
+			brave.tick(1.0 / 30.0)
+			if (brave.position - before).dot(dir) < 0.0 or brave.facing.dot(dir) < 0.0:
+				backwards += 1
+		check(past_centre > 0, "repeat: some orders came past the cell centre (the case of the report)")
+		check(backwards == 0, "repeat: no order turned the unit back (%d of 24 did)" % backwards)
+	_shutdown(w)
+
+
 func test_unreachable_target_goes_idle() -> void:
 	var w: Dictionary = _make_world(_valley_terrain())
 	var um: UnitManager = w.um
