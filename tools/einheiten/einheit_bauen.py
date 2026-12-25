@@ -2114,7 +2114,8 @@ def figur_bauen(name):
 
 def posen_bilder(einheit, namen):
     """Schnelle Vorschau von Clips ohne Netzbau: -- <einheit> posen <clip,clip>. Nimmt die Figur aus dem letzten `menue`-Bau;
-    je Clip bilder/posen/<einheit>_<clip>.png (Zeilen: schraeg vorn, Seite, schraeg hinten). menue:<clip> = Clip des Kampagnenmenues."""
+    je Clip bilder/posen/<einheit>_<clip>.png (Zeilen: schraeg vorn, Seite, schraeg hinten). menue:<clip> = Clip des Kampagnenmenues,
+    menue:<clip>@2-4.5 nur dieser Ausschnitt in Sekunden."""
     import menue
     menue.E = sys.modules[__name__]
     figur = menue.laden(einheit)
@@ -2125,8 +2126,10 @@ def posen_bilder(einheit, namen):
     os.makedirs(os.path.join(BILDER, 'posen'), exist_ok=True)
     for name in namen:
         if name.startswith('menue:'):
-            _, fn, dauer = [c for c in menue.CLIPS[einheit] if c[0] == name[6:]][0]
-            haltungen = [fn(figur, dauer * i / 10, dauer) for i in range(10)]
+            clip_, _, teil = name[6:].partition('@')
+            _, fn, dauer = [c for c in menue.CLIPS[einheit] if c[0] == clip_][0]
+            von, bis = (float(x) for x in teil.split('-')) if teil else (0.0, dauer)
+            haltungen = [fn(figur, von + (bis - von) * i / 10, dauer) for i in range(10)]
             figur.richtungen = bewegung.RICHTUNGEN_8[:1]
         else:
             c = [k for k in bewegung.CLIPS[einheit] if k['name'] == name][0]
@@ -2159,8 +2162,17 @@ def main():
         if ART_ENDUNG and not (MODUS in ('bild', 'probe') or MODUS == 'menue' and 'entwurf' in ARGS and 'clips' not in ARGS):
             raise RuntimeError('Die Art %s ist nur ein Entwurf: bild, probe oder menue bau entwurf' % ART)
         harpie_arten.waehlen(ART, FARBEN)
+    if MODUS in ('posen', 'handgelenke') or MODUS == 'menue' and ('clips' in ARGS or 'messen' in ARGS):       # ohne figur_bauen()
+        frau.E = lamia.E = harpie.E = wolf_wild.E = lamia_fein.E = harpie_fein.E = echse_natur.E = sys.modules[__name__]
     if MODUS == 'posen':
         posen_bilder(EINHEIT, ARGS[2].split(','))
+        log('fertig')
+        return
+    if MODUS == 'handgelenke':          # wie weit knicken die Handgelenke in den Clips? siehe handgelenk_messen.py
+        import handgelenk_messen
+        import menue
+        menue.E = sys.modules[__name__]
+        handgelenk_messen.messen(menue.laden(EINHEIT), EINHEIT, ARGS[2].split(',') if len(ARGS) > 2 else [], log, menue.CLIPS.get(EINHEIT, []))
         log('fertig')
         return
     if MODUS == 'probe':                # Einzelteile der feinen Figuren im Bild, siehe frau_probe.py
@@ -2170,8 +2182,6 @@ def main():
         frau_probe.bauen(modul, EINHEIT + ART_ENDUNG, ARGS[2].split(',') if len(ARGS) > 2 else ['kopf', 'rumpf', 'hand'])
         log('fertig')
         return
-    if MODUS == 'menue' and ('clips' in ARGS or 'messen' in ARGS):
-        frau.E = lamia.E = harpie.E = wolf_wild.E = lamia_fein.E = harpie_fein.E = echse_natur.E = sys.modules[__name__]
     if MODUS == 'menue' and 'clips' in ARGS:      # nur die Clips neu, siehe menue.laden()
         import menue
         menue.E = sys.modules[__name__]

@@ -53,6 +53,24 @@ def stand(atmen=0.0, last=1.0, **mehr):
                 arm(1, **ARM_L), arm(-1, **ARM_R), rute(), ort=(-0.034 * last, 0.0, -0.030 + HOCH), **mehr)
 
 
+VORM = dict(ab=22, vor=56, dreh=30, beuge=104, udreh=10, hand_knick=-12)          # linke Hand vor dem Gesicht
+
+
+def c_idle(fig, e, i, n):
+    """Mustert ihre Krallen: hebt die linke Hand vors Gesicht, dreht sie, laesst sie fallen und wendet sich hochmuetig ab; der Schwanz
+    schwingt nach. Ohne Flamme (Nutzervorgabe 2026-12-24: Feuer nur im Kampf und beim Zaubern)."""
+    ph = i / n
+    ruhe = pose(stand(), rute(amp=10, ph=ph))
+    schau = dict(b_dreh=-7, b_seit=8.5, seit=-1.5, hals=2)
+    hebt = pose(stand(), leib(1.1, dreh=-5, k_dreh=10, k_seit=5, kopf=4, **schau), arm(1, ab=27, vor=10, dreh=24, beuge=88, hand_knick=0), rute(seit=-34, amp=10, ph=ph))
+    mustert = pose(stand(), leib(1.2, dreh=-7, k_dreh=16, k_seit=9, kopf=7, **schau), arm(1, **VORM), rute(hoch=7, seit=-38, amp=10, ph=ph))
+    dreht = pose(mustert, leib(1.2, dreh=-7, k_dreh=12, k_seit=-6, kopf=7, **schau), arm(1, **dict(VORM, hand_dreh=-80, hand_knick=-6)))
+    weg = pose(stand(), leib(1.25, vor=-2, dreh=2, b_dreh=-7, b_seit=8, seit=-1.5, hals=-4, k_dreh=-28, k_seit=-5, kopf=-8),
+               arm(1, ab=40, vor=20, dreh=14, beuge=66, hand_knick=-30), rute(hoch=5, seit=-24, amp=9, ph=ph, bogen=-12))
+    p = fig.folge([(0.0, P(ruhe)), (1.0, P(hebt)), (2.0, P(mustert), 'aus'), (3.0, P(mustert)), (4.0, P(dreht)), (5.0, P(weg), 'aus'), (6.0, P(weg)), (8.0, P(ruhe))], float(i))
+    return p
+
+
 # =============================================================================
 # Der eine Angriff und das Sitzen
 # =============================================================================
@@ -125,6 +143,7 @@ def c_dead_front(fig, e, i, n):
 
 EIGENE = {'stand': c_stand, 'idle': c_idle, 'walk': c_walk, 'cast': c_cast, 'shove': c_shove, 'sit': c_sit,
           'airborne': c_airborne, 'dead_back': c_dead_back, 'dead_front': c_dead_front}
+KRAGEN['idle'] = lambda i, n: (RUHE, 12, 16, 16, 14, -4, -2, 4)[i]
 KRAGEN['shove'] = lambda i, n: (16, 30, 36, -10, -14, -10, 4, RUHE)[i]
 CLIPS = [clip(c['name'], _mit_kragen(c['name'], EIGENE.get(c['name'], c['fn'])), c['n'], c['fps'], c['art'], c['zeigen'])
          for c in D.CLIPS if c['name'] not in ('punch', 'kick')]     # nur ein Angriff (Vorgabe)

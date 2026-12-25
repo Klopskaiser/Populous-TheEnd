@@ -66,8 +66,9 @@ KOPF_NEIGUNG = math.radians(4)
 KOPF_MASS = 1.12
 RASTER = 0.0018
 
-# Oberkopf ab Stirn und Schnauze: (f, Oberkante z, Lefzenrand z, halbe Breite). Sanfter Stirnabsatz,
-# schmale Schnauze; der Lefzenrand steigt zum Mundwinkel (freundlich statt grimmig)
+# Oberkopf ab Stirn und Schnauze: (f, Oberkante z, Lefzenrand z, halbe Breite). Sanfter Stirnabsatz, der Lefzenrand
+# steigt zum Mundwinkel (freundlich statt grimmig). Seit 2026-12-24 (Nutzer: "zu spitz und schmal vorne") wie beim
+# Rotfuchs: schmal, aber mit fast gleich breiten, vollen Lefzen bis kurz vor die Nase und stumpfem Ende
 def kurz(f):
     """Schnauze um ein Siebtel kuerzer als in den Tabellen (ab der Mitte zwischen Auge und Nase)."""
     return f if f < 0.105 else 0.105 + (f - 0.105) * 0.86
@@ -78,16 +79,16 @@ def lang(f):
 
 
 SCHNAUZE = [
-    (0.045, 0.064, -0.026, 0.054), (0.080, 0.058, -0.0265, 0.046), (0.105, 0.0490, -0.0285, 0.0375),
-    (0.130, 0.0400, -0.0275, 0.0300), (0.155, 0.0335, -0.0245, 0.0250), (0.180, 0.0295, -0.0210, 0.0220),
-    (0.200, 0.0270, -0.0180, 0.0200), (0.215, 0.0235, -0.0162, 0.0172), (0.226, 0.0175, -0.0136, 0.0125),
-    (0.232, 0.0100, -0.0080, 0.0075),
+    (0.045, 0.064, -0.026, 0.054), (0.080, 0.058, -0.0265, 0.0465), (0.105, 0.0490, -0.0285, 0.0388),
+    (0.130, 0.0405, -0.0275, 0.0328), (0.155, 0.0352, -0.0245, 0.0290), (0.180, 0.0325, -0.0210, 0.0274),
+    (0.200, 0.0308, -0.0180, 0.0262), (0.215, 0.0282, -0.0166, 0.0238), (0.226, 0.0228, -0.0155, 0.0188),
+    (0.232, 0.0145, -0.0110, 0.0120),
 ]
 # Unterkiefer, geschlossen: (f, Oberkante z, Unterkante z, halbe Breite)
 KIEFER = [
-    (0.030, -0.018, -0.060, 0.043), (0.070, -0.0255, -0.062, 0.0385), (0.105, -0.0280, -0.0570, 0.0320),
-    (0.130, -0.0270, -0.0510, 0.0258), (0.155, -0.0240, -0.0455, 0.0215), (0.180, -0.0205, -0.0405, 0.0185),
-    (0.200, -0.0175, -0.0360, 0.0155), (0.212, -0.0160, -0.0280, 0.0095),
+    (0.030, -0.018, -0.060, 0.043), (0.070, -0.0255, -0.062, 0.0390), (0.105, -0.0280, -0.0580, 0.0333),
+    (0.130, -0.0270, -0.0525, 0.0278), (0.155, -0.0240, -0.0478, 0.0242), (0.180, -0.0205, -0.0435, 0.0224),
+    (0.200, -0.0175, -0.0395, 0.0206), (0.213, -0.0163, -0.0345, 0.0168), (0.2215, -0.0156, -0.0270, 0.0105),
 ]
 SCHNAUZE, KIEFER = [[(kurz(r[0]),) + r[1:] for r in t] for t in (SCHNAUZE, KIEFER)]
 GELENK = (0.040, -0.014)
@@ -102,6 +103,7 @@ AUGE_MASS = 1.15                        # Vorgabe 2026-12-23: Augen 15 % groesse
 AUGE_R = 0.0155 * AUGE_MASS
 AUGE_HALB = (0.0162 * AUGE_MASS, 0.0082 * AUGE_MASS)
 AUGE_SCHRAEG = math.radians(8)
+NASE_MASS = (1.20, 1.08, 0.0030)        # Breite, Hoehe, angehoben um
 OHR_HOCH = 0.122
 OHR_FUSS = (0.049, -0.006, 0.0655)      # (x, f, z)
 # Scheitel und Hinterkopf (Vorgabe 2026-12-23): Mitte und Halbachsen (x, f, z)
@@ -115,6 +117,15 @@ PFOTE_MASS = (0.72, 0.86, 0.84)         # Breite, Laenge, Hoehe
 PFOTE_KRALLE = 0.55
 
 VERDECKT = (0.87, 1.11)                 # Hoehe der Haut, die nie zu sehen ist (Huefte unter dem Rock)
+
+# Arme (Nutzer 2026-12-24: "zu dick fuer ihre Statur"): die der Woelfin, zur Achse hin schlanker. (Weg ab dem Schultergelenk in m,
+# Anteil der Dicke); Laengen und Gelenke bleiben, damit die Clips passen. Die Haende sind um das Handgelenk verkleinert.
+ARM_SCHLANK = [(0.015, 1.0), (0.060, 0.90), (0.130, 0.79), (0.265, 0.80), (0.340, 0.72), (0.410, 0.74), (0.470, 0.77), (0.510, 0.78)]
+HAND_MASS = 0.86
+
+# Schultern: Gelenke 10 mm enger und 12 mm tiefer als bei der Woelfin, Brustkorb oben schmaler; (z, halbe Breite) in wolf.RUMPF
+SCHULTER = V(0.152, 0.004, 1.366)
+BRUSTKORB = {1.265: 0.133, 1.325: 0.143, 1.375: 0.140, 1.412: 0.110}
 
 HALS = [(0.018, 1.385, 0.086, 0.070), (0.010, 1.435, 0.073, 0.070), (-0.002, 1.490, 0.066, 0.070),
         (-0.014, 1.540, 0.058, 0.057), (-0.020, 1.580, 0.050, 0.049)]      # (y, z, rx, ry)
@@ -168,10 +179,12 @@ def _grundform(p):
     d = ei(p, (0, 0.006, 0.020), (0.066, 0.074, 0.058))                                  # Hirnschaedel
     d = weich_min(d, ei(p, HIRN_ORT, HIRN_R), 0.014)                                     # Scheitel und Hinterkopf
     d = weich_min(d, ei(p, (0, 0.056, 0.027), (0.053, 0.063, 0.045)), 0.032)             # flache Stirn
-    ober = weich_max(schlauch(x, f, z, LEFZE, 2.2, 3.0), tab(SCHNAUZE, f, 2) - UEBERHANG - z, 0.002)     # Lefze eben geschnitten
+    ober = weich_min(schlauch(x, f, z, LEFZE, 2.2, 3.0), ei(q, (0.0135, kurz(0.190), 0.0005), (0.0155, 0.0230, 0.0135)), 0.020)   # volle Lefzen neben der Nase
+    ober = weich_max(ober, tab(SCHNAUZE, f, 2) - UEBERHANG - z, 0.002)     # Lefze eben geschnitten
     d = weich_min(d, ober, 0.024)
     d = weich_min(d, ei(q, (0.047, 0.056, 0.000), (0.026, 0.050, 0.023)), 0.024)         # Jochbein
-    d = weich_min(d, kegel(q, (0.024, 0.092, 0.0555), (0.047, 0.070, 0.0580), 0.0038, 0.0055), 0.022)   # Braue, weich
+    d = weich_min(d, kegel(q, (0.044, 0.066, -0.006), (0.021, 0.136, -0.004), 0.0205, 0.0105), 0.020)    # Wange laeuft flach in die Schnauze aus
+    d = weich_min(d, kegel(q, (0.024, 0.092, 0.0555), (0.037, 0.081, 0.0565), 0.0036, 0.0012), 0.026)   # Braue, weich
     d = weich_max(d, -ei(p, (0, 0.086, 0.079), (0.006, 0.036, 0.009)), 0.014)            # Stirnfurche
     return d
 
@@ -186,7 +199,7 @@ def augen_mitte(s):
 def _kieferform(p):
     x, f, z = p
     d = weich_max(schlauch(x, f, z, KIEFERWULST, 3.0, 2.2, mitte=0.62), z - tab(KIEFER, f, 1), 0.002)
-    return weich_min(d, ei(p, (0, kurz(0.196), -0.0285), (0.0140, 0.0150, 0.0105)), 0.008)     # Kinn
+    return weich_min(d, ei(p, (0, kurz(0.203), -0.0300), (0.0175, 0.0165, 0.0118)), 0.008)     # Kinn
 
 
 def _maulraum(p):
@@ -241,7 +254,7 @@ def kopf_feld(p):
     q = (np.abs(x), f, z)
     d = _grundform(p)
     d = weich_min(d, _kieferform(_kiefer_zu(p)), 0.006)
-    d = weich_min(d, ei(q, (0.034, 0.084, -0.034), (0.010, 0.026, 0.024)), 0.012)        # Backe am Mundwinkel
+    d = weich_min(d, ei(q, (0.031, 0.080, -0.034), (0.010, 0.030, 0.024)), 0.024)        # Backe am Mundwinkel
     d = weich_min(d, ei(q, (0.050, 0.010, -0.014), (0.038, 0.040, 0.046)), 0.024)        # Fuelle unter dem Bart
     d = weich_min(d, kegel(p, (0, -0.008, 0.000), (0, -0.036, -0.100), 0.056, 0.058), 0.030)     # Halsansatz
     d = weich_min(d, kegel(p, (0, -0.030, 0.012), (0, -0.041, -0.048), 0.056, 0.051), 0.024)     # Nacken, ueber dem Hals des Rumpfs
@@ -357,7 +370,8 @@ def kopf_faerben(ob):
         c = mische(c, t['creme'], 0.22 * (ln > 0) * st(1.9, 1.3, weit) * st(0.0, 0.010, lv) * st(-0.012, 0.004, lu))              # heller Bogen ueber dem Auge
         c = mische(c, t['schwarz'], (ln > 0) * st(1.16, 0.98, weit))
         c = mische(c, t['schwarz'], 0.75 * (ln > -0.004) * st(0.0045, 0.0015, np.abs(lv + 0.16 * (lu + AUGE_HALB[0]))) * st(-0.030, -0.022, lu) * st(-0.010, -0.016, lu))
-        haar = np.where((ln > 0) & (weit < 1.9), 0.012, haar)
+        # um die Lider kurz, nach aussen weich laenger: mit fester Grenze stand an der Schlaefe eine dunkle Kerbe im Fell
+        haar = np.minimum(haar, np.where(ln > -0.012, 0.012 + 0.16 * st(1.45, 3.3, weit), 1.0))
     maul = _maulraum(p)
     c = mische(c, t['schwarz'], st(0.0052, 0.0020, maul))
     haar = np.where(maul < 0.0050, 0.0, haar)
@@ -420,8 +434,9 @@ def augen_bauen():
 
 def nase_bauen():
     h = 0.0010
-    lo, hi = np.array([-0.022, 0.206, -0.012]), np.array([0.022, 0.250, 0.034])      # Tabellenmass, unten verschoben
+    lo, hi = np.array([-0.028, 0.206, -0.012]), np.array([0.028, 0.250, 0.038])      # Tabellenmass, unten verschoben
     p = np.meshgrid(*[np.arange(a, b, h, dtype=np.float32) for a, b in zip(lo, hi)], indexing='ij')
+    p = [p[0] / NASE_MASS[0], p[1], (p[2] - NASE_MASS[2]) / NASE_MASS[1]]                # breiter, oben buendig mit dem Nasenruecken
     q = (np.abs(p[0]), p[1], p[2])
     d = ei(p, (0, 0.2265, 0.0135), (0.0140, 0.0125, 0.0105))
     d = weich_min(d, ei(q, (0.0080, 0.2285, 0.0105), (0.0066, 0.0095, 0.0072)), 0.004)
@@ -452,22 +467,22 @@ def gebiss_bauen():
 
     bm = bmesh.new()
     for s in (1, -1):
-        for x, f in ((0.0020, k(0.2050)), (0.0058, k(0.2030))):
+        for x, f in ((0.0026, k(0.2050)), (0.0078, k(0.2030))):
             WW.zahn(bm, welt, (x * s, f, oben_z(f)), 0.0070, 0.0018, 0.0019, seg=6)
-        WW.zahn(bm, welt, (0.0098 * s, k(0.1960), oben_z(k(0.196))), 0.0130, 0.0034, 0.0029, neig_f=0.10, haken=0.22)
+        WW.zahn(bm, welt, (0.0140 * s, k(0.1960), oben_z(k(0.196))), 0.0130, 0.0034, 0.0029, neig_f=0.10, haken=0.22)
         for f, l in ((k(0.180), 0.0070), (k(0.163), 0.0078), (k(0.144), 0.0084), (k(0.124), 0.0080)):
             WW.zahn(bm, welt, ((float(tab(SCHNAUZE, f, 3)) - 0.0096 - 0.004 * (f < 0.125)) * s, f, oben_z(f)), l, 0.0048, 0.0024, seg=6)
     oben = E.objekt('Zaehne_oben', bm, mats)
     bm = bmesh.new()
     for s in (1, -1):
-        for x, f in ((0.0018, k(0.1955)), (0.0050, k(0.1940))):
+        for x, f in ((0.0023, k(0.1955)), (0.0068, k(0.1940))):
             WW.zahn(bm, ort, (x * s, f, unten_z(f)), 0.0062, 0.0016, 0.0017, ab=1, seg=6)
-        WW.zahn(bm, ort, (0.0080 * s, k(0.1900), unten_z(k(0.190))), 0.0110, 0.0030, 0.0026, neig_f=0.08, ab=1, haken=0.22)
+        WW.zahn(bm, ort, (0.0116 * s, k(0.1900), unten_z(k(0.190))), 0.0110, 0.0030, 0.0026, neig_f=0.08, ab=1, haken=0.22)
         for f, l in ((k(0.172), 0.0062), (k(0.154), 0.0070), (k(0.134), 0.0076), (k(0.116), 0.0074)):
             WW.zahn(bm, ort, ((float(tab(KIEFER, f, 3)) - 0.0088 - 0.004 * (f < 0.125)) * s, f, unten_z(f)), l, 0.0044, 0.0022, ab=1, seg=6)
     ringe = []
-    for f, w, h, z in ((0.090, 0.016, 0.006, -0.036), (0.120, 0.0150, 0.006, -0.0325), (0.150, 0.0120, 0.0046, -0.0290),
-                       (0.172, 0.0096, 0.0036, -0.0255), (0.184, 0.0066, 0.0026, -0.0240), (0.189, 0.0024, 0.0010, -0.0235)):
+    for f, w, h, z in ((0.090, 0.016, 0.006, -0.036), (0.120, 0.0150, 0.006, -0.0325), (0.150, 0.0140, 0.0046, -0.0290),
+                       (0.172, 0.0118, 0.0036, -0.0255), (0.184, 0.0084, 0.0026, -0.0240), (0.189, 0.0024, 0.0010, -0.0235)):
         ringe.append([ort(w * math.cos(a), k(f), z + h * math.sin(a)) for a in (2 * math.pi * i / 14 for i in range(14))])
     E.loft(bm, ringe, mat=3)
     return oben, E.objekt('Zaehne_unten', bm, mats)
@@ -536,6 +551,26 @@ def rute_bauen():
     return ob
 
 
+def arme_schlank(ob):
+    """Zieht Ober- und Unterarm nach ARM_SCHLANK zur Armachse hin; vor der Robe, damit die Aermel folgen."""
+    pk, _ = punkte(ob)
+    for s in (1, -1):
+        schulter, ellbogen, hand, d, f = [np.array(q) for q in W.arm_punkte(s)]
+        l1, l2 = W.OBERARM, W.UNTERARM
+        t1, t2 = np.clip((pk - schulter) @ d, 0, l1), np.clip((pk - ellbogen) @ f, 0, l2 + 0.03)
+        c1, c2 = schulter + t1[:, None] * d, ellbogen + t2[:, None] * f
+        r1, r2 = np.linalg.norm(pk - c1, axis=1), np.linalg.norm(pk - c2, axis=1)
+        a = st(-0.035, 0.035, (pk - ellbogen) @ ((d + f) / np.linalg.norm(d + f)))       # am Ellbogen weich von einer Achse zur anderen
+        achse = c1 * (1 - a)[:, None] + c2 * a[:, None]
+        weg, ab = t1 + t2, np.where(a > 0.5, r2, r1)
+        mass = np.interp(weg, *zip(*ARM_SCHLANK))
+        am = (pk[:, 0] * s > 0.14) & (pk[:, 2] > 0.80)
+        frei = np.maximum(st(0.10, 0.13, weg), st(0.088, 0.070, ab)) * st(0.105, 0.088, ab)      # Brustseite und Huefte bleiben
+        pk = np.where(am[:, None], pk + (achse - pk) * ((1 - mass) * frei)[:, None], pk)
+    ob.data.vertices.foreach_set('co', pk.astype(np.float32).ravel())
+    ob.data.update()
+
+
 def koerper_struktur(ob):
     """Leichte Straehnen am Hals und an den Schenkeln; unter der Robe bleibt die Haut glatt."""
     pk, no = punkte(ob)
@@ -571,7 +606,7 @@ def koerper_faerben(ob):
     c = mische(c, lin('fn_strumpf'), 0.45 * strumpf * st(-0.6, 1.0, s1))
     c *= (1.0 + 0.24 * s1 * _hell(c))[:, None]
     haar = np.where(z > 1.40, 0.40, 0.16)
-    haar = np.where(arm, 0.16 - 0.07 * st(0.6, 1.0, t_arm), haar)
+    haar = np.where(arm, 0.11 - 0.03 * st(0.6, 1.0, t_arm), haar)
     faerben(ob, c, haar)
 
 
@@ -670,8 +705,11 @@ def bein(bm, s):
 
 def figur_bauen():
     W.E = F.E = WW.E = E
+    W.SCHULTER = SCHULTER
+    W.RUMPF = [(r[0], BRUSTKORB.get(r[0], r[1])) + r[2:] for r in W.RUMPF]
     F.falte = falte
     rumpf = W.rumpf_bauen(mit_rute=False, ton=F.ton_koerper, mats=F.FELL, brustfell=False, mehr=rumpf_mehr, bein=bein)
+    arme_schlank(rumpf)
     skelett = skelett_bauen()
     if rute_menue.AN:                   # Kampagnenmenue: Rute haengt herab, siehe rute_menue.py
         rute_menue.knochen(skelett)
@@ -707,6 +745,10 @@ def figur_bauen():
         for hand, knochen in ((True, 'hand' + e), (False, 'toe' + e)):
             ob, krallen = W.hand_bauen(s) if hand else BN.pfote_bauen(s, PFOTE_KRALLE, PFOTE_MASS)
             if hand:
+                gelenk = W.arm_punkte(s)[2]
+                for teil in (ob, krallen):
+                    for v in teil.data.vertices:
+                        v.co = gelenk + (v.co - gelenk) * HAND_MASS
                 hand_faerben(ob)
                 krallen_kuerzen(krallen, sum((v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices))
             else:

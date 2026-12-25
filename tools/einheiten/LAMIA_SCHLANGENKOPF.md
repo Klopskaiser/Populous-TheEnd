@@ -38,6 +38,34 @@ Halskette weg, Schuppen am Hals weiter nach unten, Übergang vom Schwanz zur Hau
 - Züngeln durch die Kerbe in der Oberlippe bei geschlossenem Maul (`zuengeln`), Blinzeln mit weiter schließenden Lidern.
 - Am Ende der Geste faucht sie mit offenen Armen (Unterkiefer 30°).
 
+- **Handgelenke (2026-12-24):** In der Andacht knickte die Hand 75 Grad ab und verdrehte sich um 85 Grad, weil sie in fester Weltrichtung
+  ausgerichtet war. Jetzt liegen die Unterarme schräg nach oben, die Handflächen oben, und `greifen(..., knick=18)` begrenzt den Winkel; den
+  größten Teil der Drehung macht der Unterarm. Schlag, Stoß und Zauber hatten 40 bis 50 Grad, dort streckt sich jetzt der Arm. Höchstens
+  20 Grad in allen Clips. Nachmessen: `lamia_fein handgelenke [clip,menue:clip]` (rund 15 s, `*` = über 35 Grad).
+
+- **Einlagen (`lamia_menue.py`, abgenommen am 2026-12-24):** `yawn` Gähnen, `threat` Drohen, `tail` Schwanzpflege, `dance` Schlangentanz, `spring` Sprungfeder. Jeder
+  Clip ist eine Liste von Schlüsselwerten je Stellgröße (`RUHE` nennt alle) und beginnt und endet in der Anfangshaltung des Idle.
+- **Haar vor der Brust (2026-12-24):** `haar_gewichte` in `lamia_fein.py` gibt dem vorderen Haar die Gewichte der Haut darunter (Schulter, Oberarm),
+  vorher hing es nur an Hals, Brust und Hüfte und lag beim Armheben bis 15 mm in der Brust. Danach steckt nirgends mehr Haut im Haar. Rest: in `tail`
+  schwingt der rechte Arm bei 7,4 s für zwei Bilder hindurch. Die Sheets sind seit 2026-12-24 mit dem neuen Haar gerendert.
+- **Zweiter Ruheteil `idle_b` (2026-12-24, Abnahme offen):** Dafür gibt es eine lose Strähne (`Haar_locke`, zehn Knochen, nur im Menümodell). `STRAEHNE` stellt sie an fünf
+  Stellen vom Ansatz zur Spitze (Neigung, Ausschlag); beim Werfen und Fallen muss der Ansatz vorangehen und die Spitze nachkommen, sonst
+  steht sie steif ab. `GREIFT` ist die Stelle unter der Klaue, `STREICHT` der Körper.
+- **Kiefer aushaken:** `maul` öffnet bis 64 Grad, `hak` schiebt den Kiefer nach vorn und unten, `hak_quer` zur Seite. Die Fänge hängen am eigenen
+  Knochen `fang` und klappen nach vorn. In den Mundwinkeln spannt sich `maulhaut` (nur im Menümodell, nicht in den Sheets). Der Kopf muss
+  dabei zurück, sonst drückt der Kiefer in den Hals. Probebild: `lamia_kopf_probe.py`, Modus `gaehnen`.
+- **Schlangentanz:** Das Schwanzende in der Luft windet sich sichtbar mit (Nutzervorgabe 2026-12-24): `s_quer` (50 Grad) und `s_tiefe` in
+  `ende_linie`, Wellenlänge `WELLE`. Die Welle läuft quer zum Betrachter; die alte lief in die Tiefe und war von vorn kaum zu sehen.
+- **Schwanzpflege:** Sie bückt sich (`TIEF`, Nutzervorgabe: so hat sie mehr Schwanz vor sich), das Ende läuft in zwei Bögen vom Boden über den
+  Schoß (`SCHOSS`) zur Spitze (`WICKEL`). `auflegen` setzt die Hand quer zum Schwanz. Die Klauen sind starr: Dick hält sie ihn zwischen den
+  Klauenspitzen, dünn umfasst sie ihn ganz (`STREICHEN['mass']`).
+- **Sprungfeder:** Die Linie des Schwanzes steht als Laufrichtung und Steigung je Punkt (`_feder`), gemischt zwischen Ruhelage und enger Wicklung
+  (`RING`, `FEDER_AUF`). Am Boden ergibt sich die Höhe der Hüfte aus der Linie, sie berührt ihn also immer genau; dazwischen gilt eine Wurfparabel
+  (`FALL`), danach eine gedämpfte Schwingung (`SETZEN`). Beim Einrollen legt sich das Schwanzende erst hin und schiebt sich dann unter die Schnecke
+  (`_stapeln`). Höher als 1,34 m darf die Schwanzwurzel nicht steigen, sonst verlässt der Kopf das Bild im Menü.
+- **Messen:** `menue messen [clip]` prüft den Schwanz jetzt mit seinem elliptischen Querschnitt gegen Körper und Hände; `menue messen schwanz
+  [clip]` nur das (rund 10 s). Die alte Handmessung lässt den Schwanz aus und meldet dort immer „frei“.
+
 ## Klauenhand (seit 2026-12-24 im Modell)
 
 Vorgabe: keine Finger mit langen Nägeln, sondern starre, fingerlange Klauen: zwei Fingerklauen und eine Daumenklaue, etwas dicker als

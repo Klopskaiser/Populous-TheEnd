@@ -15,7 +15,7 @@ const TURN_PER_WORLD: float = 0.80
 ## Von aussen nach innen: Name und Aussehen; leer = freie Bahn.
 const WORLDS: Array = [
 	["Dornwildnis", &"dornwildnis"], ["Spanwelt", &"spanwelt"], ["Nebeltal", &"nebeltal"],
-	["Furtwacht", &"furtwacht"], ["Steinhain", &"steinhain"], ["Kahle Höhe", &"kahle_hoehe"],
+	["Furtwacht", &"furtwacht"], ["Dornenwelt", &"dornenwelt"], ["Kahle Höhe", &"kahle_hoehe"],
 	["Perlgrund", &"perlgrund"], ["Hütergrund", &"c_lake"], ["Totemgrund", &"c_totem"], ["Tausendbecken", &"c_isles"],
 	["", &""], ["Himmelsspiegel", &"c_mirror"],
 	["Glutpfad", &"glutpfad"], ["Aschenschüssel", &"c_ash"], ["Schlackenweg", &"glutpfad"], ["", &""], ["Sonnenstufe", &"c_sun"],

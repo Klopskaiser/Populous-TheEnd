@@ -30,6 +30,7 @@ import bewegung as B
 import fee_menue as FM
 import fuchsfeuer as FF
 import drache_menue as DM
+import lamia_menue as LM
 import menue_clips as M
 import rute_menue as R
 from bewegung import P, pose, rumpf, fuesse, bein
@@ -96,18 +97,18 @@ def _weitere(einheit, modul):
 
 
 CLIPS = {'werwoelfin': [('idle', wolf_idle, 10.0), ('gesture', wolf_gesture, 5.0)],
-         'werwoelfin_wild': [('idle', M.wolf_idle, 14.0), ('track', M.wolf_track, 14.0), ('stretch', M.wolf_stretch, 10.5),
-                             ('gesture', M.wolf_gesture, 7.0)],
-         'fuchsmagierin_natur': [('idle', M.fuchs_idle, 16.0), ('gesture', M.fuchs_gesture, 5.0)],
-         'lamia': [('idle', M.lamia_idle, 12.0), ('gesture', M.lamia_gesture, 6.0)],
-         'lamia_fein': [('idle', M.lamia_idle, 12.0), ('gesture', M.lamia_gesture, 6.0)],
+         'werwoelfin_wild': [('idle', M.wolf_idle, 7.0), ('idle_b', M.wolf_idle_b, 10.5), ('track', M.wolf_track, 14.0), ('stretch', M.wolf_stretch, 10.5),
+                             ('gesture', M.wolf_gesture, 7.0)] + _weitere('werwoelfin_wild', 'wolf_menue'),
+         'fuchsmagierin_natur': [('idle', M.fuchs_idle, 8.0), ('idle_b', M.fuchs_idle_b, 10.0), ('gesture', M.fuchs_gesture, 5.0)] + _weitere('fuchsmagierin_natur', 'fuchs_menue'),
+         'lamia': [('idle', M.lamia_idle, 6.5), ('idle_b', M.lamia_idle_b, 6.5), ('gesture', M.lamia_gesture, 6.0)],
+         'lamia_fein': [('idle', M.lamia_idle, 6.5), ('idle_b', LM.lamia_idle_b, 9.0), ('gesture', M.lamia_gesture, 6.0)] + LM.CLIPS,
          'harpie_fein': [('idle', M.harpie_idle, 7.0), ('idle_b', M.harpie_idle_b, 7.0), ('scratch', M.harpie_scratch, 8.5), ('gesture', M.harpie_gesture, 5.0), ('flutter', M.harpie_flutter, 6.5)] + _weitere('harpie_fein', 'harpie_menue'),
          'harpie': [('idle', M.harpie_idle, 7.0), ('idle_b', M.harpie_idle_b, 7.0), ('gesture', M.harpie_gesture, 5.0)],
          'drachenmaid': [('idle', M.drache_idle, 12.0), ('gesture', M.drache_gesture, 4.5)],
          'drachenmaid_natur': [('idle', M.drache_natur_idle, 14.0), ('gesture', M.drache_natur_gesture, 5.0)],
          'drachenmaid_anmut': DM.CLIPS,
-         'feenkoenigin': [('idle', M.fee_idle, 12.0), ('gesture', M.fee_gesture, 7.0), ('wave', FM.fee_wave, 7.5), ('stretch', FM.fee_stretch, 16.5),
-                          ('pirouette', FM.fee_pirouette, 10.8)]}
+         'feenkoenigin': [('idle', M.fee_idle, 6.0), ('idle_b', FM.fee_idle_b, FM.RUHE_B), ('gesture', M.fee_gesture, 7.0), ('wave', FM.fee_wave, 7.5), ('stretch', FM.fee_stretch, 16.5),
+                          ('pirouette', FM.fee_pirouette, 10.8)] + getattr(FM, 'WEITERE', [])}
 
 
 # =============================================================================
@@ -371,7 +372,7 @@ def _clip(figur, einheit, name, fn, dauer):
             for n in FF.KNOCHEN:
                 for kanal in ('location', 'rotation_quaternion', 'scale'):
                     sk.pose.bones[n].keyframe_insert(kanal, frame=i)
-        for n in ('tongue1',):                  # die Zunge schiebt sich heraus (Pose.schub, Meter in der Ruhehaltung)
+        for n in ('tongue1', 'jaw'):            # die Zunge schiebt sich heraus, der Kiefer hakt aus (Pose.schub, Meter in der Ruhehaltung)
             if n in sk.pose.bones:
                 sk.pose.bones[n].location = figur.ruhe[n].inverted() @ getattr(p, 'schub', {}).get(n, Vector())
                 sk.pose.bones[n].keyframe_insert('location', frame=i)
@@ -415,7 +416,7 @@ def haende_messen(figur, einheit):
             ist = np.array([x.endswith(s) and x.startswith(DISTAL) for x in k])
             arm = np.array([x.endswith(s) and x.startswith(ARM) for x in k])
             probe.append(d[ist[d].all(axis=1)])
-            schwanz = np.array([x.startswith('tail') and x[4:].isdigit() and int(x[4:]) > 6 for x in k])
+            schwanz = np.array([einheit != 'drachenmaid_anmut' and x.startswith('tail') and x[4:].isdigit() and int(x[4:]) > 6 for x in k])
             ziel.append(d[~(arm | schwanz)[d].any(axis=1)])
         wahl[s] = (probe, ziel, np.concatenate([np.char.add(teile[j][0] + ' ', teile[j][2][d[:, 0]]) for j, d in enumerate(ziel) if len(d)]))
     if einheit in R.FORM:
@@ -425,6 +426,14 @@ def haende_messen(figur, einheit):
             return 0
     if einheit == 'harpie_fein':
         M.stand_messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
+    if einheit == 'lamia_fein':
+        LM.schwanz_messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
+        if 'schwanz' in E.ARGS:
+            return 0
+    if einheit == 'drachenmaid_anmut':
+        DM.schwanz_messen(figur, [c for c in CLIPS[einheit] if c[0] in E.ARGS] or CLIPS[einheit], E.log, FPS)
+        if 'schwanz' in E.ARGS:
+            return 0
     schlimm = 0
     nur = [a for a in E.ARGS if a in [c[0] for c in CLIPS[einheit]]]
     for name, fn, dauer in CLIPS[einheit]:
@@ -490,13 +499,19 @@ def laden(einheit):
         d['objekte']['Fuchsfeuer'] = 'Fuchsfeuer'
     if einheit == 'feenkoenigin':               # ebenso: Gelenk im Mittelfuss fuer den Spitzenstand
         FM.mittelfuss(ob[d['skelett']], ob[d['koerper']])
-    if einheit == 'drachenmaid_anmut':          # ebenso: Fingerknochen
-        DM.finger_anlegen(ob[d['skelett']], {n: ob[o] for n, o in d['objekte'].items()})
+        FM.handgelenke(ob[d['skelett']], ob[d['koerper']])
+    if einheit == 'drachenmaid_anmut':          # ebenso: Fingerknochen und zwoelf Schwanzknochen (die Clips der Sheets brauchen vier)
+        teile = {n: ob[o] for n, o in d['objekte'].items()}
+        DM.finger_anlegen(ob[d['skelett']], teile)
+        if E.MODUS == 'menue' or any('menue:' in a for a in E.ARGS):
+            DM.schwanz_anlegen(ob[d['skelett']], teile)
     figur = B.Figur(ob[d['skelett']], ob[d['koerper']], lambda s: arme[s], *(Vector(d[n]) for n in ('huefte', 'knie', 'knoechel')),
                     {n: ob[o] for n, o in d['objekte'].items()})
     figur.richtungen = figur.richtungen[:1]
     if einheit == 'feenkoenigin':
         figur.nach.append(FM.fuesse_schieben)
+    if einheit == 'lamia_fein':
+        figur.nach.append(LM.schieben)
     return figur
 
 
