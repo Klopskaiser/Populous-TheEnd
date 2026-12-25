@@ -331,7 +331,7 @@ Seit 2026-12-22, `ShamanStage` und `CampaignScreen`. Das Modell entsteht mit `to
 Clips `idle` und `gesture` mit, die Werwölfin dazu `track` und `stretch`; alle beginnen und enden in derselben Haltung. Das
 Material `campaign_fur` ersetzt das Spiel durch seinen Fell-Shader, Materialien `koerper…` zeigen die Punktfarben. Seit
 2026-12-23 alle sechs: `werewolf_wild`, `lamia`, `dragon_maid_graceful`, `fairy_queen`, `harpy`, `fox_mage`; `lamia` und `harpy` entstehen aus den Einheiten `lamia_fein` und
-`harpie_fein` (16 und 26 MB; aus `harpie_fein` entstehen seit 2026-12-23 auch die Sprites `shaman_harpy`). Die Drachenmaid ist seit 2026-12-23 `dragon_maid_graceful` (aus `drachenmaid_anmut`); `dragon_maid` (27 MB, aus `drachenmaid_natur`) bleibt als Variante liegen. Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
+`harpie_fein` (16 und 26 MB; aus `harpie_fein` entstehen seit 2026-12-23 auch die Sprites `shaman_harpy`, seit 2026-12-24 mit Adlerkopf, seit 2026-12-25 mit weißen Schwingen und ohne Ohren). Die Drachenmaid ist seit 2026-12-23 `dragon_maid_graceful` (aus `drachenmaid_anmut`); `dragon_maid` (27 MB, aus `drachenmaid_natur`) bleibt als Variante liegen. Die Porträts (192 × 192, transparent) schneidet `tools/einheiten/portraets.py` aus den
 Entwurfsbildern.
 
 ### Fahrzeuge und Golem — `models/units/<kind>.glb`

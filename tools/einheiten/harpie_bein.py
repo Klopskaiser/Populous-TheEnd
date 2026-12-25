@@ -232,14 +232,14 @@ def schuppen(ob):
     c = np.tile(f['grund'], (len(co), 1))
     c = F.mische(c, f['hell'], 0.75 * np.clip(ton[erste], 0, 1) + 0.25 * (art[erste] == 1))
     c = F.mische(c, f['tief'], 0.55 * np.clip(-ton[erste], 0, 1))
-    c = F.mische(c, F.srgb('#C98A4E'), 0.20 * np.clip(warm[erste], 0, 1))
+    c = F.mische(c, F.srgb(FARBEN.get('warm', '#C98A4E')), 0.20 * np.clip(warm[erste], 0, 1))
     c = F.mische(c, f['tief'], 0.50 * F.st(-0.05, -0.55, laengs))         # unter der Kante der oberen Schuppe dunkler
     c = F.mische(c, f['hell'], 0.35 * F.st(0.10, 0.45, laengs))
     c = F.mische(c, f['sohle'], 0.8 * (art[erste] == 2))
     fuge = np.clip(g * 0.055, 0.0009, 0.0021)
     c = F.mische(c, f['fuge'], 0.88 * (1 - F.st(0.35, 1.5, rand / fuge)))
     # Haut
-    m = F.srgb('#E6B08A')
+    m = F.srgb(FARBEN.get('haut', '#E6B08A'))
     h = np.tile(m, (len(co), 1))
     h = F.mische(h, f['fuge'], 0.55 * (1 - F.st(0.0, 0.0022, haut_rand)))
     c = np.where(haut[:, None], h, c)

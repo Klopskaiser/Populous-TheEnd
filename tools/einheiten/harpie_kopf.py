@@ -34,6 +34,7 @@ OBEN_S, UNTEN_S = _groesser(OBEN_S), _groesser(UNTEN_S)
 WINKEL = 0.0548                 # Schnabelwinkel (f): bis hier reicht die Spalte
 LOCH = (0.0102, 0.0930, -0.0096)                # Nasenloch: ganz auf dem Schnabel, vor den Federn
 FARBEN = {'horn': '#F2A51E', 'hell': '#FFC64A', 'spitze': '#B8741A', 'kante': '#7A4310', 'loch': '#5A3310', 'schlund': '#6A2A14', 'ring': '#F0A828'}
+FEDER = None                    # Form und Toene je Feder fuer eine andere Art, siehe harpie_arten.feder
 GEFIEDER = {'hell': '#EFEAE0', 'warm': '#C9B392', 'schaft': '#B5A58D', 'blau': '#3E6BDC'}
 
 
@@ -200,7 +201,7 @@ def gefieder(kopf, m, haaransatz, bis_z, stoff=None, saat=5, verlauf=None, flach
     q = (np.abs(x), f, z)
     auge, schnabel = _haut_frei(q, m)
     grenze = haaransatz(np.arctan2(x, f + 0.010))
-    gut = (auge > 1.0) & (schnabel > 0.0030) & (f < 0.085) & (F._ohr_spitz(q) > 0.0030) & (z < grenze + 0.012) & (bis_z(p, rng) if callable(bis_z) else p[:, 2] > bis_z)
+    gut = (auge > 1.0) & (schnabel > 0.0030) & (f < 0.085) & (~np.array(m.ohren) | (F._ohr_spitz(q) > 0.0030)) & (z < grenze + 0.012) & (bis_z(p, rng) if callable(bis_z) else p[:, 2] > bis_z)
     p, nr, x, f, z, grenze, auge = (c[gut] for c in (p, nr, x, f, z, grenze, auge))
     weit = np.sqrt(x ** 2 + (f - 0.062) ** 2 + (z + 0.020) ** 2)                        # Abstand vom Schnabelgrund
     mass = np.interp(weit, (0.012, 0.040, 0.080, 0.150, 0.240), (0.0032, 0.0050, 0.0072, 0.0098, 0.0098)) * np.clip(0.55 + 0.45 * (auge - 1) / 0.6, 0.55, 1.0)
@@ -231,6 +232,10 @@ def gefieder(kopf, m, haaransatz, bis_z, stoff=None, saat=5, verlauf=None, flach
         quer = np.cross(aus, r)
         lang, breit = mass[i] * 2.7 * rng.uniform(0.9, 1.15), mass[i] * 0.80
         lang *= 1 + 0.7 * float(F._glocke(p[i, 2] - 1.525, 0.05))       # im Halsstueck laenger: harpie_fein.strecken() staucht es danach
+        hebt = 0.0
+        if FEDER:
+            mal_lang, mal_breit, hebt, t = FEDER(x[i], f[i], z[i], weit[i], rng)
+            lang, breit = lang * mal_lang, breit * mal_breit
         blau = float(F.st(-0.042, -0.006, z[i] - grenze[i])) * rng.uniform(0.7, 1.0)
         grund = t['hell'] + (t['warm'] - t['hell']) * min(1.0, rng.uniform(0.0, 0.55) + 0.55 * float(F.st(0.02, 0.05, weit[i]) * (1 - F.st(0.07, 0.11, weit[i]))))
         grund = grund + (t['blau'] * rng.uniform(0.8, 1.15) - grund) * blau
@@ -241,7 +246,7 @@ def gefieder(kopf, m, haaransatz, bis_z, stoff=None, saat=5, verlauf=None, flach
         for s, w in reihen:
             c, nn, _, _ = baum.find_nearest((ort + r * lang * (s - 0.25)).tolist())
             c, nn = np.array(c), np.array(nn)
-            hoch = 0.0004 + 0.0016 * s * lang / 0.020 + (stoff(c) if stoff else 0.0)
+            hoch = 0.0004 + 0.0016 * s * lang / 0.020 + (stoff(c) if stoff else 0.0) + hebt * s * s
             if flach:
                 hoch *= flach(c)
             for v in (-1, 0, 1):

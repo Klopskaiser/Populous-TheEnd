@@ -6,6 +6,7 @@
 schreibt bilder/<einheit>_probe_<teil>.png (Workbench, Farbe je Punkt)."""
 import math
 import os
+import sys
 
 import bpy
 import numpy as np
@@ -78,6 +79,10 @@ def bauen(modul, einheit, teile):
     if hasattr(modul, 'einstellen'):
         modul.einstellen()
     m = modul.MASS
+    if 'bueste' in teile:               # Kopf mit Federn und Haar auf den Schultern (nur Harpie)
+        import harpie_arten
+        harpie_arten.bueste(einheit, sys.modules[__name__])
+        return
     if 'kopf' in teile:
         sk = bpy.data.objects.new('Skelett', bpy.data.armatures.new('Skelett'))
         bpy.context.scene.collection.objects.link(sk)

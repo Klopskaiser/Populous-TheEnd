@@ -16392,3 +16392,16 @@ keine Kette, weichere Übergänge zur Haut, drei starre Klauen statt Finger, Aug
 `config/version` in `project.godot` auf 1.3, Tag `v1.3`. Seit 1.2 neu: Kampagnenmenü als Sonnensystem mit allen sechs Schamaninnen in 3D,
 Missionen I.2 bis I.4, wilde Tiere mit Jagd, Wetter, Göttervision und Stampede, Schadenszauber an Goleminnen, neue Ausbildungshalle,
 Kartenflora sowie neues Aussehen von Werwölfin, Fuchsmagierin, Harpie, Drachenmaid und Lamia.
+
+## Harpie mit Adlerkopf (2026-12-24)
+
+Nutzervorgabe: Der Kopf der Harpie sah zu sehr nach Taube aus. Aus zwei Entwürfen (Rabe, Adler) wählte der Nutzer den Adler und ließ ihn einbauen. Beschreibung in
+`docs/game_spec.md` „Vogelkopf und Bewegung der Harpie“, Bau in `tools/einheiten/LIESMICH.md` „Adlerkopf der Harpie“.
+
+- **Ersetzt:** `assets/models/shamans/harpy.glb`, alle Sheets in `assets/units/shaman_harpy`, `portrait_harpy.png` (jetzt im Dreiviertelprofil) und das Handbuchbild. Clips und Bilderzahlen unverändert.
+- **Falle:** Am Haken folgte ein Teil des Unterschnabels dem Kopf, beim Öffnen zogen sich Fäden durch den Schnabel. Sichtbar nur in Bewegung, nicht im Standbild (`harpie_arten.kiefer`, `LUFT`).
+- **Geprüft:** Hände in allen acht Menüclips frei, Schwerpunkt mindestens 14 mm innerhalb der Standfläche; Sheets nur in `fly` an den Flügelspitzen angeschnitten (wie bisher); Bilder im Kampagnenmenü und
+  mit `diag_shaman_looks`; Ladecheck ohne Fehler; Testsuite in zehn Teilen 23568 bestanden, 0 fehlgeschlagen.
+- **Nachgebessert am 2026-12-25** (Nutzervorgabe: nicht braun in braun, keine Ohren): aus zwei Entwürfen wählte der Nutzer `adler_schwingen` (weiße Schwingen, braune Spitzen); Modell, Sheets, Porträt und
+  Handbuchbild neu, Messwerte in den Menüclips unverändert gut, Ladecheck ohne Fehler, Testsuite in zehn Teilen 23568 bestanden, 0 fehlgeschlagen.
+- **Offen:** Abnahme durch den Nutzer. Rabe, brauner Adler und `adler_decken` bleiben als Entwürfe in `harpie_arten.py`.

@@ -15,9 +15,11 @@ Schalen; was es dafuer braucht, steht im Netz des Koerpers:
 
 Alles andere (Gesicht, Krallen, Schmuck) behaelt seine Materialien aus einheit_bauen.py.
 """
+import importlib
 import json
 import math
 import os
+import sys
 
 import numpy as np
 import bpy
@@ -88,14 +90,19 @@ def wolf_gesture(fig, t, dauer):
     return fig.folge([(0.0, ruhe), (0.17, P(duckt)), (0.36, P(heult), 'aus'), (0.68, P(lang)), (1.0, ruhe)], t / dauer)
 
 
+def _weitere(einheit, modul):
+    """Einlagen aus einem eigenen Modul, nur geladen, wenn diese Figur gebaut wird."""
+    return importlib.import_module(modul).CLIPS if einheit in sys.argv else []
+
+
 CLIPS = {'werwoelfin': [('idle', wolf_idle, 10.0), ('gesture', wolf_gesture, 5.0)],
          'werwoelfin_wild': [('idle', M.wolf_idle, 14.0), ('track', M.wolf_track, 14.0), ('stretch', M.wolf_stretch, 10.5),
                              ('gesture', M.wolf_gesture, 7.0)],
          'fuchsmagierin_natur': [('idle', M.fuchs_idle, 16.0), ('gesture', M.fuchs_gesture, 5.0)],
          'lamia': [('idle', M.lamia_idle, 12.0), ('gesture', M.lamia_gesture, 6.0)],
          'lamia_fein': [('idle', M.lamia_idle, 12.0), ('gesture', M.lamia_gesture, 6.0)],
-         'harpie_fein': [('idle', M.harpie_idle, 14.0), ('scratch', M.harpie_scratch, 8.5), ('gesture', M.harpie_gesture, 5.0), ('flutter', M.harpie_flutter, 6.5)],
-         'harpie': [('idle', M.harpie_idle, 10.0), ('gesture', M.harpie_gesture, 5.0)],
+         'harpie_fein': [('idle', M.harpie_idle, 7.0), ('idle_b', M.harpie_idle_b, 7.0), ('scratch', M.harpie_scratch, 8.5), ('gesture', M.harpie_gesture, 5.0), ('flutter', M.harpie_flutter, 6.5)] + _weitere('harpie_fein', 'harpie_menue'),
+         'harpie': [('idle', M.harpie_idle, 7.0), ('idle_b', M.harpie_idle_b, 7.0), ('gesture', M.harpie_gesture, 5.0)],
          'drachenmaid': [('idle', M.drache_idle, 12.0), ('gesture', M.drache_gesture, 4.5)],
          'drachenmaid_natur': [('idle', M.drache_natur_idle, 14.0), ('gesture', M.drache_natur_gesture, 5.0)],
          'drachenmaid_anmut': DM.CLIPS,
@@ -468,7 +475,7 @@ def haende_messen(figur, einheit):
 
 
 def _zwischenstand(einheit):
-    return os.path.join(E.BASIS, 'werkbank', 'menue_%s%s.blend' % (einheit, '_entwurf' if 'entwurf' in E.ARGS else ''))
+    return os.path.join(E.BASIS, 'werkbank', 'menue_%s%s.blend' % (einheit, ('_entwurf' if 'entwurf' in E.ARGS else '') + E.ART_ENDUNG))
 
 
 def laden(einheit):
@@ -544,7 +551,7 @@ def exportieren(figur, einheit):
     figur.sk.select_set(True)
     for o in figur.objekte.values():
         o.select_set(True)
-    pfad = os.path.join(E.BASIS, 'werkbank', 'entwurf_%s.glb' % DATEI[einheit]) if entwurf else os.path.join(ZIEL, DATEI[einheit] + '.glb')
+    pfad = os.path.join(E.BASIS, 'werkbank', 'entwurf_%s.glb' % (DATEI[einheit] + E.ART_ENDUNG)) if entwurf else os.path.join(ZIEL, DATEI[einheit] + '.glb')
     if 'probe' in E.ARGS:                        # volle Clips zum Begutachten, das Spiel bleibt unberuehrt
         pfad = os.path.join(E.BASIS, 'werkbank', 'probe_%s.glb' % DATEI[einheit])
     bpy.ops.export_scene.gltf(filepath=pfad, export_format='GLB', use_selection=True, export_animations=True,

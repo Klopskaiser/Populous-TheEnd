@@ -114,7 +114,7 @@ Schuppen als Zellen um Keimpunkte (`keime`). Maße stehen in `FORM` und `ZEHEN` 
 zwei Knochen (`zeh1a.L` bis `zeh3b.R`). `vogelbein` in `menue_clips.py` hält die Ballen fest, die Haltung steht in `HARPIE`.
 `stand_messen` rechnet je Clip nach, ob der Schwerpunkt des Körpers über den stehenden Ballen und Zehen liegt; Zeile „Stand in idle: …“.
 
-**Harpie mit Schnabel** (seit 2026-12-23 im Menü und in den Sheets, Aussehen und Bewegungen abgenommen): `harpie_kopf.py` (Vogelkopf mit
+**Harpie mit Schnabel** (seit 2026-12-23 im Menü und in den Sheets, Bewegungen abgenommen; der Kopf ist seit 2026-12-24 der Adler, siehe unten): `harpie_kopf.py` (Vogelkopf mit
 Amselschnabel, `gefieder` für Gesicht und Hals) und `STRECKUNG` und `HALS` in `harpie_fein.py` (Rumpf und Hals kürzer, Beine länger, zuletzt
 auf Netz und Knochen gerechnet). Die Federn laufen nach `harpie_fein.verlauf()` in die Haut aus, unter Halsband und Trägern flach
 (`unter_stoff`); die Naht von Kopf und Rumpf liegt unter dem Halsband (`einstellen()`). Schnabelgröße: `GROSS`, `BREIT`, `LOCH`; das
@@ -124,6 +124,21 @@ schreibt Bild 1 nach `werkbank\entwurf_harpy.glb`, `harpie_fein probe top` nur d
 stehen lassen und in 0,1 bis 0,2 s zur nächsten springen. In den Sheets hat jedes Bild seine eigene Haltung ohne Zwischenbilder.
 **Breite:** `SCHMAL` in `harpie_fein.py` (0,85) macht den Rumpf seitlich schmaler als gebaut, `breite()` rückt Hüftgelenke, Beine und Arme nach
 innen, ohne sie dünner zu machen. Wer den Wert ändert, muss die Gewichtsverlagerung in den Clips nachstellen (`x` in `ein`, `links`, `rechts`).
+**Adlerkopf der Harpie** (`harpie_arten.py`, seit 2026-12-24 die Harpie im Spiel): Der Nutzer fand den Amselkopf zu sehr nach Taube, bekam Rabe
+und Adler als Standbild und wählte den Adler (Schnabel nicht zu kurz, Haken flach, Oberteil Leder mit goldener Borte). Ohne Angabe baut
+`harpie_fein` in allen Modi `adler_schwingen` (`IM_SPIEL`); Maße und Farben stehen in `ARTEN` und ersetzen beim Start die Werte aus `harpie_kopf.py`,
+`harpie_fein.py`, `harpie_bein.py` und `einheit_bauen.FARBEN`. Wer am Aussehen dreht, ändert also `ARTEN`, nicht die Vorgaben dort.
+`rabe` (Kolkrabe, dunkle Haut) bleibt als Entwurf: `harpie_fein bild stand 0 rabe`, `harpie_fein probe bueste rabe`,
+`harpie_fein menue bau entwurf rabe`; andere Modi bricht `einheit_bauen.py` damit ab, damit er nichts im Spiel überschreibt.
+Vergleiche: `bilder\harpie_kopfvarianten.png`, `bilder\harpie_adler_vergleich.png`.
+**Mehr Weiß, keine Ohren** (Nutzervorgabe 2026-12-25): Der erste Adler wirkte braun in braun, die spitzen Ohren sollten weg. Gewählt und im Spiel
+ist `adler_schwingen` (weiße Schwingen mit braunen Spitzen). Nicht gewählt, aber noch baubar: `adler_decken` (weiße Deckfedern, dunkle Schwingen) und
+`adler` (braun, mit Ohren). Beide neuen übernehmen Kopfform und Kleidung aus `ARTEN['adler']` und haben weißen Hals und weiße Schopfspitzen.
+Stellen: `schwingen` (Farben), `deckwahl` (Mischung der kleinen Federn), `schopf`, `ohren`. Vergleich: `bilder\harpie_adler_weiss_vergleich.png`.
+**Falle Unterschnabel:** Der Haken reicht vor dem Unterschnabel unter die Spalte und muss am Kopf bleiben (`harpie_arten.kiefer`). Trifft die
+Regel auch den Rand des Unterschnabels, ziehen sich beim Öffnen gelbe Fäden zwischen beiden Hälften. `LUFT` weitet die Spalte an der Spitze,
+damit beide Netze getrennt bleiben. Im Standbild sieht man das nicht: nach jeder Änderung am Schnabel `gesture` bei 1,65 s ansehen. Die
+Schnabelspitze für `preen` rechnet `harpie_arten.spitze()` selbst aus.
 **Scharren und Flattersprung:** `harpie_scratch` und `harpie_flutter` in `menue_clips.py`, Takt und Zahl der Schläge in `FLATTERN`. In der Luft
 hängen die Fußziele an der Höhe des Körpers. `harpie_fein menue messen scratch` prüft Schwerpunkt, tiefsten Punkt (Krallen beim Scharren bis
 1 cm im Boden sind gewollt) und Hände.

@@ -47,6 +47,16 @@ class MASS(F.Mass):
     lippe, lid_ton, braue = '#B75F58', '#A5705F', '#22306E'
 
 
+# Stellschrauben der Kopfvarianten (harpie_arten.py); hier stehen die Werte der Fassung im Spiel
+PONY = 0.55                     # Anteil der Straehnen, die vorn ins Gesicht fallen
+NABEL = '#7E4532'
+TOP = ('#40445A', '#8A93BE')     # Oberteil: Stoff, Borte
+ARMFLAUM = '#D8CFC0'            # Haut unter den Deckfedern
+DECKWAHL = (0.30, 0.25, 0.30, 0.15)    # Anteile von hp_feder, hp_feder_b, hp_decke, hp_decke_b in den kleinen Federn am Unterarm
+SCHOPFSPITZE = 'hp_feder'
+HALSFLAUM = K.GEFIEDER['warm']  # Haut unter dem auslaufenden Gefieder
+zusatz = lambda kopf, m: []     # weitere Federn am Kopf
+
 FARBEN = {
     'hf_weiss': '#EFE9DC', 'hf_iris': '#D9851C', 'hf_rand': '#5E3208', 'hf_pupille': '#0C0706', 'hf_glanz': '#FFFFFF',
 }
@@ -168,13 +178,13 @@ def rumpf_netz(rumpf_dazu=None, h=0.0036, ziel=26000):
     ax = np.abs(co[:, 0])
     rgb = F.mische(rgb, tief, 0.30 * F._glocke(ax, 0.010) * (co[:, 1] < 0) * F.st(1.00, 1.04, co[:, 2]) * (1 - F.st(1.18, 1.22, co[:, 2])))
     n = F.nabel_ort(m)
-    rgb = F.mische(rgb, F.srgb('#7E4532'), 0.85 * F._glocke(np.sqrt(co[:, 0] ** 2 + ((co[:, 2] - n[2]) / 1.5) ** 2), 0.0050) * (co[:, 1] < 0))
+    rgb = F.mische(rgb, F.srgb(NABEL), 0.85 * F._glocke(np.sqrt(co[:, 0] ** 2 + ((co[:, 2] - n[2]) / 1.5) ** 2), 0.0050) * (co[:, 1] < 0))
     rgb = F.mische(rgb, tief, 0.25 * F.st(0.3, 1.0, -no[:, 2]) * (co[:, 1] < 0.0) * (co[:, 2] > 1.2) * (ax < 0.2))
     Lb, f = arm_punkte(1)[1], arm_punkte(1)[4]                  # unter den Deckfedern hell
     t = (ax - Lb.x) * f.x + (co[:, 1] - Lb.y) * f.y + (co[:, 2] - Lb.z) * f.z
-    rgb = F.mische(rgb, F.srgb('#D8CFC0'), F.st(0.000, 0.022, t) * (ax > 0.28))
+    rgb = F.mische(rgb, F.srgb(ARMFLAUM), F.st(0.000, 0.022, t) * (ax > 0.28))
     # heller Flaum unter dem auslaufenden Gefieder
-    rgb = F.mische(rgb, F.srgb(K.GEFIEDER['warm']), 0.90 * F.st(0.05, 0.95, verlauf(co)))
+    rgb = F.mische(rgb, F.srgb(HALSFLAUM), 0.90 * F.st(0.05, 0.95, verlauf(co)))
     F.farbe_setzen(ob, rgb)
     return ob
 
@@ -209,7 +219,7 @@ def deckfedern_bauen():
                 nn = (aus - u * aus.dot(u)).normalized()
                 klein = min(1.0, 0.45 + 0.55 * max(0.0, (t + 0.034) / 0.075)) * (1.0 - 0.25 * max(0.0, (t - 0.24) / 0.10))
                 H.feder(bm, ort - aus * 0.0015, u, nn, 0.066 * klein * rng.uniform(0.9, 1.15), 0.0145 * klein * rng.uniform(0.9, 1.1),
-                        int(rng.choice([0, 1, 3, 4], p=[0.30, 0.25, 0.30, 0.15])), dick=0.0022, bogen=rng.uniform(-0.05, 0.05), seg=6)
+                        int(rng.choice([0, 1, 3, 4], p=DECKWAHL)), dick=0.0022, bogen=rng.uniform(-0.05, 0.05), seg=6)
         ob = E.objekt('Deckfedern' + e, bm, H.MATS_FLUEGEL)
         teile.append(ob)
     return teile
@@ -249,7 +259,7 @@ def haar_bauen(haut, skelett):
         ort, aus = F.kopfhaut(m, haaransatz, n, rng, 0.004)
         n = len(ort)
         x, f, z0 = (ort[:, 0] - m.ort[0]) / (m.mass * m.breit), -(ort[:, 1] - m.ort[1]) / m.mass, (ort[:, 2] - m.ort[2]) / m.mass
-        pony = (f > 0.045) & (rng.rand(n) < 0.55)
+        pony = (f > 0.045) & (rng.rand(n) < PONY)
         lang = rng.uniform(lang_von, lang_bis, n) * np.where(pony, 0.44, 1.0) * (1 + 0.25 * F.st(0.0, 0.08, z0))
         plus = rng.uniform(plus_von, plus_bis, n)
         wind = np.stack([np.full(n, 0.45), np.full(n, 0.75), np.full(n, -0.10)], axis=1)
@@ -287,7 +297,7 @@ def haar_bauen(haut, skelett):
         u = V(dx, dy, dz).normalized()
         nn = (Z - u * Z.dot(u)).normalized()
         H.feder(bm, F.welt(x, f, z, m), u, nn, lang, breit, 0, 1, ab=0.70, bogen=0.10, dick=0.0026, kipp=14)
-    schopf = E.objekt('Federschopf', bm, [E.STAMMESFARBE, 'hp_feder'])
+    schopf = E.objekt('Federschopf', bm, [E.STAMMESFARBE, SCHOPFSPITZE])
     if skelett is None:
         return [haar, kappe, schopf]
     haut.gewichte(haar, skelett, erlaubt=['neck', 'chest'])
@@ -336,7 +346,7 @@ def unter_stoff(c):
 
 
 def oberteil():
-    return F.oberteil_bauen(MASS, schnitt, '#40445A', '#8A93BE', borte_breit=0.0055, h=0.0022, ziel=20000)
+    return F.oberteil_bauen(MASS, schnitt, *TOP, borte_breit=0.0055, h=0.0022, ziel=20000)
 
 
 # =============================================================================
@@ -356,7 +366,7 @@ def fuer_sheets(teile):
             if E.MODUS == 'sheets':                         # ein Auge ist im Spiel kaum einen Bildpunkt breit: samt Ring dunkel
                 co, _ = F.punkte(o)
                 mitte = gedehnt(F.auge_welt(0, 0, 0, 1, MASS)) + V(0, 0, -H.GRUND)
-                nah = np.linalg.norm((np.abs(co[:, 0]) - mitte.x, co[:, 1] - mitte.y, co[:, 2] - mitte.z), axis=0) < 0.0215
+                nah = np.linalg.norm((np.abs(co[:, 0]) - mitte.x, co[:, 1] - mitte.y, co[:, 2] - mitte.z), axis=0) < 0.0175
                 nah &= (rgb[:, 0] > 2.2 * rgb[:, 2]) | o.name.startswith(('Augen', 'Lid'))
                 rgb[nah] = F.srgb('#3A2208')
             if o.name.startswith('Haar'):
@@ -452,6 +462,9 @@ def figur_bauen():
     neu.gewichte(top, skelett)
     gesicht.append(K.gefieder(koerper, m, haaransatz, lambda p, rng: verlauf(p) > 0.01, verlauf=verlauf, flach=unter_stoff))
     neu.gewichte(gesicht[-1], skelett)
+    for o in zusatz(koerper, m):
+        E.starr(o, skelett, 'head')
+        gesicht.append(o)
     federn = deckfedern_bauen()
     for o in federn:
         neu.gewichte(o, skelett)

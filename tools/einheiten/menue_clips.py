@@ -529,28 +529,41 @@ def harpie_pose(k, atem=0.0):
     return p
 
 
+def _halt(t0, t1, dreh, seit=0.0, nick=-6.0):
+    """Schluessel: der Kopf der Harpie steht von t0 bis t1 still in dieser Blickrichtung."""
+    return [(z, dict(kopf_dreh=dreh, kopf_seit=seit, kopf_nick=nick, hals_dreh=0.35 * dreh)) for z in (t0, t1)]
+
+
 def harpie_idle(fig, t, dauer):
-    """Steht auf den Ballen und sieht sich ruckartig um wie ein Vogel. Dann verlagert sie das Gewicht auf das
-    linke Bein, zieht das rechte hoch, rollt die Krallen ein, streckt sie einmal und setzt den Fuss wieder ab. Dazwischen
+    """Teil 1 der Ruhe: steht auf den Ballen, sieht sich ruckartig um wie ein Vogel und ruckt die Fluegel zurecht. Dazwischen
     haelt sie still: die Wechsel dauern nur 0,15 bis 0,45 s (Nutzervorgabe 2026-12-23: ruckartig wie ein Vogel)."""
-    blick = lambda t0, dreh, seit=0.0, nick=-6.0: [(t0, dict(kopf_dreh=dreh, kopf_seit=seit, kopf_nick=nick, hals_dreh=0.35 * dreh))]
-    halt = lambda t0, t1, *a: blick(t0, *a) + blick(t1, *a)
+    keys = [
+        *_halt(0.9, 1.0, 0), *_halt(1.25, 2.6, 24, 0), *_halt(2.85, 3.9, 12, 13), *_halt(4.20, 5.9, -22, 0), *_halt(6.15, 6.6, 0, 0),
+        (4.85, dict(luft=0)), (5.03, dict(luft=0.06)), (5.21, dict(luft=0.01)), (5.39, dict(luft=0.06)), (5.60, dict(luft=0)),
+    ]
+    k = spur(keys, t, dauer, HARPIE)
+    p = harpie_pose(k, 0.5 + 0.5 * welle(t, dauer / 2, -0.25))
+    blinzeln(p, t, (0.95, 3.3, 4.05, 6.0), dauer=0.18)
+    return p
+
+
+def harpie_idle_b(fig, t, dauer):
+    """Teil 2 der Ruhe: verlagert das Gewicht auf das linke Bein, zieht das rechte hoch, rollt die Krallen ein, streckt sie
+    einmal und setzt den Fuss wieder ab."""
     ein = dict(x=0.125, seit=-1.0, becken_seit=3.0, becken_dreh=-2.0, dreh=1.0, y=-0.030, vor=6.0)
     luft = dict(r_hoch=0.185, r_vor=-0.060, r_seit=-0.012, r_kipp=-34.0, r_krall=34.0, r_aus=4.0)
     keys = [
-        *halt(0.9, 1.0, 0), *halt(1.25, 2.6, 24, 0), *halt(2.85, 3.9, 12, 13),
-        (4.05, dict(x=0.0, y=-0.027, seit=0, becken_seit=0, becken_dreh=-5, dreh=3, vor=5, luft=0)), (4.50, dict(ein, l_neig=-4)),
-        (4.45, dict(r_hoch=0, r_vor=-0.105, r_seit=0.010, r_kipp=0, r_krall=0, r_aus=14)), (4.62, dict(r_hoch=0.075, r_kipp=-4, r_krall=6)), (4.90, dict(luft, luft=0.055)),
-        *halt(4.15, 5.4, 0, 0), *halt(5.65, 7.0, -20, 0, 2.0), *halt(7.25, 8.2, -20, -12, 6.0),
-        (6.6, dict(r_krall=34)), (6.75, dict(r_krall=-6, r_kipp=-22)), (7.45, dict(r_krall=-6, r_kipp=-22)), (7.60, dict(r_krall=38, r_kipp=-34)),
-        (9.10, dict(luft, luft=0.055, r_krall=38)), (9.32, dict(r_krall=2, r_hoch=0.085, r_kipp=-6)), (9.50, dict(r_hoch=0, r_vor=-0.105, r_seit=0.010, r_kipp=0, r_krall=0, r_aus=14)),
-        (9.50, dict(ein, luft=0.02)), (9.95, dict(x=0.0, y=-0.027, seit=0, becken_seit=0, becken_dreh=-5, dreh=3, vor=5, luft=0)),
-        *halt(8.45, 10.4, 5, 0), *halt(10.65, 12.2, -22, 0), *halt(12.45, 13.1, 0, 0),
-        (11.2, dict(luft=0)), (11.38, dict(luft=0.06)), (11.56, dict(luft=0.01)), (11.74, dict(luft=0.06)), (11.95, dict(luft=0)),     # ruckt die Fluegel zurecht
+        (0.65, dict(x=0.0, y=-0.027, seit=0, becken_seit=0, becken_dreh=-5, dreh=3, vor=5, luft=0)), (1.10, dict(ein, l_neig=-4)),
+        (1.05, dict(r_hoch=0, r_vor=-0.105, r_seit=0.010, r_kipp=0, r_krall=0, r_aus=14)), (1.22, dict(r_hoch=0.075, r_kipp=-4, r_krall=6)), (1.50, dict(luft, luft=0.055)),
+        *_halt(0.75, 2.0, 0, 0), *_halt(2.25, 3.6, -20, 0, 2.0), *_halt(3.85, 4.8, -20, -12, 6.0),
+        (3.20, dict(r_krall=34)), (3.35, dict(r_krall=-6, r_kipp=-22)), (4.05, dict(r_krall=-6, r_kipp=-22)), (4.20, dict(r_krall=38, r_kipp=-34)),
+        (5.70, dict(luft, luft=0.055, r_krall=38)), (5.92, dict(r_krall=2, r_hoch=0.085, r_kipp=-6)), (6.10, dict(r_hoch=0, r_vor=-0.105, r_seit=0.010, r_kipp=0, r_krall=0, r_aus=14)),
+        (6.10, dict(ein, luft=0.02)), (6.55, dict(x=0.0, y=-0.027, seit=0, becken_seit=0, becken_dreh=-5, dreh=3, vor=5, luft=0)),
+        *_halt(5.05, 6.2, 5, 0), *_halt(6.40, 6.8, 0, 0),
     ]
     k = spur(keys, t, dauer, HARPIE)
-    p = harpie_pose(k, 0.5 + 0.5 * welle(t, dauer / 4, -0.25))
-    blinzeln(p, t, (0.95, 3.3, 5.5, 7.1, 7.4, 10.5, 12.3), dauer=0.18)
+    p = harpie_pose(k, 0.5 + 0.5 * welle(t, dauer / 2, -0.25))
+    blinzeln(p, t, (2.1, 3.7, 4.0, 5.1), dauer=0.18)
     return p
 
 

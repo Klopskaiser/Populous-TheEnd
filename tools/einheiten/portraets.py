@@ -19,7 +19,7 @@ AUSSCHNITT = {
     'lamia': ('lamia_fein_stand0_kopf', 754, 126, 332),
     'dragon_maid': ('drachenmaid_anmut_kopf', 730, 5, 450),
     'fairy_queen': ('feenkoenigin_ruhe', 306, 100, 270),
-    'harpy': ('harpie_fein_stand0_kopf', 126, 36, 384),
+    'harpy': ('harpie_fein_stand0_kopf', 752, 36, 384),
     'fox_mage': ('fuchsmagierin_natur_kopf', 105, 74, 390),
 }
 
