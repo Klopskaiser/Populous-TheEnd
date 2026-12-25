@@ -39,6 +39,16 @@ const WALK_CLIP_STRIDE: float = 2.635
 ## The same for one loop of crab_walk (crab walk, 2026-11-18): 1,020 m (old model 0,997).
 const CRAB_CLIP_STRIDE_DEMON: float = 1.020
 
+## The other look (user spec 2026-12-25, options menu, GameSettings.demon_ballerina): the same figure
+## with the sneaker ballerinas. Only the model and the strides of its clips change, no value of the
+## game. Read once, so that a golem keeps her model when the switch is flipped.
+const MODEL_FILE: String = "models/units/golem_demon.glb"
+const MODEL_FILE_BALLERINA: String = "models/units/golem_demon_ballerina.glb"
+const WALK_CLIP_STRIDE_BALLERINA: float = 2.666
+const CRAB_CLIP_STRIDE_BALLERINA: float = 1.032
+
+var _ballerina: bool = GameSettings.demon_ballerina()
+
 
 func _init() -> void:
 	super._init()
@@ -278,7 +288,7 @@ func crab_switch_time() -> float:
 
 
 func crab_stride() -> float:
-	return CRAB_CLIP_STRIDE_DEMON
+	return CRAB_CLIP_STRIDE_BALLERINA if _ballerina else CRAB_CLIP_STRIDE_DEMON
 
 
 ## He turns 15 % faster than the golem of his size, standing and seated (user spec 2026-11-18).
@@ -349,7 +359,7 @@ func status_text() -> String:
 # --- Build ----------------------------------------------------------------------------
 
 func model_file() -> String:
-	return "models/units/golem_demon.glb"
+	return MODEL_FILE_BALLERINA if _ballerina else MODEL_FILE
 
 
 ## Since 2026-12-07 the refined model, scaled evenly like the golem's (Golem.model_scale,
@@ -385,7 +395,7 @@ func kick_anim_back() -> float:
 
 
 func walk_clip_speed() -> float:
-	return WALK_CLIP_STRIDE * MODEL_SCALE_Y
+	return (WALK_CLIP_STRIDE_BALLERINA if _ballerina else WALK_CLIP_STRIDE) * MODEL_SCALE_Y
 
 
 func rise_depth() -> float:

@@ -16683,3 +16683,12 @@ kürzer, hoch gebunden. Beschreibung in `docs/game_spec.md` „Schlangenkopf der
 - **Geprüft:** Hände und Zopf in allen neun Menüclips frei (Zopf in `tail` für einen Moment 4 mm im Rücken), Schwanz gegen die Figur frei; kein Sheet angeschnitten; Bilder aus der Menübühne von vorn und hinten, aus dem
   Kampagnenmenü und mit `diag_shaman_looks`; Ladecheck ohne Fehler; Testsuite in sechs Teilen 23649 bestanden, 1 fehlgeschlagen (`test_mission_wolf6.gd`, „they storm in“, die Mission wurde währenddessen geändert; danach einzeln 135 bestanden, 0 fehlgeschlagen).
 - **Abgenommen** am 2026-12-25.
+
+## Dämonengolemin mit Ballerinas, Schalter in den Optionen (2026-12-25)
+
+Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, sonst bleibt das alte. Beschreibung in `docs/game_spec.md` „Dämonengolemin mit Ballerinas“.
+
+- **Neu:** `assets/models/units/golem_demon_ballerina.glb` aus der Werkstatt, `GameSettings.demon_ballerina` (Vorgabe aus). Nur Modell und Schrittlängen wechseln, keine Spielregel.
+- **Nachgebessert** am selben Tag: Modell neu mit kräftigerem Rosa und Weiß, ohne aufgemalte Schleife; Golem- und Menütests 2625 bestanden, 0 fehlgeschlagen.
+- **Geprüft:** Menü und beide Modelle nebeneinander als Bild, Speichern und Neuladen der Einstellung; Ladecheck ohne Fehler; Testsuite in vier Teilen 23773 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
+- **Abgenommen** am 2026-12-25; der Schalter bleibt als Vorgabe aus.

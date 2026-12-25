@@ -562,6 +562,16 @@ func _build_options_page() -> Control:
 		GameSettings.set_weather_reduced(index == 1))
 	vb.add_child(weather_quality)
 
+	# The demon golem's other model (2026-12-25), persisted via GameSettings.
+	var ballerina_check: CheckButton = CheckButton.new()
+	ballerina_check.text = "Dämonengolemin mit Ballerinas"
+	UiTheme.style_button(ballerina_check)
+	ballerina_check.tooltip_text = "An: neues Modell mit Sneaker-Ballerinas. Aus: bisheriges Modell mit " \
+		+ "Jeansschuhen. Nur das Aussehen, gilt für neu erscheinende Dämonengoleminnen."
+	ballerina_check.button_pressed = GameSettings.demon_ballerina()
+	ballerina_check.toggled.connect(GameSettings.set_demon_ballerina)
+	vb.add_child(ballerina_check)
+
 	# Window resolution (bug backlog #1), persisted via GameSettings.
 	var resolution_label: Label = Label.new()
 	resolution_label.text = "Auflösung"

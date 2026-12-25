@@ -59,6 +59,7 @@ func _initialize() -> void:
 		var file_failed: int = 0
 		var file_start: int = Time.get_ticks_msec()
 		seed(TestBase.TEST_SEED)   # deterministic RNG per file (see TestBase)
+		GameSettings.preview_demon_ballerina(false)   # not what the player chose in the options
 		for method in instance.get_method_list():
 			var name: String = method.name
 			if not name.begins_with("test_"):

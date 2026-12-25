@@ -421,6 +421,38 @@ func test_he_has_the_golems_build() -> void:
 	_free_world(w)
 
 
+## The other look (user spec 2026-12-25, options menu): model and strides change, no value of the game.
+func test_the_ballerina_look_changes_only_the_model() -> void:
+	var w: Dictionary = _make_world()
+	var old: DemonGolem = _demon(w, 0, Vector3(50, 5, 50))
+	GameSettings.preview_demon_ballerina(true)
+	var d: DemonGolem = _demon(w, 0, Vector3(80, 5, 80))
+	check(d.model_file() == "models/units/golem_demon_ballerina.glb", "switched on: the ballerinas")
+	check(old.model_file() == "models/units/golem_demon.glb", "who stands already keeps her model")
+	GameSettings.preview_demon_ballerina(false)
+	check(d.model_file() == "models/units/golem_demon_ballerina.glb", "and so does she when it is switched off")
+	check_near(d.walk_clip_speed(), 2.666 * Golem.MODEL_SCALE_Y, "her own walk stride")
+	check_near(d.crab_clip_speed(), 1.032 * Golem.MODEL_SCALE_Y, "and crab stride")
+	check(d.max_health == old.max_health and d.speed == old.speed, "same health and speed")
+	check_near(d.slam_radius(), old.slam_radius(), "same slam")
+	check_near(d.sit_kick_to(), old.sit_kick_to(), "same seated kick")
+	check_near(d.kick_front_share(), old.kick_front_share(), "same standing kick")
+	var a: Node3D = AssetLibrary.instantiate_model(old.model_file())
+	var b: Node3D = AssetLibrary.instantiate_model(d.model_file())
+	check(a != null and b != null, "both models are there")
+	if a != null and b != null:
+		var pa: AnimationPlayer = a.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		var pb: AnimationPlayer = b.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		check(b.find_child("Flag", true, false) is MeshInstance3D, "the tribe colour has its place")
+		for clip in pa.get_animation_list():
+			check(pb.has_animation(clip), "she has the clip %s" % clip)
+			if pb.has_animation(clip):
+				check_near(pb.get_animation(clip).length, pa.get_animation(clip).length, "%s as long" % clip, 0.001)
+		a.free()
+		b.free()
+	_free_world(w)
+
+
 # --- Tempo der Angriffe ---------------------------------------------------------------
 
 func test_all_attacks_are_fifteen_percent_faster_than_a_golems_of_the_same_size() -> void:

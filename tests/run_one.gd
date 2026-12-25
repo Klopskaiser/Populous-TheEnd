@@ -20,6 +20,7 @@ func _initialize() -> void:
 	# different RNG stream than the suite, and an RNG-dependent test looked
 	# flaky here while being perfectly reproducible there.
 	seed(TestBase.TEST_SEED)
+	GameSettings.preview_demon_ballerina(false)   # not what the player chose in the options
 	var only: String = args[1] if args.size() > 1 else ""
 	for method in instance.get_method_list():
 		var name: String = method.name

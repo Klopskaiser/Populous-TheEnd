@@ -1310,6 +1310,19 @@ Vier Arten: sonnig (wie zuvor), neblig, Regen, Sturm. Nacht und Beleuchtung sind
   (`test_walking_through_units_goes_with_trampling_from_level_one`, `test_summoned_he_walks_through_units`,
   `test_from_stage_one_he_walks_through_units`), `tests/test_handbook.gd`.
 
+### Dämonengolemin mit Ballerinas (Nutzervorgabe 2026-12-25)
+
+Schalter in den Optionen, „Dämonengolemin mit Ballerinas“, **aus** als Vorgabe (`GameSettings.demon_ballerina`, gespeichert in
+`user://settings.cfg`, `display/demon_ballerina`). An: `models/units/golem_demon_ballerina.glb` mit der Sneaker-Ballerina an Füßen, Händen und
+Kopf statt `golem_demon.glb` mit den Jeansschuhen.
+
+- **Nur das Aussehen**, für alle Stämme gleich. Werte, Reichweiten, Flächen und Clipzeiten bleiben; allein die Schrittlängen der Clips gehören
+  zum Modell (`WALK_CLIP_STRIDE_BALLERINA` 2,666 m, `CRAB_CLIP_STRIDE_BALLERINA` 1,032 m).
+- Jede Dämonengolemin liest den Schalter einmal beim Erscheinen; wer schon steht, behält sein Modell. Ein geladener Spielstand zeigt, was
+  gerade eingestellt ist.
+- Prüfung: `tests/test_demon_golem.gd` (`test_the_ballerina_look_changes_only_the_model`), `tests/test_main_menu.gd`. Der Testrunner stellt den
+  Schalter je Datei aus, damit die Einstellung des Spielers nicht mitspielt.
+
 ### Golem-Overdrive (Nutzervorgabe 2026-12-10; seit 2026-12-15 Gabe der Fuchsmagierin)
 
 Seit 2026-12-15 (Nutzervorgabe) **kein Schalter mehr**, sondern eine Gabe der **Fuchsmagierin**: Der
