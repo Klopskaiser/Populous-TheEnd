@@ -1371,6 +1371,19 @@ alle Stämme einer Partie.
   `GOLEM_AGGRO_MIN_REACH_SHARE` (3/4) der eigenen Angriffsreichweite ab, auch über `GOLEM_AGGRO_MAX`
   (60 m) hinaus (`Golem.aggro_radius`, ebenso die Dämonengolemin). Bis 80 m ändert das nichts
   (Reichweite 40 m); im Overdrive wächst er mit, bei 1 km rund 375 m statt 60 m.
+- **Aggro der anderen gegen Goleminnen (Nutzervorgabe 2026-12-25):** Fußeinheiten und Feuerramme messen ihren
+  Aggro-Radius zum **Rand des Zielkreises** (`Golem.target_radius`), wie schon ihre Angriffsreichweite, nicht mehr zur
+  Mitte (`Unit._scan_for_enemy`, `UnitManager.big_enemy_indices`, `FireRam._nearest_enemy_unit`). Bei der Feuerramme gilt
+  das auch für die Flammenreichweite: Sie hält 4 m vor dem Rand, und der Flammenkegel trifft eine feindliche Golemin,
+  sobald er ihren Zielkreis berührt (`FlameBurst.apply`; ebenso der Feueratem der Drachenmaid). Eigene Goleminnen
+  zählen für die Flammen weiter mit der Mitte, ebenso der tote Winkel vor der Düse. Das Katapult bleibt beim Maß zur
+  Mitte mit seinem Zuschlag je 10 m Golemhöhe.
+- **Dampfpanzer gegen Goleminnen (Nutzervorgabe 2026-12-25):** die Kanone reicht **1,5 m weiter je volle 10 m
+  Golemhöhe** (`STEAM_TANK_CANNON_GOLEM_REACH_BONUS`, `SteamTank.fire_range_vs`), aufgeschlagen auf ihre 15 m ab
+  Rand des Zielkreises: 31 m → 19,5 m, 80 m → 27 m; auch Zielsuche und Verfolgung wachsen mit. Bolzenwerfer
+  Ausf. A und B haben keinen Bonus. **Fehler behoben:** Dampfpanzer und beide Bolzenwerfer hielten in Reichweite
+  des Randes, prüften vor dem Schuss aber den Abstand zur Mitte und feuerten auf große Goleminnen (gemessen ab
+  17 m) nie. Jetzt gilt auch dort der Rand.
 - Was an der Größe hängt (Reichweite, Flächen, Lauftempo, Körperbox), wächst mit. Angriffstakt, Ausholen,
   Drehen stehend und sitzend, Haltungswechsel, Hinsetzen und Krebsgang-Wechsel nehmen die Höhe seit
   2026-12-21 höchstens mit **120 m** (`Golem.tempo_height()`, `Balance.GOLEM_TEMPO_MAX_HEIGHT`, für alle

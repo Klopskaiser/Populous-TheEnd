@@ -237,3 +237,27 @@ func test_she_stands_calm_between_two_breaths() -> void:
 		s._breath_reload = step[0]
 		check(s._anim_base() == step[1], "%.2f s before the next jet: %s (%s)" % [step[0], step[2], s._anim_base()])
 	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-25: auch ihr Feueratem misst eine Golemin zum Rand des Zielkreises, wie die Feuerramme.
+func test_dragon_maid_breathes_at_a_golem_by_her_rim() -> void:
+	var w: Dictionary = _make_world(ShamanKind.DRAGON_MAID)
+	var g: Golem = _spawn(w, load("res://scenes/units/golem.tscn"), Vector3(40, 5, 64), 1) as Golem
+	while g.height_m() < 79.0:
+		g._credit_kill()
+	g._stretch_queued = false
+	g.snap_shown_size()
+	var at: Vector3 = g.position
+	var s: Shaman = _spawn(w, SHAMAN_SCENE, at + Vector3(g.target_radius() + 7.0, 0, 0)) as Shaman
+	s.max_health = 100000
+	s.health = 100000
+	s.order_attack(g)
+	for i in range(100):
+		g.state = Unit.State.IDLE
+		g.attack_target = null
+		g.position = at
+		g._sync_soa_pos()
+		_tick(w, TICK)
+	check(int(g.damage_taken.get(&"shaman", 0)) > 0 and g.is_burning(), "her flames reach the golem (%s)" % g.damage_taken)
+	check(s.reach_dist_to(g) >= 3.0, "from in front of the rim (%.1f m)" % s.reach_dist_to(g))
+	_free_world(w)

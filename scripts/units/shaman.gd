@@ -301,7 +301,7 @@ func _tick_attack(delta: float) -> void:
 		_end_attack()
 		_retarget_or_idle()
 		return
-	var dist: float = _flat_dist(position, target.position)
+	var dist: float = reach_dist_to(target)   # to the rim of a golem, like the fire ram (2026-12-25)
 	if dist > FlameBurst.RANGE * BREATH_HOLD_FRAC:
 		# Close in to 4 m; between 4 and 5 m she breathes on the move.
 		_in_melee = false
@@ -313,7 +313,7 @@ func _tick_attack(delta: float) -> void:
 		if dist <= FlameBurst.RANGE:
 			_breathe_at(target.position)
 		return
-	if dist < BREATH_MIN_RANGE:
+	if _flat_dist(position, target.position) < BREATH_MIN_RANGE:
 		# Too close for the jet: step back from it, keep facing it.
 		var away: Vector3 = Vector3(position.x - target.position.x, 0.0, position.z - target.position.z)
 		if away.length_squared() < 0.0001:

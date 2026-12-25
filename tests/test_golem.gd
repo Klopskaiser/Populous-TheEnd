@@ -7622,3 +7622,50 @@ func test_walking_through_units_goes_with_trampling_from_level_one() -> void:
 		_level_to(g, lvl)
 		check(g.tramples() and g.ignores_unit_collision(), "level %d: both" % lvl)
 	_free_world(w)
+
+
+## Nutzervorgabe 2026-12-25: Fusseinheiten messen den Aggro-Radius zum Rand des Zielkreises der Golemin,
+## nicht zur Mitte (ein Krieger bemerkte eine 80-m-Golemin erst 1,4 m vor dem Rand).
+func test_foot_units_notice_a_golem_by_her_rim() -> void:
+	var w: Dictionary = _make_world()
+	var at: Vector3 = Vector3(40, 5, 64)
+	var big: Golem = _big_dummy(w, 0, at, 79.0)
+	var fire: PackedScene = load("res://scenes/units/firewarrior.tscn")
+	for scene in [WARRIOR_SCENE, fire, PREACHER_SCENE, BRAVE_SCENE]:
+		var u: Unit = _spawn(w, scene, 1, Vector3(110, 5, 64))
+		var radius: float = u.idle_aggro if scene == BRAVE_SCENE else u.aggro_radius()
+		for step in [[-0.5, true], [0.5, false]]:
+			u.position = at + Vector3(big.target_radius() + radius + float(step[0]), 0.0, 0.0)
+			u._sync_soa_pos()
+			w.um.tick(0.0)
+			check((u._scan_for_enemy(radius) == big) == bool(step[1]),
+				"%s %.1f m from her rim (aggro %.0f): %s" % [u.unit_kind(), radius + float(step[0]), radius,
+				"notices her" if step[1] else "does not"])
+		u.position = Vector3(110, 5, 64)
+		u._sync_soa_pos()
+	# A foot soldier nearer than her rim still wins.
+	var warrior: Unit = _spawn(w, WARRIOR_SCENE, 1, at + Vector3(big.target_radius() + 5.0, 0.0, 0.0))
+	var near: Unit = _spawn(w, BRAVE_SCENE, 0, warrior.position + Vector3(2.0, 0.0, 0.0))
+	w.um.tick(0.0)
+	check(warrior._scan_for_enemy(warrior.aggro_radius()) == near, "the nearer foe goes first")
+	_free_world(w)
+
+
+## An idle warrior walks up to her of his own accord and strikes at her rim.
+func test_an_idle_warrior_attacks_a_giant_in_aggro_of_her_rim() -> void:
+	var w: Dictionary = _make_world()
+	var at: Vector3 = Vector3(40, 5, 64)
+	var big: Golem = _big_dummy(w, 0, at, 79.0)
+	var u: Unit = _spawn(w, WARRIOR_SCENE, 1, at + Vector3(big.target_radius() + 7.0, 0.0, 0.0))
+	u.max_health = 100000
+	u.health = 100000
+	var hp: int = big.health
+	var struck: bool = false
+	for i in range(100):
+		_pin(big, at)
+		_tick_world(w)
+		if big.health < hp:
+			struck = true
+			break
+	check(u.attack_target == big and struck, "he goes for her and strikes (target %s)" % u.attack_target)
+	_free_world(w)

@@ -50,6 +50,7 @@ func _init() -> void:
 	_set_hull_health(Balance.STEAM_TANK_CANNON_HP)
 	turret_arc = Balance.STEAM_TANK_CANNON_TURRET_ARC
 	fire_range_m = Balance.STEAM_TANK_CANNON_RANGE
+	golem_reach_step = Balance.STEAM_TANK_CANNON_GOLEM_REACH_BONUS
 	min_range = Balance.STEAM_TANK_CANNON_MIN_RANGE
 	magazine = Balance.STEAM_TANK_CANNON_MAGAZINE
 	ammo = magazine

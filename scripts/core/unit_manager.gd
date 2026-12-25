@@ -704,6 +704,38 @@ func max_target_radius() -> float:
 	return _max_target_radius
 
 
+## The units with a target circle (golems), collected once per tick on first use (big_enemy_indices).
+var _big_bodies: Array[Unit] = []
+var _big_bodies_known: bool = false
+
+
+## Slots of the living, targetable big bodies (golems) of other tribes whose target circle reaches into
+## `radius` around `pos`. The candidate queries measure to the middle and miss a giant whose rim is near
+## (user report 2026-12-25: a warrior noticed an 80-m golem only 1.4 m before her rim). Without a big body
+## on the field this costs next to nothing (the list of big bodies is made once per tick).
+func big_enemy_indices(pos: Vector3, radius: float, enemy_of: int) -> PackedInt32Array:
+	var result: PackedInt32Array = PackedInt32Array()
+	if not _big_bodies_known:
+		_big_bodies_known = true
+		_big_bodies.clear()
+		for v in vehicles:
+			if is_instance_valid(v) and v._idx >= 0 and soa_reach[v._idx] > 0.0:
+				_big_bodies.append(v)
+	for v in _big_bodies:
+		if not is_instance_valid(v) or v._idx < 0:
+			continue
+		var i: int = v._idx
+		var r: float = soa_reach[i]
+		if r <= 0.0 or soa_tribe[i] == enemy_of or soa_state[i] == Unit.State.DEAD \
+				or (soa_flags[i] & FLAG_TARGETABLE) == 0:
+			continue
+		var dx: float = soa_pos[i].x - pos.x
+		var dz: float = soa_pos[i].z - pos.z
+		if dx * dx + dz * dz <= (radius + r) * (radius + r) and not FogOfWar.veiled(enemy_of, v):
+			result.append(i)
+	return result
+
+
 ## Flat distance from `from` to the rim of `u`'s target circle (never negative) —
 ## what Unit.reach_dist_to measures, for shooters that are not units themselves
 ## (tower and deck crews fire from their platform; user report 2026-11-17: they never
@@ -734,6 +766,7 @@ func get_units_touching(pos: Vector3, radius: float, with_hulls: bool = false) -
 
 func tick(delta: float) -> void:
 	_max_target_radius = -1.0
+	_big_bodies_known = false
 	_rebuild_grid()
 	_drain_path_queue()
 	_apply_separation(delta)
@@ -1390,6 +1423,7 @@ func register(unit: Unit) -> void:
 	units.append(unit)
 	if unit.vehicle_separation > 0.0:
 		vehicles.append(unit)
+		_big_bodies_known = false
 	unit.in_world = true
 	# SoA slots (Stufe C1): captured from the unit's current fields; position
 	# writers double-write from here on, flags mirror at their event sites.

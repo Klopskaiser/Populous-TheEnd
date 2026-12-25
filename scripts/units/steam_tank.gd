@@ -69,6 +69,8 @@ var hits_airships: bool = false
 var hits_vehicles: bool = false
 var turret_arc: float = PI
 var fire_range_m: float = 13.0
+## Extra range per full 10 m of a golem's height (the cannon only, user spec 2026-12-25).
+var golem_reach_step: float = 0.0
 var min_range: float = 0.5
 var magazine: int = 1
 var shot_interval_s: float = 1.0
@@ -226,6 +228,15 @@ func aggro_radius() -> float:
 
 func fire_range() -> float:
 	return fire_range_m
+
+
+## How far it fires at `u` (to the rim of a golem's target circle): farther at a big golem with the cannon.
+func fire_range_vs(u) -> float:
+	return fire_range() + _golem_bonus(u)
+
+
+func _golem_bonus(u) -> float:
+	return Golem.ranged_reach_bonus(u, golem_reach_step) if golem_reach_step > 0.0 else 0.0
 
 
 func reload_time() -> float:
@@ -721,7 +732,7 @@ func _tick_gun(delta: float) -> void:
 	var aim: Vector3 = Vector3.INF
 	if state == State.ATTACK and _unit_target_attackable(attack_target) \
 			and attack_target.tribe_id != tribe_id \
-			and reach_dist_to(attack_target) <= fire_range():
+			and reach_dist_to(attack_target) <= fire_range_vs(attack_target):
 		_gun_target = attack_target
 	elif state == State.ATTACK and attack_target == null and _building_target_valid() \
 			and _flat_dist(position, _building_aim(attack_building)) <= fire_range():
@@ -751,7 +762,11 @@ func _tick_gun(delta: float) -> void:
 	else:
 		aim = _building_aim(_gun_target)
 	_gun_aim = aim
-	if _flat_dist(position, aim) > fire_range() or _flat_dist(_turret_pivot(), aim) < min_range:
+	# To the rim of a golem, like the approach: measured to her middle the tank stopped in range and never
+	# fired at one of 17 m or more (bug found 2026-12-25).
+	var rim: float = (_gun_target as Unit).target_radius() if _gun_target is Unit else 0.0
+	if _flat_dist(position, aim) - rim > fire_range_vs(_gun_target) \
+			or _flat_dist(_turret_pivot(), aim) < min_range:
 		return
 	if not turret_reaches(aim) or not _aimed_at(aim):
 		return
@@ -793,7 +808,7 @@ func _opportunity_ok(u) -> bool:
 		and u.tribe_id != tribe_id \
 		and ((u.is_targetable() and not u.rides_airborne()) or _airship_target_ok(u)
 			or _vehicle_target_ok(u)) \
-		and reach_dist_to(u) <= fire_range()
+		and reach_dist_to(u) <= fire_range_vs(u)
 
 
 func _opportunity_building_ok(b) -> bool:
@@ -925,7 +940,7 @@ func _building_scan_radius() -> float:
 ## Attack target: drive up to the range (closing in CLOSE_IN_MARGIN inside it), stand
 ## there and let the gun do the rest; a target beyond the turret arc turns the hull.
 func _fire_at_unit(target: Unit, delta: float) -> void:
-	if not _target_ordered and reach_dist_to(target) > aggro_radius():
+	if not _target_ordered and reach_dist_to(target) > aggro_radius() + _golem_bonus(target):
 		_end_attack()
 		_retarget_or_idle()
 		return
@@ -943,7 +958,7 @@ func _engage_point(point: Vector3, delta: float, key_obj) -> void:
 	# Attack-move hold (user spec 2026-12-21): an auto target that was reached and then
 	# left the range is let go — the tank drives on along its route, it does not chase.
 	if _hold_reached and not _target_ordered and key_obj is Unit and attack_moving() \
-			and dist > fire_range():
+			and dist > fire_range_vs(key_obj):
 		_hold_reached = false
 		ignore_fled_target(key_obj)
 		_end_attack()
@@ -955,8 +970,8 @@ func _engage_point(point: Vector3, delta: float, key_obj) -> void:
 		_closing_in = false
 		_back_off_from(point, delta)
 		return
-	var reach: float = fire_range() - (CLOSE_IN_MARGIN if _closing_in else 0.0)
-	var blocked: bool = needs_line and dist <= fire_range() and not _line_clear(
+	var reach: float = fire_range_vs(key_obj) - (CLOSE_IN_MARGIN if _closing_in else 0.0)
+	var blocked: bool = needs_line and dist <= fire_range_vs(key_obj) and not _line_clear(
 		point if not (key_obj is Unit) else _lead_aim(key_obj), key_obj)
 	if dist > reach or blocked:
 		_closing_in = true
@@ -1080,7 +1095,7 @@ func _nearest_enemy_unit(max_range: float, in_arc: bool = false) -> Unit:
 		elif not u.is_targetable() or u.rides_airborne() or u.garrison_housed:
 			continue
 		var d: float = reach_dist_to(u)
-		if d > max_range or _flat_dist(_turret_pivot(), u.position) < min_range:
+		if d > max_range + _golem_bonus(u) or _flat_dist(_turret_pivot(), u.position) < min_range:
 			continue
 		if in_arc and not turret_reaches(u.position):
 			continue

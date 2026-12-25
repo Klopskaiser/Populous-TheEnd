@@ -493,8 +493,10 @@ func _fire_at_building(building, delta: float) -> void:
 ## an in-range alternative, auto targets additionally leashed to RAM_AGGRO.
 ## A unit that crept behind the nozzle is swapped for another in-band enemy
 ## (auto) or held without fire (ordered) — the catapult's minimum-range rule.
+## Ranges run to the rim of a golem's target circle (user spec 2026-12-25); only
+## the dead zone behind the nozzle is measured to the target's middle.
 func _burn_unit(target: Unit, delta: float) -> void:
-	var dist: float = _flat_dist(position, target.position)
+	var dist: float = reach_dist_to(target)
 	var due: bool = _due_to_scan(delta)
 	# Spread the fire (user spec): a single scorch already lands the full, usually
 	# lethal burn, so an AUTO ram must NOT keep burning/chasing an already-lit
@@ -522,7 +524,7 @@ func _burn_unit(target: Unit, delta: float) -> void:
 		_approach(target.position, delta)
 		_face_point(target.position)
 		return
-	if dist < FLAME_MIN_RANGE:
+	if _flat_dist(position, target.position) < FLAME_MIN_RANGE:
 		# A target inside the nozzle dead zone cannot be hit. Prefer ANY
 		# shootable enemy in the firing band over holding fire — even over an
 		# ordered target (it is unhittable from here anyway). _nearest_enemy_unit
@@ -672,6 +674,9 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 		position, max_range, tribe_id, SCAN_MAX_CANDIDATES)
 	cands.append_array(
 		path_service.get_enemy_vehicles_in_radius(position, max_range, tribe_id))
+	# Golems whose rim lies in range though their middle does not.
+	for i in path_service.big_enemy_indices(position, max_range, tribe_id):
+		cands.append(path_service.units[i])
 	for u in cands:
 		if u == self or u.state == State.DEAD or u.tribe_id == tribe_id:
 			continue
@@ -683,8 +688,8 @@ func _nearest_enemy_unit(max_range: float) -> Unit:
 			continue
 		if u.is_airborne():
 			continue   # flames stay on the ground
-		var d: float = _flat_dist(position, u.position)
-		if d < FLAME_MIN_RANGE or d > max_range:
+		var d: float = reach_dist_to(u)
+		if _flat_dist(position, u.position) < FLAME_MIN_RANGE or d > max_range:
 			continue   # inside the nozzle dead zone — cannot be burnt
 		if u.is_burning():
 			if d < best_burn_d:
