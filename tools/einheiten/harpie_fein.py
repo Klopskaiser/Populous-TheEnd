@@ -3,7 +3,7 @@
 
 Nutzervorgabe 2026-12-23: Fluegel vorerst in Ordnung; Unterarme flacher, passend zu den Schwingen, die
 daraus wachsen; Gesicht ganz neu, Haare feiner (sturmzerzaust passt), Brustform natuerlicher, Bauchnabel.
-Beine nach Vorlagenbild in harpie_bein.py, Vogelkopf mit Schnabel in harpie_kopf.py. Skelett, Schwingen und Shorts kommen aus harpie.py, der Rest
+Beine nach Vorlagenbild in harpie_bein.py, Vogelkopf mit Schnabel in harpie_kopf.py. Becken und Shorts in harpie_becken.py. Skelett und Schwingen kommen aus harpie.py, der Rest
 aus frau.py. Die Sheets im Spiel bleiben bei harpie.py.
 """
 import math
@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector
 
 import frau as F
 import harpie as H
+import harpie_becken as BK
 import harpie_bein as BE
 import harpie_kopf as K
 from frau import V, X, Y, Z
@@ -27,7 +28,8 @@ class MASS(F.Mass):
     ort = (0.0, -0.004, 1.648)
     rumpf = [(0.900, 0.164, 0.104, 0.016), (0.950, 0.174, 0.106, 0.016), (1.000, 0.162, 0.100, 0.010), (1.050, 0.139, 0.092, 0.003),
              (1.100, 0.120, 0.085, -0.004), (1.150, 0.113, 0.082, -0.007), (1.205, 0.120, 0.085, -0.007), (1.265, 0.133, 0.091, -0.004),
-             (1.325, 0.139, 0.091, 0.001), (1.375, 0.128, 0.081, 0.007), (1.412, 0.094, 0.065, 0.010), (1.440, 0.062, 0.054, 0.011)]
+             (1.325, 0.139, 0.091, 0.001), (1.375, 0.128, 0.081, 0.007), (1.412, 0.094, 0.065, 0.010), (1.440, 0.062, 0.054, 0.011),
+             (1.470, 0.046, 0.042, 0.012), (1.500, 0.034, 0.032, 0.012)]     # laeuft im Hals aus: eine flache Kappe drueckte als Kante im Nacken durch
     schulter = tuple(H.SCHULTER)
     auge = (0.0365, 0.0530, 0.0020)                                 # weiter seitlich, wie beim Vogel
     auge_r = 0.0142
@@ -166,7 +168,7 @@ def arm(p):
     return F.weich_min(ober, unter, 0.014)
 
 
-def rumpf_netz(rumpf_dazu=None, h=0.0036, ziel=26000):
+def rumpf_netz(rumpf_dazu=None, h=0.0036, ziel=400000):
     pk, vier = F.netz_gespiegelt(lambda p: F.feld(p, MASS, arm, rumpf_dazu), (0, -0.175, 0.925), (0.625, 0.135, F.HALS_SCHNITT + 0.026), h)
     ob = F.netz_objekt('Rumpf', pk, vier, ['hp_haut'])
     F.beschneiden(ob, lambda c: (c[:, 2] > F.HALS_SCHNITT + 0.006) | ((c[:, 2] < 0.945) & (np.abs(c[:, 0]) < 0.28)))
@@ -404,7 +406,7 @@ def figur_bauen():
     alte = H.figur_bauen()
     skelett, koerper = alte.sk, alte.koerper
     boden = Matrix.Translation((0, 0, H.GRUND))
-    behalten = [o for n, o in alte.objekte.items() if n.startswith(('Fluegel', 'Krallen', 'Shorts')) and not n.startswith('Krallen_Fuss')]
+    behalten = [o for n, o in alte.objekte.items() if n.startswith(('Fluegel', 'Krallen')) and not n.startswith('Krallen_Fuss')]
     for o in list(alte.objekte.values()):
         if o != koerper and o not in behalten:
             bpy.data.objects.remove(o)
@@ -417,27 +419,21 @@ def figur_bauen():
     BE.E = E
     F.knochen_dazu(skelett, F.gesichtsknochen(m) + BE.knochen())
 
-    def huefte_dazu(p, r):
-        """Unter dem Bund geht das Feld in die Oberflaeche des alten Koerpers ueber."""
-        x, y, z = p
-        w = (1 - F.st(0.965, 1.035, z)) * (1 - F.st(0.22, 0.25, x))
-        aus = np.array(r, dtype=np.float32)
-        for i in np.argwhere((w > 0) & (np.abs(r) < 0.030)):
-            i = tuple(i)
-            q = Vector((float(x[i]), float(y[i]), float(z[i])))
-            ort, n, _, _ = alt.bvh.find_nearest(q, 0.05)
-            if ort is not None:
-                g = (q - ort).length
-                aus[i] = r[i] * (1 - w[i]) + w[i] * (g if (q - ort).dot(n) >= 0 else -g)
-        return aus
-    rumpf = rumpf_netz(huefte_dazu)
-    alt.gewichte(rumpf, skelett)
+    BK.E = E
+    rumpf = rumpf_netz(BK.rumpf_dazu(m))
+    traeger = BK.Traeger(alt, skelett, m)
+    E.log('  ' + traeger.bericht)
+    alt.gewichte(rumpf, skelett, fest=traeger)
+    E.log(F.gewichte_glaetten(rumpf, 1.00, F.HALS_SCHNITT, arm_punkte))
+    F.duenner(rumpf, 40000)                         # erst nach dem Glaetten: ausgeduennt sind die Kanten ungleich lang, dann wird es fleckig
     kopf = F.kopf_bauen(m, arm)
     F.kopf_gewichte(kopf, m, alt, skelett)
     gesicht = gesicht_dazu(kopf, skelett)
-    beine = BE.netz(alt)
-    alt.gewichte(beine, skelett, fest=BE.gewicht)
-    # alter Koerper: nur das Becken bleibt
+    beine = BE.netz(lambda p: BK.ganz(p, m))
+    alt.gewichte(beine, skelett, fest=lambda co: BE.gewicht(co) or traeger(co))
+    becken = BK.netz(m)
+    alt.gewichte(becken, skelett, fest=traeger)
+    # vom alten Koerper bleiben nur Vertexgruppen und Bindung, das Netz kommt ganz aus den neuen Teilen
     co, _ = F.punkte(koerper)
     me = koerper.data
     toene = np.array([E.farbe(mt.name) for mt in me.materials])
@@ -447,9 +443,9 @@ def figur_bauen():
             summe[v] += toene[p.material_index]
             zahl[v] += 1
     F.farbe_setzen(koerper, summe / np.maximum(zahl, 1)[:, None])
-    F.beschneiden(koerper, lambda c: (c[:, 2] > 0.957) | (c[:, 2] < BE.OBEN) | ((np.abs(c[:, 0]) > 0.28) & (c[:, 2] > 0.70)))
+    F.beschneiden(koerper, lambda c: np.ones(len(c), dtype=bool))
     bpy.ops.object.select_all(action='DESELECT')
-    for o in (rumpf, kopf, koerper, beine):
+    for o in (rumpf, kopf, koerper, becken, beine):
         o.select_set(True)
     bpy.context.view_layer.objects.active = koerper
     bpy.ops.object.join()
@@ -460,6 +456,10 @@ def figur_bauen():
     neu = E.Haut(koerper)
     top = oberteil()
     neu.gewichte(top, skelett)
+    hose = BK.shorts(m)
+    for o in hose:
+        neu.gewichte(o, skelett, fest=traeger)
+        E.log('  ' + BK.glaetten(o, 0.006))
     gesicht.append(K.gefieder(koerper, m, haaransatz, lambda p, rng: verlauf(p) > 0.01, verlauf=verlauf, flach=unter_stoff))
     neu.gewichte(gesicht[-1], skelett)
     for o in zusatz(koerper, m):
@@ -468,7 +468,10 @@ def figur_bauen():
     federn = deckfedern_bauen()
     for o in federn:
         neu.gewichte(o, skelett)
-    teile = [koerper] + gesicht + [top] + federn + behalten + BE.krallen(skelett) + haar_bauen(neu, skelett)
+    teile = [koerper] + gesicht + [top] + federn + behalten + hose + BE.krallen(skelett) + haar_bauen(neu, skelett)
+    n = len(koerper.data.vertices)
+    F.beschneiden(koerper, BK.verdeckt)              # erst jetzt: neu.gewichte braucht die Haut unter den Shorts
+    E.log('  unter den Shorts entfernt: %d Punkte' % (n - len(koerper.data.vertices)))
     strecken(teile, skelett)
     hoch = Matrix.Translation((0, 0, -H.GRUND))
     for o in teile:
@@ -481,4 +484,5 @@ def figur_bauen():
         fuer_sheets(teile)
     oben = V(0, 0, -H.GRUND)
     H.FIGUR = E.bewegung.Figur(skelett, koerper, arm_punkte, gedehnt(H.HUEFTE) + oben, gedehnt(H.KNIE) + oben, gedehnt(H.HOCKE) + oben, {o.name: o for o in teile})
+    H.FIGUR.schulterhub = E.bewegung.SCHULTERHUB
     return H.FIGUR

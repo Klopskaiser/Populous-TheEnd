@@ -48,9 +48,15 @@ def schlag(ph, mitte=40.0, weite=22.0, hub=0.0, nach=0.12):
     """Fluegelschlag: ph 0 = offen (mitte - weite), 0,5 = hinten zusammen (mitte + weite). Ueber
     gut 65 Grad sind die Fluegel von vorn verdeckt und von hinten nur noch ein Strich; in den
     Schleifen bleibt der Schlag deshalb darunter."""
-    o = mitte - weite * math.cos(2 * math.pi * ph)
-    u = mitte - weite * math.cos(2 * math.pi * (ph - nach))
-    return fluegel(o, u, hub + 6.0 * math.sin(2 * math.pi * ph), hub + 6.0 * math.sin(2 * math.pi * (ph - nach)))
+    def stellung(ph):
+        o = mitte - weite * math.cos(2 * math.pi * ph)
+        u = mitte - weite * math.cos(2 * math.pi * (ph - nach))
+        return fluegel(o, u, hub + 6.0 * math.sin(2 * math.pi * ph), hub + 6.0 * math.sin(2 * math.pi * (ph - nach)))
+    import fee_fein
+    t = stellung(ph)
+    if fee_fein.SPRITE:                     # Fluegel mit biegsamen Spitzen (im Menue rechnet das fee_fein.nachschwingen)
+        t.update(fee_fein.biegung_im_schlag(stellung, ph, B.q))
+    return t
 
 
 def arme_bas(t=0.0, mehr=1.0):
@@ -116,10 +122,10 @@ def c_cast(fig, e, i, n):
     haut = pose(rumpf(vor=-6, kopf_nick=-12), arm(1, ab=26, vor=130, dreh=80, beuge=88, hand_knick=6),
                 arm(-1, ab=26, vor=130, dreh=80, beuge=88, hand_knick=6),
                 bein(1, vor=2, ab=3, knie=2, fuss=-56), bein(-1, vor=-2, ab=3, knie=14, fuss=-54),
-                fluegel(10, 16, hub=8), hoch=SCHWEBE - 0.05)
+                fluegel(10, 16, hub=8), hoch=SCHWEBE - 0.07)
     frei = pose(rumpf(vor=8, kopf_nick=4), arm(1, ab=28, vor=60, dreh=6, beuge=14, hand_knick=-12),
                 arm(-1, ab=28, vor=60, dreh=6, beuge=14, hand_knick=-12), beine(0.25, 1.0),
-                fluegel(58, 64, hub=-6), hoch=SCHWEBE - 0.04)
+                fluegel(58, 64, hub=-6), hoch=SCHWEBE - 0.075)
     return fig.folge([(0, bas), (2, avant), (4, haut), (5.5, frei, 'an'), (8, bas)], k)
 
 
@@ -129,12 +135,12 @@ def c_punch(fig, e, i, n):
     k = i * 8.0 / n
     ruhe = stand()
     hol = pose(rumpf(dreh=-16, vor=-2, kopf_dreh=12), arm(-1, ab=30, vor=-24, dreh=20, beuge=96, hand_knick=10),
-               arm(1, ab=26, vor=30, dreh=30, beuge=70), beine(0.0, 0.0), schlag(0.45), hoch=SCHWEBE + 0.01)
+               arm(1, ab=26, vor=30, dreh=30, beuge=70), beine(0.0, 0.0), schlag(0.45), hoch=SCHWEBE - 0.015)
     stoss = pose(rumpf(dreh=16, vor=6, kopf_dreh=-14), arm(-1, ab=20, vor=80, dreh=8, beuge=22, hand_knick=-6),
                  arm(1, ab=24, vor=-14, dreh=20, beuge=50), bein(1, vor=10, ab=3, knie=10, fuss=-50),
-                 bein(-1, vor=-14, ab=3, knie=34, fuss=-50), schlag(0.0, mitte=40), hoch=SCHWEBE)
+                 bein(-1, vor=-14, ab=3, knie=34, fuss=-50), schlag(0.0, mitte=40), hoch=SCHWEBE - 0.03)
     nach = pose(rumpf(dreh=10, vor=5, kopf_dreh=-8), arm(-1, ab=22, vor=60, dreh=14, beuge=30),
-                arm(1, ab=24, vor=0, dreh=20, beuge=44), beine(0.0, 0.0), schlag(0.5), hoch=SCHWEBE + 0.01)
+                arm(1, ab=24, vor=0, dreh=20, beuge=44), beine(0.0, 0.0), schlag(0.5), hoch=SCHWEBE - 0.015)
     return fig.folge([(0, ruhe), (2.4, hol), (3.6, stoss, 'an'), (5.4, nach), (8, ruhe)], k)
 
 
@@ -146,13 +152,13 @@ def c_kick(fig, e, i, n):
     ruhe = stand()
     hol = pose(rumpf(vor=4), arm(1, ab=34, vor=20, dreh=30, beuge=40), arm(-1, ab=34, vor=20, dreh=30, beuge=40),
                bein(1, vor=2, ab=3, knie=4, fuss=-52), bein(-1, vor=-18, ab=3, knie=10, fuss_rel=-48),
-               schlag(0.5), hoch=SCHWEBE + 0.02)
+               schlag(0.5), hoch=SCHWEBE - 0.01)
     tritt = pose(rumpf(vor=-8, kopf_nick=-4), arm(1, ab=40, vor=10, dreh=24, beuge=30), arm(-1, ab=40, vor=10, dreh=24, beuge=30),
                  bein(1, vor=-4, ab=3, knie=6, fuss=-54), bein(-1, vor=52, ab=2, knie=4, fuss_rel=-46),
-                 schlag(0.0, mitte=38), hoch=SCHWEBE)
+                 schlag(0.0, mitte=38), hoch=SCHWEBE - 0.015)
     zurueck = pose(rumpf(vor=-2), arm(1, ab=30, vor=16, dreh=28, beuge=36), arm(-1, ab=30, vor=16, dreh=28, beuge=36),
                    bein(1, vor=2, ab=3, knie=6, fuss=-52), bein(-1, vor=12, ab=3, knie=16, fuss_rel=-46),
-                   schlag(0.5), hoch=SCHWEBE + 0.01)
+                   schlag(0.5), hoch=SCHWEBE - 0.005)
     return fig.folge([(0, ruhe), (2, hol), (3.6, tritt, 'an'), (5.6, zurueck), (8, ruhe)], k)
 
 

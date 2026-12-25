@@ -736,11 +736,8 @@ def rute_punkt(t):
 
 def muskeln(bm):
     """Kraeftiger als die Werwoelfin (Vorgabe 2026-12-23): Schulterkappen, Bizeps, Trizeps, Unterarm, breiter
-    Rueckenmuskel, Bauch, Schenkel, Waden; der Busen etwas groesser, damit er im Brustfell nicht untergeht."""
+    Rueckenmuskel, Schenkel, Waden. Brust, Schulterblaetter, Rueckenstrecker und Bauch macht formen()."""
     for s in (1, -1):
-        E.kugel(bm, V(0.071 * s, -0.092, 1.290), (0.074, 0.065, 0.066))                                      # Busen
-        E.glied(bm, [V(0.078 * s, -0.036, 1.390), V(0.075 * s, -0.064, 1.352), V(0.072 * s, -0.090, 1.306)],
-                [(0.050, 0.030), (0.060, 0.044), (0.064, 0.056)], Y, seg=14)                                 # Uebergang vom Brustmuskel
         schulter, ellbogen, hand, d, f = wolf.arm_punkte(s)
         oben = V(math.sin(wolf.ARM_WINKEL) * s, 0.0, math.cos(wolf.ARM_WINKEL))
         am_arm, am_unterarm = Matrix((oben, Y, d)).transposed(), Matrix((oben, Y, f)).transposed()
@@ -749,34 +746,107 @@ def muskeln(bm):
         E.kugel(bm, schulter + d * 0.130 + Y * 0.030, (0.042, 0.042, 0.088), am_arm)                          # Trizeps
         E.kugel(bm, ellbogen + f * 0.066 + oben * 0.018, (0.044, 0.048, 0.074), am_unterarm)                  # Unterarm
         E.kugel(bm, ellbogen + f * 0.060 - Y * 0.014, (0.042, 0.042, 0.068), am_unterarm)
-        # breiter Rueckenmuskel von der Achsel zur Taille, Schulterblatt, Rueckenstrecker
-        E.glied(bm, [V(0.128 * s, 0.026, 1.350), V(0.124 * s, 0.032, 1.275), V(0.100 * s, 0.034, 1.190), V(0.074 * s, 0.038, 1.110)],
-                [(0.036, 0.046), (0.034, 0.050), (0.028, 0.044), (0.016, 0.026)], Y, seg=12)
-        E.kugel(bm, V(0.076 * s, 0.084, 1.335), (0.058, 0.028, 0.062), Matrix.Rotation(math.radians(18 * s), 3, 'Y'))
-        E.glied(bm, [V(0.030 * s, 0.078, 1.250), V(0.030 * s, 0.076, 1.150), V(0.032 * s, 0.084, 1.050), V(0.036 * s, 0.094, 0.980)],
-                [(0.024, 0.020)] * 4, Y, seg=10)
-        # Bauch: drei Paare und die schraegen Seiten
-        for z, y, r in ((1.186, -0.090, 0.027), (1.132, -0.087, 0.026), (1.078, -0.089, 0.026)):
-            E.kugel(bm, V(0.029 * s, y, z), (0.026, 0.0165, r))
-        E.glied(bm, [V(0.090 * s, -0.050, 1.190), V(0.094 * s, -0.048, 1.120), V(0.112 * s, -0.050, 1.040)], [(0.020, 0.026)] * 3, Y, seg=10)
+        # breiter Rueckenmuskel von der Achsel zur Taille
+        E.glied(bm, [V(0.120 * s, 0.024, 1.350), V(0.112 * s, 0.026, 1.275), V(0.090 * s, 0.026, 1.190), V(0.070 * s, 0.026, 1.110)],
+                [(0.036, 0.046), (0.032, 0.048), (0.027, 0.042), (0.018, 0.026)], Y, seg=12)
+
+
+# Brust, Schulterblaetter, Rueckenstrecker und Bauch liegen seit 2026-12-25 als weiches Relief auf dem fertigen Netz; vorher
+# waren es verschmolzene Kugeln, die mit einer Bruchkante aufsassen (Brust wie angesetzt, Ruecken wie gepolstert).
+BUSEN = dict(hoch=0.054, x=0.074, z=1.300, innen=0.071, aussen=0.074, oben=0.096, unten=0.061, aus=0.16, sinken=0.03)     # Meter
+SCHULTERBLATT, STRECKER, RINNE, BAUCH = 0.0105, 0.0035, 0.0045, 0.0048
+
+
+def _nachbarn(ob):
+    e = np.empty(len(ob.data.edges) * 2, dtype=np.int64)
+    ob.data.edges.foreach_get('vertices', e)
+    return e.reshape(-1, 2)
+
+
+def _glaetten(pk, kanten, maske, runden, volumen=True):
+    """Glaettet, wo maske > 0. volumen: jede zweite Runde wieder hinaus (Taubin), sonst fuellen sich Kerben auf."""
+    n = len(pk)
+    zahl = np.maximum(np.bincount(kanten.ravel(), minlength=n), 1)[:, None]
+    for i in range(runden):
+        for f in (0.60, -0.62) if volumen else (0.60,):
+            summe = np.stack([np.bincount(kanten[:, 0], pk[kanten[:, 1], k], n) + np.bincount(kanten[:, 1], pk[kanten[:, 0], k], n) for k in range(3)], axis=1)
+            pk = pk + f * maske[:, None] * (summe / zahl - pk)
+    return pk
+
+
+def _setzen(ob, pk):
+    ob.data.vertices.foreach_set('co', pk.astype(np.float32).ravel())
+    ob.data.update()
+
+
+def busen_hoehe(ax, z):
+    """Tropfen: vom Schluesselbein her flach auslaufend, unten voll, am Rand ohne Kante. 0 .. 1"""
+    b = BUSEN
+    w = (z - b['z']) / np.where(z > b['z'], b['oben'], b['unten'])
+    x = b['x'] - 0.010 * np.clip(w, 0, 1)                           # nach oben hin etwas zur Mitte
+    r = np.sqrt(((ax - x) / np.where(ax > x, b['aussen'], b['innen'])) ** 2 + w ** 2)
+    return np.clip(1.0 - r * r, 0.0, 1.0) ** 1.30
+
+
+def formen(ob):
+    """Weiche Formen auf dem verschmolzenen Rumpf, vor den Gewichten."""
+    import frau                         # erst hier: frau.py importiert dieses Modul
+    pk, _ = punkte(ob)
+    kanten = _nachbarn(ob)
+    x, y, z = pk.T
+    ax, s = np.abs(x), np.sign(x)
+    S = wolf.SCHULTER
+    rumpf = st(0.215, 0.165, ax)
+    hinten, vorne = st(-0.010, 0.030, y), st(0.000, -0.030, y)
+    # Uebergaenge: Ruecken, Brustkorb vorn, Ansatz des Arms, Unterkante des Gesaesses
+    ruecken = rumpf * hinten * st(0.97, 1.03, z) * st(1.43, 1.38, z) * (1 - st(0.070, 0.045, ax) * st(1.27, 1.31, z))     # ohne die Nackenmaehne
+    front = rumpf * vorne * st(1.00, 1.06, z) * st(1.37, 1.32, z)
+    ansatz = st(0.125, 0.065, np.sqrt((ax - S.x + 0.015) ** 2 + (y - S.y) ** 2 + (z - S.z) ** 2))
+    pk = _glaetten(pk, kanten, np.maximum(np.maximum(ruecken, front), ansatz), 28)
+    pk = _glaetten(pk, kanten, np.maximum(ruecken, 0.35 * ansatz), 16, volumen=False)
+    falte = st(0.735, 0.775, z) * st(1.060, 1.000, z) * st(-0.030, 0.020, y) * (1 - 0.65 * st(0.045, 0.030, np.abs(z - 0.905))) * (ax < 0.24)
+    falte *= st(0.035, 0.065, ax)                                   # die Rutenwurzel bleibt
+    leiste = st(0.79, 0.84, z) * st(0.99, 0.93, z) * vorne * (ax < 0.24)
+    pk = _glaetten(pk, kanten, np.maximum(falte, 0.6 * leiste), 44, volumen=False)
+    _setzen(ob, pk)
+
+    pk, no = punkte(ob)
+    x, y, z = pk.T
+    ax = np.abs(x)
+    hinten, vorne = st(0.10, 0.55, no[:, 1]) * rumpf, st(0.10, 0.50, -no[:, 1]) * rumpf
+    glocke, strecke = frau._glocke, frau._strecke
+    # Ruecken: Schulterblatt, Rueckenstrecker neben der Wirbelrinne (Vorbild frau.rumpf_feld)
+    blatt = frau._dreieck(ax, z, [(0.050, 1.368), (0.066, 1.248), (0.138, 1.372)])
+    hoch = SCHULTERBLATT * st(-0.024, 0.024, blatt)
+    kreuz = st(1.30, 1.14, z)
+    laengs = st(0.96, 1.04, z) * st(1.42, 1.34, z)
+    hoch = hoch + laengs * (STRECKER * (0.35 + 0.65 * kreuz) * glocke(ax - 0.036, 0.020) - RINNE * (0.7 + 0.5 * kreuz) * glocke(ax, 0.015))
+    weg = no * (hinten * hoch)[:, None]
+    # Bauch: Mittellinie und Seiten, die Querrillen nur angedeutet
+    hoehe = st(0.98, 1.04, z) * st(1.215, 1.165, z)
+    quer = sum(glocke(z - q, 0.010) for q in (1.160, 1.106))
+    weg += no * (vorne * hoehe * BAUCH * (0.7 * glocke(ax - 0.032, 0.020) - glocke(ax, 0.010) - 0.8 * glocke(ax - 0.066, 0.016) - 0.45 * quer * st(0.060, 0.040, ax)))[:, None]
+    # Brust
+    vorne = st(-0.15, 0.35, -no[:, 1]) * st(0.02, -0.03, y) * rumpf
+    b = busen_hoehe(ax, z) * vorne * BUSEN['hoch']
+    weg += np.stack([np.sign(x) * BUSEN['aus'] * b, -b, -BUSEN['sinken'] * b], axis=1)
+    pk = pk + weg
+    brust = st(0.0, 0.12, busen_hoehe(ax, z)) * vorne
+    pk = _glaetten(pk, kanten, np.maximum(brust, 0.5 * front), 24)
+    _setzen(ob, _glaetten(pk, kanten, brust, 6, volumen=False))
 
 
 def rumpf_mehr(bm):
-    """Zusatz zu wolf.rumpf_bauen: kraeftiger Hals, Nacken, Brustmaehne, Rute."""
+    """Zusatz zu wolf.rumpf_bauen: kraeftiger Hals, Nacken, Rute. Die Brustmaehne macht allein das laengere Fell."""
     E.loft(bm, [E.ring(V(0, y, z), X, Y, rx, ry, 24) for y, z, rx, ry in HALS])
     E.kugel(bm, V(0, 0.050, 1.425), (0.096, 0.050, 0.072), Matrix.Rotation(math.radians(24), 3, 'X'))        # Nacken
-    E.kugel(bm, V(0, -0.052, 1.372), (0.090, 0.048, 0.076), Matrix.Rotation(math.radians(-10), 3, 'X'))      # Vorbrust
+    E.kugel(bm, V(0, -0.052, 1.372), (0.088, 0.040, 0.066), Matrix.Rotation(math.radians(-10), 3, 'X'))      # Vorbrust
     for s in (1, -1):
         E.kugel(bm, V(0.078 * s, 0.012, 1.420), (0.092, 0.062, 0.044), Matrix.Rotation(math.radians(33 * s), 3, 'Y'))
         E.kugel(bm, V(0.128 * s, 0.006, 1.400), (0.070, 0.052, 0.036), Matrix.Rotation(math.radians(16 * s), 3, 'Y'))
     muskeln(bm)
-    # Brustmaehne: versetzte Zacken, nach unten auslaufend
-    for x, z, l in ((0.000, 1.362, 0.080), (0.030, 1.376, 0.062), (-0.030, 1.376, 0.062), (0.060, 1.390, 0.050), (-0.060, 1.390, 0.050),
-                    (0.015, 1.392, 0.070), (-0.015, 1.392, 0.070), (0.046, 1.402, 0.060), (-0.046, 1.402, 0.060)):
-        y = -0.076 - 0.018 * (1 - abs(x) / 0.06)
-        wolf.buschel(bm, V(x, y, z), V(x * 1.10, y - 0.022, z - l), 0.026, flach=0.7, ref=Y)
     # Nackenmaehne
-    for x, z, l in ((0.0, 1.455, 0.10), (0.036, 1.440, 0.085), (-0.036, 1.440, 0.085), (0.018, 1.395, 0.10), (-0.018, 1.395, 0.10)):
+    for x, z, l in ((0.0, 1.455, 0.10), (0.036, 1.440, 0.085), (-0.036, 1.440, 0.085)):
         wolf.buschel(bm, V(x, 0.082 - abs(x) * 0.5, z), V(x * 1.2, 0.116 - abs(x) * 0.5, z - l), 0.030, flach=0.7, ref=Y)
     if rute_menue.AN:                   # Kampagnenmenue: eigene Rute, hier nur ihr Ansatz
         rute_menue.ansatz(bm)
@@ -851,10 +921,9 @@ def koerper_faerben(ob):
     c *= (1.0 + 0.32 * s1 * _hell(c))[:, None]
     # Haarlaenge
     haar = np.full(n, 0.22)
-    haar = np.maximum(haar, 0.55 * st(1.22, 1.36, z) * st(0.18, 0.12, ax))
-    haar = np.maximum(haar, 0.85 * st(1.31, 1.37, z) * st(0.12, 0.04, ax) * vorn)
-    busen = st(1.0, 0.75, np.sqrt(((ax - 0.073) / 0.085) ** 2 + ((z - 1.290) / 0.080) ** 2)) * vorn
-    haar = haar + (0.20 - haar) * busen
+    # vorn wird das Fell erst ueber der Brust laenger, ohne Rand: ein kurz geschorener Fleck liess sie aufgesetzt wirken
+    haar = np.maximum(haar, 0.55 * st(1.22, 1.36, z - 0.055 * vorn) * st(0.18, 0.12, ax))
+    haar = np.maximum(haar, 0.80 * st(1.335, 1.41, z) * st(0.12, 0.04, ax) * vorn)
     haar = np.where((z < 1.24) & (z > 0.9), np.minimum(haar, 0.16), haar)
     haar = np.where(rute, 0.62, haar)
     haar = np.where(arm > 0.5, 0.20 - 0.10 * st(0.6, 1.0, t_arm), haar)
@@ -951,7 +1020,8 @@ def bein_menue(bm, s):
 def figur_bauen():
     wolf.E = E
     rumpf = wolf.rumpf_bauen(mit_rute=False, brustfell=False, mehr=rumpf_mehr,
-                             bein=bein_menue if rute_menue.AN else bein_natur.bein)
+                             bein=bein_menue if rute_menue.AN else bein_natur.bein, ohne=('brust', 'schulterblatt'))
+    formen(rumpf)
     skelett = skelett_bauen()
     ohne = ['jaw', 'lefze']             # der Rumpf soll keine Gewichte vom Maul bekommen
     if rute_menue.AN:
@@ -969,6 +1039,8 @@ def figur_bauen():
     leer = sum(1 for v in rumpf.data.vertices if not v.groups)
     if leer:
         raise RuntimeError('Bone Heat hat %d Punkte ohne Gewicht gelassen' % leer)
+    import frau                         # erst hier: frau.py importiert dieses Modul
+    E.log(frau.gewichte_glaetten(rumpf, 1.000, 1.500, wolf.arm_punkte))      # hoechstens vier Knochen je Punkt, sonst Kerben an Brust und Achsel
     koerper_struktur(rumpf)
     koerper_faerben(rumpf)
     fell = [kopf_bauen()]
@@ -1009,7 +1081,9 @@ def figur_bauen():
     alle = [rumpf] + [ob for ob, _ in teile]
     E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.polygons)) for o in alle))
     skelett.hide_render = True
-    return E.bewegung.Figur(skelett, rumpf, wolf.arm_punkte, wolf.HUEFTE, wolf.KNIE, bein_natur.HOCKE, {o.name: o for o in alle})
+    figur = E.bewegung.Figur(skelett, rumpf, wolf.arm_punkte, wolf.HUEFTE, wolf.KNIE, bein_natur.HOCKE, {o.name: o for o in alle})
+    figur.schulterhub = E.bewegung.SCHULTERHUB
+    return figur
 
 
 # =============================================================================

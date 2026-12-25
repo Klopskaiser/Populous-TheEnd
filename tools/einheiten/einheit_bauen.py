@@ -35,6 +35,7 @@ import harpie  # noqa: E402
 import fuchs  # noqa: E402
 import fuchs_natur  # noqa: E402
 import fee  # noqa: E402
+import fee_fein  # noqa: E402
 import echse  # noqa: E402
 import echse_natur  # noqa: E402
 import echse_anmut  # noqa: E402
@@ -51,6 +52,12 @@ MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
 LAUF = '_'.join([EINHEIT, MODUS] + [a.replace(',', '-').replace(':', '_') for a in ARGS[2:3] if MODUS in ('sheets', 'probe', 'posen')] + (ARGS[2:4] if 'messen' in ARGS else []))
 ART = harpie_arten.aus(ARGS) if EINHEIT == 'harpie_fein' else None      # Kopf der Harpie: adler (im Spiel) oder der Entwurf rabe
 ART_ENDUNG = '_' + ART if ART and ART != harpie_arten.IM_SPIEL else ''
+if EINHEIT == 'feenkoenigin' and (MODUS == 'menue' or 'fein' in ARGS):     # im Menue die feine Figur mit den Fluegeln des Falters, siehe fee_fein.py
+    fee_fein.ART = ARGS[ARGS.index('fein') + 1] if 'fein' in ARGS else fee_fein.IM_SPIEL
+    ART_ENDUNG = '_fein_' + fee_fein.ART if fee_fein.ART != fee_fein.IM_SPIEL else ''
+if EINHEIT == 'feenkoenigin' and MODUS in ('sheets', 'bild', 'entwurf'):       # Sprites: der Falter vereinfacht, helle Adern im Spiel, `falter dunkel` nur als Probe
+    fee_fein.ART, fee_fein.SPRITE = 'falter', ARGS[ARGS.index('falter') + 1] if 'falter' in ARGS else 'hell'
+    ART_ENDUNG = '_falter_' + fee_fein.SPRITE if fee_fein.SPRITE != 'hell' else ''
 LAUF += ART_ENDUNG
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
                    'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia_alt'}
@@ -60,7 +67,7 @@ ORDNER_IM_SPIEL['harpie'] = 'shaman_harpy_alt'
 ORDNER_IM_SPIEL['harpie_fein'] = 'shaman_harpy'      # seit 2026-12-23 das Aussehen der Harpie im Spiel
 ORDNER_IM_SPIEL['fuchsmagierin'] = 'shaman_fox_mage'
 ORDNER_IM_SPIEL['fuchsmagierin_natur'] = 'shaman_fox_mage_natural'     # seit 2026-12-23 das Aussehen der Fuchsmagierin im Spiel
-ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen'
+ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen' + (ART_ENDUNG if fee_fein.SPRITE else '')
 ORDNER_IM_SPIEL['drachenmaid'] = 'shaman_dragon_maid'
 ORDNER_IM_SPIEL['drachenmaid_anmut'] = 'shaman_dragon_maid_graceful'     # neue Haltung und neues Material (2026-12-23)
 ORDNER_IM_SPIEL['drachenmaid_natur'] = 'shaman_dragon_maid_natural'     # Extravariante nach Vorlagenbildern (2026-12-23)
@@ -164,6 +171,15 @@ def _linear(c):
 def farbe(name):
     h = FARBEN[name].lstrip('#')
     return tuple(_linear(int(h[i:i + 2], 16) / 255.0) for i in (0, 2, 4))
+
+
+def farbe_hex(h):
+    """'#RRGGBB' als sRGB 0..1."""
+    h = h.lstrip('#')
+    return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+
+
+SPIELERFARBE_MENUE = '#3F6FE0'      # wie menue.SPIELERFARBE
 
 
 def eingang(knoten, *namen):
@@ -2046,8 +2062,11 @@ def figur_bauen(name):
         globals()['aufnehmen_comic'] = fuchs_natur.aufnehmen    # weiche Fellzeichnung statt Comic-Flaechen
         return fuchs_natur.figur_bauen()
     if name == 'feenkoenigin':          # der Ballettschuh-Golem mit Fluegeln, siehe fee.py
-        fee.E = sys.modules[__name__]
-        return fee.figur_bauen()
+        fee.E = fee_fein.E = sys.modules[__name__]
+        if fee_fein.SPRITE:
+            fee.FLUEGEL_BAU = fee_fein.fluegel_sprite
+            return fee.figur_bauen()
+        return fee_fein.figur_bauen() if fee_fein.ART else fee.figur_bauen()
     if name == 'drachenmaid':           # Echsenfrau mit kurzem Poncho, siehe echse.py
         wolf.E = fuchs.E = echse.E = sys.modules[__name__]
         return echse.figur_bauen()
@@ -2158,6 +2177,8 @@ def posen_bilder(einheit, namen):
 
 def main():
     os.makedirs(BILDER, exist_ok=True)
+    if fee_fein.ART and not fee_fein.SPRITE and (ART_ENDUNG or MODUS != 'menue') and not (MODUS == 'menue' and ('probe' in ARGS or 'entwurf' in ARGS or 'messen' in ARGS)):
+        raise RuntimeError('fein ist nur ein Entwurf: menue bau probe fein <art>')
     if ART:
         if ART_ENDUNG and not (MODUS in ('bild', 'probe') or MODUS == 'menue' and 'entwurf' in ARGS and 'clips' not in ARGS):
             raise RuntimeError('Die Art %s ist nur ein Entwurf: bild, probe oder menue bau entwurf' % ART)

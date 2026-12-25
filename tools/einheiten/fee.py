@@ -50,9 +50,10 @@ FARBEN = {
     'fk_band': '#E7ADBE',           # Gummibaender an Schuh, Bein, Arm und Hals
     'fk_sohle': '#CDA236',
     'fk_ader': '#8C7BAA',           # Adern und Rand der Fluegel
+    'fk_perl': '#FBDDEB',           # helle Adern und Tupfen (Probe mit den Fluegeln des Falters, fee_fein.fluegel_sprite)
 }
 # Die Adern sind Zeichnung auf dem Fluegel, keine Kante: zwischen ihnen und dem Tuch keine Linie.
-OHNE_GRENZEN = (('fk_ader', 'tuch'),)
+OHNE_GRENZEN = (('fk_ader', 'tuch', 'fk_perl'),)
 
 MATERIAL_TAUSCH = {
     'Haut': 'fk_haut', 'Schulter': 'fk_haut',
@@ -71,6 +72,8 @@ for _g, _e in (('left', '.L'), ('right', '.R')):
 
 GELENK = {}         # Knochenkopf je neuem Namen (Welt, nach dem Skalieren)
 MASS = 1.0          # Faktor Golem -> Feenkoenigin
+FLUEGEL_BAU = None  # andere Fluegel fuer die Sheets (fee_fein.fluegel_sprite)
+TEXTUR = False      # True: Texturen und Materialien des Golems bleiben (fee_fein.py), sonst flache Farben
 
 # Fluegel: (Knochen, Achse in Grad ueber der Waagerechten, Laenge, groesste Breite, Wurzel ueber
 # dem Kopf von upper_chest, Adern als Bruchteile des Umrisses). Gebaut flach zur Seite in der
@@ -99,6 +102,25 @@ def arm_punkte(s):
 # Golem laden
 # =============================================================================
 
+HALB = {'leftHandHalb': ('leftLowerArm', 'leftHand'), 'rightHandHalb': ('rightLowerArm', 'rightHand')}
+
+
+def halb_verteilen(o):
+    """Der Golem hat seit 2026-12-25 am Handgelenk einen Hilfsknochen, der halb mit der Hand dreht (--gelenkweich). Hier
+    gibt es ihn nicht: sein Gewicht geht je zur Haelfte an Unterarm und Hand, das ergibt dieselbe halbe Drehung."""
+    for name, ziele in HALB.items():
+        g = o.vertex_groups.get(name)
+        if g is None:
+            continue
+        ziele = [o.vertex_groups.get(z) or o.vertex_groups.new(name=z) for z in ziele]
+        for v in o.data.vertices:
+            w = next((x.weight for x in v.groups if x.group == g.index), 0.0)
+            if w > 0:
+                for z in ziele:
+                    z.add([v.index], w / 2, 'ADD')
+        o.vertex_groups.remove(g)
+
+
 def golem_laden():
     """Liest den Golem, bringt ihn auf HOEHE (Sohle bei z = 0) und fuegt alle Netze zu einem
     Koerper; Gruppen auf die neuen Knochennamen, Materialien auf die flachen Farben. Liefert den
@@ -122,6 +144,8 @@ def golem_laden():
     skal = Matrix.Translation((0.0, 0.0, -zmin * MASS)) @ Matrix.Scale(MASS, 4)
     mw = skelett.matrix_world.copy()
     for b in skelett.data.bones:
+        if b.name in HALB:
+            continue
         GELENK[KNOCHEN[b.name]] = skal @ (mw @ b.head_local)
     for o in netze:
         m = o.matrix_world.copy()
@@ -131,13 +155,15 @@ def golem_laden():
         o.matrix_world = Matrix.Identity(4)
         if o.data.shape_keys:
             o.shape_key_clear()
+        halb_verteilen(o)
         for g in o.vertex_groups:
             g.name = KNOCHEN[g.name]
         for i, mat in enumerate(o.data.materials):
             name = mat.name.split('.')[0] if mat else ''
             if name not in MATERIAL_TAUSCH:
                 raise RuntimeError('Material ohne Farbe: %s in %s' % (name, o.name))
-            o.data.materials[i] = E.material(MATERIAL_TAUSCH[name])
+            if not TEXTUR or name == 'Flag':
+                o.data.materials[i] = E.material(MATERIAL_TAUSCH[name])
     bpy.data.objects.remove(skelett)
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
@@ -149,7 +175,7 @@ def golem_laden():
     bpy.ops.object.join()
     koerper.name = 'Koerper'
     for a in list(koerper.data.attributes):          # Punktfarben brauchen wir nicht (flache Farben)
-        if a.name in ('Color', 'Col', 'COLOR_0') and not a.is_internal:
+        if not TEXTUR and a.name in ('Color', 'Col', 'COLOR_0') and not a.is_internal:
             koerper.data.attributes.remove(a)
     E.log('  Golem: Massstab %.4f (Golem %.3f m -> %.2f m), %d Punkte, %d Flaechen, Materialien %s' % (
         MASS, zmax - zmin, HOEHE, len(koerper.data.vertices), len(koerper.data.polygons),
@@ -300,7 +326,7 @@ def figur_bauen():
     if leer:
         raise RuntimeError('%d Punkte des Golems ohne Gewicht' % leer)
     bpy.context.view_layer.update()
-    teile = fluegel_bauen(koerper, skelett)
+    teile = (FLUEGEL_BAU or fluegel_bauen)(koerper, skelett)
     alle = [koerper] + teile
     E.log('  Teile:', ', '.join(o.name for o in alle))
     E.log('  Gelenke: Huefte %.3f, Knie %.3f, Knoechel %.3f, Schulter %.3f, Hals %.3f m' % (

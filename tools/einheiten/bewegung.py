@@ -88,7 +88,15 @@ KAMERA_HOEHE = math.radians(22.0)
 RAND_UNTEN = (7 - 1) / 46.0          # so weit darf etwas unter den Fusspunkt reichen (Zellrand), in Metern
 
 
+# Schultern gehen mit dem Arm mit (seit 2026-12-25, wo figur.schulterhub gesetzt ist: Lamia, Harpie, Werwoelfin, Fuchsmagierin): ab 50 Grad Hebung gegen den Brustkorb (45 = Ruhehaltung) heben sie
+# sich, bis 150 Grad um `hub`, und mit einem Arm nach vorn oder hinten drehen sie sich um `vor`. Grad. Die Richtung des Oberarms bleibt,
+# nur sein Gelenk wandert.
+SCHULTERHUB = dict(hub=22.0, vor=9.0)
+
+
 class Figur:
+    schulterhub = None
+
     def __init__(self, skelett, koerper, arm_punkte, huefte, knie, knoechel, objekte):
         self.sk, self.koerper, self.objekte = skelett, koerper, objekte
         self.arm_punkte = arm_punkte
@@ -128,6 +136,24 @@ class Figur:
         e = self.eltern[n]
         g = p.L.get(n, Quaternion())
         return self.G(p, e, ort) @ g if e else g
+
+    def schulter(self, p, n, brust, ober):
+        """Drehung der Schulter n in der Welt zu der des Oberarms, None wenn sie ruht oder der Clip sie selbst stellt."""
+        if not self.schulterhub or not n.startswith('shoulder') or n in p.L or n in p.W:
+            return None
+        s = 1 if n.endswith('.L') else -1
+        r = brust.inverted() @ ober @ Vector(A['d', s])
+        u = min(max((math.degrees(math.acos(min(max(-r.z, -1.0), 1.0))) - 50.0) / 100.0, 0.0), 1.0)
+        return brust @ q([(Z, s * self.schulterhub['vor'] * r.y), (Y, -s * self.schulterhub['hub'] * u * u * (3 - 2 * u))])
+
+    def gelenk(self, p, s, ober):
+        """Ort des Schultergelenks in der jetzigen Haltung, wenn der Oberarm die Drehung `ober` (Welt) bekaeme."""
+        e = '.L' if s > 0 else '.R'
+        g = self.schulter(p, 'shoulder' + e, self.G(p, 'chest'), ober)
+        if g is None:
+            return self.lage('upper_arm' + e).translation
+        b = self.sk.data.bones
+        return self.lage('shoulder' + e).translation + g @ (b['upper_arm' + e].head_local - b['shoulder' + e].head_local)
 
     def ik(self, p, s, ort=None):
         """Bein mit festem Fussziel: Drehung von Ober- und Unterschenkel in der Welt."""
@@ -190,6 +216,10 @@ class Figur:
                 g = Quaternion()                      # Fuss mit Ziel: flach, wenn nichts anderes gesagt ist
             else:
                 g = gp @ p.L.get(n, Quaternion())
+                if self.schulterhub and n.startswith('shoulder'):
+                    g = self.schulter(p, n, gp, self.G(p, 'upper_arm' + n[-2:], ort)) or g
+                elif self.schulterhub and n.startswith('upper_arm'):
+                    g = self.G(p, n, ort)         # gegen die ruhende Schulter gestellt: ihr Hub dreht den Arm nicht mit
             G[n] = g
             lokal = gp.inverted() @ g
             pb[n].rotation_quaternion = self.ruhe[n].inverted() @ lokal @ self.ruhe[n]

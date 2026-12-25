@@ -21,6 +21,7 @@ from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 import bein_natur as BN
+import frau
 import fuchs as F
 import rute_menue
 import wolf as W
@@ -116,6 +117,7 @@ BEIN_ZOTTELN = 0.85
 PFOTE_MASS = (0.72, 0.86, 0.84)         # Breite, Laenge, Hoehe
 PFOTE_KRALLE = 0.55
 
+VERDECKT_VORN = 0.83                   # vorn weiter hinab: in der tiefen Hocke kam das Fell der Leiste durch den Rock
 VERDECKT = (0.87, 1.11)                 # Hoehe der Haut, die nie zu sehen ist (Huefte unter dem Rock)
 
 # Arme (Nutzer 2026-12-24: "zu dick fuer ihre Statur"): die der Woelfin, zur Achse hin schlanker. (Weg ab dem Schultergelenk in m,
@@ -125,6 +127,7 @@ HAND_MASS = 0.86
 
 # Schultern: Gelenke 10 mm enger und 12 mm tiefer als bei der Woelfin, Brustkorb oben schmaler; (z, halbe Breite) in wolf.RUMPF
 SCHULTER = V(0.152, 0.004, 1.366)
+GLATT = (1.000, 1.500)           # Hoehen, zwischen denen frau.gewichte_glaetten() Rumpf und Robe glaettet (sonst gezackte Falten im Stoff)
 BRUSTKORB = {1.265: 0.133, 1.325: 0.143, 1.375: 0.140, 1.412: 0.110}
 
 HALS = [(0.018, 1.385, 0.086, 0.070), (0.010, 1.435, 0.073, 0.070), (-0.002, 1.490, 0.066, 0.070),
@@ -662,14 +665,15 @@ def falte(phi, t):
 
 def verdeckte_haut_weg(rumpf):
     """Huefte und Leiste liegen immer unter der Robe. Beim Tritt und beim Rollen drueckte die Falte dort
-    durch den Rock, deshalb entfaellt die Haut. Hinten in der Mitte bleibt sie: Schlitz und Rute."""
+    durch den Rock, deshalb entfaellt die Haut, ebenso seitlich unter der Brust. Hinten in der Mitte bleibt sie: Schlitz und Rute."""
     namen = {g.index: g.name for g in rumpf.vertex_groups}
     weg = set()
     for v in rumpf.data.vertices:
         x, y, z = v.co
-        if not VERDECKT[0] < z < VERDECKT[1] or (y > 0 and abs(x) < 0.09):
+        brust = 1.14 < z < 1.305 and y < 0.0 and 0.035 < abs(x) < 0.150         # hier glaettet robe_glaetten() den Stoff
+        if not brust and (not (VERDECKT_VORN if y < 0.0 else VERDECKT[0]) < z < VERDECKT[1] or (y > 0 and abs(x) < 0.09)):
             continue
-        if sum(g.weight for g in v.groups if namen[g.group].startswith(('hips', 'spine', 'thigh'))) > 0.9:
+        if sum(g.weight for g in v.groups if namen[g.group].startswith(('hips', 'spine', 'thigh') + (('chest', 'shoulder') if brust else ()))) > 0.9:
             weg.add(v.index)
     bm = bmesh.new()
     bm.from_mesh(rumpf.data)
@@ -703,11 +707,70 @@ def bein(bm, s):
     BN.bein(bm, s, BEIN_ZOTTELN, BEIN_SCHLANK, fell=('ferse',))
 
 
+def spannen(co):
+    """Wie fuchs.spannen (gerade von der Brust zum Guertel), aber an der Flanke und unter dem Ausschnitt weich auslaufend: dort sprang
+    der Stoff und stand als Kerbe."""
+    mx, my, mz, rx, ry = F.BRUST
+    if co.y > -0.02 or not 1.12 < co.z < mz + 0.055:
+        return co
+    dx = (abs(co.x) - mx) / rx
+    vorn = my - ry * math.sqrt(1 - min(1.0, max(0.0, dx)) ** 2)
+    rund = E.tabelle(W.RUMPF, 1.12)
+    taille = rund[2] - rund[1] * math.sqrt(max(0.0, 1 - min(1.0, abs(co.x) / rund[0]) ** 2.2))
+    k = max(0.0, (mz - co.z) / (mz - 1.12))
+    d = co.y - (vorn + (taille - vorn) * k ** 1.4)
+    if d <= 0.0:
+        return co
+    ueber = (1 - st(mz, mz + 0.055, co.z)) * (1 - st(-0.7, 0.0, dx)) if co.z > mz else 1.0
+    return V(co.x, co.y - d * float((1 - st(0.70, 1.10, dx)) * ueber), co.z)
+
+
+def robe_glaetten(robe, weit=0.016):
+    """Der Stoff spannt sich unter der Brust und an der Flanke frei ueber die Haut; dort springt der naechste Hautpunkt und die Robe
+    bekam kleine Risse. Am Rumpf laufen die Gewichte darum ueber den Stoff glatt, die Aermel und der Saum unter dem Guertel
+    bleiben genau bei der Haut darunter (sonst tritt der Saum in der Hocke durch den Rock)."""
+    me, (co, no) = robe.data, frau.punkte(robe)
+    n = len(co)
+    ed = np.empty(len(me.edges) * 2, dtype=np.int64)
+    me.edges.foreach_get('vertices', ed)
+    a, b = ed.reshape(-1, 2).T
+    grad = np.maximum(np.bincount(np.r_[a, b], minlength=n), 1)[:, None]
+    # seitlich unter der Brust knickte der Stoff: Kehle auffuellen, nur nach aussen, dann kommt kein Fell durch
+    ax = np.abs(co[:, 0])
+    kehle = (st(1.13, 1.17, co[:, 2]) * (1 - st(1.300, 1.335, co[:, 2])) * st(0.050, 0.080, ax) * (1 - st(0.02, 0.05, co[:, 1])))[:, None]
+    p = co.copy()
+    for _ in range(90):
+        p += 0.6 * kehle * (np.stack([np.bincount(a, p[b, c], n) + np.bincount(b, p[a, c], n) for c in range(3)], axis=1) / grad - p)
+    weg = np.maximum(((p - co) * no).sum(1), 0.0)
+    for _ in range(8):
+        weg += 0.6 * kehle[:, 0] * ((np.bincount(a, weg[b], n) + np.bincount(b, weg[a], n)) / grad[:, 0] - weg)
+    p = co + no * weg[:, None]
+    for _ in range(24):                 # der Knick selbst: seine Punkte schauen zur Seite, auffuellen allein laesst einen Strich stehen
+        p += 0.6 * kehle * (np.stack([np.bincount(a, p[b, c], n) + np.bincount(b, p[a, c], n) for c in range(3)], axis=1) / grad - p)
+    me.vertices.foreach_set('co', p.astype(np.float32).ravel())
+    me.update()
+    E.log('  Robe: Kehle unter der Brust bis %.1f mm aufgefuellt' % (weg.max() * 1000))
+    w = np.zeros((n, len(robe.vertex_groups)))
+    for v in me.vertices:
+        for g in v.groups:
+            w[v.index, g.group] = g.weight
+    frei = (st(1.120, 1.170, co[:, 2]) * (1 - st(1.300, 1.360, co[:, 2])) * (1 - st(SCHULTER.x - 0.020, SCHULTER.x + 0.010, np.abs(co[:, 0]))))[:, None]
+    for _ in range(int(round((weit / float(np.median(np.linalg.norm(co[a] - co[b], axis=1)))) ** 2 / 0.3))):
+        w += 0.6 * frei * (np.stack([np.bincount(a, w[b, c], n) + np.bincount(b, w[a, c], n) for c in range(w.shape[1])], axis=1) / grad - w)
+    w *= st(0.0, 0.75, 1 - np.sort(w, axis=1)[:, -5][:, None] / np.maximum(w, 1e-9))          # hoechstens vier Knochen, siehe frau.gewichte_glaetten
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    for g in robe.vertex_groups:
+        g.remove(np.nonzero(w[:, g.index] <= 0)[0].tolist())
+        for i in np.nonzero(w[:, g.index] > 0)[0]:
+            g.add([int(i)], float(w[i, g.index]), 'REPLACE')
+
+
 def figur_bauen():
     W.E = F.E = WW.E = E
     W.SCHULTER = SCHULTER
     W.RUMPF = [(r[0], BRUSTKORB.get(r[0], r[1])) + r[2:] for r in W.RUMPF]
     F.falte = falte
+    F.spannen = spannen
     rumpf = W.rumpf_bauen(mit_rute=False, ton=F.ton_koerper, mats=F.FELL, brustfell=False, mehr=rumpf_mehr, bein=bein)
     arme_schlank(rumpf)
     skelett = skelett_bauen()
@@ -727,10 +790,12 @@ def figur_bauen():
     leer = sum(1 for v in rumpf.data.vertices if not v.groups)
     if leer:
         raise RuntimeError('Bone Heat hat %d Punkte ohne Gewicht gelassen' % leer)
+    E.log(frau.gewichte_glaetten(rumpf, *GLATT, W.arm_punkte))
     koerper_struktur(rumpf)
     bpy.context.view_layer.update()
     haut = E.Haut(rumpf)
     robe = F.oberteil_bauen(rumpf, haut, skelett) + F.rock_bauen(rumpf, haut, skelett) + F.guertel_bauen(rumpf, haut, skelett)
+    robe_glaetten(robe[0])
     koerper_faerben(rumpf)
     verdeckte_haut_weg(rumpf)
     if rute_menue.AN:
@@ -775,7 +840,9 @@ def figur_bauen():
     alle = [rumpf, rute] + robe + [ob for ob, _ in teile]
     E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.polygons)) for o in alle))
     skelett.hide_render = True
-    return E.bewegung.Figur(skelett, rumpf, W.arm_punkte, W.HUEFTE, W.KNIE, BN.HOCKE, {o.name: o for o in alle})
+    figur = E.bewegung.Figur(skelett, rumpf, W.arm_punkte, W.HUEFTE, W.KNIE, BN.HOCKE, {o.name: o for o in alle})
+    figur.schulterhub = E.bewegung.SCHULTERHUB
+    return figur
 
 
 # =============================================================================

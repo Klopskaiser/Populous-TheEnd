@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Portraets der sechs Schamaninnen fuer das Kampagnenmenue (2026-12-22): schneidet die Koepfe aus
+"""Portraets der Schamaninnen (ohne Feenkoenigin) fuer das Kampagnenmenue (2026-12-22): schneidet die Koepfe aus
 den Entwurfsbildern der Baukette (<einheit>_kopf.png bzw. _ruhe.png) und nimmt den Grund heraus.
 
     python portraets.py <ordner mit den entwurfsbildern> [werewolf,lamia]
@@ -18,7 +18,7 @@ AUSSCHNITT = {
     'werewolf': ('werwoelfin_wild_kopf', 104, 82, 392),
     'lamia': ('lamia_fein_stand0_kopf', 768, 146, 332),
     'dragon_maid': ('drachenmaid_anmut_kopf', 730, 5, 450),
-    'fairy_queen': ('feenkoenigin_ruhe', 306, 100, 270),
+    # fairy_queen: seit 2026-12-25 aus der Menuefigur, tests/render_fairy_portrait.gd
     'harpy': ('harpie_fein_stand0_kopf', 752, 36, 384),
     'fox_mage': ('fuchsmagierin_natur_kopf', 105, 74, 390),
 }
