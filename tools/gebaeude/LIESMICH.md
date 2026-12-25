@@ -307,6 +307,7 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 | `wachturm2` (Auftrag `turm2`) | `reinforced_watchtower.glb` | 3 × 3 | 504 | `stamm_auge` (wie Wachturm) | – |
 | `dampfhalle` (Auftrag `dampf`) | `steam_factory.glb` | 8 × 10 | 2044 (Hülle 1814, fünf bewegte Teile 230) | `stamm_zahnrad` | `dampfhalle_wand` (Bretterwand), `dampfhalle_luefter`, `dampfhalle_rad`, `dampfhalle_kupfer`, `dampfhalle_stahl`, `dampfhalle_kessel`, `dampfhalle_riemen`, `dampfhalle_kohle` |
 | `tierfarm` (Auftrag `tier`) | `animal_farm.glb` | 7 × 5 | 1294 (Hülle 539, Hirsch 167, Rehe je 103, Affen je 116, zehn Fleischstücke je 15) | `stamm_hufeisen` | `tierfarm_rehfell`, `tierfarm_geweih`, `tierfarm_affenfell`, `tierfarm_affengesicht`, `tierfarm_fleisch`, `tierfarm_streu`, `tierfarm_heu` |
+| `totem` | `totem.glb` | 3 × 3 | 458 (Sockel mit unterem Kopf 184, Vogel 80, Flügel je 27, Maske 140) | – | `totem_holz`, `totem_holz_dunkel`, `totem_schnitz`, `totem_knochen`, `totem_auge`, Anstriche `stamm_totem_federn`, `stamm_totem_band` |
 
 - Hütte: der Grundriss wächst nicht (Wände höchstens ±1,85 m, Braves stehen an der Grenze), nur
   die Höhe; Silhouetten: Kegel, Kegel mit Haube und Vordach, steiles Langhaus mit Giebelhörnern,
@@ -352,6 +353,13 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
   (Zifferblatt 20° zur Südkamera geneigt), Werkbank. Der Hammer sitzt als Nabe in Kammrädern (`nabe()`). Damit sind
   Podest und Schornstein der Vorgaben vom 2026-12-10 überholt. Gebaut auf der Werkbank
   (`werkbank_bauen.sh halle`), GLB und beide JSON nach `assets\models\buildings\` kopiert, alte Texturen gelöscht.
+- **Totem (seit 2026-12-25):** Bewegte Knoten `totem_mitte` und `totem_oben` (Ursprung im Modellursprung) und
+  `totem_fluegel_l` / `_r` (Kinder von `totem_mitte`, Ursprung im Schultergelenk); das Spiel bewegt sie in
+  `scripts\buildings\totem_look.gd`. Die Materialien `totem_auge` und `totem_kern` ersetzt `totem.gd` durch eigene (Stimmung,
+  Glühen in den Fugen); der Kern ist in Ruhe von den Köpfen verdeckt. Kein Innenskelett, das Totem ist unzerstörbar.
+  Die Augen stehen unten schräg vor, sonst verdecken die Brauen sie aus der Spielkamera. **Falle:** feine Muster in
+  Stammesfarbe (Rauten, Kiele) mittelt Godot bei Standardzoom unter die Schwelle des Farbshaders, sie werden grau; deshalb
+  geschlossene Farbflächen. Im Spiel prüfen: `tests\diag_totem_look.gd -- <ordner>` (z. B. `bilder_totem\`).
 - Innenskelett: seit 2026-12-10 haben alle Dorfgebäude eins (Abschnitt „Innenskelett“, Tabelle
   „Skelette der Dorfgebäude“).
 
@@ -561,7 +569,7 @@ Hallenschlund), Sparren in zwei Stücken, Laternenpfosten, Laternensparren, Firs
 Königspfosten im Rückgiebel. Die Pfeiler und Pfosten greifen höchstens 0,10 m nach innen, das
 Skelett hält 0,22 m Abstand. Schornsteine, Kessel, Maschine, Hammer und Esse zerfallen mit der Hülle.
 
-## Tierfarm (seit 2026-12-20)
+## Tierzucht (seit 2026-12-20)
 
 Endgebäude des Natur-Zweigs (Kaserne → Försterei → Tierzucht, Nutzervorgabe 2026-12-20): verarbeitet
 angeliefertes Holz zu einem befristeten Buff auf die Vermehrungsrate. Spielcode, Szene und Werte fehlen
@@ -698,7 +706,7 @@ unteren); Prüfung 0 draußen, 0 zu nah (Abstand 0,13 m innerhalb der Wände).
 - Meter, Ursprung am Boden in der Mitte des Footprints, Eingang +Z (in Blender: −Y, Z oben).
 - Bewegliche Knoten, die das Spiel animiert: entweder Ursprung im Modellursprung, in Ruhe- bzw.
   Startstellung gebaut, das Spiel verschiebt oder dreht mit eigenen Maßen (Sägewerk `saege_*`,
-  Dampfhalle), oder eigener Drehpunkt als Ursprung (Tierfarm: Tiere am Boden bzw. auf der Sitzfläche,
+  Dampfhalle), oder eigener Drehpunkt als Ursprung (Tierzucht: Tiere am Boden bzw. auf der Sitzfläche,
   Kindknoten `_kopf` im Halsgelenk und `_schwanz` an der Wurzel, Basis in Ruhe = Einheitsmatrix).
   Blender-Achsen werden im GLB zu Godot-Achsen x → x, z → y, y → −z; eine Drehung um Blender +Y ist
   im Spiel eine Drehung um −Z. Knoten, die das Spiel wechselweise zeigt (`<tier>_schlaf`), dürfen sich

@@ -696,3 +696,63 @@ func test_ai_queues_behind_the_one_inside() -> void:
 	check(max_queue <= 1, "never more than one waiting at a time (%d)" % max_queue)
 	check(_for_tribe(log, 1).is_empty() and not w.world.is_unrest(1), "and its world stayed calm")
 	_free_world(w)
+
+
+# --- Look (user spec 2026-12-25) -------------------------------------------------------------
+
+## A real sacrifice wakes the totem and nothing else does: waiting braves are no work.
+func test_the_totem_works_while_a_sacrifice_is_inside() -> void:
+	var w: Dictionary = _make_world()
+	w.world._center_timer = 1.0e9
+	var totem: Totem = w.totems[0]
+	totem._create_visuals()   # headless worlds build none
+	check(not totem.is_working(), "nobody inside: at rest")
+	var braves: Array[Unit] = _spawn_braves(w, 0, 1)
+	w.commands.order_train(totem, braves)
+	_tick_world(w)
+	check(totem.incoming.size() == 1 and not totem.is_working(), "one on the way: still at rest")
+	var ticks: int = 0
+	while totem.trainee == null and ticks < MAX_TICKS:
+		_tick_world(w)
+		ticks += 1
+	check(totem.is_working(), "one inside: at work")
+	var look: TotemLook = TotemLook.new()
+	look.totem = totem
+	for i in range(40):
+		look._process(TICK)
+	check_near(look._awake, 1.0, "awake after WAKE_TIME")
+	var top: Node3D = look._parts.get(TotemLook.PART_TOP)
+	check(top != null and top.position.y > TotemLook.LIFT, "the top head floats")
+	check(totem._core_material.emission_energy_multiplier > 0.0, "the joints glow")
+	for i in range(int(Balance.TOTEM_SACRIFICE_TIME / TICK) + 5):
+		_tick_world(w)
+	check(not totem.is_working(), "the follower is gone: the work is over")
+	for i in range(40):
+		look._process(TICK)
+	for part in look._parts:
+		check((look._parts[part] as Node3D).transform.is_equal_approx(look._rest[part]),
+			"%s rests exactly as built" % part)
+	check_near(totem._core_material.emission_energy_multiplier, 0.0, "the joints are dark again")
+	check_near(totem._eye_material.emission_energy_multiplier, Totem.MOOD_ENERGY[totem.mood],
+		"the eyes show the plain mood again")
+	look.free()
+	_free_world(w)
+
+
+func test_the_model_has_its_parts_and_shows_the_mood() -> void:
+	var t: Totem = TOTEM_SCENE.instantiate() as Totem
+	t._create_visuals()
+	check(t._has_custom_model, "totem.glb loads")
+	for part in [TotemLook.PART_MIDDLE, TotemLook.PART_TOP, TotemLook.PART_WING_L, TotemLook.PART_WING_R]:
+		check(t._mesh_root.find_child(part, true, false) is Node3D, "the model has %s" % part)
+	var eyes: int = 0
+	var core: int = 0
+	for mi in t._mesh_root.find_children("*", "MeshInstance3D", true, false):
+		for i in range((mi as MeshInstance3D).mesh.get_surface_count()):
+			var mat: Material = (mi as MeshInstance3D).get_surface_override_material(i)
+			eyes += 1 if mat == t._eye_material else 0
+			core += 1 if mat == t._core_material else 0
+	check(eyes == 3 and core == 3, "three pairs of eyes, three glowing joints (%d, %d)" % [eyes, core])
+	t.set_mood(Totem.Mood.ANGRY)
+	check(t._eye_material.emission == Totem.MOOD_COLORS[Totem.Mood.ANGRY], "the eyes turn red with the mood")
+	t.free()
