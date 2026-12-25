@@ -232,3 +232,40 @@ echten Spiel noch nicht gut** — reicht laut Nutzer aber erstmal.
   jedes Mal ein Krieger, jedes Mal genau auf die Zellmitte.
 - **Behoben 2026-12-21:** Einheit auf einem offenen Bauplatz (begehbar); das Herunterstellen vom Grundriss beim Laden
   fand dieselbe Zelle und setzte auf die Mitte. Jetzt nur bei nicht begehbarer Zelle (`GameSnapshot`).
+
+## Schamaninnen: Schultern von Wölfin und Füchsin, Körperform von Harpie und Wölfin
+
+- [x] **Status: umgesetzt, eingebaut und abgenommen (2026-12-25)**, siehe `docs/game_spec.md` §4 und `tools/einheiten/LIESMICH.md`
+
+Vorbild für die Schultern ist der Umbau von Lamia und Harpie, siehe `tools/einheiten/LIESMICH.md`, Abschnitt
+„Schultern und Rücken von Lamia und Harpie“. Schulterblätter und Schulterbewegung sind vor allem im Kampagnenmenü zu
+sehen, in den Sprites kaum.
+
+**Werwölfin, Schultern (mittlerer Aufwand)**
+- Schulterblätter sind zwei runde Polster mit Kante darunter, die Rückenstrecker wulstige Stränge, beides auch durch das
+  Fell sichtbar. Flacher und mit Übergang bauen: `wolf_wild.muskeln`.
+- Der Schulterknochen steht still (nur `itch` 6°), die Arme gehen bis 105° (`stretch`), der Arm wirkt angesteckt.
+  `Figur.schulterhub` einschalten. Achtung: `itch` stellt `shoulder.R` selbst, `wolf_menue.py` hat eine eigene
+  Greifkette mit der Schulter.
+
+**Fuchsmagierin, Schultern (kleiner Aufwand)**
+- Die Form kann bleiben, der Rücken liegt unter der Robe.
+- Gezackte Falte rechts am Rücken der Robe in `gesture` (um Bild 66): Gewichte der Robe glätten.
+- Schulterknochen starr, Arme bis 96° (`pounce`): `Figur.schulterhub` einschalten.
+
+**Harpie, Po und Schritt (mittlerer Aufwand); Brust bleibt**
+- Der Po besteht aus einer glatten Kugel je Seite (`harpie.rumpf_bauen`, „Gesaess“), rund bis dicht unter den Bund, mit
+  gleichmäßig tiefer Rinne und ohne Übergang zum Oberschenkel.
+- Im Schritt hängt ein breiter Zipfel: Die Shorts sind mit zwei schrägen Ebenen aus der Haut geschnitten, die sich in
+  der Mitte erst bei z = 0,800 treffen (`harpie.kleidung_bauen`).
+- Der Bund steht hinten wie eine Kante vom Rücken ab, die Ränder der Shorts sind leicht gezackt.
+- Ursache: Becken und Shorts stammen noch vom groben Körper, `harpie_fein.py` setzt nur Oberkörper und Beine neu daran.
+  Lösung: Becken als Abstandsfeld wie der Rumpf (`frau.py`), Shorts und Bund daraus neu schneiden.
+
+**Werwölfin, Brust (kleiner Aufwand); Po nur angleichen**
+- Zwei Kugeln je Seite (`wolf.rumpf_bauen` und `wolf_wild.muskeln`), dicht beieinander, mit scharfer Unterkante und kaum
+  Übergang zu Brustmuskel und Achsel. Bei gehobenen Armen bleiben sie rund und starr.
+- Das Fell ist dort kürzer als ringsum (`busen` in der Haarlänge) und betont die Kugeln noch.
+- Lösung: flacher und breiter, oben in den Brustmuskel auslaufend, Unterkante weich, Fell länger.
+- Po: in Ordnung, Rute und Fell verdecken das meiste. Nur die harte Unterkante zum Oberschenkel weicher machen.
+- `wolf.rumpf_bauen` und `bein_natur.bein` nutzt auch die Fuchsmagierin: nur für die Wölfin ändern.

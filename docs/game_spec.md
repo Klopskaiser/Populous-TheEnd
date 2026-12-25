@@ -292,6 +292,12 @@ und Vergleich der Faktoren 1,0/1,3/1,5: `tests/diag_shaman_scale_look.gd` (ohne 
   festlegen. Alle Karten außer der Vulkanwelt nutzen die Vorgaben. Der Himmelshader kann dazu ein Nebelpanorama
   einblenden (`nebula_tex`), der Wassershader seine Farbe aus einer Farbtextur nehmen (`tint_tex`). Das Ambient
   bleibt `AMBIENT_SOURCE_COLOR`.
+- **Licht der blauen Sonne (Nutzervorgabe 2026-12-25):** Das Licht auf den Karten passt zur blauen Sonne des
+  Kampagnenmenüs, ohne die Welt blau zu färben. Farbe und Stärke stehen je Karte in `WorldLook` (`sun_color`, `sun_energy`;
+  die Stärke gleicht aus, was die Farbe an Helligkeit nimmt), `sprite_tint` tönt die unbeleuchteten Sprites schwächer mit.
+  Vulkanwelt und Spanwelt nehmen weniger Blau (`_soften_sun`). Ein Zehntel des Umgebungslichts kommt aus der
+  Umgebungsfarbe statt aus dem Himmel (`ambient_light_sky_contribution = 0.9`), das hellt die Schatten auf. Die Faktoren
+  des Wetters (`WeatherView.LOOKS`) bringen dafür kaum noch eigenes Blau mit, Nebel, Regen und Sturm sehen fast aus wie zuvor.
 - Prüfung: `tests/test_scorched_ground.gd`, Optik `tests/diag_fire_look.gd`.
 
 ### Bodendeko: Gras, Steine, Dünen (Nutzervorgabe 2026-12-11)
@@ -454,6 +460,11 @@ diese sechs Hauptkampagnen.
   es mit der anderen Hand (`toss`, 8,4 s), macht einen Mäuselsprung und findet nichts (`pounce`, 11 s), putzt sich Ohr und Wange (`groom`, 8,2 s)
   und dreht sich mit kleiner Verneigung (`twirl`, 7,3 s). Die **Harpie** putzt ihren Flügel (`preen`, 9,6 s) und balzt mit aufgefächerten Flügeln und Ruf
   (`display`, 8,8 s). Die **Feenkönigin** landet zu einer Arabesque auf der Spitze (`arabesque`, 11 s).
+- **Flügel und Körper der Feenkönigin** (Nutzervorgabe 2026-12-25: die alten waren „ziemlich grob, clippen und sitzen nicht ganz richtig“; Form
+  „Falter“ gewählt, abgenommen am selben Tag): breite, durchscheinende Flügel in Stammesfarbe mit Adern und Tupfen, die je nach Blickwinkel schimmern
+  (`shaders/fairy_wing.gdshader`, `ShamanStage.wing_material`), aus einem Ansatz am Rücken. Die Spitzen biegen sich und laufen dem Schlag und jeder Drehung
+  nach. Dazu glatte Schultern, eine saubere Hüftkante und Latex, Gummiband und Sohle mit ihren Texturen.
+  Seit demselben Tag haben auch Sprites (vereinfacht, helle Adern vom Nutzer gewählt), Porträt und Handbuchbild diese Flügel.
 - **Hände der Feenkönigin** (Nutzervorgabe 2026-12-24, „total starr“; Abnahme offen): Die Hand-Schuhe biegen sich in allen Clips, in Ruhe leicht und links anders
   als rechts; das Handgelenk wird nie überstreckt. Ihr zweiter Ruheteil `idle_b` (Nutzervorgabe): Sie betrachtet ihre Hand, poliert deren Sohle am
   Anzug, sieht noch einmal hin und nickt einmal kurz. Nur im Menü, die Sprites haben weiter starre Hände.
@@ -492,6 +503,13 @@ diese sechs Hauptkampagnen.
   **Seit 2026-12-25** (Nutzervorgabe, Kopf und Haar aus Vorschlägen gewählt, abgenommen am selben Tag): sanftere, rundere Kopfform, **keine spitzen Ohren
   mehr**, Hals 1,5 cm kürzer und ohne Kante am Ansatz; das hintere Haar ist mit einem goldenen Ring zu einem **hohen Pferdeschwanz** gebunden, der
   in der Bewegung mitschwingt, die vorderen Strähnen bleiben. Menü, Sprites, Porträt und Handbuch; Clips und Werte unverändert.
+- **Schultern und Rücken von Lamia und Harpie** (Nutzervorgabe 2026-12-25: „irgendwie wirkt das nicht ganz richtig“; abgenommen am selben Tag, Form aus Standbildern gewählt, die
+  kräftigere): flache, deutliche Schulterblätter und Rückenmuskeln statt zweier Polster, der Arm setzt mit einem Schultermuskel am Rücken an, keine Naht
+  an der Seite. In allen Clips **heben sich die Schultern mit den Armen** (`bewegung.SCHULTERHUB`). Menü und Sprites, Haltungen und Werte unverändert.
+- **Körperform von Wölfin, Füchsin und Harpie** (Nutzervorgaben 2026-12-25, abgenommen am selben Tag, Menü und Sprites; Werte unverändert):
+  auch bei Wölfin und Füchsin heben sich die Schultern mit den Armen. **Wölfin:** Brust deutlich weiblich, aber eher klein, ohne übermäßige Muskeln, Bauch
+  nur angedeutet, Rücken und Po-Unterkante weich. **Füchsin:** Robe ohne Falten und Risse an Rücken und Brust. **Harpie:** voller Po in einem
+  Stück mit den Beinen statt zweier Kugeln, eng anliegende Hotpants, bei denen sich von vorn Leiste und Oberschenkel abzeichnen.
 - **Beine der Harpie im Menü** (Nutzervorgabe 2026-12-23 mit Vorlagenbild, nur die Beine zählen): sandfarbene Vogelhaut bis zum
   oberen Schenkel mit großen unregelmäßigen Platten, einer Platte auf dem Knie und Querschilden auf Lauf und Zehen. Drei Zehen mit
   dunklen Krallen nach vorn, **hinten keine Stützzehe; das Gewicht liegt deshalb immer auf dem Ballen**, auch auf einem Bein. In
@@ -1317,7 +1335,7 @@ Schalter in den Optionen, „Dämonengolemin mit Ballerinas“, **aus** als Vorg
 Kopf statt `golem_demon.glb` mit den Jeansschuhen.
 
 - **Nur das Aussehen**, für alle Stämme gleich. Werte, Reichweiten, Flächen und Clipzeiten bleiben; allein die Schrittlängen der Clips gehören
-  zum Modell (`WALK_CLIP_STRIDE_BALLERINA` 2,666 m, `CRAB_CLIP_STRIDE_BALLERINA` 1,032 m).
+  zum Modell (`WALK_CLIP_STRIDE_BALLERINA` 2,668 m, `CRAB_CLIP_STRIDE_BALLERINA` 1,033 m).
 - Jede Dämonengolemin liest den Schalter einmal beim Erscheinen; wer schon steht, behält sein Modell. Ein geladener Spielstand zeigt, was
   gerade eingestellt ist.
 - Prüfung: `tests/test_demon_golem.gd` (`test_the_ballerina_look_changes_only_the_model`), `tests/test_main_menu.gd`. Der Testrunner stellt den
@@ -1420,7 +1438,7 @@ Dämonengolemin zeigt „Stufe x/40“ statt „Wachstumsstufe x/40“, die Gene
 ### Engelsgolemin (Nutzervorgabe 2026-12-19, eigene Stufen seit 2026-12-21)
 
 Die vierte Golemin: der Ballettgolem aus der Figuren-Werkstatt (Albino-Haut, rosa Anzug, Ballettschuhe an
-Füßen, Händen und als Kopf; `assets/models/units/golem_angel.glb`, 33.224 Dreiecke, 22 Knochen, dieselben
+Füßen, Händen und als Kopf; `assets/models/units/golem_angel.glb`, 33.225 Dreiecke, 24 Knochen, dieselben
 Clipnamen wie die anderen). Klasse `AngelGolem extends Golem` (`scripts/units/angel_golem.gd`), Szene
 `scenes/units/angel_golem.tscn`, Zauber 17 „Engelsgolemin beschwören" (`AngelGolemSpell`, Id `angel_golem`,
 Taste **M**), im vollen Satz `Spell.create_player_set` wie Dämonen- und Genesisgolemin. Die KI beschwört sie
@@ -1886,7 +1904,7 @@ vier wie die bisherige Schamanin.
     Fluganimation (`Shaman._anim_base`). Liegen Wasser und Klippe auf einer Linie, bricht der Flugplan für
     Schwimmer am Wasser nicht ab (`Unit._flight_bands`, `_plan_flight`, `_walk_is_fine` mit
     `find_swim_path`). Spielstand: im Wasser bleibt sie auf der Oberfläche (`GameSnapshot`).
-  - **Feenkönigin, Stamm:** Tierfarm ×2 (`SHAMAN_BUILDING_SPEED`); Hüttenausbau 2 Holz billiger (2 statt 4; bis 2026-12-22 3,
+  - **Feenkönigin, Stamm:** Tierzucht ×2 (`SHAMAN_BUILDING_SPEED`); Hüttenausbau 2 Holz billiger (2 statt 4; bis 2026-12-22 3,
     4 statt 8 Arbeitersekunden; `Balance.FAIRY_HUT_UPGRADE_DISCOUNT`, `Tribe.hut_upgrade_discount`,
     `Hut.upgrade_wood_cost`); alle Neubauten ihres Stammes ohne den 4-s-Abschluss — fertig mit dem letzten
     Holzanteil (`Tribe.build_finish_time` 0, `Building.build_finish_time`).
@@ -2088,22 +2106,22 @@ vier wie die bisherige Schamanin.
     ein Rudel deshalb ganz ausrotten.
 - **Jagdfleisch-Buff (Nutzervorgabe 2026-12-21, plans/10p Stufe 4):** ein abgegebenes Tier ist **1 Fleisch**, egal
   wie groß. Es wirkt sofort, ohne Vorrat und ohne Lager: **10 Hüttenbewohner** vermehren sich **90 s** lang um
-  **+25 %** schneller (`HUNT_MEAT_BONUS`; Dauer und Kopfzahl wie beim Farmfleisch, `MEAT_BUFF_TIME`,
+  **+25 %** schneller (`HUNT_MEAT_BONUS`; Dauer und Kopfzahl wie beim Zuchtfleisch, `MEAT_BUFF_TIME`,
   `MEAT_BUFF_PEOPLE`), unabhängig von der Bevölkerungsgröße.
-  - **Verrechnung mit der Tierfarm (§5):** nichts stapelt. Farmfleisch deckt zuerst ab, Jagdfleisch den Rest:
-    `Bonus = Farmanteil × 0,75 (ab 200: 0,5) + Jagdanteil × 0,25`. Jagdfleisch hält kein Farmfleisch auf dem Gestell
-    zurück: wer nur Jagdfleisch hat, bekommt das bessere Farmfleisch, sobald welches da ist; die verdrängten
+  - **Verrechnung mit der Tierzucht (§5):** nichts stapelt. Zuchtfleisch deckt zuerst ab, Jagdfleisch den Rest:
+    `Bonus = Farmanteil × 0,75 (ab 200: 0,5) + Jagdanteil × 0,25`. Jagdfleisch hält kein Zuchtfleisch auf dem Gestell
+    zurück: wer nur Jagdfleisch hat, bekommt das bessere Zuchtfleisch, sobald welches da ist; die verdrängten
     Jagdbuffs laufen im Hintergrund ab.
   - **Erneuern (Nutzervorgabe 2026-12-22, `Tribe.deliver_hunt_meat`):** decken die laufenden Buffs (Farm und Jagd)
     schon alle Hüttenbewohner, setzt das abgegebene Fleisch den **ältesten Jagdbuff** (kleinste Restzeit) wieder auf
     volle **90 s**; mehr Buffs oder ein höherer Bonus entstehen nicht.
-  - **Verfall:** nur noch, wenn Farmfleisch allein alle Hüttenbewohner versorgt oder niemand in Hütten wohnt. Bei
+  - **Verfall:** nur noch, wenn Zuchtfleisch allein alle Hüttenbewohner versorgt oder niemand in Hütten wohnt. Bei
     voller Bevölkerung (`Tribe.meat_paused`) steht die Uhr der Jagdbuffs, abgegebenes Fleisch zählt trotzdem
     (neuer Buff oder Erneuerung; bis 2026-12-22 verfiel es).
   - **Umsetzung:** `Tribe.hunt_buffs` (Restzeiten, neben `meat_buffs`), `farm_meat_bonus` + `hunt_meat_bonus` =
     `meat_breeding_bonus`; `Hut._spawn_rate_factor` unverändert. Im Spielstand (`hunt_buffs`; ältere Spielstände laden
-    ohne). Anzeige „Jagdfleisch-Bonus +x % für a/b Leute“ als eigene Zeile bei Tierfarm und Reinkarnationsplatz, bei
-    Hütten nur, solange ein Jagdbuff läuft; x ist wie beim Farmfleisch der Beitrag zur Rate aller Hüttenbewohner.
+    ohne). Anzeige „Jagdfleisch-Bonus +x % für a/b Leute“ als eigene Zeile bei Tierzucht und Reinkarnationsplatz, bei
+    Hütten nur, solange ein Jagdbuff läuft; x ist wie beim Zuchtfleisch der Beitrag zur Rate aller Hüttenbewohner.
     Tests: `tests/test_animal_farm.gd`, `tests/test_animal_hunt.gd`, `tests/test_save_game.gd`.
 - **Debugschlacht (Nutzervorgabe 2026-12-21):** dort stehen immer **40 Tiere** in Rudeln (`Main.DEBUG_ANIMALS`),
   unabhängig von der Welt, im Streifen zwischen den Fronten (Mitte ± 9 m quer, ± 28 m längs, `DEBUG_ANIMAL_AREA`;
@@ -2841,8 +2859,17 @@ vier wie die bisherige Schamanin.
   - Anzeige: der Besatzungsreiter zeigt „Wartend“, „Opfer“ und „Im Totem noch m:ss“ (`Totem.sacrifice_time_left`).
   - Prüfung: `tests/test_totem_world.gd` (`test_totem_stands_at_the_edge_of_the_middle`,
     `test_a_line_at_the_totem_keeps_the_world_calm`, `test_ai_queues_behind_the_one_inside` u. a.).
-- Modell: prozedural (Pfahl aus drei Köpfen auf Steinsockel, Flügel und Kappe in Stammesfarbe, Hörner). Die Augen
-  zeigen den Zustand: ruhig, Warnung in der letzten Minute, Zorn (`Totem.Mood`).
+- **Modell** seit 2026-12-25 (Nutzervorgabe: „etwas besser“, ohne die Geometrie aufzublasen): `totem.glb` aus
+  `tools/gebaeude/modelle/totem.py`, 458 Dreiecke (das Quader-Totem davor: 696). Achteckiger Steinsockel, darauf ein Tier mit
+  offenem Maul, ein Vogel mit Hakenschnabel und Federflügeln, eine Maske mit Hörnern; Federspitzen und Stirnband in Stammesfarbe.
+  Ohne die Datei baut `Totem._create_visuals` weiter die Quader. Die Augen zeigen den Zustand: ruhig, Warnung in der letzten
+  Minute, Zorn (`Totem.Mood`).
+- **Animation bei der Arbeit** (Nutzervorgabe 2026-12-25, `TotemLook`): Solange ein Gefolgsmann im Totem ist
+  (`Totem.is_working`), heben sich die beiden oberen Köpfe um je `LIFT` (0,24 m), in den Fugen glüht es in der Farbe der
+  Stimmung, die Flügel schlagen langsam, die Maske schaut nach links und rechts und die Augen pulsieren. Dazu Feuer im Maul und Glutpunkte
+  um den Sockel (`totem_effekte.json`). Aufwachen und Zurücksinken dauern `WAKE_TIME` (2,5 s); wer nur ansteht, weckt es nicht.
+  Reine Optik. In den Missionen der Werwölfin opfert niemand, dort ruht das Totem.
+  Bilder: `tests/diag_totem_look.gd -- <ordner>`.
 
 ### Kombiwerkstätten, Technikerwerft, Bauvoraussetzungen (Nutzervorgabe 2026-12-11)
 - **Werkstatt** (vorher Katapultwerkstatt): baut **Katapulte und Feuerrammen**.
@@ -2900,6 +2927,7 @@ benutzbar und nicht gestürmt). Die Effekte sind reine Optik und ändern keine R
 | Tempel | wie Kaserne | seit 2026-12-20 abends: ruhiges blau-goldenes Licht (`glanz`) fällt aus den vier Kirchenfenstern der Laterne (bunt verglast mit Bleiruten, an allen Fenstern gleich; vorher Glutfenster mit aufsteigenden Lichtpunkten), goldene Lichtpunkte am Knauf |
 | Ausbildungshalle | wie Kaserne | seit 2026-12-22 Späne an der Werkbank und unter den Zahnrädern (vorher Rauch und Funken) |
 | Ritualkammer | wie Kaserne | violette Lichtpunkte über dem Altar |
+| Totem | ein Gefolgsmann drin ist (seit 2026-12-25) | Flamme im Maul, Glutpunkte um den Sockel; dazu bewegt es sich (`TotemLook`) |
 | Försterei | bezahlte Arbeiter einen Setzling ziehen oder pflanzen (nicht, wenn das Gebiet voll ist) | Blätter und grüne Lichtpunkte über dem Beet |
 | Werkstatt | ein Fahrzeug im Bau ist und mindestens ein Arbeiter drin ist (nicht beim Holzholen) | Rauch aus der Esse, Sägestaub am Katapult, Funken an der Ramme |
 | Luftschiffwerft | wie Werkstatt | Flamme und Funken in der Feuerschale der Gondel, weißer Dampf am Kessel des Bolzenwerfers, Sägestaub am Bogen |
@@ -3001,7 +3029,7 @@ Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz
 - **Zerstörung (Nutzervorgabe 2026-12-20 spät):** Holz und Bretter der internen Lager gehen nicht verloren. Das
   Bretterlager bleibt als normale Stapel **auf dem Boden** liegen (sie lagen auf dem Bretterstapel des Modells);
   das Material eines gerade entstehenden Produkts liegt wieder am Eingang (`Workshop.returns_material_on_destroy`:
-  Sägewerk, Dampfmaschinenhalle, Tierfarm; die alten Werkstätten behalten ihre Regel). Das Fleischlager der Tierfarm
+  Sägewerk, Dampfmaschinenhalle, Tierzucht; die alten Werkstätten behalten ihre Regel). Das Fleischlager der Tierzucht
   geht mit der Farm verloren.
 
 ### Dampfmaschinenhalle und Dampfpanzer (Nutzervorgabe 2026-12-20 nachts, Paket 3)
@@ -3128,10 +3156,10 @@ Technik-Richtung, Fortsetzung von Paket 2.
 - **Lebenspunkte aller Gebäude (Nutzervorgabe 2026-12-21, ersetzt die Regel darunter):** LP = Kosten ×
   Satz × Faktor; 60 je Holz, 150 je Brett, Faktor 0,5 / 1 / 2 (`BUILDING_HP_PER_WOOD`, `BUILDING_HP_PER_BOARD`,
   `HP_FRAGILE` / `HP_NORMAL` / `HP_REINFORCED`, je Gebäude `<NAME>_HP_FACTOR`). Fragil: Ausbildungshalle,
-  Försterei, Ritualkammer, Tierfarm; verstärkt: Kaserne, Holzstation, verstärkter Wachturm; sonst normal. Die
+  Försterei, Ritualkammer, Tierzucht; verstärkt: Kaserne, Holzstation, verstärkter Wachturm; sonst normal. Die
   Hütte zählt ihre Ausbaustufen zum Vollpreis (420 / 660 / 900 / 1140 / 1380). Ergebnis: Holzstation 120,
   Wachturm 300, Kaserne 1200, Ausbildungshalle 300, Werkstatt und Sägewerk 720, Tempel 900, Försterei 450,
-  Feuertempel und Werft 1080, Ritualkammer und Tierfarm 750, verstärkter Wachturm 1200,
+  Feuertempel und Werft 1080, Ritualkammer und Tierzucht 750, verstärkter Wachturm 1200,
   Dampfmaschinenhalle 1950. Geprüft in `test_boards.gd` (`test_building_hp_rule`).
 - **Bis 2026-12-21, Lebenspunkte der Brettergebäude:** das **2,5-Fache** dessen, was das Holzgebäude gleicher Rolle für die gleichen
   Kosten in Holz hätte (1 Brett = `SAWMILL_WOOD_PER_BOARD` = 2 Holz, `BOARD_BUILDING_HP_MULT`). Die LP je Holz der
@@ -3180,8 +3208,10 @@ Technik-Richtung, Fortsetzung von Paket 2.
   Dampfpanzer), wird das Fahrzeug das Ziel (`SelectionManager._crew_hull_for_selection`). Vorher gewann der
   Besatzungs-Pick vor dem Fahrzeug-Pick, und der Dampfpanzer schoss auf die Besatzung; das war kein Einzelfall.
 
-### Tierfarm (Nutzervorgabe 2026-12-20 nachts, Natur-Richtung)
-Natur-Richtung: Kaserne → Försterei → Tierfarm.
+### Tierzucht (Nutzervorgabe 2026-12-20 nachts, Natur-Richtung)
+Hieß bis 2026-12-25 „Tierfarm“ (Nutzervorgabe); im Code weiter `AnimalFarm`, `animal_farm`.
+
+Natur-Richtung: Kaserne → Försterei → Tierzucht.
 - `AnimalFarm`, `asset_kind` `animal_farm`, Modell `animal_farm.glb`, **7 × 5** (breiter als tief), **25 Holz**,
   baubar mit fertiger **Försterei**. **3 Arbeiter** (Braves, `ANIMAL_FARM_WORKER_SLOTS`; bis 2026-12-21 6, dann 5; seit 2026-12-21 3, Nutzervorgabe: eine Farm versorgte rund 100 Hüttenbewohner, jetzt rund 60 bei Holz in etwa 20 m, mit Feenkönigin rund 90). Vor dem Gebäude lagern bis zu **25 Holz**.
 - **Produktion:** **3 Holz → 1 Fleisch**, **30 Arbeitersekunden** je Fleisch. Fleisch ist keine eigene Ressource:
@@ -3190,12 +3220,12 @@ Natur-Richtung: Kaserne → Försterei → Tierfarm.
   Vermehrungsrate: **+75 %** bei unter 200 Bevölkerung, **+50 %** ab 200 (bis 2026-12-21 +50/+35 %,
   `MEAT_BONUS_SMALL_TRIBE` / `MEAT_BONUS_LARGE_TRIBE`). Der Buff **stapelt nicht** (ein Bewohner
   ist höchstens einmal gebufft). Läuft ein Buff aus und sind noch Bewohner ungebufft, wird das nächste Fleisch
-  automatisch **zuerst aus den Lagern der Tierfarmen** genommen.
+  automatisch **zuerst aus den Lagern der Tierzuchten** genommen.
 - **Fleisch ruht bei voller Bevölkerung (Nutzervorgabe 2026-12-21):** ist der Wohnraum voll oder das
   Einheitenlimit erreicht, machen die Hütten keine Braves; dann laufen die Buffs nicht ab und es wird kein neues
   Fleisch genommen (`Tribe.meat_paused`, früher Ausstieg in `Tribe.tick_meat`). Die Infozeile zeigt „(ruht,
   Bevölkerung voll)“.
-- **Jagdfleisch** (+25 %, §4 „Tiere“) deckt nur Hüttenbewohner ab, die kein Farmfleisch haben.
+- **Jagdfleisch** (+25 %, §4 „Tiere“) deckt nur Hüttenbewohner ab, die kein Zuchtfleisch haben.
 - **Umsetzung (2026-12-20 nachts):** `AnimalFarm` erbt von `Workshop` (Arbeiter, Holz holen) und produziert wie
   das Sägewerk. Das Holz, das die Arbeiter am Eingang ablegen, kommt auf die fünf Stapelplätze des Modells
   (`WOOD_SLOTS`, 5 × 5 Holz). Das Fleisch ist ein Zähler `meat` und zeigt die Knoten `meat_01..meat_10`. Der Buff
@@ -3322,9 +3352,14 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
   Baumwachstum 5 m (grün). Ebene (9 × 9 m) und Hypnose (4 × 4 m) zeigen ein Quadrat.
 - **Golemin:** die drei Golems heißen in allen sichtbaren Texten **Golemin, Dämonengolemin,
   Genesisgolemin** (Mehrzahl Goleminnen). Bezeichner im Code (`Golem`, `golem`, …) bleiben.
-- **Handbuch** (`scripts/ui/handbook.gd`): Overlay mit den Reitern Spiel, Gelände, Gebäude, Einheiten, Zauber,
+- **Handbuch** (`scripts/ui/handbook.gd`): Overlay mit den Reitern Spiel, Gelände, Gebäude, Einheiten, Tiere, Zauber,
   Technologiebaum, Steuerung; Eintrag „Handbuch“ im Hauptmenü und im Pausenmenü, Esc schließt. Alle Zahlen kommen live
   aus `Balance` und den Registern der Seitenleiste, nur die Beschreibungen sind von Hand.
+  **Bilder und Tiere (Nutzervorgabe 2026-12-25):** jeder Zauber hat ein Bild (`Handbook.SPELL_IMAGES`; bei Hypnose
+  Krieger unter dem Hypnosezeichen), ebenso alle Baumarten samt beiden Dornen, Wasser, Hänge, Bodendeko und das Wetter.
+  Der Eintrag „Schamanin“ zeigt ein **Fragezeichen**, denn sie ist immer eine der sechs darunter. Der Reiter **Tiere**
+  (`animals_page`) beschreibt Hirschkuh, Hirsch, Affe, Plagetiere, Jagd und Vermehrung. Alle Bilder erzeugt
+  `tests/render_handbook_images.gd` (ohne `--headless`, Gruppen einzeln wählbar), danach einmal `--import`.
   **Technologiebaum (Nutzervorgabe 2026-12-21):** eigener Reiter vor „Steuerung“ (`TechTree`,
   `scripts/ui/tech_tree.gd`), gezeichnet wie ein Age-of-Empires-Baum: Gebäude in drei Bändern (sofort baubar,
   Ausbau I, Ausbau II nach Tiefe der Voraussetzung), darunter in einer Klammer, was sie ausbilden oder bauen,
@@ -3537,8 +3572,8 @@ später Tierzucht) und etwas Balancing.
 - **Zaubersperre** (`Tribe.SPELL_PREREQUISITES`, `Tribe.spell_unlocked`, `Spell.locked`): ein Zauber **lädt
   nur**, solange ein **fertiges** Gebäude der genannten Art steht (gleiche Regel wie die Bauvoraussetzungen:
   lebt, keine Baustelle). Die vier Golemzauber brauchen eine **Ritualkammer**, Baumwachstum eine **Försterei**.
-  **Seit 2026-12-21** (Nutzervorgabe) hängt die **Genesisgolemin an der Tierfarm** statt an der Ritualkammer
-  (`SPELL_PREREQUISITES[&"genesis_golem"] = [&"animal_farm"]`, Seitenleiste „Tierfarm“); Golemin, Dämonen- und
+  **Seit 2026-12-21** (Nutzervorgabe) hängt die **Genesisgolemin an der Tierzucht** statt an der Ritualkammer
+  (`SPELL_PREREQUISITES[&"genesis_golem"] = [&"animal_farm"]`, Seitenleiste „Tierzucht“); Golemin, Dämonen- und
   Engelsgolemin bleiben an der Kammer.
   - Gesperrt nimmt der Zauber kein Mana (`Spell.wants_mana`), sein Anteil geht an die übrigen wie bei einem
     abgeschalteten Zauber. **Schon gespeicherte Ladungen bleiben einsetzbar** und der angefangene Balken bleibt
@@ -3794,10 +3829,10 @@ Welle (`_attack_target_position`) und Zaubervorstoß gehen dorthin, sonst wie bi
 gemessen baute in 20 min Seenland keine KI eine (auch nicht mit fast 1000 Anhängern). Ab `AI_FIRST_SHOPS_POP` (100)
 Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor der Lager-Skalierung.
 
-**Ausbaulinien der KI (Nutzervorgabe 2026-12-21):** Tierfarm, Dampfmaschinenhalle mit Sägewerk und Ritualkammer
+**Ausbaulinien der KI (Nutzervorgabe 2026-12-21):** Tierzucht, Dampfmaschinenhalle mit Sägewerk und Ritualkammer
 gehören alle zur KI, auch als Schlüssel der Zauber, die Engelsgolemin mit dabei. Die KI baut sie nicht auf einmal,
 sondern setzt Prioritäten nach dem Wesen; im Endspiel stehen alle drei. Drei Linien (`AIPersonality.tech_order`):
-**Dampf** (Sägewerk + Dampfmaschinenhalle), **Farm** (Tierfarm), **Ritual** (Opfern, Engelsgolemin).
+**Dampf** (Sägewerk + Dampfmaschinenhalle), **Farm** (Tierzucht), **Ritual** (Opfern, Engelsgolemin).
 - Reihenfolge je Wesen: Aggressiv Dampf → Ritual → Farm, Ökonom Farm → Ritual → Dampf, Verteidiger Dampf → Farm →
   Ritual. Die Linien starten nach ihrem Platz bei `AI_TECH_BRANCH_POPS` (100 / 150 / 200 Anhänger,
   `branch_active`). Die führende Linie baut ab `AI_TECH_LEAD_EXTRA_POP` (260) je Gebäude eines mehr (Ritual: eine
@@ -3819,7 +3854,7 @@ sondern setzt Prioritäten nach dem Wesen; im Endspiel stehen alle drei. Drei Li
 - Schamaninnen schieben schwach (`favor_branch`, eine Linie einen Platz vor): Werwölfin und Feenkönigin Farm,
   Harpie und Drachenmaid Dampf, Fuchsmagierin Ritual (dazu wie bisher ihre zwei Kammern); die Lamia nichts. Die
   Gaben der Schamaninnen werden noch überarbeitet.
-- Diagnose: `tests/diag_ai_match.gd` zeigt je KI „Linien … | Dampfhalle, Panzer | Tierfarm | Engelsgolemin“.
+- Diagnose: `tests/diag_ai_match.gd` zeigt je KI „Linien … | Dampfhalle, Panzer | Tierzucht | Engelsgolemin“.
   Prüfung: `tests/test_ai_tech.gd`.
 
 **Nebel des Krieges (Nutzervorgabe 2026-12-20, `AIController.fog`):** die KI schummelt bei der Sicht nicht. Ihre
