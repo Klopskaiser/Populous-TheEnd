@@ -23,8 +23,11 @@ class_name MissionDirector extends Node
 ##   {"call": Callable}                              do something (spawn, order, goal)
 ##   {"title": seconds}                              the mission's title card
 ##   {"flash": seconds}                              a white flash over the picture
+##   {"ask": id, "question": String,                 a decision (ask): the world stands still
+##    "answers": [{"id", "text", "steps"}, ...]}     until the player answers; "steps"
+##                                                   (optional) play on after that answer
 ## Skipping (space, enter, escape) still runs every remaining "call", so the world is
-## the same afterwards. While a cutscene runs the player gives no orders and the camera
+## the same afterwards; it stops at a decision, which nobody can skip. While a cutscene runs the player gives no orders and the camera
 ## takes no input. `freeze` pauses the world for its length.
 
 signal objectives_changed
@@ -38,6 +41,9 @@ signal flash(seconds: float)
 signal spell_hint(spell_id: StringName, on: bool)
 ## The bar under the goals: its text and how full it is (0 .. 1); below 0 it goes away.
 signal bar_changed(text: String, share: float)
+## A decision is up (texts of the two or three answers) / was made.
+signal choice_asked(question: String, answers: Array[String])
+signal choice_made(id: StringName, answer: StringName)
 ## The player may place another kind of building from now on (unlock_building).
 signal building_unlocked(kind: StringName)
 
@@ -98,6 +104,9 @@ var spoken: Array[StringName] = []
 ## ordinary defeat rule of GameState).
 var result: int = 0
 var cutscenes_played: int = 0
+## What the player decided so far: question id -> answer id. A won mission leaves it to the
+## campaign (CampaignProgress.set_choices).
+var choices: Dictionary = {}
 
 var _lines: Dictionary = {}
 var _line_queue: Array[StringName] = []
@@ -125,6 +134,8 @@ var _saved_view: Vector3 = Vector3.ZERO
 var _saved_boom: float = 45.0
 var _saved_yaw: float = 0.0
 var _pending_cutscenes: Array = []
+## The "ask" step waiting for its answer, empty without one.
+var _choice: Dictionary = {}
 
 var _spawn_taken: Dictionary = {}
 var _marker: MeshInstance3D = null
@@ -198,7 +209,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	# The pause menu holds lines and cutscenes too; a frozen cutscene is our own pause.
-	if get_tree().paused and not (_cut_active and _cut_freeze):
+	if get_tree().paused and not (_cut_active and (_cut_freeze or in_choice())):
 		return
 	advance(delta)
 
@@ -410,8 +421,10 @@ func place_fallen_logs(count: int, salt: int, avoid: Array[Vector3] = [],
 
 ## A thicket of thorn bushes (TreeResource.TreeType.THORN, full grown) around `cell`:
 ## `count` bushes two cells apart in a rough clump, so their blocked cells close up.
-## Cells that are not free ground are skipped. Returns how many stand.
-func place_thorns(cell: Vector2i, count: int, salt: int) -> int:
+## Cells that are not free ground are skipped. Returns how many stand. `type` MAGIC_THORN
+## makes it a thicket only a fire ram opens.
+func place_thorns(cell: Vector2i, count: int, salt: int,
+		type: TreeResource.TreeType = TreeResource.TreeType.THORN) -> int:
 	if tree_manager == null:
 		return 0
 	var placed: int = 0
@@ -433,7 +446,7 @@ func place_thorns(cell: Vector2i, count: int, salt: int) -> int:
 			if not free or tree_manager.has_tree_at(c):
 				continue
 			tree_manager.destroy_in_radius(nav.cell_to_world(c), 1.0)
-			tree_manager.spawn_tree(c, 2, TreeResource.TreeType.THORN)
+			tree_manager.spawn_tree(c, 2, type)
 			placed += 1
 		ring += 1
 	return placed
@@ -470,6 +483,24 @@ func bring_back(unit: Unit, pos: Vector3) -> void:
 	unit.held_by_mission = false
 	unit.position = Vector3(pos.x, td.get_height(pos.x, pos.z), pos.z)
 	unit_manager.register(unit)
+
+
+## The player's shaman is busy off the map: she cannot be picked and casts nothing, her
+## picture says `doing` and the seconds left (the script counts them: set_shaman_left).
+func send_shaman_away(doing: String, seconds: float = -1.0) -> void:
+	take_out(shaman())
+	player.shaman_away_text = doing
+	player.shaman_away_left = seconds
+
+
+func set_shaman_left(seconds: float) -> void:
+	player.shaman_away_left = maxf(seconds, 0.0)
+
+
+func call_shaman_back(pos: Vector3) -> void:
+	player.shaman_away_text = ""
+	player.shaman_away_left = -1.0
+	bring_back(shaman(), pos)
 
 
 ## The unit leaves the story (it hides, it jumps to another world): no corpse, no loss
@@ -731,6 +762,11 @@ func was_said(line_id: StringName) -> bool:
 	return _line_requested.has(line_id)
 
 
+## Lines still waiting are overtaken by the story: they are not said any more.
+func drop_waiting_lines() -> void:
+	_line_queue.clear()
+
+
 ## Shows and speaks a line now; returns how long it takes.
 func _show_line(line_id: StringName) -> float:
 	var entry: Dictionary = _lines.get(line_id, {})
@@ -812,13 +848,27 @@ func play_cutscene(steps: Array, freeze: bool = false, return_camera: bool = tru
 
 ## Ends the running cutscene at once; everything its remaining steps would have done
 ## to the world still happens.
+## A decision still to come is not skipped: the cutscene goes on there, seen from the last
+## view before it.
 func skip_cutscene() -> void:
-	if not _cut_active:
+	if not _cut_active or in_choice():
 		return
+	var view: Dictionary = _steps[_step_index] if _step_index >= 0 else {}
 	for i in range(_step_index + 1, _steps.size()):
 		var step: Dictionary = _steps[i]
 		if step.has("call"):
 			(step["call"] as Callable).call()
+			if not _cut_active:
+				return   # the call ended the scene
+		elif step.has("cam"):
+			view = step
+		elif step.has("ask"):
+			if voice != null:
+				voice.stop()
+			_jump_to_view(view)
+			_step_index = i - 1
+			_next_step()
+			return
 	if voice != null:
 		voice.stop()
 	if camera != null and _cut_return:
@@ -829,6 +879,8 @@ func skip_cutscene() -> void:
 
 ## Step of lines and cutscenes, in real time.
 func advance(delta: float) -> void:
+	if in_choice():
+		return   # nothing goes on before the answer
 	if _cut_active:
 		_advance_cutscene(delta)
 		return
@@ -877,6 +929,9 @@ func _next_step() -> void:
 			if not _cut_active:
 				return   # the call ended the mission or skipped
 			continue
+		if step.has("ask"):
+			_open_choice(step)
+			return
 		if step.has("say"):
 			_step_length = _show_line(step["say"]) + LINE_GAP
 			return
@@ -912,10 +967,75 @@ func _next_step() -> void:
 			return
 
 
+## The view at the end of the "cam" step `step` at once (nothing for any other step).
+func _jump_to_view(step: Dictionary) -> void:
+	if camera == null or not step.has("cam"):
+		return
+	var track: Callable = step.get("track", Callable())
+	camera.rotation.y = float(step.get("yaw", camera.rotation.y))
+	camera.call("set_view", track.call() if track.is_valid() else step["cam"],
+		float(step.get("boom", camera.call("boom"))))
+
+
+# --- Decisions (user spec 2026-12-24) -------------------------------------------------------
+
+## Puts a question to the player: the world stands still until one of the two or three
+## `answers` ({"id": StringName, "text": String, optional "steps": cutscene steps that follow
+## it}) is chosen. A small cutscene of its own; inside a longer one use an "ask" step.
+func ask(id: StringName, question: String, answers: Array) -> void:
+	play_cutscene([{"ask": id, "question": question, "answers": answers}], true, false)
+
+
+func in_choice() -> bool:
+	return not _choice.is_empty()
+
+
+## The player's answer to question `id` in this mission, &"" while it was not asked.
+func answer(id: StringName) -> StringName:
+	return choices.get(id, &"")
+
+
+func _open_choice(step: Dictionary) -> void:
+	var answers: Array = step.get("answers", [])
+	if answers.is_empty() or answers.size() > ChoicePanel.MAX_ANSWERS:
+		push_error("Mission: Frage %s hat %d Antworten (erlaubt: 1 bis %d)" % [step["ask"], answers.size(),
+			ChoicePanel.MAX_ANSWERS])
+		_step_length = 0.0
+		return
+	_choice = step
+	line_cleared.emit()
+	if is_inside_tree():
+		get_tree().paused = true
+	var texts: Array[String] = []
+	for a: Dictionary in answers:
+		texts.append(String(a["text"]))
+	choice_asked.emit(String(step["question"]), texts)
+
+
+## Answer number `index` (from 0) to the open question; the scene goes on with its steps.
+func choose(index: int) -> void:
+	if not in_choice():
+		return
+	var answers: Array = _choice["answers"]
+	if index < 0 or index >= answers.size():
+		return
+	var id: StringName = _choice["ask"]
+	var picked: Dictionary = answers[index]
+	_choice = {}
+	choices[id] = StringName(picked["id"])
+	if not _cut_freeze and is_inside_tree():
+		get_tree().paused = false
+	var follow: Array = picked.get("steps", [])
+	for i in range(follow.size()):
+		_steps.insert(_step_index + 1 + i, follow[i])
+	choice_made.emit(id, choices[id])
+	_next_step()
+
+
 ## Where the view goes back to: the shaman, or where it was without her.
 func _return_target() -> Vector3:
 	var s: Unit = shaman()
-	return s.position if s != null else _saved_view
+	return s.position if s != null and s.in_world else _saved_view
 
 
 func _finish_cutscene() -> void:

@@ -596,9 +596,22 @@ func order_pickup(units: Array[Unit], pile: WoodPile) -> int:
 
 ## Returns the number of braves put on the job — the UI only blinks its white
 ## confirmation ring for an ACCEPTED order.
+##
+## Thorns (2026-12-24): fire rams in the selection burn them (FireRam.order_burn_thorns). Once
+## one does, everybody else stays where he is — next to a thorn bush the flames would take
+## them. Braves cannot fell magic thorns: without a ram such a click is a plain move.
 func order_chop(units: Array[Unit], tree: TreeResource) -> int:
 	var assigned: int = 0
 	var movers: Array[Unit] = []
+	if tree != null and is_instance_valid(tree) and tree.is_thorn():
+		for unit in units:
+			if unit is FireRam and _unit_active(unit) and (unit as FireRam).order_burn_thorns(tree):
+				assigned += 1
+		if assigned > 0:
+			return assigned
+		if not tree.is_fellable():
+			order_move(units, tree.position)
+			return 0
 	for unit in units:
 		if unit.state == Unit.State.DEAD or not _unit_active(unit):
 			continue
@@ -995,7 +1008,7 @@ func cast_spell(tribe: Tribe, spell_id: StringName, target: Vector3,
 		return false
 	var shaman: Unit = tribe.shaman
 	if shaman == null or not is_instance_valid(shaman) \
-			or shaman.state == Unit.State.DEAD or not (shaman is Shaman):
+			or shaman.state == Unit.State.DEAD or not (shaman is Shaman) or shaman.held_by_mission:
 		return false
 	# Spell ward (phase 10m): a manned enemy watchtower bans the target point (for a
 	# locked unit its live position). Refused like every early return here — no

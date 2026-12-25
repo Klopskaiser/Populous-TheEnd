@@ -3053,7 +3053,7 @@ const TREE_YIELDS: Array[int] = [0, 1, 2, 3, 4]
 const TREE_REPRO_SAMPLE_SHARE: float = 0.12
 
 ## Parameter je Baumtyp, indiziert per TreeResource.TreeType (STANDARD/LEAF/
-## BAMBOO/PALM/THORN/FERN). "home" ist der Heimatboden des Typs ("grass" = Grasband,
+## BAMBOO/PALM/THORN/FERN/MAGIC_THORN). "home" ist der Heimatboden des Typs ("grass" = Grasband,
 ## TerrainData.is_grass; "sand" = Strand, TerrainData.is_sand; "not_sand" = alles
 ## andere). growth_*/repro_*
 ## sind Multiplikatoren auf Wachstum/Vermehrung auf dem Heimatboden (home) und
@@ -3108,7 +3108,20 @@ const TREE_TYPE_PARAMS: Array[Dictionary] = [
 	  "max_stage": 4, "min_spacing": 1, "density_limit": 6, "home_only": true,
 	  "model": "models/decor/ferns.glb", "undergrowth": true, "yields": [0, 0, 0, 0, 1],
 	  "stage_scales": [0.3, 0.5, 0.75, 1.0, 1.25] },
+	# Magische Dornen (Nutzervorgabe 2026-12-24, Mission I.5): sperren wie der Dornbusch, geben
+	# kein Holz und lassen sich nicht roden. "ram_only": nur die Flamme einer Feuerramme schadet
+	# ihnen, jeder Flammenstoß nimmt eine Stufe, der Stoß auf Stufe 0 entzündet den Busch
+	# (Stufe 2 = drei Stöße). Feuer, Blitz, Lava, Wirbelsturm, Bolzen, Golems: keine Wirkung.
+	{ "home": "grass", "growth_home": 0.0, "growth_off": 0.0,  "repro_home": 0.0, "repro_off": 0.0,
+	  "max_stage": 2, "min_spacing": 1, "density_limit": 99, "home_only": true,
+	  "model": "models/decor/magic_thorn_bush.glb", "blocks": 1, "ram_only": true,
+	  "yields": [0, 0, 0],
+	  "stage_scales": [0.7, 0.85, 1.0] },
 ]
+## Feuerramme auf Dornen (Rechtsklick, Nutzervorgabe 2026-12-24): sie brennt alle Büsche im
+## Umkreis dieser Meter um den angeklickten nieder, den nächsten zuerst. 5 m = eine Bresche
+## durch einen drei Büsche tiefen Ring.
+const FIRERAM_THORN_CLEAR_RADIUS: float = 5.0
 ## Farn: Umkreis in Zellen (Quadrat), in dem ein anderer Baum die Vermehrung hemmt, und der
 ## Faktor darauf.
 const FERN_TREE_RADIUS: int = 5
@@ -3951,3 +3964,36 @@ const ANIMAL_FEED_RADIUS: float = 8.0
 const ANIMAL_FEED_TIME: float = 8.0
 ## So nah (m, flach) muss sie am Baum stehen; der Dornbusch rechnet seine gesperrten Felder dazu.
 const ANIMAL_FEED_REACH: float = 1.6
+
+# --- Kampagne: Bausteine der Missionen (I.6, 2026-12-24) ---------------------------------
+
+## Feindliche Schamanin per Skript (MissionShaman): je Zauber der Abstand zwischen zwei
+## Zaubern und die Zeit bis zum ersten (s). Der teuerste zuerst: sind zwei faellig, kommt er dran.
+const MISSION_SHAMAN_RHYTHM: Dictionary = {
+	&"lightning": [45.0, 20.0], &"swarm": [30.0, 10.0], &"fireball": [12.0, 3.0]}
+const MISSION_SHAMAN_CAST_GAP: float = 2.0    # Pause nach jedem Zauber
+const MISSION_SHAMAN_RETRY: float = 2.0       # nach einem unterbrochenen Zauber
+const MISSION_SHAMAN_SIGHT: float = 28.0
+## So weit (m) geht sie fuer einen Zauber ueber dessen Reichweite hinaus vor.
+const MISSION_SHAMAN_STEP_UP: float = 5.0
+## Abstand zum naechsten Gegner (m): darunter weicht sie zurueck, bis BACK; ueber MAX geht sie
+## ihren Leuten nach.
+const MISSION_SHAMAN_KEEP_MIN: float = 7.0
+const MISSION_SHAMAN_KEEP_BACK: float = 12.0
+const MISSION_SHAMAN_KEEP_MAX: float = 16.0
+## Weiter (m) laesst sie sich nicht von ihrem Platz abdraengen, und nur so oft (s) weicht sie
+## aus: wer ihr nachsetzt, bekommt sie zu fassen, und sie wehrt sich.
+const MISSION_SHAMAN_LEASH: float = 15.0
+const MISSION_SHAMAN_BACK_EVERY: float = 6.0
+## Besiegt kniet sie so lange (s), dann fliegt sie so hoch (m) ueber dem Boden nach Hause.
+const MISSION_SHAMAN_KNEEL_TIME: float = 1.5
+const MISSION_SHAMAN_FLIGHT_LIFT: float = 7.0
+## Der Spieler sieht so lange (s) den Umkreis (m), in dem sie faellt, sonst verschluckt der
+## Nebel ihren Abflug.
+const MISSION_SHAMAN_SEEN_RADIUS: float = 20.0
+const MISSION_SHAMAN_SEEN_TIME: float = 8.0
+## Reh als Fuehrer (MissionGuide): Tempo (m/s; die Woelfin laeuft 4,8), so weit laeuft es
+## voraus, und erst so nah (m) laeuft es weiter.
+const MISSION_GUIDE_SPEED: float = 6.0
+const MISSION_GUIDE_LEAD: float = 16.0
+const MISSION_GUIDE_NEAR: float = 8.0

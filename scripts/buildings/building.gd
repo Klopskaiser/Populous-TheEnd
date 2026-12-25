@@ -195,6 +195,7 @@ var _overlay_mode: int = -1
 var _crew_sprite: Sprite3D = null
 var _crew_shown: int = -1
 var _crew_shown_cap: int = -1
+var _crew_shown_working: int = -1
 var _flatten_remaining: Dictionary[Vector2i, bool] = {}
 var _flatten_claims: Dictionary[Vector2i, int] = {}
 ## Seconds each still-open flatten cell has gone without any grading progress
@@ -1407,11 +1408,13 @@ func _update_crew_overlay() -> void:
 	# The CAPACITY is part of the cache key since 10f: a hut upgrade raises the
 	# slot count without changing the filled count, and a pips-only comparison
 	# would keep drawing the old, too-short row.
-	if n == _crew_shown and cap == _crew_shown_cap:
+	var working: int = crew_display_working()
+	if n == _crew_shown and cap == _crew_shown_cap and working == _crew_shown_working:
 		return
 	_crew_shown = n
+	_crew_shown_working = working
 	_crew_shown_cap = cap
-	_crew_sprite.texture = _make_crew_texture(n, cap)
+	_crew_sprite.texture = _make_crew_texture(n, cap, working)
 
 
 ## Crew-pip capacity for the hover overlay. Default 0 = no crew pips (wood
@@ -1425,16 +1428,24 @@ func crew_display_filled() -> int:
 	return 0
 
 
-## One square pip per slot: gold = occupied, dark = free.
-static func _make_crew_texture(filled: int, capacity: int) -> ImageTexture:
+## How many of the occupied slots really work; the forester runs short of mana.
+func crew_display_working() -> int:
+	return crew_display_filled()
+
+
+## One square pip per slot: gold = occupied, dull = occupied but idle, dark = free.
+static func _make_crew_texture(filled: int, capacity: int, working: int) -> ImageTexture:
 	var pip: int = 6
 	var gap: int = 2
 	var cap: int = maxi(capacity, 1)
 	var w: int = cap * pip + (cap - 1) * gap
 	var img: Image = Image.create_empty(w, pip, false, Image.FORMAT_RGBA8)
 	for i in cap:
-		var color: Color = Color(0.85, 0.68, 0.30) if i < filled \
-			else Color(0.09, 0.06, 0.03, 0.9)
+		var color: Color = Color(0.09, 0.06, 0.03, 0.9)
+		if i < working:
+			color = Color(0.85, 0.68, 0.30)
+		elif i < filled:
+			color = Color(0.46, 0.42, 0.36)
 		img.fill_rect(Rect2i(i * (pip + gap), 0, pip, pip), color)
 	return ImageTexture.create_from_image(img)
 

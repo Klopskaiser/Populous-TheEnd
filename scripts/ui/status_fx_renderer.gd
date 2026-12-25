@@ -368,7 +368,7 @@ func _append_tree_flames(counts: Array[int], up: Vector3, right: Vector3,
 	for tree in _tree_manager.burning_trees():
 		if counts[BURNING_INDEX] >= int(e.cap):
 			return
-		if not is_instance_valid(tree) or not tree.is_burning():
+		if not is_instance_valid(tree) or not tree.shows_flame():
 			continue
 		counts[BURNING_INDEX] = write_fire(mm, counts[BURNING_INDEX], int(e.cap),
 			tree.position + up * tree.burn_fx_height() + toward * float(e.toward_cam),

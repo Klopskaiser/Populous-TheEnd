@@ -104,8 +104,12 @@ var spells: Array[Spell] = []
 ## Unpaid forester upkeep (phase 10c: there is no mana pool to draw it from,
 ## so it is a debt the following income settles before anything charges).
 var _upkeep_debt: float = 0.0
-## Income share (mana/s) already reserved by upkeep this tick; cleared in tick().
+## Income share (mana/s) already reserved by upkeep this physics step (_open_upkeep_round).
 var _upkeep_rate_claimed: float = 0.0
+## The foresters' part of _upkeep_rate_claimed: they share one budget (Forester._paid_workers).
+var _forester_rate_claimed: float = 0.0
+## Physics frame of the current round of claims (_open_upkeep_round).
+var _upkeep_frame: int = -1
 ## Wie _upkeep_rate_claimed, aber fuer Verbraucher OHNE Deckelung (aktive
 ## Ausbildung): sie zahlen in jedem Fall, brauchen aber trotzdem eine sichtbare
 ## Rate. Wird wie der Claim je Tick zurueckgesetzt.
@@ -198,7 +202,7 @@ func end_housing_cache() -> void:
 
 
 func _sum_housing_capacity() -> int:
-	var total: int = 0
+	var total: int = extra_housing
 	for building in buildings:
 		total += building.housing_capacity()
 	return total
@@ -288,6 +292,8 @@ func vehicle_cap(kind: StringName) -> int:
 
 ## Whether the tribe's production switch for this vehicle kind is on.
 func produces(kind: StringName) -> bool:
+	if kind in locked_vehicles:
+		return false
 	match kind:
 		&"siege": return produce_catapults
 		&"fireram": return produce_fire_rams
@@ -340,11 +346,18 @@ const SPELL_PREREQUISITES: Dictionary = {
 ## limited by the set it is handed (set_spells), so there is no second list for them.
 var mission_limits: bool = false
 var mission_buildings: Array[StringName] = []
+## Vehicle kinds (unit_kind()) its shops do not know how to build in this mission.
+var locked_vehicles: Array[StringName] = []
+## Living space the mission gives the tribe beside its huts (I.5, 2026-12-24).
+var extra_housing: int = 0
 ## Campaign missions (user spec 2026-12-23, I.4): the tribe's people on foot see at most
 ## `sight_cap` metres and attack on their own only from `aggro_cap` metres on. INF = the
 ## ordinary values. Set by the mission's script, never in a skirmish.
 var sight_cap: float = INF
 var aggro_cap: float = INF
+## Campaign missions (I.6): while the two sides talk, nobody of this tribe picks a target of its
+## own, on foot or in a vehicle. Orders and hitting back stay.
+var holds_fire: bool = false
 
 
 ## Whether this tribe may place a building of `kind` (asset_kind) right now.
@@ -444,6 +457,17 @@ func shaman_alive() -> bool:
 	return shaman != null and is_instance_valid(shaman) and shaman.state != Unit.State.DEAD
 
 
+## A mission keeps the shaman busy somewhere off the map (MissionDirector.send_shaman_away):
+## what she is doing, shown at her picture, and the seconds left (below 0: no clock).
+var shaman_away_text: String = ""
+var shaman_away_left: float = -1.0
+
+
+## True while the shaman takes orders and casts: alive and not kept off the map by a mission.
+func shaman_at_hand() -> bool:
+	return shaman_alive() and not shaman.held_by_mission
+
+
 ## Extra mana per second from the shaman herself (fox mage, only while she lives).
 func shaman_mana_rate() -> float:
 	if shaman_kind == ShamanKind.FOX_MAGE and shaman_alive():
@@ -518,10 +542,15 @@ func mana_population() -> float:
 ## active, not-yet-full spells right away, and whatever finds no taker is
 ## discarded. `mana` therefore only carries what a pending upkeep debt has not
 ## eaten yet — it is a flow, not a stock.
-func tick(delta: float) -> void:
-	# New round of upkeep claims: the foresters re-book their share every tick.
-	_upkeep_rate_claimed = 0.0
-	_upkeep_rate_booked = 0.0
+##
+## `new_round`: the upkeep claims start afresh, for whoever ticks the tribe by hand. In the game
+## (GameState) the physics step decides, so that the claims of the last step are still there
+## for the mana line and the charge forecast, which are read right after this.
+func tick(delta: float, new_round: bool = true) -> void:
+	if new_round:
+		_clear_upkeep_round()
+	else:
+		_open_upkeep_round()
 	refresh_spell_locks()   # Zaubersperre (2026-12-20): before anything charges
 	var income: float = mana_rate() * delta
 	# Forester upkeep is a debt against the income, not against a pool: the
@@ -755,6 +784,22 @@ func charging_income() -> float:
 	return maxf(mana_rate() - upkeep_rate(), 0.0)
 
 
+func _clear_upkeep_round() -> void:
+	_upkeep_rate_claimed = 0.0
+	_forester_rate_claimed = 0.0
+	_upkeep_rate_booked = 0.0
+
+
+## Every physics step is a round of claims of its own. tick() runs once per DRAWN frame, buildings
+## and golems 60 times a second: below 60 FPS the later steps of a frame found the income
+## claimed already and the foresters stood idle in them (fixed 2026-12-24).
+func _open_upkeep_round() -> void:
+	var frame: int = Engine.get_physics_frames()
+	if frame != _upkeep_frame:
+		_upkeep_frame = frame
+		_clear_upkeep_round()
+
+
 ## Books a CONTINUOUS upkeep: the debt against the income (consume_mana) plus the
 ## RATE, so the UI can show the net income.
 ##
@@ -766,6 +811,7 @@ func charging_income() -> float:
 func book_upkeep_rate(rate: float, delta: float) -> void:
 	if rate <= 0.0 or delta <= 0.0:
 		return
+	_open_upkeep_round()
 	_upkeep_rate_booked += rate
 	consume_mana(rate * delta)
 
@@ -798,8 +844,23 @@ func free_upkeep_rate() -> float:
 ## from the INCOME, not from a hoard: a tribe cannot bank mana and then run
 ## more foresters than it can sustain.
 func claim_upkeep_rate(rate: float) -> float:
+	_open_upkeep_round()
 	var granted: float = minf(maxf(rate, 0.0), free_upkeep_rate())
 	_upkeep_rate_claimed += granted
+	return granted
+
+
+## What the foresters of the tribe may spend together this tick (mana/s): the free income plus
+## what some of them have claimed already, so every one of them sees the same budget.
+func forester_budget() -> float:
+	_open_upkeep_round()
+	return free_upkeep_rate() + _forester_rate_claimed
+
+
+## claim_upkeep_rate for a forester's workers.
+func claim_forester_rate(rate: float) -> float:
+	var granted: float = claim_upkeep_rate(rate)
+	_forester_rate_claimed += granted
 	return granted
 
 

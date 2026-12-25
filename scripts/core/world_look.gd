@@ -130,6 +130,27 @@ static func for_map(map_id: String) -> WorldLook:
 		look.mushroom_density = 0.003
 		look.snow_height = 28.0
 		look.animal_density = 0.00008
+	elif map_id == WorldDornenwelt.MAP_ID:
+		# Campaign I.5 (2026-12-24): dry grass, sun-bleached earth, a dull violet nebula.
+		look.ground_tint = Color(0.68, 0.58, 0.33)
+		look.ground_tint_strength = 0.55
+		look.sky_params = {
+			"sky_top": Color(0.016, 0.010, 0.026),
+			"sky_bottom": Color(0.044, 0.028, 0.052),
+			"nebula": Color(0.22, 0.13, 0.28),
+			"nebula_strength": 0.45,
+		}
+		look.animal_density = 0.00005
+	elif map_id == WorldKahleHoehe.MAP_ID:
+		# Campaign I.6 (2026-12-24): bare grey rock, withered grass in the hollow, a cold sky.
+		look.ground_tint = Color(0.50, 0.47, 0.35)
+		look.ground_tint_strength = 0.5
+		look.sky_params = {
+			"sky_top": Color(0.010, 0.012, 0.018),
+			"sky_bottom": Color(0.030, 0.036, 0.048),
+			"nebula": Color(0.13, 0.16, 0.22),
+			"nebula_strength": 0.40,
+		}
 	elif map_id in MapGenerator.map_ids():
 		# Skirmish maps (2026-12-21): used with MatchConfig.animals (on by default).
 		look.animal_density = Balance.ANIMAL_DENSITY_SKIRMISH

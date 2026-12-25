@@ -14,6 +14,8 @@ class_name FireRam extends GroundVehicle
 ##   vehicles ignite properly, buildings accrue lava-contact stage damage,
 ##   trees and wood piles catch fire. Friendly fire: flames burn everything
 ##   (consistent with lava and the catapult splash).
+## - A right-click on thorns burns a way through them (order_burn_thorns); magic thorns yield
+##   to nothing else.
 ## - Crew is immune to ranged distraction: being shot at never pulls it off the
 ##   vehicle — only direct melee pressure does. Since 2026-09-09 that is the
 ##   rule for EVERY ground vehicle (CrewedVehicle.crew_defends_melee_only), so
@@ -111,6 +113,12 @@ var _heading: Vector3 = Vector3(0, 0, 1)
 ## Flame billboard chain (in-game only, lazily built).
 var _flame_cone: FlameJet = null
 
+## Burn order on thorns (order_burn_thorns): the middle of the patch to burn clear (INF = no
+## order), the bush being burnt (untyped: it may be freed) and where the ram drives for it.
+var _thorn_center: Vector3 = Vector3.INF
+var _thorn = null
+var _thorn_stand: Vector3 = Vector3.INF
+
 
 func _init() -> void:
 	super()
@@ -167,7 +175,124 @@ func order_attack(enemy: Unit) -> void:
 			and (enemy is Airship or enemy.rides_airborne()):
 		return
 	attack_building = null
+	_drop_thorns()
 	super.order_attack(enemy)
+
+
+# --- Thorns (user spec 2026-12-24) ----------------------------------------------------
+
+## How many bushes of the patch are tried for a spot the ram can reach, nearest first.
+const THORN_TRIES: int = 6
+
+## Right-click on a thorn bush (normal or magic): the ram drives up, burns it down and goes on
+## with the next one within FIRERAM_THORN_CLEAR_RADIUS of the clicked bush until that patch is
+## open. The nearest bush falls first, so a click deep in the hedge works its way in. Like an
+## ordered building the patch is kept until it is done. False without a driving crew or when
+## none of the bushes can be reached.
+func order_burn_thorns(tree: TreeResource) -> bool:
+	if tree == null or not is_instance_valid(tree) or not tree.is_thorn() or tree.felled_flag:
+		return false
+	if not can_take_orders() or active_crew_count() < MIN_MOVE_CREW or tree_manager == null:
+		return false
+	var before: Vector3 = _thorn_center
+	_thorn_center = tree.position
+	if not _next_thorn():
+		_thorn_center = before
+		return false
+	var bush = _thorn
+	var stand: Vector3 = _thorn_stand
+	clear_order_queue()
+	_end_attack()   # drops the old order, this one included
+	attack_building = null
+	waypoint_queue.clear()
+	_clear_path()
+	_thorn_center = tree.position
+	_thorn = bush
+	_thorn_stand = stand
+	_set_state(State.ATTACK)
+	return true
+
+
+## Is the ram burning its way through thorns by order?
+func burns_thorns() -> bool:
+	return _thorn_center != Vector3.INF
+
+
+func _drop_thorns() -> void:
+	_thorn_center = Vector3.INF
+	_thorn = null
+	_thorn_stand = Vector3.INF
+
+
+## Picks the nearest bush of the patch the ram can get at. False when none is left.
+func _next_thorn() -> bool:
+	var tries: int = 0
+	for bush in tree_manager.thorns_near(_thorn_center, Balance.FIRERAM_THORN_CLEAR_RADIUS, position):
+		if tries >= THORN_TRIES:
+			break
+		tries += 1
+		var stand: Vector3 = _stand_for(bush)
+		if stand != Vector3.INF:
+			_thorn = bush
+			_thorn_stand = stand
+			return true
+	return false
+
+
+## The spot to burn `bush` from: here when it is in range, else the nearest vehicle cell around
+## it that the ram can drive to (the bush closes the ground around itself, and a hedge has a
+## far side). INF without one.
+func _stand_for(bush: TreeResource) -> Vector3:
+	if nav_grid == null or _flat_dist(position, bush.position) <= FIRE_RANGE:
+		return position
+	var reach: float = FIRE_RANGE * HOLD_RANGE_FRAC
+	var r: int = int(ceilf(reach / TerrainData.CELL_SIZE))
+	var mid: Vector2i = nav_grid.world_to_cell(bush.position)
+	var home: int = nav_grid.island_at(nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(position)))
+	var best: Vector3 = Vector3.INF
+	var best_d: float = INF
+	for z in range(mid.y - r, mid.y + r + 1):
+		for x in range(mid.x - r, mid.x + r + 1):
+			var c: Vector2i = Vector2i(x, z)
+			if not nav_grid.is_cell_vehicle_walkable(c) or nav_grid.island_at(c) != home:
+				continue
+			var p: Vector3 = nav_grid.cell_to_world(c)
+			var d: float = _flat_dist(position, p)
+			if d < best_d and _flat_dist(p, bush.position) <= reach:
+				best = p
+				best_d = d
+	if best != Vector3.INF and nav_grid.find_vehicle_path(position, best).is_empty():
+		return Vector3.INF
+	return best
+
+
+func _tick_attack(delta: float) -> void:
+	if not burns_thorns() or active_crew_count() < MIN_MOVE_CREW:
+		super._tick_attack(delta)
+		return
+	if not is_instance_valid(_thorn) or _thorn.felled_flag or _thorn.is_burning():
+		if not _next_thorn():
+			_retarget_or_idle()   # the patch is open
+			return
+	var dist: float = _flat_dist(position, _thorn.position)
+	if dist > FIRE_RANGE:
+		_in_melee = false
+		if not _approach(_thorn_stand, delta) and not _next_thorn():
+			_retarget_or_idle()
+		return
+	_burn_point(_thorn.position, delta, false, minf(dist, FIRE_RANGE * HOLD_RANGE_FRAC))
+
+
+## Every new target and every end of a fight goes through here: the thorns are off with it.
+func _end_attack() -> void:
+	_drop_thorns()
+	super._end_attack()
+
+
+func _set_state(new_state: State) -> void:
+	if new_state != State.ATTACK:
+		_drop_thorns()
+	super._set_state(new_state)
 
 
 func tick(delta: float) -> void:
@@ -585,6 +710,11 @@ func _apply_flames() -> void:
 	# dragon maid's breath (FlameBurst, 2026-12-21).
 	FlameBurst.apply(self, origin, forward, _burst_struck, _flamed_buildings, false,
 		tree_manager, wood_pile_manager)
+	# Magic thorns: the ram's flame alone harms them, once per burst (user spec 2026-12-24).
+	if tree_manager != null:
+		for i in [0, 2, 4]:
+			var d: float = 0.5 + float(i)
+			tree_manager.sear_in_radius(origin + forward * d, _flame_half_width(d) + 0.2, _burst_struck)
 
 
 ## Flame half-width at `along` metres in front of the nozzle: fans out linearly

@@ -17,6 +17,8 @@ const AXLE_HALF: float = 0.8
 const TURN_RATE: float = 1.6
 
 var rolling: bool = false
+## Metres a second (the wagon with the stones in I.6 is slower).
+var speed: float = SPEED
 ## Metres travelled along the path.
 var travelled: float = 0.0
 var occupant: CagedFigure = null
@@ -79,7 +81,7 @@ func lock_in(kind: StringName, anim: StringName, tint: Color, size: float) -> vo
 func tick(delta: float) -> void:
 	if not rolling or is_open:
 		return
-	var step: float = minf(SPEED * delta, _length - travelled)
+	var step: float = minf(speed * delta, _length - travelled)
 	travelled += step
 	_heading = rotate_toward(_heading, _heading_at(travelled), TURN_RATE * delta)
 	for wheel in _wheels:

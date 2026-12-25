@@ -800,6 +800,7 @@ var _swim_drop: float = 0.0
 ## Flies over cliffs (the harpy, user spec 2026-12-12; set_can_fly): a route whose
 ## straight line crosses a cliff is flown instead of walked (_plan_flight).
 var _can_fly: bool = false
+var _flight_lift: float = Balance.HARPY_FLIGHT_LIFT
 ## The running flight: start point, unit direction and length of the straight line
 ## (_flight_len > 0 = in flight) and its height profile — the upper hull of the
 ## terrain along the line as (distance, height) points.
@@ -849,6 +850,11 @@ var _knockback_remaining: Vector3 = Vector3.ZERO
 var doomed: bool = false
 ## Taken off the map by a mission's story (MissionDirector.take_out), so no orphan.
 var held_by_mission: bool = false
+## Campaign missions (I.5, 2026-12-24): what would kill this unit brings it to its knees
+## instead. From then on it is `at_mercy`: nobody attacks or hurts it, and the mission's
+## script says what becomes of it (kneel, rise_from_mercy, strike_down).
+var spare_life: bool = false
+var at_mercy: bool = false
 ## Der Todesschrei aus der Luft ist gefallen. Eigenes Feld, weil KEINE der
 ## beiden Aufrufstellen von sich aus einmalig ist: der doomed-Riegel sitzt INNEN
 ## in _enter_ragdoll (der Schrei davor), und der Deckpassagier wird bewusst nie
@@ -1011,7 +1017,7 @@ func _is_ranged() -> bool:
 ## already dead in the air and only playing out their ragdoll (phase 10c).
 ## Filtered in every enemy scan/order.
 func is_targetable() -> bool:
-	return in_world and not garrison_housed and not doomed
+	return in_world and not garrison_housed and not doomed and not at_mercy
 
 
 ## Drawn via the central sprite MultiMesh (UnitRenderer). The siege engine
@@ -1153,6 +1159,8 @@ func flash_target_ring(color: Color = Color(0.9, 0.2, 0.15)) -> void:
 ## farther so they react to threats near their fire range — including an enemy
 ## shooting a neighbour — instead of only enemies right on top of them.
 func aggro_radius() -> float:
+	if at_mercy:
+		return 0.0
 	return minf(AGGRO_RADIUS, tribe.aggro_cap) if tribe != null else AGGRO_RADIUS
 
 
@@ -1717,7 +1725,9 @@ func _apply_worker_path(request_id: int, cells: PackedVector2Array) -> void:
 	if Vector2i(cells[cells.size() - 1]) == nav_grid.world_to_cell(target):
 		path[path.size() - 1] = Vector3(
 			target.x, nav_grid.terrain.get_height(target.x, target.z), target.z)
-	_path = path
+	# Like the synchronous planner: without the trim a repeated order sent a walking
+	# unit back to the centre of its own cell first (user report 2026-12-24).
+	_path = _trim_own_cell_waypoint(path)
 	_path_index = 0
 
 
@@ -1815,7 +1825,10 @@ func get_remaining_path() -> PackedVector3Array:
 ## the UnitManager deregisters it via the died signal. While ROLLing, death is
 ## DEFERRED: the unit only dies once the roll ends (plan 5d).
 func take_damage(amount: int, attacker = null) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or at_mercy:
+		return
+	if spare_life and amount >= health:
+		_beg_for_mercy()
 		return
 	_wake_idle_hold()   # settle the held regen clock before resetting it
 	var health_before: int = health
@@ -2409,7 +2422,8 @@ func _tick_roll(delta: float) -> void:
 	if _roll_damage_frac >= 1.0:
 		var dmg: int = int(_roll_damage_frac)
 		_roll_damage_frac -= float(dmg)
-		health -= dmg
+		if not at_mercy:
+			health -= dmg
 	if slope <= ROLL_END_SLOPE and _roll_time >= _roll_min_time \
 			and _roll_init_speed <= ROLL_STOP_SPEED:
 		_end_roll()
@@ -2433,6 +2447,11 @@ func _end_roll() -> void:
 				position.x = w.x
 				position.z = w.z
 	_snap_to_ground()
+	if health <= 0 and spare_life:
+		_stumble_resume = -1
+		_set_state(State.IDLE)
+		_beg_for_mercy()
+		return
 	if health <= 0:
 		health = 0
 		_die()
@@ -3018,7 +3037,7 @@ func _flight_profile(from: Vector2, y0: float, to: Vector2, y1: float) -> Packed
 
 
 ## Flight height over `p`: the hull at the distance travelled, lifted by up to
-## HARPY_FLIGHT_LIFT in the middle of the flight (none at take-off and landing).
+## `_flight_lift` in the middle of the flight (none at take-off and landing).
 func _flight_height(p: Vector3) -> float:
 	var d: float = clampf(Vector2(p.x - _flight_from.x, p.z - _flight_from.z).dot(_flight_dir),
 		0.0, _flight_len)
@@ -3029,10 +3048,29 @@ func _flight_height(p: Vector3) -> float:
 			var a: Vector2 = _flight_hull[k - 1]
 			h = lerpf(a.y, b.y, (d - a.x) / maxf(b.x - a.x, 0.0001))
 			break
-	return h + minf(Balance.HARPY_FLIGHT_LIFT, minf(d, _flight_len - d) * 0.5)
+	return h + minf(_flight_lift, minf(d, _flight_len - d) * 0.5)
+
+
+## Up and away to `target` in one flight, `lift` metres above the ground, over buildings,
+## trees and water alike: a beaten harpy leaves the field (campaign missions). False when she
+## cannot fly or takes no orders now.
+func fly_away_to(target: Vector3, lift: float) -> bool:
+	if not _can_fly or terrain_data == null or nav_grid == null or not can_take_orders():
+		return false
+	order_move(target)
+	var goal: Vector3 = nav_grid.cell_to_world(nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(target)))
+	var length: float = _flat_dist(position, goal)
+	if length < 1.0:
+		return false
+	_start_flight_route(goal, PackedVector2Array([Vector2(0.0, length)]))
+	_flight_lift = lift
+	_pending_target = Vector3.INF
+	_set_state(State.MOVE)
+	return true
 
 
 func _end_flight() -> void:
+	_flight_lift = Balance.HARPY_FLIGHT_LIFT
 	_flight_len = 0.0
 	_flight_hull = PackedVector2Array()
 	_sync_soa_flags()
@@ -3225,7 +3263,7 @@ func burn_fx_height() -> float:
 ## throttle fire per source (the fire ram's lives model) read its identity; the
 ## base ignores it.
 func ignite(source_pos: Vector3, _source = null) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or at_mercy:
 		return
 	note_harm(_source)
 	if damage_probe.is_valid():
@@ -3367,7 +3405,7 @@ func _land_from_throw(ground: float) -> void:
 ## the effect runs out. Re-panicking refreshes the timer. Shamans are immune;
 ## thrown/rolling units finish their tumble first.
 func start_panic(source_pos: Vector3, duration: float = PANIC_DURATION) -> void:
-	if state == State.DEAD or state == State.THROWN or state == State.ROLL:
+	if state == State.DEAD or state == State.THROWN or state == State.ROLL or at_mercy:
 		return
 	if rides_airborne():
 		return   # deck passengers cannot scramble around at 12 m
@@ -3582,7 +3620,44 @@ func begin_conversion(preacher: Unit, duration: float,
 ## Sitting under a preacher's spell: progress while the preacher keeps
 ## channeling in range; stand up when the spell breaks. If the preacher got
 ## drawn into a fight (priest duel), the released units join in against him.
+## Beaten, not killed (spare_life). In mid-air or tumbling it finishes that first; the script
+## lets it kneel once it lies still.
+func _beg_for_mercy() -> void:
+	at_mercy = true
+	health = 1
+	_burn_time = 0.0
+	_wake_idle_hold()
+	_clear_soa_hold()
+	_end_attack()
+	_clear_building_target()
+	_dissolve_own_group()   # whoever struck at it looks for somebody else
+	clear_order_queue()
+	_sync_soa_flags()
+	kneel()
+
+
+func kneel() -> void:
+	if at_mercy and state != State.ROLL and state != State.THROWN and state != State.DEAD:
+		_clear_path()
+		_set_state(State.SIT)
+
+
+## It may go: it takes orders again, and still nobody lays hands on it.
+func rise_from_mercy() -> void:
+	if at_mercy and state == State.SIT:
+		_set_state(State.IDLE)
+
+
+func strike_down(attacker = null) -> void:
+	at_mercy = false
+	spare_life = false
+	_sync_soa_flags()
+	take_damage(maxi(health, 1), attacker)
+
+
 func _tick_sit(delta: float) -> void:
+	if at_mercy:
+		return
 	var p = converting_preacher
 	if p == null or not is_instance_valid(p) or p.state == State.DEAD:
 		_stand_up(false)
@@ -3651,7 +3726,7 @@ func _preach_disturbed_by_enemy_shaman(preacher: Unit) -> bool:
 ## A firewarrior's fireball hit interrupts the conversion: the progress is
 ## lost and the unit stands back up (combatants re-aggro on their own).
 func reset_conversion() -> void:
-	if state != State.SIT:
+	if state != State.SIT or at_mercy:
 		return
 	conversion_progress = 0.0
 	_stand_up(false)
@@ -4542,7 +4617,7 @@ func can_hunt_animals() -> bool:
 ## and bring the prey home (Brave); everyone else just kills it (no meat). Returns false
 ## when the unit cannot take it.
 func order_attack_animal(a: Animal) -> bool:
-	if a == null or not a.is_alive() or a.is_corpse() or not can_hunt_animals():
+	if a == null or not a.is_alive() or a.is_corpse() or a.guide or not can_hunt_animals():
 		return false
 	if not _clear_orders_for_hunt():
 		return false
@@ -4802,7 +4877,7 @@ func _try_engage_building() -> bool:
 ## checks below cost about a microsecond per building and used to run for every
 ## building on the map, 135 us per scan at 130 buildings.
 func _scan_for_enemy_building(radius: float):
-	if building_manager == null:
+	if building_manager == null or (tribe != null and tribe.holds_fire):
 		return null
 	var best = null
 	var best_d: float = radius
@@ -5212,7 +5287,7 @@ func _maybe_retaliate(attacker) -> void:
 ## `max_examined` budget lives in the cache collection now (the parameter is
 ## kept for the callers but no longer narrows individual scans).
 func _scan_for_enemy(radius: float, _max_examined: int = 0) -> Unit:
-	if path_service == null:
+	if path_service == null or (tribe != null and tribe.holds_fire):
 		return null
 	var mgr: UnitManager = path_service
 	var idxs: PackedInt32Array = mgr.get_enemy_candidate_indices(

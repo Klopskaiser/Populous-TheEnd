@@ -324,7 +324,7 @@ var hunt_follow_herd: bool = true
 
 ## A hunt order drops every task and any wood in hand first: a hunter carries no wood.
 func order_attack_animal(a: Animal) -> bool:
-	if a == null or not a.is_alive() or a.is_corpse() or not can_take_orders():
+	if a == null or not a.is_alive() or a.is_corpse() or a.guide or not can_take_orders():
 		return false
 	_interrupt_tasks()
 	return super.order_attack_animal(a)
@@ -686,6 +686,8 @@ func order_chop(tree: TreeResource) -> bool:
 	if tree == null or not is_instance_valid(tree) or not tree.is_fellable():
 		return false
 	_interrupt_tasks()
+	if tree_manager != null:
+		tree = tree_manager.first_bush(tree, position)
 	task_tree = tree
 	_order_tree = tree
 	tree.add_claimer(self)
@@ -989,6 +991,9 @@ func _next_area_source() -> bool:
 func _area_retry_hold() -> bool:
 	if not has_chop_area():
 		return false
+	# A hedge is worked from its edge: while the others cut there, the next row is to come.
+	if tree_manager != null and tree_manager.is_hedge_worked(chop_area, chop_area_poly):
+		_area_retries = 0
 	_area_retries += 1
 	if _area_retries > AREA_RETRY_MAX:
 		return false
@@ -1662,7 +1667,7 @@ func _tick_job_chop(delta: float) -> void:
 	# A tree on the plot stands on nav-solid cells: the last stretch is walked
 	# directly, like a grader's way to its cell.
 	var site_chop: bool = _stands_on_job_plot(task_tree)
-	if not _seek(task_tree.position, CHOP_RANGE + task_tree.reach_extra(), delta, site_chop):
+	if not _seek_tree(delta, site_chop):
 		return
 	_set_working(true)
 	_face_toward(task_tree.position)
@@ -2217,7 +2222,7 @@ func _tick_loose_chop(delta: float) -> void:
 			return
 		if task == Task.PICKUP:
 			return   # switched to a pile: the PICKUP branch takes over next tick
-	if not _seek(task_tree.position, CHOP_RANGE + task_tree.reach_extra(), delta):
+	if not _seek_tree(delta):
 		return
 	_set_working(true)
 	_face_toward(task_tree.position)
@@ -2248,7 +2253,7 @@ func _tick_loose_chop(delta: float) -> void:
 			return
 		if carried_wood > 0:
 			_start_loose_deliver()
-		elif not _next_loose_tree():
+		elif not _next_loose_tree() and not _area_retry_hold():
 			_stop_all()
 
 
@@ -2709,6 +2714,32 @@ func _seek(target_pos: Vector3, arrive_range: float, delta: float,
 		else:
 			_on_seek_failed()
 	return false
+
+
+## Walks to `task_tree` until it can be cut. To a thorn bush by way of a spot on this side of
+## its hedge (TreeManager.approach), kept until that spot is closed.
+func _seek_tree(delta: float, allow_direct: bool = false) -> bool:
+	var reach: float = CHOP_RANGE + task_tree.reach_extra()
+	if task_tree.blocked_cells() == 0 or tree_manager == null or nav_grid == null \
+			or _flat_dist(position, task_tree.position) <= reach:
+		return _seek(task_tree.position, reach, delta, allow_direct)
+	if _bush_id != task_tree.get_instance_id() or _bush_spot == Vector3.INF \
+			or not nav_grid.is_cell_walkable(nav_grid.world_to_cell(_bush_spot)):
+		_bush_id = task_tree.get_instance_id()
+		_bush_spot = tree_manager.approach(task_tree, position)
+	if _bush_spot == Vector3.INF:
+		if has_chop_area() and _area_retry_hold():
+			tree_manager.release_claim(task_tree, self)   # look again in a moment
+			task_tree = null
+		else:
+			_on_seek_failed()
+		return false
+	_seek(_bush_spot, 0.2, delta, allow_direct)
+	return false
+
+
+var _bush_id: int = 0
+var _bush_spot: Vector3 = Vector3.INF
 
 
 ## True when `pos` lies on the job site's plot or the path to its door

@@ -863,6 +863,8 @@ func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> 
 	_sidebar.apply_mission_limits(player.mission_buildings, spell_ids)
 	director.building_unlocked.connect(func(_kind: StringName) -> void:
 		_sidebar.apply_mission_limits(player.mission_buildings, spell_ids))
+	_sidebar.show_goal_marker(func() -> Vector3:
+		return director.marker_pos if director.marker_shown() else Vector3.INF)
 	# Picture check of the mission's screen (`-- mission-shots=<folder>`, MissionShots).
 	if MissionShots.requested_folder() != "" and DisplayServer.get_name() != "headless":
 		var shots: MissionShots = MissionShots.new()
@@ -875,8 +877,11 @@ func _setup_mission(config: MatchConfig, tribes: Array[Tribe], nav: NavGrid) -> 
 		GameState.match_ended.connect(func(id: int) -> void:
 			if id == GameState.PLAYER_TRIBE:
 				var key: StringName = CampaignCatalog.key_for_mission(config.mission_id)
+				if key == &"":
+					return   # a draft that is not in the campaign menu yet
 				CampaignProgress.mark_completed(key)
-				CampaignProgress.set_carry(key, director.mission.carry_over()))
+				CampaignProgress.set_carry(key, director.mission.carry_over())
+				CampaignProgress.set_choices(key, director.choices))
 	# The opening cutscene starts once the camera stands over the start (end of _ready).
 	director.start.call_deferred()
 	print("Mission %s: %s (%s)" % [config.mission_id, MissionCatalog.title(config.mission_id),

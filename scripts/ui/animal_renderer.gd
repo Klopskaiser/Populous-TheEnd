@@ -38,6 +38,8 @@ const START_SLOTS: int = 64
 const BLOB_SIZE: Dictionary = {&"deer": 0.9, &"stag": 1.0, &"monkey": 0.55}
 ## Spread of the animation phase between animals (ms), so a herd does not chew in step.
 const PHASE_SPREAD_MS: int = 4000
+## A guide (Animal.guide) stands in this frame of "walk": legs under it, head up.
+const GUIDE_STAND_FRAME: int = 3
 
 const SHADER_CODE: String = """
 shader_type spatial;
@@ -308,6 +310,8 @@ func _process(_delta: float) -> void:
 		var phase: int = (a.id * 7919) % PHASE_SPREAD_MS
 		var elapsed: float = float(now_ms - a.anim_start_ms + phase) * 0.001
 		var frame: int = int(elapsed * float(info[2]) * a.anim_rate()) % int(info[1])
+		if a.guide and not a.is_moving():
+			frame = GUIDE_STAND_FRAME
 		if anim == Animal.ANIM_ATTACK:   # one blow from its start, no phase, held at the end
 			frame = mini(int(float(now_ms - a.anim_start_ms) * 0.001 * float(info[2])), int(info[1]) - 1)
 		var global_frame: int = int(info[0]) + frame

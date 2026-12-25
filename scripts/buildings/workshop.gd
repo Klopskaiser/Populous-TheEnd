@@ -135,7 +135,10 @@ func crew_display_filled() -> int:
 
 ## Vehicle kinds (unit_kind()) this shop builds, in alternation order.
 func product_kinds() -> Array[StringName]:
-	return [&"siege", &"fireram"]
+	var out: Array[StringName] = [&"siege", &"fireram"]
+	if tribe != null and not tribe.locked_vehicles.is_empty():
+		out.assign(out.filter(func(k: StringName) -> bool: return k not in tribe.locked_vehicles))
+	return out
 
 
 static func scene_for_kind(kind: StringName) -> PackedScene:

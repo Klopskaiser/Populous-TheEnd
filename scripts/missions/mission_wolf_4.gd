@@ -9,7 +9,8 @@ class_name MissionWolf4 extends MissionScript
 ##   1. Find the woodcutter. He tells her of the trail behind the spring.
 ##   2. Go over the mountain and tear the hall down. From then on she can build barracks.
 ##   3. Beat the army.
-##   4. Leave through the half dug out stone in their camp, with whoever stands by her.
+##   4. Leave through the half dug out stone in their camp, with those who stand by her,
+##      STONE_CARRIES at most.
 ## The ALARM starts a clock of five minutes: the hall falls, or a fighter has had one of
 ## hers in sight for NOTICE_TIME, or the army comes to harm. An alarm before the theft
 ## takes nothing away: the hall still gives the knowledge when it falls later (user spec).
@@ -56,6 +57,8 @@ const LAST_CALL: float = 60.0
 ## The woodcutter talks once she is this close, or one of her people is.
 const TALK_WOLF: float = 13.0
 const TALK_FOLLOWER: float = 8.0
+## He fells what stands this near to the middle of his glade.
+const FELL_RADIUS: float = 10.0
 const HALL_REACH: float = 9.0
 const WORKERS: int = 5
 const WORKER_FLEE: float = 7.0
@@ -70,6 +73,9 @@ const SEEK_SIGHT: float = 8.0
 const STONE_REACH: float = 6.0
 const GLOW_TIME: float = 15.0
 const GATHER_RADIUS: float = 15.0
+## No more than this many come along, the ones closest to the stone (user report 2026-12-24:
+## 280 of 600 did, the next mission would be won before it starts).
+const STONE_CARRIES: int = 20
 const THINK_INTERVAL: float = 0.5
 # --- Views ------------------------------------------------------------------------------
 const NEAR_WOLF: float = 5.5
@@ -194,10 +200,13 @@ func lines() -> Dictionary:
 			"text": "Das war nur, was sie hiergelassen hat. Sie reist zwischen den Welten wie ich. "
 				+ "Wenn sie davon hört, kommt sie selbst."},
 		&"w4_won_3": {"speaker": "Wölfin",
-			"text": "In ihrer Basis steht ein halb ausgegrabener Stein. Er summt. Kommt, wir gehen."},
+			"text": "In ihrer Basis steht ein halb ausgegrabener Stein. Er summt. Aber mehr als "
+				+ "zwanzig von uns trägt er nicht."},
+		&"w4_won_4": {"speaker": "Arbeiter",
+			"text": "Dann verstecken sich die anderen in den Bergen. Dort findet sie keiner."},
 		&"w4_won_hall": {"speaker": "Wölfin",
 			"text": "Die Technikerhütte steht noch. Ohne ihre Pläne gehen wir hier nicht weg."},
-		&"w4_glow": {"speaker": "Wölfin", "text": "Er wacht auf. Dicht heran, alle!"},
+		&"w4_glow": {"speaker": "Wölfin", "text": "Er wacht auf. Wer mitkommt, dicht heran!"},
 		&"w4_end_1": {"speaker": "Arbeiter", "text": "Und was machen wir mit der Zeichnung?"},
 		&"w4_end_2": {"speaker": "Wölfin",
 			"text": "Wir suchen diese drei Steine. Ich will wissen, was sie damit vorhat."},
@@ -426,24 +435,30 @@ func _tick_woodcutter() -> void:
 		d.say_once(&"w4_woodcutter_dead")
 		_show_the_way()
 		return
+	# The marked glade counts as much as the man: he may stand behind a tree at its edge.
 	if d.shaman_distance(woodcutter.position) <= TALK_WOLF \
-			or intruder_near(woodcutter.position, TALK_FOLLOWER) != null:
+			or intruder_near(woodcutter.position, TALK_FOLLOWER) != null \
+			or intruder_near(d.cell_pos(sites["glade"]), TALK_FOLLOWER) != null:
 		_talk()
 		return
-	if woodcutter.state == Unit.State.IDLE:
-		_send_to_work(woodcutter as Brave, sites["glade"])
+	var man: Brave = woodcutter as Brave
+	if man.state == Unit.State.IDLE or man.task == Brave.Task.DELIVER:
+		_send_to_work(man, sites["glade"])
 
 
-## A worker of the harpy fells what stands near `cell` and carries it to the middle.
+## A worker of the harpy fells what stands near `cell` and carries it to the middle. Left to
+## himself he would bring it to the nearest hut of his tribe, across the river in the right
+## base, and be put to work there (user report 2026-12-24: the talk came minutes late).
 func _send_to_work(man: Brave, cell: Vector2i) -> void:
 	var middle: Vector3 = d.cell_pos(cell)
 	if man.carried_wood > 0:
+		man.carry_hold = true   # else he takes no order where to put it
 		d.commands.order_drop_wood([man] as Array[Unit], middle)
 		return
 	if d.tree_manager == null:
 		return
 	var best: TreeResource = null
-	var best_d: float = 13.0
+	var best_d: float = FELL_RADIUS
 	for tree in d.tree_manager.trees:
 		if is_instance_valid(tree) and tree.is_fellable():
 			var dist: float = MissionDirector.flat_distance(tree.position, middle)
@@ -782,39 +797,48 @@ func _army_beaten() -> void:
 		_run_away(u)
 	var wolf: Unit = d.shaman()
 	var at: Vector3 = wolf.position if wolf != null else d.cell_pos(sites["camp"])
-	d.play_cutscene([
+	var steps: Array = [
 		{"cam": at, "boom": NEAR_WOLF + 2.0, "time": 1.4},
 		{"say": &"w4_won_1"},
 		{"say": &"w4_won_2"},
 		{"call": func() -> void: d.see(stone_pos, 18.0, 20.0)},
 		{"cam": stone_pos, "boom": 17.0, "time": 2.4, "yaw": 0.0},
 		{"say": &"w4_won_3"},
-		{"call": func() -> void:
-			d.reveal(stone_pos, 14.0)
-			d.add_objective(GOAL_LEAVE, "Führe deine Leute zum Stein in der rechten Basis")
-			d.set_marker(stone_pos)},
-	])
+	]
+	if followers().size() > STONE_CARRIES:
+		steps.append({"say": &"w4_won_4"})
+	steps.append({"call": func() -> void:
+		d.reveal(stone_pos, 14.0)
+		d.add_objective(GOAL_LEAVE,
+			"Führe bis zu %d deiner Leute zum Stein in der rechten Basis" % STONE_CARRIES)
+		d.set_marker(stone_pos)})
+	d.play_cutscene(steps)
 
 
 # --- The way out -----------------------------------------------------------------------------------
 
-## The followers close enough to the stone to come along.
+## The followers close enough to the stone to come along: the closest STONE_CARRIES of them.
 func gathered() -> Array[Unit]:
 	var out: Array[Unit] = []
 	for u in followers():
 		if u.in_world and MissionDirector.flat_distance(u.position, stone_pos) <= GATHER_RADIUS:
 			out.append(u)
+	if out.size() > STONE_CARRIES:
+		out.sort_custom(func(a: Unit, b: Unit) -> bool:
+			return MissionDirector.flat_distance(a.position, stone_pos) \
+				< MissionDirector.flat_distance(b.position, stone_pos))
+		out.resize(STONE_CARRIES)
 	return out
 
 
 ## The stone wakes while she stands by it with one of hers (alone only when nobody is left);
-## whoever is close after GLOW_TIME comes along.
+## those gathered after GLOW_TIME come along.
 func _tick_stone(delta: float) -> void:
 	if d.objective(GOAL_LEAVE) == null or d.in_cutscene():
 		return
 	var here: Array[Unit] = gathered()
 	var all: int = followers().size()
-	d.set_progress(GOAL_LEAVE, here.size(), all)
+	d.set_progress(GOAL_LEAVE, here.size(), mini(all, STONE_CARRIES))
 	var near: float = d.shaman_distance(stone_pos)
 	if glow <= 0.0:
 		if near > STONE_REACH or (here.is_empty() and all > 0):

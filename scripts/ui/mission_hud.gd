@@ -7,6 +7,8 @@ class_name MissionHud extends Control
 ## While a cutscene runs it takes keys and mouse buttons away from the game: space,
 ## enter or escape skip the cutscene, everything else is swallowed. The goal list and
 ## `side_panel` (the side bar) fade out with the bars coming in (user request 2026-12-22).
+## A decision (MissionDirector.ask) opens the ChoicePanel: then only its buttons and the keys
+## 1 to 3 do anything.
 
 const GOALS_WIDTH: float = 300.0
 const GOALS_TOP: float = 64.0
@@ -39,6 +41,7 @@ var _title_heading: Label = null
 var _title_main: Label = null
 var _title_sub: Label = null
 var _flash: ColorRect = null
+var _choice: ChoicePanel = null
 var _bars_shown: float = 0.0
 var _bars_target: float = 0.0
 var _title_left: float = 0.0
@@ -79,6 +82,8 @@ func setup(director: MissionDirector) -> void:
 	director.flash.connect(_on_flash)
 	director.spell_hint.connect(_on_spell_hint)
 	director.bar_changed.connect(_on_bar_changed)
+	director.choice_asked.connect(_on_choice_asked)
+	director.choice_made.connect(_on_choice_made)
 	if _goal_title != null:
 		_goal_title.text = MissionCatalog.title(director.mission.mission_id())
 	_refresh_goals()
@@ -174,6 +179,11 @@ func _ready() -> void:
 	_flash.color = Color(1, 1, 1, 0)
 	_flash.visible = false
 	add_child(_flash)
+
+	_choice = ChoicePanel.new()
+	_choice.name = "Choice"
+	add_child(_choice)
+	_choice.chosen.connect(func(index: int) -> void: _director.choose(index))
 
 	if _director != null:
 		_goal_title.text = MissionCatalog.title(_director.mission.mission_id())
@@ -272,6 +282,12 @@ func _fade_panels() -> void:
 func _input(event: InputEvent) -> void:
 	if _director == null or not _director.in_cutscene():
 		return
+	if _director.in_choice():
+		if event is InputEventKey:   # clicks go on to the buttons
+			get_viewport().set_input_as_handled()
+			if event.is_pressed() and not event.is_echo():
+				_choice.choose(ChoicePanel.index_of_key((event as InputEventKey).keycode))
+		return
 	if event is InputEventKey or event is InputEventMouseButton:
 		var skip: bool = event is InputEventKey and event.is_pressed() and not event.is_echo() \
 			and (event.is_action("ui_accept") or event.is_action("ui_cancel")
@@ -325,6 +341,16 @@ func _on_cutscene_started() -> void:
 func _on_cutscene_ended() -> void:
 	_bars_target = 0.0
 	_skip_hint.visible = false
+
+
+func _on_choice_asked(question: String, answers: Array[String]) -> void:
+	_skip_hint.visible = false
+	_choice.ask(question, answers)
+
+
+func _on_choice_made(_id: StringName, _answer: StringName) -> void:
+	_choice.close()
+	_skip_hint.visible = true
 
 
 func _on_title_card(heading: String, title: String, sub: String, seconds: float) -> void:

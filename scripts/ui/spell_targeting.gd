@@ -133,7 +133,7 @@ func armed_spell() -> StringName:
 
 
 ## Arms the spell for targeting (called by the sidebar / hotkeys). Ignored
-## when the spell has no stored charge or the shaman is dead. Cancels a
+## when the spell has no stored charge or the shaman is dead or away. Cancels a
 ## running building placement — only one target mode at a time.
 func start_targeting(spell_id: StringName) -> void:
 	if _tribe == null:
@@ -141,9 +141,7 @@ func start_targeting(spell_id: StringName) -> void:
 	var spell: Spell = _tribe.get_spell(spell_id)
 	if spell == null or spell.charges <= 0:
 		return
-	var shaman: Unit = _tribe.shaman
-	if shaman == null or not is_instance_valid(shaman) \
-			or shaman.state == Unit.State.DEAD:
+	if not _tribe.shaman_at_hand():
 		return
 	if _build_menu != null and _build_menu.is_active():
 		_build_menu.cancel()
@@ -271,12 +269,11 @@ func _process(delta: float) -> void:
 	_update_wards(delta)
 	if not is_active():
 		return
-	# The shaman died mid-targeting: drop the mode entirely.
-	var shaman: Unit = _tribe.shaman if _tribe != null else null
-	if shaman == null or not is_instance_valid(shaman) \
-			or shaman.state == Unit.State.DEAD:
+	# The shaman died (or a mission took her away) mid-targeting: drop the mode entirely.
+	if _tribe == null or not _tribe.shaman_at_hand():
 		cancel()
 		return
+	var shaman: Unit = _tribe.shaman
 	var td: TerrainData = GameState.terrain_data
 	# Range ring: rebuilt terrain-conforming each frame. A garrisoned shaman
 	# (7h) casts from the tower with +3 m reach — show the real ring there.

@@ -8,6 +8,8 @@ const DEFAULT_PATH: String = "user://campaign.cfg"
 const SECTION: String = "completed"
 ## Section prefix of what a won mission hands to the next one (followers, warriors ...).
 const CARRY_PREFIX: String = "carry_"
+## Section prefix of the player's decisions in a won mission (user spec 2026-12-24).
+const CHOICE_PREFIX: String = "choice_"
 ## DEBUG (user request 2026-12-23): true opens every mission, won or not. For the moment
 ## only; set it back to false before a release. Progress is still recorded as usual.
 const DEBUG_UNLOCK_ALL: bool = true
@@ -19,6 +21,7 @@ static var unlock_all: bool = DEBUG_UNLOCK_ALL
 static var _loaded: bool = false
 static var _done: Dictionary = {}   # mission key -> true
 static var _carry: Dictionary = {}  # mission key -> {name: whole number}
+static var _choices: Dictionary = {}  # mission key -> {question id: answer id}
 
 
 static func is_completed(key: StringName) -> bool:
@@ -50,6 +53,23 @@ static func carry(key: StringName) -> Dictionary:
 	return (_carry.get(key, {}) as Dictionary).duplicate()
 
 
+## The decisions the player made in the won mission `key` (MissionDirector.choices). A replay
+## replaces them.
+static func set_choices(key: StringName, values: Dictionary) -> void:
+	_ensure_loaded()
+	if key == &"" or values.is_empty():
+		return
+	_choices[key] = values.duplicate()
+	_save()
+
+
+## What the player answered to `question` in mission `key`; &"" when it was never decided (not
+## won yet, or won before the question existed), so a later mission needs a default.
+static func choice(key: StringName, question: StringName) -> StringName:
+	_ensure_loaded()
+	return StringName((_choices.get(key, {}) as Dictionary).get(question, &""))
+
+
 static func _save() -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	for k in _done:
@@ -57,6 +77,9 @@ static func _save() -> void:
 	for k in _carry:
 		for entry in _carry[k]:
 			cfg.set_value(CARRY_PREFIX + String(k), String(entry), int(_carry[k][entry]))
+	for k in _choices:
+		for question in _choices[k]:
+			cfg.set_value(CHOICE_PREFIX + String(k), String(question), String(_choices[k][question]))
 	var error: Error = cfg.save(path)
 	if error != OK:
 		push_warning("CampaignProgress: '%s' nicht geschrieben (%s)" % [path, error_string(error)])
@@ -82,6 +105,7 @@ static func reset_cache() -> void:
 	_loaded = false
 	_done.clear()
 	_carry.clear()
+	_choices.clear()
 
 
 static func _ensure_loaded() -> void:
@@ -101,3 +125,8 @@ static func _ensure_loaded() -> void:
 				if not _carry.has(from):
 					_carry[from] = {}
 				_carry[from][k] = int(cfg.get_value(section, k, 0))
+			elif section.begins_with(CHOICE_PREFIX):
+				var made_in: StringName = StringName(section.trim_prefix(CHOICE_PREFIX))
+				if not _choices.has(made_in):
+					_choices[made_in] = {}
+				_choices[made_in][StringName(k)] = StringName(str(cfg.get_value(section, k, "")))

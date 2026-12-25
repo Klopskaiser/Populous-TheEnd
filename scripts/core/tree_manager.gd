@@ -214,8 +214,12 @@ func tick(delta: float) -> void:
 	# Snapshot so removing a spent tree mid-loop does not skip entries.
 	if not _burning.is_empty():
 		for tree in _burning.duplicate():
-			if is_instance_valid(tree) and tree.burn_tick(delta):
+			if not is_instance_valid(tree):
+				continue
+			if tree.burn_tick(delta):
 				_remove_tree(tree)
+			elif not tree.shows_flame():
+				_burning.erase(tree)   # a magic thorn bush: the fire went out
 	_tick_growth()
 	_tick_growth_zones(delta)
 	if _zones_dirty:
@@ -514,7 +518,8 @@ func count_trees_near(pos: Vector3, radius: float, with_ferns: bool = false) -> 
 		for bx in range(lo.x, hi.x + 1):
 			var bucket: Array = _pos_buckets.get(Vector2i(bx, bz), [])
 			for tree in bucket:
-				if is_instance_valid(tree) and (with_ferns or not tree.is_undergrowth()) \
+				if is_instance_valid(tree) \
+						and (tree.is_wood_tree() or (with_ferns and tree.is_undergrowth())) \
 						and tree.position.distance_to(pos) <= radius:
 					count += 1
 	return count
@@ -537,7 +542,7 @@ func growth_spell_spot(center: Vector3, search_radius: float, min_score: float) 
 	for bz in range(lo.y, hi.y + 1):
 		for bx in range(lo.x, hi.x + 1):
 			for tree in _pos_buckets.get(Vector2i(bx, bz), []):
-				if not is_instance_valid(tree) or tree.is_burning() or tree.is_undergrowth():
+				if not is_instance_valid(tree) or tree.is_burning() or not tree.is_wood_tree():
 					continue
 				var d: float = Vector2(tree.position.x, tree.position.z).distance_to(flat_center)
 				if tree.growth < float(tree.max_stage()):
@@ -771,7 +776,7 @@ func _score_groves(from: Vector3, bounds: Array, scored: Array) -> void:
 		var entry: Array = _pos_buckets[bucket]
 		var rep: TreeResource = null
 		for tree in entry:
-			if is_instance_valid(tree) and not tree.felled_flag and not tree.is_undergrowth():
+			if is_instance_valid(tree) and not tree.felled_flag and tree.is_wood_tree():
 				rep = tree
 				break
 		if rep == null:
@@ -1052,6 +1057,64 @@ func claim_nearest_tree(pos: Vector3, radius: float, claimer: Object,
 	return tree
 
 
+## Where a worker at `walker` stands to cut `tree`. A thorn bush closes the ground around
+## itself, and a hedge has a far side (mission I.5, 2026-12-24): of the cells at its edge the
+## nearest one that the worker can walk to, INF when all of them lie beyond the hedge. Every
+## other tree is walked to as it stands.
+func approach(tree: TreeResource, walker: Vector3) -> Vector3:
+	var r: int = tree.blocked_cells() + 1
+	if r <= 1 or nav_grid == null:
+		return tree.position
+	var home: int = nav_grid.island_at(nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(walker)))
+	var mid: Vector2i = nav_grid.world_to_cell(tree.position)
+	var best: Vector3 = Vector3.INF
+	var best_d: float = INF
+	for z in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			# The edge without its corners: they are out of an axe's reach.
+			if maxi(absi(x), absi(z)) != r or absi(x) == absi(z):
+				continue
+			var c: Vector2i = mid + Vector2i(x, z)
+			if not nav_grid.is_cell_walkable(c) or nav_grid.island_at(c) != home:
+				continue
+			var p: Vector3 = nav_grid.cell_to_world(c)
+			var d: float = Vector2(p.x - walker.x, p.z - walker.z).length_squared()
+			if d < best_d:
+				best_d = d
+				best = p
+	return best
+
+
+## The bush to start with when the player sends a worker at `walker` to `bush`: the bush
+## itself, or, when it stands deep in a hedge, the one nearest to it that can be reached.
+func first_bush(bush: TreeResource, walker: Vector3) -> TreeResource:
+	if bush.blocked_cells() == 0 or approach(bush, walker) != Vector3.INF:
+		return bush
+	var best: TreeResource = bush
+	var best_d: float = INF
+	for tree in _trees_in_buckets(bush.position, FIRST_BUSH_RADIUS):
+		if not is_instance_valid(tree) or tree.blocked_cells() == 0 or not tree.is_fellable():
+			continue
+		var d: float = tree.position.distance_squared_to(bush.position)
+		if d < best_d and approach(tree, walker) != Vector3.INF:
+			best_d = d
+			best = tree
+	return best
+
+
+const FIRST_BUSH_RADIUS: float = 12.0
+
+
+## True while somebody cuts a thorn bush in the area (Brave._area_retry_hold).
+func is_hedge_worked(area: Rect2, poly: PackedVector2Array) -> bool:
+	for tree in area_trees(area, poly, true):
+		if tree.blocked_cells() > 0:
+			tree._prune_claimers()
+			if not tree.claimers.is_empty():
+				return true
+	return false
+
+
 func release_claim(tree: TreeResource, claimer: Object) -> void:
 	if is_instance_valid(tree):
 		tree.remove_claimer(claimer)
@@ -1170,12 +1233,15 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 			continue
 		if claimable_only and not tree.can_claim():
 			continue
-		if not claimable_only and tree.is_undergrowth():
+		if not claimable_only and not tree.is_wood_tree():
 			continue
 		var d: float = Vector2(tree.position.x, tree.position.z).distance_to(flat_origin)
 		if d > radius:
 			continue
-		if nav_grid != null and (walker_island < 0 or nav_grid.island_at(
+		if nav_grid != null and tree.blocked_cells() > 0:
+			if walker_island < 0 or approach(tree, walker) == Vector3.INF:
+				continue   # a bush beyond its hedge
+		elif nav_grid != null and (walker_island < 0 or nav_grid.island_at(
 				nav_grid.nearest_walkable_cell(nav_grid.world_to_cell(tree.position))) != walker_island):
 			continue   # unreachable outright (no ramp connects at all)
 		var score: float = d + HEIGHT_DETOUR_PENALTY * absf(tree.position.y - origin.y)
@@ -1227,7 +1293,8 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 			_verdict_cache.erase(key)
 		paths_run += 1
 		dbg_best_tree_paths += 1
-		var path: PackedVector3Array = nav_grid.find_path(walker, tree.position)
+		var goal: Vector3 = approach(tree, walker)
+		var path: PackedVector3Array = nav_grid.find_path(walker, goal)
 		if path.is_empty():
 			_cache_verdict(key, VERDICT_NO_PATH, now + VERDICT_NO_PATH_TTL_MS, nav_version)
 			continue
@@ -1304,9 +1371,10 @@ func browse_tree(tree: TreeResource, bites: int = 1) -> int:
 
 
 ## Fells a tree with one blow (the Genesis golem, 2026-11-17): returns its whole
-## current yield and removes it. 0 for a tree that is already gone.
+## current yield and removes it. 0 for a tree that is already gone and for magic thorns,
+## which no blow fells.
 func fell_tree(tree: TreeResource) -> int:
-	if tree == null or not is_instance_valid(tree) or tree.felled_flag:
+	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_ram_only():
 		return 0
 	var wood: int = tree.wood_yield()
 	if is_inside_tree():
@@ -1321,6 +1389,7 @@ func fell_tree(tree: TreeResource) -> int:
 ## A flak bolt strikes the tree (user spec 2026-12-12): it drops one growth
 ## stage WITHOUT yielding wood; on its last stage (1 wood, or a sapling) it is
 ## felled and removed. A fern goes at once, whatever its stage (user spec 2026-12-22).
+## Magic thorns stop the bolt like any bush and stay whole.
 ## Burning or already felled trees are ignored. Returns true when the tree was hit (callers must re-validate their reference afterwards).
 func damage_tree(tree: TreeResource) -> bool:
 	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_burning():
@@ -1329,6 +1398,8 @@ func damage_tree(tree: TreeResource) -> bool:
 		var audio: Node = get_node_or_null("/root/AudioManager")
 		if audio != null:
 			audio.play_sfx(&"wood_chop", tree.position, 250)
+	if tree.is_ram_only():
+		return true
 	if tree.stage > 1 and not tree.is_undergrowth():
 		tree.set_stage(tree.stage - 1)
 	else:
@@ -1392,7 +1463,7 @@ func trees_in_area(center: Vector2i, radius: int) -> int:
 	for z in range(center.y - radius, center.y + radius + 1):
 		for x in range(center.x - radius, center.x + radius + 1):
 			var tree: TreeResource = _occupied.get(Vector2i(x, z), null)
-			if tree != null and not tree.is_undergrowth():
+			if tree != null and tree.is_wood_tree():
 				count += 1
 	return count
 
@@ -1419,7 +1490,8 @@ func can_plant_at(cell: Vector2i, spacing: int) -> bool:
 # --- Fire & tornado (phase 7d) ----------------------------------------------
 
 ## Ignites every standing tree within `radius` (world XZ) — fire spells and
-## lava call this. Returns how many trees were freshly set alight.
+## lava call this. Returns how many trees were freshly set alight. A magic thorn bush only
+## shows the fire for a moment (TreeResource.ignite) and does not count.
 func ignite_in_radius(pos: Vector3, radius: float) -> int:
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	var count: int = 0
@@ -1428,8 +1500,44 @@ func ignite_in_radius(pos: Vector3, radius: float) -> int:
 			continue
 		if Vector2(tree.position.x, tree.position.z).distance_to(flat) <= radius:
 			tree.ignite()
+			if tree.is_burning():
+				count += 1
+	return count
+
+
+## One flame burst of a fire ram on the magic thorns within `radius`: every bush loses a stage
+## or catches fire (TreeResource.sear), once per burst — `struck` holds the instance ids the
+## running burst already hit (FireRam._burst_struck). Returns how many bushes it hit.
+func sear_in_radius(pos: Vector3, radius: float, struck: Dictionary) -> int:
+	var flat: Vector2 = Vector2(pos.x, pos.z)
+	var count: int = 0
+	for tree in _trees_in_buckets(pos, radius):
+		if not is_instance_valid(tree) or not tree.is_ram_only() or tree.felled_flag \
+				or tree.is_burning() or struck.has(tree.get_instance_id()):
+			continue
+		if Vector2(tree.position.x, tree.position.z).distance_to(flat) <= radius:
+			struck[tree.get_instance_id()] = true
+			tree.sear()
 			count += 1
 	return count
+
+
+## Standing thorn bushes of both kinds within `radius` of `pos` that are not yet burning down,
+## the nearest to `from` first (the fire ram's burn order).
+func thorns_near(pos: Vector3, radius: float, from: Vector3) -> Array[TreeResource]:
+	var flat: Vector2 = Vector2(pos.x, pos.z)
+	var scored: Array = []   # [squared distance to `from`, tree] pairs
+	for tree in _trees_in_buckets(pos, radius):
+		if not is_instance_valid(tree) or not tree.is_thorn() or tree.felled_flag or tree.is_burning():
+			continue
+		var at: Vector2 = Vector2(tree.position.x, tree.position.z)
+		if at.distance_to(flat) <= radius:
+			scored.append([at.distance_squared_to(Vector2(from.x, from.z)), tree])
+	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var out: Array[TreeResource] = []
+	for pair in scored:
+		out.append(pair[1])
+	return out
 
 
 ## Destroys every standing tree within `radius` (world XZ) outright — the
@@ -1469,12 +1577,13 @@ func destroy_in_radius(pos: Vector3, radius: float) -> void:
 
 ## Uproots every tree within `radius`: removes them and returns one entry per
 ## tree {position, wood} (wood = its current yield) so the caller can whirl each
-## one away (the tornado turns them into flying wood — saplings carry 0 wood).
+## one away (the tornado turns them into flying wood — saplings carry 0 wood). Magic thorns
+## hold their ground.
 func uproot_in_radius(pos: Vector3, radius: float) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var flat: Vector2 = Vector2(pos.x, pos.z)
 	for tree in _trees_in_buckets(pos, radius):
-		if not is_instance_valid(tree):
+		if not is_instance_valid(tree) or tree.is_ram_only():
 			continue
 		if Vector2(tree.position.x, tree.position.z).distance_to(flat) <= radius:
 			out.append({"position": tree.position, "wood": tree.wood_yield()})

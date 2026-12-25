@@ -39,8 +39,13 @@ class_name TreeResource extends Node3D
 ## (one). Below that it is no wood at all: no fell order takes it, no ring marks it, a
 ## click goes through to the ground. Bolts, fire and storms destroy it at any stage, and
 ## the workers of a building site clear it at any stage (TreeManager.clear_tree).
+##
+## MAGIC_THORN (user spec 2026-12-24, mission I.5): blocks like the thorn bush, holds no wood
+## and nothing harms it but the flame of a FIRE RAM ("ram_only"). Every burst takes a stage
+## (sear), the burst on stage 0 sets it alight for good. Any other fire only licks at it for a
+## moment (SINGE_TIME) and goes out.
 
-enum TreeType {STANDARD, LEAF, BAMBOO, PALM, THORN, FERN}
+enum TreeType {STANDARD, LEAF, BAMBOO, PALM, THORN, FERN, MAGIC_THORN}
 
 const MAX_STAGE: int = 4
 ## Remaining wood per stage: 0 = sapling (0), then 1/2/3/4.
@@ -54,6 +59,8 @@ const GROWTH_TIME: float = Balance.TREE_GROWTH_TIME
 const GROWTH_SCALE_QUANT: float = 0.01
 ## How long a burning tree stays alight before it is destroyed.
 const BURN_TIME: float = 1.8
+## How long the flame shows on a magic thorn bush that fire touched without burning it down.
+const SINGE_TIME: float = 0.7
 
 ## Growth hot-path caches (grow_tick runs per tree per 30-Hz tick — the
 ## Balance dictionary lookups live here instead, refreshed only when type or
@@ -64,6 +71,7 @@ var _girth: float = 1.0
 ## Wood per stage of this type (YIELDS, unless the type brings its own "yields").
 var _yields: Array = YIELDS
 var _undergrowth: bool = false
+var _ram_only: bool = false
 var _rate: float = 1.0 / Balance.TREE_GROWTH_TIME
 
 var type: TreeType = TreeType.STANDARD:
@@ -94,6 +102,8 @@ var claimers: Array = []
 var felled_flag: bool = false
 ## Burning countdown (> 0 while alight); the TreeManager destroys it at the end.
 var _burn_time: float = 0.0
+## Countdown of the harmless flame on a magic thorn bush (visual only).
+var _singe_time: float = 0.0
 
 ## The TreeManager this tree is registered with (untyped: it preloads the tree's scene). It
 ## hears when the tree starts to grow or to burn, so that it need not look at the others.
@@ -123,6 +133,7 @@ func _refresh_growth_cache() -> void:
 	_girth = float(p.get("girth", 1.0))
 	_yields = p.get("yields", YIELDS)
 	_undergrowth = bool(p.get("undergrowth", false))
+	_ram_only = bool(p.get("ram_only", false))
 	_rate = float(p.growth_home if on_home else p.growth_off) / GROWTH_TIME
 
 
@@ -143,9 +154,25 @@ func is_undergrowth() -> bool:
 	return _undergrowth
 
 
-## May a fell order take this tree? Everything but undergrowth without wood.
+## The magic thorn bush: only a fire ram's flame harms it.
+func is_ram_only() -> bool:
+	return _ram_only
+
+
+## Stands for wood: a real tree, neither undergrowth nor a magic thorn bush (counts of trees
+## nearby, the groves of the AI, the nearest tree).
+func is_wood_tree() -> bool:
+	return not _undergrowth and not _ram_only
+
+
+## A thorn bush of either kind: what a fire ram burns on a right-click.
+func is_thorn() -> bool:
+	return type == TreeType.THORN or _ram_only
+
+
+## May a fell order take this tree? Everything but undergrowth without wood and magic thorns.
 func is_fellable() -> bool:
-	return not felled_flag and not (_undergrowth and wood_yield() <= 0)
+	return not felled_flag and not _ram_only and not (_undergrowth and wood_yield() <= 0)
 
 
 ## Cells around the tree's own cell it closes for walking (Balance "blocks", 0 for
@@ -288,9 +315,16 @@ func is_burning() -> bool:
 	return _burn_time > 0.0
 
 
+## Is there a flame to draw: burning down, or fire licking at a magic thorn bush.
+func shows_flame() -> bool:
+	return _burn_time > 0.0 or _singe_time > 0.0
+
+
 ## Flame size for the shared StatusFxRenderer billboard; scale.y already
 ## carries growth stage x burn shrink, so the flame shrinks with the tree.
 func burn_fx_scale() -> float:
+	if _burn_time <= 0.0:
+		return 1.2 * clampf(_singe_time / SINGE_TIME, 0.0, 1.0) + 0.3   # dies down
 	return maxf(2.2 * scale.y, 0.5)
 
 
@@ -302,9 +336,37 @@ func burn_fx_height() -> float:
 ## Sets the tree alight (fireball, firestorm, lightning, lava). It stops being
 ## harvestable at once (claimers drop), plays a short burn and is then destroyed
 ## by the TreeManager (no wood). Re-igniting an already burning tree does nothing.
+## On a magic thorn bush the fire goes out again (singe).
 func ignite() -> void:
 	if felled_flag or is_burning():
 		return
+	if _ram_only:
+		singe()
+		return
+	_catch_fire()
+
+
+## Fire that does no harm: a flame for SINGE_TIME.
+func singe() -> void:
+	_singe_time = SINGE_TIME
+	if keeper != null:
+		keeper.note_burning(self)
+
+
+## One flame burst of a fire ram on a magic thorn bush: it loses a stage, the burst on the
+## last one sets it alight. Returns true when it caught fire for good.
+func sear() -> bool:
+	if felled_flag or is_burning():
+		return false
+	if stage > 0:
+		set_stage(stage - 1)
+		singe()
+		return false
+	_catch_fire()
+	return true
+
+
+func _catch_fire() -> void:
 	_burn_time = BURN_TIME
 	claimers.clear()
 	if keeper != null:
@@ -329,6 +391,7 @@ func ignite() -> void:
 ## Driven by the TreeManager tick.
 func burn_tick(delta: float) -> bool:
 	if _burn_time <= 0.0:
+		_singe_time = maxf(_singe_time - delta, 0.0)
 		return false
 	_burn_time -= delta
 	# Shrink and flicker while burning down.
@@ -360,7 +423,7 @@ func _create_visuals() -> void:
 		return
 	var model: Node3D = AssetLibrary.instantiate_model(String(_params().model))
 	if model != null:
-		if type == TreeType.THORN:
+		if is_thorn():
 			# Each bush turned and nudged by its place, so a thicket is no row of copies.
 			var cx: int = int(floor(position.x))
 			var cz: int = int(floor(position.z))
@@ -496,6 +559,8 @@ func _create_click_body() -> void:
 	box.size = Vector3(1.2, 2.8, 1.2)
 	if type == TreeType.THORN:
 		box.size = Vector3(2.4, 1.4, 2.4)   # wide and low like the bush
+	elif type == TreeType.MAGIC_THORN:
+		box.size = Vector3(2.4, 2.0, 2.4)
 	elif type == TreeType.FERN:
 		# Low, and the node's scale comes on top.
 		box.size = Vector3(1.0, 0.6, 1.0)

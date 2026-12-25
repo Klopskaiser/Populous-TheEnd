@@ -139,7 +139,7 @@ func _engage_nearest() -> bool:
 ## Auto target acquisition (idle and aggressive move — NO explicit order), throttled by
 ## the scan timer. Returns true when it engaged.
 func _auto_acquire(delta: float) -> bool:
-	if active_crew_count() < _min_fire_crew():
+	if active_crew_count() < _min_fire_crew() or (tribe != null and tribe.holds_fire):
 		return false
 	if not _due_to_scan(delta):
 		return false

@@ -71,6 +71,6 @@ zeigt den Stand vom 2026-12-05: links vorher, rechts nachher. Die Zeilen sind K�
 Standardkarte, große Insel und Rand mit Wasserfall. `bilder\kante_vorher_nachher.png` zeigt den
 Übergang vom Meer zum Wasserfall aus der Nähe, vor und nach dem Wegfall des weißen Scheins.
 
-## Offen
+## Herkunft
 
-Herkunft und Lizenz der drei Fotos sind nicht geklärt.
+Die drei Fotos sind selbst erzeugt (Angabe des Nutzers vom 2026-12-24).

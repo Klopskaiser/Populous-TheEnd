@@ -21,15 +21,32 @@ const MODELS: Dictionary = {
 	&"tree_stump": "models/decor/tree_stump.glb",
 	&"wood_stack": "models/decor/wood_stack.glb",
 	&"sword_rack": "models/decor/sword_rack.glb",
+	# Campaign I.5 (2026-12-24): where the harpy's people broke jump stones out of the ground.
+	&"stone_socket": "models/decor/stone_socket.glb",
+	&"dig_crane": "models/decor/dig_crane.glb",
+	# Campaign I.5 (2026-12-24): the overgrown village, from the game's own buildings (RUINS).
+	&"ruin_hut": "models/buildings/hut2.glb",
+	&"ruin_frame": "models/buildings/hut3.glb",
+	&"ruin_workshop": "models/buildings/workshop.glb",
+	&"ruin_lodge": "models/buildings/forester.glb",
 }
+## Abandoned buildings: [asset kind of the skeleton, destruction stage they stand in]. Their
+## tribe colour has faded to RUIN_COLOR.
+const RUINS: Dictionary = {&"ruin_hut": [&"hut2", 2], &"ruin_frame": [&"hut3", 3],
+	&"ruin_workshop": [&"workshop", 1], &"ruin_lodge": [&"forester", 3]}
+const RUIN_COLOR: Color = Color(0.42, 0.38, 0.32)
 const FIRE_KINDS: Array[StringName] = [&"campfire", &"great_fire"]
+## Lines in the stone that the mission lets shine (set_glowing).
+const GLOW_KINDS: Array[StringName] = [&"jump_stone", &"stone_socket"]
 ## Ground decor (ferns, stones) keeps this far away from a prop (metres).
 const CLEAR_RADIUS: Dictionary = {&"campfire": 1.2, &"log_seat": 0.9, &"fallen_log": 1.9,
-	&"great_fire": 3.2, &"jump_stone": 3.0, &"wood_stack": 1.8, &"sword_rack": 1.2}
+	&"great_fire": 3.2, &"jump_stone": 3.0, &"stone_socket": 2.6, &"dig_crane": 1.6, &"wood_stack": 1.8, &"sword_rack": 1.2,
+	&"ruin_hut": 2.6, &"ruin_frame": 2.6, &"ruin_workshop": 3.6, &"ruin_lodge": 1.6}
 ## Light of the bigger ones: [energy, range, height, colour].
 const LIGHTS: Dictionary = {
 	&"great_fire": [3.4, 17.0, 2.2, Color(1.0, 0.58, 0.26)],
 	&"jump_stone": [2.6, 15.0, 1.8, Color(0.55, 0.80, 1.0)],
+	&"stone_socket": [2.6, 12.0, 1.4, Color(0.55, 0.80, 1.0)],
 }
 ## How fast the jump stone wakes up and falls asleep again, share per second.
 const GLOW_RATE: float = 0.7
@@ -46,7 +63,7 @@ var salt: int = 0
 var _energy: float = LIGHT_ENERGY
 var _light: OmniLight3D = null
 var _time: float = 0.0
-## The jump stone: its lines shine (set_glowing), everything else has no glow.
+## GLOW_KINDS: the lines shine (set_glowing), everything else has no glow.
 var glowing: bool = false
 var _glow: float = 0.0
 var _glow_fx: BuildingWorkFx = null
@@ -73,9 +90,14 @@ func _ready() -> void:
 	var model: Node3D = AssetLibrary.instantiate_model(String(MODELS.get(kind, "")))
 	if model != null:
 		add_child(model)
+		if RUINS.has(kind):
+			Building.tint_emblem_surfaces(model, RUIN_COLOR)
+			var skeleton: BuildingSkeleton = BuildingSkeleton.create(RUINS[kind][0], model)
+			if skeleton != null:
+				skeleton.show_destruction_stage(int(RUINS[kind][1]))
 	if kind in FIRE_KINDS:
 		_add_fire()
-	elif kind == &"jump_stone":
+	elif kind in GLOW_KINDS:
 		_add_glow(model)
 	get_tree().call_group(&"ground_decor", &"clear_around", global_position, clear_radius(kind))
 
@@ -105,7 +127,7 @@ func _add_light(host: Node3D) -> void:
 	host.add_child(_light)
 
 
-## The jump stone sleeps: the model's lines (its surface "runen") are dark until
+## The jump stone (or its empty socket) sleeps: the model's lines (its surface "runen") are dark until
 ## set_glowing(true).
 func _add_glow(model: Node3D) -> void:
 	var host: Node3D = Node3D.new()
@@ -143,6 +165,8 @@ func _show_glow(share: float) -> void:
 	if _glow_material != null:
 		_glow_material.emission_enabled = true
 		_glow_material.emission_energy_multiplier = 0.06 + 3.0 * share
+		if kind == &"stone_socket":   # dead until the ground wakes
+			_glow_material.albedo_color = Color.WHITE * lerpf(0.4, 1.0, share)
 
 
 ## Many props of one kind in one MultiMesh, turned and sized by hash (tree stumps). Null
@@ -175,7 +199,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	_time += delta
-	if kind == &"jump_stone":
+	if kind in GLOW_KINDS:
 		_glow = move_toward(_glow, 1.0 if glowing else 0.0, GLOW_RATE * delta)
 		if _glow_fx != null:
 			_glow_fx.set_working(glowing, delta)

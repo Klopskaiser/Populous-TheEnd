@@ -12,6 +12,9 @@
   Textur "runen"; das Spiel laesst sie leuchten (DecorProp.set_glowing).
 - stumpf      -> decor/tree_stump.glb: Baumstumpf fuer das Feld im Kahlschlag (MultiMesh).
 - holzstapel  -> decor/wood_stack.glb: Staemme zwischen vier Pfaehlen, 3,2 m lang.
+- sockel      -> decor/stone_socket.glb: leerer Sockel eines Sprungsteins (Grabung auf der Dornenwelt, I.5), gleiche
+  Stufen, in der Mitte das Loch, aus dem der Stein gebrochen wurde; Linien wie beim Sprungstein.
+- grabkran    -> decor/dig_crane.glb: Schwenkkran am Rand der Grube, Ausleger nach -y 6 m weit, leeres Seil.
 - schwerter   -> decor/sword_rack.glb: Gestell mit fuenf Schwertern (seit 2026-12-23 nicht mehr in I.2 aufgestellt).
 
 Ursprung am Boden, Mitte des Modells; die Tuerseite zeigt nach -y (im Spiel +z).
@@ -339,6 +342,118 @@ def sprungstein():
     return b.objekt('jump_stone', schweissen=False)
 
 
+# --- Die Grabung auf der Dornenwelt (Kampagne I.5, 2026-12-24) ------------------------------
+
+def _loch(w, auf=1.0):
+    """Rand des Lochs im Sockel: der Fuss des Findlings, an den Ecken ausgebrochen."""
+    r = _stein_r(w, 0.0) * auf
+    return r * math.cos(w) * 0.98, r * math.sin(w) * 0.80
+
+
+def _bodenlinie(b, pfad, breite, z):
+    """Leuchtlinie auf einer ebenen Stufe, pfad = [(x, y), ...]."""
+    P = [Vector((x, y, z)) for x, y in pfad]
+    links, rechts = [], []
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        q = Vector((-t.y, t.x, 0)) * breite / 2
+        links.append(p - q)
+        rechts.append(p + q)
+    for i in range(len(P) - 1):
+        poly(b, [links[i], rechts[i], rechts[i + 1], links[i + 1]], 'runen', (0, 0, 1))
+
+
+def sockel():
+    rng = np.random.default_rng(181)
+    b = Bau()
+    dreh(b, [(2.25, -0.45), (2.18, 0.12), (2.08, 0.16)], 'platten', seg=18)
+    scheibe(b, (0, 0, 0.16), 2.08, 'platten', (0, 0, 1), seg=18)
+    # Obere Stufe als Ring um das Loch; zwei Ecken sind beim Herausbrechen abgeplatzt
+    seg, oben, aussen = 20, 0.46, 1.38
+    t = kachel('span_findling')
+    hoch = [oben - (0.20 if j in (4, 5) else 0.12 if j in (13,) else 0.0) for j in range(seg)]
+    for j in range(seg):
+        k = (j + 1) % seg
+        wa, wb = 2 * math.pi * j / seg, 2 * math.pi * (j + 1) / seg
+        a = [(aussen * math.cos(w), aussen * math.sin(w)) for w in (wa, wb)]
+        i = [_loch(w) for w in (wa, wb)]
+        tief = [_loch(w, 0.80) for w in (wa, wb)]
+        ha, hb = hoch[j], hoch[k]
+        poly(b, [(*a[0], 0.16), (*a[1], 0.16), (*a[1], hb), (*a[0], ha)], 'span_findling',
+             (math.cos(wa), math.sin(wa), 0))
+        for d in ([(*a[0], ha), (*a[1], hb), (*i[1], hb)], [(*a[0], ha), (*i[1], hb), (*i[0], ha)]):
+            poly(b, d, 'span_findling', (0, 0, 1))
+        poly(b, [(*i[0], ha), (*i[1], hb), (*tief[1], 0.18), (*tief[0], 0.18)], 'dunkel',
+             (-math.cos(wa), -math.sin(wa), 0.2))
+        poly(b, [(*tief[0], 0.18), (*tief[1], 0.18), (0, 0, 0.17)], 'dunkel', (0, 0, 1))
+    # Linien: ein Ring auf der unteren Stufe, Strahlen auf der oberen, einer fehlt je Bruch
+    kreis = [(1.74 * math.cos(2 * math.pi * i / 36), 1.74 * math.sin(2 * math.pi * i / 36)) for i in range(37)]
+    _bodenlinie(b, kreis, 0.10, 0.175)
+    for j in range(10):
+        if j in (2, 3, 6):
+            continue
+        w = 2 * math.pi * (j + 0.05) / 10
+        x, y = _loch(w, 1.10)
+        r0 = math.hypot(x, y)
+        w = math.atan2(y, x)
+        _bodenlinie(b, [(r * math.cos(w), r * math.sin(w)) for r in (r0, 1.32)], 0.10, oben + 0.015)
+    # Brocken vom Herausbrechen, zwei Keile stecken noch
+    for w, r, h in ((1.55, 1.75, 0.30), (1.95, 2.35, 0.24), (4.2, 1.80, 0.26), (0.7, 2.45, 0.18), (5.3, 2.5, 0.2)):
+        fx = [rng.uniform(0.75, 1.25) for _ in range(6)]
+        with trafo(b, Matrix.Translation((r * math.cos(w), r * math.sin(w), 0.10 if r < 2.2 else -0.05))
+                   @ Matrix.Rotation(rng.uniform(-0.5, 0.5), 4, 'X') @ Matrix.Rotation(w * 3, 4, 'Z')):
+            dreh(b, [(h * 0.95, 0), (h, h * 0.5), (h * 0.55, h)], 'span_findling', seg=6, deckel='oben',
+                 verzerr=lambda j: (fx[j], fx[(j + 2) % 6]))
+    for w in (0.25, 3.3):
+        x, y = _loch(w, 0.93)
+        with trafo(b, Matrix.Translation((x, y, 0.62)) @ Matrix.Rotation(w, 4, 'Z') @ Matrix.Rotation(0.35, 4, 'Y')):
+            quader(b, (0, 0, 0), (0.10, 0.20, 0.62), 'balken')
+    m = 'stone_socket'
+    blau = (0.55, 0.82, 1.0)
+    effekt(m, 'licht', (0, 0, 0.35), staerke=2.2, farbe=blau)
+    effekt(m, 'licht', (1.3, 0.6, 0.4), staerke=1.5, farbe=blau)
+    effekt(m, 'licht', (-1.2, 0.8, 0.4), staerke=1.5, farbe=blau)
+    effekt(m, 'licht', (0.1, -1.4, 0.4), staerke=1.5, farbe=blau)
+    return b.objekt('stone_socket', schweissen=False)
+
+
+def grabkran():
+    """Pfosten auf Kreuzschwellen, Ausleger nach -y, Winde und Gegengewicht hinten."""
+    rng = np.random.default_rng(182)
+    b = Bau()
+    quader(b, (0, 0, 0.10), (3.0, 0.26, 0.24), 'balken')
+    quader(b, (0, 0.2, 0.11), (0.26, 3.4, 0.24), 'balken')
+    pfosten(b, 0, 0, 0.0, 4.6, 0.30, 'balken')
+    quader(b, (0, 0, 4.62), (0.36, 0.36, 0.08), 'eisen')
+    for x, y in ((-1.3, 0), (1.3, 0), (0, 1.6)):
+        rohr(b, [(x, y, 0.18), (x * 0.1, y * 0.1, 2.3)], 0.085, 'balken', seg=6)
+    # Ausleger: hinten tief, vorn hoch
+    fuss, spitze = Vector((0, 1.5, 3.05)), Vector((0, -6.0, 4.75))
+    rohr(b, [fuss, spitze], 0.13, 'rinde', seg=8)
+    rohr(b, [(0, 0, 4.55), (0, -4.6, 4.52)], 0.035, 'eisen', seg=5)
+    for z in (3.28, 3.50):
+        quader(b, (0, 0, z), (0.42, 0.42, 0.08), 'eisen')
+    # Gegengewicht im Netz
+    fx = [rng.uniform(0.8, 1.2) for _ in range(7)]
+    with trafo(b, Matrix.Translation((0, 1.42, 2.05))):
+        dreh(b, [(0.26, 0), (0.44, 0.26), (0.40, 0.6), (0.16, 0.80)], 'span_findling', seg=7, deckel='beide',
+             verzerr=lambda j: (fx[j], fx[(j + 3) % 7]))
+    rohr(b, [(0, 1.42, 2.75), (0, 1.42, 3.12)], 0.05, 'balken', seg=5)
+    # Rolle, Seil und leere Schlinge (das Seil ist abgeschnitten, der Stein fort)
+    rohr(b, [(-0.12, -5.85, 4.52), (0.12, -5.85, 4.52)], 0.20, 'eisen', seg=9)
+    rohr(b, [(0, -6.04, 4.55), (0.03, -6.05, 2.6), (0, -6.02, 1.35)], 0.038, 'flechtwerk', seg=5)
+    schlinge = [(0.42 * math.sin(a), -6.02 + 0.10 * math.sin(2 * a), 0.92 + 0.42 * math.cos(a))
+                for a in np.linspace(0, 2 * math.pi, 13)]
+    rohr(b, schlinge, 0.038, 'flechtwerk', seg=5)
+    rohr(b, [(0, -5.75, 4.42), (0.02, -2.6, 3.0), (0, -0.30, 1.32)], 0.032, 'flechtwerk', seg=5)
+    # Winde am Pfosten
+    rohr(b, [(-0.42, -0.30, 1.20), (0.42, -0.30, 1.20)], 0.15, 'rinde', seg=8)
+    for s in (-1, 1):
+        rohr(b, [(s * 0.42, -0.30, 1.20), (s * 0.50, -0.30, 1.20), (s * 0.50, -0.30 - s * 0.40, 1.20 + 0.12)],
+             0.035, 'eisen', seg=5)
+    return b.objekt('dig_crane', schweissen=False)
+
+
 # --- Holz -----------------------------------------------------------------------------
 
 def stumpf():
@@ -409,6 +524,8 @@ auftrag_neu('kaefig', 'buildings/prison_cage.glb', kaefig, footprint=(3, 3))
 auftrag_neu('kaefigwagen', 'decor/cage_wagon.glb', kaefigwagen)
 auftrag_neu('grossfeuer', 'decor/great_fire.glb', grossfeuer)
 auftrag_neu('sprungstein', 'decor/jump_stone.glb', sprungstein)
+auftrag_neu('sockel', 'decor/stone_socket.glb', sockel)
+auftrag_neu('grabkran', 'decor/dig_crane.glb', grabkran)
 auftrag_neu('stumpf', 'decor/tree_stump.glb', stumpf)
 auftrag_neu('holzstapel', 'decor/wood_stack.glb', holzstapel)
 auftrag_neu('schwerter', 'decor/sword_rack.glb', schwerter)

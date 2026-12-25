@@ -1000,7 +1000,7 @@ func _set_selection(units: Array[Unit]) -> void:
 			unit.set_selected(false)
 	var kept: Array[Unit] = []
 	for unit in units:
-		if is_instance_valid(unit) and unit.state != Unit.State.DEAD:
+		if is_instance_valid(unit) and unit.state != Unit.State.DEAD and not unit.held_by_mission:
 			kept.append(unit)
 			unit.set_selected(true)
 	selected = kept
@@ -1390,8 +1390,10 @@ func cursor_badge(screen_pos: Vector2) -> int:
 		var tree: TreeResource = node.get_meta("tree_resource") as TreeResource
 		if tree == null or tree.felled_flag:
 			return GameCursor.Badge.WALK
+		if _burns_thorns(tree):
+			return GameCursor.Badge.SWORD
 		for u in selected:
-			if _can_fell(u):
+			if _works_tree(u, tree):
 				return GameCursor.Badge.AXE
 		return GameCursor.Badge.WALK
 	if node.has_meta("building"):
@@ -1856,7 +1858,13 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 				var t = tree_ref.get_ref()
 				if t != null and not t.felled_flag:
 					_tribe_commands.order_chop([u] as Array[Unit], t)
-			if not _queue_route_action(chop, _can_fell, hit.position):
+			if _burns_thorns(tree):
+				for u in selected:   # the rams alone: nobody else walks into the flames
+					if is_instance_valid(u) and u is FireRam and u.state != Unit.State.DEAD:
+						u.queue_order(chop.bind(u))
+				_flash_trees([tree])
+				return true
+			if not _queue_route_action(chop, _works_tree.bind(tree), hit.position):
 				return false   # nobody can fell it: a plain Shift waypoint
 			if _selection_has_brave():
 				_flash_trees([tree])   # queued: acknowledge the target right away
@@ -2002,6 +2010,21 @@ func _is_brave(u: Unit) -> bool:
 ## Who works a tree: braves chop it, the Genesis golem fells it (TribeCommands.order_chop).
 func _can_fell(u: Unit) -> bool:
 	return u is Brave or u is GenesisGolem
+
+
+## A thorn bush with a fire ram selected: the rams burn it, nobody else gets the order.
+func _burns_thorns(tree: TreeResource) -> bool:
+	if not tree.is_thorn():
+		return false
+	for u in selected:
+		if u is FireRam:
+			return true
+	return false
+
+
+## Can `u` fell `tree`? Nobody fells magic thorns.
+func _works_tree(u: Unit, tree: TreeResource) -> bool:
+	return tree.is_fellable() and _can_fell(u)
 
 
 func _can_garrison(u: Unit) -> bool:

@@ -5,7 +5,8 @@ class_name Forester extends Building
 ## While staffed it plants SAPLINGS (TreeResource stage 0) on free walkable cells
 ## in an 11x11 area (Chebyshev radius PLANT_RADIUS) around itself — sustainable
 ## wood without expansion. Each staffed slot costs MANA_PER_WORKER mana/second;
-## when the tribe cannot pay, slots idle (from the back). The more ACTIVE
+## when the tribe cannot pay, slots idle — evenly over all its foresters
+## (_paid_workers, 2026-12-24). The more ACTIVE
 ## workers, the faster it plants: 4 workers plant one sapling every 15 s
 ## (PLANT_WORK_PER_TREE worker-seconds per tree), fewer workers proportionally
 ## slower. To plant, one housed worker steps out, walks to the spot, kneels,
@@ -192,12 +193,13 @@ func _tick_active(delta: float) -> void:
 	# Since phase 10c there is no mana hoard to burn through — the upkeep is a
 	# claim on the income stream, so it competes directly with spell charging
 	# (their intended cost) and several foresters cannot all claim the same
-	# mana. A tribe that earns too little simply runs fewer workers.
+	# mana. A tribe that earns too little simply runs fewer workers, spread
+	# evenly over its foresters.
 	var active: int = filled
 	if tribe == null:
 		active = 0
 	elif delta > 0.0:
-		var granted: float = tribe.claim_upkeep_rate(MANA_PER_WORKER * float(filled))
+		var granted: float = tribe.claim_forester_rate(MANA_PER_WORKER * float(_paid_workers()))
 		active = clampi(int(granted / MANA_PER_WORKER + 0.0001), 0, filled)
 		tribe.consume_mana(MANA_PER_WORKER * float(active) * delta)
 	_active_workers = active
@@ -212,6 +214,55 @@ func _tick_active(delta: float) -> void:
 	if _plant_progress >= PLANT_WORK_PER_TREE and _planting_worker == null:
 		if _dispatch_plant():
 			_plant_progress = 0.0
+
+
+## Workers that want pay this tick: none while paused or out of use.
+func _workers_to_pay() -> int:
+	return 0 if paused or not is_usable() else crew_display_filled()
+
+
+## This forester's share of the workers the tribe can pay. The foresters take turns, one
+## worker each, until the budget or the crews run out; what does not divide goes to the
+## older ones. Before 2026-12-24 the first forester took all it could and the last one
+## got the rest, often nothing.
+func _paid_workers() -> int:
+	var affordable: int = int(tribe.forester_budget() / MANA_PER_WORKER + 0.0001)
+	var mine: int = 0
+	var crews: Array[int] = []
+	var me: int = -1
+	for b in tribe.buildings:
+		if b is Forester and is_instance_valid(b):
+			if b == self:
+				me = crews.size()
+			crews.append((b as Forester)._workers_to_pay())
+	for turn in range(WORKER_SLOTS):
+		for i in range(crews.size()):
+			if crews[i] <= turn:
+				continue
+			if affordable <= 0:
+				return mine
+			affordable -= 1
+			if i == me:
+				mine += 1
+	return mine
+
+
+## Workers that are paid and at work (hover pips, crew tab).
+func crew_display_working() -> int:
+	return mini(_active_workers, crew_display_filled())
+
+
+## What the crew tab says about the work.
+func work_text() -> String:
+	var filled: int = crew_display_filled()
+	if filled == 0:
+		return ""
+	if paused:
+		return "pausiert"
+	var working: int = crew_display_working()
+	if working == filled and not is_working():
+		return "wartet auf freien Platz"
+	return "%d von %d arbeiten%s" % [working, filled, "" if working == filled else " (zu wenig Mana)"]
 
 
 ## Work effects: while staffed, paid for and actually growing or planting a tree —

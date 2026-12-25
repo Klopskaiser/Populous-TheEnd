@@ -4940,16 +4940,12 @@ static func line_touches_water(td: TerrainData, a: Vector3, b: Vector3) -> bool:
 	return false
 
 
-## A path from the PathWorker (the game's path queue). It starts with the centre
-## of the cell she stands in — the synchronous planner drops that point
-## (_trim_own_cell_waypoint), this route did not. Standing off-centre, the point
-## lies BEHIND or beside her, and with her slow turn the body first swung up to
-## 170 degrees the wrong way before it turned toward the goal (user report
-## 2026-11-16). Dropped here as well.
+## A path from the PathWorker (the game's path queue); the giant straightens it.
+## The base class drops the centre of her own cell (_trim_own_cell_waypoint): with
+## her slow turn the body first swung up to 170 degrees the wrong way toward it
+## (user report 2026-11-16).
 func _apply_worker_path(request_id: int, cells: PackedVector2Array) -> void:
 	super._apply_worker_path(request_id, cells)
-	if _has_path() and _path_index == 0:
-		_path = _trim_own_cell_waypoint(_path)
 	if walks_straight() and _has_path() and _path_index == 0:
 		_path = _straighten(_path)
 

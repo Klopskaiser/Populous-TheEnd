@@ -937,3 +937,96 @@ func test_own_units_take_no_flat_burst_damage_only_the_burn() -> void:
 	check(friend.health == friend_full, "the own warrior takes no flat damage (%d)" % friend.health)
 	check(friend.is_burning(), "but he burns like before")
 	_free_world(w)
+
+
+# --- Thorns (user spec 2026-12-24) -------------------------------------------------------
+
+func _tick_with_trees(w: Dictionary) -> void:
+	_tick_world(w)
+	w.tree_manager.tick(TICK)
+
+
+## Bush cells of a hedge across the ram's way: `deep` rows, 13 bushes wide.
+func _plant_hedge(w: Dictionary, type: TreeResource.TreeType, deep: int) -> void:
+	for row in range(deep):
+		for i in range(-6, 7):
+			w.tree_manager.spawn_tree(Vector2i(60 + i * 2, 70 + row * 2), 2, type)
+
+
+## A right-click on magic thorns: the ram drives up, burns the bush and the ones around it and
+## stops there; the breach goes through a ring three bushes deep, a vehicle fits through.
+func test_ram_burns_a_breach_through_magic_thorns() -> void:
+	var w: Dictionary = _make_world()
+	_plant_hedge(w, TreeResource.TreeType.MAGIC_THORN, 3)
+	var tm: TreeManager = w.tree_manager
+	var count: int = tm.trees.size()
+	var ram: FireRam = _spawn_ram(w, 0, w.nav.cell_to_world(Vector2i(60, 55)))
+	for i in range(3):
+		_board_crew(w, ram)
+	var bush: TreeResource = tm.tree_at(Vector2i(60, 72))
+	var centre: Vector3 = bush.position
+	check(w.commands.order_chop([ram] as Array[Unit], bush) == 1, "the ram takes the order")
+	check(ram.burns_thorns() and ram.state == Unit.State.ATTACK, "and goes to work")
+	var ticks: int = 0
+	while ram.state == Unit.State.ATTACK and ticks < MAX_TICKS:
+		_tick_with_trees(w)
+		ticks += 1
+	for i in range(30):
+		_tick_with_trees(w)
+	check(ram.state == Unit.State.IDLE and not ram.burns_thorns(), "the ram is done after %.0f s" % (ticks * TICK))
+	check(ticks * TICK < 120.0, "within two minutes (%.0f s)" % (ticks * TICK))
+	check(tm.thorns_near(centre, Balance.FIRERAM_THORN_CLEAR_RADIUS, centre).is_empty(), "the patch is clear")
+	check(tm.trees.size() > count / 3, "the hedge beside it stands (%d of %d)" % [tm.trees.size(), count])
+	check(not w.nav.find_vehicle_path(ram.position, w.nav.cell_to_world(Vector2i(60, 72))).is_empty()
+		and w.nav.is_cell_vehicle_walkable(Vector2i(60, 72)), "a vehicle fits through the breach")
+	_free_world(w)
+
+
+## Normal thorns take one burst; a new order ends the burning; without a crew no order.
+func test_ram_thorn_order_on_normal_thorns_and_its_end() -> void:
+	var w: Dictionary = _make_world()
+	var tm: TreeManager = w.tree_manager
+	var bush: TreeResource = tm.spawn_tree(Vector2i(60, 66), 2, TreeResource.TreeType.THORN)
+	var far: TreeResource = tm.spawn_tree(Vector2i(60, 80), 2, TreeResource.TreeType.THORN)
+	var fir: TreeResource = tm.spawn_tree(Vector2i(50, 55), 2)
+	var ram: FireRam = _spawn_ram(w, 0, w.nav.cell_to_world(Vector2i(60, 55)))
+	check(not ram.order_burn_thorns(bush), "no crew, no order")
+	_board_crew(w, ram)
+	check(not ram.order_burn_thorns(fir), "a tree is no thorn bush")
+	check(ram.order_burn_thorns(far), "order on the far bush")
+	ram.order_move(ram.position + Vector3(4, 0, 0))
+	check(not ram.burns_thorns(), "a move order ends it")
+	check(ram.order_burn_thorns(bush), "order on the near bush")
+	var ticks: int = 0
+	while tm.tree_at(Vector2i(60, 66)) != null and ticks < 400:
+		_tick_with_trees(w)
+		ticks += 1
+	check(tm.tree_at(Vector2i(60, 66)) == null, "the bush burnt down (%.0f s)" % (ticks * TICK))
+	check(is_instance_valid(far) and not ram.burns_thorns(), "the far bush is none of its business")
+	_free_world(w)
+
+
+## The rest of the selection: with a ram nobody else walks into the flames; braves cannot fell
+## magic thorns and walk there instead.
+func test_only_the_ram_takes_the_thorn_order() -> void:
+	var w: Dictionary = _make_world()
+	var bush: TreeResource = w.tree_manager.spawn_tree(Vector2i(60, 66), 2, TreeResource.TreeType.MAGIC_THORN)
+	var ram: FireRam = _spawn_ram(w, 0, w.nav.cell_to_world(Vector2i(60, 55)))
+	_board_crew(w, ram)
+	var brave: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(50, 55))) as Brave
+	check(w.commands.order_chop([ram, brave] as Array[Unit], bush) == 1, "one takes it")
+	check(brave.state == Unit.State.IDLE, "the brave stays where he is")
+	check(w.commands.order_chop([brave] as Array[Unit], bush) == 0, "a brave alone cannot fell it")
+	check(brave.state == Unit.State.MOVE, "he walks there")
+	_free_world(w)
+
+
+## The same flame from someone else (dragon maid's breath, FlameBurst) leaves magic thorns alone.
+func test_foreign_flames_leave_magic_thorns_alone() -> void:
+	var w: Dictionary = _make_world()
+	var bush: TreeResource = w.tree_manager.spawn_tree(Vector2i(60, 60), 2, TreeResource.TreeType.MAGIC_THORN)
+	var warrior: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, bush.position - Vector3(0, 0, 3))
+	for i in range(5):
+		FlameBurst.apply(warrior, warrior.position, Vector3(0, 0, 1), {}, {}, true, w.tree_manager, null)
+	check(bush.stage == 2 and not bush.is_burning(), "it stands whole")
+	_free_world(w)

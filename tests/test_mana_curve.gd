@@ -335,6 +335,24 @@ func test_forester_upkeep_is_visible_in_the_income() -> void:
 	_free_world(w)
 
 
+## In the game the tribe ticks after the buildings and the sidebar reads right after that: until
+## 2026-12-24 the tick had wiped the upkeep by then and the line always showed the gross income.
+func test_the_mana_line_reads_the_last_step() -> void:
+	var w: Dictionary = _make_world()
+	for i in range(30):
+		w.um.spawn_unit(BRAVE_SCENE, 0, w.nav.cell_to_world(Vector2i(10 + i, 10)))
+	var gross: float = w.tribe.mana_rate()
+	w.tribe.book_upkeep_rate(2.0, 0.1)
+	w.tribe.tick(0.1, false)
+	check_near(w.tribe.charging_income(), gross - 2.0, "the upkeep is still there for the display")
+	w.tribe.tick(0.1, false)
+	check_near(w.tribe.upkeep_rate(), 2.0, "also in a second drawn frame without a physics step")
+	w.tribe._upkeep_frame -= 1   # a physics step in which nobody claimed anything
+	w.tribe.tick(0.1, false)
+	check_near(w.tribe.charging_income(), gross, "nobody works any more: the whole income")
+	_free_world(w)
+
+
 func test_upkeep_resets_every_tick() -> void:
 	var w: Dictionary = _make_world()
 	w.tribe.book_upkeep_rate(2.0, 0.1)

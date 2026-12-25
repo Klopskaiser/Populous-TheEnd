@@ -65,6 +65,26 @@ func test_missions_unlock_one_after_the_other() -> void:
 	_restore_progress()
 
 
+## The decisions of a won mission stay in the campaign file beside progress and followers; a
+## replay replaces them.
+func test_decisions_are_kept() -> void:
+	_use_test_progress()
+	check(CampaignProgress.choice(&"wolf_5", &"captain") == &"", "never decided: empty")
+	CampaignProgress.mark_completed(&"wolf_5")
+	CampaignProgress.set_carry(&"wolf_5", {"followers": 50})
+	CampaignProgress.set_choices(&"wolf_5", {&"captain": &"kill"})
+	CampaignProgress.set_choices(&"wolf_4", {})
+	CampaignProgress.reset_cache()
+	check(CampaignProgress.choice(&"wolf_5", &"captain") == &"kill", "read back from the file")
+	check(CampaignProgress.is_completed(&"wolf_5") and CampaignProgress.carry(&"wolf_5") == {"followers": 50},
+		"progress and followers are untouched")
+	CampaignProgress.set_choices(&"wolf_5", {&"captain": &"spare"})
+	CampaignProgress.reset_cache()
+	check(CampaignProgress.choice(&"wolf_5", &"captain") == &"spare", "a replay replaces the answer")
+	check(CampaignProgress.choice(&"wolf_4", &"captain") == &"", "another mission knows nothing of it")
+	_restore_progress()
+
+
 func test_debug_switch_opens_everything() -> void:
 	_use_test_progress()
 	CampaignProgress.unlock_all = true
@@ -167,7 +187,7 @@ func test_a_world_has_one_orbit() -> void:
 ## soon as one of them is open.
 func test_missions_share_a_world() -> void:
 	var view: SolarSystemView = SolarSystemView.new()
-	var looks: Array[StringName] = [&"nebeltal", &"steinhain", &"nebeltal"]
+	var looks: Array[StringName] = [&"nebeltal", &"dornenwelt", &"nebeltal"]
 	view.setup(looks, [30, 29, 30] as Array[int], [true, true, false] as Array[bool], 0)
 	check(view._planets[0] == view._planets[2] and view._planets[0] != view._planets[1], "one planet for both missions")
 	check(not view._locked[0] and view._locked[1], "lit while one of its missions is open")
@@ -282,6 +302,27 @@ func _fly_along(orders: Array) -> void:
 	view.free()
 
 
+## The rock under a world with a sea must not stick out through the falling water (user, 2026-12-24).
+func test_rock_stays_behind_the_falling_water() -> void:
+	for look in DiscPlanet.LOOKS:
+		if not bool(DiscPlanet.look_of(look)["sea"]):
+			continue
+		var planet: DiscPlanet = DiscPlanet.new()
+		planet._begin(look)
+		planet._build_ground()
+		var mesh: Mesh = (planet._spin_root.get_child(0) as MeshInstance3D).mesh
+		var gap: float = INF
+		var rim: float = -INF
+		for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var r: float = Vector2(v.x, v.z).length() / DiscPlanet.RADIUS
+			gap = minf(gap, DiscPlanet.fall_radius(v.y) - r)
+			if r > 0.999:
+				rim = maxf(rim, v.y)
+		check(gap > 0.004, "%s: rock behind the water, gap %.4f" % [look, gap])
+		check(rim < 0.0, "%s: the sea covers the rim, highest ground %.2f" % [look, rim])
+		planet.free()
+
+
 func test_pearls_lie_on_the_board() -> void:
 	var pearls: MissionPearls = MissionPearls.new()
 	pearls.size = pearls.custom_minimum_size
@@ -299,31 +340,72 @@ func test_pearls_lie_on_the_board() -> void:
 	pearls.free()
 
 
-## Idle, one of her other clips, idle, the next one (user spec 2026-12-23).
+## A pause, then one of her other clips, in random order. The pause is one or both calm parts of the
+## idle, and only now and then the lively one (user spec 2026-12-24).
 func test_shaman_clips_take_turns() -> void:
 	var stage: ShamanStage = ShamanStage.new()
-	stage.show_shaman(WOLF)
-	var seen: Array[String] = []
-	var clip: String = ShamanStage.CLIP_IDLE
-	for i in range(7):
-		clip = stage._clip_after(clip)
-		seen.append(clip)
-	check(seen == ["track", "idle", "gesture", "idle", "stretch", "idle", "track"], "the werewolf: %s" % [seen])
+	for kind in ShamanStage.MODELS:
+		stage._rng.seed = 7
+		stage.show_shaman(kind)
+		check(stage._calm == ShamanStage.CALM_IDLES, "%s has both calm parts of the idle: %s" % [kind, stage._calm])
+		check(stage._has_lively, "%s has the lively part" % kind)
+		check(ShamanStage.CALM_IDLES.has(String(stage._player.current_animation)), "%s starts calm" % kind)
+		# The clip that is running belongs to the first pause.
+		var pause: Array[String] = [String(stage._player.current_animation)]
+		var pauses: Array = []
+		var extras: Array[String] = []
+		var count: int = stage._extras.size()
+		while extras.size() < count * 40:
+			var clip: String = stage._next_clip()
+			if ShamanStage.CALM_IDLES.has(clip) or clip == ShamanStage.LIVELY_IDLE:
+				pause.append(clip)
+			else:
+				extras.append(clip)
+				pauses.append(pause)
+				pause = []
+		var rounds: Dictionary = {}
+		for i in range(40):
+			var one: Array[String] = extras.slice(i * count, (i + 1) * count)
+			rounds["%s" % [one]] = true
+			for clip in stage._extras:
+				check(one.count(clip) == 1, "%s: %s once per round" % [kind, clip])
+		var kinds: Dictionary = {}
+		var last_calm: String = ""
+		var last_lively: int = -1
+		var gaps: Dictionary = {}
+		for i in range(pauses.size()):
+			var parts: Array = pauses[i]
+			kinds["%s" % [parts]] = true
+			check(parts.size() == 1 or (parts.size() == 2 and parts[0] != parts[1]), "%s: one part or two: %s" % [kind, parts])
+			if i > 0:
+				check(extras[i] != extras[i - 1], "%s: no extra twice running" % kind)
+			if parts.has(ShamanStage.LIVELY_IDLE):
+				check(parts.size() == 1, "%s: the lively part is alone: %s" % [kind, parts])
+				gaps[i - last_lively] = true
+				last_lively = i
+			else:
+				check(parts[0] != last_calm, "%s: not the same calm part twice running" % kind)
+				last_calm = parts[parts.size() - 1]
+		check(rounds.size() > 2, "%s: the order changes" % kind)
+		check(kinds.size() == 5, "%s: either calm part alone, both in either order, or the lively one (%s)" % [kind, kinds.keys()])
+		check(gaps.keys().min() >= ShamanStage.LIVELY_EVERY.x and gaps.keys().max() <= ShamanStage.LIVELY_EVERY.y and gaps.size() > 1,
+			"%s: the lively part comes only now and then, not on the beat (%s)" % [kind, gaps.keys()])
+		for clip in ShamanStage.CALM_IDLES:
+			check(stage._player.get_animation(clip).length < 10.0, "%s: %s is short, something happens every few seconds" % [kind, clip])
 	stage.show_shaman(ShamanKind.LAMIA)
-	seen.clear()
-	clip = ShamanStage.CLIP_IDLE
-	for i in range(4):
-		clip = stage._clip_after(clip)
-		seen.append(clip)
-	check(seen == ["idle", "gesture", "idle", "idle"], "one gesture only: two idle clips before it (%s)" % [seen])
+	check(stage._extras == (["gesture", "tail", "threat", "dance", "spring", "yawn"] as Array[String]),
+		"the lamia has five (user spec 2026-12-24): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.HARPY)
-	check(stage._extras == (["scratch", "gesture", "flutter"] as Array[String]), "the harpy scratches, calls and flies on the spot: %s" % [stage._extras])
+	check(stage._extras == (["scratch", "gesture", "flutter", "preen", "display"] as Array[String]), "the harpy has five (user spec 2026-12-24): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.FAIRY_QUEEN)
-	check(stage._extras == (["wave", "pirouette", "gesture", "stretch"] as Array[String]), "the fairy queen waves, turns and stretches: %s" % [stage._extras])
+	check(stage._extras == (["wave", "pirouette", "gesture", "stretch", "arabesque"] as Array[String]), "the fairy queen has five (user spec 2026-12-24): %s" % [stage._extras])
+	stage.show_shaman(ShamanKind.FOX_MAGE)
+	check(stage._extras == (["gesture", "toss", "pounce", "groom", "twirl"] as Array[String]), "the fox mage has five (user spec 2026-12-24): %s" % [stage._extras])
+	stage.show_shaman(ShamanKind.WEREWOLF)
+	check(stage._extras == (["track", "gesture", "stretch", "itch", "swipe"] as Array[String]), "the werewolf has five (user spec 2026-12-24): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.DRAGON_MAID)
 	check(stage._extras == (["claws", "stalk", "gesture", "turn", "ember", "tail", "dance", "stretch"] as Array[String]),
 		"the dragon maid has eight (user spec 2026-12-24): %s" % [stage._extras])
-	check(stage._player.get_animation("idle").length < 10.0, "short idle: something happens every few seconds")
 	stage.free()
 
 

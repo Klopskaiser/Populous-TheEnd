@@ -11,10 +11,14 @@ const WOLF_1: StringName = &"wolf_1"
 const WOLF_2: StringName = &"wolf_2"
 const WOLF_3: StringName = &"wolf_3"
 const WOLF_4: StringName = &"wolf_4"
+const WOLF_5: StringName = &"wolf_5"
+const WOLF_6: StringName = &"wolf_6"
 
 ## `shamans`: index = tribe id, an empty name = that tribe has no shaman in the mission.
 ## `weather` (optional, 2026-12-23): the weather it starts in, one of Weather.IDS; without
 ## it the mission is sunny. The script changes it with MissionDirector.set_weather.
+## `draft` (optional): still being built, starts with `-- mission=<id>` only and is not listed
+## in ids(), so neither the campaign map nor the menu offers it.
 const MISSIONS: Dictionary = {
 	WOLF_1: {
 		"campaign": "Die Werwölfin",
@@ -61,13 +65,38 @@ const MISSIONS: Dictionary = {
 		"brief": "Zwei Furten, und hinter jeder eine halbe Armee. Offen ist hier nichts zu gewinnen, "
 			+ "doch ein Holzfäller kennt einen anderen Weg.",
 	},
+	WOLF_5: {
+		"campaign": "Die Werwölfin",
+		"number": 5,
+		"title": "Der Dornenring",
+		"world": "Dornenwelt",
+		"map": WorldDornenwelt.MAP_ID,
+		"tribes": 2,
+		"shamans": [ShamanKind.WEREWOLF, &""],
+		"brief": "Der Sprung endet im Dickicht. Dornen, so weit das Auge reicht, und irgendwo "
+			+ "dahinter liegt die Ausgrabungsstätte.",
+	},
+	WOLF_6: {
+		"campaign": "Die Werwölfin",
+		"number": 6,
+		"title": "Der weite Sprung",
+		"world": "Kahle Höhe",
+		"map": WorldKahleHoehe.MAP_ID,
+		"tribes": 2,
+		"shamans": [ShamanKind.WEREWOLF, ShamanKind.HARPY],
+		"weather": &"rain",
+		"draft": true,
+		"brief": "Die Steine sind auf dem Weg zur Festung der Harpie. Die Wölfin landet dicht hinter "
+			+ "dem Wagen, auf einer Welt aus nacktem Fels.",
+	},
 }
 
 
 static func ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	for id in MISSIONS:
-		out.append(id)
+		if not MISSIONS[id].get("draft", false):
+			out.append(id)
 	return out
 
 
@@ -143,4 +172,8 @@ static func create(id: StringName) -> MissionScript:
 			return MissionWolf3.new()
 		WOLF_4:
 			return MissionWolf4.new()
+		WOLF_5:
+			return MissionWolf5.new()
+		WOLF_6:
+			return MissionWolf6.new()
 	return MissionWolf1.new()
