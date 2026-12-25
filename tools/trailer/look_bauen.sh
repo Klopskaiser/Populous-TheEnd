@@ -8,7 +8,7 @@ blender() {   # der Starter kehrt sofort zurueck: auf die Zeile im Protokoll war
 	local log="$1"; shift
 	rm -f "$log"
 	"$B" --background --factory-startup --python "$T/video.py" -- "$@" > /dev/null 2>&1
-	for i in $(seq 400); do grep -q "^fertig\|^ABBRUCH" "$log" 2>/dev/null && break; sleep 1; done
+	for i in $(seq 1800); do grep -q "^fertig\|^ABBRUCH" "$log" 2>/dev/null && break; sleep 1; done
 	cat "$log"; grep -q "^fertig" "$log"
 }
 rm -f "$O"/klein_*.png "$O"/alt_*.png "$O"/fertig_*.png "$O/alt.mpg"
