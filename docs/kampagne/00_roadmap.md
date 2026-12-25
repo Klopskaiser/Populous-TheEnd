@@ -14,10 +14,12 @@ seit 2026-12-20 das kleinste Missionssystem mit Mission I.1 „Gejagt“ auf der
 | `06_mission_1_2_funkenflug.md` | Mission I.2 nach der Fassung des Nutzers vom 2026-12-22, gebaut am selben Tag, Abnahme offen |
 | `07_mission_1_3_dorf.md` | Mission I.3 nach der Fassung des Nutzers vom 2026-12-23, gebaut am selben Tag, Abnahme offen |
 | `08_mission_1_4_hintertuer.md` | Mission I.4 nach der Fassung des Nutzers vom 2026-12-23, gebaut, Abnahme offen |
-| `09_mission_1_5_drei_steine.md` | Mission I.5 als Entwurf mit Fahrplan (2026-12-23), noch nicht abgenommen, nichts gebaut |
+| `09_mission_1_5_drei_steine.md` | Mission I.5 als Konzept nach der Fassung des Nutzers vom 2026-12-24 (Arbeitstitel „Der Dornenring“); gebaut sind Schritt 1 (magische Dornen), Schritt 2 (Entscheidungsfenster), Schritt 3 (Welt) und Schritt 4 (spielbarer Kern, vom Nutzer angespielt; Stärke passt, Schritt 5 damit erledigt) und Schritt 6 (Szenen, Menütext, Planet); seit 2026-12-24 im Kampagnenmenü startbar, Abnahme offen |
+| `10_mission_1_6_weiter_sprung.md` | Mission I.6 als Konzept mit Fahrplan nach der Fassung des Nutzers vom 2026-12-24; gebaut sind Schritt 1 (Welt Kahle Höhe), Schritt 2 (Bausteine), Schritt 3 (erste Hälfte) und Schritt 4 (Fährte, Totem, Sprung): von Anfang bis Ende spielbar, Abnahme offen |
+| `11_mission_2_1_stimme_im_wasser.md` | Mission II.1 der Lamia als erster Entwurf (2026-12-25), nichts gebaut, offene Fragen am Ende der Datei |
 | `anhang_technik_inventar.md` | was der Code für ein Missionssystem schon hergibt und was fehlt (am Code gelesen, 2026-12-19) |
 | `anhang_faktenblatt.md` | Karten, Goleminnen, Totem, Wellen, Fahrzeuge in Kurzform |
-| `alt_entwurf_1\` | erste Fassung mit anderer Geschichte; gilt nicht mehr, taugt als Ideenvorrat |
+| `alt_entwurf_1\` | erste Fassung mit anderer Geschichte; gilt nicht mehr, taugt als Ideenvorrat. Dazu `09_steine_aufforsten.md`, der abgelöste Entwurf für I.5 |
 
 ## Vorgabe 2026-12-22: sechs Missionen je Schamanin
 
@@ -26,6 +28,12 @@ noch je fünf; dort fehlt also je eine Mission, die noch entworfen werden muss. 
 `docs/game_spec.md` „Kampagnenmenü: das Sonnensystem“) ist für die Werwölfin gebaut, die Missionen schalten sich
 nacheinander frei. Alle Kampagnen liegen im selben Sonnensystem mit 30 Bahnen: die Wölfin beginnt ganz außen (Bahnen 30
 bis 25), jede folgende Kampagne liegt weiter innen. Welten, die mehrfach vorkommen, behalten ihre Bahn.
+
+## Vorgabe 2026-12-24: Entscheidungen
+
+Ab und zu stellt eine Mission den Spieler vor eine Wahl. Das Spiel pausiert und bietet zu einer Frage höchstens drei
+Antworten. Die erste steht in I.5 (der Hauptmann: töten oder nicht) und hat noch keine Folgen; spätere sollen im Spiel wirken.
+Der Baustein dafür ist in `09_mission_1_5_drei_steine.md` beschrieben.
 
 ## Was entsteht
 
@@ -54,7 +62,7 @@ Posten an Handarbeit und lässt sich gut vom Missionssystem getrennt erledigen. 
 Welten eignen sich auch für den Skirmish, zwei weitere bedingt.
 
 **3. Die Figuren.** Gaben der Drachenmaid und der Feenkönigin (beide sind wählbar, aber ohne
-Gaben), der weite Sprung als Zauber, Göttinnen als herrenlose Goleminnen mit Missionsregeln, die
+Gaben), Göttinnen als herrenlose Goleminnen mit Missionsregeln, die
 fünfte Golemin für das Dunkle.
 
 Bündnisse zwischen Stämmen und mehrere zaubernde Schamaninnen in einem Stamm braucht keine der
@@ -104,7 +112,7 @@ deshalb liegen sie hinter II, obwohl die Geschichte II und III gleichzeitig erz�
 | B09 Bekehrungen | 2 | II.1 |
 | B18 Lava nach Zeitplan | 2 | III.2 |
 | B20 Weltbruch | 2 | V.2 |
-| B30 weiter Sprung | 2 | I.5 |
+| B30 weiter Sprung | 2 | I.6 |
 | B15, B16, B24 | je 1 | VI.5, V.3, IV.3 |
 | B12, B13, B19 | 0 | – |
 

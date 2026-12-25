@@ -77,8 +77,8 @@ Vorschläge, nach Kampagne geordnet. Fett ist, was ich als Nächstes bauen würd
 |---|---|---|---|
 | Dornwildnis (I.1) | Farne (gebaut), **Dornbüsche** als niedrige Sträucher, **Pilze** und Moospolster an Baumfüßen, umgestürzte Stämme | Lagerfeuer (gebaut), Sitzstamm (gebaut), **Jagdtrophäen** (Geweih am Pfahl), Fallen, Hochsitz, Knochen vor dem Bau der Wölfin | Hornposten (Wachturm mit Horn) |
 | Spanwelt (I.2) | **Baumstümpfe** (gebaut), Spänehaufen, Sägemehl-Flecken im Boden | Holzstapel (gebaut), großes Feuer (gebaut), Schwertständer (gebaut), Karren, Hackklotz mit Axt, Pferch mit Zaun | Brandziele: Sägegruben, Pferche |
-| Steinhain (I.5) | Heidekraut, kleine Steine in Reihen | Schleifspuren, Grabwerkzeug, Seilwinden | Grabungsgrube am Totem |
-| Kahle Höhe (I.6) | dürres Gras, Flechten | Steinmännchen, Opferschalen | Steinkreis |
+| Dornenwelt (I.5) | normale und magische Dornen, dürres Gras | Schleifspuren, Grabwerkzeug, Seilwinden | Grabungsgruben mit leeren Sockeln, zugewachsenes Dorf |
+| Kahle Höhe (I.6) | dürres Gras, Flechten | Steinmännchen, Schriftsteine | Festung der Harpie, Totem im Steinring |
 | Perlgrund (II.1) | Muscheln, Tang am Strand | Netze, Boote im Sand | versunkener Schrein |
 | Glutpfad, Schlackenweg (III) | Schlackebrocken, glühende Risse im Boden | erkaltete Lavabomben, verbrannte Bäume | Wegtotems |
 | Mondschale (IV.3) | helle Kiesel, Mondblumen (leuchten schwach) | Visionssteine | Schrein der Harpie |

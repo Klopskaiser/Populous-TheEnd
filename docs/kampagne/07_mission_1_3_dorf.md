@@ -89,7 +89,7 @@ Vorhanden sind Nebel, Regen und Sturm mit Wirkung auf Sicht, Fernkampf, Feuer un
 | I.1, I.2 | sonnig | Die Dornwildnis ist schon dunkel; in der Spanwelt würde Regen die Feuerbälle schwächen, um die es geht |
 | I.4 Die Hintertür | sonnig | Nebel hatte schon I.3; Regen verkürzt die Sicht im Spiel nicht, er schwächt nur Feuer (berichtigt 2026-12-23) |
 | I.5 Die drei Steine | sonnig, beim dritten Totem Regen | Das neue Baumwachstum wirkt mit dem Regen zusammen |
-| I.6 Der weite Sprung | aufziehender Sturm | Die Blitze treffen beide Seiten; der Sturm steigert sich bis zum Sprung |
+| I.6 Der weite Sprung | Regen (Nutzervorgabe 2026-12-24), Sturm höchstens zur Schlussszene | Die Bäume der Förstereien wachsen schneller, Fernkampf und Feuer sind schwächer |
 
 ## Probeläufe
 

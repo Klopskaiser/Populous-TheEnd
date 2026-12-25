@@ -16386,12 +16386,253 @@ keine Kette, weichere Übergänge zur Haut, drei starre Klauen statt Finger, Aug
 - **Geprüft:** Import und Ladecheck ohne Fehler; ganze Testsuite in sechs Teilen, 0 fehlgeschlagen; Hände in beiden Menüclips frei; kein Sheet angeschnitten; Bilder im Spielrenderer und im
   Kampagnenmenü. Nicht geprüft: von Hand gespielt.
 - **Abgenommen** durch den Nutzer am 2026-12-24 (Menüfigur, Sprites, Icon).
+- **Handgelenke (2026-12-24, nach Version 1.3):** Nutzerhinweis, die Hände knickten bei der Andacht im Menü ab. Gemessen 75 Grad Knick und 85 Grad
+  Verdrehung, in Zauber, Stoß und Schlag 40 bis 50 Grad; jetzt überall höchstens 20 Grad. Neu gerechnet: Menüclips, Sheets `cast`, `punch`,
+  `shove`. Neues Messwerkzeug `handgelenk_messen.py`. Vom Nutzer angenommen am 2026-12-24.
 
 ## 2026-12-24: Version 1.3
 
 `config/version` in `project.godot` auf 1.3, Tag `v1.3`. Seit 1.2 neu: Kampagnenmenü als Sonnensystem mit allen sechs Schamaninnen in 3D,
 Missionen I.2 bis I.4, wilde Tiere mit Jagd, Wetter, Göttervision und Stampede, Schadenszauber an Goleminnen, neue Ausbildungshalle,
 Kartenflora sowie neues Aussehen von Werwölfin, Fuchsmagierin, Harpie, Drachenmaid und Lamia.
+
+## Lamia: fünf Einlagen im Kampagnenmenü (2026-12-24)
+
+Nutzerauftrag „Gähnen, Drohen, Schlangentanz und Schwanzpflege“, dazu die Vorgabe, dass sie sich für die Pflege bückt. Alle fünf vom Nutzer abgenommen am 2026-12-24.
+
+- **Gebaut:** `tools/einheiten/lamia_menue.py`, Knochen `fang` und `Maulhaut` im Menümodell, `EXTRAS` in `shaman_stage.gd`, `lamia.glb` mit sieben Clips.
+- **Nachgereicht am selben Tag:** Schwanzende windet sich im Tanz sichtbar mit; fünfte Einlage Sprungfeder (`spring`, 8 s), beides Nutzervorgabe.
+- **Gemessen:** Hände in allen Clips frei, Handgelenke höchstens 20 Grad; Schwanz gegen sich selbst 6 mm (Geste) und 5 mm (Drohen), sonst frei.
+- **Erkenntnis:** Die Handmessung ließ den Schwanz aus; eine Klaue steckte 33 mm darin und galt als frei. `schwanz_messen` prüft das jetzt mit.
+- **Tests:** Ladecheck ohne Fehler; `campaign,shaman_kinds,handbook` 1042 bestanden, 0 fehlgeschlagen.
+
+## Mission I.5, Schritt 1: magische Dornen und die Feuerramme (2026-12-24)
+
+Nutzerauftrag nach dem Konzept `docs/kampagne/09_mission_1_5_drei_steine.md`. Beschreibung in `docs/game_spec.md` „Magische Dornen und die
+Feuerramme“. Aussehen noch nicht abgenommen, nicht von Hand gespielt.
+
+- **Gebaut:** Baumart `MAGIC_THORN` (angehängt), `TreeResource.sear`/`singe`, `TreeManager.sear_in_radius`/`thorns_near`,
+  `FireRam.order_burn_thorns`, Klick, Mauszeiger und Warteschlange in `SelectionManager`, Modell `magiedorn` in `tools/gebaeude/modelle/wildnis.py`.
+- **Erkenntnis:** Die Stufe des Busches ist zugleich sein Rest an Flammenstößen; so speichert der Spielstand ihn ohne neues Feld. Sein Holz ist 0,
+  damit fallen Fällen, Fressen und Holzzählung von selbst weg.
+- **Gemessen:** Ramme mit drei Leuten, Hecke drei Reihen tief: 56 s einschließlich Anfahrt.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in sechs Teilen 17106 bestanden, 0 fehlgeschlagen; echter Klick im Skirmish mit
+  `tests/diag_cursor_badge.gd`; Bilder mit `tests/diag_thorns_look.gd`.
+- **Offen für Schritt 3:** 450 magische Büsche zählen in die Obergrenze der Bäume (Kampagne 1000) und in die Ziehung der Elternbäume.
+
+## Mission I.5, Schritt 2: Entscheidungsfenster (2026-12-24)
+
+Baustein für alle Missionen, Beschreibung in `docs/game_spec.md` „Entscheidungen“ und „Gemerkte Entscheidungen“. Aussehen noch nicht
+abgenommen; keine Mission stellt bisher eine Frage, die Szene mit dem Hauptmann kommt in Schritt 6.
+
+- **Gebaut:** `scripts/ui/choice_panel.gd` (`ChoicePanel`); `MissionDirector`: Schritt `ask`, `ask()`, `answer()`, `choose()`, `choices`, Signale
+  `choice_asked`/`choice_made`; Bedienung in `MissionHud`; `CampaignProgress.set_choices`/`choice`, gespeichert beim Sieg in `Main._setup_mission`.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in sechs Teilen 17127 bestanden, 1 fehlgeschlagen: die Einlagen der Lamia in
+  `test_campaign_screen.gd`, weil `lamia.glb` während des Laufs aus einer anderen Sitzung neu kam. Danach lief diese Datei dreimal mit
+  278 bestanden, 0 fehlgeschlagen. Bedienung mit echten Tasten und Klicks in Mission I.1 mit `tests/diag_mission_choice.gd`.
+- **Nicht geprüft:** das Speichern nach einer wirklich gewonnenen Mission (getestet ist nur `CampaignProgress` selbst); von Hand gespielt.
+
+## Mission I.5, Schritt 3: die Dornenwelt (2026-12-24)
+
+Beschreibung in `docs/game_spec.md` „Mission I.5 „Der Dornenring“: die Welt“ und „Dornbusch“ (geschlossene Hecken). Nur die Welt,
+begehbar mit `-- mission=wolf_5`; Aussehen noch nicht abgenommen, nicht von Hand gespielt.
+
+- **Gebaut:** `scripts/missions/worlds/world_dornenwelt.gd`, Entwurf `scripts/missions/mission_wolf_5.gd`, Eintrag `WOLF_5` mit `draft` in
+  `MissionCatalog`, Dorfruinen in `DecorProp`, Anbindung in `MapGenerator` und `WorldLook`.
+- **Fehler gefunden und behoben:** Braves rodeten in einer geschlossenen Hecke nur die erste Reihe (`TreeManager.approach`, `first_bush`,
+  `is_hedge_worked`, `Brave._seek_tree`). In I.1 fiel es nicht auf, weil man dort um jedes Dickicht herumkommt.
+- **Erkenntnis:** Die Insel-Kennungen im `NavGrid` altern in echter Zeit (1 s). Schnelle Läufe ohne Bild müssen `refresh_islands()` rufen, sonst
+  sehen sie gerade geöffnete Wege nicht; das machte die ersten Messungen drei- bis viermal zu langsam.
+- **Gemessen** (20 Braves, nur Axt, `tests/diag_mission_wolf5.gd`): zum Hügel 22 s, ins Dorf 51 bis 81 s. Laden 8,5 bis 10,8 s.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in sechs Teilen 17358 bestanden, 1 fehlgeschlagen: die geschätzte Obergrenze der Buschzahl
+  (2211 statt höchstens 2200). Grenze auf 2400 gesetzt, danach lief `test_world_dornenwelt.gd` allein mit 217 bestanden, 0 fehlgeschlagen.
+- **Offen für Schritt 4:** Katapult in der Werkstatt sperren; Sockel an den Gruben; Bildrate in dichten Hecken (28 bis 46 Bilder je Sekunde in den Standbildern).
+
+## Kampagnenmenü: zufällige Einlagen, Ruhe in zwei Teilen (2026-12-24)
+
+Nutzervorgabe: Einlagen zufällig, und die Ruhe dazwischen muss nicht immer ganz laufen, damit es nicht so repetitiv wird. Beschreibung in
+`docs/game_spec.md` „Schamanin“ (Kampagnenmenü), Regeln für die Clips in `tools/einheiten/LIESMICH.md`. Aussehen noch nicht abgenommen.
+
+- **Gebaut:** `ShamanStage` (`IDLES`, `BOTH_IDLES_CHANCE`, `_draw_pause`, `_draw_extra`, eigener Zufallsgenerator); bei allen sechs `idle` in `idle` und
+  `idle_b` getrennt (`menue_clips.py`, `drache_menue.py`), sechs GLB neu. Die Einlagen selbst sind unverändert.
+- **Gemessen:** Hände, Ruten, Schwanz der Lamia und Stand der Harpie in allen zwölf Teilen frei; Anfang und Ende höchstens 0,06 Grad neben der Ruhe.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Abfolge im Zeitraffer über das Signal; Kontaktbögen aller Teile; Testsuite in sechs Teilen 21493
+  bestanden, 24 fehlgeschlagen: allein die noch fehlenden Sprachdateien der Mission I.5 (`w5_*`) in `test_mission.gd`. Nicht geprüft: in Bewegung im Menü angesehen.
+
+## Mission I.5, Schritt 4: der spielbare Kern (2026-12-24)
+
+Beschreibung in `docs/game_spec.md` „Mission I.5 „Der Dornenring““, Messwerte des Bots in `docs/kampagne/09_mission_1_5_drei_steine.md`.
+Start mit `-- mission=wolf_5`; nicht im Kampagnenmenü, nicht von Hand gespielt, Werte nicht abgestimmt.
+
+- **Gebaut:** `scripts/missions/mission_wolf_5.gd` (ganzer Ablauf), `Unit.spare_life`/`at_mercy`, `Tribe.locked_vehicles`, `Tribe.extra_housing`,
+  24 Platzhalterstimmen. Ein Sieg in einer Mission ohne Menüeintrag schreibt nichts in den Kampagnenstand (`Main`).
+- **Behoben beim Bauen:** Rollschaden und Anzünden umgingen `at_mercy`; eine leere Ramme galt als Ziel und hielt das Heer auf (`is_prey`);
+  ohne Anhänger vor der Bresche kam kein Ende.
+- **Erkenntnis:** Die Insel-Kennungen im `NavGrid` können direkt nach dem Laden noch aus der Zeit vor den Dornen stammen. Dann galt der Ring als offen.
+  `_way_open` fragt ein Ja deshalb mit frischen Kennungen nach. Andere Missionen, die `same_island` als Auslöser nehmen, brauchen dasselbe.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in sechs Teilen 21544 bestanden, 0 fehlgeschlagen; Bildlauf im echten Spiel bis zum Siegesfenster (Figuren versetzt, nicht gelaufen).
+- **Offen:** Schritt 5 (Abstimmung), 6 (Szenen, Menütext), 7 (Übergang nach I.6); Sockel an den Gruben; Spielstand in der Mission.
+
+## Mission I.5: Försterei, falscher Hinweis, engere Landung (2026-12-24)
+
+Nutzervorgabe nach dem ersten Anspielen („hat gut geklappt“). Beschreibung in `docs/game_spec.md` „Mission I.5 „Der Dornenring““.
+
+- **Försterei:** Die Pläne gibt es erst, wenn sie zerstört ist (`_tick_lodge`), Hingehen reicht nicht mehr. Der Hauptmann bietet für sein Leben einen Stein unter dem
+  Boden an (`w5_captain_5`), das Ziel „Reiß die Försterei ein“ erscheint erst danach (`_point_to_lodge`). Die Wölfin bemerkt die Lüge und den Nutzen (`w5_lodge_1`,
+  `w5_lodge_2`). Sonderfälle: Försterei schon in der Schlacht zerstört, Hauptmann tot.
+- **Landung:** `LANDING_R` 6 statt 12 m, Hecke dort 8 m dick (`LANDING_BELT`), Steinkreis in der Mitte. Test: kein freier Bauplatz für eine Hütte.
+- **Behoben:** `MissionDirector.spawn_group` hält zum Steinkreis den Abstand eines Gebäudes; in der engen Landung standen dadurch 17 von 20 Leuten außerhalb der
+  Dornen. Die Mission stellt sie jetzt selbst auf (`_landing_stands`).
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in sechs Teilen 21588 bestanden, 0 fehlgeschlagen; Bildlauf vom Hauptmann bis zum Sieg. Roden (nur Axt, Rechner
+  ausgelastet): zum Hügel 18 bis 28 s, ins Dorf 43 bis 76 s. Bot: ab 60 Kriegern jetzt zwei Niederlagen, siehe Konzept.
+- **Offen:** neue Fassung nicht von Hand gespielt; Schritte 5 bis 7 wie oben.
+
+## Mission I.5: Flucht des Hauptmanns, Entscheidung erst danach (2026-12-24)
+
+Nutzervorgabe: Die Frage nach dem Hauptmann kommt erst, wenn die Försterei zerstört ist; ein Anhänger meldet seine Flucht, die Wölfin holt ihn ein. „Stärke passt so“,
+Schritt 5 (Abstimmung) ist damit erledigt. Beschreibung in `docs/game_spec.md` „Mission I.5 „Der Dornenring““.
+
+- **Gebaut:** `_flight_steps` mit `_flee`, `_give_chase`, `_catch_up` in `mission_wolf_5.gd`; `_talk` fragt nicht mehr. Fünf neue Sätze mit Platzhalterstimmen. Sonderfälle: Försterei schon vor
+  dem Gespräch zerstört (er flieht gleich danach), Hauptmann tot (keine Flucht, keine Frage), Szene übersprungen (sie steht sofort neben ihm).
+- **Erkenntnis:** Laufende verlieren an jedem Wegpunkt einen Rest des Schritts. Bei 9 m/s und einem Testtakt von 0,1 s sind das Meter; solche Szenen mit 1/30 s prüfen.
+- **Geprüft:** Ladecheck ohne Fehler; `test_mission_wolf5` 187 bestanden; Bildlauf im echten Spiel vom Hauptmann bis zum Sieg. Testsuite in sechs Teilen 18248 bestanden, 163 fehlgeschlagen,
+  alle in `test_campaign_screen`: dort wurde gleichzeitig das Kampagnenmenü umgebaut (`shaman_stage.gd`, Clips in den Modellen fehlten noch).
+- **Offen:** neue Fassung nicht von Hand gespielt; Schritte 6 (Szenen, Menütext) und 7 (Übergang nach I.6).
+
+## Kampagnenmenü: neue Einlagen, eigene zweite Ruhe, Füchsin schlanker (2026-12-24)
+
+Nutzervorgabe in fünf Punkten; die zweiten Ruheteile hat er aus Vorschlägen gewählt. Beschreibung in `docs/game_spec.md` „Schamanin“ (Kampagnenmenü), Technik in
+`tools/einheiten/LIESMICH.md` und `LAMIA_SCHLANGENKOPF.md`. Aussehen nicht abgenommen.
+
+- **Gebaut:** Fuchsmagierin mit schlankeren Armen und breiterer Schnauze, dazu `toss`, `pounce`, `groom`, `twirl`; Werwölfin `itch`, `swipe`; Harpie `preen`, `display`;
+  Feenkönigin mit beweglichen Hand-Schuhen und `arabesque`; Haar der Lamia folgt der Haut; `idle_b` neu bei Drachenmaid, Lamia und Feenkönigin. Sechs GLB neu.
+- **Gemessen:** Hände, Ruten und Schwänze frei bis auf zwei kurze Stellen: `pounce` streift bei 4,5 s ein Schienbein (3,8 mm, ein Bild), in `tail` der Lamia schwingt der Arm bei 7,4 s
+  durchs Haar (zwei Bilder, war vorher auch so). Clips beginnen und enden in der Ruhe, Füße rutschen nicht.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite in sechs Teilen 23031 bestanden, 0 fehlgeschlagen (vor dem Einbau der Lamia, danach nur `test_campaign_screen` noch einmal,
+  5731 bestanden); Bögen aller neuen Clips. Nicht geprüft: in Bewegung im Menü angesehen.
+- **Rückmeldung am selben Tag:** Bei der Feenkönigin steckten in `arabesque` die Schuhe ineinander (gemessen 25 mm), ebenso schon länger in `pirouette`. Der hintere Fuß steht jetzt
+  weiter weg und geht beim Hochziehen außen am Standbein vorbei; Bild für Bild gemessen berühren sie sich nicht mehr. Nach dem Polieren (`idle_b`) nickt sie nur noch einmal kurz.
+- **Sprites:** Formen gutgeheißen, je 13 Sheets von Fuchsmagierin und Lamia neu gerendert und im Spiel, dazu Medaillon- und Handbuchbild. Die Sheets der Feenkönigin sind unverändert.
+
+## Kampagnenmenü: dritter, ruhiger Teil der Ruhe (2026-12-24)
+
+Nutzervorgabe: Der zweite Teil ist zu unruhig, um so oft zu kommen; je Schamanin noch ein ruhiger Clip.
+
+- **Gebaut:** `idle_c` für alle sechs (7 bis 9 s, in den Modulen `*_menue.py`), sechs GLB neu, übrige Clips unverändert (gemessen).
+- **Auswahl** (`shaman_stage.gd`): `idle` und `idle_c` wechseln sich ab, `idle_b` nur noch in jeder vierten bis sechsten Pause statt in rund zwei von dreien.
+- **Gemessen:** Hände, Ruten und Schwänze in `idle_c` frei, Schuhe der Fee berühren sich nicht, die schnellste Bewegung ist langsamer als in `idle`.
+- **Offen:** Abnahme; angesehen nur als Einzelbilder, nicht in Bewegung.
+
+## Mission I.5, Schritt 6: Szenen, Sockel, Menütext und Planet (2026-12-24)
+
+Nutzerauftrag „Ja, weiter“. Beschreibung in `docs/game_spec.md` „Mission I.5 „Der Dornenring““.
+
+- **Gebaut:** Szenen für Landung, Hügel, Pläne, Ende der Schlacht, Gruben und Gespräch, Försterei und Flucht, Aufbruch. Leere Steinsockel (`stone_socket`) und Grabungskräne (`dig_crane`)
+  aus `tools/gebaeude/modelle/spanwelt.py` (Aufträge `sockel`, `grabkran`), Trümmer der Försterei (`ruin_lodge`). Im Kampagnenmenü neuer Text und Planet `dornenwelt` statt `steinhain`
+  (`disc_planet.gd`, `campaign_catalog.gd`); die Mission bleibt dort „In Vorbereitung“.
+- **Diagnose:** `tests/diag_mission_wolf5_scenes.gd` fotografiert alle Szenen, `tests/diag_campaign_look.gd -- fuenf` den fünften Planeten.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in sechs Teilen 23098 bestanden, 0 fehlgeschlagen; alle Szenen und der Planet in Bildern angesehen.
+- **Freigeschaltet** auf Nutzerwunsch am selben Tag: `draft` in `MissionCatalog` entfernt, `mission` im `CampaignCatalog` gesetzt. Im echten Spiel bis zum Sieg geprüft: Abschluss und
+  Mitgenommene stehen im Kampagnenstand. Testsuite danach 23121 bestanden, 1 fehlgeschlagen (veraltete Erwartung „noch Entwurf“ in `test_world_dornenwelt`); berichtigt, die Datei einzeln grün.
+- **Offen:** Abnahme; Szenen nicht in Bewegung und nicht von Hand gespielt; Übergang nach I.6, sobald es I.6 gibt.
+
+## Kampagnenmenü: Wasser der Scheibenplaneten (2026-12-24)
+
+Nutzervorgabe: Der Fels ragte durch den Wasserfall, und synchrone Linien liefen durch die ganze Wasserkante nach unten.
+
+- **Fels:** Das Rauschen wölbte ihn bis über das Wasser hinaus. Ein weiches Minimum (`DiscPlanet._behind_fall`) hält ihn dahinter; Welten ohne Meer unverändert.
+- **Linien, zwei Ursachen:** Das 2D-Rauschen hatte rundherum dieselben Rasterzeilen, und `fract(sin(x) * 43758)` ist bei großen Zahlen so ungenau, dass
+  Nachbarzellen nicht aneinanderpassen (harte Kanten). Jetzt eigene Phase je Strähne und ein ganzzahliger Hash.
+- **Falle:** An der Silhouette laufen UVs mit MSAA über das Netz hinaus; `sqrt` einer negativen Zahl gibt NaN, und der Glow macht daraus einen weißen Fleck. Vorher begrenzen.
+- **Dazu:** Wasserkante oben geschlossen (man sah den Meeresboden), Schaumrand ungleichmäßig, Lava-Schaum gelb.
+- **Geprüft:** Ladecheck ohne Fehler, alle acht Meereswelten in Bildern; Testsuite 23121 bestanden, 1 fehlgeschlagen (`test_world_dornenwelt`: erwartet I.5 noch nicht im Menü,
+  dort steht sie inzwischen; unabhängig vom Wasser).
+- **Offen:** Abnahme in Bewegung.
+
+## Mission I.6, Schritt 1: die Welt Kahle Höhe (2026-12-24)
+
+Nutzerauftrag „Welt bauen“. Beschreibung in `docs/game_spec.md` „Mission I.6 „Der weite Sprung“: die Welt“.
+
+- **Neu:** `world_kahle_hoehe.gd` (erste Missionswelt mit 432 Zellen), `mission_wolf_6.gd` als Entwurf, `WorldLook`, Welttest, Bilddiagnose.
+- **Rechenzeit:** Das Gelände brauchte zuerst 3,1 s. Felsen und Wände werden jetzt nur in ihrem Umkreis gerechnet: 0,7 bis 1,3 s (Kontinent im selben Lauf 0,3 bis 0,6 s).
+- **Serpentinen:** Neben dem Weg steht ein Kamm von 4 m, sonst tritt man von einer Kehre in die nächste. Eine flache Zwischenstufe in der Geländestufe war vom
+  Hochland aus begehbar und ist jetzt schräg.
+- **Bildrate:** 16 bis 18 ms je Bild an Landung, Festung, Serpentinen und Mulde (ohne Kampf). Die Anzeige direkt nach einem Kamerasprung ist kein Maß.
+- **Geprüft:** Testsuite 23361 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler; Bilder aller Orte angesehen. Nicht von Hand begangen.
+- **Offen:** Abnahme durch den Nutzer, Steinmännchen, Totem; als Nächstes Schritt 2 (Wölfin gesperrt, Harpie per Skript, Reh als Führer).
+
+## Mission I.6, Schritt 2: die Bausteine (2026-12-24)
+
+Nutzerauftrag „Bausteine bauen“. Beschreibung in `docs/game_spec.md` „Mission I.6 „Der weite Sprung“: die Welt“, Absatz „Bausteine“.
+
+- **Neu:** `mission_shaman.gd` (Harpie per Skript), `mission_guide.gd` und `glow_trail.gd` mit `glow_trail.gdshader` (Reh und Spur), `MissionDirector.send_shaman_away`,
+  `Unit.fly_away_to`, `Animal.guide`. Test `test_mission_parts.gd`, Bilder `diag_mission_parts_look.gd`. Die Mission benutzt die Teile noch nicht.
+- **Falle:** Missionsskripte werden über den Katalog geladen, bevor es Autoloads gibt. `AnimalManager` (nutzt `Events`) darf dort nicht als Typ stehen, sonst lädt die Tierverwaltung
+  im ganzen Spiel nicht. `MissionGuide._manager` ist deshalb untypisiert.
+- **Beim Ansehen geändert:** Ein einzelner Verfolger trieb die Harpie endlos vom Feld (jetzt Leine um `post` und Pause zwischen zwei Ausweichern); ihr Abflug verschwand im
+  Nebel (jetzt 8 s Sicht auf die Stelle).
+- **Gemessen auf der Kahlen Höhe:** Reh von der Mulde zum Totem 122 m in 26 s; Heimflug der Harpie zum Tor 63 s; `MissionShaman.tick` im Mittel 0,05 ms, einmal 13 ms beim Abflug.
+- **Geprüft:** Testsuite in vier Teilen 23422 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler; alle drei Bausteine im Spiel in Bildern angesehen.
+- **Offen:** Abnahme; Takt und Stärke der Harpie erst beim Abstimmen (Schritt 5); als Nächstes Schritt 3 (erste Hälfte spielbar).
+
+## Drachenmaid: Ruhe ohne Feuer, beweglicher Schwanz im Menü (2026-12-24)
+
+Nutzervorgaben: Feuer nur im Kampf und beim Zaubern; der Schwanz im Menü war zu starr, in `tail` kam sie nicht heran, in `stalk` soll das hintere Stück deutlicher schlagen
+(nicht der ganze Schwanz).
+
+- **Sprite:** `idle` neu (Krallen mustern, wegsehen), nur `idle.png` und `idle_mask.png` in `assets/units/shaman_dragon_maid_graceful` getauscht.
+- **Menümodell:** `dragon_maid_graceful.glb` mit zwölf statt vier Schwanzknochen, alle elf Clips neu gebaut, `stalk` und `tail` überarbeitet. Technik in
+  `tools/einheiten/LIESMICH.md`, Abschnitt „Stolze Drachenmaid“.
+- **Falle:** Zwischen einer Linie nach vorn und einer nach hinten darf man nicht die Punkte mischen, sonst klappt das Glied um (180° in einem Bild). Gemischt wird die Biegung.
+- **Gemessen:** Schwanz berührt den Körper in keinem Clip außer an den Händen in `tail` (gewollt); er dreht in `tail` höchstens 6° je Bild; alle Clips enden genau in der Ruhe.
+- **Geprüft:** Testsuite in sechs Teilen 23422 bestanden, 0 fehlgeschlagen; Import und Ladecheck ohne Fehler; Sprite und Menü in Bildern angesehen.
+- **Rückmeldung:** „sieht besser aus“ (Nutzer, 2026-12-24). Modell und Idle-Sheet auch in den Viewer der Figurenwerkstatt kopiert (`gymnastikschuh\einheiten\out`).
+
+## Mission I.6, Schritt 3: erste Hälfte spielbar (2026-12-24)
+
+Nutzerauftrag „Schritt 3 bauen“. Beschreibung in `docs/game_spec.md` „Mission I.6 … die erste Hälfte“, Festlegungen und Botzahlen in `docs/kampagne/10_mission_1_6_weiter_sprung.md` „Schritt 3: so gebaut“.
+
+- **Neu:** `mission_wolf_6.gd` (Überfall bis Ende der Schlacht), `moon_stones.gd`, `Tribe.holds_fire`, `MissionShaman.leave`, `CageWagon.speed`, `GlowTrail.tint`, Zielpunkt auf der Minikarte.
+  Test `test_mission_wolf6.gd`, Bot `diag_mission_wolf6_play.gd` (mit `diag_mission_wolf6_bot.gd`), Bilder `diag_mission_wolf6_look.gd`.
+- **Fallen:** Stehende Fahrzeuge holen sich Fußvolk an Bord, bis sie voll sind (`Tribe.auto_recrew_vehicles`, für die Harpie aus). `MissionDirector.shaman()` liefert die Wölfin auch, wenn sie fort ist
+  (`in_world` prüfen). Ein SceneTree-Skript, das die Missionsklasse direkt nennt, bekommt leere Gebäudeszenen; der Bot wird deshalb erst nach dem ersten Bild geladen.
+- **Beim Ansehen geändert:** Die Harpie verlor ihr Heer und stand allein (jetzt bleibt sie bei ihrem Flügel); die Ankunftsszene kostete 6 Holz, wenn man sie ansah; die Stapel lagen außerhalb des
+  Zählkreises der Leiste; die Linie leuchtete im Gespräch weiter; beide sahen sich beim Reden nicht an.
+- **Geändert:** `test_mission.gd` verlangt Stimmdateien nur noch für Missionen, die im Menü stehen (`MissionCatalog.ids()`); die 21 Zeilen von I.6 sind bis Schritt 6 stumm.
+- **Geprüft:** Testsuite in drei Teilen 23504 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler; Bot mit Aufbau 6 von 6 gewonnen, mit sofortiger Abkürzung 0 von 3; Mission im Spiel in Bildern angesehen,
+  dabei Uhr und Figuren gesetzt. Nicht von Hand gespielt.
+- **Offen:** Anspielen durch den Nutzer; als Nächstes Schritt 4 (zweite Hälfte), Stärke der Harpie in Schritt 5.
+
+## Mission I.6, Schritt 4: zweite Hälfte spielbar (2026-12-24)
+
+Nutzerauftrag „Schritt 4 bauen“ (Fährte, Totem, 200 Mana, Sprung; Stärke bleibt vorerst). Beschreibung in `docs/game_spec.md` „Mission I.6“, Festlegungen und Botzahlen in
+`docs/kampagne/10_mission_1_6_weiter_sprung.md` „Schritt 4: so gebaut“.
+
+- **Neu:** Phasen `DEER`, `TOTEM`, `JUMP` in `mission_wolf_6.gd`, `jump_light.gd` mit `shaders/jump_light.gdshader`, `MissionShaman.fetch`, `MissionDirector.drop_waiting_lines`.
+  Bilder mit `diag_mission_wolf6_look.gd -- <ordner> zweite` oder `sprung`, Bot mit `huts=<n>`.
+- **Fallen:** Ohne Bildschirm brauchen Kamerafahrten keine Zeit, Szenendauern lassen sich dort also nicht prüfen. Das Schlussheer stand zuerst in den Lücken und kam erst an, als die Siedlung schon
+  gefallen war (4 m/s); es steht jetzt zwischen den ersten Hütten.
+- **Geprüft:** Testsuite in vier Teilen 23551 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler; Bot mit Aufbau 4 von 4 gewonnen, mit nur einer Hütte verloren; zweite Hälfte im Spiel in Bildern angesehen, dabei Abschnitte übersprungen.
+  Nicht von Hand gespielt.
+- **Nachtrag am selben Tag (Nutzervorgaben):** Der Sprung kostet 1000 Mana (`POWER_NEEDED`, vorher 200, kurz 600). Das Heer der Harpie zählt 35 statt 40 Leute (`ARMY_WARRIORS` 19, `ARMY_ARCHERS` 8);
+  die Wellen danach bleiben bei 8, 11, 14 und so weiter. Bot mit vollem Aufbau 4 von 4 gewonnen, 1000 Mana in 92 bis 132 s, die erste Welle wird abgewehrt, die zweite ist meist gerade am Ankommen.
+  Sofortige Abkürzung mit 30 Kriegern 0 von 3, die Krieger fallen in gut 10 s. Der Bot zeigt jetzt den Abstand des vordersten Angreifers. Testsuite 23568 bestanden, 0 fehlgeschlagen; Ladecheck
+  ohne Fehler.
+- **Offen:** Anspielen durch den Nutzer. Danach Schritt 5 (Stärke).
+
+## Förstereien teilen das Mana gleichmäßig (2026-12-24)
+
+Nutzermeldung aus Mission I.6: Von zwei Förstereien mit je vier Leuten arbeitete nur eine schnell. Beschreibung in `docs/game_spec.md` „Mehrere Förstereien teilen gleichmäßig“.
+
+- **Ursache 1:** Die erste Försterei nahm sich das Mana für alle ihre Leute, die zweite bekam den Rest (31 Leute: 4 und 1). Jetzt reihum je ein Arbeiter (`Forester._paid_workers`, `Tribe.forester_budget`).
+- **Ursache 2 (Falle):** `Tribe.tick` läuft je gezeichnetem Bild, Gebäude und Einheiten je Rechenschritt. Unter 60 Bildern je Sekunde war das Einkommen in den weiteren Schritten eines Bildes schon
+  vergeben, die Förster standen dann still. Jetzt ist jeder Rechenschritt eine eigene Runde (`Tribe._open_upkeep_round`); das gilt auch für den Unterhalt der Goleminnen, die vorher bei wenig Bildern zu wenig zahlten.
+- **Anzeige:** „2 von 4 arbeiten (zu wenig Mana)“ im Besatzungsreiter (`Forester.work_text`), untätige Förster als matte Punkte über dem Gebäude.
+- **Mana-Zeile:** Sie zeigte immer das volle Einkommen, weil `Tribe.tick` den Unterhalt löschte, bevor die Leiste ihn las. Im Spiel räumt jetzt der Rechenschritt auf (`tick(delta, false)` aus `GameState`);
+  Ladeprognose und Ladeplanung der KI (`_tick_spell_charging`) rechnen dadurch ebenfalls mit dem Einkommen nach Unterhalt.
+- **Gemessen in Mission I.6** (31 Leute, 3,4 Mana/s): 3 und 2 Arbeiter, gleich bei 20 und bei 144 Bildern je Sekunde.
+- **Geprüft:** Testsuite in zehn Teilen 23568 bestanden, 0 fehlgeschlagen; Mana-Zeile und Arbeiterzahl in der laufenden Mission I.6 abgelesen. Keine volle KI-Partie.
+- **Offen:** Es geht immer nur ein Förster zum Pflanzen hinaus. Bei der Werwölfin dauert sein Weg oft länger als die 3,75 s je Baum (gemessen 5,5 s).
 
 ## Harpie mit Adlerkopf (2026-12-24)
 

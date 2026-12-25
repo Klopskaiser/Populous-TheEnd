@@ -45,6 +45,8 @@ halb so lang wie je Holz (`BUILD_WORK_PER_BOARD` 1 Arbeitersekunde), der feste A
   × 1,5, höchstens 3 Holz. Am Kartenstart sind 75 % der Bäume auf Sand Palmen.
   **Dornbusch** (seit 2026-12-21, Kampagne und seit 2026-12-22 einige Skirmish-Karten): wächst und sprosst
   nicht, 2 Holz, sperrt 3 × 3 Zellen für Wege und Bauplätze, bis Braves ihn roden oder Feuer ihn abbrennt.
+  **Magische Dornen** (seit 2026-12-24, nur Kampagne): sperren ebenso, kein Holz, nur die Flamme einer Feuerramme
+  schadet ihnen (3 Flammenstöße je Busch); Rechtsklick der Ramme räumt alle Dornen im Umkreis von 5 m.
   **Farn** (seit 2026-12-22): überall außer auf Sand, Wachstum × 2, Vermehrung × 2 (× 1 mit einem anderen Baum
   im Umkreis von 5 Zellen), 1 Holz nur auf der höchsten Stufe; darunter von Fällaufträgen unberührt. Hält
   niemanden auf, Arbeiter räumen ihn vom Bauplatz. Zählt nicht in die Obergrenze der Bäume.

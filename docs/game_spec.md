@@ -393,6 +393,10 @@ diese sechs Hauptkampagnen.
   Vorgängerin gewonnen ist; `Main._setup_mission` trägt den Sieg ein (nicht headless). Gesperrte Planeten kann man
   ansehen, sie liegen im Dunkeln und lassen sich nicht starten. **Vorübergehend (Nutzervorgabe 2026-12-23) sind alle
   Missionen offen:** `CampaignProgress.DEBUG_UNLOCK_ALL` = true; vor einer Veröffentlichung auf false setzen.
+- **Gemerkte Entscheidungen** (Nutzervorgabe 2026-12-24): Mit dem Sieg speichert `Main._setup_mission` die Antworten der
+  Mission in derselben Datei (`CampaignProgress.set_choices`), auch wenn sie noch nichts bewirken. Spätere Missionen lesen
+  sie mit `CampaignProgress.choice(mission, frage)`; leer heißt nie entschieden. Wer die Mission noch einmal gewinnt,
+  überschreibt seine Antworten; eine verlorene oder abgebrochene Mission ändert nichts.
 - **Karte:** `SolarSystemView`. **Alle Kampagnen spielen im selben Sonnensystem** (Nutzervorgabe 2026-12-22): 30 Bahnen
   (`CampaignCatalog.ORBITS`) um eine riesige blaue Sonne (`SUN_RADIUS` 275), gezeichnet sind immer alle, Planeten stehen
   nur auf den Bahnen der gezeigten Kampagne. **Die Reise beginnt am äußeren Rand und führt nach innen:** Die Wölfin liegt
@@ -416,21 +420,43 @@ diese sechs Hauptkampagnen.
   7 Bahnen frei.
 - **Planeten:** `DiscPlanet`, eine Ähnlichkeit der Missionswelt aus Code (`LOOKS`, `height_at`, `_build_places`), nicht
   ihre Karte. Bäume und Gebäude sind die Modelle des Spiels. Eine neue Welt braucht dort einen Eintrag.
+- **Wasser der Planeten** (Nutzervorgabe 2026-12-24; Abnahme offen): Der Fels unter der Scheibe ragt nie durch den Wasserfall
+  (`_behind_fall`, Abstand `FALL_CLEARANCE`, geprüft in `test_campaign_screen.gd`), und keine Linie läuft gleichzeitig rund um die Kante: In
+  `campaign_water.gdshader` hat jede Strähne eigene Phase und eigenes Tempo. Oben ist die Kante geschlossenes Wasser, darunter franst sie aus. Die Schaumfarbe
+  steht als `water_foam` in `LOOKS` (Glutpfad gelb statt weiß). Bilder: `tests/diag_planet_water_look.gd`.
 - **Schamanin:** `ShamanStage` zeigt sie in 3D (`assets/models/shamans/<name>.glb`, gebaut mit
   `tools/einheiten/menue.py`), seit 2026-12-23 alle sechs. Alle Clips beginnen und enden in derselben Haltung, die Bühne
-  spielt `idle` und dazwischen reihum die übrigen (`EXTRAS`). **Die Menüclips dürfen vom Sprite abweichen und länger
-  sein** (Nutzervorgabe 2026-12-23). Die Werwölfin arbeitet mit den Beinen: `idle` (14 s) im versetzten Stand mit
-  Schritten, `track` (14 s, in die Hocke, Fährte aufnehmen), `gesture` (7 s, Heulen), `stretch` (10,5 s, strecken und
-  ausschütteln). Wer nur `idle` und eine Geste hat, zeigt sie nach jedem zweiten `idle`. Das Fell besteht aus zwölf
+  spielt Ruhe und Einlagen (`EXTRAS`) im Wechsel, **beides zufällig** (Nutzervorgabe 2026-12-24: nicht so repetitiv). Die Einlagen
+  kommen in gemischter Reihenfolge, jede einmal je Runde, nie dieselbe zweimal hintereinander. Die Ruhe besteht aus drei Teilen (Nutzervorgabe
+  2026-12-24): zwei unauffälligen (`idle`, `idle_c`, zusammen `CALM_IDLES`), in gut einem Drittel der Pausen beide (`BOTH_IDLES_CHANCE`), sonst nur einer, nie derselbe zweimal
+  hintereinander, und einer kleinen Handlung (`idle_b`), die allein und nur in jeder vierten bis sechsten Pause läuft (`LIVELY_EVERY`), weil sie sich sonst abnutzt.
+  `idle_c` (Abnahme offen): Die Wölfin wittert mit einem tiefen Atemzug, die Füchsin lauscht mit schräg gelegtem Kopf, die Lamia kreist langsam und fixiert den Betrachter, die
+  Harpie sinkt ein und schließt die Lider, die Fee sinkt ein paar Zentimeter und wird wieder getragen, die Drachenmaid atmet tief und zieht den Schwanz in weitem Bogen. **Die Menüclips dürfen vom Sprite abweichen und länger
+  sein** (Nutzervorgabe 2026-12-23). Die Werwölfin arbeitet mit den Beinen: `idle` (7 s, sieht sich im versetzten Stand
+  um) und `idle_b` (10,5 s, tritt vor, Hand auf der Hüfte, knurrt), `track` (14 s, in die Hocke, Fährte aufnehmen), `gesture` (7 s, Heulen), `stretch` (10,5 s, strecken und
+  ausschütteln), `itch` (10,5 s, kratzt sich am Ohr und schüttelt sich) und `swipe` (9 s, zwei Prankenhiebe aus der Hocke). Wer nur eine Einlage hätte, zeigte davor immer beide ruhigen
+  Teile. **Der zweite Teil der Ruhe ist eine eigene Handlung, nicht der erste gespiegelt** (Nutzervorgabe 2026-12-24).
+  Längen (`idle`, `idle_b`, `idle_c`): Wölfin 7, 10,5, 7 s; Fuchs 8, 10, 8; Lamia 6,5, 9, 9; Harpie 7, 7, 7; Fee 6, 10,7, 8; Drachenmaid 5,5, 8, 8,25. Das Fell besteht aus zwölf
   Schalen (`shaders/campaign_fur.gdshader`, `FUR_SHELLS`), Haut, Schuppen und Federn tragen Punktfarben.
+- **Schwanz der Drachenmaid im Menü** (Nutzervorgabe 2026-12-24, „zu starr“): zwölf Knochen, er schwingt weich nach. In `stalk` bleibt er
+  vorn ruhig, nur das hintere Stück schlägt deutlich; in `tail` hält sie das Ende mit der linken Hand und streicht mit der rechten darüber.
 - **Bewegungen der Drachenmaid im Menü** (Nutzervorgabe 2026-12-24, „da passiert zu wenig“; vorerst in Ordnung (Nutzer, 2026-12-24), Änderungen folgen später): stolz, Raubkatze und
-  Tänzerin. `idle` dauert 9 s statt 14: wacher Blick zur Seite mit aufgestelltem, zitterndem Kragen, zwei kräftige Hüftwechsel mit
-  Armtausch, Krallentrommeln, pendelnder Schwanz. Nach jeder Ruhe kommt reihum eine von acht Einlagen: `claws` (mustert ihre Krallen,
+  Tänzerin. `idle` (5,5 s): wacher Blick zur Seite mit aufgestelltem, zitterndem Kragen, dann ein Blick auf den Betrachter mit zuckender
+  Schwanzspitze; `idle_b` (8 s, vom Nutzer aus drei Vorschlägen gewählt): Gewicht auf dem anderen Bein als in `idle`, sie setzt den rechten Fuß vor, klopft ungeduldig mit den Zehenkrallen, und der Schwanz peitscht einmal. Nach jeder Ruhe kommt eine von acht Einlagen: `claws` (mustert ihre Krallen,
   sieht dann von oben herab auf den Betrachter), `stalk` (erstarrt, duckt sich wie vor dem Sprung, richtet sich gelassen auf),
   `gesture` (Brüllen), `turn` (dreht sich mit kleinen Schritten um sich selbst, hält inne und blickt über die Schulter), `ember`
   (kleine Flamme mit Rauch, wischt sich danach mit dem Handrücken über das Maul), `tail` (holt den Schwanz nach vorn und streicht
   darüber), `dance` (Krallenbögen im Ausfallschritt, schnelle Drehung, tiefe Endpose), `stretch` (Katzenstreckung). Ein Sonnengruß war
   vorgeschlagen und ist abgelehnt. Flamme und Rauch zeichnet `EmberBreath` (`shaders/ember_jet.gdshader`) nach der Zeit des Clips.
+- **Einlagen der übrigen** (Nutzervorgabe 2026-12-24: mehr Bewegungen; Abnahme offen): Die **Fuchsmagierin** wirft ihr Fuchsfeuer hoch und fängt
+  es mit der anderen Hand (`toss`, 8,4 s), macht einen Mäuselsprung und findet nichts (`pounce`, 11 s), putzt sich Ohr und Wange (`groom`, 8,2 s)
+  und dreht sich mit kleiner Verneigung (`twirl`, 7,3 s). Die **Harpie** putzt ihren Flügel (`preen`, 9,6 s) und balzt mit aufgefächerten Flügeln und Ruf
+  (`display`, 8,8 s). Die **Feenkönigin** landet zu einer Arabesque auf der Spitze (`arabesque`, 11 s).
+- **Hände der Feenkönigin** (Nutzervorgabe 2026-12-24, „total starr“; Abnahme offen): Die Hand-Schuhe biegen sich in allen Clips, in Ruhe leicht und links anders
+  als rechts; das Handgelenk wird nie überstreckt. Ihr zweiter Ruheteil `idle_b` (Nutzervorgabe): Sie betrachtet ihre Hand, poliert deren Sohle am
+  Anzug, sieht noch einmal hin und nickt einmal kurz. Nur im Menü, die Sprites haben weiter starre Hände.
+- **Fuchsmagierin schlanker** (Nutzervorgabe 2026-12-24; Abnahme offen): dünnere Arme, kleinere Hände, schmalere Schultern; die Schnauze ist
+  vorn breiter und kürzer zulaufend, die Nase größer. Seit dem selben Tag auch in den Sprites.
 - **Haltung in den Menüclips** (Nutzervorgabe 2026-12-23): In Ruhe hängen die Arme entspannt, nicht abgespreizt wie vor einem
   Angriff. Die Fuchsmagierin lässt zwischendurch ein blaues Fuchsfeuer über der offenen Hand aufgehen (ersetzt die
   verschränkten Arme, vom Nutzer am 2026-12-23 abgelehnt), die Wölfin legt eine Hand auf die Hüfte. **Hände und Unterarme dürfen nirgends eindringen**; der Bau misst das bei jedem Lauf.
@@ -453,7 +479,12 @@ diese sechs Hauptkampagnen.
   oben, rosa Kehle; sie reichen bis auf Brust und Schultern und verlieren sich dort einzeln in der Haut, ebenso die des Schwanzes an der
   Hüfte. **Klauenhände**: zwei starre, fingerlange Fingerklauen und innen an der Handfläche ihnen gegenüber eine Daumenklaue, keine Finger;
   die Hand ist bewusst groß, die Augen sind 15 % größer als im Entwurf. In den Sprites reißt sie bei Schlag, Stoß, Schwanzhieb und Zauber das
-  Maul auf.
+  Maul auf. **Einlagen im Kampagnenmenü** (Nutzervorgabe 2026-12-24, abgenommen am selben Tag; `EXTRAS` in `shaman_stage.gd`): Gähnen mit ausgehaktem
+  Kiefer (`yawn`), Drohen mit zitternder Schwanzspitze und Scheinbiss (`threat`), Schlangentanz (`dance`), Schwanzpflege, für die sie sich
+  bückt (`tail`), und Sprungfeder (`spring`): Sie wickelt den Schwanz eng unter sich, sinkt darauf ab, schnellt hoch, bis der ganze Schwanz in der
+  Luft ist, und federt weich auf den Windungen aus. **Zweiter Ruheteil** `idle_b` (Nutzervorgabe 2026-12-24, Abnahme offen): Sie streicht sich mit der Klaue eine
+  Haarsträhne über die Schulter und züngelt; nach einem kurzen Kopfschütteln rollt die Strähne wieder nach vorn. **Das Haar vor der Brust darf nicht durch den Körper kommen**
+  (Nutzervorgabe 2026-12-24), es folgt deshalb der Haut darunter.
   Haar in Stammesfarbe, spitze Ohren, Stirnreif und Armreife bleiben. Sie züngelt bei
   geschlossenem Maul, am Ende ihrer Geste faucht sie mit offenen Armen.
 - **Beine der Harpie im Menü** (Nutzervorgabe 2026-12-23 mit Vorlagenbild, nur die Beine zählen): sandfarbene Vogelhaut bis zum
@@ -514,6 +545,13 @@ Konzept, Geschichte und die weiteren Missionen stehen in `docs/kampagne/` (Einst
   (Nutzervorgabe 2026-12-22, `MissionHud._fade_panels`), keine Befehle, Kamera gesperrt
   (`CameraRig.input_locked`, `set_view`). Leertaste, Enter oder Esc überspringen; alle `call`-Schritte laufen
   trotzdem. Was die Kamera zeigt, sieht der Spieler trotz Nebel (`FogOfWar.add_eye`, `reveal_area`).
+- **Entscheidungen** (Nutzervorgabe 2026-12-24: „ab und zu in Missionen“): Schritt `ask` in einer Zwischensequenz oder
+  `MissionDirector.ask` mitten im Spiel. Die Welt steht, in der Mitte erscheint eine Frage mit zwei, höchstens drei
+  Antworten (`ChoicePanel.MAX_ANSWERS`), wählbar mit der Maus oder den Tasten 1 bis 3. Keine Zeitbegrenzung und kein
+  Ausweg: Esc, Leertaste und Klicks daneben tun nichts, Überspringen hält an der Frage an. In der ersten halben Sekunde
+  (`ChoicePanel.GRACE`) zählt keine Antwort, damit der Klick davor nichts entscheidet. Jede Antwort kann eigene Schritte
+  haben (`steps`), danach läuft die Szene weiter. Das Skript fragt mit `answer(id)` ab (leer = nie gestellt), Signal
+  `choice_made`. Bilder und Bedienprobe: `tests/diag_mission_choice.gd`.
 - **Nahbereich der Kamera** (Nutzervorgabe 2026-12-22, für die Zwischensequenzen, auch mit dem Mausrad): unter 8 m
   (`CameraRig.min_boom`) geht es in Schritten von 0,5 m bis 4 m heran (`near_boom`). Dabei neigt sich die Kamera
   gleitend von 55° auf 20° (`near_pitch_degrees`) und blickt 1 m über den Boden (`near_focus_height`), man sieht also
@@ -675,8 +713,10 @@ in I.3) oder `-- mission=wolf_4`. Baubar ist zuerst nur die **Hütte**, einziger
 - **Gegner:** Stamm 1 ohne Schamanin und ohne KI, vom Skript geführt. `ARMY_WARRIORS` 30 und `ARMY_FIREWARRIORS` 10 stehen je zur
   Hälfte hinter den beiden Furten, eine Wache und fünf Arbeiter in der rechten Basis. Bis zum Angriff sehen sie `SIGHT` 6 m weit
   und greifen ab `AGGRO` 5 m an.
-- **Ziel 1, Holzfäller:** mit ihm sprechen (Wölfin ab `TALK_WOLF` 13 m, Anhänger ab 8 m). Er zeigt den Pfad über den Berg und
-  schließt sich an.
+- **Ziel 1, Holzfäller:** mit ihm sprechen (Wölfin ab `TALK_WOLF` 13 m, Anhänger ab 8 m; seit 2026-12-24 auch, sobald jemand auf
+  8 m an der Mitte der Lichtung ist). Er zeigt den Pfad über den Berg und schließt sich an. Er fällt nur im Umkreis `FELL_RADIUS`
+  10 m und legt sein Holz auf der Lichtung ab. Vorher trug er es in die Hütten der rechten Basis und wurde dort eingespannt, das
+  Gespräch kam dadurch Minuten zu spät (Nutzermeldung 2026-12-24).
 - **Ziel 2, Technikerhütte** (`TrainingHall`, `HALL_HP` 150): Fällt sie, ist die **Kaserne** baubar, auch nach einem Alarm.
 - **Alarm** (`raise_alarm`): wenn die Hütte fällt, ein Anhänger `NOTICE_TIME` 3 s in Sicht eines Kämpfers bleibt oder die Armee
   Schaden nimmt. Arbeiter und Gebäude bemerken nichts. Die Uhr läuft `ALARM_TIME` 300 s (Balken), in Zwischensequenzen steht sie.
@@ -684,7 +724,8 @@ in I.3) oder `-- mission=wolf_4`. Baubar ist zuerst nur die **Hütte**, einziger
 - **Angriff** (`_march`, `_hunt`): über beide Furten ins Lager, ohne Kriegsnebel und ohne Sichtgrenze. Wer nichts zu tun hat, geht
   auf den nächsten Anhänger los, danach auf die Gebäude.
 - **Ziel 3:** die Armee besiegen. **Ziel 4:** zum halb ausgegrabenen Stein der rechten Basis; nach `GLOW_TIME` 15 s kommt mit, wer im
-  Umkreis von 15 m steht (`carry_over`).
+  Umkreis von 15 m steht (`carry_over`), seit 2026-12-24 höchstens `STONE_CARRIES` 20, die nächsten am Stein (Nutzervorgabe: „das
+  muss begrenzt sein“, vorher kamen 280 von 600 mit). Zielanzeige und Texte nennen die Zahl.
 - **Nebenziel:** die Technikerhütte unbemerkt erreichen.
 - **Niederlage:** Die Wölfin ist tot und kein Anhänger lebt mehr.
 - **Quelle:** `SpringFall` (`scripts/core/spring_fall.gd`, Shader `spring_water`, `spring_foam`, `spring_mist`) zeigt Bach, Fall in
@@ -692,6 +733,96 @@ in I.3) oder `-- mission=wolf_4`. Baubar ist zuerst nur die **Hütte**, einziger
 - **Prüfung:** `tests/test_mission_wolf4.gd`, `test_world_furtwacht.gd`; Bot `tests/diag_mission_wolf4.gd` (Argumente im Kopf);
   Bilder `tests/diag_mission_wolf4_look.gd -- <ordner> <anfang|holz|raub|marsch|ende>` und `tests/diag_spring_fall_look.gd`.
 - **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
+
+### Mission I.5 „Der Dornenring“ (gebaut 2026-12-24)
+
+Konzept und Vorgaben in `docs/kampagne/09_mission_1_5_drei_steine.md`. Spielbar von der Landung bis zum Sieg, Stärke vom Nutzer
+bestätigt (2026-12-24), mit Szenen, Menütext und Planet (Abnahme offen). Seit 2026-12-24 (Freigabe des Nutzers) startbar aus dem Kampagnenmenü
+(Planet `dornenwelt`) oder mit `-- mission=wolf_5`. Ein Sieg speichert die Mitgenommenen und die Antwort zum Hauptmann (`CampaignProgress`), I.6 kann beides abfragen.
+
+- **Welt** `WorldDornenwelt` („dornenwelt“, 288 Zellen, kein Wasser, trockenes Gras, violetter Nebel): Landung im Süden, zugewachsenes
+  Dorf 50 m südwestlich davon, Aussichtshügel (9 m hoch) mit Bauplatz in der Mitte, im Norden der Dornenring (Radius 55 m) mit drei
+  Gruben. Alle Orte, auch die Plätze des Heerlagers, stehen in `WorldDornenwelt.sites`.
+- **Hecken:** rund 2200 Dornbüsche und 480 magische. Das Dorf umschließt ein 5 m breiter Gürtel, die Landung einer von 8 m
+  (`LANDING_BELT`). Die Landung hat nur 6 m Radius (`LANDING_R`, Nutzervorgabe 2026-12-24): Steinkreis und Leute passen hinein, eine Hütte nicht. Dazu Hecken quer
+  durch die Wildnis und eine eigene zwischen Hügel und Ring. `plant` setzt so lange nach, bis jede geplante Zelle gesperrt ist.
+- **Dorfruine:** `DecorProp`-Arten `ruin_hut`, `ruin_frame` und `ruin_workshop` aus den Innenskeletten der Gebäude.
+- **Garantie (`tests/test_world_dornenwelt.gd`):** Ohne Roden führt kein Weg aus der Landung, ins Dorf oder zum Hügel, ohne Feuerramme keiner in den Ring.
+- **Gruben:** in jeder ein leerer Steinsockel (`DecorProp`-Art `stone_socket`), am Rand ein Grabungskran (`dig_crane`), Holzstapel und Stämme. Die Rillen der Sockel
+  sind dunkel und leuchten erst zum Sprung auf (`_wake_sockets`). Die zerstörte Försterei lässt Trümmer zurück (`ruin_lodge`).
+- **Szenen:** Landung, Aussicht vom Hügel (Dorf, Ring, Heerlager), Fund der Pläne, Ende der Schlacht (der Hauptmann kniet), die drei leeren Gruben und das Gespräch,
+  Försterei und Flucht, Aufbruch. Nach der Schlacht erscheint das Ziel „Hauptmann“ erst nach der Szene. Bilder aller Szenen: `tests/diag_mission_wolf5_scenes.gd -- <ordner> anfang|ende|aufbruch [kill]`.
+- **Ablauf** (`MissionWolf5.Phase`): freischlagen, Hügel (nur die Wölfin löst aus), Pläne im Dorf (schalten die Werkstatt frei, auch vor dem
+  Hügel), Feuerramme, Bresche, Schlacht, Gespräch mit dem Hauptmann, Försterei niederreißen, Flucht des Hauptmanns mit der Frage `w5_captain` (töten oder laufen lassen), Sprung.
+- **Försterei** (Nutzervorgabe 2026-12-24): Ihre Pläne gibt es erst, wenn sie zerstört ist. Der Hauptmann lockt die Wölfin mit einem angeblichen Stein unter dem
+  Boden hin (`w5_captain_5`); sie findet nur die Pläne und sagt, dass die Lüge doch etwas gebracht hat. Fällt die Försterei schon vorher, entfällt der Hinweis;
+  ist der Hauptmann tot, kommt sie selbst darauf (`w5_lodge_alone`).
+- **Flucht des Hauptmanns** (Nutzervorgabe 2026-12-24, `_flight_steps`): Nach dem Gespräch kniet er weiter. Ist die Försterei zerstört, meldet ein Anhänger, dass er
+  fliehen will (`w5_flight`). Die Wölfin kommt `CHASE_GAP` 9 m hinter ihm ins Bild, egal wo sie vorher war, läuft mit mindestens 9 m/s (`CHASE_SPEED`) und steht nach 2,1 s neben ihm, so dass man beide sieht. Erst dann
+  fragt das Fenster. Fiel die Försterei schon vor dem Gespräch, flieht er gleich danach. Lebt er nicht mehr, entfallen Flucht und Frage.
+- **Mitgenommen** werden aus I.4 12 bis 20 Leute (`MIN_PEOPLE`, `MAX_PEOPLE`), nach I.6 höchstens 30 (`CARRIES`, Nutzer 2026-12-24, vorher 50): die nächsten um die
+  Wölfin im Umkreis von 15 m, nach 15 s an den Gruben.
+- **Heer:** 50 Leute am Anfang, fünf Hütten mit `HUT_CREWS` 1, 1, 1, 2, 2. Vier Hütten schicken in die Kaserne, eine in den Feuertempel. Es wächst ab dem
+  Hügel oder ab einer früheren Bresche und hört bei 300 auf (gemessen: genau 18 Minuten). Nach der Bresche stößt ein Viertel nach, der Rest hält den Ring.
+- **Bresche** gilt, sobald vom Vorplatz ein Weg zum Sammelplatz führt. Ein Auftrag der Ramme räumt nur eine Tasche, meist braucht es zwei.
+- **Sieg:** Kein Krieger und kein Feuerkrieger der Harpie lebt mehr, danach Hauptmann, Försterei und Sprung. **Niederlage:** Die Wölfin ist tot und kein Anhänger
+  lebt mehr. Vor der Bresche genügt es, dass kein Anhänger mehr lebt, denn allein kann sie keine Ramme bauen. Danach jagt sie das ganze Heer.
+- **Neue Bausteine:** `Unit.spare_life` und `at_mercy` (wer sterben würde, kniet mit 1 LP, ist kein Ziel und nimmt keinen Schaden; `kneel`,
+  `rise_from_mercy`, `strike_down`), `Tribe.locked_vehicles` (Werkstatt baut hier nur die Ramme), `Tribe.extra_housing` (Wohnraum bis 300).
+- **Prüfung:** `tests/test_mission_wolf5.gd`; Bot `tests/diag_mission_wolf5_play.gd`; Bilder aus dem echten Spiel `tests/diag_mission_wolf5_look.gd -- <ordner>`.
+- **Offen:** Übergang nach I.6 (dort noch nichts gebaut), Sprachaufnahmen, Spielstand in der Mission; die Fassung mit Flucht und Szenen ist nicht von Hand gespielt.
+
+### Mission I.6 „Der weite Sprung“: (gebaut 2026-12-24)
+
+Konzept und Vorgaben in `docs/kampagne/10_mission_1_6_weiter_sprung.md`. Gebaut sind die Schritte 1 bis 4, die Mission läuft von Anfang bis Ende; Stärke, Szenen und Stimmen folgen. Entwurf (`draft` im `MissionCatalog`), nicht im Menü,
+spielbar mit `-- mission=wolf_6`: Die Festung steht, die Wölfin landet mit bis zu 30 Leuten auf der Straße, darunter mindestens 10 Braves (`MissionWolf6`).
+
+- **Welt** `WorldKahleHoehe` („kahle_hoehe“, 432 Zellen, kein Wasser, Regen von Anfang an): oben grauer Fels, unten dürres Gras. Eine Geländestufe (11 m) trennt beide.
+  Oben die Festung der Harpie auf einer Hochfläche (13 m) mit einer Rampe im Westen und die Straße des Wagens, unten im Südosten die Mulde für die Siedlung hinter
+  einer Felswand mit zwei Lücken, eine Felsnische, der Baumklumpen und hinter einem Spalt der Platz des Totems. Alle Orte stehen in `WorldKahleHoehe.sites`.
+- **Wege:** Tor bis Siedlung 457 m, davon 195 m Serpentinen (`TRAIL`, drei Kehren), Straße bis zum Tor 290 m, der Wagen steht 20 m vor der Landung.
+- **Bäume** nur im Wald der Festung (46) und im Klumpen (12), `plant`. Die Mission setzt `TreeManager.max_trees` auf 0, darum wächst nichts von selbst nach;
+  Förstereien pflanzen trotzdem.
+- **Garantie (`tests/test_world_kahle_hoehe.gd`):** Die Rampe ist der einzige Weg in die Festung, die Serpentinen der einzige hinunter, der Spalt der einzige zum
+  Totem; Katapulte kommen überall durch, wo das Heer marschiert. Bilder: `tests/diag_world_kahle_hoehe_look.gd -- <ordner> [oben|orte|spiel|tempo]`.
+- **Offen:** Abnahme des Aussehens; Steinmännchen fehlen. Das Totem stellt die Mission auf.
+
+**Bausteine (Schritt 2, gebaut 2026-12-24).** Werte in `Balance.MISSION_SHAMAN_*` und `MISSION_GUIDE_*`,
+Tests in `tests/test_mission_parts.gd`, Bilder mit `tests/diag_mission_parts_look.gd -- <ordner> woelfin|harpie|reh`.
+
+- **Schamanin ohne Verfügung** (`MissionDirector.send_shaman_away(text, sekunden)`, `set_shaman_left`, `call_shaman_back(ort)`): Sie ist von der Karte, lebt aber. Auswahl,
+  Klick auf ihr Bild und Zauber sind gesperrt (`Tribe.shaman_at_hand`), ein laufendes Zielen bricht ab, Ladungen bleiben und laden weiter. Ihr Bild in der Leiste ist
+  abgedunkelt, darunter stehen Tätigkeit und Restzeit („Studiert die Steine 3:20“). Die Uhr stellt das Skript.
+- **Feindliche Schamanin per Skript** (`MissionShaman`): zaubert nach festem Takt ohne Mana (Feuerball 12 s, Schwarm 30 s, Blitz 45 s, gerechnet ab dem Zauber; ohne
+  Ziel wartet er). Blitz auf den Stärksten, aber nicht zweimal nacheinander auf denselben; Feuerball ins Gedränge, Schwarm ab drei Leuten; ist niemand da, auf
+  Gebäude. Der Turmbann gilt auch für sie. Unter 7 m Abstand weicht sie aus, höchstens alle 6 s und 15 m um ihren Platz (`post`), sonst wehrt sie sich; dem Gefecht folgt sie nur
+  hinter ihren Leuten. Ist sie weiter als 15 m von `post` weg, geht sie dorthin zurück. Mit `leave()` bricht sie ab und fliegt heim. Bei null Leben kniet sie 1,5 s und fliegt 7 m hoch über alles hinweg nach Hause (`Unit.fly_away_to`), unverwundbar bis zur Landung, dort wieder gesund.
+- **Reh als Führer** (`MissionGuide`, `Animal.guide`): läuft 6 m/s auf dem Weg voraus, wartet ab 16 m Abstand mit Blick zu ihr und läuft weiter, sobald sie auf 8 m heran ist. Es flieht nicht,
+  gehört zu keinem Rudel, nichts verletzt, wirft oder erschreckt es, niemand kann es jagen oder anklicken. Zwischen beiden leuchtet eine Spur am Boden (`GlowTrail`), hinter ihr verlischt sie.
+
+**Die erste Hälfte (Schritt 3, gebaut 2026-12-24).** `mission_wolf_6.gd`, Werte dort als Konstanten; Tests `tests/test_mission_wolf6.gd`, Bot `tests/diag_mission_wolf6_play.gd`,
+Bilder `tests/diag_mission_wolf6_look.gd`.
+
+- **Überfall** (`Phase.AMBUSH`): Wagen (`CageWagon.speed` 1,5 m/s) 20 m vor der Landung, 12 Krieger und 8 Feuerkrieger laufen neben ihm. Kommt jemand auf 11 m an eine Wache heran, greifen alle an;
+  ist im Umkreis von 26 m niemand mehr, kehren sie zum Wagen zurück. Wagen am Tor oder Wölfin tot: verloren.
+- **Rückzug** (`RETREAT`): Gezählt werden Sekunden, in denen ihr Weg zur Mulde kürzer wird; bei 20 kommt die Ankunftsszene. Sie stellt Steinkreis, zwei Förstereien und 17 Holz hin und holt alle
+  Lebenden nach. Die Stapel liegen im Umkreis von 12 m um den Steinkreis, sonst zählt die Leiste sie nicht.
+- **Ohne sie** (`BUILD`): Die Uhr der Harpie läuft ab der Landung (`clock`, in Szenen und oben nach 4:55 steht sie). 3:00 Szene am Tor, ab 3:05 Aufbruch in Gruppen, Lager über den Serpentinen, 7:00
+  Ankunft (`ARRIVAL`). Der Spieler sieht Lager und Gruppen durch den Nebel. Alle außer Braves lösen an der Linie um `trail_foot` (7 m) dasselbe sofort aus.
+- **Gespräch und Schlacht** (`TALK`, `BATTLE`): Das ganze Heer (35 Leute, Nutzervorgabe 2026-12-24, vorher 40: 19 Krieger, 8 Feuerkrieger, je 2 Katapulte und Bolzenwerfer mit 2 Mann) wird vor die Siedlung gestellt und greift durch beide Lücken an;
+  Untätige bekommen alle 3 s ein neues Ziel. Bei 4 Übrigen flieht der Rest, und die Harpie fliegt heim. Verloren ist, wer die Wölfin und alle Anhänger verliert.
+- **Neu im Unterbau:** `Tribe.holds_fire` (niemand sucht sich selbst Ziele, für Szenen), das Ziel einer Mission als goldene Raute auf der Minikarte (alle Missionen mit Markierung),
+  `MoonStones` (leuchtende Steinplatten).
+
+**Die zweite Hälfte (Schritt 4, gebaut 2026-12-24).** Nach der Schlacht kommt schon das nächste Heer, die Wölfin kann wegen der Türme nicht springen, ein Reh führt sie zum Totem.
+
+- **Fährte** (`DEER`): `MissionGuide` von der Siedlung zum Totem (gut 120 m). Lebt die Wölfin am Ende der Schlacht nicht, wartet die Szene auf ihre Rückkehr am Steinkreis.
+- **Wellen** (`RAID_*`): 8 Mann, je 3 mehr, höchstens 24; die erste startet im Lager über den Serpentinen, die zweite am Tor, dann alle 40 s eine. Sie greifen die Siedlung an und erst dann die
+  Wölfin, wenn dort niemand mehr lebt.
+- **Totem** (`TOTEM`): 1000 Kraft (`POWER_NEEDED`, Nutzervorgabe 2026-12-24, vorher 200, kurz 600), solange sie im Umkreis von 8 m steht: das ganze Manaeinkommen des Stammes ohne Abzüge (`Tribe.mana_rate`) und 1 je Sekunde vom Totem.
+  Die Zauber laden daneben normal weiter. Wer mitgekommen ist, geht zur Siedlung zurück.
+- **Sprung** (`JUMP`): Schlussszene. Ein Heer überrennt die Siedlung, mit den Steinen misslingt der Sprung, ohne sie gelingt er, die Harpie findet die Steine. Sieg „Die Wölfin ist entkommen. Allein.“
+- **Neu im Unterbau:** `JumpLight` (Lichtsäule), `MissionShaman.fetch` (sofort an einen Ort, auch aus dem Flug), `MissionDirector.drop_waiting_lines` (überholte Hinweise fallen weg).
 
 ### Fahrzeugszenarien (Nutzervorgabe 2026-12-12)
 
@@ -1719,6 +1850,8 @@ vier wie die bisherige Schamanin.
   Luft (`Shaman._between_breaths`). Sheets in `assets/units/shaman_dragon_maid_graceful`, Menümodell
   `assets/models/shamans/dragon_maid_graceful.glb`, Baukette `tools/einheiten/echse_anmut.py`. Zurück zur natürlichen:
   `UnitSpriteLibrary.ART_FOLDERS`, `ShamanStage.MODELS` und das Medaillon umstellen.
+  **Feuer nur im Kampf und beim Zaubern (Nutzervorgabe 2026-12-24):** Das Sprite zeigt in `idle` keine Flamme mehr. Sie mustert die
+  Krallen der linken Hand und sieht dann hochmütig weg.
 - **Gaben von Drachenmaid und Feenkönigin (Nutzervorgabe 2026-12-21):** ersetzt das Konzept vom 2026-12-16
   (`plans/10n_shaman_kinds.md`). Beide stehen in `ShamanKind.WITH_BOONS`; der Zufall wählt unter allen sechs.
   - **Größe:** beide 1,1-mal so groß wie die anderen Schamaninnen (2,2 statt 2 m;
@@ -2520,9 +2653,39 @@ vier wie die bisherige Schamanin.
   ab, die 2 Holz bleiben liegen. Feuer (Zauber, Lava) brennt ihn wie jeden Baum nieder. Danach ist der Weg frei.
   Kampfeinheiten greifen ihn nicht an (dafür wäre er ein neutrales Gebäude geworden, das an rund 77 Stellen
   der Gebäude-Logik berücksichtigt werden müsste).
+- **Geschlossene Hecken (2026-12-24):** Die nächste freie Zelle eines Busches kann jenseits der Hecke liegen; früher galt er dann als
+  unerreichbar, und eine Gruppe rodete nur die erste Reihe. Jetzt sucht `TreeManager.approach` einen Platz am Busch auf der Seite des
+  Arbeiters. Ein Klick auf einen Busch mitten in der Hecke beginnt mit dem nächsten erreichbaren (`first_bush`, bis 12 m). Beim
+  Flächenauftrag wartet, wer gerade keinen Platz findet, solange andere dort noch roden (`is_hedge_worked`).
 - Handbuch: Eintrag „Dornbusch“ unter „Bäume“.
 - Prüfung: `tests/test_trees.gd` (Sperre, Überlappung, kein Wachstum), `tests/test_economy.gd`
-  (`test_brave_clears_a_thorn_bush`), `tests/test_mission.gd` (`test_wolf1_thickets_and_logs`).
+  (`test_brave_clears_a_thorn_bush`), `tests/test_mission.gd` (`test_wolf1_thickets_and_logs`),
+  `tests/test_harvest_area.gd` (Hecke von beiden Seiten, Klick in die Mitte).
+
+### Magische Dornen und die Feuerramme (Nutzervorgabe 2026-12-24, Mission I.5)
+
+- Vorgabe: „undurchdringliche Dornen“, die nur die Feuerramme vernichtet; sie sehen etwas anders aus als normale, und die
+  Ramme greift sie mit Rechtsklick an.
+- Eigene Baumart `TreeResource.TreeType.MAGIC_THORN` (`Balance.TREE_TYPE_PARAMS[6]`, `ram_only`, Modell
+  `assets/models/decor/magic_thorn_bush.glb`, 2,3 m hoch: fast schwarzes Laub, violett leuchtende Ranken und Beeren). Sie sperrt
+  3 × 3 Zellen wie der Dornbusch, wächst nicht, gibt **kein Holz** und zählt nirgends als Baum in der Nähe oder als Hain
+  (`TreeResource.is_wood_tree`). Gesetzt wird sie nur von Missionen (`MissionDirector.place_thorns` mit `type`).
+- **Nichts anderes schadet ihr:** Braves und Genesisgolem können sie nicht fällen, Tiere nicht fressen, der Wirbelsturm reißt sie
+  nicht aus, Bolzen prallen ab. Feuerball, Blitz, Lava, Vulkan und der Atem der Drachenmaid züngeln kurz an ihr hoch
+  und gehen aus (`singe`, `SINGE_TIME` 0,7 s). Nur steigendes Meer nimmt sie mit.
+- **Flamme der Feuerramme:** jeder Flammenstoß nimmt jedem getroffenen Busch eine Stufe, sichtbar am Schrumpfen, der dritte
+  entzündet ihn (`TreeManager.sear_in_radius`, `TreeResource.sear`); je Stoß zählt ein Busch einmal. Der Boden wird frei, wenn
+  er niedergebrannt ist.
+- **Rechtsklick mit der Feuerramme auf Dornen**, magische und normale (`FireRam.order_burn_thorns`): Sie fährt an die Hecke heran,
+  brennt den nächsten Busch nieder und nimmt dann von selbst den nächsten, bis im Umkreis von 5 m um den angeklickten
+  Busch (`FIRERAM_THORN_CLEAR_RADIUS`) keiner mehr steht. Durch eine drei Büsche tiefe Hecke gibt das eine Bresche, durch die ein
+  Fahrzeug passt. Jeder andere Befehl beendet das. Mit Umschalt kommt der Auftrag in die Warteschlange. Normale Dornen
+  brennen beim ersten Stoß und lassen kein Holz übrig.
+- Ist eine Ramme in der Auswahl, bekommt nur sie den Befehl; die anderen bleiben stehen, weil die Flamme auch eigene Leute trifft.
+  Der Mauszeiger zeigt dann das Schwert. Ohne Ramme ist der Klick auf magische Dornen ein Laufbefehl.
+- Handbuch: Eintrag „Magische Dornen“ unter „Bäume“.
+- Prüfung: `tests/test_trees.gd` und `tests/test_fire_ram.gd` (Abschnitte „Magic thorns“ und „Thorns“), Bilder mit
+  `tests/diag_thorns_look.gd`.
 
 ### Farn (Nutzervorgabe 2026-12-22)
 
@@ -3049,6 +3212,14 @@ Natur-Richtung: Kaserne → Försterei → Tierfarm.
   der Hütte kosten kein Mana** — die Buchung hängt bewusst an `TrainingBuilding.trainee`,
   nicht an `Building`. Wer in der Warteschlange steht, kostet nichts. Zusatzmana durch
   Beten gibt es nicht (mit 10c entfallen).
+- **Mehrere Förstereien teilen gleichmäßig** (Nutzervorgabe 2026-12-24, `Forester._paid_workers`): Reicht das
+  Einkommen nicht für alle Förster, bekommen die Förstereien reihum je einen Arbeiter bezahlt, bis es aufgebraucht ist;
+  was nicht aufgeht, geht an die älteren. Vorher nahm die erste alles, die letzte bekam den Rest, oft nichts. Pausierte
+  und leere zählen nicht mit. Die Kosten je Arbeiter sind gleich geblieben. Anzeige: im Besatzungsreiter „2 von 4 arbeiten (zu wenig Mana)“,
+  über dem Gebäude sind untätige Förster matt statt golden (`crew_display_working`). Abgerechnet wird je Rechenschritt
+  (`Tribe._open_upkeep_round`), nicht je gezeichnetem Bild; vorher standen die Förster unter 60 Bildern je Sekunde zeitweise still.
+  Die Mana-Zeile, die Ladeprognose der Zauber und die Ladeplanung der KI rechnen seitdem mit dem Einkommen nach Unterhalt
+  (`charging_income`); vorher war der Unterhalt beim Ablesen schon gelöscht, und sie sahen das volle Einkommen.
 - **Ladungssystem:** Mana wird automatisch in **Zauber-Ladungen** umgewandelt (je Zauber
   `charge_cost` und `max_charges`); Casts verbrauchen gespeicherte Ladungen, es gibt
   keinen separaten Cooldown. Anzeige als Ladungs-Pips **plus zwei Ladebalken** je Zauber:

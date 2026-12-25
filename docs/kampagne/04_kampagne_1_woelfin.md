@@ -1,7 +1,7 @@
 # Kampagne I: Die Werwölfin (Entwurf, sechs Missionen)
 
 Stand 2026-12-20. Ersetzt den Abschnitt I in `02_missionen.md` (dort fünf Missionen, mehrere
-Freischaltungen je Mission). I.1 und I.2 sind gebaut und spielbar, I.3 bis I.6 sind Entwürfe.
+Freischaltungen je Mission). I.1 bis I.5 sind gebaut und spielbar (Stand 2026-12-24), I.6 ist ein Entwurf.
 
 ## Vorgaben (2026-12-20)
 
@@ -28,8 +28,8 @@ gerade gemeisterten weiten Sprung.
 | I.2 Funkenflug | Zauber **Feuerball** | im Käfig vor dem großen Feuer begreift sie die Flammen |
 | I.3 Unter eigenem Dach | Gebäude **Hütte** | die Befreiten brauchen ein Dach, und Bevölkerung ist Mana |
 | I.4 Die Hintertür | Gebäude **Kaserne** (Krieger) | das Wissen dazu stiehlt sie in der Mission; danach die erste Schlacht mit eigenen Kriegern |
-| I.5 Die drei Steine | Gebäude **Försterei** und Zauber **Baumwachstum** | Ausnahme mit zwei: der Zauber lädt nur, solange eine Försterei steht |
-| I.6 Der weite Sprung | Gebäude **Wachturm** | sie muss eine Stellung halten |
+| I.5 Der Dornenring | Gebäude **Werkstatt** mit der **Feuerramme** | nur die Ramme bricht den magischen Dornenring; die Pläne der Försterei findet sie am Ende |
+| I.6 Der weite Sprung | Gebäude **Försterei** (Pläne aus I.5) | auf der kahlen Welt wächst sonst kein Holz |
 
 Reinkarnationsplatz und Holzstation baut der Spieler in dieser Kampagne nicht selbst; das Skript
 stellt sie hin (I.3). So bleibt es bei einer Neuerung je Mission. Was eine Mission erlaubt,
@@ -41,7 +41,7 @@ Nur Schamaninnen reisen. Die Leute der Harpie können ihr also **nicht** von Wel
 Auf jeder Welt dieser Kampagne steht ein Posten, den die Harpie früher dort abgesetzt hat (Holz,
 Totems, Gefangene). Erst in I.6 kommt sie selbst, mit allem, was sie mitnehmen kann.
 
-Die Wölfin springt bis I.5 immer nur eine Welt weiter und nimmt mit, wer bei ihr steht. Gebautes
+Die Wölfin springt bis in I.6 hinein immer nur eine Welt weiter und nimmt mit, wer bei ihr steht. Gebautes
 bleibt zurück; jede Mission mit Basis fängt deshalb klein an. Jede Mission hat eine eigene Welt.
 
 ## I.1 Gejagt (gebaut)
@@ -137,56 +137,29 @@ Fünf Minuten später greift die Armee an.
 **Ziele.** Technikerhütte zerstören, dann die Armee der Harpie besiegen. **Neu:** Kaserne, erst nach dem
 Diebstahl. **Ende:** Verstärkung ist zu erwarten, sie ziehen ab. Eine Zeichnung gibt die erste Spur zum Ritual.
 
-## I.5 Die drei Steine
+## I.5 Der Dornenring (Arbeitstitel, bisher „Die drei Steine“)
 
-Steinhain (neu) · Totems einnehmen · mit Basis · etwa 20 Minuten
+Dornenwelt (neu) · Weg freibrennen, Ring durchbrechen, Verteidiger schlagen · mit Basis · etwa 25 bis 30 Minuten
 
-Neuer Entwurf mit Fahrplan vom 2026-12-23 in `09_mission_1_5_drei_steine.md` (Steine durch Aufforsten wecken), Abnahme
-durch den Nutzer offen. Bis dahin steht hier der bisherige Umriss.
+Neue Fassung des Nutzers vom 2026-12-24, Konzept in `09_mission_1_5_drei_steine.md`, nichts gebaut. Kurz: Die Wölfin
+landet mitten in Dornen und muss sich freischlagen. Vom Hügel sieht sie den Weg, und ab da wächst das Heer des Gegners
+auf bis zu 300 Leute. Den magischen Dornenring um die Grabungsstätte bricht nur die Feuerramme; die Pläne dafür liegen in einem
+zugewachsenen Dorf.
 
-**Ausgangslage.** Ein Hain mit drei alten Totems, die Arbeitskolonnen der Harpie gerade
-ausgraben. Jedes ist von Türmen umstellt. Die Wölfin will wissen, was am Totem von Federhang mit
-ihr geschehen ist.
-
-**Ziele.** Alle drei Totems einnehmen: die Wachen schlagen, dann steht die Wölfin 30 Sekunden am
-Totem. Jedes durchflutet sie erneut.
-
-**Nebenziel.** Die Kolonnen nicht töten, sondern vertreiben (sie schließen sich nach der Mission
-an).
-
-**Kniff.** Türme kosten Krieger, Krieger kosten Zeit, und der Hain ist schnell kahl. Die
-Försterei (bei der Wölfin doppelt so schnell) und Baumwachstum halten die Holzversorgung am
-Leben. Nach jedem Totem wird sie stärker: der Sprung trägt weiter, sichtbar als wachsender
-Balken in der Zielanzeige.
-
-**Neu:** Försterei und Baumwachstum. **Ende:** Am dritten Totem begreift sie den weiten Sprung.
-Im selben Augenblick spürt die Harpie, dass jemand an ihren Totems war.
-
-**Braucht:** Totem als Haltepunkt (Schamanin steht dort), Fortschrittsbalken in der Zielanzeige.
+**Neu:** Werkstatt mit Feuerramme. **Ende:** Die Schriftsteine sind schon fort. Der Hauptmann sagt, wer die Harpie ist und
+worum es geht, und droht. Der Spieler entscheidet, ob er ihn tötet. Die Wölfin wittert die Truppen mit dem Stein und springt mit
+bis zu 30 Leuten hinterher. Die Pläne der Försterei nimmt sie mit.
 
 ## I.6 Der weite Sprung
 
-Kahle Höhe (neu) · Durchhalten · mit Basis · etwa 15 Minuten
+Kahle Höhe (neu) · Lieferung abfangen, Siedlung verteidigen, allein entkommen · mit Basis · etwa 15 bis 20 Minuten
 
-**Ausgangslage.** Sie ist noch einmal eine Welt weiter gesprungen, auf eine kahle Höhe mit einem
-alten Steinkreis. Die Harpie ist zurück und folgt ihr mit allem, was sie mitnehmen kann. Zum
-ersten Mal steht eine feindliche Schamanin mit Zaubern auf der Karte.
+Neue Fassung des Nutzers vom 2026-12-24, Konzept in `10_mission_1_6_weiter_sprung.md`; gebaut ist die Welt. Kurz: Die Wölfin fängt den Wagen mit
+den Steinen vor der Festung der Harpie ab, zieht mit allen ans andere Ende der Welt und studiert sie dort, bis die Harpie da ist (gut sechs Minuten, abzukürzen, wenn man ihr mit Kriegern entgegengeht). Ihre Anhänger bauen im Regen
+eine Verteidigung auf der kahlen Welt; Holz kommt aus zwei Förstereien. Das Gespräch mit der Harpie scheitert, die Schlacht ist zu
+gewinnen, der Krieg nicht. Verstärkte Wachtürme stören ihren Sprung. Ein Reh führt sie zu einem Totem, wo sie den langen Sprung lernt.
 
-**Ziele.** Kraft für den weiten Sprung sammeln und am Steinkreis springen. Die Kraft kommt aus
-der lebenden Bevölkerung wie Mana (etwa 2500, also rund zehn Minuten bei 40 Lebenden). Mit
-kommt, wer im Umkreis von 15 m um die Wölfin steht.
-
-**Nebenziel.** 30 Anhänger mitnehmen.
-
-**Kniff.** Jeder Verlust verzögert den Sprung, und wer in Türmen oder Hütten sitzt, zählt weiter
-als Bevölkerung, steht aber beim Sprung nicht am Kreis. Wachtürme halten die Hänge, doch am Ende
-muss alles zum Kreis laufen, während die Wellen noch kommen.
-
-**Neu:** Wachturm. Der weite Sprung ist kein Zauber, sondern der Balken in der Zielanzeige und
-der Befehl am Steinkreis. **Ende:** Sie springt, weit, und landet am Rand einer Welt aus Wasser
-und Sand: bei der Lamia (Kampagne II).
-
-**Braucht:** Wellen mit feindlicher Schamanin, Sammelbalken, Mitnahme im Umkreis.
+**Neu:** Försterei. **Ende:** Sie entkommt allein. Ihre Anhänger werden vernichtet, die Harpie hat die Steine zurück und beginnt das Ritual.
 
 ## Steckbrief Dornwildnis
 
@@ -216,12 +189,12 @@ Gebaut als `WorldDornwildnis` (`scripts/missions/worlds/world_dornwildnis.gd`), 
 
 ## Eigene Zutaten, die du bestätigen müsstest
 
-- Namen: Federhang, Dornkamm, Holzweg, Wildwechsel, Funkenflug, Steinhain, Kahle Höhe.
+- Namen: Federhang, Dornkamm, Holzweg, Wildwechsel, Funkenflug, Kahle Höhe (Steinhain heißt seit 2026-12-24 Dornenwelt).
 - Die Leute der Harpie können nicht allein reisen; deshalb steht auf jeder Welt ein Posten, den
   sie früher abgesetzt hat. Das folgt aus „nur Schamaninnen reisen“, steht aber nicht in deiner
   Geschichte.
 - Unbewaffnete fliehen vor der Wölfin (I.1), siehe oben.
-- Totems machen den Sprung stärker (I.1 eine Welt, I.5 drei Totems, danach der weite Sprung).
+- Totems machen den Sprung stärker (I.1 eine Welt). Seit 2026-12-24 wird er in I.5 präziser, der weite Sprung folgt in I.6.
   Das verbindet deine Totem-Szene mit dem Teleport am Ende.
 - In I.2 kommt Feuer aus der Bevölkerung: Befreite sind Mana. Das ist die Spielregel, keine
   Zutat, aber sie macht die Befreiung zum Kern der Mission.

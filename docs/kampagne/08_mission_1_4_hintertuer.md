@@ -87,7 +87,7 @@ hierher. Vorschlag: hier nur die Spur, die Erklärung erst danach.
 | Mission | Was die Wölfin erfährt | Was offen bleibt |
 |---|---|---|
 | I.4 | Die Harpie lässt überall alte Steine ausgraben. In der Technikerhütte liegt eine Zeichnung: ein Kreis aus Steinen, darüber der Mond. | wozu |
-| I.5 | An den drei Steinen hört sie den Namen: Mondgöttin. Die Harpie will sie rufen. | ob das schlecht ist |
+| I.5 | Die Steine sind schon fort. Der Hauptmann der Wache nennt den Namen: Mondgöttin. Die Harpie will sie rufen (seit 2026-12-24, vorher sprach der Stein). | was auf den Steinen steht, und ob das schlecht ist |
 | I.6 | Die Harpie kommt selbst. Sie glaubt an ihre Vision und hält die Wölfin für eine Diebin der Steine. | was die Göttin wirklich will |
 | II bis III | Bei Lamia und Echse dasselbe: Visionen, Steine, Vorbereitungen | der Zusammenhang |
 | IV.3 | Die Göttinnen wollen nur die Macht | |
@@ -116,13 +116,16 @@ ersten Mal etwas Bestimmtes, denn die Zeichnung zeigt einen Ort mit drei Steinen
 ## Beim Bauen dazugekommen (eigene Entscheidungen)
 
 - Der Holzfäller schließt sich nach dem Gespräch an. Stirbt er vorher, zeigt er noch auf den Berg.
+- Er bleibt auf seiner Lichtung und bringt kein Holz in die Basis (Nutzermeldung 2026-12-24). Das Gespräch beginnt auch,
+  sobald jemand die markierte Lichtung erreicht.
 - Die Arbeiter der Harpie laufen weg, wenn jemand kommt, und nach dem Sieg ganz.
 - Ist die Armee ohne die Pläne geschlagen, bleibt die Technikerhütte das Ziel; ohne sie geht es nicht weiter.
 - Die Wache der rechten Basis zählt ab dem Alarm zur Armee.
-- Am Stein kommen alle mit, die nach 15 Sekunden bei der Wölfin stehen, auch Krieger.
+- Am Stein kommen die mit, die nach 15 Sekunden bei der Wölfin stehen, auch Krieger. Seit 2026-12-24 höchstens 20, die
+  nächsten am Stein (Nutzervorgabe, die Zahl am selben Tag bestätigt). Die anderen verstecken sich in den Bergen.
 
 ## Offen
 
 - Abnahme durch den Nutzer: Schwierigkeit, Texte, Kamerafahrten, Wasserfall. Von Hand ist nichts gespielt.
-- Wie viele Krieger I.5 übernehmen soll: Der Bot nimmt über 100 mit.
+- Wie viele der 20 Mitgenommenen in I.5 Krieger sein dürfen; I.4 begrenzt nur die Gesamtzahl.
 - Echte Sprachaufnahmen; bisher Windows-Stimmen als Platzhalter.
