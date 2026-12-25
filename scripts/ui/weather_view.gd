@@ -33,6 +33,8 @@ const RAIN_SHADER: Shader = preload("res://shaders/weather_rain.gdshader")
 ## factors on the map's own values; tint = factor on the unshaded sprites; fog = opacity of
 ## the haze; rain = share of MAX_STREAKS; slant = sideways per metre of fall; diffuse =
 ## share of the ambient colour instead of the sky.
+## The map's sun is bluish already (WorldLook.sun_color, 2026-12-25): the clouds dim it and add
+## hardly any blue of their own.
 const LOOKS: Array[Dictionary] = [
 	{   # SUNNY: the map as it is.
 		"ambient": Color(1.0, 1.0, 1.0), "ambient_energy": 1.0,
@@ -42,21 +44,21 @@ const LOOKS: Array[Dictionary] = [
 	},
 	{   # FOG
 		"ambient": Color(1.05, 1.04, 1.0), "ambient_energy": 1.05,
-		"sun": Color(0.92, 0.95, 1.0), "sun_energy": 0.6, "shadow": 0.45,
-		"tint": Color(0.88, 0.90, 0.93), "fog": 0.25, "fog_color": Color(0.72, 0.77, 0.82),
-		"rain": 0.0, "slant": 0.0, "wet": 0.0, "wind": 0.7, "diffuse": 0.30,
+		"sun": Color(1.10, 1.06, 1.0), "sun_energy": 0.49, "shadow": 0.45,
+		"tint": Color(0.94, 0.94, 0.89), "fog": 0.25, "fog_color": Color(0.72, 0.77, 0.82),
+		"rain": 0.0, "slant": 0.0, "wet": 0.0, "wind": 0.7, "diffuse": 0.22,
 	},
 	{   # RAIN
 		"ambient": Color(0.90, 0.94, 0.98), "ambient_energy": 0.98,
-		"sun": Color(0.85, 0.90, 1.0), "sun_energy": 0.55, "shadow": 0.6,
-		"tint": Color(0.82, 0.86, 0.92), "fog": 0.0, "fog_color": Color(0.55, 0.61, 0.68),
-		"rain": 0.5, "slant": 0.12, "wet": 1.0, "wind": 1.5, "diffuse": 0.22,
+		"sun": Color(1.0, 0.99, 1.0), "sun_energy": 0.46, "shadow": 0.6,
+		"tint": Color(0.89, 0.895, 0.88), "fog": 0.0, "fog_color": Color(0.55, 0.61, 0.68),
+		"rain": 0.5, "slant": 0.12, "wet": 1.0, "wind": 1.5, "diffuse": 0.13,
 	},
 	{   # STORM
 		"ambient": Color(0.78, 0.84, 0.95), "ambient_energy": 0.92,
-		"sun": Color(0.75, 0.82, 1.0), "sun_energy": 0.38, "shadow": 0.5,
-		"tint": Color(0.70, 0.75, 0.84), "fog": 0.14, "fog_color": Color(0.42, 0.47, 0.55),
-		"rain": 1.0, "slant": 0.6, "wet": 1.0, "wind": 3.6, "diffuse": 0.18,
+		"sun": Color(0.92, 0.92, 1.0), "sun_energy": 0.30, "shadow": 0.5,
+		"tint": Color(0.76, 0.78, 0.81), "fog": 0.14, "fog_color": Color(0.42, 0.47, 0.55),
+		"rain": 1.0, "slant": 0.6, "wet": 1.0, "wind": 3.6, "diffuse": 0.09,
 	},
 ]
 
@@ -103,6 +105,7 @@ var _base_sky: float = 1.0
 var _base_sun: Color = Color.WHITE
 var _base_sun_energy: float = 1.0
 var _base_shadow: float = 1.0
+var _base_tint: Color = Color.WHITE
 
 var _fog_quad: MeshInstance3D = null
 var _fog_material: ShaderMaterial = null
@@ -126,7 +129,7 @@ var _loops_on: Dictionary = {}   # loop name -> true
 
 
 func setup(weather: Weather, world_env: WorldEnvironment, sun: DirectionalLight3D,
-		disc_center: Vector2, disc_radius: float) -> void:
+		disc_center: Vector2, disc_radius: float, look: WorldLook = null) -> void:
 	_weather = weather
 	_weather.struck.connect(_on_struck)
 	_world_env = world_env
@@ -135,7 +138,19 @@ func setup(weather: Weather, world_env: WorldEnvironment, sun: DirectionalLight3
 	_disc_radius = disc_radius
 	_flash_rng.seed = FLASH_SEED
 	_reset_globals()
+	if look != null:
+		_light_star(look)
 	refresh()
+
+
+## The light of the map's sun (WorldLook), before any weather.
+func _light_star(look: WorldLook) -> void:
+	if _sun != null:
+		_sun.light_color = look.sun_color
+		_sun.light_energy = look.sun_energy
+	_base_tint = look.sprite_tint
+	RenderingServer.global_shader_parameter_set(TINT,
+		Vector3(_base_tint.r, _base_tint.g, _base_tint.b))
 
 
 func _exit_tree() -> void:
@@ -224,7 +239,7 @@ func _apply_light() -> void:
 		_sun.light_color = _base_sun * (_look["sun"] as Color)
 		_sun.light_energy = _base_sun_energy * (float(_look["sun_energy"]) + FLASH_SUN * f)
 		_sun.shadow_opacity = _base_shadow * float(_look["shadow"])
-	var tint: Color = _look["tint"]
+	var tint: Color = _base_tint * (_look["tint"] as Color)
 	RenderingServer.global_shader_parameter_set(TINT,
 		Vector3(tint.r, tint.g, tint.b) * (1.0 + FLASH_TINT * f))
 
