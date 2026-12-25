@@ -28,9 +28,15 @@ const GEHER: Array = [
 ## Sie faehrt zum Spaeher herum (Bildzeit von, bis; Grad um y); ihr Clip loest dabei die Verdrehung von Hals und Rumpf auf.
 const WENDE: Array[float] = [15.45, 16.25, -152.0]
 ## Im Feuer verschwinden Brett, Halter und Fussgaenger, danach steht der Platz frei.
-const FREI: float = 17.3
+const FREI: float = 17.36
+## Die Halter lassen das Brett fallen und rennen weg.
+const FLUCHT: float = 16.22
 
 var _platz: Node3D = Node3D.new()
+## Brett, Papyrus und die beiden Halter: weichen zurueck, wenn sie herumfaehrt
+var _pult: Node3D = Node3D.new()
+## Brett und Papyrus allein: fallen, wenn die Halter loslassen
+var _brett: Node3D = Node3D.new()
 var _figur: Node3D = null
 var _maid: AnimationPlayer = null
 var _knochen: Skeleton3D = null
@@ -56,6 +62,8 @@ func _v(a: Array) -> Vector3:
 func aufstellen(buehne: Node, stoff: Callable, boden: Callable, nah: bool) -> void:
 	_boden = boden
 	buehne.add_child(_platz)
+	_platz.add_child(_pult)
+	_pult.add_child(_brett)
 	_platz.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, boden.call(0.0, 0.0), 0))
 	_daten = JSON.parse_string(FileAccess.get_file_as_string(KARTEN + "/unterschrift.json"))
 	_mitte = _v(_daten["mitte"])
@@ -82,9 +90,10 @@ func aufstellen(buehne: Node, stoff: Callable, boden: Callable, nah: bool) -> vo
 	var vorlage: Node3D = Figuren.laden("nah/techniker.glb")
 	for n in ["Hammer", "Hammer_Stiel"]:
 		vorlage.find_child(n, true, false).visible = false
+	Figuren.hose(vorlage)
 	for seite in [1.0, -1.0]:
 		var ort: Vector3 = _mitte + _o * 0.21 + _u * seite * (BREITE * 0.5 + 0.40)
-		_halter.append(_mann(_platz, vorlage, Transform3D(Basis(Vector3.UP, PI * 0.5 * seite), Vector3(ort.x, 0, ort.z - 0.03)), rng, 1 if seite > 0.0 else 0))
+		_halter.append(_mann(_pult, vorlage, Transform3D(Basis(Vector3.UP, PI * 0.5 * seite), Vector3(ort.x, 0, ort.z - 0.03)), rng, 1 if seite > 0.0 else 0))
 		_halter[-1]["seite"] = seite
 	Figuren.stufen(vorlage)
 	for g in GEHER:
@@ -156,7 +165,7 @@ func _blatt(stoff: Callable) -> void:
 		var inst: MeshInstance3D = MeshInstance3D.new()
 		inst.mesh = kasten
 		inst.material_override = t[2]
-		_platz.add_child(inst)
+		_brett.add_child(inst)
 		inst.transform = Transform3D(lage, _mitte + lage * t[1])
 	# Papyrus: unten und oben eingerollt
 	var linie: Array = []
@@ -185,7 +194,7 @@ func _blatt(stoff: Callable) -> void:
 	var blatt: MeshInstance3D = MeshInstance3D.new()
 	blatt.mesh = st.commit()
 	blatt.material_override = stoff.call("papyrus", {"bild": GrosseWelt.bild(KARTEN + "/papyrus.png")})
-	_platz.add_child(blatt)
+	_brett.add_child(blatt)
 	# der Schriftzug als Band
 	st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -209,7 +218,7 @@ func _blatt(stoff: Callable) -> void:
 	band.mesh = st.commit()
 	band.material_override = _strich
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_platz.add_child(band)
+	_brett.add_child(band)
 
 
 ## Wo die Kralle zur Clipzeit t auf dem Blatt ist.
@@ -242,9 +251,15 @@ func stellen(zeit: float) -> void:
 		_rauch[i].position = _stelle(wann) + Vector3(0.05 * a * sin(i * 3.0 + zeit), 0.34 * a, -0.05 * a)
 		_rauch[i].scale = Vector3.ONE * (0.03 + 0.20 * a)
 		_rauch[i].material_override.set_shader_parameter("kraft", 0.40 * da * pow(1.0 - a, 1.3))
+	_pult.position = Vector3(0, 0, 1.5 * smoothstep(15.7, 17.0, zeit))
+	_pult.visible = zeit < FREI
+	var faellt: float = clampf((zeit - FLUCHT - 0.08) / 0.46, 0.0, 1.0)
+	var kipp: Basis = Basis(_u, _n.signed_angle_to(Vector3.UP, _u) * pow(faellt, 1.5))
+	_brett.transform = Transform3D(kipp, _mitte - kipp * _mitte + Vector3(0, (0.06 - _mitte.y) * faellt * faellt, 0.35 * faellt))
 	for h in _halter:
 		_halten(h, zeit)
 	for g in _geher:
+		g["figur"].visible = zeit < FREI
 		var weg: Array = g["weg"]
 		var ort: Vector2 = weg[0] + weg[1] * zeit
 		g["figur"].transform = Transform3D(Basis(Vector3.UP, atan2(weg[1].x, weg[1].y)), Vector3(ort.x, _boden.call(ort.x, ort.y), ort.y))
@@ -256,6 +271,9 @@ func stellen(zeit: float) -> void:
 
 func _halten(h: Dictionary, zeit: float) -> void:
 	var k: Skeleton3D = h["knochen"]
+	if not h.has("stand"):
+		h["stand"] = h["figur"].transform
+	h["figur"].transform = h["stand"]
 	var sp: AnimationPlayer = h["spieler"]
 	var e: float = h["eigen"]
 	k.reset_bone_poses()
@@ -267,11 +285,39 @@ func _halten(h: Dictionary, zeit: float) -> void:
 	_drehen(k, "spine", 0.0, 0.09, 0.0)
 	_drehen(k, "neck", -0.22 * h["seite"], 0.10, 0.0)
 	_drehen(k, "head", -0.25 * h["seite"], 0.22 - 0.30 * fertig + 0.02 * sin(zeit * 1.1 + e), 0.03 * sin(zeit * 0.7 + e))
+	# Als sie herumfaehrt, schrecken sie zurueck und wenden die Gesichter vom Feuer ab.
+	var schreck: float = smoothstep(15.6, 16.3, zeit)
+	_drehen(k, "spine", 0.0, -0.20 * schreck, 0.0)
+	_drehen(k, "neck", 0.30 * h["seite"] * schreck, -0.14 * schreck, 0.0)
+	_drehen(k, "head", 0.35 * h["seite"] * schreck, -0.18 * schreck, -0.18 * h["seite"] * schreck)
 	var raum: Transform3D = (h["figur"].transform as Transform3D).affine_inverse()
 	# Die Hand naeher an ihr greift tiefer. Bei Blickrichtung zum Blatt ist das je nach Seite die linke oder rechte.
 	for hand in [[".R" if h["seite"] < 0.0 else ".L", -0.02], [".L" if h["seite"] < 0.0 else ".R", 0.40]]:
 		var rand: Vector3 = _mitte + _o * hand[1] + _u * h["seite"] * (BREITE * 0.5 + 0.045) - _n * 0.012
 		_greifen(k, hand[0], raum * rand, raum.basis * _o, raum.basis * (_u * -h["seite"]))
+	if zeit > FLUCHT:
+		_fliehen(h, zeit)
+
+
+## Aus dem Halten in den Laufschritt: fort vom Feuer, jeder zu seiner Seite.
+func _fliehen(h: Dictionary, zeit: float) -> void:
+	var k: Skeleton3D = h["knochen"]
+	var vorher: Array[Quaternion] = []
+	for i in k.get_bone_count():
+		vorher.append(k.get_bone_pose_rotation(i))
+	var hueft: Vector3 = k.get_bone_pose_position(k.find_bone("hips"))
+	var t: float = zeit - FLUCHT - (0.0 if h["seite"] > 0.0 else 0.09)
+	var u: float = clampf(t / 0.55, 0.0, 1.0)
+	var weg: Vector2 = Vector2(4.0 * 0.55 * 0.5 * u * u + 4.0 * maxf(t - 0.55, 0.0), 4.0 * u)
+	load("res://tools/trailer/kolonne.gd").laufschritt(h, weg, zeit, false)
+	var los: float = smoothstep(0.0, 0.32, t)
+	for i in vorher.size():
+		k.set_bone_pose_rotation(i, vorher[i].slerp(k.get_bone_pose_rotation(i), los))
+	k.set_bone_pose_position(k.find_bone("hips"), hueft.lerp(k.get_bone_pose_position(k.find_bone("hips")), los))
+	var stand: Transform3D = h["stand"]
+	var wohin: Vector3 = (_u * h["seite"] * 0.8 + Vector3(0, 0, 1)).normalized()
+	var gier: float = lerp_angle(stand.basis.get_euler().y, atan2(wohin.x, wohin.z), smoothstep(0.0, 0.40, t))
+	h["figur"].transform = Transform3D(Basis(Vector3.UP, gier), stand.origin + wohin * weg.x)
 
 
 ## Arm mit zwei Gliedern: die Faust schliesst sich um die Kante bei `ziel`.

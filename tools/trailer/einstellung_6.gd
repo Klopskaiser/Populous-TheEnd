@@ -8,7 +8,7 @@ extends SceneTree
 ## Eigene Bildnummern ab 0; Bild 0 liegt bei 15,0 s des Gesamtfilms (uebergang.py). Aufruf wie einstellung_5.gd.
 
 const FPS: float = 24.0
-const DAUER: float = 25.25
+const DAUER: float = 24.625
 const GROESSE: Vector2i = Vector2i(1920, 1080)
 const KARTEN: String = "D:/game/gymnastikschuh/einheiten/out/trailer/karten"
 const TEXTUR: String = "D:/game/Populous-TheEnd/assets/textures/terrain/"
@@ -17,6 +17,7 @@ const Pflanzen: GDScript = preload("res://tools/trailer/pflanzen.gd")
 const Figuren: GDScript = preload("res://tools/trailer/figuren.gd")
 const Werkplatz: GDScript = preload("res://tools/trailer/werkplatz.gd")
 const Getriebe: GDScript = preload("res://tools/trailer/getriebe.gd")
+const Forst: GDScript = preload("res://tools/trailer/forst.gd")
 const N: int = 2048
 const BREIT: float = 2560.0
 const MITTE_Z: float = -350.0
@@ -51,12 +52,14 @@ const FAHRT: Array = [
 	[15.4, Vector3(1.86, 3.26, 1.22), Vector3(0.08, 3.44, -0.26), 28.5, 1.0],
 	[16.3, Vector3(2.02, 3.34, 2.10), Vector3(0.06, 3.38, -0.10), 34.0, -2.0],
 	[16.85, Vector3(2.12, 3.42, 2.55), Vector3(0.10, 3.34, 0.0), 38.0, -9.0],
-	[17.25, Vector3(2.45, 3.10, 3.35), Vector3(1.20, 4.60, 0.0), 41.0, -34.0],
-	[17.60, Vector3(2.55, 2.25, 4.05), Vector3(1.50, 4.20, 0.0), 43.0, -20.0],
-	[17.80, Vector3(2.50, 2.36, 4.22), Vector3(0.70, 3.30, 0.0), 44.0, 14.0],
-	[18.05, Vector3(2.50, 2.20, 4.25), Vector3(0.75, 3.20, 0.0), 44.0, 9.0],
-	[18.5, Vector3(2.50, 2.19, 4.25), Vector3(0.75, 3.12, 0.0), 44.0, 7.0],
-	[25.25, Vector3(2.50, 2.19, 4.22), Vector3(0.95, 3.10, 0.0), 43.0, 6.0],
+	[17.25, Vector3(2.30, 3.10, 2.75), Vector3(1.10, 4.40, 0.0), 41.0, -34.0],
+	[17.60, Vector3(2.25, 2.25, 3.05), Vector3(1.30, 4.00, 0.0), 42.0, -20.0],
+	[17.80, Vector3(2.05, 2.36, 3.02), Vector3(0.50, 3.25, 0.0), 42.0, 14.0],
+	[18.05, Vector3(2.00, 2.20, 3.00), Vector3(0.58, 3.12, 0.0), 42.0, 9.0],
+	[18.7, Vector3(2.00, 2.19, 3.00), Vector3(0.36, 3.05, 0.0), 37.5, 6.5],
+	[20.6, Vector3(2.00, 2.19, 2.98), Vector3(0.40, 3.04, 0.0), 37.0, 6.0],
+	[22.4, Vector3(2.00, 2.19, 2.97), Vector3(0.64, 3.02, 0.0), 38.0, 6.0],
+	[24.625, Vector3(2.00, 2.19, 2.96), Vector3(0.72, 3.02, 0.0), 39.0, 6.0],
 ]
 
 var _bilder: Array[int] = []
@@ -290,6 +293,9 @@ func _steine() -> void:
 	var haufen: Array = [[], [], [], [], [], [], []]
 	var roh: PackedFloat32Array = FileAccess.get_file_as_bytes(KARTEN + "/glut_steine.bin").to_float32_array()
 	for i in range(0, roh.size(), 6):
+		# Wo ein Saegewerk steht, ist der Fels weggeraeumt.
+		if Forst.MUEHLEN.any(func(m: Array) -> bool: return Forst.zum_werk(Vector2(roh[i], roh[i + 2]), m) < 2.5):
+			continue
 		haufen[int(roh[i + 5])].append(Transform3D(Basis(Vector3.UP, roh[i + 4]).scaled(Vector3.ONE * roh[i + 3]), Vector3(roh[i], roh[i + 1] - 0.1, roh[i + 2])))
 	for a in haufen.size():
 		var viele: MultiMesh = MultiMesh.new()
@@ -357,8 +363,10 @@ func _schwaden() -> void:
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = 8
 	for i in 13:
-		var t: float = r.randf_range(2.3, 3.8)
-		var ort: Vector3 = _bahn(t, 1).lerp(_bahn(t, 2), 0.10) + Vector3(r.randf_range(-34, 34), r.randf_range(-20, 10), r.randf_range(-12, 12))
+		var t: float = r.randf_range(1.9, 3.1)
+		var ort: Vector3 = _bahn(t, 1).lerp(_bahn(t, 2), 0.10) + Vector3(r.randf_range(-20, 40), r.randf_range(-20, 10), r.randf_range(-12, 12))
+		if t > 2.4:      # der Blick auf den Kahlschlag links bleibt frei
+			ort.x = maxf(ort.x, (_bahn(t, 1) as Vector3).x + 8.0)
 		var b: MeshInstance3D = _setzen(QuadMesh.new(), _stoff("qualm", {"eigen": i * 3.1, "weich": 8.0, "nahtod": 9.0, "kraft": r.randf_range(0.70, 0.95), "dreh": r.randf() * 6.0}), ort)
 		var g: float = r.randf_range(15.0, 28.0)
 		b.scale = Vector3(g * 1.3, g, 1.0)
