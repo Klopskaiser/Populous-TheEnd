@@ -41,6 +41,7 @@ import echse_anmut  # noqa: E402
 import tiere  # noqa: E402
 import frau  # noqa: E402
 import harpie_fein
+import harpie_arten  # noqa: E402
 import lamia_fein  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -48,6 +49,9 @@ EINHEIT = ARGS[0] if ARGS else 'krieger'
 MODUS = ARGS[1] if len(ARGS) > 1 else 'entwurf'
 # Name des Laufs fuer Protokoll und Zwischenbild: zwei Laeufe mit verschiedenen Clips stoeren sich nicht
 LAUF = '_'.join([EINHEIT, MODUS] + [a.replace(',', '-').replace(':', '_') for a in ARGS[2:3] if MODUS in ('sheets', 'probe', 'posen')] + (ARGS[2:4] if 'messen' in ARGS else []))
+ART = harpie_arten.aus(ARGS) if EINHEIT == 'harpie_fein' else None      # Kopf der Harpie: adler (im Spiel) oder der Entwurf rabe
+ART_ENDUNG = '_' + ART if ART and ART != harpie_arten.IM_SPIEL else ''
+LAUF += ART_ENDUNG
 ORDNER_IM_SPIEL = {'krieger': 'warrior', 'techniker': 'technician', 'brave': 'brave', 'grundfigur': 'grundfigur',
                    'feuerkrieger': 'firewarrior', 'priester': 'preacher', 'werwoelfin': 'shaman_werewolf', 'lamia': 'shaman_lamia_alt'}
 ORDNER_IM_SPIEL['lamia_fein'] = 'shaman_lamia'       # seit 2026-12-24 das Aussehen der Lamia im Spiel (Schlangenkopf)
@@ -2151,6 +2155,10 @@ def posen_bilder(einheit, namen):
 
 def main():
     os.makedirs(BILDER, exist_ok=True)
+    if ART:
+        if ART_ENDUNG and not (MODUS in ('bild', 'probe') or MODUS == 'menue' and 'entwurf' in ARGS and 'clips' not in ARGS):
+            raise RuntimeError('Die Art %s ist nur ein Entwurf: bild, probe oder menue bau entwurf' % ART)
+        harpie_arten.waehlen(ART, FARBEN)
     if MODUS == 'posen':
         posen_bilder(EINHEIT, ARGS[2].split(','))
         log('fertig')
@@ -2159,7 +2167,7 @@ def main():
         import frau_probe
         modul = {'lamia_fein': lamia_fein, 'harpie_fein': harpie_fein}[EINHEIT]
         frau_probe.E = frau.E = lamia.E = harpie.E = wolf_wild.E = modul.E = sys.modules[__name__]
-        frau_probe.bauen(modul, EINHEIT, ARGS[2].split(',') if len(ARGS) > 2 else ['kopf', 'rumpf', 'hand'])
+        frau_probe.bauen(modul, EINHEIT + ART_ENDUNG, ARGS[2].split(',') if len(ARGS) > 2 else ['kopf', 'rumpf', 'hand'])
         log('fertig')
         return
     if MODUS == 'menue' and ('clips' in ARGS or 'messen' in ARGS):
@@ -2217,7 +2225,7 @@ def main():
         # bilder/<einheit>_<clip><bild>_entwurf.png, _spielgroesse_x5.png und _kopf.png
         c = [k for k in bewegung.CLIPS[EINHEIT] if k['name'] == ARGS[2]][0]
         i = int(ARGS[3]) if len(ARGS) > 3 else 0
-        name = '%s_%s%d' % (EINHEIT, c['name'], i)
+        name = '%s_%s%d' % (EINHEIT + ART_ENDUNG, c['name'], i)
         figur.zeigen(c['zeigen'])
         figur.setzen(bewegung.bild(figur, c, EINHEIT, i))
         entwurf_bilder(name, kam)

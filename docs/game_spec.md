@@ -464,7 +464,11 @@ diese sechs Hauptkampagnen.
   statt Mund und Nase, keine Kieferlinie, spitze Ohren, kurzer dicker Hals; Körper kürzer, Beine länger; die Federn laufen am
   Schlüsselbein allmählich in die Haut aus, Halsband und Träger liegen darüber; das Oberteil ist von der Seite rund ausgeschnitten.
   **Sie bewegt sich ruckartig wie ein Vogel**: hält still und springt in die nächste Haltung. Im Menü droht sie mit aufgerissenen
-  Flügeln und kreischt dreimal (`gesture`). Sprites (`shaman_harpy`): beim Gehen bleibt der Kopf stehen und schnellt nach, der Hieb ist
+  Flügeln und kreischt dreimal (`gesture`).
+  **Seit 2026-12-24 Adlerkopf** (Nutzervorgabe: der bisherige Kopf wirkte wie eine Taube; aus Rabe und Adler gewählt, Schnabel nicht zu kurz und
+  nur leicht gebogen): gelber Hakenschnabel, tiefe Brauen, weiße Federn an Kopf und Hals, Oberteil aus braunem Leder mit
+  goldener Borte. Seit 2026-12-25 (Nutzervorgabe: nicht braun in braun) weiße Schwingen mit braunen Spitzen, braun-weiß gescheckte Deckfedern und
+  keine spitzen Ohren mehr. Er ersetzt den Amselschnabel in Menü, Sprites, Porträt und Handbuch; die Bewegungen sind dieselben. Sprites (`shaman_harpy`): beim Gehen bleibt der Kopf stehen und schnellt nach, der Hieb ist
   ein **Schnabelhieb**, der Stoß schlägt mit beiden Flügeln wie ein Hahn, der Tritt zeigt die Krallen, sitzend hockt sie wie ein
   Vogel. Haar und Scheitelfedern tragen die Stammesfarbe.
   Rückmeldung am selben Tag („schon recht gut“) und umgesetzt: der **Körper ist 15 % schmaler** (Kopf, Arme und Dicke der Beine bleiben);
