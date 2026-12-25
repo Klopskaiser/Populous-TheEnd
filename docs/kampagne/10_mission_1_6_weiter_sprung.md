@@ -1,6 +1,6 @@
 # Mission I.6: Der weite Sprung
 
-Stand 2026-12-24, siebte Fassung am selben Tag. **Konzept nach der Fassung des Nutzers; gebaut sind die Schritte 1 bis 4, die Mission läuft von Anfang bis Ende** (spielbar mit `-- mission=wolf_6`, Abnahme offen; was dabei festgelegt wurde, steht unter „Schritt 3: so gebaut“ und „Schritt 4: so gebaut“). Vorgaben des Nutzers stehen zuerst, alles als Vorschlag
+Stand 2026-12-24, siebte Fassung am selben Tag. **Konzept nach der Fassung des Nutzers; gebaut sind die Schritte 1 bis 4, die Mission läuft von Anfang bis Ende** (seit 2026-12-25 vom Nutzer abgenommen und im Kampagnenmenü, auch mit `-- mission=wolf_6`; was dabei festgelegt wurde, steht unter „Schritt 3: so gebaut“ und „Schritt 4: so gebaut“). Vorgaben des Nutzers stehen zuerst, alles als Vorschlag
 Markierte ist ergänzt. Zahlen ohne Herkunft sind Startwerte und nicht gespielt.
 
 Kahle Höhe (neu) · Lieferung abfangen, Siedlung verteidigen, allein entkommen · mit Basis · geschätzt 15 bis 20 Minuten ·
@@ -194,7 +194,7 @@ Harpie lässt sich nicht umstimmen, eine Frage wäre hier nur Schein.
 1. Die Siedlung wird überrannt, gezeigt von oben und aus der Ferne. Die Wölfin sieht es vom Totem aus.
 2. Sie springt mit den Steinen im Arm. Das Licht flackert und reißt ab, die Steine zerren sie zurück. **Erst jetzt** merkt sie es.
 3. Sie lässt die Steine fallen und springt. Diesmal gelingt es.
-4. Schnitt: Die Harpie steht im Steinring vor den Steinen. Ihr Satz ist der letzte der Kampagne.
+4. Schnitt: Die Harpie steht am Totem vor den Steinen. Ihr Satz ist der letzte der Kampagne.
 
 **Siegestext** (Vorschlag): „Die Wölfin ist entkommen. Allein.“
 
@@ -312,7 +312,7 @@ Sonnensystem können bleiben.
 | Serpentinen | an der Geländestufe zwischen Festung und Siedlung, drei weite Kehren, 195 m Weg; der einzige Weg hinunter | von der Siedlung aus gut zu sehen |
 | Lager der Harpie | oben vor den Serpentinen, 176 m vom Tor | hier sammelt sich ihr Heer |
 | Baumklumpen | hinter Felsen, etwa 65 m neben der Siedlung, abseits der Serpentinen | etwa 12 Bäume |
-| Totem | im Süden, 122 m Weg von der Siedlung, durch einen schmalen Felsgang | Steinring |
+| Totem | im Süden, 122 m Weg von der Siedlung, durch einen schmalen Felsgang | ohne Steinring (Nutzer, 2026-12-25) |
 
 - **Aussehen:** grauer Fels, dürres Gras, Flechten, Steinmännchen. Kein wilder Baum außer an den zwei Orten, und keiner darf nachwachsen.
 - **Zwei Zugänge** zur Siedlung (Vorschlag): Unterhalb der Linie steht eine Felswand mit zwei Lücken, damit Verteidigen eine Entscheidung ist und Feuerrammen Engstellen finden.
@@ -411,8 +411,8 @@ Die Harpie spricht hier zum ersten Mal und braucht eine eigene Platzhalterstimme
 | 3 | Erste Hälfte spielbar: Überfall, Rückzug, Verteidigung bis Ende der Schlacht: **gebaut 2026-12-24**, vom Nutzer noch nicht angespielt | `-- mission=wolf_6` läuft bis dahin; **dann kurz anspielen** |
 | 4 | Zweite Hälfte: Fährte, Totem, Mana für den Sprung (erst 200, seit demselben Tag 1000), Schluss schlicht: **gebaut 2026-12-24**, vom Nutzer noch nicht angespielt | die Mission von Anfang bis Ende läuft; **noch einmal anspielen** |
 | 5 | Abstimmen | der Bot gewinnt mit besetzten Förstereien und verliert, wenn er nichts baut; mit 20 und mit 30 mitgebrachten Kriegern gemessen, jeweils mit vollem Aufbau und mit sofortiger Abkürzung; ohne Krieger erreicht der Wagen das Tor |
-| 6 | Szenen, Texte, Platzhalterstimmen, Menütext | in Bildern angesehen |
-| 7 | Übergang aus I.5, Abschluss der Kampagne I, Testsuite, Doku | von Hand gespielt und abgenommen |
+| 6 | Szenen, Texte, Platzhalterstimmen, Menütext: **Menütext und Platzhalterstimmen 2026-12-25**, die Szenen bleiben wie in Schritt 3 und 4 gebaut | in Bildern angesehen |
+| 7 | Übergang aus I.5 (die Mitgenommenen kommen aus dem Spielstand der Kampagne), Start aus dem Menü (**freigeschaltet 2026-12-25**), Testsuite, Doku | **vom Nutzer abgenommen 2026-12-25** |
 
 Die Schritte 1 bis 5 brauchen das fertige I.5 nicht. Beim Direktstart kommen 30 Leute mit, 10 davon Braves. Schritt 7 setzt Schritt 7 von I.5 voraus.
 
@@ -445,6 +445,7 @@ Diese Punkte sind Vorschläge aus dem Bau, der Nutzer hat sie noch nicht bestät
 
 Auch diese Punkte sind Vorschläge aus dem Bau, der Nutzer hat sie noch nicht bestätigt:
 
+- **Nachbesserung 2026-12-25 (Nutzer):** Nach dem Gespräch läuft die Wölfin sichtbar zurück, statt plötzlich hinten zu stehen. Vor dem Auftritt des Rehs laufen alle freien Leute zum Steinkreis, damit es nicht verdeckt wird.
 - **Nach der Schlacht** geht es erst weiter, wenn die Wölfin lebt. Ist sie gefallen, wartet die Szene, bis der Steinkreis sie zurückbringt.
 - **Offene Aufbauziele** (Förstereien, Hütten, Holz) verschwinden dann, ebenso Hinweise, die noch nicht gesagt wurden.
 - **Die Wellen:** 8 Mann, dann je 3 mehr (Nutzer, 2026-12-24: können so bleiben), höchstens 24, ein Drittel Feuerkrieger, keine Technik. Die erste steht schon im Lager über den Serpentinen und braucht von dort rund eine
@@ -454,7 +455,7 @@ Auch diese Punkte sind Vorschläge aus dem Bau, der Nutzer hat sie noch nicht be
 - **Kraft:** nur im Umkreis von 8 m um das Totem. Geht sie weg, bleibt der Stand erhalten, und das Totem ist markiert. Eine Lichtsäule um sie wächst mit dem Balken.
 - **Zusätzliche Zeilen:** Hinweis „Bleib am Totem. Jeder Anhänger, der noch lebt, gibt dir Kraft.“ und Arbeiter „Sie kommen wieder die Serpentinen herunter!“
 - **Schlussszene:** Dafür stehen 48 Mann in der Siedlung, sie fällt in 7 s. Wer woanders war, wird vorher dorthin geholt. In der Szene kann der Wölfin nichts geschehen.
-  Das Wetter bleibt Regen. Einen Steinring um das Totem gibt es noch nicht.
+  Das Wetter bleibt Regen. Der Steinring um das Totem entfällt (Nutzer, 2026-12-25).
 
 **Gemessen mit dem Bot, noch mit 200 Mana und 40 Leuten im Heer der Harpie** (ohne Grafik, Szenen übersprungen):
 

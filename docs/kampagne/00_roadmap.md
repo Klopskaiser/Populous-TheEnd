@@ -15,7 +15,7 @@ seit 2026-12-20 das kleinste Missionssystem mit Mission I.1 „Gejagt“ auf der
 | `07_mission_1_3_dorf.md` | Mission I.3 nach der Fassung des Nutzers vom 2026-12-23, gebaut am selben Tag, Abnahme offen |
 | `08_mission_1_4_hintertuer.md` | Mission I.4 nach der Fassung des Nutzers vom 2026-12-23, gebaut, Abnahme offen |
 | `09_mission_1_5_drei_steine.md` | Mission I.5 als Konzept nach der Fassung des Nutzers vom 2026-12-24 (Arbeitstitel „Der Dornenring“); gebaut sind Schritt 1 (magische Dornen), Schritt 2 (Entscheidungsfenster), Schritt 3 (Welt) und Schritt 4 (spielbarer Kern, vom Nutzer angespielt; Stärke passt, Schritt 5 damit erledigt) und Schritt 6 (Szenen, Menütext, Planet); seit 2026-12-24 im Kampagnenmenü startbar, Abnahme offen |
-| `10_mission_1_6_weiter_sprung.md` | Mission I.6 als Konzept mit Fahrplan nach der Fassung des Nutzers vom 2026-12-24; gebaut sind Schritt 1 (Welt Kahle Höhe), Schritt 2 (Bausteine), Schritt 3 (erste Hälfte) und Schritt 4 (Fährte, Totem, Sprung): von Anfang bis Ende spielbar, Abnahme offen |
+| `10_mission_1_6_weiter_sprung.md` | Mission I.6 als Konzept mit Fahrplan nach der Fassung des Nutzers vom 2026-12-24; gebaut sind Schritt 1 (Welt Kahle Höhe), Schritt 2 (Bausteine), Schritt 3 (erste Hälfte) und Schritt 4 (Fährte, Totem, Sprung): von Anfang bis Ende spielbar, vom Nutzer abgenommen und im Menü seit 2026-12-25 |
 | `11_mission_2_1_stimme_im_wasser.md` | Mission II.1 der Lamia als erster Entwurf (2026-12-25), nichts gebaut, offene Fragen am Ende der Datei |
 | `anhang_technik_inventar.md` | was der Code für ein Missionssystem schon hergibt und was fehlt (am Code gelesen, 2026-12-19) |
 | `anhang_faktenblatt.md` | Karten, Goleminnen, Totem, Wellen, Fahrzeuge in Kurzform |
