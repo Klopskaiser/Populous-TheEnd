@@ -16784,3 +16784,12 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
   zur Mitte (`SteamTank._tick_gun`, `CrossbowFlak._shoot_point`) und feuerten nie. Gemessen: Panzer ab 16,9 m, Ausf. A bei 31 und 79 m Schaden 0
   in 15 bis 20 s. Behoben, alle drei treffen jetzt bis 79 m.
 - Prüfung: drei neue Tests in `test_steam_tank.gd`; Testsuite in acht Teilen 23946 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler. Spieltest offen.
+
+## 2026-12-25: Katapult und Luftschiff gegen Goleminnen ab Rand des Zielkreises
+
+- Nutzervorgabe, ersetzt „Katapult unverändert“ vom selben Tag. Katapult maß überall zur Mitte: Eine Golemin knapp in Reichweite ab Rand bemerkte es
+  von selbst nicht (4,7, 31 und 79 m, Schaden 0 in 25 s). Jetzt Suche, Verfolgung und Schuss ab Rand (`siege_engine.gd`), Zuschlag je 10 m bleibt.
+- Luftschiff war schon ab Rand, außer beim Anflug auf Befehl mit Prediger an Bord (`Airship._golem_reach_extra` gab dann 0 zurück). Behoben.
+- Prüfung: Katapult trifft bei allen drei Höhen von selbst und auf Befehl und hält 15,7 bis 29,9 m vor dem Rand; Luftschiff trifft in allen Fällen.
+  `test_catapult_and_deck_firewarriors_reach_farther_at_big_golems` umgestellt und ergänzt; Testsuite in acht Teilen 23952 bestanden, 0 fehlgeschlagen;
+  Ladecheck ohne Fehler. Spieltest offen.

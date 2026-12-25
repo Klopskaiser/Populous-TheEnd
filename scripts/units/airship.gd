@@ -552,13 +552,17 @@ func _best_reach() -> float:
 	return Firewarrior.FIRE_RANGE + RANGE_BONUS
 
 
-## How much farther the ship may stand from `u` than _best_reach(): against a golem, with firewarriors as
-## the reach that counts, the rim of its target circle plus +2 m for every full 10 m of its height
-## (Golem.ranged_reach_bonus, user spec 2026-11-23). 0 for anything else.
+## How much farther the ship may stand from the middle of `u` than _best_reach(): against a golem the radius of
+## its target circle (with a preacher aboard too since 2026-12-25), and with firewarriors as the reach that
+## counts +2 m for every full 10 m of its height (Golem.ranged_reach_bonus, user spec 2026-11-23). 0 for
+## anything else.
 func _golem_reach_extra(u) -> float:
-	if not (is_instance_valid(u) and u is Golem) or _has_deck_preacher() or not _has_deck_firewarrior():
+	if not (is_instance_valid(u) and u is Golem):
 		return 0.0
-	return (u as Unit).target_radius() + Golem.ranged_reach_bonus(u)
+	var rim: float = (u as Unit).target_radius()
+	if _has_deck_preacher() or not _has_deck_firewarrior():
+		return rim
+	return rim + Golem.ranged_reach_bonus(u)
 
 
 # --- Hull damage & explosion ------------------------------------------------------------
