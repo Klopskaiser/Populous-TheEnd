@@ -16646,3 +16646,40 @@ Nutzervorgabe: Der Kopf der Harpie sah zu sehr nach Taube aus. Aus zwei Entwürf
 - **Nachgebessert am 2026-12-25** (Nutzervorgabe: nicht braun in braun, keine Ohren): aus zwei Entwürfen wählte der Nutzer `adler_schwingen` (weiße Schwingen, braune Spitzen); Modell, Sheets, Porträt und
   Handbuchbild neu, Messwerte in den Menüclips unverändert gut, Ladecheck ohne Fehler, Testsuite in zehn Teilen 23568 bestanden, 0 fehlgeschlagen.
 - **Offen:** Abnahme durch den Nutzer. Rabe, brauner Adler und `adler_decken` bleiben als Entwürfe in `harpie_arten.py`.
+
+## Dampfmaschinenhalle: runde Schornsteine (2026-12-25)
+
+Nutzervorgabe: runde Schornsteine aus dem normalen Stein, kein Ziegel, auch im Spiel; der am Dampfkessel etwas höher als die anderen beiden. Beschreibung in `docs/game_spec.md` „Dampfmaschinenhalle und
+Dampfpanzer“, Bau und Maße in `tools/gebaeude/LIESMICH.md`.
+
+- **Modell:** `schlot()` in `tools/gebaeude/modelle/dampfhalle.py` baut Drehkörper mit zwölf Ecken statt Rechteckringen. Kesselschornstein 9,0 m (vorher 8,2), Hallenessen unverändert 7,0 und 7,6 m. Hülle 1814 Dreiecke
+  (vorher 1276), Skelett und bewegte Teile unverändert, Rauchpunkt am Kesselschornstein mit nach oben gerückt. Handbuchbild neu. Am selben Tag die beiden
+  Hallenessen auf Nutzerwunsch rund 20 % dicker (Schaft Ø 0,92 auf 0,78 m); in der Halle bleibt ihr Fuß schmal, sonst stünde er zu nah am Skelett.
+- **Geprüft:** Bauprüfung 0 draußen, 0 zu nah; Nahaufnahmen im Spiel-Renderer; Ladecheck ohne Fehler; Testsuite in zehn Teilen 23568 bestanden, 0 fehlgeschlagen.
+- **Offen:** Abnahme durch den Nutzer.
+
+## Mission I.6 abgenommen und im Kampagnenmenü (2026-12-25)
+
+Nutzer: „ich nehme die mission ab, kann rein“. Beschreibung in `docs/game_spec.md` „Mission I.6 „Der weite Sprung“.
+
+- **Menü:** `draft` im `MissionCatalog` entfernt, `wolf_6` im `CampaignCatalog` mit der Mission verbunden; Menütext und Freischaltung (Försterei) neu, sie beschrieben noch den alten Entwurf mit dem Steinkreis.
+  Ein Sieg wird damit gespeichert. Die Mitgenommenen aus I.5 las die Mission schon; ohne gespeichertes I.5 kommen 30 Leute mit, 10 davon Braves.
+- **Stimmen:** 32 Zeilen als Platzhalter gesprochen (`tools/stimmen`), jede Mission im Menü braucht sie (`test_mission.gd`).
+- **Geprüft:** Testsuite in vier Teilen 23639 bestanden, 0 fehlgeschlagen; im echten Hauptmenü I.6 gewählt, Startknopf gedrückt, die Mission läuft an.
+- **Nachtrag am selben Tag (Nutzer: „planet passt nicht, den anpassen“):** Der Menüplanet zeigte noch die Kuppe mit Steinkreis. Er wird jetzt aus den Orten von `WorldKahleHoehe` gebaut (`DiscPlanet._bare_height`,
+  `_bare_heights`), die Wege als eigenes Band (`_way`). Bauzeit wie bei den anderen Planeten (0,6 s). Im Menü aus vier Richtungen angesehen.
+- **Planet abgenommen** am 2026-12-25.
+- **Zwei Szenen nachgebessert (Nutzermeldung am selben Tag):** Die Wölfin lief nach dem Gespräch nicht zurück, sondern wurde versetzt; jetzt läuft sie 4 s sichtbar (`_step_back`). Vor dem Reh laufen alle freien Leute
+  zum Steinkreis (`_gather`, `_clear_the_way`), sie hatten es verdeckt. In Bildern geprüft, dabei 30 Leute genau an die Stelle des Rehs gesetzt. Zwei neue Tests; Testsuite 23650 bestanden, 0 fehlgeschlagen.
+- **Steinring um das Totem entfällt** (Nutzer, 2026-12-25). **Offen:** Abnahme der beiden Szenen.
+
+## Lamia: sanfterer Kopf und Pferdeschwanz (2026-12-25)
+
+Nutzervorgabe: Ohren weg wie bei der Harpie, Kante am Halsansatz weg, Hals etwas kürzer, Kopf runder; danach hinten ein Pferdeschwanz, vorn bleiben die Strähnen. Aus den Vorschlägen gewählt: sanfte Viper, Hals 1,5 cm
+kürzer, hoch gebunden. Beschreibung in `docs/game_spec.md` „Schlangenkopf der Lamia“, Bau in `tools/einheiten/LAMIA_SCHLANGENKOPF.md` „Überarbeitung am 2026-12-25“.
+
+- **Ersetzt:** `assets/models/shamans/lamia.glb`, alle Sheets in `assets/units/shaman_lamia`, `portrait_lamia.png` und das Handbuchbild. Clips, Bilderzahlen und Werte unverändert.
+- **Falle:** Kopf- und Rumpfnetz lagen unverbunden übereinander, daher die Kante; `vernaehen()` macht daraus ein Netz. Hochgebundenes Haar deckt den Haaransatz nicht mehr, die Haarfarbe auf der Haut stand dort violett vor (`HAARGRUND`).
+- **Geprüft:** Hände und Zopf in allen neun Menüclips frei (Zopf in `tail` für einen Moment 4 mm im Rücken), Schwanz gegen die Figur frei; kein Sheet angeschnitten; Bilder aus der Menübühne von vorn und hinten, aus dem
+  Kampagnenmenü und mit `diag_shaman_looks`; Ladecheck ohne Fehler; Testsuite in sechs Teilen 23649 bestanden, 1 fehlgeschlagen (`test_mission_wolf6.gd`, „they storm in“, die Mission wurde währenddessen geändert; danach einzeln 135 bestanden, 0 fehlgeschlagen).
+- **Abgenommen** am 2026-12-25.

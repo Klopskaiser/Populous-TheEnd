@@ -420,6 +420,8 @@ diese sechs Hauptkampagnen.
   7 Bahnen frei.
 - **Planeten:** `DiscPlanet`, eine Ähnlichkeit der Missionswelt aus Code (`LOOKS`, `height_at`, `_build_places`), nicht
   ihre Karte. Bäume und Gebäude sind die Modelle des Spiels. Eine neue Welt braucht dort einen Eintrag.
+  Ausnahme Kahle Höhe (seit 2026-12-25, Nutzer: „planet passt nicht“; neue Fassung am selben Tag abgenommen): Sie liest die Orte aus `WorldKahleHoehe` (`_bare_height`, `_bare_heights`) und zeigt Festung,
+  Straße mit dem Wagen und den Steinen, Geländestufe, Serpentinen, Siedlung und Totem statt der alten Kuppe mit Steinkreis.
 - **Wasser der Planeten** (Nutzervorgabe 2026-12-24; Abnahme offen): Der Fels unter der Scheibe ragt nie durch den Wasserfall
   (`_behind_fall`, Abstand `FALL_CLEARANCE`, geprüft in `test_campaign_screen.gd`), und keine Linie läuft gleichzeitig rund um die Kante: In
   `campaign_water.gdshader` hat jede Strähne eigene Phase und eigenes Tempo. Oben ist die Kante geschlossenes Wasser, darunter franst sie aus. Die Schaumfarbe
@@ -485,8 +487,11 @@ diese sechs Hauptkampagnen.
   Luft ist, und federt weich auf den Windungen aus. **Zweiter Ruheteil** `idle_b` (Nutzervorgabe 2026-12-24, Abnahme offen): Sie streicht sich mit der Klaue eine
   Haarsträhne über die Schulter und züngelt; nach einem kurzen Kopfschütteln rollt die Strähne wieder nach vorn. **Das Haar vor der Brust darf nicht durch den Körper kommen**
   (Nutzervorgabe 2026-12-24), es folgt deshalb der Haut darunter.
-  Haar in Stammesfarbe, spitze Ohren, Stirnreif und Armreife bleiben. Sie züngelt bei
+  Haar in Stammesfarbe, Stirnreif und Armreife bleiben. Sie züngelt bei
   geschlossenem Maul, am Ende ihrer Geste faucht sie mit offenen Armen.
+  **Seit 2026-12-25** (Nutzervorgabe, Kopf und Haar aus Vorschlägen gewählt, abgenommen am selben Tag): sanftere, rundere Kopfform, **keine spitzen Ohren
+  mehr**, Hals 1,5 cm kürzer und ohne Kante am Ansatz; das hintere Haar ist mit einem goldenen Ring zu einem **hohen Pferdeschwanz** gebunden, der
+  in der Bewegung mitschwingt, die vorderen Strähnen bleiben. Menü, Sprites, Porträt und Handbuch; Clips und Werte unverändert.
 - **Beine der Harpie im Menü** (Nutzervorgabe 2026-12-23 mit Vorlagenbild, nur die Beine zählen): sandfarbene Vogelhaut bis zum
   oberen Schenkel mit großen unregelmäßigen Platten, einer Platte auf dem Knie und Querschilden auf Lauf und Zehen. Drei Zehen mit
   dunklen Krallen nach vorn, **hinten keine Stützzehe; das Gewicht liegt deshalb immer auf dem Ballen**, auch auf einem Bein. In
@@ -514,7 +519,7 @@ diese sechs Hauptkampagnen.
   im Knöchel abzuknicken (Nutzervorgabe 2026-12-24, `SCHLAEGE`, `fuesse_woelben` in `fee_menue.py`).
 - Prüfung: `tests/test_campaign_screen.gd`; Bilder `tests/diag_campaign_look.gd -- <ordner> [all] [open] [howl] [fps] [campaigns]`
   (nicht headless; gemessen 95 Bilder je Sekunde in 1920 × 1080 auf der Radeon-Grafik des Prozessors).
-- Offen: Abnahme des Aussehens; Missionen I.4 bis I.6; die echten Missionen der anderen fünf Kampagnen; nach einem Sieg führt
+- Offen: Abnahme des Aussehens; die echten Missionen der anderen fünf Kampagnen; nach einem Sieg führt
   der Endbildschirm weiter ins Hauptmenü, nicht zurück auf die Karte.
 
 ### Kampagnenmissionen und Mission I.1 „Gejagt“ (Nutzervorgabe 2026-12-20)
@@ -770,12 +775,12 @@ bestätigt (2026-12-24), mit Szenen, Menütext und Planet (Abnahme offen). Seit 
 - **Neue Bausteine:** `Unit.spare_life` und `at_mercy` (wer sterben würde, kniet mit 1 LP, ist kein Ziel und nimmt keinen Schaden; `kneel`,
   `rise_from_mercy`, `strike_down`), `Tribe.locked_vehicles` (Werkstatt baut hier nur die Ramme), `Tribe.extra_housing` (Wohnraum bis 300).
 - **Prüfung:** `tests/test_mission_wolf5.gd`; Bot `tests/diag_mission_wolf5_play.gd`; Bilder aus dem echten Spiel `tests/diag_mission_wolf5_look.gd -- <ordner>`.
-- **Offen:** Übergang nach I.6 (dort noch nichts gebaut), Sprachaufnahmen, Spielstand in der Mission; die Fassung mit Flucht und Szenen ist nicht von Hand gespielt.
+- **Offen:** Sprachaufnahmen, Spielstand in der Mission; die Fassung mit Flucht und Szenen ist nicht von Hand gespielt.
 
 ### Mission I.6 „Der weite Sprung“: (gebaut 2026-12-24)
 
-Konzept und Vorgaben in `docs/kampagne/10_mission_1_6_weiter_sprung.md`. Gebaut sind die Schritte 1 bis 4, die Mission läuft von Anfang bis Ende; Stärke, Szenen und Stimmen folgen. Entwurf (`draft` im `MissionCatalog`), nicht im Menü,
-spielbar mit `-- mission=wolf_6`: Die Festung steht, die Wölfin landet mit bis zu 30 Leuten auf der Straße, darunter mindestens 10 Braves (`MissionWolf6`).
+Konzept und Vorgaben in `docs/kampagne/10_mission_1_6_weiter_sprung.md`. Gebaut sind die Schritte 1 bis 4, die Mission läuft von Anfang bis Ende. Seit 2026-12-25 vom Nutzer abgenommen,
+im Kampagnenmenü (Planet `kahle_hoehe`) und mit Platzhalterstimmen; auch mit `-- mission=wolf_6`: Die Festung steht, die Wölfin landet mit bis zu 30 Leuten auf der Straße, darunter mindestens 10 Braves (`MissionWolf6`).
 
 - **Welt** `WorldKahleHoehe` („kahle_hoehe“, 432 Zellen, kein Wasser, Regen von Anfang an): oben grauer Fels, unten dürres Gras. Eine Geländestufe (11 m) trennt beide.
   Oben die Festung der Harpie auf einer Hochfläche (13 m) mit einer Rampe im Westen und die Straße des Wagens, unten im Südosten die Mulde für die Siedlung hinter
@@ -810,12 +815,15 @@ Bilder `tests/diag_mission_wolf6_look.gd`.
 - **Ohne sie** (`BUILD`): Die Uhr der Harpie läuft ab der Landung (`clock`, in Szenen und oben nach 4:55 steht sie). 3:00 Szene am Tor, ab 3:05 Aufbruch in Gruppen, Lager über den Serpentinen, 7:00
   Ankunft (`ARRIVAL`). Der Spieler sieht Lager und Gruppen durch den Nebel. Alle außer Braves lösen an der Linie um `trail_foot` (7 m) dasselbe sofort aus.
 - **Gespräch und Schlacht** (`TALK`, `BATTLE`): Das ganze Heer (35 Leute, Nutzervorgabe 2026-12-24, vorher 40: 19 Krieger, 8 Feuerkrieger, je 2 Katapulte und Bolzenwerfer mit 2 Mann) wird vor die Siedlung gestellt und greift durch beide Lücken an;
+  Nach dem Gespräch läuft die Wölfin sichtbar zu ihren Leuten zurück (4 s in Waffenruhe, `STEP_BACK`; Nutzermeldung 2026-12-25: vorher stand sie plötzlich dort), erst dann beginnt die Schlacht.
   Untätige bekommen alle 3 s ein neues Ziel. Bei 4 Übrigen flieht der Rest, und die Harpie fliegt heim. Verloren ist, wer die Wölfin und alle Anhänger verliert.
 - **Neu im Unterbau:** `Tribe.holds_fire` (niemand sucht sich selbst Ziele, für Szenen), das Ziel einer Mission als goldene Raute auf der Minikarte (alle Missionen mit Markierung),
   `MoonStones` (leuchtende Steinplatten).
 
 **Die zweite Hälfte (Schritt 4, gebaut 2026-12-24).** Nach der Schlacht kommt schon das nächste Heer, die Wölfin kann wegen der Türme nicht springen, ein Reh führt sie zum Totem.
 
+- **Vor dem Reh** laufen alle freien Leute zum Steinkreis und auf dessen Ostseite (Nutzervorgabe 2026-12-25, `_gather`), damit niemand das Reh verdeckt; wer noch im Bild steht, wird im Schnitt
+  dorthin gestellt (`_clear_the_way`). Förster, Turmbesatzungen, Fahrzeuge und Leute in Ausbildung bleiben. Die Kamera sucht eine Seite ohne Baum davor (`open_yaw`).
 - **Fährte** (`DEER`): `MissionGuide` von der Siedlung zum Totem (gut 120 m). Lebt die Wölfin am Ende der Schlacht nicht, wartet die Szene auf ihre Rückkehr am Steinkreis.
 - **Wellen** (`RAID_*`): 8 Mann, je 3 mehr, höchstens 24; die erste startet im Lager über den Serpentinen, die zweite am Tor, dann alle 40 s eine. Sie greifen die Siedlung an und erst dann die
   Wölfin, wenn dort niemand mehr lebt.
@@ -3010,6 +3018,10 @@ Technik-Richtung, Fortsetzung von Paket 2.
   (`SteamFactory._recruit_auto_crew`) und sperrt das Tor nicht (`exit_blocked` false: Fußvolk geht hindurch, der
   nächste Panzer wird vom Fahrzeugabstand weggeschoben). Bewegte Teile beim Bauen: `SteamFactoryLook`
   (Schwungrad, Balancier aus der Viergelenkkette, Pleuel, Kolben, Dampfhammer).
+- **Runde Schornsteine (Nutzervorgabe 2026-12-25):** alle drei Schornsteine sind rund, aus dem normalen Bruchstein
+  des Spiels, ausdrücklich kein Ziegel. Der Schornstein am Dampfkessel ist mit 9,0 m der höchste (vorher 8,2 m), die
+  beiden Hallenessen bleiben bei 7,0 und 7,6 m; der Rauch steigt an den neuen Oberkanten auf. Nur Optik. Bau:
+  `tools/gebaeude/LIESMICH.md` „Dampfmaschinenhalle“.
 - **Dampfpanzer mit Bolzenwerfer** (`SteamTankCrossbow`): **5 Bretter** (bis 2026-12-21: 4), **500 LP**, Turm **±100°**, Neigung
   −15 … +10°, **150 Schuss/min**, Magazin **25**, **3 s** Nachladen, Reichweite **13 m**, Schaden wie die Bolzen des
   Bolzenwerfers.

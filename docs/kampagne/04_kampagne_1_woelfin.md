@@ -1,7 +1,7 @@
 # Kampagne I: Die Werwölfin (Entwurf, sechs Missionen)
 
 Stand 2026-12-20. Ersetzt den Abschnitt I in `02_missionen.md` (dort fünf Missionen, mehrere
-Freischaltungen je Mission). I.1 bis I.5 sind gebaut und spielbar (Stand 2026-12-24), I.6 ist ein Entwurf.
+Freischaltungen je Mission). I.1 bis I.6 sind gebaut und im Kampagnenmenü spielbar (Stand 2026-12-25).
 
 ## Vorgaben (2026-12-20)
 
@@ -154,7 +154,7 @@ bis zu 30 Leuten hinterher. Die Pläne der Försterei nimmt sie mit.
 
 Kahle Höhe (neu) · Lieferung abfangen, Siedlung verteidigen, allein entkommen · mit Basis · etwa 15 bis 20 Minuten
 
-Neue Fassung des Nutzers vom 2026-12-24, Konzept in `10_mission_1_6_weiter_sprung.md`; gebaut ist die Welt. Kurz: Die Wölfin fängt den Wagen mit
+Neue Fassung des Nutzers vom 2026-12-24, Konzept in `10_mission_1_6_weiter_sprung.md`; gebaut, vom Nutzer abgenommen und im Menü seit 2026-12-25. Kurz: Die Wölfin fängt den Wagen mit
 den Steinen vor der Festung der Harpie ab, zieht mit allen ans andere Ende der Welt und studiert sie dort, bis die Harpie da ist (gut sechs Minuten, abzukürzen, wenn man ihr mit Kriegern entgegengeht). Ihre Anhänger bauen im Regen
 eine Verteidigung auf der kahlen Welt; Holz kommt aus zwei Förstereien. Das Gespräch mit der Harpie scheitert, die Schlacht ist zu
 gewinnen, der Krieg nicht. Verstärkte Wachtürme stören ihren Sprung. Ein Reh führt sie zu einem Totem, wo sie den langen Sprung lernt.
