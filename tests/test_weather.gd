@@ -224,6 +224,24 @@ func test_look_mixing() -> void:
 		"the flash comes and goes")
 
 
+## The light of the blue star (user spec 2026-12-25): cooler than white, never plainly blue,
+## and as bright as white light would be.
+func test_star_light() -> void:
+	var maps: PackedStringArray = MapGenerator.map_ids()
+	maps.append_array(PackedStringArray([WorldDornwildnis.MAP_ID, WorldSpanwelt.MAP_ID,
+		WorldKahleHoehe.MAP_ID]))
+	for map_id in maps:
+		var look: WorldLook = WorldLook.for_map(map_id)
+		var sun: Color = look.sun_color
+		check(sun.r < sun.g and sun.g < sun.b, "%s: a bluish sun" % map_id)
+		var light: float = sun.srgb_to_linear().get_luminance() * look.sun_energy
+		check(light > 0.93 and light < 1.05, "%s: as bright as a white sun (%.2f)" % [map_id, light])
+		check(look.sprite_tint.get_luminance() > 0.92, "%s: sprites stay bright" % map_id)
+		for weather_look in WeatherView.LOOKS:
+			var mixed: Color = sun * (weather_look["sun"] as Color)
+			check(mixed.r > 0.65 * mixed.b, "%s: not plainly blue in any weather" % map_id)
+
+
 # --- What it does to the rules ----------------------------------------------------------
 
 func test_sight() -> void:

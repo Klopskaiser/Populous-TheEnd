@@ -46,12 +46,22 @@ var animal_density: float = 0.0
 ## Strength 0 = the textures as they are.
 var ground_tint: Color = Color.WHITE
 var ground_tint_strength: float = 0.0
+## Light of the blue star every world circles (user spec 2026-12-25: a little cooler, not
+## blue): colour and energy of the "Sun" of the main scene. The energy makes up for the red
+## and green the colour takes away, so the ground stays as bright as under white light.
+## The scene's environment adds a tenth of its bluish ambient colour, so shadows are not black.
+var sun_color: Color = Color(0.76, 0.86, 1.0)
+var sun_energy: float = 1.37
+## Its share on the unshaded sprites (factor in linear light, WeatherView): weaker than on
+## the ground, skin and tribe colours have to stay what they are.
+var sprite_tint: Color = Color(0.88, 0.95, 1.08)
 
 
 static func for_map(map_id: String) -> WorldLook:
 	var look: WorldLook = WorldLook.new()
 	if map_id == MapGenerator.VOLCANO_WORLD:
 		# Blood-red sea under a purple and red star nebula.
+		look._soften_sun()
 		look.water_deep = Color(0.23, 0.0, 0.012)
 		look.water_crest = Color(0.40, 0.012, 0.02)
 		look.water_tint_texture = "textures/terrain/water_blood.png"
@@ -89,6 +99,7 @@ static func for_map(map_id: String) -> WorldLook:
 		look.animal_density = 0.00018
 	elif map_id == WorldSpanwelt.MAP_ID:
 		# Campaign I.2 (2026-12-22): pale, dusty ground under an amber haze.
+		look._soften_sun()
 		look.ground_tint = Color(0.60, 0.48, 0.31)
 		look.ground_tint_strength = 0.8
 		look.sky_params = {
@@ -158,6 +169,13 @@ static func for_map(map_id: String) -> WorldLook:
 		look.mushroom_density = float(MapFlora.plan(map_id)["mushrooms"])
 		look.mushroom_zones = map_id
 	return look
+
+
+## Worlds with a warm mood of their own (red nebula, amber dust) take less of the blue.
+func _soften_sun() -> void:
+	sun_color = Color(0.82, 0.90, 1.0)
+	sun_energy = 1.25
+	sprite_tint = Color(0.90, 0.97, 1.06)
 
 
 ## Sets the starfield material up for this look. Every uniform a look may touch is

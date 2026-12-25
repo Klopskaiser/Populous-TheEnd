@@ -296,7 +296,7 @@ func _ready() -> void:
 		config.fog_of_war and not _menu_mode)
 	FogOfWar.active = _fog
 	spell_ctx.fog = _fog   # Göttervision (2026-12-22)
-	_setup_weather(config, pending, spell_ctx)
+	_setup_weather(config, pending, spell_ctx, look)
 	_selection.setup(_unit_manager, _tribe_commands, _build_menu, _spell_targeting,
 		_building_manager)
 	_ring_renderer.setup(_selection)
@@ -484,7 +484,8 @@ func _ready() -> void:
 ## Weather (user spec 2026-12-22, plans/10q_weather.md): the state always (rules, tests), its
 ## look only with a screen. A save brings the running weather along. Before the fog of war is
 ## first computed, whose sight depends on it.
-func _setup_weather(config: MatchConfig, saved: Dictionary, spell_ctx: SpellContext) -> void:
+func _setup_weather(config: MatchConfig, saved: Dictionary, spell_ctx: SpellContext,
+		look: WorldLook) -> void:
 	_weather = Weather.new()
 	_weather.name = "Weather"
 	add_child(_weather)
@@ -505,7 +506,7 @@ func _setup_weather(config: MatchConfig, saved: Dictionary, spell_ctx: SpellCont
 		add_child(view)
 		var td: TerrainData = GameState.terrain_data
 		view.setup(_weather, $WorldEnvironment, $Sun,
-			Vector2.ONE * float(td.size) * 0.5 * TerrainData.CELL_SIZE, td.rim_radius())
+			Vector2.ONE * float(td.size) * 0.5 * TerrainData.CELL_SIZE, td.rim_radius(), look)
 
 
 ## Tells the player what the new weather does, the moment its rules apply.
