@@ -1030,3 +1030,62 @@ func test_foreign_flames_leave_magic_thorns_alone() -> void:
 		FlameBurst.apply(warrior, warrior.position, Vector3(0, 0, 1), {}, {}, true, w.tree_manager, null)
 	check(bush.stage == 2 and not bush.is_burning(), "it stands whole")
 	_free_world(w)
+
+
+func _giant(w: Dictionary, tribe_id: int, at: Vector3) -> Golem:
+	var g: Golem = w.unit_manager.spawn_unit(load("res://scenes/units/golem.tscn"), tribe_id, at) as Golem
+	while g.height_m() < 79.0:
+		g._credit_kill()
+	g._stretch_queued = false
+	g.snap_shown_size()
+	g.max_health = 100000
+	g.health = 100000
+	return g
+
+
+func _pin_giant(g: Golem, at: Vector3) -> void:
+	g.state = Unit.State.IDLE
+	g.attack_target = null
+	g.position = at
+	g._sync_soa_pos()
+
+
+## User spec 2026-12-25: aggro and flame range run to the rim of a golem's target circle. The idle ram finds
+## the giant, stops at the stand-off range before her rim and burns her from there.
+func test_ram_measures_a_golem_by_her_rim() -> void:
+	var w: Dictionary = _make_world()
+	var ram: FireRam = _armed_ram(w)
+	var at: Vector3 = ram.position + Vector3(0, 0, 40.0)
+	var g: Golem = _giant(w, 1, at)
+	var r: float = g.target_radius()
+	for step in [[0.5, false], [-0.5, true]]:
+		at = ram.position + Vector3(0, 0, r + FireRam.RAM_AGGRO + float(step[0]))
+		_pin_giant(g, at)
+		w.unit_manager.tick(0.0)
+		check((ram._nearest_enemy_unit(FireRam.RAM_AGGRO) == g) == bool(step[1]),
+			"rim %.1f m away: %s" % [FireRam.RAM_AGGRO + float(step[0]), step[1]])
+	for _i in range(200):
+		_pin_giant(g, at)
+		_tick_world(w)
+	var gap: float = ram.reach_dist_to(g)
+	var standoff: float = FireRam.FIRE_RANGE * FireRam.HOLD_RANGE_FRAC
+	check(absf(gap - standoff) <= 0.7, "she stops %.1f m before the rim (stand-off %.1f)" % [gap, standoff])
+	check(g.is_burning() and int(g.damage_taken.get(&"fireram", 0)) > 0, "and burns her from there")
+	_free_world(w)
+
+
+## The cone touches an enemy golem's circle, not one beside or behind it; an own golem still counts by the middle.
+func test_flames_reach_a_golem_at_her_rim() -> void:
+	for case in [[1, Vector3(0, 0, 4.0), true], [1, Vector3(0, 0, 7.0), false], [0, Vector3(0, 0, 4.0), false],
+			[1, Vector3(4.0, 0, 0), false]]:
+		var w: Dictionary = _make_world()
+		var ram: FireRam = _armed_ram(w)
+		ram._heading = Vector3(0, 0, 1)
+		var off: Vector3 = case[1]
+		var g: Golem = _giant(w, int(case[0]), ram.position + Vector3(0, 0, 40.0))
+		_pin_giant(g, ram.position + off + off.normalized() * g.target_radius())
+		w.unit_manager.tick(0.0)
+		ram._burst_struck.clear()
+		ram._apply_flames()
+		check(g.is_burning() == bool(case[2]), "tribe %d, rim at %s: burns %s" % [case[0], off, case[2]])
+		_free_world(w)

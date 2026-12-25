@@ -34,7 +34,12 @@ static func apply(source: Unit, origin: Vector3, forward: Vector3, struck: Dicti
 	if source.path_service != null:
 		var centre: Vector3 = origin + forward * (RANGE * 0.5)
 		var broad: float = RANGE * 0.5 + END_WIDTH * 0.5 + 0.5
-		for u in source.path_service.get_units_in_radius(centre, broad):
+		var near: Array[Unit] = source.path_service.get_units_in_radius(centre, broad)
+		for i in source.path_service.big_enemy_indices(centre, broad, own):
+			var big: Unit = source.path_service.units[i]
+			if not near.has(big):
+				near.append(big)
+		for u in near:
 			if u == source or u.state == Unit.State.DEAD:
 				continue
 			if u.state == Unit.State.THROWN or u.rides_airborne():
@@ -44,7 +49,12 @@ static func apply(source: Unit, origin: Vector3, forward: Vector3, struck: Dicti
 			var rel: Vector3 = u.position - origin
 			var along: float = rel.x * forward.x + rel.z * forward.z
 			var side: float = rel.x * right.x + rel.z * right.z
-			if along < 0.0 or along > RANGE or absf(side) > half_width(along):
+			# An enemy golem burns as soon as the cone touches her target circle (user spec 2026-12-25);
+			# everyone else, own golems too, counts by the middle.
+			var rim: float = u.target_radius() if u.tribe_id != own else 0.0
+			var past: float = along - clampf(along, 0.0, RANGE)
+			var beside: float = maxf(absf(side) - half_width(along), 0.0)
+			if past * past + beside * beside > rim * rim:
 				continue
 			# The burst's flat damage, once per unit and burst (2026-11-21); own units take none of it,
 			# only the burn (user spec 2026-12-12).

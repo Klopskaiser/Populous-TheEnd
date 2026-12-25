@@ -15477,7 +15477,7 @@ gestaffelte Animationsdurchlauf des `UnitRenderer` (~3 ms je Bild bei 3000 Einhe
   114 Balken (0 / 0).
 - Tempel: Glutfenster der Laterne → spitzbogige Kirchenfenster (`tempel_kirchenglas`, bunt mit Bleiruten, alle gleich),
   Arbeitseffekt neue Effektart `glanz` (blau-goldenes Licht fällt ruhig aus den Fenstern; `BuildingWorkFx.KINDS`,
-  `EFFEKT_ARTEN`), Knauf weiter `licht`; Handbuchbild neu. `temple_glut.png` ist seitdem unbenutzt.
+  `EFFEKT_ARTEN`), Knauf weiter `licht`; Handbuchbild neu. `temple_glut.png` ist seitdem unbenutzt (am 2026-12-25 gelöscht).
 - Nachtrag 2: Dampfmaschinenhalle wieder mit drei Schornsteinen (zweite Hallenesse Ost 7,6 m durchs Dach), keine Glut
   mehr im Torschlund (Laufkran, Werkzeugbrett), Kessel Ø 2,0 m bis 4,32 m; 1506 Dreiecke, Skelett 0 / 0.
 
@@ -16765,3 +16765,22 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
 - Prüfung: `menue messen` ohne eindringende Hände in allen 24 Clips; Haut der Harpie tritt rechnerisch bis 1,8 mm durch die Shorts, in Nahaufnahmen nicht
   sichtbar; `fly` an den Flügelspitzen angeschnitten wie vorher (40 Zellen). Import und Ladecheck ohne Fehler, Testsuite in sechs Teilen 23912 bestanden,
   0 fehlgeschlagen. **Abgenommen** am 2026-12-25.
+
+## 2026-12-25: Aggro gegen Goleminnen ab Rand des Zielkreises
+
+- Nutzermeldung: Einheiten messen den Aggro-Radius zur Mitte der Golemin. Bestätigt: Bei 80 m bemerkte ein Krieger (8 m) sie erst 1,4 m vor
+  dem Rand, ein Brave (3 m) erst im Zielkreis. Die Umstellung der Angriffsreichweite vom 2026-11-16 hatte die Aggro-Suche ausgelassen.
+- Fußeinheiten: `Unit._scan_for_enemy` misst zum Rand; `UnitManager.big_enemy_indices` ergänzt Golems, deren Mitte außerhalb liegt (Liste einmal je Tick).
+- Feuerramme: Suche, Verfolgung und Flammenreichweite zum Rand, `FlameBurst.apply` trifft ab Berührung des Zielkreises. Der Feueratem der Drachenmaid
+  teilt sich den Kegel und misst jetzt ebenso. Eigene Golems zählen weiter mit der Mitte. Katapult unverändert (Nutzerentscheidung).
+- Prüfung: Nachgemessen bei 4,7 bis 80 m, alle mit vollem Aggro-Radius ab Rand; neue Tests in `test_golem.gd`, `test_fire_ram.gd`,
+  `test_shaman_fairy_dragon.gd`; Testsuite in acht Teilen 23932 bestanden, 0 fehlgeschlagen. Spieltest offen.
+
+## 2026-12-25: Dampfpanzer gegen Goleminnen: Reichweitenbonus und Schussfehler
+
+- Nutzervorgabe: Der Dampfpanzer (Kanone) reicht 1,5 m weiter je volle 10 m Golemhöhe (`STEAM_TANK_CANNON_GOLEM_REACH_BONUS`,
+  `SteamTank.fire_range_vs`, `Golem.ranged_reach_bonus(u, per_step)`), aufgeschlagen auf 15 m ab Rand des Zielkreises.
+- Dabei gefundener Fehler: Dampfpanzer und Bolzenwerfer Ausf. A und B hielten in Reichweite des Randes, prüften vor dem Schuss aber den Abstand
+  zur Mitte (`SteamTank._tick_gun`, `CrossbowFlak._shoot_point`) und feuerten nie. Gemessen: Panzer ab 16,9 m, Ausf. A bei 31 und 79 m Schaden 0
+  in 15 bis 20 s. Behoben, alle drei treffen jetzt bis 79 m.
+- Prüfung: drei neue Tests in `test_steam_tank.gd`; Testsuite in acht Teilen 23946 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler. Spieltest offen.

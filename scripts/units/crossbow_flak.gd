@@ -736,15 +736,16 @@ func _shoot_unit(target: Unit, delta: float) -> void:
 		_approach(target.position, delta)
 		_face_point(target.position)
 		return
-	_shoot_point(aim, delta, false, _track_time >= Balance.SIEGE_LEAD_MIN_TRACK)
+	_shoot_point(aim, delta, false, _track_time >= Balance.SIEGE_LEAD_MIN_TRACK, null, target.target_radius())
 
 
 ## Stands and fires at a fixed point; `approach` closes in on a point beyond
 ## the range (buildings). `may_fire` false: aim, but hold (lead not ready).
-## `building`: the target building (its own footprint is no obstacle).
+## `building`: the target building (its own footprint is no obstacle). `rim`: target radius of a big body, the
+## range runs to its edge (bug found 2026-12-25: it stood in reach of a big golem and never fired).
 func _shoot_point(target_pos: Vector3, delta: float, approach: bool,
-		may_fire: bool = true, building = null) -> void:
-	if _flat_dist(position, target_pos) > fire_range():
+		may_fire: bool = true, building = null, rim: float = 0.0) -> void:
+	if _flat_dist(position, target_pos) - rim > fire_range():
 		if not approach:
 			return
 		_in_melee = false

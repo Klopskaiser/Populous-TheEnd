@@ -955,3 +955,90 @@ func test_the_death_blast_counts_from_the_hull_edges() -> void:
 	check(own_tank.health < own_tank.max_health, "an own tank too (friendly fire)")
 	check(far_tank.health == far_tank.max_health, "a tank far ahead not")
 	_free_world(w)
+
+
+## A golem of at least `height` that stands still and does not die.
+func _golem_dummy(w: Dictionary, at: Vector3, height: float) -> Golem:
+	var g: Golem = _spawn(w, load("res://scenes/units/golem.tscn"), at, 1) as Golem
+	while g.height_m() < height:
+		g._credit_kill()
+	g._stretch_queued = false
+	g.snap_shown_size()
+	g.max_health = 1000000
+	g.health = 1000000
+	return g
+
+
+func _hold_golem(g: Golem, at: Vector3) -> void:
+	g.state = Unit.State.IDLE
+	g.attack_target = null
+	_pin(g, at)
+
+
+## Bug found 2026-12-25: both tanks stopped in range of a big golem's rim, but the gun measured to her middle
+## and never fired. Now both hit her, on an order and of their own accord.
+func test_both_tanks_fire_at_big_golems() -> void:
+	for scene in [CANNON_TANK, CROSSBOW_TANK]:
+		for ordered in [true, false]:
+			var w: Dictionary = _make_world()
+			var tank: SteamTank = _tank(w, scene)
+			_man(w, tank)
+			var g: Golem = _golem_dummy(w, tank.position + Vector3(50, 0, 0), 31.0)
+			var at: Vector3 = tank.position + Vector3(g.target_radius() + tank.fire_range_vs(g) + 2.0, 0, 0)
+			if ordered:
+				tank.order_attack(g)
+			for i in range(int(12.0 / TICK)):
+				_hold_golem(g, at)
+				_tick_world(w)
+			check(int(g.damage_taken.get(tank.unit_kind(), 0)) > 0, "%s, %s: hits the %.0f-m golem (%s)" % [
+				tank.unit_kind(), "ordered" if ordered else "on its own", g.height_m(), g.damage_taken])
+			_free_world(w)
+
+
+## Nutzervorgabe 2026-12-25: der Dampfpanzer reicht gegen Golems 1,5 m weiter je volle 10 m Hoehe, ab Rand des
+## Zielkreises. Der Bolzenwerfer Ausf. B nicht.
+func test_the_cannon_reaches_farther_at_big_golems() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK)
+	_man(w, tank)
+	var bolt: SteamTank = _spawn(w, CROSSBOW_TANK, tank.position + Vector3(0, 0, -20)) as SteamTank
+	var small: Golem = _golem_dummy(w, tank.position + Vector3(0, 0, 40), 4.0)
+	var brave: Unit = _spawn(w, BRAVE_SCENE, tank.position + Vector3(0, 0, 44), 1)
+	var g: Golem = _golem_dummy(w, tank.position + Vector3(50, 0, 0), 31.0)
+	check_near(tank.fire_range_vs(g), 15.0 + 4.5, "31 m: 15 + 4.5 m")
+	check_near(tank.fire_range_vs(small), 15.0, "4.7 m: no bonus")
+	check_near(tank.fire_range_vs(brave), 15.0, "a brave: no bonus")
+	check_near(tank.fire_range_vs(null), 15.0, "nothing: no bonus")
+	check_near(bolt.fire_range_vs(g), bolt.fire_range(), "the crossbow tank: no bonus")
+	for step in [[19.3, true], [19.7, false]]:
+		_hold_golem(g, tank.position + Vector3(g.target_radius() + float(step[0]), 0, 0))
+		w.unit_manager.tick(0.0)
+		check((tank._nearest_enemy_unit(tank.fire_range()) == g) == bool(step[1]), "rim %.1f m away: %s" % step)
+	# It opens fire from out there, without driving up to the plain range.
+	var at: Vector3 = tank.position + Vector3(g.target_radius() + 18.0, 0, 0)
+	tank.order_attack(g)
+	for i in range(int(8.0 / TICK)):
+		_hold_golem(g, at)
+		_tick_world(w)
+	check(tank.reach_dist_to(g) > 17.0 and int(g.damage_taken.get(tank.unit_kind(), 0)) > 0,
+		"it hits her from %.1f m off her rim (%s)" % [tank.reach_dist_to(g), g.damage_taken])
+	_free_world(w)
+
+
+## The same bug on the Bolzenwerfer Ausf. A (2026-12-25): crewed, in reach of a big golem's rim, it never fired.
+func test_the_crossbow_flak_fires_at_a_big_golem() -> void:
+	var w: Dictionary = _make_world()
+	var flak: CrossbowFlak = _spawn(w, load("res://scenes/units/crossbow_flak.tscn"), Vector3(40, 5, 60)) as CrossbowFlak
+	for k in range(Balance.FLAK_MAX_CREW):
+		_spawn(w, BRAVE_SCENE, flak.position + Vector3(2, 0, k)).order_crew(flak)
+	_tick_world(w, 200)
+	check(flak.active_crew_count() == Balance.FLAK_MAX_CREW, "(it is crewed)")
+	var g: Golem = _golem_dummy(w, flak.position + Vector3(50, 0, 0), 31.0)
+	var at: Vector3 = flak.position + Vector3(g.target_radius() + 15.0, 0, 0)
+	flak.order_attack(g)
+	for i in range(int(12.0 / TICK)):
+		_hold_golem(g, at)
+		_tick_world(w)
+	check(int(g.damage_taken.get(&"flak", 0)) > 0 and flak.reach_dist_to(g) > 10.0,
+		"it hits the 31-m golem from %.1f m off her rim (%s)" % [flak.reach_dist_to(g), g.damage_taken])
+	_free_world(w)

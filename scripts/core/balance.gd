@@ -2916,6 +2916,9 @@ const STEAM_TANK_CANNON_SHOT_INTERVAL: float = 1.9
 const STEAM_TANK_CANNON_MAGAZINE: int = 3
 const STEAM_TANK_CANNON_RELOAD_TIME: float = 3.0
 const STEAM_TANK_CANNON_RANGE: float = 15.0
+## Nutzervorgabe 2026-12-25: gegen Golems weiter, je volle GOLEM_RANGED_REACH_STEP Meter Golemhoehe so viele
+## Meter (Katapult: GOLEM_RANGED_REACH_BONUS). Kommt auf die Reichweite ab Rand des Zielkreises. Nur die Kanone.
+const STEAM_TANK_CANNON_GOLEM_REACH_BONUS: float = 1.5
 const STEAM_TANK_CANNON_MIN_RANGE: float = 3.0
 const STEAM_TANK_CANNON_TURRET_ARC: float = 1.3962634   # 80 Grad
 

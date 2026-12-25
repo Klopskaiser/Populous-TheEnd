@@ -5286,15 +5286,21 @@ func _maybe_retaliate(attacker) -> void:
 ## happens inside the cached query, scoring stays per scanner. The old
 ## `max_examined` budget lives in the cache collection now (the parameter is
 ## kept for the callers but no longer narrows individual scans).
+## Distances run to the RIM of a big body's target circle (golem), like the
+## attack ranges (reach_dist_to, user spec 2026-12-25).
 func _scan_for_enemy(radius: float, _max_examined: int = 0) -> Unit:
 	if path_service == null or (tribe != null and tribe.holds_fire):
 		return null
 	var mgr: UnitManager = path_service
 	var idxs: PackedInt32Array = mgr.get_enemy_candidate_indices(
 		position, radius, tribe_id)
+	for b in mgr.big_enemy_indices(position, radius, tribe_id):
+		if not idxs.has(b):
+			idxs.append(b)
 	if idxs.is_empty():
 		return null
 	var pos_arr: PackedVector3Array = mgr.soa_pos
+	var reach_arr: PackedFloat32Array = mgr.soa_reach
 	var sstate: PackedInt32Array = mgr.soa_state
 	var sflags: PackedInt32Array = mgr.soa_flags
 	var mgr_units: Array[Unit] = mgr.units
@@ -5316,7 +5322,7 @@ func _scan_for_enemy(radius: float, _max_examined: int = 0) -> Unit:
 			var pk: Vector3 = pos_arr[k]
 			var ddx: float = pk.x - px
 			var ddz: float = pk.z - pz
-			var d: float = sqrt(ddx * ddx + ddz * ddz)
+			var d: float = maxf(sqrt(ddx * ddx + ddz * ddz) - reach_arr[k], 0.0)
 			if d >= best_d:
 				continue
 			var u: Unit = mgr_units[k]
@@ -5345,7 +5351,7 @@ func _scan_for_enemy(radius: float, _max_examined: int = 0) -> Unit:
 		var dz2: float = pk2.z - pz
 		# (quantised distance << 13) | slot index — exact in f32 (< 2^24).
 		order.append(float(
-			(int(sqrt(dx2 * dx2 + dz2 * dz2) * 64.0) << 13) | k))
+			(int(maxf(sqrt(dx2 * dx2 + dz2 * dz2) - reach_arr[k], 0.0) * 64.0) << 13) | k))
 	order.sort()
 	var best_score: float = INF
 	for v in order:

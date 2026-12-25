@@ -738,12 +738,12 @@ static func siege_damage_for_height(base: int, height: float) -> int:
 
 ## Extra range of catapults and the firewarriors on an airship's deck against `u` (user spec 2026-11-23):
 ## GOLEM_RANGED_REACH_BONUS for every full GOLEM_RANGED_REACH_STEP metres of a golem's height; 0 for
-## anything that is not a golem.
-static func ranged_reach_bonus(u) -> float:
+## anything that is not a golem. `per_step`: metres per step (the cannon tank has its own).
+static func ranged_reach_bonus(u, per_step: float = Balance.GOLEM_RANGED_REACH_BONUS) -> float:
 	if not is_instance_valid(u) or not (u is Golem):
 		return 0.0
 	var steps: float = floorf((u as Golem).height_m() / Balance.GOLEM_RANGED_REACH_STEP + 0.000001)
-	return steps * Balance.GOLEM_RANGED_REACH_BONUS
+	return steps * per_step
 
 
 ## Largest ranged_reach_bonus of any enemy golem of `tribe` (scans widen by it); 0 without one.
