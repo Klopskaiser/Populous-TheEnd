@@ -82,3 +82,22 @@ func test_sub_menu_navigation() -> void:
 	check(_press(menu, 0, "Kampagne") and _visible_page(menu) == MainMenu.CAMPAIGN_PAGE, "into Kampagne")
 	check(_press(menu, MainMenu.CAMPAIGN_PAGE, "Zurück") and _visible_page(menu) == 0, "and back")
 	menu.free()
+
+
+## The switch for the demon golem's other model (user spec 2026-12-25) shows what is set and is off by default.
+## It is not pressed here: that would write the player's settings.cfg.
+func test_options_have_the_demon_golems_look() -> void:
+	for on in [false, true]:
+		GameSettings.preview_demon_ballerina(on)
+		var menu: MainMenu = _make_menu()
+		var found: CheckButton = null
+		for page in menu._pages:
+			for n in page.find_children("*", "CheckButton", true, false):
+				if (n as CheckButton).text == "Dämonengolemin mit Ballerinas":
+					found = n as CheckButton
+		check(found != null, "the options have the switch")
+		if found != null:
+			check(found.button_pressed == on, "it shows the setting (%s)" % on)
+			check(found.toggled.is_connected(GameSettings.set_demon_ballerina), "and sets it")
+		menu.free()
+	GameSettings.preview_demon_ballerina(false)

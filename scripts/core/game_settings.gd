@@ -18,6 +18,7 @@ static var _loaded: bool = false
 static var _show_fps: bool = false
 static var _resolution: Vector2i = DEFAULT_RESOLUTION
 static var _weather_reduced: bool = false
+static var _demon_ballerina: bool = false
 
 
 static func show_fps() -> bool:
@@ -47,6 +48,25 @@ static func set_weather_reduced(value: bool) -> void:
 static func preview_weather_reduced(value: bool) -> void:
 	_ensure_loaded()
 	_weather_reduced = value
+
+
+## The demon golem's other look (user spec 2026-12-25): the sneaker ballerinas instead of the
+## jeans shoes. Off by default. Look only; each demon golem reads it once when she appears.
+static func demon_ballerina() -> bool:
+	_ensure_loaded()
+	return _demon_ballerina
+
+
+static func set_demon_ballerina(value: bool) -> void:
+	_ensure_loaded()
+	_demon_ballerina = value
+	_save()
+
+
+## The same without saving it (tests, look checks).
+static func preview_demon_ballerina(value: bool) -> void:
+	_ensure_loaded()
+	_demon_ballerina = value
 
 
 static func resolution() -> Vector2i:
@@ -84,6 +104,7 @@ static func _ensure_loaded() -> void:
 	if cfg.load(FILE_PATH) == OK:
 		_show_fps = bool(cfg.get_value(SECTION, "show_fps", false))
 		_weather_reduced = bool(cfg.get_value(SECTION, "weather_reduced", false))
+		_demon_ballerina = bool(cfg.get_value(SECTION, "demon_ballerina", false))
 		var w: int = int(cfg.get_value(SECTION, "resolution_w", DEFAULT_RESOLUTION.x))
 		var h: int = int(cfg.get_value(SECTION, "resolution_h", DEFAULT_RESOLUTION.y))
 		_resolution = Vector2i(w, h)
@@ -94,6 +115,7 @@ static func _save() -> void:
 	cfg.load(FILE_PATH)   # keep unrelated sections when the file already exists
 	cfg.set_value(SECTION, "show_fps", _show_fps)
 	cfg.set_value(SECTION, "weather_reduced", _weather_reduced)
+	cfg.set_value(SECTION, "demon_ballerina", _demon_ballerina)
 	cfg.set_value(SECTION, "resolution_w", _resolution.x)
 	cfg.set_value(SECTION, "resolution_h", _resolution.y)
 	# The golem overdrive switch is gone (the fox mage's boon since 2026-12-15): drop the stale key.
