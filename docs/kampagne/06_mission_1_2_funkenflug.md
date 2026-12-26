@@ -1,6 +1,6 @@
 # Mission I.2: Funkenflug
 
-Stand 2026-12-22. Nach der Fassung des Nutzers vom selben Tag gebaut, Abnahme offen. Ersetzt den
+Stand 2026-12-22. Nach der Fassung des Nutzers vom selben Tag gebaut, vorerst abgenommen 2026-12-26, Texte ändern sich noch. Ersetzt den
 früheren Entwurf (Klippe, drei Holzlager niederbrennen). Was ich ergänzt habe, steht unter „Eigene
 Zutaten“, was beim Bauen anders wurde, unter „Wie gebaut“. Technik: `docs/game_spec.md`, „Mission I.2“.
 

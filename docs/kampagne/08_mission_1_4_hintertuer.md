@@ -1,6 +1,6 @@
 # Mission I.4: Die Hintertür (Arbeitstitel)
 
-Stand 2026-12-23, gebaut, Abnahme durch den Nutzer offen. Nach der neuen Fassung des Nutzers; ersetzt „Aufstand
+Stand 2026-12-23, gebaut, vorerst abgenommen 2026-12-26, Texte ändern sich noch. Nach der neuen Fassung des Nutzers; ersetzt „Aufstand
 an der Furt“ (Kommandohalle stürmen, Gefangene befreien). Was ich ergänzt habe, steht unter „Eigene Vorschläge“.
 Start: Kampagne oder `-- mission=wolf_4`. Technik in `docs/game_spec.md` „Mission I.4“.
 
@@ -126,6 +126,6 @@ ersten Mal etwas Bestimmtes, denn die Zeichnung zeigt einen Ort mit drei Steinen
 
 ## Offen
 
-- Abnahme durch den Nutzer: Schwierigkeit, Texte, Kamerafahrten, Wasserfall. Von Hand ist nichts gespielt.
+- Texte: Der Nutzer ändert sie noch (Mission vorerst abgenommen 2026-12-26).
 - Wie viele der 20 Mitgenommenen in I.5 Krieger sein dürfen; I.4 begrenzt nur die Gesamtzahl.
 - Echte Sprachaufnahmen; bisher Windows-Stimmen als Platzhalter.

@@ -129,7 +129,7 @@ durchquert hat; sie rastet dreimal. **Neu:** Hütte. **Ende:** Acht Braves begle
 
 Furtwacht (neu) · Wissen stehlen, dann eine Armee abwehren · mit Basis · etwa 20 bis 25 Minuten
 
-Neue Fassung des Nutzers vom 2026-12-23, gebaut, Abnahme offen, Einzelheiten in `08_mission_1_4_hintertuer.md`. Kurz: Zwei
+Neue Fassung des Nutzers vom 2026-12-23, gebaut, vorerst abgenommen 2026-12-26, Einzelheiten in `08_mission_1_4_hintertuer.md`. Kurz: Zwei
 Basen der Harpie, davor eine Streitmacht an beiden Flussübergängen. Ein Holzfäller verrät den Bergpfad um die
 Quelle. Durch die Hintertür zerstört die Wölfin die Technikerhütte und gewinnt das Wissen für die Kaserne.
 Fünf Minuten später greift die Armee an.
