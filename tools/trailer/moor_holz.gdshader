@@ -22,6 +22,10 @@ float faser(vec2 p) {
 }
 
 void fragment() {
+	// was unter Wasser steckt, sieht die gespiegelte Kamera nicht
+	if (CAMERA_POSITION_WORLD.y < 0.0 && welt.y < 0.0) {
+		discard;
+	}
 	float nr = COLOR.r;
 	vec2 p = UV + vec2(nr * 37.0, nr * 91.0);
 	float weit = smoothstep(14.0, 5.0, length(VERTEX));

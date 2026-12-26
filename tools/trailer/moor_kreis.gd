@@ -121,7 +121,7 @@ func _mauer(stein: Callable) -> void:
 				Vector3(b * 1.05, h * 0.545, MAUER.y * (1.0 if lage < 3 else 1.12) * rng.randf_range(0.94, 1.06)), rng.randf_range(-0.015, 0.015))
 			w += b * 2.0 / MAUER.x
 		y += h
-	# Pfeiler am Durchlass: drei grosse Quader, darauf die Feuerschalen
+	# Pfeiler am Durchlass: drei grosse Quader, auf dem linken steht die Feuerschale
 	for s in [-1.0, 1.0]:
 		var w: float = PI * 0.5 + s * (MAUER.z - 0.035)
 		dazu.call(w, 0.13, Vector3(0.25, 0.150, 0.29))
@@ -160,7 +160,8 @@ func _mauer(stein: Callable) -> void:
 	_szene._setzen(st.commit(), kern, Vector3.ZERO, false)
 
 
-## Eiserne Schalen auf den Pfeilern, darin je eine ruhige violette Flamme mit kleinem Schein
+## Eiserne Schale mit ruhiger violetter Flamme und kleinem Schein, nur auf dem linken Pfeiler: rechts stuende sie von Bild 160 bis 310 erst hinter
+## Unterarm und Buch der Fuchsmagierin, dann genau auf ihrer rechten Hand und zuletzt neben ihrem Gesicht
 func _feuerschalen() -> void:
 	var eisen: StandardMaterial3D = StandardMaterial3D.new()
 	eisen.albedo_color = Color(0.10, 0.085, 0.095)
@@ -178,7 +179,7 @@ func _feuerschalen() -> void:
 	var tafel: QuadMesh = QuadMesh.new()
 	tafel.size = Vector2(0.62, 0.86)
 	tafel.center_offset = Vector3(0, 0.40, 0)
-	for s in [-1.0, 1.0]:
+	for s in [-1.0]:
 		var ort: Vector3 = schale(s)
 		_szene._setzen(form, eisen, ort, true)
 		_szene._setzen(glutbett, glut, ort + Vector3(0, 0.282, 0))

@@ -9,6 +9,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform vec3 jung = vec3(0.105, 0.120, 0.045);
 uniform vec3 alt = vec3(0.300, 0.215, 0.130);
 varying float art;
+varying vec3 welt;
 
 void vertex() {
 	vec3 fuss = MODEL_MATRIX[3].xyz;
@@ -17,9 +18,14 @@ void vertex() {
 	float t = film_zeit;
 	vec3 schub = vec3(0.9, 0.0, 0.3) * b * 0.045 * (sin(t * 0.8 + fuss.x * 0.3 + fuss.z * 0.2) + 0.4 * sin(t * 1.9 + COLOR.g * 20.0));
 	VERTEX += inverse(mat3(MODEL_MATRIX)) * schub;
+	welt = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
+	// was unter Wasser steckt, sieht die gespiegelte Kamera nicht
+	if (CAMERA_POSITION_WORLD.y < 0.0 && welt.y < 0.0) {
+		discard;
+	}
 	float nr = fract(COLOR.g * 7.0 + art);
 	float nah = smoothstep(9.0, 2.5, length(VERTEX));
 	// fahle Halme, gruene Halme; zur Spitze hin trocken

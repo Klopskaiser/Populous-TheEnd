@@ -1,36 +1,44 @@
 extends RefCounted
 
-## Trailer Nr. 8: die Fuchsmagierin vor der Ritualkammer. Robe in der Stammesfarbe Violett, die Augen leuchten erst nach dem Satz blau auf.
-## Spiel und Lider stehen im Clip `ritual` (gymnastikschuh/einheiten/film_fuchs.py, dort auch ORT und DREHUNG); hier nur Material und Licht.
+## Trailer Nr. 8: die Fuchsmagierin am Pult vor der Ritualkammer. Sie liest, das Mana des Schreins durchstroemt sie, dann sieht sie reglos in die
+## Kamera. Robe in der Stammesfarbe Violett, die Augen werden hinter den geschlossenen Lidern blau.
+## Spiel und Lider stehen im Clip `ritual` (gymnastikschuh/einheiten/film_fuchs.py, dort auch DREHUNG und Buch); hier nur Material und Licht.
 
 const Figuren: GDScript = preload("res://tools/trailer/figuren.gd")
 const Zeit: GDScript = preload("res://tools/trailer/moor_zeit.gd")
 const STAMM: Color = Color(0.46, 0.17, 0.74)
-const ORT: Vector2 = Vector2(2.35, 6.7)
-const DREHUNG: float = 0.10
+const ORT: Vector2 = Zeit.FUECHSIN
+const DREHUNG: float = Zeit.FUECHSIN_DREHUNG
 const CLIP: String = "ritual"
-const BLAU: Color = Color(0.10, 0.45, 1.0)
 const LICHT: Color = Color(0.58, 0.42, 1.0)
 ## Mitte der Iris von der Augenmitte aus, Ruhehaltung (fuchs_natur.augen_bauen); ihr linkes Auge, das rechte ist gespiegelt
 const IRIS: Vector3 = Vector3(0.345, 0.016, 0.938)
-const GESICHT: Vector3 = Vector3(0.0, -0.045, 0.999)      # hierhin zeigt ihr Gesicht in der Ruhehaltung
+## Achsen der Lidoeffnung ihres linken Auges, Ruhehaltung (moor_auge.gdshaderinc, hier y oben); so weit dreht sich das Oberlid zum Schliessen (Grad)
+const QUER: Vector3 = Vector3(0.807576, 0.177657, -0.562370)
+const HOCH: Vector3 = Vector3(-0.187426, 0.981427, 0.040893)
+const LID_ZU: float = 50.0
+## Im Schlussblick ist die Kante der Oberlider gewoelbt (moor_auge.gdshaderinc, lidbogen): Hoehe als Anteil der Oeffnung, sie gehen noch etwas weiter auf
+const BOGEN_HOCH: Vector2 = Vector2(0.70, 0.94)
+const BOGEN_WEITER: Vector2 = Vector2(13.0, 14.0)
 
 var _figur: Node3D = null
 var _spieler: AnimationPlayer = null
-var _augen: Dictionary = {}
+var _auge: ShaderMaterial = null
+var _pelz: Array[ShaderMaterial] = []
+var _lid_pelz: Array[ShaderMaterial] = []
 var _schein: Array[OmniLight3D] = []
 var _knochen: Skeleton3D = null
 var _lichter: Array[OmniLight3D] = []
 var _empfang: OmniLight3D = null
 var _hell: float = 1.0           # Aufhellung im Lauf der Szene, zum Schluss wird es dunkler
-var _szene: SceneTree = null
 
 
 func aufstellen(szene: SceneTree) -> void:
-	_szene = szene
 	_figur = Figuren.laden("trailer/modelle/fox_ritual.glb")
 	szene._buehne.add_child(_figur)
-	Figuren.fell(_figur, 22)
+	Figuren.fell(_figur, 160)             # so viele Schalen, weil die Kamera bis vor das Auge faehrt
+	_auge = szene._stoff("moor_auge")
+	_auge.resource_name = "fn_auge"
 	_figur.position = Vector3(ORT.x, szene._boden(ORT.x, ORT.y) - 0.01, ORT.y)
 	_figur.rotation.y = DREHUNG
 	for mi: MeshInstance3D in _figur.find_children("*", "MeshInstance3D", true, false):
@@ -40,14 +48,23 @@ func aufstellen(szene: SceneTree) -> void:
 			mi.visible = false
 			continue
 		for i in mi.mesh.get_surface_count():
+			var pelz: ShaderMaterial = mi.get_surface_override_material(i) as ShaderMaterial
+			while pelz != null:
+				pelz.shader = load("res://tools/trailer/moor_strom_fell.gdshader")
+				pelz.set_shader_parameter("ist_lid", 1.0 if mi.name == "Lider" else 0.0)
+				_pelz.append(pelz)
+				if mi.name == "Lider":
+					_lid_pelz.append(pelz)
+				pelz = pelz.next_pass
 			var mat: BaseMaterial3D = mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if mat == null:
 				continue
 			if mat.resource_name == "tuch":
 				mat.albedo_color = STAMM
+			elif mat.resource_name == "fn_nase":
+				mi.set_surface_override_material(i, szene._stoff("moor_nase"))
 			elif mat.resource_name in ["fn_auge", "fn_iris", "fn_iris_rand", "fn_glanz"]:
-				_augen[mat] = [mat.albedo_color, mat.emission if mat.emission_enabled else Color.BLACK]
-				mat.emission_enabled = true
+				mi.set_surface_override_material(i, _auge)
 	_spieler = Figuren.spieler(_figur)
 	_knochen = Figuren.skelett(_figur)
 	# Aufhellung nur fuer sie: die Sonne steht hinter ihr. Warm von vorn, damit das Fell rot bleibt
@@ -99,43 +116,70 @@ func _iris(seite: String) -> Vector3:
 	return (_figur.basis * _knochen.basis * dreht * (IRIS if seite == "L" else IRIS * Vector3(-1, 1, 1))).normalized()
 
 
+## Dreht einen Knochen ohne die Ruhehaltung: Richtungen im Modell -> Richtungen in der Welt.
+func _dreht(knochen: String) -> Basis:
+	var i: int = _knochen.find_bone(knochen)
+	return _figur.basis * _knochen.basis * (_knochen.get_bone_global_pose(i).basis * _knochen.get_bone_global_rest(i).basis.inverse()).orthonormalized()
+
+
+## Augapfel (moor_auge.gdshader) und Lidstrich im Fell nach der Haltung von Augen und Lidern.
+func _augen_stellen(zeit: float, blau: float, auf: float) -> void:
+	var mitte: PackedVector3Array = PackedVector3Array()
+	var iris: PackedVector3Array = PackedVector3Array()
+	var hoch: PackedVector3Array = PackedVector3Array()
+	var lid_quer: PackedVector3Array = PackedVector3Array()
+	var lid_hoch: PackedVector3Array = PackedVector3Array()
+	var kopf: Basis = _dreht("head")
+	for s in "LR":
+		var spiegel: Vector3 = Vector3(1.0 if s == "L" else -1.0, 1, 1)
+		mitte.append(ort("auge." + s))
+		iris.append(_iris(s))
+		hoch.append((_dreht("auge." + s) * Vector3.UP).normalized())
+		lid_quer.append(kopf * (QUER * spiegel))
+		lid_hoch.append(kopf * (HOCH * spiegel))
+	# wie weit das Oberlid zu ist, steht in seinem Knochen
+	var n: Vector3 = QUER.cross(HOCH)
+	var lid: Basis = kopf.inverse() * _dreht("lid.L")
+	var faellt: float = rad_to_deg(asin(clampf(-(lid * n).dot(HOCH), -1.0, 1.0)))
+	_auge.set_shader_parameter("mitte", mitte)
+	_auge.set_shader_parameter("iris_vorn", iris)
+	_auge.set_shader_parameter("iris_hoch", hoch)
+	_auge.set_shader_parameter("lid_quer", lid_quer)
+	_auge.set_shader_parameter("lid_hoch", lid_hoch)
+	_auge.set_shader_parameter("lid_auf", LID_ZU - faellt)
+	_auge.set_shader_parameter("schraeg", asin(clampf((lid * QUER).dot(HOCH), -1.0, 1.0)))
+	_auge.set_shader_parameter("blau", blau)
+	_auge.set_shader_parameter("kraft", auf)
+	var zu: float = smoothstep(0.50, 0.97, faellt / LID_ZU)
+	var bogen: float = smoothstep(0.98, 0.45, faellt / LID_ZU) if zeit > Zeit.LIDER_AUF.x else 0.0
+	var bogen_hoch: float = lerpf(BOGEN_HOCH.x, BOGEN_HOCH.y, smoothstep(BOGEN_WEITER.x, BOGEN_WEITER.y, zeit))
+	_auge.set_shader_parameter("woelbt", bogen)
+	_auge.set_shader_parameter("bogen_hoch", bogen_hoch)
+	for p in _pelz:
+		p.set_shader_parameter("lider_zu", zu)
+	for p in _lid_pelz:
+		p.set_shader_parameter("auge_mitte", mitte)
+		p.set_shader_parameter("lid_quer", lid_quer)
+		p.set_shader_parameter("lid_hoch", lid_hoch)
+		p.set_shader_parameter("woelbt", bogen)
+		p.set_shader_parameter("bogen_hoch", bogen_hoch)
+
+
 ## Sanftes violettes Licht auf ihr, wenn das Licht eines Aufgeloesten ankommt (0 .. 1). moor_licht.gd ruft es je Bild nach stellen() auf.
 func empfangen(staerke: float) -> void:
 	_empfang.position = ziel() + _figur.basis * Vector3(0.0, 0.0, 0.42)
 	_empfang.light_energy = 0.55 * _hell * maxf(staerke, 0.0)
 
 
-## Der Clip sieht schon zur Kamera; aendert sich die Fahrt, dreht hier der Kopf (zu zwei Fuenfteln der Hals) den Rest nach.
-func _ansehen(anteil: float) -> void:
-	if anteil <= 0.0:
-		return
-	var zurueck: Transform3D = (_figur.transform * _knochen.transform).affine_inverse()
-	var kopf: int = _knochen.find_bone("head")
-	for i in [_knochen.find_bone("neck"), kopf]:
-		var lage: Transform3D = _knochen.get_bone_global_pose(kopf)
-		var blick: Vector3 = (lage.basis * _knochen.get_bone_global_rest(kopf).basis.inverse() * GESICHT).normalized()
-		var augen: Vector3 = (_knochen.get_bone_global_pose(_knochen.find_bone("auge.L")).origin + _knochen.get_bone_global_pose(_knochen.find_bone("auge.R")).origin) * 0.5
-		var soll: Vector3 = (zurueck * _szene._kamera.position - augen).normalized()
-		var dreht: Quaternion = Quaternion.IDENTITY.slerp(Quaternion(blick, soll), anteil * (1.0 if i == kopf else 0.4))
-		var welt: Quaternion = _knochen.get_bone_global_pose(i).basis.get_rotation_quaternion()
-		var eltern: Quaternion = _knochen.get_bone_global_pose(_knochen.get_bone_parent(i)).basis.get_rotation_quaternion()
-		_knochen.set_bone_pose_rotation(i, eltern.inverse() * dreht * welt)
-
-
 func stellen(zeit: float) -> void:
 	_spieler.play(CLIP)
 	_spieler.seek(clampf(zeit, 0.0, _spieler.current_animation_length - 0.001), true)
 	_spieler.pause()
-	_ansehen(smoothstep(6.2, 7.3, zeit))
 	var auf: float = smoothstep(Zeit.LEUCHTEN.x, Zeit.LEUCHTEN.y, zeit)
 	# die Farbe wechselt ganz hinter den geschlossenen Lidern, danach steigt nur noch die Kraft
 	var blau: float = smoothstep(Zeit.LEUCHTEN.x, Zeit.LIDER_AUF.x, zeit)
-	var kraft: Dictionary = {"fn_auge": 0.25, "fn_iris": 3.6, "fn_iris_rand": 2.0, "fn_glanz": 2.0}
-	for mat: BaseMaterial3D in _augen:
-		mat.albedo_color = _augen[mat][0].lerp(Color(0.02, 0.06, 0.14), blau)
-		mat.emission = _augen[mat][1].lerp(BLAU if mat.resource_name != "fn_glanz" else Color(0.75, 0.92, 1.0), blau)
-		mat.emission_energy_multiplier = lerpf(1.0, kraft[mat.resource_name], auf)
-	_hell = lerpf(1.0, 0.42, smoothstep(8.8, 10.2, zeit))
+	_augen_stellen(zeit, blau, auf)
+	_hell = lerpf(1.0, 0.42, Zeit.dunkel(zeit))
 	for l in _lichter:
 		l.light_energy = l.get_meta("voll") * _hell
 	# Schein der Augen auf Lid und Wange; hinter den geschlossenen Lidern nur eine Ahnung davon
