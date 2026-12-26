@@ -1,6 +1,6 @@
 # Mission I.3: Unter eigenem Dach (Arbeitstitel)
 
-Stand 2026-12-23, gebaut am selben Tag, Abnahme offen. Nach der neuen Fassung des Nutzers; ersetzt
+Stand 2026-12-23, gebaut am selben Tag, vorerst abgenommen 2026-12-26, Texte ändern sich noch. Nach der neuen Fassung des Nutzers; ersetzt
 „Zweihundert Scheite“ (Holzrennen, dann Verteidigung). Was ich ergänzt habe, steht unter „Eigene
 Vorschläge“. Werte und Bezeichner: `docs/game_spec.md` „Mission I.3“.
 

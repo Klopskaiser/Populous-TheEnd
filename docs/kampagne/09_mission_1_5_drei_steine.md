@@ -241,7 +241,7 @@ die Gürtel bleiben so (Stärke bestätigt). In jeder Grube steht ein leerer Ste
 | 3 | Welt Dornenwelt (**gebaut 2026-12-24**) | der Welttest zeigt: ohne Roden kein Weg zum Hügel, ohne Ramme keiner in den Ring |
 | 4 | Spielbarer Kern von der Landung bis zum Sieg (**gebaut und vom Nutzer angespielt 2026-12-24**) | `-- mission=wolf_5` läuft durch; **dann kurz anspielen** |
 | 5 | Wachstum und Stärke abstimmen (**vom Nutzer 2026-12-24: „stärke passt so“, nichts geändert**) | der Bot gewinnt zügig gespielt und verliert, wenn er trödelt |
-| 6 | Szenen, Texte, Platzhalterstimmen, Menütext (**gebaut 2026-12-24**, Abnahme offen) | in Bildern angesehen |
+| 6 | Szenen, Texte, Platzhalterstimmen, Menütext (**gebaut 2026-12-24**, vorerst abgenommen 2026-12-26, Texte ändern sich noch) | in Bildern angesehen |
 | 7 | Start aus dem Menü (**freigeschaltet 2026-12-24**), Übergang nach I.6 (**seit 2026-12-25**, I.6 übernimmt die Mitgenommenen), Testsuite, Doku | von Hand gespielt und abgenommen |
 
 **Gemessen in Schritt 4** (Bot, einzelne Läufe, keine Abstimmung):

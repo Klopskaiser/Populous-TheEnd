@@ -428,7 +428,7 @@ diese sechs Hauptkampagnen.
   ihre Karte. Bäume und Gebäude sind die Modelle des Spiels. Eine neue Welt braucht dort einen Eintrag.
   Ausnahme Kahle Höhe (seit 2026-12-25, Nutzer: „planet passt nicht“; neue Fassung am selben Tag abgenommen): Sie liest die Orte aus `WorldKahleHoehe` (`_bare_height`, `_bare_heights`) und zeigt Festung,
   Straße mit dem Wagen und den Steinen, Geländestufe, Serpentinen, Siedlung und Totem statt der alten Kuppe mit Steinkreis.
-- **Wasser der Planeten** (Nutzervorgabe 2026-12-24; Abnahme offen): Der Fels unter der Scheibe ragt nie durch den Wasserfall
+- **Wasser der Planeten** (Nutzervorgabe 2026-12-24; abgenommen 2026-12-26): Der Fels unter der Scheibe ragt nie durch den Wasserfall
   (`_behind_fall`, Abstand `FALL_CLEARANCE`, geprüft in `test_campaign_screen.gd`), und keine Linie läuft gleichzeitig rund um die Kante: In
   `campaign_water.gdshader` hat jede Strähne eigene Phase und eigenes Tempo. Oben ist die Kante geschlossenes Wasser, darunter franst sie aus. Die Schaumfarbe
   steht als `water_foam` in `LOOKS` (Glutpfad gelb statt weiß). Bilder: `tests/diag_planet_water_look.gd`.
@@ -452,14 +452,25 @@ diese sechs Hauptkampagnen.
   Tänzerin. `idle` (5,5 s): wacher Blick zur Seite mit aufgestelltem, zitterndem Kragen, dann ein Blick auf den Betrachter mit zuckender
   Schwanzspitze; `idle_b` (8 s, vom Nutzer aus drei Vorschlägen gewählt): Gewicht auf dem anderen Bein als in `idle`, sie setzt den rechten Fuß vor, klopft ungeduldig mit den Zehenkrallen, und der Schwanz peitscht einmal. Nach jeder Ruhe kommt eine von acht Einlagen: `claws` (mustert ihre Krallen,
   sieht dann von oben herab auf den Betrachter), `stalk` (erstarrt, duckt sich wie vor dem Sprung, richtet sich gelassen auf),
-  `gesture` (Brüllen), `turn` (dreht sich mit kleinen Schritten um sich selbst, hält inne und blickt über die Schulter), `ember`
+  `gesture` (Brüllen), `turn` (7 s, schwungvolle Drehung auf den Zehenballen eines Fußes, siehe unten), `ember`
   (kleine Flamme mit Rauch, wischt sich danach mit dem Handrücken über das Maul), `tail` (holt den Schwanz nach vorn und streicht
-  darüber), `dance` (Krallenbögen im Ausfallschritt, schnelle Drehung, tiefe Endpose), `stretch` (Katzenstreckung). Ein Sonnengruß war
+  darüber), `dance` (9 s, Krallenbögen im Ausfallschritt, Drehung auf den Zehenballen, tiefe Endpose), `stretch` (Katzenstreckung). Ein Sonnengruß war
   vorgeschlagen und ist abgelehnt. Flamme und Rauch zeichnet `EmberBreath` (`shaders/ember_jet.gdshader`) nach der Zeit des Clips.
-- **Einlagen der übrigen** (Nutzervorgabe 2026-12-24: mehr Bewegungen; Abnahme offen): Die **Fuchsmagierin** wirft ihr Fuchsfeuer hoch und fängt
+- **Einlagen der übrigen** (Nutzervorgabe 2026-12-24: mehr Bewegungen; vorerst abgenommen 2026-12-26, der Nutzer ändert später noch): Die **Fuchsmagierin** wirft ihr Fuchsfeuer hoch und fängt
   es mit der anderen Hand (`toss`, 8,4 s), macht einen Mäuselsprung und findet nichts (`pounce`, 11 s), putzt sich Ohr und Wange (`groom`, 8,2 s)
   und dreht sich mit kleiner Verneigung (`twirl`, 7,3 s). Die **Harpie** putzt ihren Flügel (`preen`, 9,6 s) und balzt mit aufgefächerten Flügeln und Ruf
   (`display`, 8,8 s). Die **Feenkönigin** landet zu einer Arabesque auf der Spitze (`arabesque`, 11 s).
+- **Neue Einlagen und Drehungen** (Nutzervorgabe 2026-12-26, am selben Tag vorerst abgenommen, der Nutzer ändert später noch): Die Drehungen der **Drachenmaid** in `turn` und `dance` waren
+  „viel zu clunky“; sie holt jetzt Schwung und dreht sich in einem Zug auf einem Fuß, der Schwanz zieht nach.
+  Zehen und Zehenballen bleiben dabei auf dem Boden (Nutzervorgabe: nur auf der Krallenspitze hätte sie keine Balance), das Bein darf durchgedrückt sein. Neu sind 13 Clips.
+  **Wölfin:** Spielaufforderung mit tiefer Brust und wedelnder Rute (`playbow`, 9,3 s), Krallen am Fels wetzen (`whet`, 10,5 s), die eigene Rute jagen
+  (`chase`, 10,8 s). **Lamia:** Vorschnellen
+  und Zubeißen (`strike`, 10 s). **Fuchsmagierin:** drei kreisende Fuchsfeuer, die sich in der Hand vereinen (`ring`, 10,6 s),
+  sich auf der Seite einrollen und schlafen, einmal aufschrecken (`curl`, 13,6 s), sich hinter der eigenen Rute verstecken und hervorlugen (`peek`, 10,4 s). **Harpie:** Flügel und Bein
+  strecken (`stretch`, 9,8 s), nach einer Fliege schnappen (`snap`, 8,6 s), auf einem Bein einnicken und fast umkippen (`doze`, 10,4 s).
+  **Feenkönigin** (nichts mit Ballett oder Turnübungen, auch am Boden; sie hat kein Gesicht und lacht deshalb nur mit dem Körper): landen, Purzelbaum, benommen
+  sitzen, Arme hochreißen (`tumble`, 9,8 s), anschleichen, erschrecken, lachen (`sneak`, 11,6 s), mit der Hand den Flügel glattstreichen (`preen`, 11,2 s).
+  Damit haben alle acht Einlagen, nur die Lamia sieben; das Umschlingen für sie hat der Nutzer verworfen, eine andere Idee steht aus. Der Bildrand der Bühne ist breiter (`ShamanStage.MARGIN` 230 statt 136), sonst schnitte er die Schwanzspitze ab.
 - **Flügel und Körper der Feenkönigin** (Nutzervorgabe 2026-12-25: die alten waren „ziemlich grob, clippen und sitzen nicht ganz richtig“; Form
   „Falter“ gewählt, abgenommen am selben Tag): breite, durchscheinende Flügel in Stammesfarbe mit Adern und Tupfen, die je nach Blickwinkel schimmern
   (`shaders/fairy_wing.gdshader`, `ShamanStage.wing_material`), aus einem Ansatz am Rücken. Die Spitzen biegen sich und laufen dem Schlag und jeder Drehung
@@ -527,7 +538,7 @@ diese sechs Hauptkampagnen.
   Vogel. Haar und Scheitelfedern tragen die Stammesfarbe.
   Rückmeldung am selben Tag („schon recht gut“) und umgesetzt: der **Körper ist 15 % schmaler** (Kopf, Arme und Dicke der Beine bleiben);
   sie **scharrt mit den Krallen am Boden** (`scratch`, dreimal rechts, zweimal links; in den Sprites Teil von `idle`) und **springt in die
-  Luft und fliegt sechs Flügelschläge auf der Stelle, die Beine angezogen** (`flutter`, nur im Menü). Abnahme der Bewegungen offen.
+  Luft und fliegt sechs Flügelschläge auf der Stelle, die Beine angezogen** (`flutter`, nur im Menü). Harpie samt weißen Schwingen abgenommen 2026-12-26.
 - **Bewegungen der Feenkönigin im Menü** (Nutzervorgabe 2026-12-23, abgenommen 2026-12-24): Sie **winkt dem Betrachter im Fliegen zu** (`wave`, 7,5 s, sie steigt
   und wendet sich ihm zu), **landet für eine Pirouette** (`pirouette`, 10,8 s, drei Umdrehungen **ganz auf der flachen Schuhspitze** (Nutzervorgabe am selben Tag; der Fuß wölbt sich dabei in einem leichten Bogen, der Knöchel knickt nicht ab, Nutzervorgabe 2026-12-24), der Kopf hält den Blick,
   Schlusspose und kleine Verneigung) und **landet für eine Dehnübung** (`stretch`, 16,5 s, lang strecken auf halber Spitze, zu beiden Seiten
@@ -701,7 +712,7 @@ in I.1) oder `-- mission=wolf_2`. Einziger Zauber ist der **Feuerball**, Gebäud
 - **Prüfung:** `tests/test_mission_wolf2.gd`, `test_prison_cage.gd`, `test_world_spanwelt.gd`; Bot
   `tests/diag_mission_wolf2.gd -- seed=1 [barracks=0]`; Bilder `tests/diag_mission_wolf2_look.gd -- <ordner> [orte|ende]`
   und für die Eröffnung `-- mission=wolf_2 mission-shots=<ordner>`.
-- **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
+- **Stand:** vom Nutzer vorerst abgenommen 2026-12-26 (funktioniert; vor allem die Texte ändern sich noch). **Offen:** Sprachaufnahmen; Spielstand in der Mission.
 
 ### Mission I.3 „Unter eigenem Dach“ (Nutzervorgabe und gebaut 2026-12-23)
 
@@ -725,7 +736,7 @@ Vorgaben und Vorschläge in `docs/kampagne/07_mission_1_3_dorf.md`. Start über 
 - **Wetter:** beginnt im Nebel (`MissionCatalog` „weather“). Ist das Dorf groß genug, klart es auf, und die Patrouille sieht es.
 - **Prüfung:** `tests/test_mission_wolf3.gd`, `test_world_nebeltal.gd`; Bot `tests/diag_mission_wolf3.gd` (Argumente im Kopf);
   Bilder `tests/diag_mission_wolf3_look.gd -- <ordner> <dorf|patrouille|spiegel|abschied>`.
-- **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
+- **Stand:** vom Nutzer vorerst abgenommen 2026-12-26 (funktioniert; vor allem die Texte ändern sich noch). **Offen:** Sprachaufnahmen; Spielstand in der Mission.
 
 ### Mission I.4 „Die Hintertür“ (Nutzervorgabe und gebaut 2026-12-23)
 
@@ -755,12 +766,12 @@ in I.3) oder `-- mission=wolf_4`. Baubar ist zuerst nur die **Hütte**, einziger
   zwei Stufen, Schaum und Gischt, nur Aussehen. Verlauf in `WorldFurtwacht.WATER_PROFILE`.
 - **Prüfung:** `tests/test_mission_wolf4.gd`, `test_world_furtwacht.gd`; Bot `tests/diag_mission_wolf4.gd` (Argumente im Kopf);
   Bilder `tests/diag_mission_wolf4_look.gd -- <ordner> <anfang|holz|raub|marsch|ende>` und `tests/diag_spring_fall_look.gd`.
-- **Offen:** Abnahme durch den Nutzer; Sprachaufnahmen; Spielstand in der Mission.
+- **Stand:** vom Nutzer vorerst abgenommen 2026-12-26 (funktioniert; vor allem die Texte ändern sich noch). **Offen:** Sprachaufnahmen; Spielstand in der Mission.
 
 ### Mission I.5 „Der Dornenring“ (gebaut 2026-12-24)
 
 Konzept und Vorgaben in `docs/kampagne/09_mission_1_5_drei_steine.md`. Spielbar von der Landung bis zum Sieg, Stärke vom Nutzer
-bestätigt (2026-12-24), mit Szenen, Menütext und Planet (Abnahme offen). Seit 2026-12-24 (Freigabe des Nutzers) startbar aus dem Kampagnenmenü
+bestätigt (2026-12-24), mit Szenen, Menütext und Planet (vorerst abgenommen 2026-12-26, Texte ändern sich noch). Seit 2026-12-24 (Freigabe des Nutzers) startbar aus dem Kampagnenmenü
 (Planet `dornenwelt`) oder mit `-- mission=wolf_5`. Ein Sieg speichert die Mitgenommenen und die Antwort zum Hauptmann (`CampaignProgress`), I.6 kann beides abfragen.
 
 - **Welt** `WorldDornenwelt` („dornenwelt“, 288 Zellen, kein Wasser, trockenes Gras, violetter Nebel): Landung im Süden, zugewachsenes

@@ -16017,7 +16017,7 @@ Nutzervorgabe, Regeln in `docs/game_spec.md` §4.
   mit 1000. Tests `test_tree_cap.gd`, Werte in der Spec §5 „Obergrenzen für Bäume und Farne“.
 - Danach auf Nutzerwort: `MapFlora` pflanzt Farne auch auf Fels (wachsen und sprießen konnten sie dort schon), Vier Rampen
   bekommt dadurch 120.
-- Abnahme durch den Nutzer offen: Wirkung der Einschläge in Bewegung, Menge der Flora, Halle.
+- Abnahme durch den Nutzer offen: Wirkung der Einschläge in Bewegung, Menge der Flora. Die Halle ist abgenommen (2026-12-26).
 
 ### 2026-12-22: Affenrudel größer, Teilung wird wiederholt
 
@@ -16793,3 +16793,14 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
 - Prüfung: Katapult trifft bei allen drei Höhen von selbst und auf Befehl und hält 15,7 bis 29,9 m vor dem Rand; Luftschiff trifft in allen Fällen.
   `test_catapult_and_deck_firewarriors_reach_farther_at_big_golems` umgestellt und ergänzt; Testsuite in acht Teilen 23952 bestanden, 0 fehlgeschlagen;
   Ladecheck ohne Fehler. Spieltest offen.
+
+## Neue Einlagen im Kampagnenmenü (2026-12-26, vorerst abgenommen)
+
+- **Gebaut:** zehn neue Clips (Wölfin `playbow`, `whet`; Lamia `strike`; Füchsin `ring`; Harpie `stretch`, `snap`, `doze`; Fee `tumble`, `sneak`, `preen`) und
+  `turn`/`dance` der Drachenmaid neu mit Drehung in einem Zug. Beschreibung in `docs/game_spec.md` (Kampagnenmenü). `ShamanStage.MARGIN` 230 statt 136.
+- **Erkenntnis:** Sprünge zwischen zwei Bildern findet `menue messen` nicht; im GLB gemessen, fiel ein Sprung der Hand von 72 cm in `preen` auf (behoben).
+- **Geprüft:** Hände frei (Fee: eine Stelle 3,6 mm in `sneak`), Anschluss an die Ruhe höchstens 12 mm, Bilder im Menü; Ladecheck ohne Fehler; Testsuite 25552 bestanden, 0 fehlgeschlagen,
+  nach den letzten Korrekturen nur noch die Kampagnentests (7379 bestanden, 0 fehlgeschlagen).
+- **Zweite Runde am selben Tag:** Drachenmaid dreht mit aufliegenden Zehen und Zehenballen statt auf der Krallenspitze; Rutenjagd (`chase`), Einrollen (`curl`), Versteckspiel (`peek`) gebaut.
+  Umschlingen (Lamia) verworfen, ihr achter Clip steht aus. Geprüft: Anschluss 0,0 mm, keine Sprünge, Bilder im Menü, Ladecheck, Kampagnentests 7859 bestanden, 0 fehlgeschlagen.
+  Bekannt: In `curl` streift die Rute beim Hinlegen und Aufstehen Rock und Körper (gemessen bis 95 mm), sie reicht nicht bis zur Schnauze; in `peek` Fell bis 8 mm im Oberarm, in `chase` Hand 5 mm im Fell.

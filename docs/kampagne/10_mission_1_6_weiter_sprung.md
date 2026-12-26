@@ -406,7 +406,7 @@ Die Harpie spricht hier zum ersten Mal und braucht eine eigene Platzhalterstimme
 | Schritt | Ergebnis | Fertig, wenn |
 |---|---|---|
 | 0 | Konzept abgenommen | die Fragen unten beantwortet sind |
-| 1 | Welt Kahle Höhe: **gebaut 2026-12-24**, Abnahme offen; Steinmännchen und das Totem selbst fehlen noch | der Welttest zeigt: alle Orte erreichbar, Festung nur über die Rampe, der kürzeste Weg vom Tor zur Siedlung führt über die Serpentinen und ist 440 bis 490 m lang, Pflanzboden an beiden Förstereien, keine wilden Bäume außerhalb der zwei Orte |
+| 1 | Welt Kahle Höhe: **gebaut 2026-12-24**, Mission abgenommen 2026-12-25; Steinmännchen und das Totem selbst fehlen noch | der Welttest zeigt: alle Orte erreichbar, Festung nur über die Rampe, der kürzeste Weg vom Tor zur Siedlung führt über die Serpentinen und ist 440 bis 490 m lang, Pflanzboden an beiden Förstereien, keine wilden Bäume außerhalb der zwei Orte |
 | 2 | Bausteine: Wölfin gesperrt, Harpie per Skript, Reh als Führer: **gebaut 2026-12-24** | jeder einen eigenen Test hat |
 | 3 | Erste Hälfte spielbar: Überfall, Rückzug, Verteidigung bis Ende der Schlacht: **gebaut 2026-12-24**, vom Nutzer noch nicht angespielt | `-- mission=wolf_6` läuft bis dahin; **dann kurz anspielen** |
 | 4 | Zweite Hälfte: Fährte, Totem, Mana für den Sprung (erst 200, seit demselben Tag 1000), Schluss schlicht: **gebaut 2026-12-24**, vom Nutzer noch nicht angespielt | die Mission von Anfang bis Ende läuft; **noch einmal anspielen** |
