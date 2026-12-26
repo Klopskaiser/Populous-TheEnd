@@ -393,16 +393,16 @@ func test_shaman_clips_take_turns() -> void:
 		for clip in ShamanStage.CALM_IDLES:
 			check(stage._player.get_animation(clip).length < 10.0, "%s: %s is short, something happens every few seconds" % [kind, clip])
 	stage.show_shaman(ShamanKind.LAMIA)
-	check(stage._extras == (["gesture", "tail", "threat", "dance", "spring", "yawn"] as Array[String]),
-		"the lamia has five (user spec 2026-12-24): %s" % [stage._extras])
+	check(stage._extras == (["gesture", "tail", "threat", "dance", "spring", "yawn", "strike"] as Array[String]),
+		"the lamia has seven (user spec 2026-12-26): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.HARPY)
-	check(stage._extras == (["scratch", "gesture", "flutter", "preen", "display"] as Array[String]), "the harpy has five (user spec 2026-12-24): %s" % [stage._extras])
+	check(stage._extras == (["scratch", "gesture", "flutter", "stretch", "preen", "display", "snap", "doze"] as Array[String]), "the harpy has eight (user spec 2026-12-26): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.FAIRY_QUEEN)
-	check(stage._extras == (["wave", "pirouette", "gesture", "stretch", "arabesque"] as Array[String]), "the fairy queen has five (user spec 2026-12-24): %s" % [stage._extras])
+	check(stage._extras == (["wave", "pirouette", "gesture", "stretch", "preen", "arabesque", "tumble", "sneak"] as Array[String]), "the fairy queen has eight (user spec 2026-12-26): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.FOX_MAGE)
-	check(stage._extras == (["gesture", "toss", "pounce", "groom", "twirl"] as Array[String]), "the fox mage has five (user spec 2026-12-24): %s" % [stage._extras])
+	check(stage._extras == (["gesture", "toss", "pounce", "groom", "twirl", "ring", "curl", "peek"] as Array[String]), "the fox mage has eight (user spec 2026-12-26): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.WEREWOLF)
-	check(stage._extras == (["track", "gesture", "stretch", "itch", "swipe"] as Array[String]), "the werewolf has five (user spec 2026-12-24): %s" % [stage._extras])
+	check(stage._extras == (["track", "gesture", "stretch", "itch", "swipe", "playbow", "whet", "chase"] as Array[String]), "the werewolf has eight (user spec 2026-12-26): %s" % [stage._extras])
 	stage.show_shaman(ShamanKind.DRAGON_MAID)
 	check(stage._extras == (["claws", "stalk", "gesture", "turn", "ember", "tail", "dance", "stretch"] as Array[String]),
 		"the dragon maid has eight (user spec 2026-12-24): %s" % [stage._extras])

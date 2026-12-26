@@ -4,14 +4,15 @@
 Statt der verschraenkten Arme (vom Nutzer abgelehnt) laesst sie in `idle` eine blaue Flamme ueber der offenen
 Hand aufgehen. Die Flamme haengt an zwei eigenen Knochen: `feuer` (Lage und Groesse) und `feuer2` (Spitze, wiegt
 sich). Ausserhalb der Geste ist sie auf ein Tausendstel verkleinert. Die Haltung setzt Pose.feuer = (Ort, Groesse,
-Neigung x, Neigung y, Streckung); menue._clip() schreibt daraus die Schluessel."""
+Neigung x, Neigung y, Streckung); menue._clip() schreibt daraus die Schluessel. Seit 2026-12-26 gibt es zwei weitere
+Flammen an `feuerb`, `feuerc` (Pose.feuer_mehr, Liste wie Pose.feuer), nur der Feuerreigen (fuchs_menue.fuchs_ring) zeigt sie."""
 import math
 
 import bmesh
 import bpy
 from mathutils import Quaternion, Vector
 
-KNOCHEN = ('feuer', 'feuer2')
+KNOCHEN = ('feuer', 'feuer2', 'feuerb', 'feuerb2', 'feuerc', 'feuerc2')       # je Flamme Lage und Spitze
 AUS = 0.001
 HOCH = 0.215                    # Hoehe der ganzen Flamme (m)
 # (Material, Groesse, Farbe, Leuchten, Deckkraft)
@@ -65,17 +66,24 @@ def anlegen(sk):
     bpy.context.view_layer.objects.active = sk
     sk.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT')
-    unten = sk.data.edit_bones.new('feuer')
-    unten.head, unten.tail = (0, 0, 0), (0, 0, HOCH * 0.40)
-    spitze = sk.data.edit_bones.new('feuer2')
-    spitze.head, spitze.tail, spitze.parent = unten.tail, (0, 0, HOCH), unten
+    for n, m in zip(KNOCHEN[::2], KNOCHEN[1::2]):
+        unten = sk.data.edit_bones.new(n)
+        unten.head, unten.tail = (0, 0, 0), (0, 0, HOCH * 0.40)
+        spitze = sk.data.edit_bones.new(m)
+        spitze.head, spitze.tail, spitze.parent = unten.tail, (0, 0, HOCH), unten
     bpy.ops.object.mode_set(mode='OBJECT')
     for n in KNOCHEN:
         sk.pose.bones[n].rotation_mode = 'QUATERNION'
     bm = bmesh.new()
-    for i, schicht in enumerate(SCHICHTEN):
-        for z in ZUNGEN:
-            _zunge(bm, z, schicht[1], i)
+    flamme = bm.verts.layers.int.new('flamme')
+    for j in range(len(KNOCHEN) // 2):
+        davor = len(bm.verts)
+        for i, schicht in enumerate(SCHICHTEN):
+            for z in ZUNGEN:
+                _zunge(bm, z, schicht[1], i)
+        bm.verts.ensure_lookup_table()
+        for v in bm.verts[davor:]:
+            v[flamme] = j
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('Fuchsfeuer')
     bm.to_mesh(me)
@@ -85,26 +93,32 @@ def anlegen(sk):
     ob = bpy.data.objects.new('Fuchsfeuer', me)
     bpy.context.collection.objects.link(ob)
     gruppen = [ob.vertex_groups.new(name=n) for n in KNOCHEN]
+    welche = me.attributes['flamme'].data
     for v in me.vertices:
+        j = 2 * welche[v.index].value
         u = min(1.0, max(0.0, (v.co.z / HOCH - 0.18) / 0.45))
         u = u * u * (3 - 2 * u)
-        gruppen[0].add([v.index], 1.0 - u, 'REPLACE')
-        gruppen[1].add([v.index], u, 'REPLACE')
+        gruppen[j].add([v.index], 1.0 - u, 'REPLACE')
+        gruppen[j + 1].add([v.index], u, 'REPLACE')
+    me.attributes.remove(me.attributes['flamme'])
     ob.parent = sk
     ob.modifiers.new('Skelett', 'ARMATURE').object = sk
     return ob
 
 
 def setzen(sk, p):
-    """Schreibt Pose.feuer in die Knochen (fehlt sie, ist die Flamme aus)."""
-    ort, gross, nx, ny, streck = getattr(p, 'feuer', None) or (Vector((0, 0, 1.0)), AUS, 0.0, 0.0, 1.0)
-    a, b = (sk.pose.bones[n] for n in KNOCHEN)
-    ruhe = sk.data.bones['feuer'].matrix_local.to_quaternion()
-    a.location = ruhe.inverted() @ Vector(ort)
-    a.scale = (max(gross, AUS),) * 3
-    neigung = Quaternion((1, 0, 0), math.radians(nx)) @ Quaternion((0, 1, 0), math.radians(ny))
-    b.rotation_quaternion = ruhe.inverted() @ neigung @ ruhe
-    b.scale = (1.0, streck, 1.0)                 # y laeuft den Knochen entlang
+    """Schreibt Pose.feuer und Pose.feuer_mehr in die Knochen (was fehlt, ist aus)."""
+    aus = (Vector((0, 0, 1.0)), AUS, 0.0, 0.0, 1.0)
+    flammen = [getattr(p, 'feuer', None) or aus] + list(getattr(p, 'feuer_mehr', None) or [])
+    for i in range(len(KNOCHEN) // 2):
+        ort, gross, nx, ny, streck = (flammen[i] if i < len(flammen) else None) or aus
+        a, b = (sk.pose.bones[n] for n in KNOCHEN[2 * i:2 * i + 2])
+        ruhe = sk.data.bones[KNOCHEN[2 * i]].matrix_local.to_quaternion()
+        a.location = ruhe.inverted() @ Vector(ort)
+        a.scale = (max(gross, AUS),) * 3
+        neigung = Quaternion((1, 0, 0), math.radians(nx)) @ Quaternion((0, 1, 0), math.radians(ny))
+        b.rotation_quaternion = ruhe.inverted() @ neigung @ ruhe
+        b.scale = (1.0, streck, 1.0)             # y laeuft den Knochen entlang
 
 
 def flackern(t, gross):

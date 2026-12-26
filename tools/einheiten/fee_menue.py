@@ -31,7 +31,7 @@ from mathutils import Quaternion, Vector
 import bewegung as B
 import fee_clips as F
 from bewegung import X, Z, P, pose, rumpf
-from menue_clips import fee_idle, huelle
+from menue_clips import fee_idle, greifen, huelle
 
 V = Vector
 IDLE = 6.0                  # Dauer eines Teils der Ruhe (menue.CLIPS)
@@ -1018,6 +1018,309 @@ def fee_arabesque(fig, t, dauer):
 
 
 # =============================================================================
+# Bausteine fuer Purzelbaum, Anschleichen und Fluegelputzen (seit 2026-12-26)
+# =============================================================================
+
+def rollen(p, grad):
+    """Dreht die ganze Figur um die Querachse durch das Becken (+ = vorwaerts), innerhalb ihrer Blickrichtung `gier`."""
+    g = B.q([(Z, p.gier)])
+    r = g @ B.q([(X, grad)]) @ g.inverted()
+    p.L['hips'] = r @ p.L['hips']
+    for n in p.W:
+        p.W[n] = r @ p.W[n]
+    return p
+
+
+def fluegel_stellen(p, s, hub, oben, weg=0.0, anteil=1.0, seiten=None):
+    """Stellt die Fluegel der Seite s unabhaengig vom Schlag. hub: (oberer, unterer) Fluegel, Grad nach oben, oben: Grad nach hinten
+    (- = nach vorn), weg: vom Ruecken weggekippt."""
+    e = '.L' if s > 0 else '.R'
+    if anteil > 0.0:
+        for n, h, o in zip(('wing_up', 'wing_low'), hub, oben):
+            p.L[n + e] = p.L[n + e].slerp(B.q([(B.Y, -s * h), (Z, s * o), (X, weg)]), anteil)
+
+
+
+def _proben(fig):
+    """Jeder achte Punkt des Koerpers ohne die Fluegel samt Gewichten, fuer den tiefsten Punkt einer Haltung."""
+    if _flaeche.get('proben_fig') is not fig:
+        me = fig.koerper.data
+        namen = [g.name for g in fig.koerper.vertex_groups]
+        punkte = []
+        for v in list(me.vertices)[::8]:
+            w = [(namen[g.group], g.weight) for g in v.groups if g.weight > 0.0 and namen[g.group] in fig.eltern]
+            if w and not any(n.startswith('wing') for n, _ in w):
+                punkte.append((tuple(v.co), w))
+        knochen = sorted({n for _, w in punkte for n, _ in w})
+        gewicht = np.zeros((len(punkte), len(knochen)))
+        for i, (_, w) in enumerate(punkte):
+            for n, g in w:
+                gewicht[i, knochen.index(n)] = g
+        _flaeche.update(proben_fig=fig, proben=dict(ort=np.array([o for o, _ in punkte]), knochen=knochen, gewicht=gewicht / gewicht.sum(axis=1, keepdims=True)))
+    return _flaeche['proben']
+
+
+def tiefster(fig, p):
+    """Hoehe des tiefsten Punkts (ohne Fluegel) in der Haltung p, in der Welt."""
+    return float(_verformen(fig, p, _proben(fig))[:, 2].min()) + fig.h0.z + p.ort.z
+
+
+# =============================================================================
+# Purzelbaum
+# =============================================================================
+
+ROLLT = [(2.62, 0.0), (2.95, 38.0), (3.30, 128.0), (3.62, 236.0), (3.95, 322.0), (4.25, 366.0), (4.55, 354.0), (4.85, 361.0), (5.10, 360.0)]
+AM_BODEN = (2.30, 2.62, 7.20, 7.45)         # dazwischen liegt der tiefste Punkt genau auf dem Boden
+_hoehe = {}
+
+
+def _purzeln(fig, t, dauer, ablage=True):
+    """Haltung ohne und mit Bodenhoehe (die Hoehe kommt aus _hoehe)."""
+    hocke = beide(seit=0.03, vor=0.02, aus=14, knie=16, fuss=0.0, zeh=0.0, hoch=0.0)
+    stand = beide(seit=0.045, vor=0.02, aus=18, knie=20)
+    kugel = beide(vor=0.20, seit=0.0, aus=6, knie=8, fuss=-30.0, zeh=-46.0, hoch=0.04)
+    sitz = beide(vor=0.30, seit=0.03, aus=10, knie=12, fuss=0.0, zeh=0.0, hoch=0.0)
+    haelt = dict(ab=26, vor=74, dreh=30, beuge=70, hand_knick=0)
+    stuetzt = dict(ab=16, vor=92, dreh=4, beuge=22, hand_knick=0)
+    keys = landen(1.30, tief=-0.06, stand=stand) + [
+        (0.35, dict(gier=0.0, py=0.0)), (1.10, dict(gier=48.0, py=0.0, px=0.0)),
+        (0.65, arme(ab=48, vor=0, dreh=4, beuge=20)),
+        (1.30, dict(FLUEGEL_AN, x=0.0, y=0.0, vor=0, kopf_nick=4)),
+        # holt mit den Armen aus, geht in die Hocke, stuetzt sich ab
+        (1.85, dict(z=-0.02, vor=-5, kopf_nick=-8, becken_vor=0, y=0.0, **arme(ab=60, vor=110, dreh=-20, beuge=14, hand_knick=0))),
+        (1.85, dict(fl_mitte=40, fl_weite=10)),
+        (2.30, dict(hocke, z=-0.40, y=0.06, vor=34, becken_vor=20, kopf_nick=10, **arme(**stuetzt))),
+        (2.62, dict(hocke, z=-0.52, y=0.06, vor=48, becken_vor=34, kopf_nick=34, **arme(**stuetzt))),
+        (2.80, beide(fuss=-34.0, zeh=0.0, hoch=0.0, vor=0.02)),
+        # als Kugel herum
+        (3.15, dict(kugel, z=-0.62, y=0.05, vor=62, becken_vor=20, kopf_nick=44, **arme(**haelt))),
+        (3.80, dict(kugel, z=-0.64, y=0.05, vor=60, becken_vor=14, kopf_nick=40, **arme(**haelt))),
+        (2.80, arme(ab=33, vor=86, dreh=4, beuge=26, hand_knick=0)), (4.02, arme(ab=74, vor=46, dreh=8, beuge=36, hand_knick=0)),
+        # sitzt
+        (4.25, dict(sitz, z=-0.918, y=0.05, vor=22, becken_vor=-4, kopf_nick=8, **arme(ab=56, vor=10, dreh=0, beuge=30, hand_knick=0))),
+        (4.75, dict(sitz, vor=16, becken_vor=-6, kopf_nick=-4)),
+        # benommen: der Kopf kreist, dann schuettelt sie ihn
+        (4.70, arme(ab=52, vor=-28, dreh=0, beuge=22, hand_knick=-6)),
+        (5.95, dict(kopf_dreh=0.0)), (6.08, dict(kopf_dreh=24.0)), (6.22, dict(kopf_dreh=-24.0)), (6.36, dict(kopf_dreh=20.0)), (6.50, dict(kopf_dreh=-12.0)), (6.64, dict(kopf_dreh=0.0)),
+        (6.60, arme(ab=52, vor=-28, dreh=0, beuge=22, hand_knick=-6)),
+        # reisst die Arme hoch: geschafft!
+        (6.75, dict(sitz, z=-0.918, y=0.05, vor=20, becken_vor=-6, kopf_nick=4)),
+        (7.05, dict(vor=2, kopf_nick=-16, **arme(ab=140, vor=0, dreh=-60, beuge=16, hand_knick=0))),
+        (7.60, dict(sitz, z=-0.918, y=0.05, vor=2, becken_vor=-6, kopf_nick=-16, **arme(ab=144, vor=0, dreh=-60, beuge=14, hand_knick=0))),
+        # die Fluegel tragen sie aus dem Sitz hoch
+        (7.60, dict(fl_mitte=40, fl_weite=30)), (9.40, dict(fl_mitte=38, fl_weite=28)),
+        (8.05, dict(vor=12, becken_vor=4, kopf_nick=2, **arme(ab=62, vor=10, dreh=0, beuge=20, hand_knick=-6))),
+        (8.60, dict(z=-0.20, y=0.02, gier=48.0, px=0.0, py=0.0, **beide(vor=0.06, seit=0.0, fuss=-50.0, zeh=-72.0, aus=4, knie=6))),
+    ]
+    keys += hand((0.65, 3, 6), (1.25, 13, 30), (1.85, 2, 2), (2.35, 0, 4), (3.10, 12, 34), (3.90, 12, 34), (4.35, 2, 6), (5.40, 4, 10), (6.70, 12, 28), (7.10, 1, -4), (7.60, 4, 6), (8.10, 13, 32), (9.0, 6, 14))
+    rollt = 0.0 if t <= ROLLT[0][0] or t >= ROLLT[-1][0] else fluss(ROLLT, t)
+    benommen = huelle(t, 4.65, 5.00, 5.70, 6.00)
+    w = 2 * math.pi * (t - 4.7) / 0.72
+
+    def zusatz(k):
+        k['kopf_nick'] += 11.0 * benommen * math.cos(w)
+        k['kopf_seit'] += 13.0 * benommen * math.sin(w)
+        k['seit'] += 3.5 * benommen * math.sin(w - 0.9)
+        k['vor'] += 2.5 * benommen * math.cos(w - 0.9)
+        # sie rollt ueber die Insel: hinten ab, vorn an; im Aufsteigen wieder zur Mitte
+        lauf = fluss([(0.0, 0.0), (1.10, 0.27), (2.62, 0.27), (3.30, 0.08), (3.95, -0.16), (4.40, -0.20), (7.60, -0.20), (8.80, 0.0), (dauer, 0.0)], t)
+        g = B.q([(Z, k['gier'])]) @ V((0.0, lauf, 0.0))
+        k['px'], k['py'] = g.x, g.y
+        if ablage:
+            k['flug'] += huelle(t, *AM_BODEN) * (float(np.interp(t, *_hoehe['tafel'])) - k['flug'])
+        k['flug'] = max(k['flug'], 0.0) if t < AM_BODEN[0] else k['flug']
+        _hoehe['gier'], _hoehe['flug'] = k['gier'], k['flug']
+    p = abspielen(fig, t, dauer, keys, [(0.7, 1.6), (1.4, 1.9), (2.0, 0.6), (4.3, 0.5), (7.0, 1.2), (7.7, 3.0), (8.8, 2.2)], zusatz)
+    p.gier = _hoehe['gier']
+    if rollt % 360.0:
+        rollen(p, rollt)
+    an = huelle(t, 1.95, 2.50, 6.85, 7.20)
+    # Auf dem Ruecken streichen sie flach am Boden zur Seite: so liegen sie laengs der Rollachse und stossen beim Aufrichten nicht in
+    # die Insel. Im Sitzen haengen sie matt herab.
+    seit, matt = B_weich((t - 3.30) / 0.32), B_weich((t - 3.95) / 0.45)
+    flach = huelle(t, 3.10, 3.40, 3.62, 4.05)               # gemessen: sonst druecken sie 12 cm tief in den Boden
+    for s in (1, -1):
+        fluegel_stellen(p, s, anteil=an, hub=(-122.0 + 80.0 * seit - 22.0 * matt, -52.0 + 76.0 * seit - 30.0 * matt),
+                        oben=(4.0 - 20.0 * flach + 24.0 * matt, 8.0 - 26.0 * flach + 26.0 * matt), weg=16.0 * (1.0 - seit))
+    return p
+
+
+@mit_haenden
+def fee_tumble(fig, t, dauer):
+    """Landet hinten auf der Insel, geht in die Hocke und schlaegt einen Purzelbaum: die Fluegel liegen wie ein Umhang am Ruecken. Sie
+    kommt im Sitzen heraus, ihr ist schwindlig, sie schuettelt den Kopf, reisst die Arme hoch, und die Fluegel tragen sie wieder auf."""
+    if _hoehe.get('fig') is not fig:
+        zeiten = np.linspace(AM_BODEN[0], AM_BODEN[3], 124)
+        werte = []
+        for z in zeiten:
+            p = _purzeln(fig, float(z), dauer, ablage=False)
+            werte.append(_hoehe['flug'] - tiefster(fig, p))
+        _hoehe.update(fig=fig, tafel=(zeiten, werte))
+    return _purzeln(fig, t, dauer)
+
+
+# =============================================================================
+# Anschleichen und Erschrecken
+# =============================================================================
+
+def _schleichen(a, t0, von, nach):
+    """Ein Schritt auf Zehenspitzen: Knie hoch, Spitze voran, weich auf den Ballen."""
+    n = lambda **w: {a + m: x for m, x in w.items()}  # noqa: E731
+    return [(t0, n(vor=von, hoch=0.0, fuss=-36.0, zeh=0.0)), (t0 + 0.24, n(vor=von + 0.45 * (nach - von), hoch=0.17, fuss=-52.0, zeh=-64.0)),
+            (t0 + 0.46, n(vor=nach, hoch=0.02, fuss=-46.0, zeh=-40.0)), (t0 + 0.58, n(vor=nach, hoch=0.0, fuss=-36.0, zeh=0.0))]
+
+
+BUH = 5.75
+BAUCH, BAUCH_INNEN = (0.0, -0.175, 1.06), (0.0, 1.0, 0.0)     # Ort der Hand am Bauch in Ruhelage und wohin ihre Flaeche zeigt
+
+
+@mit_haenden
+def fee_sneak(fig, t, dauer):
+    """Landet hinten auf der Insel, schleicht geduckt auf Zehenspitzen auf den Betrachter zu, erstarrt und sieht sich um, schleicht weiter und
+    springt mit hochgerissenen Armen und offenen Fluegeln auf. Dann lacht sie, nur mit dem Koerper (sie hat kein Gesicht, Nutzervorgabe
+    2026-12-26): vorgebeugt, eine Hand vor dem Kopf, eine am Bauch, die Schultern beben."""
+    hin = -math.degrees(GRAD)
+    b = BUH
+    pfoten = dict(arme('l', ab=24, vor=44, dreh=14, beuge=112, hand_knick=0), **arme('r', ab=22, vor=56, dreh=14, beuge=104, hand_knick=0))
+    andere = dict(arme('l', ab=22, vor=58, dreh=14, beuge=102, hand_knick=0), **arme('r', ab=24, vor=42, dreh=14, beuge=114, hand_knick=0))
+    breit = beide(seit=0.05, aus=12, knie=16)
+    geduckt = dict(z=-0.115, vor=30, becken_vor=12, kopf_nick=-14)
+    lacht = dict(arme('r', ab=20, vor=66, dreh=34, beuge=118, hand_knick=0), **arme('l', ab=30, vor=8, dreh=62, beuge=84, hand_knick=0))
+    keys = landen(1.35, tief=-0.06, stand=beide(seit=0.05, vor=-0.20, aus=12, knie=16)) + [
+        (0.35, dict(gier=0.0)), (1.20, dict(gier=hin)),
+        (0.70, arme(ab=48, vor=0, dreh=4, beuge=20)),
+        (1.35, dict(FLUEGEL_AN, x=0.0, y=0.20, vor=0, kopf_nick=4)),
+        (2.05, dict(geduckt, y=0.24, **pfoten)), (2.05, dict(breit, l_fuss=-36.0, r_fuss=-36.0, l_zeh=0.0, r_zeh=0.0)), (2.05, FLUEGEL_RUHT),
+        *_schleichen('l_', 2.15, -0.20, -0.03), *_schleichen('r_', 2.80, -0.20, 0.07),
+        (2.15, dict(y=0.24, x=0.0)), (2.35, dict(x=-0.045, z=-0.095)), (2.72, dict(y=0.13, x=0.030, z=-0.125, **andere)), (3.02, dict(x=0.045, z=-0.095)), (3.40, dict(y=0.045, x=0.0, z=-0.135, **pfoten)),
+        # erstarrt, nur der Kopf geht nach beiden Seiten
+        (3.42, dict(kopf_dreh=0, vor=32)), (3.62, dict(kopf_dreh=38)), (3.92, dict(kopf_dreh=40)), (4.18, dict(kopf_dreh=-36)), (4.44, dict(kopf_dreh=-38)), (4.62, dict(kopf_dreh=0)),
+        (4.40, dict(y=0.045, x=0.0, z=-0.140, vor=32, **pfoten)),
+        *_schleichen('l_', 4.50, -0.03, 0.12), (4.72, dict(x=-0.045, z=-0.10)), (5.06, dict(y=-0.035, x=0.0, z=-0.13, **andere)),
+        # duckt sich und springt auf
+        (b - 0.12, dict(y=-0.030, x=0.0, z=-0.235, vor=42, becken_vor=16, kopf_nick=-10, kopf_seit=0, **arme(ab=26, vor=20, dreh=20, beuge=96, hand_knick=0))),
+        (b - 0.12, dict(fl_mitte=66, fl_weite=3, fl_hub=-10)), (b - 0.10, dict(l_fuss=0.0, r_fuss=0.0, l_vor=0.12, r_vor=0.07)),
+        (b + 0.16, dict(z=0.075, y=-0.075, vor=6, becken_vor=4, kopf_nick=2, **arme(ab=132, vor=14, dreh=-72, beuge=26, hand_knick=0))),
+        (b + 0.16, dict(fl_mitte=12, fl_weite=5, fl_hub=16)), (b + 0.14, dict(l_fuss=-42.0, r_fuss=-42.0, l_zeh=0.0, r_zeh=0.0, l_vor=0.12, r_vor=0.07)),
+        (b + 0.75, dict(z=0.065, y=-0.075, vor=8, becken_vor=4, kopf_nick=4, **arme(ab=128, vor=14, dreh=-72, beuge=30, hand_knick=0))),
+        (b + 0.75, dict(fl_mitte=14, fl_weite=5, fl_hub=14, l_fuss=-42.0, r_fuss=-42.0)),
+        # lacht
+        (b + 1.10, dict(l_fuss=0.0, r_fuss=0.0)),
+        (b + 1.25, dict(z=-0.090, y=0.025, vor=34, becken_vor=12, kopf_nick=16, kopf_seit=6, fl_mitte=50, fl_weite=6, fl_hub=-4, **lacht)),
+        (b + 1.95, dict(z=-0.100, y=0.030, vor=38, becken_vor=14, kopf_nick=20, kopf_seit=8, seit=4, **lacht)),
+        (b + 2.55, dict(z=-0.050, y=-0.055, vor=-10, becken_vor=-2, kopf_nick=-20, kopf_seit=-6, seit=-3, **lacht)),
+        (b + 2.95, dict(z=-0.050, y=-0.055, vor=-10, kopf_nick=-20, seit=-3)),
+        (b + 3.50, dict(z=-0.080, y=0.010, vor=22, becken_vor=8, kopf_nick=10, kopf_seit=0, seit=0, **lacht)),
+        (b + 4.05, dict(vor=4, becken_vor=0, kopf_nick=0, y=-0.03, z=-0.03, fl_mitte=40, fl_weite=22, fl_hub=0, **arme(ab=34, vor=6, dreh=12, beuge=26, hand_knick=-6))),
+        (b + 4.05, dict(l_vor=0.12, r_vor=0.07)),
+        (b + 4.40, dict(gier=hin, vor=7, y=-0.02, kopf_nick=8)), (b + 4.75, dict(vor=-4, kopf_nick=-12, **arme(ab=58, vor=0, dreh=0, beuge=16, hand_knick=-6))),
+        (b + 4.75, dict(l_vor=0.12, r_vor=0.07, fl_mitte=38, fl_weite=28)), (b + 4.80, breit),
+    ] + abheben(b + 4.35)
+    keys += hand((0.70, 3, 6), (1.35, 13, 30), (2.10, 16, 40), (3.40, 15, 38), (5.50, 15, 40), (b + 0.18, -2, -8), (b + 0.7, 0, -4), (b + 1.25, 10, 22), (b + 3.4, 10, 22), (b + 4.1, 6, 12), (b + 4.8, 1, -4), (b + 5.4, 10, 24))
+    bebt = huelle(t, b + 1.05, b + 1.45, b + 3.10, b + 3.90)
+    zittert = huelle(t, b + 0.12, b + 0.20, b + 0.55, b + 0.80)
+    w = 2 * math.pi * 4.2 * (t - b)
+
+    def zusatz(k):
+        k['z'] += 0.010 * bebt * math.sin(w)
+        k['vor'] += 2.6 * bebt * math.sin(w + 0.5)
+        k['kopf_nick'] += 4.0 * bebt * math.sin(w - 0.6)
+        for a in ('al_', 'ar_'):
+            k[a + 'ab'] += 3.5 * bebt * math.sin(w - 0.3) + 4.0 * zittert * math.sin(1.9 * w)
+        k['fl_hub'] += 5.0 * bebt * math.sin(w - 1.0) + 4.0 * zittert * math.sin(1.9 * w)
+    p = abspielen(fig, t, dauer, keys, [(0.7, 1.6), (1.4, 1.9), (2.2, 0.35), (b + 3.6, 0.5), (b + 4.4, 2.6), (b + 5.4, 1.7)], zusatz)
+    haelt = huelle(t, b + 0.70, b + 1.30, b + 3.35, b + 3.95)
+    if haelt > 0.0:                                             # die linke Hand liegt am Bauch, auch wenn sie sich kruemmt
+        fig._legen(p, p.ort)
+        starr = fig.starr('spine')
+        r = starr.to_quaternion()
+        zeigt, innen = r @ V((-0.96, -0.12, 0.10)).normalized(), r @ V(BAUCH_INNEN)
+        greifen(fig, p, 1, starr @ V(BAUCH) - zeigt * 0.07, haelt, r @ V((0.95, 0.10, -0.35)), tuple(zeigt), tuple(innen), fig.arm_punkte(1), knick=30)
+    return p
+
+
+# =============================================================================
+# Fluegel putzen
+# =============================================================================
+
+ELLBOGEN = (0.0, -1.0, -0.6)
+PUTZT = [(3.10, 0.95), (4.20, 0.95), (5.30, 1.15)]          # Beginn und Dauer der Striche von der Wurzel zur Spitze
+
+
+def _hand_links(fig):
+    """Punkte der linken Hand samt Schuh, fuer _verformen."""
+    if _flaeche.get('hand_fig') is not fig:
+        namen = [g.name for g in fig.koerper.vertex_groups]
+        wahl = np.array([bool(v.groups) and namen[max(v.groups, key=lambda g: g.weight).group] in ('hand.L', 'hand2.L', 'hand3.L') for v in fig.koerper.data.vertices])
+        _flaeche.update(hand_fig=fig, hand=_teil(fig, wahl))
+    return _flaeche['hand']
+
+
+@mit_haenden
+def fee_preen(fig, t, dauer):
+    """Landet, holt den rechten Fluegel nach vorn und streicht ihn mit der linken Hand dreimal glatt, von der Wurzel zur Spitze; sieht ihn an,
+    laesst ihn los und schuettelt beide Fluegel aus."""
+    stand = dict(beide(seit=0.05, vor=0.02, aus=20, knie=22))
+    stand.update(r_vor=-0.05, l_vor=0.05)
+    locker = arme('r', ab=22, vor=-6, dreh=22, beuge=24, hand_knick=-6)
+    ruhig = arme('l', ab=24, vor=30, dreh=40, beuge=60, hand_knick=0)
+    wendet = dict(dreh=-14, becken_dreh=-8, kopf_dreh=-34, kopf_nick=0, kopf_seit=-6, x=0.030, seit=2)
+    keys = landen(1.40, tief=-0.055, stand=stand) + [
+        (0.70, arme(ab=48, vor=0, dreh=4, beuge=20)),
+        (1.40, dict(FLUEGEL_AN, x=0.0, y=0.0, vor=0, kopf_nick=4)),
+        (2.10, dict(z=-0.012, vor=2, x=0.0, dreh=0, becken_dreh=0, seit=0, kopf_dreh=0, kopf_seit=0, **dict(locker, **ruhig))), (2.10, FLUEGEL_RUHT),
+        (2.80, dict(wendet, z=-0.016, vor=2, **ruhig)), (6.60, dict(wendet, z=-0.016, vor=2, **dict(locker, **ruhig))),
+        # sieht ihn sich noch einmal an, dann ausschuetteln
+        (6.95, dict(kopf_seit=10, kopf_dreh=-36)), (7.30, dict(kopf_seit=10, kopf_dreh=-36, dreh=-10)),
+        (7.85, dict(z=-0.06, vor=10, x=0.0, dreh=0, becken_dreh=0, seit=0, kopf_dreh=0, kopf_seit=0, kopf_nick=8, fl_mitte=54, fl_weite=8, fl_hub=-6, **arme(ab=26, vor=2, dreh=18, beuge=26))),
+        (8.15, dict(z=0.0, vor=-4, kopf_nick=-8, fl_mitte=36, fl_weite=20, fl_hub=6, **arme(ab=40, vor=-8, dreh=6, beuge=16))),
+        (9.00, dict(z=-0.004, vor=-3, kopf_nick=-6, fl_mitte=36, fl_weite=20, fl_hub=4, **arme(ab=38, vor=-6, dreh=8, beuge=18))),
+        (9.00, stand), (9.45, dict(vor=6, kopf_nick=6)), (9.80, dict(vor=-4, kopf_nick=-12, **arme(ab=58, vor=0, dreh=0, beuge=16))), (9.80, stand), (10.5, dict(fl_mitte=38, fl_weite=28)),
+    ] + abheben(9.42)
+    keys += hand((0.70, 3, 6), (1.40, 13, 30), (2.40, 6, 4), (6.70, 6, 4), (7.90, 14, 34), (8.25, 2, 0), (8.90, 5, 10), (9.45, 13, 32), (9.90, 1, -4), (10.7, 10, 24))
+    vorn = huelle(t, 2.05, 2.75, 7.15, 7.80)
+    streicht = max([huelle(t, a - 0.10, a + 0.10, a + d - 0.10, a + d + 0.12) for a, d in PUTZT])
+
+    def zusatz(k):
+        for a, d in PUTZT:
+            u = min(1.0, max(0.0, (t - a) / d))
+            k['dreh'] -= 5.0 * math.sin(math.pi * u) ** 2
+            k['kopf_nick'] -= 7.0 * math.sin(math.pi * u) ** 2
+            k['x'] -= 0.012 * math.sin(math.pi * u) ** 2
+    p = abspielen(fig, t, dauer, keys, [(0.7, 1.6), (1.4, 1.9), (2.1, 0.3), (7.6, 0.4), (8.1, 4.2), (8.8, 4.0), (9.3, 2.4), (10.4, 1.7)], zusatz)
+    # weiter nach vorn geholt schnitte er durch Schulter und Nacken (gemessen am 2026-12-26)
+    fluegel_stellen(p, -1, (6.0 - 5.0 * streicht, 0.0), (-18.0 + 6.0 * streicht, 14.0), anteil=vorn)
+    an = huelle(t, 2.45, 3.05, 6.45, 7.15)
+    if an > 0.0:
+        weit = fluss([(2.45, 0.42)] + [q for a, d in PUTZT for q in ((a, 0.42), (a + d, 0.80))] + [(7.15, 0.55)], t)
+        ab = 0.012 + 0.070 * (1.0 - streicht)
+        fig._legen(p, p.ort)
+        b = fig.sk.data.bones['wing_up.R']
+        starr = fig.starr('wing_up.R')
+        w = math.radians(44.0)
+        laengs = V((-math.cos(w), 0.0, math.sin(w)))
+        ort = starr @ (b.head_local + laengs * 0.50 * weit)
+        r = starr.to_quaternion()
+        aussen, innen = r @ laengs, r @ V((0.0, -1.0, 0.0))
+        zeigt = (aussen + V((-0.5, 0.0, 0.0))).normalized()
+        # Die Hand folgt dem Unterarm, ihre Spitze zeigt also schraeg gegen den Fluegel: so weit abheben, dass der naechste Punkt
+        # der Hand gerade anliegt (ab) und sie nicht hindurchsticht
+        teil = _hand_links(fig)
+        zuvor = {n: q.copy() for n, q in p.W.items()}
+        hub = 0.045 + ab
+        for _ in range(4):
+            p.W = {n: q.copy() for n, q in zuvor.items()}
+            greifen(fig, p, 1, ort + innen * hub - zeigt * 0.09, 1.0, ELLBOGEN, tuple(zeigt), tuple(-innen), fig.arm_punkte(1), knick=30)
+            fig._legen(p, p.ort)
+            nah = min((V(q) - ort).dot(innen) for q in _verformen(fig, p, teil) + np.array(fig.h0 + p.ort))
+            hub += ab - nah
+        p.W = zuvor                                             # erst jetzt eingeblendet, sonst spraenge der Arm am Anfang und Ende
+        greifen(fig, p, 1, ort + innen * hub - zeigt * 0.09, an, ELLBOGEN, tuple(zeigt), tuple(-innen), fig.arm_punkte(1), knick=30)
+        p.anliegend = {1: an}
+    return p
+
+
+# =============================================================================
 # Ruhe, Teil 3 (der ruhige): laesst sich im Schweben sinken und wieder tragen
 # =============================================================================
 
@@ -1056,4 +1359,4 @@ def fee_idle_c(fig, t, dauer):
     return fuesse_woelben(fig, p, 5.0 * mehr * math.sin(w))
 
 
-WEITERE = [('idle_c', fee_idle_c, RUHE_C), ('arabesque', fee_arabesque, 11.0)]      # haengt menue.py an die Clips der Feenkoenigin an
+WEITERE = [('idle_c', fee_idle_c, RUHE_C), ('arabesque', fee_arabesque, 11.0), ('tumble', fee_tumble, 9.8), ('sneak', fee_sneak, 11.6), ('preen', fee_preen, 11.2)]      # haengt menue.py an die Clips der Feenkoenigin an

@@ -33,6 +33,7 @@ from fee_menue import fluss
 V = Vector
 NACHLAUF = 0.045
 GLIEDER = 12
+ZUG = 8.0                       # Grad je Glied, so weit bleibt der Schwanz in einer schnellen Drehung zurueck
 RUHIG = 0.8                     # in den letzten Sekunden eines Clips laeuft der Nachlauf aus (gleiche Haltung am Ende)
 SPREIZEN = (1.0, 0.35, -0.35, -1.0)
 
@@ -80,6 +81,11 @@ def _finger(s, krumm, spreiz, spiel):
     aus['hand_f5a' + e] = [(beuge, 0.4 * krumm), (kipp, 1.1 * spreiz)]
     aus['hand_f5b' + e] = [(beuge, 0.5 * krumm)]
     return aus
+
+
+# Um diesen Punkt dreht sie sich, vom Ballen (toe.L) aus: mitten unter den Zehen. Die Zehen liegen dabei ganz auf, nur die Ferse ist angehoben (Nutzervorgabe
+# 2026-12-26: auf der Krallenspitze haette sie keine Balance; das Bein darf durchgedrueckt sein).
+DREHPUNKT = V((0.010, -0.060, 0.0))
 
 
 def _fuss(fig, s, k, a):
@@ -204,7 +210,26 @@ def schwanz_ort(fig, s):
     return m.translation + d * f['laenge'][i] * (x - i), d.lerp(nach, x - i).normalized(), f['dick'][i] + (f['dick'][i + 1] - f['dick'][i]) * (x - i)
 
 
-def stellen(fig, stell, t, dauer, bahn=None):
+def schwung(von, lang, grad, a=1.0, b=1.7):
+    """Gierkurve einer Drehung in einem Zug: null bis `von`, danach schnell an und weich aus (Tempo ~ u^a (1-u)^b), am Ende genau `grad`."""
+    u = np.linspace(0.0, 1.0, 801)
+    w = np.concatenate([[0.0], np.cumsum((lambda m: m ** a * (1.0 - m) ** b)(0.5 * (u[1:] + u[:-1])))])
+    w *= grad / w[-1]
+    return lambda t: float(np.interp((t - von) / lang, u, w))
+
+
+def _kreisen(fig, p, grad, um):
+    """Dreht die fertige Haltung samt Fuessen um die Senkrechte durch `um` (der Zehenballen, auf dem sie steht)."""
+    r = B.q([(Z, grad)])
+    for s in (1, -1):
+        p.ziel[s] = r @ (fig.A0[s] + p.ziel[s] - um) + um - fig.A0[s]
+    p.ort = r @ (fig.h0 + p.ort - um) + um - fig.h0
+    for n in list(p.W):
+        p.W[n] = r @ p.W[n]
+    p.L['hips'] = r @ p.L['hips']
+
+
+def stellen(fig, stell, t, dauer, bahn=None, kreis=None):
     k = dict(stell(t))
     atem = 0.5 - 0.5 * math.cos(2 * math.pi * max(1, round(dauer / 3.0)) * t / dauer)
     k['vor'] -= 2.0 * atem
@@ -228,13 +253,25 @@ def stellen(fig, stell, t, dauer, bahn=None):
         lang = 0.997 * (fig.l1 + fig.l2)
         ort.z -= max(0.0, -d.z - math.sqrt(max(0.0, lang * lang - d.x * d.x - d.y * d.y)))
     p.ort = ort
+    if kreis:
+        dreht, (vor, seit) = kreis
+        jetzt = dreht(t)
+        _kreisen(fig, p, jetzt, fig.sk.data.bones['toe.L'].head_local + V((seit, -vor, 0.0)) + DREHPUNKT)
+        ohne = stell
+
+        def stell(z, nur=None):                     # der Schwanz zieht nach, aber jedes Glied hoechstens um ZUG gegen das vorige
+            w = ohne(z, nur)
+            grenze = ZUG * max(1e-6, (t - z) / NACHLAUF)
+            w['gier'] += jetzt - grenze * math.tanh((jetzt - dreht(z)) / grenze)
+            return w
     schwanz_stellen(fig, p, stell, t, dauer, bahn)
     p.boden = p.passen = False
     return p
 
 
-def clip(keys, trommeln=(), bahn=None):
-    """keys: Liste der Schluessel; liefert fn(fig, t, dauer). trommeln: (Arm 'al_' oder 'ar_', Beginn, Dauer), einmal mit den Krallen."""
+def clip(keys, trommeln=(), bahn=None, kreis=None):
+    """keys: Liste der Schluessel; liefert fn(fig, t, dauer). trommeln: (Arm 'al_' oder 'ar_', Beginn, Dauer), einmal mit den Krallen.
+    kreis: (Gierkurve, (l_vor, l_seit)) dreht die ganze Figur auf dem Zehenballen des linken Fusses, der dort stehen muss."""
     def fn(fig, t, dauer):
         def stell(z, nur=None):
             k = lesen(keys, z, dauer, nur)
@@ -244,7 +281,7 @@ def clip(keys, trommeln=(), bahn=None):
                 if von < z < von + lang:
                     k[a + 'spiel'] = (z - von) / lang
             return k
-        return stellen(fig, stell, t, dauer, bahn)
+        return stellen(fig, stell, t, dauer, bahn, kreis)
     return fn
 
 
@@ -339,45 +376,61 @@ claws = clip([
     [('al_', 2.7, 1.15)])
 
 
-# Dreht sich mit kleinen Schritten um sich selbst, haelt schraeg von hinten inne und blickt ueber die Schulter.
-def _drehung():
-    keys, t = [], 0.4
-    folge = (('l', 0, 58), ('r', 0, 60), ('l', 58, 128), ('r', 60, 128), ('l', 128, 206), ('r', 128, 202), None,
-             ('l', 206, 280), ('r', 202, 280), ('l', 280, 360), ('r', 280, 360))
-    keys += [(t, dict(gier=0, z=0.004, b_seit=6.5, x=-0.034, b_dreh=-7))]
-    mitte = (0, 26, 60, 94, 128, 166, 206, None, 243, 280, 322, 360)
-    eng = dict(l=(0.045, 0.030), r=(0.010, 0.020))          # beim Drehen stehen die Fuesse dicht unter ihr
-    for i, f in enumerate(folge):
-        if f is None:
-            keys += halten(t + 0.25, t + 1.75, gier=206, z=0.008, b_seit=8, x=-0.030, b_dreh=0, hohl=1.35, seit=-3)
-            t += 1.95
-            continue
-        a, von, bis = f
-        dt = 0.46
-        keys += [(t, {a + '_gier': von, a + '_hoch': 0.0, a + '_roll': 0.0, a + '_spitz': 0.0}), (t + dt * 0.5, {a + '_hoch': 0.075, a + '_roll': 34.0, a + '_spitz': 22.0}),
-                 (t + dt, {a + '_gier': bis, a + '_hoch': 0.0, a + '_roll': 0.0, a + '_spitz': 0.0}),
-                 (t, {} if i > 1 else {a + '_vor': RUHE[a + '_vor'], a + '_seit': RUHE[a + '_seit']}),
-                 (t + dt, {a + '_vor': RUHE[a + '_vor'], a + '_seit': RUHE[a + '_seit']} if bis == 360 else {a + '_vor': eng[a][0], a + '_seit': eng[a][1]})]
-        t += dt
-        if bis not in (202, 360) or a == 'l':
-            keys += [(t, dict(gier=mitte[i + 1], z=-0.008, x=0.022 if a == 'l' else -0.026, b_seit=-6 if a == 'l' else 7, b_dreh=0, hohl=1.1))]
-    keys += [(t + 0.15, dict(gier=360, z=0.004, x=-0.034, b_seit=6.5, b_dreh=-7, hohl=1.0, seit=-1.5))]
-    return keys, t
+# Dreht sich in einem Zug auf dem Zehenballen des linken Fusses (Nutzervorgabe 2026-12-26: schwungvoll statt Trippelschritte). Holt gegen die
+# Drehrichtung aus, die Huefte faehrt ueber den Ballen, der Kopf haelt den Blick und schnellt herum; der Rumpf dreht ueber und bleibt im Blick ueber die Schulter.
+PLATZ = (0.095, -0.050)          # (l_vor, l_seit): hier steht der linke Fuss beim Drehen, etwas weiter innen als in der Ruhe
 
 
-_dreh_keys, DREH_ENDE = _drehung()
-_halt = 0.4 + 6 * 0.46
-TURN_DAUER = 8.0
-turn = clip(_dreh_keys + [
-    # der Kopf geht voraus
-    (0.3, dict(k_dreh=0, dreh=-3)), (0.8, dict(k_dreh=36, dreh=8)), (2.4, dict(k_dreh=34, dreh=8)), (_halt + 0.35, dict(k_dreh=88, dreh=33, k_seit=-6, kopf=-4, kragen=2)),
-    (_halt + 1.6, dict(k_dreh=88, dreh=33, k_seit=-6, kopf=-6, kragen=6)), (_halt + 2.4, dict(k_dreh=30, dreh=8, k_seit=0, kopf=0, kragen=24)), (DREH_ENDE - 0.3, dict(k_dreh=20, dreh=4)), (DREH_ENDE + 0.4, dict(k_dreh=0, dreh=-3, kragen=22)),
-    # die Arme schwingen offen mit, im Halt liegt eine Hand locker vor der Huefte
-    (0.05, arm('l', ANG)), (0.42, arm('l', ab=40, vor=-8, beuge=56, dreh=14, knick=2)), (1.0, arm('l', ab=34, vor=-20, beuge=34, dreh=10, knick=-6)), (2.6, arm('l', ab=32, vor=-22, beuge=30, dreh=10, knick=-8)), (_halt + 0.4, arm('l', ab=30, vor=-8, beuge=30, knick=-4)),
-    (_halt + 1.7, arm('l', ab=30, vor=-8, beuge=30, knick=-4)), (DREH_ENDE - 0.6, arm('l', ab=34, vor=-20, beuge=40, knick=2)), (DREH_ENDE + 0.4, arm('l', ANG)),
-    (0.4, arm('r', LANG)), (1.0, arm('r', ab=30, vor=-24, beuge=20, knick=-8)), (DREH_ENDE - 0.6, arm('r', ab=30, vor=-24, beuge=20, knick=-8)), (DREH_ENDE + 0.4, arm('r', LANG)),
-    (0.4, dict(s_hoch=5, s_quer=0)), (1.4, dict(s_hoch=17, s_quer=-12)), (_halt, dict(s_hoch=17, s_quer=-12)), (_halt + 0.6, dict(s_quer=16, s_hoch=10)), (_halt + 1.4, dict(s_quer=0, s_hoch=8)),
-    (_halt + 2.4, dict(s_hoch=17, s_quer=-10)), (DREH_ENDE, dict(s_hoch=14, s_quer=-6)), (DREH_ENDE + 0.45, dict(s_quer=8, s_hoch=7)), (TURN_DAUER - 0.4, dict(s_quer=0, s_hoch=5))])
+def _blick(dreht, t0, t1, runden=1, n=36):
+    """Kopf je Runde: haelt den Blick nach vorn, schnellt herum und ist vor dem Koerper wieder da."""
+    folge = [(0.0, 0.0), (62.0, -58.0), (150.0, 46.0), (290.0, 52.0), (360.0, 0.0)]
+    keys = []
+    for i in range(1, n):
+        t = t0 + (t1 - t0) * i / n
+        g = dreht(t)
+        keys.append((t, dict(k_dreh=fluss(folge, g - 360.0 * min(runden - 1, int(g // 360.0))))))
+    return keys
+
+
+TURN_DAUER = 7.0
+_turn_kreis = schwung(1.28, 1.62, 360.0)
+_steht = dict(l_vor=PLATZ[0], l_seit=PLATZ[1])
+turn = clip([
+    # der linke Fuss kommt unter sie
+    (0.30, dict(l_vor=RUHE['l_vor'], l_seit=RUHE['l_seit'], l_hoch=0.0, l_spitz=0.0, l_roll=0.0)), (0.53, dict(l_hoch=0.070, l_spitz=11.0, l_roll=22.0)),
+    (0.76, dict(_steht, l_hoch=0.0, l_spitz=0.0, l_roll=0.0)),
+    # ausholen: tief, nach rechts aufgezogen; dann hinauf auf den Ballen
+    (0.25, dict(x=-0.034, y=0.0, z=0.004, vor=0, hohl=1.0, dreh=-3, b_dreh=-7, b_seit=6.5, seit=-1.5)),
+    (1.08, dict(x=-0.040, y=-0.030, z=-0.085, vor=5, hohl=1.05, dreh=-38, b_dreh=-20, b_seit=2, seit=2)),
+    (1.55, dict(x=0.078, y=-0.105, z=0.075, vor=0, hohl=1.30, dreh=8, b_dreh=2, b_seit=0, seit=0)),
+    (1.05, dict(l_roll=0.0, l_hoch=0.0)), (1.46, dict(l_roll=28.0, l_hoch=0.005)), (2.50, dict(l_roll=26.0, l_hoch=0.005)), (2.92, dict(l_roll=0.0, l_hoch=0.0)),
+    (2.25, dict(x=0.078, y=-0.105, z=0.072, vor=0, hohl=1.30, dreh=6, b_dreh=2, b_seit=0, seit=0)),
+    # rechtes Bein: stoesst ab, liegt eng an, setzt hinten auf
+    (1.10, dict(r_vor=RUHE['r_vor'], r_seit=RUHE['r_seit'], r_hoch=0.0, r_roll=0.0, r_spitz=0.0)), (1.30, dict(r_roll=34.0, r_spitz=0.0, r_hoch=0.006)),
+    (1.42, dict(r_vor=0.0, r_seit=0.045)),
+    (1.62, dict(r_vor=0.14, r_seit=-0.015, r_hoch=0.45, r_roll=48.0, r_spitz=78.0)), (2.25, dict(r_vor=0.14, r_seit=-0.015, r_hoch=0.43, r_roll=48.0, r_spitz=78.0)),
+    (2.80, dict(r_vor=RUHE['r_vor'], r_seit=RUHE['r_seit'], r_hoch=0.0, r_roll=16.0, r_spitz=0.0)), (3.05, dict(r_roll=0.0)),
+    # faengt sich weich, der Rumpf dreht ueber: Blick ueber die Schulter
+    (2.95, dict(x=-0.020, y=-0.040, z=-0.050, vor=0, hohl=1.15, dreh=20, b_dreh=10, b_seit=7)), (3.35, dict(x=-0.040, y=-0.010, z=-0.010, dreh=42, b_dreh=17, b_seit=9, hohl=1.35, seit=-3)),
+    (3.85, dict(dreh=34, b_dreh=13)), (4.70, dict(x=-0.040, y=-0.006, z=-0.004, dreh=36, b_dreh=14, b_seit=9, hohl=1.35, seit=-3)), (6.0, {n: RUHE[n] for n in ('x', 'y', 'z', 'dreh', 'b_dreh', 'b_seit', 'hohl', 'seit')}),
+    # Kopf
+    (0.25, dict(k_dreh=0, k_seit=0, kopf=0, kragen=22)), (0.95, dict(k_dreh=20, k_seit=0, kopf=0, kragen=34)), (1.28, dict(k_dreh=22)), *_blick(_turn_kreis, 1.42, 2.80),
+    (3.10, dict(k_dreh=-34, k_seit=0, kopf=0)), (3.50, dict(k_dreh=-72, k_seit=-5, kopf=-3, kragen=4)), *zucken(3.65, 'kragen', -2, 4.0), (4.75, dict(k_dreh=-68, k_seit=3, kopf=-4, kragen=4)),
+    (6.0, dict(k_dreh=0, k_seit=0, kopf=0, kragen=22)),
+    # Arme: weit auf im Ausholen, nah am Koerper in der Drehung, offen im Auslauf
+    (0.25, arm('l', ANG)), (1.08, arm('l', ab=46, vor=34, dreh=14, beuge=46, knick=-14, krumm=-6, spreiz=6)), (1.58, arm('l', ab=30, vor=34, dreh=30, beuge=78, knick=8, krumm=10, spreiz=2)),
+    (2.35, arm('l', ab=32, vor=32, dreh=28, beuge=74, knick=6, krumm=10, spreiz=2)), (2.95, arm('l', ab=60, vor=-10, dreh=4, beuge=30, knick=-18, krumm=-6, spreiz=8)),
+    (3.60, arm('l', ab=40, vor=-20, dreh=8, beuge=40, knick=-6, krumm=0, spreiz=3)), (4.70, arm('l', ab=36, vor=-20, dreh=10, beuge=44, knick=-2)), (5.9, arm('l', ANG, krumm=0, spreiz=0)),
+    (0.25, arm('r', LANG)), (0.60, arm('r', ab=36, vor=-34, beuge=26, knick=-10)), (1.08, arm('r', ab=62, vor=-40, dreh=0, beuge=24, knick=-20, krumm=-6, spreiz=6)),
+    (1.58, arm('r', ab=30, vor=22, dreh=26, beuge=66, knick=4, krumm=10, spreiz=2)), (2.35, arm('r', ab=32, vor=18, dreh=24, beuge=62, knick=2, krumm=10, spreiz=2)),
+    (2.95, arm('r', ab=56, vor=10, dreh=6, beuge=30, knick=-16, krumm=-6, spreiz=8)), (3.60, arm('r', ab=36, vor=-4, dreh=4, beuge=30, knick=-6, krumm=0, spreiz=3)),
+    (4.70, arm('r', ab=33, vor=-10, dreh=4, beuge=28, knick=-4)), (5.35, arm('r', WEG)), (6.0, arm('r', LANG, krumm=0, spreiz=0)),
+    # Schwanz: mit aufgezogen, hebt sich in der Drehung, schwingt aus
+    (0.25, dict(s_hoch=5, s_quer=0, s_amp=13)), (1.05, dict(s_hoch=16, s_quer=-20, s_amp=4)), (1.65, dict(s_hoch=34, s_quer=-4, s_amp=3)), (2.35, dict(s_hoch=32, s_quer=-4)),
+    (2.95, dict(s_hoch=20, s_quer=22)), (3.55, dict(s_hoch=12, s_quer=-10, s_amp=5)), (4.25, dict(s_hoch=9, s_quer=5)), (5.0, dict(s_quer=0, s_hoch=7)), (6.0, dict(s_hoch=5, s_amp=13)),
+    # der linke Fuss gleitet nach vorn zurueck
+    (4.75, dict(_steht, l_hoch=0.0, l_spitz=0.0)), (5.07, dict(l_hoch=0.055, l_spitz=9.0)), (5.40, dict(l_vor=RUHE['l_vor'], l_seit=RUHE['l_seit'], l_hoch=0.0, l_spitz=0.0))],
+    kreis=(_turn_kreis, PLATZ))
 
 
 # Erstarrt, nur die Schwanzspitze zuckt; der Kopf ruckt herum, sie duckt sich wie vor dem Sprung und richtet sich gelassen auf.
@@ -510,42 +563,61 @@ def tail(fig, t, dauer):
     return p
 
 
-# Kampftanz: Krallenbogen links im Ausfallschritt, Krallenbogen rechts, eine schnelle Drehung, tiefe Endpose, zurueck.
+# Kampftanz (Nutzervorgabe 2026-12-26: kein Halt vor der Drehung): Krallenbogen links im Ausfallschritt, Krallenbogen rechts, und dessen Schwung traegt sie
+# in zwei Umdrehungen auf dem Zehenballen, erst hoch aufgerichtet, dann sinkt sie, das freie Bein lang ausgestreckt, bis in die tiefe Endpose.
 def _tanz():
-    k = [(0.3, dict(l_vor=0.13, l_seit=0.015, l_hoch=0, l_roll=0, r_vor=-0.035, r_seit=-0.012, r_roll=0, x=-0.034, y=0.0, z=0.004, vor=0, dreh=-3, b_dreh=-7, b_seit=6.5, seit=-1.5, hohl=1.0, k_dreh=0, kopf=0, hals=0, kragen=22)),
-         # laden
-         (1.0, dict(x=-0.045, y=0.050, z=-0.090, vor=6, dreh=30, b_dreh=8, b_seit=3, k_dreh=-30, kragen=40, r_roll=0)),
-         # Ausfallschritt links, der rechte Arm zieht den Bogen
-         (0.95, dict(l_hoch=0.0, l_vor=0.13)), (1.2, dict(l_hoch=0.09)), (1.45, dict(l_vor=0.30, l_hoch=0.0, l_seit=0.03)),
-         (1.5, dict(x=0.030, y=-0.120, z=-0.150, vor=22, dreh=-32, b_dreh=-12, b_seit=-2, k_dreh=28, r_roll=38, kragen=-10, maul=18)), (1.95, dict(x=0.034, y=-0.125, z=-0.155, vor=22, dreh=-40, b_dreh=-14, k_dreh=34, r_roll=40, kragen=-6, maul=6)),
-         # Gegenbogen links
-         (2.45, dict(x=0.010, y=-0.080, z=-0.120, vor=14, dreh=-20, k_dreh=10, r_roll=30)), (2.75, dict(x=0.020, y=-0.115, z=-0.150, vor=20, dreh=34, b_dreh=10, k_dreh=-30, kragen=-10, maul=18)), (3.2, dict(dreh=40, b_dreh=12, k_dreh=-34, vor=18, maul=5, kragen=10, y=-0.110, z=-0.145)),
-         # zurueck auf den Stand
-         (3.2, dict(l_vor=0.30, l_hoch=0.0, l_seit=0.03)), (3.45, dict(l_hoch=0.07)), (3.75, dict(l_vor=0.13, l_hoch=0.0, l_seit=0.015)),
-         (4.0, dict(r_vor=-0.035, r_seit=-0.012)), (3.8, dict(x=-0.010, y=0.0, z=-0.030, vor=2, dreh=0, b_dreh=0, b_seit=0, seit=0, r_roll=0, k_dreh=0, kragen=30))]
-    t = 3.85
-    for a, von, bis, g in (('l', 0, 75, 40), ('r', 0, 80, 85), ('l', 75, 165, 130), ('r', 80, 170, 180), ('l', 165, 260, 225), ('r', 170, 265, 275), ('l', 260, 360, 325), ('r', 265, 360, 360)):
-        k += [(t, {a + '_gier': von, a + '_hoch': 0.0, a + '_spitz': 0.0, a + '_roll': 0.0}), (t + 0.13, {a + '_hoch': 0.06, a + '_roll': 30.0, a + '_spitz': 18.0}), (t + 0.26, {a + '_gier': bis, a + '_hoch': 0.0, a + '_roll': 0.0, a + '_spitz': 0.0}),
-              (t + 0.26, dict(gier=g)), (t + 0.26, {a + '_vor': RUHE[a + '_vor'], a + '_seit': RUHE[a + '_seit']} if bis == 360 else {a + '_vor': 0.045 if a == 'l' else 0.010, a + '_seit': 0.03})]
-        t += 0.235
-    e = t + 0.05
-    k += [(3.8, dict(gier=0)), (4.6, dict(k_dreh=30, z=-0.020, vor=0, hohl=1.2)), (e - 0.4, dict(k_dreh=24, z=-0.030)),
-          # Endpose: tief, ein Arm hoch, einer zurueck
-          (e + 0.4, dict(x=-0.030, y=0.030, z=-0.175, vor=20, dreh=16, b_dreh=6, b_seit=2, k_dreh=-34, kopf=-3, hals=4, r_roll=0, l_roll=0, kragen=-12, hohl=1.0, maul=14)), (e + 1.5, dict(x=-0.034, y=0.034, z=-0.182, vor=20, dreh=18, b_dreh=6, b_seit=2, k_dreh=-32, kopf=-3, hals=4, kragen=-6, maul=5)),
-          (e + 2.8, {n: RUHE[n] for n in ('x', 'y', 'z', 'vor', 'dreh', 'b_dreh', 'b_seit', 'seit', 'k_dreh', 'kopf', 'hals', 'kragen', 'hohl', 'maul')})]
     kr = dict(krumm=26, spreiz=10)
-    k += [(0.3, arm('l', ANG, krumm=0, spreiz=0)), (1.0, arm('l', ab=40, vor=30, dreh=10, beuge=54, knick=-10, **kr)), (1.5, arm('l', ab=42, vor=-44, dreh=0, beuge=30, knick=-20, **kr)), (2.0, arm('l', ab=46, vor=-50, dreh=0, beuge=30, knick=-20, **kr)),
-          (2.45, arm('l', ab=78, vor=0, beuge=34, knick=-24, **kr)), (2.75, arm('l', ab=62, vor=54, dreh=10, beuge=28, knick=6, **kr)), (3.2, arm('l', ab=26, vor=56, dreh=30, beuge=50, knick=22, **kr)), (3.8, arm('l', ab=36, vor=10, dreh=10, beuge=70, knick=0)),
-          (4.4, arm('l', ab=66, vor=-6, dreh=0, beuge=26, knick=-20)), (e - 0.3, arm('l', ab=66, vor=-6, dreh=0, beuge=26, knick=-20)), (e + 0.4, arm('l', ab=46, vor=-54, dreh=0, beuge=16, knick=-30, **kr)), (e + 1.5, arm('l', ab=46, vor=-56, dreh=0, beuge=16, knick=-30, **kr)), (e + 2.1, arm('l', ab=42, vor=-30, dreh=9, beuge=36, krumm=6, spreiz=2)), (e + 2.9, arm('l', ANG, krumm=0, spreiz=0)),
-          (0.3, arm('r', LANG, krumm=0, spreiz=0)), (0.75, arm('r', ab=50, vor=-30, beuge=40, knick=-20)), (1.05, arm('r', ab=84, vor=-14, beuge=44, knick=-26, **kr)), (1.5, arm('r', ab=60, vor=56, dreh=10, beuge=26, knick=6, **kr)), (1.95, arm('r', ab=26, vor=54, dreh=32, beuge=48, knick=22, **kr)),
-          (2.45, arm('r', ab=40, vor=10, dreh=10, beuge=60, knick=0, **kr)), (2.8, arm('r', ab=44, vor=-46, dreh=0, beuge=30, knick=-20, **kr)), (3.3, arm('r', ab=46, vor=-48, dreh=0, beuge=30, knick=-20, **kr)), (3.9, arm('r', ab=56, vor=-16, beuge=30, knick=-14)),
-          (4.4, arm('r', ab=66, vor=-6, beuge=26, knick=-20)), (e - 0.3, arm('r', ab=66, vor=-6, beuge=26, knick=-20)), (e + 0.4, arm('r', ab=52, vor=70, dreh=0, beuge=54, knick=-24, **kr)), (e + 1.5, arm('r', ab=52, vor=72, dreh=0, beuge=54, knick=-24, **kr)), (e + 2.2, arm('r', ab=44, vor=0, beuge=36, knick=-6, krumm=6, spreiz=2)), (e + 3.0, arm('r', LANG, krumm=0, spreiz=0)),
-          (0.4, dict(s_hoch=5, s_quer=0)), (1.0, dict(s_hoch=14, s_quer=18)), (1.6, dict(s_hoch=30, s_quer=-22)), (2.2, dict(s_hoch=24, s_quer=-10)), (2.85, dict(s_hoch=30, s_quer=24)), (3.6, dict(s_hoch=18, s_quer=6)), (4.4, dict(s_hoch=30, s_quer=-14)), (e - 0.2, dict(s_hoch=30, s_quer=-14)),
-          (e + 0.5, dict(s_hoch=34, s_quer=18, s_roll=6)), (e + 1.5, dict(s_hoch=30, s_quer=4, s_roll=6)), (e + 2.9, dict(s_hoch=5, s_quer=0, s_roll=0))]
+    aus = dict(ab=84, vor=-16, dreh=0, beuge=44, knick=-26, **kr)            # Arm holt aus, zieht durch, liegt danach quer; hinten = der andere
+    hieb = dict(ab=60, vor=56, dreh=10, beuge=26, knick=6, **kr)
+    durch = dict(ab=26, vor=54, dreh=32, beuge=48, knick=22, **kr)
+    hinten = dict(ab=46, vor=-46, dreh=0, beuge=30, knick=-20, **kr)
+    achse = dict(x=0.078, y=-0.105)
+    passe = dict(r_vor=0.14, r_seit=-0.015, r_hoch=0.45, r_roll=48.0, r_spitz=78.0)
+    lang = dict(r_seit=0.30, r_vor=-0.26, r_hoch=0.17, r_roll=50.0, r_spitz=52.0)
+    ende = dict(r_vor=-0.31, r_seit=0.03, r_hoch=0.008, r_roll=42.0, r_spitz=0.0)
+    vorn = dict(l_vor=0.27, l_seit=0.03)
+    ruhe = lambda *namen: {n: RUHE[n] for n in namen}
+    k = [(0.3, ruhe('x', 'y', 'z', 'vor', 'dreh', 'b_dreh', 'b_seit', 'seit', 'hohl', 'k_dreh', 'kopf', 'hals', 'kragen', 'maul')),
+         # laden, linker Bogen im Ausfallschritt
+         (0.95, dict(x=-0.045, y=0.045, z=-0.090, vor=5, dreh=28, b_dreh=8, b_seit=3, k_dreh=-34, kragen=40, maul=1.5)),
+         (1.48, dict(x=0.030, y=-0.110, z=-0.140, vor=20, dreh=-34, b_dreh=-12, b_seit=-2, seit=0, k_dreh=16, kragen=-10, maul=18)),
+         (1.85, dict(x=0.034, y=-0.118, z=-0.146, vor=19, dreh=-42, b_dreh=-15, k_dreh=20, kragen=-4, maul=6)),
+         # der rechte Bogen geht in die Drehung ueber: der Rumpf zieht vor, die Huefte steigt ueber den Ballen
+         (2.22, dict(x=0.034, y=-0.135, z=-0.150, vor=14, dreh=-30, b_dreh=-12, b_seit=0, k_dreh=6)),
+         (2.72, dict(dreh=34, b_dreh=10, k_dreh=-34, vor=8, kragen=-10, maul=16, z=-0.020, hohl=1.15)),
+         (3.02, dict(achse, z=0.075, vor=0, b_dreh=4, hohl=1.30, maul=4)), (3.20, dict(dreh=12)), (3.60, dict(achse, z=0.072, vor=0, dreh=6, b_dreh=2, hohl=1.30, seit=0, b_seit=0, kragen=6, maul=1.5)),
+         (4.25, dict(x=0.095, y=-0.150, z=-0.030, vor=3, seit=7, b_seit=-5, hohl=1.25)), (4.85, dict(x=0.080, y=-0.155, z=-0.150, vor=9, seit=6, b_seit=-3, dreh=8, b_dreh=2, hohl=1.15)),
+         # Endpose: tief, ein Arm hoch vor, einer zurueck; der Rumpf dreht noch nach
+         (5.45, dict(x=0.040, y=-0.090, z=-0.215, vor=20, dreh=24, b_dreh=8, b_seit=1, seit=0, hohl=1.0, kopf=-3, hals=4, kragen=-12, maul=14)),
+         (6.35, dict(x=0.040, y=-0.084, z=-0.222, vor=20, dreh=27, b_dreh=9, b_seit=1, seit=0, hohl=1.0, kopf=-3, hals=4, kragen=-6, maul=5)),
+         (7.30, dict(x=0.000, y=-0.020, z=-0.070, vor=6, dreh=12, b_dreh=0)), (8.45, ruhe('x', 'y', 'z', 'vor', 'dreh', 'b_dreh', 'b_seit', 'seit', 'hohl', 'kopf', 'hals', 'kragen', 'maul')),
+         # linker Fuss: Ausfall, zieht sich unter sie, Ballen, am Schluss zurueck
+         (1.00, dict(ruhe('l_vor', 'l_seit'), l_hoch=0.0, l_spitz=0.0)), (1.21, dict(l_hoch=0.080, l_spitz=9.0)), (1.44, dict(vorn, l_hoch=0.0, l_spitz=0.0)),
+         (2.20, dict(vorn, l_hoch=0.0, l_spitz=0.0)), (2.40, dict(l_hoch=0.055, l_spitz=9.0)), (2.60, dict(_steht, l_hoch=0.0, l_spitz=0.0)),
+         (2.60, dict(l_roll=0.0)), (2.98, dict(l_roll=28.0, l_hoch=0.005)), (3.80, dict(l_roll=28.0, l_hoch=0.005)), (4.80, dict(l_roll=24.0, l_hoch=0.004)), (5.36, dict(l_roll=0.0, l_hoch=0.0)),
+         (7.45, dict(_steht, l_hoch=0.0, l_spitz=0.0)), (7.68, dict(l_hoch=0.055, l_spitz=9.0)), (7.95, dict(ruhe('l_vor', 'l_seit'), l_hoch=0.0, l_spitz=0.0)),
+         # rechtes Bein: stoesst ab, liegt an, streckt sich lang aus, landet weit hinten
+         (1.10, dict(ruhe('r_vor', 'r_seit'), r_hoch=0.0, r_roll=0.0, r_spitz=0.0)), (1.55, dict(r_roll=36.0, r_hoch=0.007)), (2.35, dict(r_roll=22.0, r_hoch=0.004)), (2.70, dict(ruhe('r_vor', 'r_seit'), r_roll=38.0, r_spitz=0.0, r_hoch=0.006)),
+         (2.84, dict(r_vor=0.0, r_seit=0.045)), (3.05, passe), (3.55, passe), (4.15, lang), (4.72, dict(r_seit=0.24, r_vor=-0.40, r_hoch=0.16, r_roll=56.0, r_spitz=28.0)), (5.32, ende), (6.45, ende),
+         (6.62, dict(r_hoch=0.030, r_spitz=6.0)), (6.95, dict(ruhe('r_vor', 'r_seit'), r_hoch=0.0, r_roll=8.0, r_spitz=0.0)), (7.20, dict(r_roll=0.0)),
+         *_blick(_tanz_kreis, 2.92, 5.05, 2), (5.45, dict(k_dreh=-46)), (6.35, dict(k_dreh=-44)), (7.4, dict(k_dreh=-22)), (8.45, dict(k_dreh=0))]
+    k += [(0.3, arm('l', ANG, krumm=0, spreiz=0)), (0.65, arm('l', ab=54, vor=-18, dreh=6, beuge=50, knick=-10)), (0.98, arm('l', aus)), (1.48, arm('l', hieb)), (1.88, arm('l', durch)),
+          (2.35, arm('l', ab=48, vor=20, dreh=10, beuge=44, knick=0, **kr)), (2.75, arm('l', ab=66, vor=-26, dreh=0, beuge=30, knick=-20, **kr)),
+          (3.15, arm('l', ab=104, vor=6, dreh=0, beuge=46, knick=-14, krumm=8, spreiz=4)), (3.75, arm('l', ab=100, vor=6, dreh=0, beuge=42, knick=-14, krumm=6, spreiz=6)),
+          (4.60, arm('l', ab=78, vor=-6, dreh=0, beuge=20, knick=-20, krumm=-4, spreiz=9)), (5.45, arm('l', ab=48, vor=-54, dreh=0, beuge=16, knick=-28, **kr)), (6.35, arm('l', ab=46, vor=-56, dreh=0, beuge=16, knick=-28, **kr)),
+          (7.3, arm('l', ab=42, vor=-30, dreh=9, beuge=36, knick=-6, krumm=6, spreiz=2)), (8.4, arm('l', ANG, krumm=0, spreiz=0)),
+          (0.3, arm('r', LANG, krumm=0, spreiz=0)), (0.62, arm('r', WEG)), (1.0, arm('r', ab=42, vor=24, dreh=10, beuge=54, knick=-10, **kr)), (1.5, arm('r', hinten)), (2.05, arm('r', aus)), (2.30, arm('r', aus)),
+          (2.72, arm('r', hieb)), (3.10, arm('r', durch)), (3.70, arm('r', ab=30, vor=46, dreh=28, beuge=56, knick=10, krumm=10, spreiz=4)),
+          (4.60, arm('r', ab=76, vor=8, dreh=0, beuge=20, knick=-20, krumm=-4, spreiz=9)), (5.45, arm('r', ab=112, vor=26, dreh=0, beuge=48, knick=-24, **kr)), (6.35, arm('r', ab=116, vor=28, dreh=0, beuge=50, knick=-26, **kr)),
+          (7.05, arm('r', ab=74, vor=22, beuge=48, knick=-14, krumm=10, spreiz=5)), (7.55, arm('r', ab=44, vor=-6, beuge=34, knick=-6, krumm=6, spreiz=2)), (8.0, arm('r', WEG, krumm=2, spreiz=0)), (8.5, arm('r', LANG, krumm=0, spreiz=0)),
+          (0.3, dict(s_hoch=5, s_quer=0, s_amp=13)), (0.95, dict(s_hoch=14, s_quer=18, s_amp=4)), (1.60, dict(s_hoch=26, s_quer=-20)), (2.15, dict(s_hoch=22, s_quer=-14)), (2.80, dict(s_hoch=32, s_quer=8, s_amp=3)),
+          (3.70, dict(s_hoch=34, s_quer=-4)), (4.70, dict(s_hoch=30, s_quer=-4)), (5.45, dict(s_hoch=30, s_quer=20, s_roll=5)), (6.20, dict(s_hoch=27, s_quer=-6, s_roll=5, s_amp=6)), (7.0, dict(s_quer=4, s_hoch=16)),
+          (8.4, dict(s_hoch=5, s_quer=0, s_roll=0, s_amp=13))]
     return k
 
 
-dance = clip(_tanz())
+_tanz_kreis = schwung(2.66, 2.62, 720.0, 1.0, 1.5)
+dance = clip(_tanz(), kreis=(_tanz_kreis, PLATZ))
 
 # Bruellen, wie bisher (menue_clips.drache_natur_gesture), aus der neuen Ruhe heraus
 gesture = clip([

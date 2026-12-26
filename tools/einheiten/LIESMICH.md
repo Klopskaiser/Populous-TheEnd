@@ -76,8 +76,8 @@ schneidet die Medaillonbilder (Feenkönigin: `tests\render_fairy_portrait.gd`). 
 
 **Bewegungen** seit 2026-12-23 in `menue_clips.py`, unabhängig von den Sheets und länger. Weitere Einlagen stehen seit 2026-12-24 je
 Figur in einem eigenen Modul mit einer Liste `CLIPS` (Name, Funktion, Dauer), das `menue.py` (`_weitere`) nur beim Bau dieser Figur lädt:
-`wolf_menue.py` (`itch`, `swipe`), `fuchs_menue.py` (`toss`, `pounce`, `groom`, `twirl`), `harpie_menue.py` (`preen`, `display`),
-`lamia_menue.py`, `drache_menue.py` (alle Clips von `drachenmaid_anmut`), `fee_menue.py` (`wave`, `pirouette`, `stretch`, `idle_b`, in `WEITERE` `arabesque`).
+`wolf_menue.py` (`itch`, `swipe`, `playbow`, `whet`, `chase`), `fuchs_menue.py` (`toss`, `pounce`, `groom`, `twirl`, `ring`, `curl`, `peek`), `harpie_menue.py` (`preen`, `display`, `stretch`, `snap`, `doze`),
+`lamia_menue.py`, `drache_menue.py` (alle Clips von `drachenmaid_anmut`), `fee_menue.py` (`wave`, `pirouette`, `stretch`, `idle_b`, in `WEITERE` `arabesque`, `tumble`, `sneak`, `preen`).
 Nur Clips neu: `<einheit> menue clips bau`; mit `probe` dahinter entsteht `werkbank\probe_<name>.glb`, das Spiel bleibt unberührt. Nach einer
 Formänderung einmal ohne `clips` bauen. Regeln:
 
@@ -89,6 +89,12 @@ Formänderung einmal ohne `clips` bauen. Regeln:
 - Die Wölfin wird über Schlüsselwerte gestellt (`spur`, `schritt`): Die Ballen stehen fest, `greifen` führt eine Hand zu
   einem Punkt. Ein neuer Clip ist eine Liste von Schlüsseln und ein Eintrag in `CLIPS`; gespielt wird er
   erst, wenn sein Name in `ShamanStage.EXTRAS` steht.
+- `menue messen` prüft nur jedes sechste Bild und keine Sprünge. Wird ein Arm mit `greifen` eingeblendet, muss der Anteil in `greifen` selbst stehen; danach nur vorhandene
+  Einträge von `p.W` zu mischen, lässt den Arm beim Loslassen springen (72 cm in `preen`, 2026-12-26). Prüfen: im GLB den Weg der Knochen von Bild zu Bild messen.
+- Alle Clips einer Figur teilen sich die Namen ihres Moduls: Ein zweites `BODEN` in `fuchs_menue.py` ließ `pounce` abbrechen. Vor dem Export einmal alle Clips als `probe` bauen, ohne `nur=`.
+- Drehung auf einem Fuß (`drache_menue.py`, `DREHPUNKT`): Drehmitte unter den Zehen, Hüfte darüber, `l_roll` höchstens so hoch, dass die Zehen aufliegen.
+- Fee am Boden (`fee_tumble`): Die Höhe folgt dem tiefsten Punkt des Körpers (`tiefster`), die Flügel sind eigene Objekte und zählen dort nicht mit;
+  auf dem Rücken legt `fluegel_stellen` sie flach.
 - Sichtbar sind rund 1,2 m Breite und 2,2 m Höhe. Was darüber hinausragt, enger führen oder die Figur in
   `ShamanStage.SIZES` verkleinern (Feenkönigin 0,84, Harpie 0,95).
 - Die Drachenmaid brüllt im Menü ohne Flamme; nur in `ember` speit sie eine kleine, die zeichnet das Spiel (`EmberBreath`).
