@@ -2,12 +2,12 @@ class_name ShamanStage extends SubViewportContainer
 
 ## The shaman of the chosen campaign in 3D (user spec 2026-12-22): on a floating rock, in
 ## her idle clips, in between one of her other clips in random order (the werewolf takes up a
-## trail, howls, stretches, scratches herself and swipes; the harpy scratches the ground, calls,
-## flies on the spot, preens and displays; the fairy queen waves in the air and lands for a
-## pirouette, a stretch and an arabesque; the dragon maid has eight, among them a small flame; the
-## lamia strokes her tail, threatens, dances, jumps on her coiled tail like a spring and yawns with
-## her jaw unhinged; the fox mage tosses her foxfire, pounces like after a mouse, grooms and twirls,
-## all user spec 2026-12-24). They may differ from the sprites and run longer (user spec
+## trail, howls, stretches, scratches herself, swipes, bows to play, whets her claws and chases her tail; the harpy
+## scratches the ground, calls, flies on the spot, preens, displays, stretches, snaps at a fly and nods off; the fairy queen waves in the air and lands for a
+## pirouette, a stretch and an arabesque, turns a somersault, sneaks up and preens a wing; the dragon maid has eight, among them a small flame; the
+## lamia strokes her tail, threatens, dances, jumps on her coiled tail like a spring, strikes and
+## yawns with her jaw unhinged; the fox mage tosses her foxfire, lets three flames circle, curls up, hides behind her tail, pounces like
+## after a mouse, grooms and twirls, all user spec 2026-12-24 and 2026-12-26). They may differ from the sprites and run longer (user spec
 ## 2026-12-23). The idle comes in three parts (user spec 2026-12-24): two calm ones, of which often only
 ## one runs, and a small action of its own (she taps her claws, polishes a sole) that comes only now and
 ## then, or it wears off. Every clip starts and ends in the pose the idle clip starts with, so they follow each other in any order without a jump. Models come from tools/einheiten/menue.py.
@@ -34,7 +34,9 @@ const CLIP_GESTURE: String = "gesture"
 ## What she does between two pauses, in random order; a model has only some of them.
 const EXTRAS: Array[String] = ["track", "scratch", "wave", "pirouette", "claws", "stalk", "gesture", "turn", "ember",
 	"flutter", "tail", "threat", "dance", "spring", "yawn", "stretch",
-	"toss", "pounce", "groom", "twirl", "itch", "swipe", "preen", "display", "arabesque"]
+	"toss", "pounce", "groom", "twirl", "itch", "swipe", "preen", "display", "arabesque",
+	"playbow", "whet", "strike", "ring", "snap", "doze", "tumble", "sneak",
+	"chase", "curl", "peek"]
 ## How often both calm parts run in one pause, otherwise only one. With a single extra always
 ## both, or she would repeat it every few seconds.
 const BOTH_IDLES_CHANCE: float = 0.35
@@ -50,8 +52,8 @@ const DRAG_TURN: float = 0.010
 const SPIN_KEEP: float = 0.02
 const SPIN_MAX: float = 6.0
 ## The picture is larger than the part that takes the mouse, or the harpy's wings and tuft leave it
-## when she flies (user spec 2026-12-23): pixels left and right, and above.
-const MARGIN: Vector2 = Vector2(136, 130)
+## when she flies (user spec 2026-12-23), and the tail of the dragon maid when she whirls round: pixels left and right, and above.
+const MARGIN: Vector2 = Vector2(230, 130)
 ## Camera of the part without the margin: its opening angle and the height it was set up for.
 const FOV: float = 23.0
 const VIEW_HEIGHT: float = 760.0

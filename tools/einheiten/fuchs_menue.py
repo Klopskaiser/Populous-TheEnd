@@ -5,14 +5,17 @@ Jeder Clip beginnt und endet in Bild 1 des Idle. menue.py haengt CLIPS an die Li
     toss    wirft das Fuchsfeuer hoch, sieht ihm nach, faengt es mit der anderen Hand und pustet es aus
     pounce  Maeuselsprung: horcht mit schiefem Kopf, duckt sich, springt, landet mit den Haenden voran; nichts gefangen
     groom   putzt Ohr und Wange mit dem Handruecken wie eine Katze, schuettelt danach den Kopf
+    ring    Feuerreigen: drei Fuchsfeuer fliegen aus der linken Hand um sie herum und vereinen sich in der rechten
     twirl   dreht sich einmal auf dem linken Ballen, die Rute schwingt nach, kleine Verneigung
+    curl    Einrollen: tritt um den Liegeplatz, kippt auf die Seite, die Rute legt sich um sie; doest, schreckt auf, steht auf
+    peek    Versteckspiel: haelt sich die Rute vors Gesicht, lugt rechts und links daran vorbei, laesst sie fallen
     idle_c  dritter, ruhiger Teil der Ruhe: lauscht mit schraegem Kopf, das Gewicht sinkt auf ein Bein
 
 Ein Clip ist eine Spur aus Schluesselwerten je Stellgroesse (RUHE nennt alle), weich durchlaufen (fee_menue.fluss). Die Haende
 folgen in den Griffen festen Punkten (hand()). Laengen: + ist vor, hoch, zur jeweiligen Koerperseite."""
 import math
 
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 
 import bewegung as B
 import fuchsfeuer as FF
@@ -357,6 +360,393 @@ def fuchs_twirl(fig, t, dauer):
 
 
 # =============================================================================
+# Feuerreigen
+# =============================================================================
+LOS = (1.60, 2.20, 2.80)                # die drei Flammen verlassen die linke Hand
+UMLAUF = 1.80                           # Sekunden je Runde; sie laufen nach links, hinten herum und rechts wieder vor
+VON, BIS = 40.0, 1040.0                 # Winkel: 0 vorn, 90 zu ihrer Linken; bis zur rechten Hand (320) in der dritten Runde
+REISE = (BIS - VON) / 360.0 * UMLAUF
+DA = tuple(z + REISE for z in LOS)      # in der rechten Hand
+VEREINT = DA[2]
+REIGEN_L = [(0.0, (0.40, -0.18, 1.00)), (1.1, (0.335, -0.270, 1.12)), (1.45, (0.330, -0.275, 1.08)), (1.68, (0.325, -0.285, 1.18)), (2.02, (0.330, -0.275, 1.09)), (2.28, (0.325, -0.285, 1.18)),
+            (2.62, (0.330, -0.275, 1.09)), (2.90, (0.330, -0.280, 1.19)), (3.5, (0.390, -0.230, 1.16)), (4.75, (0.375, -0.190, 1.47)), (5.15, (0.375, -0.190, 1.47)), (6.3, (0.390, -0.230, 1.12)),
+            (7.6, (0.345, -0.245, 1.08)), (9.4, (0.40, -0.18, 1.00))]
+REIGEN_R = [(0.0, (-0.40, -0.18, 1.00)), (2.6, (-0.40, -0.20, 1.02)), (3.6, (-0.390, -0.230, 1.16)), (4.75, (-0.375, -0.190, 1.47)), (5.15, (-0.375, -0.190, 1.47)), (6.25, (-0.340, -0.260, 1.14)),
+            (6.60, (-0.330, -0.270, 1.11)), (7.2, (-0.325, -0.270, 1.12)), (7.8, (-0.315, -0.275, 1.10)), (8.35, (-0.315, -0.275, 1.19)), (8.8, (-0.325, -0.265, 1.15)), (10.2, (-0.40, -0.18, 1.00))]
+REIGEN_HOCH = [(0.0, 1.34), (3.3, 1.36), (4.85, 1.92), (5.10, 1.92), (6.3, 1.36), (12.0, 1.34)]      # Unterkante der Flammen auf dem Kreis
+
+
+def _reigen(t, i):
+    """Winkel (Grad) und Ort der Flamme i auf dem Kreis; oben ist er enger."""
+    u = max(0.0, t - LOS[i])
+    w = VON + 360.0 / UMLAUF * (u - 0.12 * (1.0 - math.exp(-u / 0.12)))
+    hoch = fluss(REIGEN_HOCH, t)
+    eng = 1.0 - 0.20 * stufe(1.45, 1.92, hoch)
+    a = math.radians(w)
+    return w, V((0.480 * eng * math.sin(a), -0.450 * eng * math.cos(a), hoch + 0.035 * math.sin(2 * a + 0.8 * i)))
+
+
+def fuchs_ring(fig, t, dauer):
+    """Feuerreigen: aus der linken Hand steigen nacheinander drei Fuchsfeuer und kreisen um sie. Sie hebt die Arme, der Kreis steigt mit
+    ueber ihren Kopf und wieder herab; eins nach dem anderen landet in der rechten Hand, dort lodern sie als eine Flamme auf und verloeschen."""
+    if FF.setzen not in getattr(fig, 'reigen', ()):             # damit Vorschau und Messung die Flammen zeigen (im Spiel schreibt sie menue._clip)
+        fig.reigen = (FF.setzen,)
+        fig.nach.append(lambda f, p: FF.setzen(f.sk, p))
+    keys = [
+        # links: ansehen, dann jeder Flamme ein kleiner Schubs
+        (1.15, dict(kopf_dreh=23, hals_dreh=9, kopf_nick=17, hals_nick=7, kopf_seit=-4, x=0.022, becken_seit=2.5, seit=-2.0, dreh=6, becken_dreh=1, z=-0.020, vor=2)),
+        (1.68, dict(kopf_dreh=27, hals_dreh=11, kopf_nick=4, hals_nick=2, dreh=11, z=-0.010, vor=0)), (2.02, dict(kopf_dreh=22, hals_dreh=9, kopf_nick=14, hals_nick=6, dreh=6, z=-0.022)),
+        (2.28, dict(kopf_dreh=27, hals_dreh=11, kopf_nick=4, hals_nick=2, dreh=11, z=-0.010)), (2.62, dict(kopf_dreh=22, hals_dreh=9, kopf_nick=14, hals_nick=6, dreh=6, z=-0.022)),
+        # die dritte verfolgt sie nach hinten, der Kopf wechselt die Seite und holt sie dort wieder ab
+        (2.95, dict(kopf_dreh=34, hals_dreh=15, kopf_nick=2, hals_nick=1, kopf_seit=0, dreh=13, z=-0.008, vor=-1)),
+        (3.60, dict(kopf_dreh=-30, hals_dreh=-13, kopf_nick=2, hals_nick=0, dreh=-7, x=-0.006, becken_seit=0, seit=0, maul=0.10)),
+        # die Arme heben den Kreis ueber den Kopf
+        (4.75, dict(kopf_dreh=0, hals_dreh=0, kopf_nick=-24, hals_nick=-11, vor=-6, dreh=0, z=0.006, x=0.0, l_neig=-9, r_neig=-9, maul=0.20)),
+        (5.15, dict(kopf_dreh=0, hals_dreh=0, kopf_nick=-24, hals_nick=-11, vor=-6, dreh=0, z=0.006, x=0.0, l_neig=-9, r_neig=-9, maul=0.20)),
+        (6.20, dict(kopf_dreh=-12, hals_dreh=-5, kopf_nick=4, hals_nick=2, vor=0, dreh=-3, z=-0.018, x=-0.014, l_neig=0, r_neig=0, maul=0.0)),
+        # rechts: jede Flamme drueckt die Hand ein wenig
+        (6.62, dict(kopf_dreh=-24, hals_dreh=-9, kopf_nick=15, hals_nick=7, kopf_seit=3, x=-0.026, becken_seit=-3.0, seit=2.0, dreh=-5, z=-0.026, vor=2)),
+        (7.70, dict(kopf_dreh=-24, hals_dreh=-9, kopf_nick=16, hals_nick=7, kopf_seit=3, x=-0.028, becken_seit=-3.0, seit=2.0, dreh=-6, z=-0.030, vor=3)),
+        (8.15, dict(kopf_dreh=-21, hals_dreh=-8, kopf_nick=4, hals_nick=1, kopf_seit=7, vor=-3, z=-0.012, dreh=-4, maul=0.12)),
+        (8.75, dict(kopf_dreh=-20, hals_dreh=-8, kopf_nick=9, hals_nick=4, kopf_seit=9, vor=0, x=-0.026, becken_seit=-2.8, seit=1.8, maul=0.0)),
+        (9.50, dict(kopf_dreh=2, hals_dreh=0, kopf_nick=7, hals_nick=1, kopf_seit=7)),
+        (10.2, dict(RUMPF, **KOPF)), (9.9, rest('maul', 'l_neig', 'r_neig')),
+        (0.8, rest('rute_')), (1.7, dict(rute_seit=12, rute_hoch=7)), (2.8, dict(rute_seit=-4)), (3.7, dict(rute_seit=16, rute_hoch=8, rute_bogen=24)), (4.8, dict(rute_seit=-12, rute_hoch=12, rute_bogen=28)),
+        (5.8, dict(rute_seit=10)), (6.9, dict(rute_seit=-8, rute_hoch=7, rute_bogen=20)), (8.1, dict(rute_seit=12, rute_hoch=8)), (9.1, dict(rute_seit=-9)), (10.0, rest('rute_')),
+    ]
+    stell = lambda z: lesen(keys, z, dauer)
+    p = haltung(fig, atem(stell(t), t, dauer, 0.7))
+    R.haltung(fig, p, stell, t, dauer)
+    hoch = huelle(t, 3.6, 4.7, 5.2, 6.2)                        # oben zeigen die Finger nach aussen und hinauf
+    for s, weg, u, (zeigt, flaeche, pol) in ((1, REIGEN_L, huelle(t, 0.25, 1.1, 7.0, 9.2), SCHALE_L), (-1, REIGEN_R, huelle(t, 2.5, 3.6, 8.7, 10.2), SCHALE_R)):
+        zeigt = V(zeigt).lerp(V((0.55 * s, -0.45, 0.70)), hoch)
+        flaeche = V(flaeche).lerp(V((-0.45 * s, -0.35, 0.80)), hoch)
+        hand(fig, p, s, bahn(weg, t), u, tuple(zeigt), tuple(flaeche), pol)
+    if not 0.9 < t < 9.2:
+        return p
+    fig._legen(p, p.ort)
+    liegt = {s: fig.lage(h) @ V((0, 0.066, 0)) + V((0, 0, 0.046)) for s, h in ((1, 'hand.L'), (-1, 'hand.R'))}
+    flammen = []
+    for i in range(3):
+        an = 0.88 * stufe(LOS[i] - 0.42, LOS[i] + 0.02, t)
+        if an <= 0.0:
+            continue
+        _, nx, ny, streck = FF.flackern(t + 0.37 * i, 1.0)
+        w, kreis = _reigen(min(t, DA[i]), i)
+        frei = stufe(LOS[i], LOS[i] + 0.36, t)
+        zur = stufe(DA[i] - 0.36, DA[i], t)
+        ort = liegt[1].lerp(kreis, frei).lerp(liegt[-1], zur)
+        a, zug = math.radians(w), 30.0 * frei * (1.0 - zur)     # die Spitze weht hinterher
+        nx, ny = nx * (1 - 0.6 * frei) + zug * math.sin(a), ny * (1 - 0.6 * frei) - zug * math.cos(a)
+        streck *= 1.0 + 0.10 * frei * (1.0 - zur)
+        if i == 0:                                              # sie nimmt die anderen auf
+            an += 0.12 * stufe(DA[1] - 0.10, DA[1] + 0.14, t) + 0.22 * stufe(DA[2] - 0.10, DA[2] + 0.16, t)
+            lodert = huelle(t, VEREINT, VEREINT + 0.30, VEREINT + 0.40, VEREINT + 0.95)
+            an = (an + 0.28 * lodert) * (1.0 - stufe(VEREINT + 0.55, VEREINT + 1.25, t))
+            streck *= 1.0 + 0.30 * lodert
+        else:
+            an *= 1.0 - stufe(DA[i] - 0.10, DA[i] + 0.10, t)
+        flammen.append((ort, an, nx, ny, streck) if an > 0.0 else None)
+    if flammen:
+        p.feuer, p.feuer_mehr = flammen[0], flammen[1:]
+    return p
+
+
+# =============================================================================
+# Rute am Koerper: Einrollen und Versteckspiel (seit 2026-12-26)
+# =============================================================================
+
+def _kurve(m):
+    """Dichte Catmull-Rom-Kurve durch die Punkte m, dazu die Laenge bis zu jedem Punkt."""
+    p = [m[0] * 2 - m[1]] + m + [m[-1] * 2 - m[-2]]
+    dicht = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for j in range(12):
+            u = j / 12
+            dicht.append((b * 2 + (c - a) * u + (a * 2 - b * 5 + c * 4 - d) * u * u + (b * 3 - a - c * 3 + d) * u ** 3) / 2)
+    dicht.append(m[-1])
+    weg = [0.0]
+    for a, b in zip(dicht, dicht[1:]):
+        weg.append(weg[-1] + (b - a).length)
+    return dicht, weg
+
+
+def rute_legen(fig, p, punkte, t, anteil, nachlauf=0.0, dreh=0.0):
+    """Legt die Rute laengs einer Kurve: von der Wurzel durch punkte(zeit) (Welt), jedes Glied zeigt zum Punkt der Kurve in seiner
+    Laenge. nachlauf: Sekunden, die jedes Glied dem vorigen nachhinkt. anteil 0 .. 1 blendet von der haengenden Rute ein,
+    die Wurzel zuerst. dreh: Drehung um die eigene Achse bis zur Spitze (Grad)."""
+    if anteil <= 0.0:
+        return
+    fig._legen(p, p.ort)
+    bones = fig.sk.data.bones
+    wurzel = fig.lage('tail1').translation
+    ort, lang = wurzel.copy(), 0.0
+    g = fig.G(p, 'hips')
+    for i in range(R.GLIEDER):
+        b = bones['tail%d' % (i + 1)]
+        d0 = b.tail_local - b.head_local
+        lang += d0.length
+        dicht, weg = _kurve([wurzel] + punkte(t - nachlauf * i))
+        j = next((n for n, w in enumerate(weg) if w >= lang), None)
+        if j is None:
+            ziel = dicht[-1] + (dicht[-1] - dicht[-2]).normalized() * (lang - weg[-1])
+        else:
+            ziel = dicht[j - 1].lerp(dicht[j], (lang - weg[j - 1]) / max(1e-6, weg[j] - weg[j - 1]))
+        d = (ziel - ort).normalized()
+        g = (g @ d0).rotation_difference(d) @ g
+        ort = ort + d * d0.length
+        lage = Quaternion(d, math.radians(dreh * (i + 1) / R.GLIEDER)) @ g
+        u = stufe(0.0, 1.0, min(1.0, max(0.0, anteil * (1.0 + 0.5) - 0.5 * i / (R.GLIEDER - 1))))
+        p.W[b.name] = p.W[b.name].slerp(lage, u)
+
+
+def bahnen(keys):
+    """keys: [(Zeit, [Punkte])], ueberall gleich viele -> Funktion der Zeit, die die Punkte weich dazwischen fuehrt."""
+    n = len(keys[0][1])
+    return lambda z: [bahn([(a, m[i]) for a, m in keys], z) for i in range(n)]
+
+
+# =============================================================================
+# Einrollen
+# =============================================================================
+LIEGT = -95.0                           # so weit nach rechts gewandt liegt sie: Bauch und Gesicht zeigen zum Betrachter
+KREIS = [(0.60, 0.0), (1.00, 32.0), (2.70, 238.0), (3.30, 360.0 + LIEGT), (12.05, 360.0 + LIEGT), (13.05, 360.0)]    # um den Liegeplatz
+SETZT = 0.26                            # so lange ist ein Fuss in der Luft
+TRITTE = {1: [(0.62 + 0.47 * j, 53.0) for j in range(5)] + [(12.10, 47.5), (12.58, 47.5)],                # Beginn und Drehung je Schritt
+          -1: [(0.855 + 0.47 * j, 53.0) for j in range(5)] + [(12.34, 47.5), (12.82, 47.5)]}
+
+
+def heben(k, t, tritte):
+    for s, a in ((1, 'l_'), (-1, 'r_')):
+        for z, _ in tritte[s]:
+            u = (t - z) / SETZT
+            if 0.0 < u < 1.0:
+                k[a + 'hoch'] += 0.055 * math.sin(math.pi * u)
+                k[a + 'kipp'] -= 12.0 * math.sin(math.pi * u) ** 2
+
+
+def umkreisen(fig, p, t, kreis, tritte):
+    """Dreht die Haltung um die Mitte der Insel; jeder Fuss bleibt stehen und wird mit seinen Tritten nachgesetzt."""
+    fuss = {s: (V(p.ziel[s]), p.W['foot' + e].copy(), p.W['toe' + e].copy()) for s, e in ((1, '.L'), (-1, '.R'))}
+    drehen(fig, p, lambda z: fluss(kreis, z), t, V())
+    for s, e in ((1, '.L'), (-1, '.R')):
+        q = B.q([(Z, sum(w * stufe(z + 0.03, z + SETZT - 0.03, t) for z, w in tritte[s]))])
+        ziel, f, z = fuss[s]
+        p.ziel[s] = q @ (fig.A0[s] + ziel) - fig.A0[s]
+        p.W['foot' + e], p.W['toe' + e] = q @ f, q @ z
+
+
+def beine(vor, hoch, neig, kipp=0.0, seit=0.0, aus=0.0):
+    """Beide Laeufe gleich gestellt."""
+    return {a + n: w for a in ('l_', 'r_') for n, w in (('vor', vor), ('hoch', hoch), ('neig', neig), ('kipp', kipp), ('seit', seit), ('aus', aus))}
+
+
+# Eingerollt, noch aufrecht gedacht: Knie an der Brust, Fersen am Gesaess, Ruecken rund; `kippen` legt sie so auf die rechte Seite.
+KUGEL = dict(beine(0.10, 0.19, 65, -50), l_seit=-0.10, z=-0.325, y=0.0, x=0.0, becken_vor=-6, becken_dreh=0, becken_seit=0, vor=144, dreh=14, seit=26,
+             kopf_nick=-4, hals_nick=10, kopf_dreh=-20, hals_dreh=0, kopf_seit=34)
+HOCKE = beine(0.0, 0.0, 52) | rest('l_vor', 'l_seit', 'l_aus', 'r_vor', 'r_seit', 'r_aus') | dict(z=-0.545, y=0.0, x=0.0, becken_vor=30, becken_dreh=0, becken_seit=0, vor=62, dreh=-10, seit=0,
+             kopf_nick=-12, hals_nick=4, kopf_dreh=-10, hals_dreh=-6, kopf_seit=0)
+FERSEN = dict(l_vor=0.24, r_vor=0.24, l_hoch=0.12, r_hoch=0.12)
+KIPPT = [(4.45, 0.0), (5.45, 1.0), (10.35, 1.0), (11.25, 0.0)]          # 0: in der Hocke, 1: auf der rechten Seite
+KIPPT_UM, ROLLT_VOR = 104.0, 24.0        # so weit kippt sie zur Seite und rollt dabei zum Bauch hin; so liegen Schulter und Wange unten
+MITTE = V((0.0, 0.13, 0.0))             # dort liegen die Hueften, Rute und Haende sind darauf bezogen
+RUECKT = V((-0.12, -0.01, 0.0))         # so weit rueckt alles zusammen, damit der Ring mitten auf der Insel liegt
+# Rute im Liegen (Hueften bei MITTE): hinten auf dem Boden, dann um Gesaess und Laeufe bis vor die Schnauze
+RUTE_LOCKER = [(0.04, 0.32, 0.30), (0.18, 0.44, 0.17), (0.38, 0.42, 0.12), (0.54, 0.28, 0.12), (0.62, 0.12, 0.13)]
+RUTE_RING = [(0.1, 0.34, 0.22), (0.28, 0.3, 0.12), (0.42, 0.15, 0.11), (0.39, -0.05, 0.15), (0.27, -0.18, 0.24)]
+# Haende: rechts stuetzt sie sich ab und legt dann den Kopf darauf, die linke liegt auf den Knien. (Ort, Finger, Handflaeche, Ellbogen)
+HAND_R = [(3.70, ((-0.44, -0.08, 0.72), (-0.1, -0.2, -1.0), (1.0, 0.0, 0.0), (-0.6, 0.8, 0.0))), (4.45, ((-0.47, -0.10, 0.12), (-0.5, -0.8, -0.1), (0.0, 0.0, -1.0), (-0.6, 0.8, 0.2))),
+          (5.05, ((-0.36, -0.14, 0.142), (-0.4, -0.9, 0.0), (0.0, 0.0, -1.0), (-0.6, 0.6, 0.2))), (5.45, ((-0.14, -0.40, 0.085), (0.5, -0.8, 0.14), (0.0, 0.0, -1.0), (-0.8, -0.6, 0.2))),
+          (5.90, ((0.19, -0.13, 0.062), (0.74, 0.58, 0.0), (-0.53, 0.68, -0.5), (-0.15, -1.0, 0.0))),
+          (10.12, ((0.19, -0.13, 0.062), (0.74, 0.58, 0.0), (-0.53, 0.68, -0.5), (-0.15, -1.0, 0.0))), (10.50, ((-0.14, -0.40, 0.085), (0.5, -0.8, 0.14), (0.0, 0.0, -1.0), (-0.8, -0.6, 0.2))),
+          (10.80, ((-0.36, -0.16, 0.145), (-0.4, -0.9, 0.0), (0.0, 0.0, -1.0), (-0.6, 0.6, 0.2))),
+          (11.20, ((-0.46, -0.12, 0.12), (-0.5, -0.8, -0.1), (0.0, 0.0, -1.0), (-0.6, 0.8, 0.2))), (11.80, ((-0.44, -0.08, 0.72), (-0.1, -0.2, -1.0), (1.0, 0.0, 0.0), (-0.6, 0.8, 0.0)))]
+HAND_L = [(3.70, ((0.44, -0.08, 0.72), (0.1, -0.2, -1.0), (-1.0, 0.0, 0.0), (0.6, 0.8, 0.0))), (4.60, ((0.42, -0.34, 0.42), (0.1, -0.8, -0.5), (-0.6, 0.0, -0.8), (0.6, 0.3, 0.5))),
+          (5.12, ((0.30, -0.36, 0.56), (0.6, -0.5, -0.5), (0.0, 0.2, -1.0), (0.0, 0.3, 0.9))),          # ueber den Zehen weg
+          (5.60, ((0.24, -0.16, 0.42), (0.8, 0.2, -0.5), (0.0, 0.2, -1.0), (-0.3, -0.3, 0.8))), (10.30, ((0.24, -0.16, 0.42), (0.8, 0.2, -0.5), (0.0, 0.2, -1.0), (-0.3, -0.3, 0.8))),
+          (10.62, ((0.30, -0.36, 0.56), (0.6, -0.5, -0.5), (0.0, 0.2, -1.0), (0.0, 0.3, 0.9))),
+          (11.10, ((0.42, -0.34, 0.42), (0.1, -0.8, -0.5), (-0.6, 0.0, -0.8), (0.6, 0.3, 0.5))), (11.80, ((0.44, -0.08, 0.72), (0.1, -0.2, -1.0), (-1.0, 0.0, 0.0), (0.6, 0.8, 0.0)))]
+DECKT = ((5.9, 6.7, 7.75, 8.10), (9.45, 10.05, 10.15, 10.55))         # dann liegt die linke Hand auf den Augen
+DECKT_ORT = ((0.055, 0.147, 0.12), (-1.0, -0.38, -0.15), (-0.38, -1.0, 0.0))   # Ort, Finger, Handflaeche, gemessen am Kopf (x zu ihrer Linken, y zum Scheitel, z zur Nase)
+_liegt = {}
+
+
+def kippen(fig, p, grad, vor, um):
+    """Kippt die fertige Haltung samt Fusszielen um `um` nach rechts und rollt sie dabei zum Bauch hin."""
+    r = B.q([(B.Y, -grad), (B.X, vor)])
+    for s in (1, -1):
+        p.ziel[s] = r @ (fig.A0[s] + V(p.ziel[s]) - um) + um - fig.A0[s]
+    p.ort = r @ (fig.h0 + p.ort - um) + um - fig.h0
+    for n in list(p.W):
+        p.W[n] = r @ p.W[n]
+    p.L['hips'] = r @ p.L['hips']
+
+
+def schieben(p, weg):
+    p.ort = p.ort + weg
+    for s in p.ziel:
+        p.ziel[s] = V(p.ziel[s]) + weg
+
+
+def tiefster(fig, p):
+    """Hoehe des tiefsten Punkts von Koerper und Kleid, ohne Arme und Rute (die kommen erst danach an ihren Platz)."""
+    if _liegt.get('fig') is not fig:
+        teile = []
+        for name, o in fig.objekte.items():
+            if name.startswith('Fuchsfeuer') or '_Hand' in name:
+                continue
+            g = [x.name for x in o.vertex_groups]
+            wer = [g[max(v.groups, key=lambda a: a.weight).group] if v.groups else '' for v in o.data.vertices]
+            teile.append((o, [i for i, n in enumerate(wer) if not n.startswith(('hand', 'forearm', 'upper_arm', 'tail'))]))
+        _liegt.clear()
+        _liegt.update(fig=fig, teile=[(o, i) for o, i in teile if i])
+    p.passen = p.boden = False
+    fig.setzen(p)
+    return min(float(fig._netz(o)[i, 2].min()) for o, i in _liegt['teile'])
+
+
+def _einrollen(fig, t, dauer, hoehe=None):
+    schlaeft = dict(KUGEL)
+    schreckt = dict(vor=118, seit=14, dreh=4, kopf_nick=-10, hals_nick=-10, kopf_dreh=-4, kopf_seit=14)
+    keys = [
+        (0.6, dict(kopf_nick=20, hals_nick=12, kopf_dreh=16, hals_dreh=8, vor=8, z=-0.040)),
+        (1.4, dict(kopf_nick=20, hals_nick=14, kopf_dreh=22, hals_dreh=12, vor=14, z=-0.075, seit=0, becken_seit=0, becken_dreh=0, x=0.0)),
+        (2.7, dict(kopf_nick=20, hals_nick=14, kopf_dreh=18, hals_dreh=10, vor=14, dreh=2, z=-0.085, x=0.0)),
+        (0.9, arme(ab=20)), (3.3, arme(ab=20)), (12.0, arme(ab=20)), (12.9, rest('al_ab', 'ar_ab')),
+        # gibt nur vor, wie sich der Oberarm verdreht (den Ort bestimmt HAND_R)
+        (3.7, rest('ar_vor')), (4.4, dict(ar_vor=70, ar_ab=60)), (5.2, dict(ar_vor=110)), (10.35, dict(ar_vor=110)), (11.1, dict(ar_vor=70, ar_ab=60)), (11.8, rest('ar_vor')),
+        # laesst sich nieder, kippt auf die Seite, zieht die Laeufe an
+        (3.30, dict(l_neig=0, r_neig=0, l_hoch=0, r_hoch=0, l_kipp=0, r_kipp=0, y=0.0, becken_vor=0, z=-0.085)),
+        (3.44, rest('l_vor', 'l_seit', 'l_aus', 'r_vor', 'r_seit', 'r_aus')),
+        (4.35, HOCKE), (4.60, {a + n: HOCKE[a + n] for a in ('l_', 'r_') for n in ('hoch', 'kipp', 'vor', 'seit', 'aus')}),
+        (5.1, FERSEN), (10.62, FERSEN),                                     # sonst stechen die Fersen beim Kippen hinten durch das Kleid
+        (5.55, schlaeft), (7.9, schlaeft),
+        (8.15, dict(schlaeft, **schreckt)), (8.9, dict(schlaeft, **dict(schreckt, kopf_seit=16, kopf_dreh=-9))),
+        (9.6, schlaeft), (10.15, schlaeft),
+        # steht auf
+        (11.20, dict(HOCKE, dreh=0)), (11.27, dict(HOCKE, dreh=0)),
+        (12.12, dict(l_neig=0, r_neig=0, l_hoch=0, r_hoch=0, l_kipp=0, r_kipp=0, z=-0.080, y=0.0, becken_vor=2, vor=12, dreh=0, seit=0, kopf_nick=8, hals_nick=6, kopf_dreh=10, hals_dreh=5)),
+        (12.12, rest('l_vor', 'l_seit', 'l_aus', 'r_vor', 'r_seit', 'r_aus')),
+        (13.2, dict(RUMPF, **KOPF)),
+        (3.2, dict(rute_hoch=14, rute_bogen=20, rute_seit=8)), (4.4, dict(rute_hoch=46, rute_bogen=40, rute_seit=20)), (11.2, dict(rute_hoch=46, rute_bogen=40, rute_seit=20)),
+        (12.2, dict(rute_hoch=12, rute_bogen=24, rute_seit=-8)), (12.8, dict(rute_seit=6)), (13.3, rest('rute_')),
+    ]
+    stell = lambda z: lesen(keys, z, dauer)
+    schlaf = huelle(t, 5.3, 6.2, 9.8, 10.3)
+    k = atem(stell(t), t, dauer, 1.0 - schlaf)
+    zug = math.sin(math.pi * (t - 5.9) / 1.95) ** 2                         # im Schlaf atmet der ganze Ruecken, langsam und tief
+    k['vor'] -= 3.5 * schlaf * zug
+    k['kopf_nick'] += 2.5 * schlaf * zug
+    heben(k, t, TRITTE)
+    p = haltung(fig, k)
+    R.haltung(fig, p, stell, t, dauer)
+    kippt = fluss(KIPPT, t)
+    if kippt > 0.0:
+        kippen(fig, p, KIPPT_UM * kippt, ROLLT_VOR * kippt, fig.h0 + p.ort)
+        mitte = MITTE + RUECKT - (fig.h0 + p.ort)
+        schieben(p, V((mitte.x, mitte.y, 0.0)) * kippt)
+    umkreisen(fig, p, t, KREIS, TRITTE)
+    if hoehe is not None:
+        schieben(p, V((0.0, 0.0, hoehe(t))))
+    return p, B.q([(Z, fluss(KREIS, t))])
+
+
+IN_ABLAGE = (4.35, 11.35)               # dazwischen liegt der tiefste Punkt genau auf dem Boden
+
+
+def fuchs_curl(fig, t, dauer):
+    """Tritt einmal um ihren Liegeplatz, geht in die Hocke, kippt auf die rechte Seite und rollt sich ein: Knie an der Brust, der Kopf auf
+    der Pfote, die Rute um die Laeufe bis vor die Schnauze. Sie doest, schreckt kurz auf und sieht zum Betrachter, schlaeft weiter und steht auf."""
+    if _liegt.get('fig') is not fig or 'tafel' not in _liegt:
+        zeiten = [IN_ABLAGE[0] + (IN_ABLAGE[1] - IN_ABLAGE[0]) * i / 168 for i in range(169)]
+        werte = [-tiefster(fig, _einrollen(fig, z, dauer)[0]) for z in zeiten]
+        _liegt['tafel'] = (zeiten, werte)
+    a, b = IN_ABLAGE
+
+    def hoehe(z):
+        if not a < z < b:
+            return 0.0
+        i = (z - a) / (b - a) * 168
+        j = min(167, int(i))
+        w = _liegt['tafel'][1]
+        return (w[j] + (w[j + 1] - w[j]) * (i - j)) * huelle(z, a, a + 0.15, b - 0.15, b)
+    p, um = _einrollen(fig, t, dauer, hoehe)
+    weg = bahnen([(4.6, RUTE_LOCKER), (5.9, RUTE_RING), (10.1, RUTE_RING), (11.0, RUTE_LOCKER)])
+    rueckt = RUECKT * fluss(KIPPT, t)
+    rute_legen(fig, p, lambda z: [um @ (q + rueckt) for q in weg(z)], t, huelle(t, 3.6, 4.6, 10.9, 12.0), 0.05)
+    u = huelle(t, 3.35, 3.95, 11.35, 12.4)
+    if u > 0.0:
+        for s, wege in ((1, HAND_L), (-1, HAND_R)):
+            ziel, zeigt, flaeche, pol = (um @ bahn([(z, w[i]) for z, w in wege], t) for i in range(4))
+            ziel = ziel + um @ rueckt
+            deckt = max(huelle(t, *z) for z in DECKT) if s == 1 else 0.0
+            if deckt > 0.0:                                                  # geht mit dem Kopf mit
+                fig._legen(p, p.ort)
+                kopf = fig.lage('head')
+                ziel = ziel.lerp(kopf @ V(DECKT_ORT[0]), deckt)
+                zeigt, flaeche = (a.normalized().lerp((kopf.to_3x3() @ V(b)).normalized(), deckt) for a, b in ((zeigt, DECKT_ORT[1]), (flaeche, DECKT_ORT[2])))
+            hand(fig, p, s, ziel, u, zeigt, flaeche, pol, knick=28)
+    return p
+
+
+# =============================================================================
+# Versteckspiel
+# =============================================================================
+WEG = 90.0                              # so weit wendet sie sich nach links ab, die rechte Seite steht zum Betrachter
+P_KREIS = [(0.45, 0.0), (1.55, WEG), (8.35, WEG), (9.55, 0.0)]
+P_TRITTE = {1: [(0.50, 45.0), (1.02, 45.0), (8.72, -45.0), (9.24, -45.0)],
+            -1: [(0.76, 45.0), (1.28, 45.0), (8.46, -45.0), (8.98, -45.0)]}
+# Rute an der rechten Seite hinauf, gegen die Hueften: vor dem Gesicht, nach hinten gezogen, nach vorn gezogen, auf dem Weg dorthin, abgespreizt, fallend
+VOR = [(-0.10, 0.27, 1.09), (-0.29, 0.27, 1.28), (-0.44, 0.20, 1.46), (-0.48, 0.10, 1.62)]
+HINTEN = [(-0.10, 0.29, 1.08), (-0.24, 0.32, 1.28), (-0.33, 0.28, 1.48), (-0.37, 0.22, 1.66)]
+VORN = [(-0.11, 0.27, 1.07), (-0.32, 0.19, 1.23), (-0.45, 0.04, 1.38), (-0.45, -0.11, 1.53)]
+UEBER = [(-0.11, 0.29, 1.08), (-0.36, 0.25, 1.25), (-0.50, 0.13, 1.41), (-0.52, 0.00, 1.56)]
+AUSSEN = [(-0.09, 0.32, 1.03), (-0.25, 0.42, 1.12), (-0.42, 0.46, 1.24), (-0.58, 0.46, 1.36)]
+FAELLT = [(-0.06, 0.30, 1.00), (-0.16, 0.48, 0.98), (-0.26, 0.64, 0.92), (-0.35, 0.78, 0.84)]
+FLACH = (1.0, -0.30, 0.20)              # Handflaeche der rechten Hand an der Rute
+ELLE = [(1.7, (-0.5, -0.1, -0.85)), (2.1, (-0.4, -0.7, -0.6)), (7.3, (-0.4, -0.7, -0.6)), (7.6, (-0.5, -0.1, -0.85))]       # dorthin weicht der rechte Ellbogen aus
+VERSTECKT = dict(dreh=-42, vor=-4, seit=-28, becken_dreh=-14, becken_seit=0, z=-0.03, hals_dreh=-26, kopf_dreh=-34, hals_nick=20, kopf_nick=35, kopf_seit=0)
+LUGT_R = dict(dreh=-30, vor=-2, seit=-16, becken_dreh=-10, hals_dreh=-26, kopf_dreh=-38, hals_nick=2, kopf_nick=6, kopf_seit=14, z=-0.012)
+LUGT_L = dict(dreh=-50, vor=-8, seit=-22, becken_dreh=-18, hals_dreh=-32, kopf_dreh=-48, hals_nick=2, kopf_nick=8, kopf_seit=-14, z=-0.016)
+
+
+def fuchs_peek(fig, t, dauer):
+    """Versteckspiel: wendet sich ab, holt die Rute an der Seite hoch vors Gesicht, lugt erst rechts, dann links daran vorbei,
+    laesst sie fallen und dreht sich zurueck."""
+    keys = [
+        (0.5, dict(kopf_dreh=14, hals_dreh=6, kopf_nick=12)),
+        (1.3, dict(kopf_dreh=-10, hals_dreh=-8, kopf_nick=16, hals_nick=8, dreh=-10, vor=4, z=-0.05, seit=0, becken_seit=0, becken_dreh=0, x=0.0)),
+        (2.2, VERSTECKT), (2.75, dict(VERSTECKT, seit=-26, z=-0.040)), (3.4, VERSTECKT),
+        (3.8, LUGT_R), (4.35, dict(LUGT_R, kopf_seit=17)), (4.9, LUGT_R),
+        (5.25, VERSTECKT), (5.75, dict(VERSTECKT, z=-0.040)),
+        (6.2, LUGT_L), (6.7, dict(LUGT_L, kopf_seit=-17)), (7.3, LUGT_L),
+        # laesst die Rute fallen, richtet sich auf, dreht sich zurueck
+        (7.75, dict(dreh=-12, vor=-4, seit=-4, becken_dreh=-4, hals_dreh=-18, kopf_dreh=-30, hals_nick=-2, kopf_nick=-4, kopf_seit=6, z=0.0)),
+        (8.6, dict(dreh=0, vor=4, seit=0, becken_dreh=0, hals_dreh=-10, kopf_dreh=-18, hals_nick=4, kopf_nick=8, kopf_seit=6, z=-0.045)),
+        (9.4, dict(kopf_dreh=0, hals_dreh=0, z=-0.030)), (10.1, dict(RUMPF, **KOPF)),
+        (1.0, dict(rute_hoch=18, rute_bogen=26, rute_seit=-16)), (1.8, dict(rute_hoch=50, rute_bogen=40, rute_seit=-24)), (7.6, dict(rute_hoch=50, rute_bogen=40, rute_seit=-24)),
+        (8.3, dict(rute_hoch=4, rute_bogen=6, rute_seit=16)), (8.9, dict(rute_hoch=14, rute_bogen=24, rute_seit=-14)), (9.6, dict(rute_seit=6)), (10.3, rest('rute_')),
+    ]
+    stell = lambda z: lesen(keys, z, dauer)
+    k = atem(stell(t), t, dauer)
+    heben(k, t, P_TRITTE)
+    p = haltung(fig, k)
+    R.haltung(fig, p, stell, t, dauer)
+    umkreisen(fig, p, t, P_KREIS, P_TRITTE)
+    um = B.q([(Z, fluss(P_KREIS, t))])
+    weg = bahnen([(1.45, AUSSEN), (2.15, VOR), (3.45, VOR), (3.85, HINTEN), (4.9, HINTEN), (5.25, VOR), (5.65, VOR), (5.92, UEBER), (6.2, VORN), (7.3, VORN), (7.55, AUSSEN), (7.95, FAELLT)])
+    u = huelle(t, 1.05, 1.75, 7.6, 8.3)
+    auf = [(1.35, 0.0), (2.1, 1.0), (7.1, 1.0), (7.75, 0.0)]             # 1: die Finger der rechten Hand zeigen nach oben, 0: nach unten
+    if u > 0.0:                         # die rechte Hand haelt die Rute von aussen und geht mit ihr, die linke liegt am Bauch
+        m = weg(min(max(t, 2.15), 7.3))
+        hand(fig, p, 1, um @ V((-0.05, -0.195, 1.095)), u, um @ V((-0.95, -0.1, 0.2)), um @ V((0.15, 1.0, 0.0)), um @ V((0.7, -0.2, -0.7)))
+        hand(fig, p, -1, um @ (m[1] + V((-0.155, -0.075, -0.03)) + V((-0.10, -0.10, -0.16)) * (1.0 - stufe(1.6, 2.2, t)) + V((0.0, -0.14, -0.05)) * stufe(7.15, 7.5, t)), u, um @ B.q([(B.X, 70.0 - 195.0 * fluss(auf, t))]) @ V((-0.1, -1.0, 0.0)), um @ V((1.0, 0.0, 0.0)).lerp(V(FLACH), fluss(auf, t)), um @ bahn(ELLE, t))
+    rute_legen(fig, p, lambda z: [um @ q for q in weg(z)], t, huelle(t, 0.95, 1.75, 7.85, 8.6), 0.03)
+    return p
+
+
+# =============================================================================
 # Ruhe, dritter Teil
 # =============================================================================
 def fuchs_idle_c(fig, t, dauer):
@@ -376,4 +766,5 @@ def fuchs_idle_c(fig, t, dauer):
     return p
 
 
-CLIPS = [('toss', fuchs_toss, 8.4), ('pounce', fuchs_pounce, 11.0), ('groom', fuchs_groom, 8.2), ('twirl', fuchs_twirl, 7.3), ('idle_c', fuchs_idle_c, 8.0)]      # (Name, Funktion(fig, t, dauer), Dauer in Sekunden)
+CLIPS = [('toss', fuchs_toss, 8.4), ('pounce', fuchs_pounce, 11.0), ('groom', fuchs_groom, 8.2), ('twirl', fuchs_twirl, 7.3), ('idle_c', fuchs_idle_c, 8.0), ('ring', fuchs_ring, 10.6),
+         ('curl', fuchs_curl, 13.6), ('peek', fuchs_peek, 10.4)]      # (Name, Funktion(fig, t, dauer), Dauer in Sekunden)

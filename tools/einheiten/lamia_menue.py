@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Einlagen der Lamia im Kampagnenmenue (seit 2026-12-24, geladen von menue.py): Gaehnen mit ausgehaktem Kiefer, Drohen,
-Schlangentanz, Schwanzpflege und Sprungfeder.
+Schlangentanz, Schwanzpflege, Sprungfeder und Zubiss (seit 2026-12-26).
 
 Ein Clip ist eine Spur aus Schluesselwerten je Stellgroesse (RUHE nennt alle), weich durchlaufen mit fee_menue.fluss. Alle Clips
 beginnen und enden in RUHE, das ist die Haltung, mit der lamia_idle beginnt.
@@ -329,6 +329,65 @@ def lamia_threat(fig, t, dauer):
     k['s_zitter'] = 17.0 * huelle(t, 1.2, 1.7, 3.70, 3.95) + 12.0 * huelle(t, 4.35, 4.6, 5.0, 5.5)         # die Spitze rasselt
     k['zunge'] = zuengeln(t, (2.05, 4.95), 0.75)
     k['lid'] = 76.0 * zuck(t, (6.2,)) + 12.0 * huelle(t, 0.8, 1.5, 3.4, 3.8)                               # schmale Augen
+    p = oberkoerper(k, t, dauer)
+    return fertig(fig, p, *ende_linie(*stamm(fig, p), k, t))
+
+
+# =============================================================================
+# Zubiss
+# =============================================================================
+
+# Flach ueber den Windungen: der Rumpf liegt fast waagerecht, Hals und Kopf richten sich daraus wieder auf die Beute
+# (y und z ausgemessen: tiefer oder weiter vorn schneidet der Stamm in die Schnecke)
+FLACH = dict(y=0.070, z=-0.215, b_vor=35, vor=44, h_nick=-38, k_nick=-31, s_ab=1.86, s_hoch=20, s_haken=34, s_gerade=0.4)
+# Gespannt: Huefte zurueck, Ruecken hohl, Hals nach vorn gefaltet
+GESPANNT = dict(x=0.0, y=0.140, z=-0.080, b_vor=-9, vor=-12, h_nick=30, k_nick=-15, h_seit=0, k_seit=0, b_dreh=0, dreh=0, seit=0, k_dreh=0, h_dreh=0)
+BISS = 4.62             # die Kiefer schliessen sich
+ZUBISS = [
+    # sieht die Beute und sinkt
+    (0.45, dict(k_nick=0, h_nick=1, lid=0)), (0.75, dict(k_nick=9, h_nick=5)), (0.6, dict(y=0, z=0, b_vor=0, vor=2)),
+    (1.95, FLACH),
+    # pirscht: der Koerper gleitet hin und her, der Kopf bleibt auf der Beute
+    (1.85, dict(x=0.0, dreh=0, b_dreh=0, h_dreh=0, k_dreh=0)), (2.35, dict(x=0.040, dreh=7, b_dreh=5, h_dreh=-8, k_dreh=-7)), (2.95, dict(x=-0.040, dreh=-7, b_dreh=-5, h_dreh=8, k_dreh=7)),
+    (3.05, dict(FLACH, y=0.060, z=-0.222)),
+    # spannt sich zum S, haelt still
+    (3.85, GESPANNT), (4.30, dict(GESPANNT, y=0.150, z=-0.088, vor=-14, h_nick=34, k_nick=-16)),
+    (4.30, dict(maul=0, hak=0, fang=0)),
+    # schnellt vor
+    (4.47, dict(x=-0.030, y=-0.170, z=-0.115, b_vor=8, vor=24, h_nick=-14, k_nick=-38, maul=62, hak=1.0, fang=46)),
+    (4.56, dict(y=-0.250, z=-0.165, b_vor=18, vor=34, h_nick=-18, k_nick=-34, maul=58, hak=0.9, fang=46)),
+    (BISS, dict(x=-0.035, y=-0.265, z=-0.180, b_vor=25, vor=33, h_nick=-14, k_nick=-20, maul=12, hak=0.2, fang=34)),
+    # haelt fest und ruettelt
+    (4.80, dict(x=-0.035, y=-0.255, z=-0.180, b_vor=24, vor=32, h_nick=-12, k_nick=-16, maul=9, hak=0.0, fang=30, k_seit=0, h_seit=0, dreh=0)),
+    (4.95, dict(k_seit=9, h_seit=5, dreh=5)), (5.13, dict(k_seit=-9, h_seit=-5, dreh=-5)), (5.31, dict(k_seit=6, h_seit=3, dreh=3)), (5.50, dict(k_seit=0, h_seit=0, dreh=0)),
+    (5.55, dict(x=-0.030, y=-0.235, z=-0.170, b_vor=22, vor=29, h_nick=-10, k_nick=-14, maul=9, fang=26)),
+    # richtet sich genuesslich auf, der Kopf legt sich zurueck und schluckt
+    (6.75, dict(x=0.0, y=0.020, z=0.012, b_vor=-3, vor=-7, h_nick=-9, k_nick=-19, maul=3, fang=0)), (6.2, dict(maul=8)),
+    (7.55, dict(y=0.022, z=0.014, b_vor=-3, vor=-7, h_nick=-9, k_nick=-17, maul=0, k_seit=0)),
+    (8.35, dict(y=0.0, z=0.0, b_vor=0, vor=1, h_nick=1, k_nick=4, k_seit=8, k_dreh=6)), (9.10, dict(k_seit=7, k_dreh=5, k_nick=3)),
+    # das Schwanzende: ruhig beim Pirschen, steif beim Spannen, weicht dem Stoss aus, wippt zuletzt zufrieden
+    (3.85, dict(s_ab=1.76, s_hoch=80, s_haken=8, s_gerade=0.95)), (4.40, dict(s_ab=1.76, s_hoch=82, s_haken=8, s_gerade=0.95)), (4.62, dict(s_ab=1.76, s_hoch=46, s_haken=10, s_gerade=0.9)), (5.6, dict(s_ab=1.76, s_hoch=52, s_haken=30, s_gerade=0.8)),
+    (7.3, dict(s_ab=1.84, s_hoch=60, s_haken=95, s_gerade=0.5)), (8.3, dict(s_ab=1.86, s_hoch=52, s_haken=80, s_gerade=0.45)),
+    (4.30, dict(s_dreh=0)), (4.60, dict(s_dreh=-46)), (5.7, dict(s_dreh=-46)), (6.9, dict(s_dreh=0)),
+    *[(z, arm('lr', **w)) for z, w in ((0.6, ARM), (1.95, dict(ab=44, vor=2, dreh=-10, beuge=96, knick=10)), (3.05, dict(ab=46, vor=0, dreh=-10, beuge=98, knick=10)),
+                                      (3.85, dict(ab=42, vor=6, dreh=-10, beuge=96, knick=12)), (4.30, dict(ab=44, vor=0, dreh=-10, beuge=98, knick=12)),
+                                      (4.55, dict(ab=48, vor=-40, dreh=-6, beuge=30, knick=-6)), (5.5, dict(ab=44, vor=-34, dreh=-4, beuge=34, knick=-6)),
+                                      (6.75, dict(ab=26, vor=6, dreh=8, beuge=52, knick=0)), (8.6, ARM))],
+]
+
+
+def lamia_strike(fig, t, dauer):
+    """Zubiss: sinkt flach ueber ihre Windungen und pirscht, der Kopf bleibt auf der Beute; faltet sich zum S, schnellt vor und beisst zu,
+    ruettelt, richtet sich langsam auf, schluckt und leckt sich die Lippen."""
+    k = lesen(ZUBISS, t, dauer)
+    k['zunge'] = zuengeln(t, (1.80, 2.70), 0.75) + zuengeln(t, (8.05,), 0.95)
+    k['s_zitter'] = 8.0 * huelle(t, 3.5, 3.9, 4.35, 4.5) + 5.0 * huelle(t, 7.2, 7.6, 8.4, 8.9)
+    schluckt = [huelle(t, z, z + 0.20, z + 0.24, z + 0.52) for z in (6.62, 7.18)]       # zwei Schlucke: der Kiefer hebt sich, der Hals gibt nach
+    k['h_nick'] += 5.0 * sum(schluckt)
+    k['k_nick'] -= 5.0 * sum(schluckt)
+    k['z'] -= 0.008 * sum(schluckt)
+    k['lid'] = max(14.0 * huelle(t, 0.9, 1.6, 3.9, 4.3), 34.0 * huelle(t, BISS - 0.02, BISS + 0.10, 5.5, 6.0),
+                   62.0 * huelle(t, 6.0, 6.7, 7.6, 8.3), 76.0 * zuck(t, (9.2,)))
     p = oberkoerper(k, t, dauer)
     return fertig(fig, p, *ende_linie(*stamm(fig, p), k, t))
 
@@ -889,7 +948,7 @@ def lamia_idle_c(fig, t, dauer):
     return _ruhig_rollen(fig, fertig(fig, p, *ende_linie(*stamm(fig, p), k, t)), dauer)
 
 
-CLIPS = [('idle_c', lamia_idle_c, 9.0), ('yawn', lamia_yawn, 8.5), ('threat', lamia_threat, 7.0), ('tail', lamia_tail, 11.5), ('dance', lamia_dance, 13.0), ('spring', lamia_spring, 8.0)]
+CLIPS = [('idle_c', lamia_idle_c, 9.0), ('yawn', lamia_yawn, 8.5), ('threat', lamia_threat, 7.0), ('tail', lamia_tail, 11.5), ('dance', lamia_dance, 13.0), ('spring', lamia_spring, 8.0), ('strike', lamia_strike, 10.0)]
 
 
 # =============================================================================
