@@ -10,7 +10,7 @@ varying vec3 im_bild;
 
 void vertex() {
 	vec4 v = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
-	v.xy += VERTEX.xy;
+	v.xy += VERTEX.xy * length(MODEL_MATRIX[0].xyz);
 	im_bild = v.xyz;
 	POSITION = PROJECTION_MATRIX * v;
 }

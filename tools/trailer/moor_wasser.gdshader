@@ -24,7 +24,7 @@ float spiegelhoehe(vec2 p, float t) {
 		if (a > 0.0 && a < 5.0) {
 			float r = length(p - tropfen[i].xy);
 			float x = r - a * 0.42;
-			w += 0.0032 * tropfen[i].w * sin(x * 42.0) * exp(-x * x * 26.0) * exp(-a * 0.75) / (0.35 + r);
+			w += 0.0022 * tropfen[i].w * sin(x * 42.0) * exp(-x * x * 26.0) * exp(-a * 0.75) / (0.35 + r);
 		}
 	}
 	return w;
@@ -78,7 +78,9 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - welt);
 	float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
 	vec3 nv = (VIEW_MATRIX * vec4(n - vec3(0.0, 1.0, 0.0), 0.0)).xyz;
-	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + vec2(nv.x, -nv.y) * 0.42;
+	vec2 weg = vec2(nv.x, -nv.y) * 0.42;
+	weg /= 1.0 + length(weg) / 0.030;            // steile Ringe verziehen das Spiegelbild nicht zu Flecken
+	vec2 uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + weg;
 	// vier Abtastungen im Bildpunkt, sonst flimmern die Kanten in den Ringen
 	vec2 dx = dFdx(uv);
 	vec2 dy = dFdy(uv);

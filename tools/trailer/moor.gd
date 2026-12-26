@@ -6,6 +6,7 @@ extends RefCounted
 const Hose: GDScript = preload("res://tools/trailer/wasserhose.gd")
 const Pflanzen: GDScript = preload("res://tools/trailer/pflanzen.gd")
 const Welt: GDScript = preload("res://tools/trailer/grosse_welt.gd")
+const Kreis: GDScript = preload("res://tools/trailer/moor_kreis.gd")
 const BREIT: float = 160.0
 const N: int = 1024
 const SONNE: Vector3 = Vector3(0.20, 0.20, -0.95)
@@ -18,6 +19,16 @@ const STEG_HALB: float = 0.72
 ## Flache Inseln mit Baeumen, nach hinten gestaffelt: Mitte x, z, Halbmesser (in x 1,7-mal so breit)
 const INSELN: Array[Vector3] = [Vector3(-13, -17, 3.4), Vector3(17, -21, 3.8), Vector3(-29, -28, 5.0), Vector3(33, -35, 5.5), Vector3(-9, -41, 4.6),
 	Vector3(15, -52, 5.5), Vector3(-41, -52, 7.0), Vector3(50, -56, 7.0), Vector3(-34, -4, 4.5), Vector3(36, -8, 4.5), Vector3(-40, 22, 5.0), Vector3(41, 18, 5.0)]
+## Bulten im offenen Wasser rechts vom Steg, dort schwenkt die Kamera zuerst hin: Mitte x, z, Halbmesser, Hoehe
+const BULTEN: Array[Vector4] = [Vector4(7.6, 15.9, 0.42, 0.17), Vector4(10.4, 16.3, 0.62, 0.26), Vector4(11.3, 15.7, 0.40, 0.18), Vector4(12.9, 13.0, 0.70, 0.28),
+	Vector4(9.3, 12.3, 0.55, 0.22), Vector4(14.4, 11.6, 0.50, 0.20), Vector4(17.2, 12.4, 0.65, 0.24), Vector4(20.0, 9.2, 0.80, 0.28), Vector4(11.6, 18.6, 0.38, 0.16),
+	Vector4(6.9, 13.9, 0.36, 0.15), Vector4(16.0, 7.6, 0.60, 0.24)]
+## Umgestuerzter Stamm vorn im Wasser: vom Wurzelteller bis zur versunkenen Spitze
+const STAMM: Array[Vector3] = [Vector3(10.9, 0.34, 20.9), Vector3(10.1, 0.24, 20.05), Vector3(9.2, 0.15, 19.25), Vector3(8.3, 0.04, 18.35), Vector3(7.5, -0.12, 17.7), Vector3(6.9, -0.34, 17.1)]
+## Versunkene Steine mit Zeichen: x, z, Hoehe des Steins, wie tief er steckt; Drehung und Neigung (Grad: um die Hochachse, vor, zur Seite)
+const STELEN: Array = [[8.75, 14.1, 2.75, 0.75, Vector3(-14, 5, -13)], [11.1, 13.0, 2.3, 1.0, Vector3(6, -9, 10)], [17.0, 9.6, 3.0, 0.8, Vector3(-34, 4, 9)]]
+## Blickrichtung des Reihers (Grad); er steht auf der ersten Stele
+const REIHER: float = 188.0
 const KARTEN: String = "D:/game/gymnastikschuh/einheiten/out/trailer/karten/"
 const WASSER_EBENE: int = 2        # nur die Hauptkamera sieht das Wasser
 
@@ -30,6 +41,8 @@ var _auge: Camera3D = null
 var _dunkelnde: Array[ShaderMaterial] = []
 var _sonne: DirectionalLight3D = null
 var _himmel: MeshInstance3D = null
+var _warte: Vector3 = Vector3.ZERO          # Oberkante der ersten Stele
+var _hals: MeshInstance3D = null           # Hals und Kopf des Reihers
 
 
 ## Mitte des Stegs (x) an der Stelle z: er schwingt leicht.
@@ -66,6 +79,9 @@ func aufstellen(szene: SceneTree) -> void:
 	_bewuchs()
 	_seerosen()
 	_baeume()
+	_stamm()
+	_stelen()
+	_reiher()
 	_ferne()
 	_irrlichter()
 	var tafel: QuadMesh = QuadMesh.new()
@@ -108,6 +124,10 @@ func _gelaende() -> void:
 			for insel in INSELN:
 				var d: float = Vector2((x - insel.x) / 1.7, z - insel.y).length() / insel.z + 0.35 * grob.get_noise_2d(x * 1.7 + 40.0, z * 1.7)
 				h = maxf(h, lerpf(-0.4, 0.42 + 0.10 * fein.get_noise_2d(x, z), smoothstep(1.15, 0.55, d)))
+			if x > 5.0 and x < 22.0 and z > 6.0 and z < 20.0:
+				for b in BULTEN:
+					var d: float = Vector2(x - b.x, z - b.y).length() / b.z + 0.5 * fein.get_noise_2d(x * 1.3, z * 1.3)
+					h = maxf(h, lerpf(-0.45, b.w, smoothstep(1.5, 0.35, d)))
 			h += 2.2 * smoothstep(38.0, 78.0, Vector2(x, z).length()) * (0.5 + grob.get_noise_2d(x * 0.6 + 90.0, z * 0.6))
 			_hoehe[j * N + i] = clampf(h, -0.9, 4.0)
 	var st: SurfaceTool = SurfaceTool.new()
@@ -156,6 +176,10 @@ func _licht() -> void:
 	_env.glow_intensity = 0.55
 	_env.glow_bloom = 0.02
 	_env.glow_hdr_threshold = 1.0
+	# der Schein bleibt so breit wie bei einfacher Aufloesung (die Stufen zaehlen in Bildpunkten)
+	var breiter: float = log(_szene._ueber) / log(2.0)
+	for stufe in range(6, 0, -1):
+		_env.set_glow_level(stufe, lerpf(_env.get_glow_level(stufe), _env.get_glow_level(stufe - 1), breiter))
 	var welt: WorldEnvironment = WorldEnvironment.new()
 	welt.environment = _env
 	_szene._buehne.add_child(welt)
@@ -470,13 +494,15 @@ var _blick: Array[Vector2] = []
 
 
 func _bahn_lesen() -> void:
-	for i in 49:
-		var k: Vector3 = _szene._bahn(i * 0.25, 1)
-		var z: Vector3 = _szene._bahn(i * 0.25, 2)
+	for i in int(_szene.DAUER * 4.0) + 1:
+		var k: Vector3 = _szene._bahn(i * 0.25, _szene.ORT)
 		_bahn.append(Vector2(k.x, k.z))
-		if i % 4 == 0:
+		if i % 4 == 0 and i >= 8:          # ab hier schaut sie auf den Kreis: frei bis zu Fuechsin und Steg davor
 			for u in 12:
-				_blick.append(Vector2(k.x, k.z).lerp(Vector2(z.x * 0.6, minf(z.z, 6.0)), (u + 1) / 12.0))
+				_blick.append(Vector2(k.x, k.z).lerp(Vector2(1.2, 7.0), (u + 1) / 12.0))
+	for u in 12:          # beim Schwenk: auf den Baum vor der Sonne und auf die versunkenen Steine
+		_blick.append(Vector2(5.5, 21.5).lerp(Vector2(10.0, 5.0), u / 11.0))
+		_blick.append(Vector2(5.4, 23.0).lerp(Vector2(12.5, 12.0), u / 11.0))
 
 
 static func _naechster(p: Vector2, linie: Array[Vector2]) -> float:
@@ -507,14 +533,14 @@ func _bewuchs() -> void:
 			continue
 		if h > -0.22 and h < 0.10 and r > 10.5 and wuerfel < 0.55 and rohr.size() < 2600:
 			# nicht vor die Linse, nicht auf den Steg, der Blick auf den Kreis bleibt offen
-			if quer < 0.75 or (p.x > 1.2 and p.x < 4.6 and p.y > 8.0 and p.y < 33.0) or _naechster(p, _bahn) < 1.35 or _naechster(p, _blick) < 0.95 + 0.6 * wuerfel:
+			if quer < 0.75 or (Rect2(4.8, 10.5, 5.2, 6.0).has_point(p) and fposmod(i * 0.618034, 1.0) > 0.35) or (p.x > 1.2 and p.x < 4.6 and p.y > 8.0 and p.y < 33.0) or _naechster(p, _bahn) < 1.35 or _naechster(p, _blick) < 0.95 + 0.6 * wuerfel:
 				continue
 			rohr.append(Transform3D(Basis(Vector3.UP, dreh).scaled(Vector3.ONE * gross), Vector3(p.x, h, p.y)))
 		elif h > 0.02 and gras.size() < 14000:
 			# am Steg, an der Plattform und dicht an der Bahn nur kurzes Gras
 			var kurz: float = clampf(minf(minf((quer - 0.10) / 0.7, (r - 4.8) / 1.0), _naechster(p, _bahn) / 0.9), 0.35, 1.0)
 			var lage: Transform3D = Transform3D(Basis(Vector3.UP, dreh).scaled(Vector3.ONE * gross * kurz), Vector3(p.x, h, p.y))
-			if wuerfel > 0.984 and kurz > 0.9:
+			if wuerfel > 0.984 and kurz > 0.9 and quer > 2.5:          # am Steg wirken die hellen Schoepfe wie Bildfehler
 				wolle.append(lage)
 			else:
 				gras.append(lage)
@@ -524,6 +550,14 @@ func _bewuchs() -> void:
 		var lage: Transform3D = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.3)), Vector3(p.x, _land(p.x, p.y) + 0.02, p.y))
 		if absf(p.x - steg_x(p.y)) > STEG_HALB + 0.13 and p.length() > 5.02 and lage.origin.y > 0.12:
 			rasen.append(lage)
+	# Bulten: rundum bewachsen, die Halme haengen ueber den Rand
+	for b in BULTEN:
+		for i in int(150.0 * b.z * b.z) + 14:
+			var w: float = rng.randf() * TAU
+			var p: Vector2 = Vector2(b.x, b.y) + Vector2(cos(w), sin(w)) * b.z * 0.95 * sqrt(rng.randf())
+			var h: float = _land(p.x, p.y)
+			if h > -0.03:
+				gras.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.55, 1.0)), Vector3(p.x, h, p.y)))
 	var trocken: Dictionary = {"jung": Vector3(0.100, 0.115, 0.050), "alt": Vector3(0.260, 0.185, 0.150)}
 	for fein: bool in [true, false]:
 		var n: float = 1.0 if fein else 0.5
@@ -605,10 +639,11 @@ func _seerosen() -> void:
 	var blaetter: Array[Transform3D] = []
 	var blueten: Array[Transform3D] = []
 	var belegt: Array[Vector3] = []
-	for i in 420:
+	for i in 660:
 		var gruppe: int = i % 30
 		if gruppe == 0:
-			_gruppe = Vector2(rng.randf_range(-9.0, 9.0), rng.randf_range(12.5, 34.0))
+			var rechts: bool = i % 60 == 0          # jede zweite Gruppe dort, wo die Kamera beim Schwenk hinsieht
+			_gruppe = Vector2(rng.randf_range(5.8, 12.5), rng.randf_range(12.8, 21.5)) if rechts else Vector2(rng.randf_range(-9.0, 6.0), rng.randf_range(12.5, 30.0))
 		var p: Vector2 = _gruppe + Vector2(rng.randfn(0.0, 0.75), rng.randfn(0.0, 0.75))
 		var r: float = rng.randf_range(0.055, 0.125)
 		var dreh: float = rng.randf() * TAU
@@ -619,7 +654,7 @@ func _seerosen() -> void:
 			continue
 		belegt.append(Vector3(p.x, p.y, r))
 		blaetter.append(Transform3D(Basis(Vector3.UP, dreh).scaled(Vector3.ONE * r), Vector3(p.x, 0.0035, p.y)))
-		if gruppe == 7 or gruppe == 19 and i % 60 > 30:
+		if gruppe in [7, 16, 25]:
 			blueten.append(Transform3D(Basis(Vector3.UP, dreh).scaled(Vector3.ONE * rng.randf_range(0.055, 0.075)), Vector3(p.x + r * 1.25, 0.002, p.y)))
 	for art in [[blatt, blaetter], [bluete, blueten]]:
 		var mm: MultiMesh = MultiMesh.new()
@@ -699,7 +734,7 @@ func _irrlichter() -> void:
 	rng.seed = 90
 	var orte: Array = []
 	# Felder (x, z, breit, tief) und wie viele: am Teich links und rechts, neben und hinter dem Kreis
-	for feld in [[Rect2(-9.0, 6.0, 7.2, 10.0), 9], [Rect2(4.6, 5.0, 6.0, 9.0), 8], [Rect2(-12.0, -8.0, 6.0, 12.0), 6], [Rect2(6.0, -8.0, 7.0, 11.0), 7], [Rect2(1.2, 9.5, 3.0, 3.5), 2]]:
+	for feld in [[Rect2(-9.0, 6.0, 7.2, 10.0), 9], [Rect2(4.6, 5.0, 6.0, 9.0), 8], [Rect2(-12.0, -8.0, 6.0, 12.0), 6], [Rect2(6.0, -8.0, 7.0, 11.0), 7], [Rect2(7.0, 11.0, 9.0, 8.0), 9]]:
 		for i in feld[1]:
 			var p: Vector2 = feld[0].position + feld[0].size * Vector2(rng.randf(), rng.randf())
 			var hoch: float = maxf(_land(p.x, p.y), 0.0) + rng.randf_range(0.45, 1.5)
@@ -721,6 +756,150 @@ func _irrlichter() -> void:
 	inst.extra_cull_margin = 2.0
 	_szene._buehne.add_child(inst)
 	_dunkelnde.append(inst.material_override)
+
+
+## Rohr mit beliebigem Verlauf: Punkte, Halbmesser (quer, hoch); `rau` verbeult es. Normalen macht der Aufrufer.
+static func _wulst(st: SurfaceTool, punkte: Array, dick: Array, ecken: int, rau: float = 0.0, rng: RandomNumberGenerator = null) -> void:
+	var alt: Array = []
+	var quer: Vector3 = Vector3.ZERO
+	for k in punkte.size():
+		var weg: Vector3 = (punkte[mini(k + 1, punkte.size() - 1)] - punkte[maxi(k - 1, 0)]).normalized()
+		if k == 0:
+			quer = weg.cross(Vector3.UP if absf(weg.y) < 0.95 else Vector3.RIGHT)
+		quer = (quer - weg * quer.dot(weg)).normalized()          # mitgefuehrt, sonst verdreht sich das Rohr
+		var hoch: Vector3 = weg.cross(quer)
+		var ring: Array = []
+		for i in ecken:
+			var w: float = TAU * i / ecken
+			ring.append(punkte[k] + (quer * cos(w) * dick[k].x + hoch * sin(w) * dick[k].y) * (rng.randf_range(1.0 - rau, 1.0 + rau) if rng else 1.0))
+		if k > 0:
+			for i in ecken:
+				var j: int = (i + 1) % ecken
+				for v in [alt[i], ring[i], alt[j], alt[j], ring[i], ring[j]]:
+					st.add_vertex(v)
+		alt = ring
+
+
+## Umgestuerzter, bemooster Stamm: Wurzelteller rechts in der Luft, die Spitze unter Wasser; darauf ein paar Grasbueschel
+func _stamm() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 41
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	var kurve: Curve3D = Curve3D.new()
+	for i in STAMM.size():
+		var zug: Vector3 = (STAMM[mini(i + 1, STAMM.size() - 1)] - STAMM[maxi(i - 1, 0)]) / 6.0
+		kurve.add_point(STAMM[i], -zug, zug)
+	var lang: float = kurve.get_baked_length()
+	var punkte: Array = []
+	var dick: Array = []
+	for k in 41:
+		var u: float = k / 40.0
+		var r: float = lerpf(0.27, 0.13, u) * (1.0 + 0.55 * exp(-u * 16.0)) * (1.0 + 0.05 * sin(u * 23.0))
+		punkte.append(kurve.sample_baked(u * lang))
+		dick.append(Vector2(r, r * 0.94))
+	_wulst(st, punkte, dick, 16, 0.045, rng)
+	# Wurzelteller: krumme Wurzeln nach allen Seiten, die unteren stecken im Wasser
+	var raus: Vector3 = (punkte[0] - punkte[2]).normalized()
+	var q: Vector3 = raus.cross(Vector3.UP).normalized()
+	var o: Vector3 = q.cross(raus)
+	for i in 17:
+		var w: float = TAU * i / 17.0 + rng.randf_range(-0.16, 0.16)
+		var weg: Vector3 = (q * cos(w) + o * sin(w) + raus * rng.randf_range(0.0, 0.55)).normalized()
+		var p: Vector3 = punkte[1] + weg * 0.10
+		var weit: float = rng.randf_range(0.55, 1.05)
+		var fuss: float = rng.randf_range(0.055, 0.095)
+		var linie: Array = []
+		var radien: Array = []
+		for k in 9:
+			linie.append(p)
+			radien.append(Vector2.ONE * fuss * lerpf(1.25, 0.10, pow(k / 8.0, 0.8)))
+			p += weg * weit / 8.0
+			weg = (weg + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1.0, 0.6), rng.randf_range(-1, 1)) * 0.30).normalized()
+		_wulst(st, linie, radien, 7, 0.10, rng)
+	# kahle Aeste nach oben und ins Wasser, dazwischen abgebrochene Stuempfe
+	for a in [[0.34, Vector3(0.35, 1.0, 0.55), 0.80, 0.050], [0.56, Vector3(-0.75, 0.70, 0.75), 1.10, 0.045], [0.70, Vector3(-0.2, 1.0, -0.55), 0.95, 0.040], [0.60, Vector3(0.5, -0.1, 1.0), 0.70, 0.040]]:
+		_ast(st, kurve.sample_baked(a[0] * lang), a[1].normalized(), a[2], a[3], 2, rng)
+	for a in [[0.20, Vector3(-0.3, 0.6, 0.9), 0.36, 0.075], [0.45, Vector3(0.2, 1.0, 0.1), 0.33, 0.060], [0.81, Vector3(-0.3, 1.0, 0.4), 0.42, 0.045]]:
+		var p: Vector3 = kurve.sample_baked(a[0] * lang)
+		var linie: Array = []
+		var radien: Array = []
+		for q2 in [[0.0, 1.35], [0.5, 1.0], [0.9, 0.92], [0.96, 0.60], [1.0, 0.05]]:
+			linie.append(p + a[1].normalized() * a[2] * q2[0] + Vector3(0.03, 0.0, 0.02) * q2[0])
+			radien.append(Vector2.ONE * a[3] * q2[1])
+		_wulst(st, linie, radien, 9, 0.14, rng)
+	st.index()
+	st.generate_normals()
+	_szene._setzen(st.commit(), _szene._stoff("moor_stein", {"fels": _textur("rock"), "ton": Vector3(0.80, 0.66, 0.62), "moos": 1.0, "dichte": 0.9}), Vector3.ZERO, true)
+	var lagen: Array[Transform3D] = []
+	for i in 26:
+		var u: float = rng.randf_range(0.02, 0.62)
+		var ort: Vector3 = kurve.sample_baked(u * lang) + Vector3(rng.randf_range(-0.09, 0.09), lerpf(0.25, 0.15, u), rng.randf_range(-0.09, 0.09))
+		lagen.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.2)), ort))
+	_streuen(lagen, [_horst(11, 18, 0.26, 0.10, 1.1, 0.0045, 0.0, true)], {"jung": Vector3(0.060, 0.080, 0.030), "alt": Vector3(0.130, 0.105, 0.070)}, true, 60.0)
+
+
+## Alte Steine wie die der Ritualkammer, halb versunken und schief; ihre Zeichen glimmen nur noch schwach
+func _stelen() -> void:
+	for i in STELEN.size():
+		var s: Array = STELEN[i]
+		var stein: MeshInstance3D = _szene._setzen(Kreis._menhir(31 + i, s[2]), _szene._stoff("moor_stein", {"fels": _textur("rock"), "moos": 1.0, "kerben": 1.0, "flechten": 1.0,
+			"zeichen": Vector4(0.0, s[3] + 0.22, s[2] - 0.55, 0.36), "glut": 0.55}), Vector3(s[0], -s[3], s[1]), true)
+		stein.basis = Basis.from_euler(s[4] * PI / 180.0)
+		if i == 0:
+			for p in stein.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var q: Vector3 = stein.transform * p
+				if q.y > _warte.y:
+					_warte = q
+
+
+## Ein Reiher steht still auf der ersten Stele; nur Hals und Kopf regen sich (stellen). Farbe je Ecke
+func _reiher() -> void:
+	var stoff: StandardMaterial3D = StandardMaterial3D.new()
+	stoff.vertex_color_use_as_albedo = true
+	stoff.roughness = 0.9
+	stoff.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var lage: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(REIHER)), _warte - Vector3(0, 0.03, 0))
+	# vorn ist +x; je Teil Farbe, Punkte (x, y, z) und Halbmesser quer, hoch
+	var rumpf: Array = [
+		[Color(0.20, 0.21, 0.27), [[-0.40, 0.42, 0, 0.012, 0.010], [-0.30, 0.47, 0, 0.045, 0.030], [-0.17, 0.545, 0, 0.082, 0.072], [-0.03, 0.605, 0, 0.098, 0.102], [0.09, 0.655, 0, 0.082, 0.100], [0.165, 0.70, 0, 0.050, 0.070], [0.20, 0.725, 0, 0.022, 0.035]]],
+		[Color(0.07, 0.07, 0.10), [[-0.36, 0.425, 0.045, 0.012, 0.012], [-0.20, 0.525, 0.088, 0.016, 0.045], [-0.02, 0.62, 0.092, 0.016, 0.050], [0.09, 0.67, 0.070, 0.010, 0.020]]],
+		[Color(0.07, 0.07, 0.10), [[-0.36, 0.425, -0.045, 0.012, 0.012], [-0.20, 0.525, -0.088, 0.016, 0.045], [-0.02, 0.62, -0.092, 0.016, 0.050], [0.09, 0.67, -0.070, 0.010, 0.020]]],
+		[Color(0.16, 0.13, 0.09), [[-0.06, 0.54, 0.035, 0.026, 0.026], [-0.03, 0.40, 0.036, 0.012, 0.012], [-0.055, 0.25, 0.036, 0.011, 0.011], [-0.03, 0.02, 0.038, 0.007, 0.007], [0.05, 0.0, 0.040, 0.006, 0.006]]],
+		[Color(0.16, 0.13, 0.09), [[-0.02, 0.54, -0.035, 0.026, 0.026], [0.03, 0.41, -0.036, 0.012, 0.012], [0.005, 0.26, -0.036, 0.011, 0.011], [0.03, 0.02, -0.038, 0.007, 0.007], [0.11, 0.0, -0.040, 0.006, 0.006]]]]
+	# Hals und Kopf um den Halsansatz
+	var hals: Array = [
+		[Color(0.40, 0.39, 0.44), [[-0.05, -0.05, 0, 0.055, 0.060], [0.02, 0.02, 0, 0.040, 0.046], [0.062, 0.09, 0, 0.029, 0.033], [0.055, 0.17, 0, 0.024, 0.026], [0.012, 0.245, 0, 0.021, 0.023], [-0.012, 0.32, 0, 0.020, 0.021], [0.012, 0.385, 0, 0.020, 0.021], [0.055, 0.415, 0, 0.024, 0.026], [0.100, 0.418, 0, 0.022, 0.024], [0.132, 0.412, 0, 0.012, 0.014]]],
+		[Color(0.42, 0.30, 0.12), [[0.120, 0.412, 0, 0.011, 0.013], [0.20, 0.402, 0, 0.007, 0.009], [0.285, 0.388, 0, 0.001, 0.001]]],
+		[Color(0.04, 0.04, 0.06), [[0.10, 0.434, 0, 0.016, 0.007], [0.045, 0.438, 0, 0.019, 0.008], [-0.03, 0.410, 0, 0.007, 0.005], [-0.12, 0.360, 0, 0.001, 0.001]]]]
+	for teil in [rumpf, hals]:
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_smooth_group(0)
+		for stueck in teil:
+			var kurve: Curve3D = Curve3D.new()
+			for i in stueck[1].size():
+				var a: Array = stueck[1][maxi(i - 1, 0)]
+				var b: Array = stueck[1][mini(i + 1, stueck[1].size() - 1)]
+				var zug: Vector3 = Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 6.0
+				kurve.add_point(Vector3(stueck[1][i][0], stueck[1][i][1], stueck[1][i][2]), -zug, zug)
+			var punkte: Array = []
+			var dick: Array = []
+			for k in (stueck[1].size() - 1) * 5 + 1:
+				var i: int = mini(k / 5, stueck[1].size() - 2)
+				var u: float = k / 5.0 - i
+				punkte.append(kurve.samplef(k / 5.0))
+				dick.append(Vector2(stueck[1][i][3], stueck[1][i][4]).lerp(Vector2(stueck[1][i + 1][3], stueck[1][i + 1][4]), u * u * (3.0 - 2.0 * u)))
+			st.set_color(stueck[0])
+			_wulst(st, punkte, dick, 14)
+		st.index()
+		st.generate_normals()
+		var inst: MeshInstance3D = _szene._setzen(st.commit(), stoff, lage.origin, true)
+		inst.basis = lage.basis
+		if teil == hals:
+			inst.position = lage * Vector3(0.155, 0.705, 0.0)
+			_hals = inst
 
 
 ## Abgestorbene Baeume als dunkle Umrisse im Dunst
@@ -767,7 +946,10 @@ func _ast(st: SurfaceTool, von: Vector3, weg: Vector3, lang: float, dick: float,
 			_ast(st, p, (weg + Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.6), rng.randf_range(-1, 1)) * 0.8).normalized(), lang * 0.62, dick * 0.42, stufe + 1, rng)
 
 
-func stellen(_zeit: float) -> void:
+func stellen(zeit: float) -> void:
+	# der Reiher hebt den Kopf und dreht ihn zum Steg
+	var auf: float = smoothstep(1.5, 2.2, zeit)
+	_hals.basis = Basis(Vector3.UP, deg_to_rad(REIHER) + 0.30 * auf) * Basis(Vector3.BACK, -0.10 + 0.16 * auf + 0.015 * sin(zeit * 1.7))
 	var k: Camera3D = _szene._kamera
 	_himmel.position = Vector3(k.position.x, 0, k.position.z)
 	_auge.fov = k.fov

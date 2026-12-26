@@ -87,6 +87,10 @@ vec2 flechte(vec2 p) {
 }
 
 void fragment() {
+	// was unter Wasser steckt, sieht die gespiegelte Kamera nicht
+	if (CAMERA_POSITION_WORLD.y < 0.0 && welt.y < 0.0) {
+		discard;
+	}
 	vec3 w = pow(abs(n), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	float weit = length(VERTEX);

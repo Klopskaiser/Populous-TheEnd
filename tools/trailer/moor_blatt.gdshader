@@ -23,8 +23,8 @@ void fragment() {
 	c = mix(c, mix(vec3(0.21, 0.105, 0.23), vec3(0.40, 0.33, 0.43), UV.x * UV.x), COLOR.b);
 	ALBEDO = c;
 	BACKLIGHT = c * 0.5 * COLOR.b;
-	ROUGHNESS = mix(0.32, 0.7, COLOR.b);
-	SPECULAR = 0.5;
+	ROUGHNESS = mix(0.55, 0.7, COLOR.b);          // glatter waeren die Blaetter im Gegenlicht weisse Scheiben
+	SPECULAR = 0.10;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

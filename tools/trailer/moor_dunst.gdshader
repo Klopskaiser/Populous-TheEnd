@@ -10,6 +10,7 @@ uniform sampler3D rausch : repeat_enable, filter_linear;
 uniform sampler2D tiefe : hint_depth_texture, filter_nearest;
 uniform float ferne = 0.017;         // Dichte je Meter
 uniform float schwaden = 0.16;
+uniform float schleier = 0.9;
 uniform float nah = 0.40;            // so viel der Schwaden bleibt dicht vor der Linse, voll ab etwa 9 m: Nahes behaelt Zeichnung
 uniform vec3 kern = vec3(0.0, 2.6, 0.0);   // Licht ueber dem Altar
 uniform vec3 kern_farbe = vec3(0.50, 0.17, 1.0);
@@ -31,18 +32,22 @@ void fragment() {
 	vec3 luft = moor_himmel(normalize(vec3(r.x, max(r.y, 0.0) * 0.5 + 0.015, r.z)), 0.0);
 	vec3 licht = vec3(0.0);
 	float durch = 1.0;
-	float s = 0.4 + 0.25 * h12(FRAGCOORD.xy);
+	float s = 0.4 + 0.125 * h12(FRAGCOORD.xy);
 	float bis = min(ende, 90.0);
-	for (int i = 0; i < 40; i++) {
-		float schritt = 0.22 + s * 0.095;
+	for (int i = 0; i < 80; i++) {
+		float schritt = 0.11 + s * 0.0475;
 		if (s > bis || durch < 0.02) {
 			break;
 		}
 		vec3 p = von + r * min(s + 0.5 * schritt, bis);
 		vec3 q = p * vec3(0.030, 0.085, 0.030) + vec3(0.010, 0.0, 0.016) * film_zeit;
 		float n = 0.62 * textureLod(rausch, q, 0.0).r + 0.38 * textureLod(rausch, q * 2.7 + 0.37, 0.0).r;
-		n = mix(n, 0.5, smoothstep(3.0, 9.0, schritt));
+		n = mix(n, 0.5, smoothstep(1.5, 4.5, schritt));
 		float flach = exp(-max(p.y, 0.0) / (0.35 + 1.1 * n)) * smoothstep(0.40, 0.68, n);
+		if (p.y < 1.1) {          // Schleier dicht ueber dem Wasser, sie ziehen sichtbar
+			float z = textureLod(rausch, p * vec3(0.055, 0.35, 0.13) + vec3(0.034, 0.0, 0.012) * film_zeit, 0.0).r;
+			flach += schleier * smoothstep(0.46, 0.66, mix(z, 0.5, smoothstep(1.0, 3.0, schritt))) * smoothstep(1.1, 0.05, p.y + 0.35 * (0.5 - n)) * smoothstep(4.0, 9.0, s);
+		}
 		float a = 1.0 - exp(-schwaden * mix(nah, 1.0, smoothstep(1.5, 9.0, s)) * flach * min(schritt, bis - s + 0.01));
 		licht += durch * a * luft * mix(0.90, 1.12, n);
 		durch *= 1.0 - a;

@@ -44,7 +44,9 @@ void fragment() {
 	vec3 col = mix(torf, mix(moos, halm, 0.35 + 0.4 * smoothstep(0.4, 0.6, fein)), smoothstep(0.05, 0.26, y));
 	col *= mix(1.0, 0.55 + 1.0 * krume, nah);
 	ALBEDO = col * mix(1.0, 0.45, nass);
-	ROUGHNESS = mix(0.92, 0.28, nass * smoothstep(0.35, 0.65, fein));
-	SPECULAR = mix(0.2, 0.55, nass);
+	// nass glaenzt der Torf nur ganz nah; weiter weg waeren es im Gegenlicht einzelne weisse Punkte, die flimmern
+	float glanz = nass * smoothstep(9.0, 3.0, length(VERTEX));
+	ROUGHNESS = mix(0.92, 0.42, glanz * smoothstep(0.35, 0.65, fein));
+	SPECULAR = mix(0.12, 0.40, glanz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 }
