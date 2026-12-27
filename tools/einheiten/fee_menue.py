@@ -12,7 +12,8 @@ Schuhs ueber dem Boden, *_fuss und *_zeh: Neigung von Fuss und Ballen in der Wel
 zeh 0 ist halbe Spitze). Zeigen die Zehen steiler nach unten als der Fuss, biegt sich der Mittelfuss mit (mittelfuss(),
 Knochen arch.L/.R) und der Spann woelbt sich zu einem Bogen: ganze Spitze ist fuss -58 mit zeh -90, nie beide -90 (dann knickt
 der Knoechel ab, Nutzervorgabe 2026-12-23).
- *_aus: Fuss und *_knie: Knie nach aussen gedreht. Die Huefthoehe z ist gegen den
+ *_folgt 0 .. 1: der Fuss steht nicht am Boden und richtet sich seitlich nach dem Schienbein.
+ *_aus: Fuss und *_knie: Knie nach aussen gedreht, *_kipp: Fuss auf die Aussenkante gekippt (90 = Sohlen zueinander). Die Huefthoehe z ist gegen den
 Stand mit gestreckten Beinen gemessen; reicht ein Bein nicht bis zum Fuss, sinkt der Koerper (_bein).
 
 Haende (seit 2026-12-24): *_hand_beugt beugt das Handgelenk, *_hand_woelbt den Schuh in sich (je + = zur Sohle hin), siehe
@@ -30,6 +31,7 @@ from mathutils import Quaternion, Vector
 
 import bewegung as B
 import fee_clips as F
+import fee_gelenke as FG
 from bewegung import X, Z, P, pose, rumpf
 from menue_clips import fee_idle, greifen, huelle
 
@@ -152,6 +154,7 @@ def fuesse_schieben(fig, p):
         n = 'foot' + e
         rel = fig.G(p, 'shin' + e, p.ort).inverted() @ fig.G(p, n, p.ort)
         fig.sk.pose.bones[n].location = fig.ruhe[n].inverted() @ fuss_schub(rel)
+    FG.stellen(fig, p, fuss_schub)          # Hilfsknochen an Knoechel und Huefte
 
 
 KNICK = 34.0                    # so weit streckt sich der Fuss im Schweben gegen das gestreckte Schienbein (Grad)
@@ -338,10 +341,16 @@ def _messen(fig):
     return _mass
 
 
-def _schuh(m, s, fuss, mitte, zeh, aus):
+def fussdrehung(s, neigt, aus, kipp):
+    """Drehung eines Fussteils in der Welt: neigt sich um `neigt`, kippt um `kipp` auf die Aussenkante (90 = die Sohle zeigt zum
+    anderen Fuss) und dreht sich um `aus` nach aussen."""
+    return B.q([(X, -neigt), (B.Y, s * kipp), (Z, aus * s)])
+
+
+def _schuh(m, s, fuss, mitte, zeh, aus, kipp=0.0):
     """Lage der Schuhspitze und des tiefsten Punkts gegen den Knoechel."""
     g = m[s]
-    rf, rm, rz = (B.q([(X, -w), (Z, aus * s)]) for w in (fuss, mitte, zeh))
+    rf, rm, rz = (fussdrehung(s, w, aus, kipp) for w in (fuss, mitte, zeh))
     vorn = rf @ (g['m'] - g['k'])
     arm = vorn + rm @ (g['b'] - g['m'])
     mf, mm, mz = (np.array(r.to_matrix()) for r in (rf, rm, rz))
@@ -375,6 +384,17 @@ def _bein(fig, s, d, gh, knie):
     return (_gestell(ober, pol) @ _gestell(fig.a0[s], vorn).inverted(), _gestell(unter, pol) @ _gestell(fig.b0[s], vorn).inverted())
 
 
+def _gerade(fuss, schien, u):
+    """Drehung (Welt), die den Fuss zum Anteil u in die Ebene des Schienbeins dreht: gestreckt bleibt er, seitlich verdreht nicht mehr."""
+    rel = schien.inverted() @ fuss
+    vorn = rel @ V((0.0, -1.0, 0.0))
+    grad = math.degrees(math.atan2(-vorn.z, -vorn.y))
+    if grad > 48.0:                                             # weiter als 60 streckt sich kein Fuss, den Rest macht der Bogen
+        grad = 48.0 + 12.0 * math.tanh((grad - 48.0) / 12.0)
+    ziel = schien @ B.q([(X, grad)])
+    return Quaternion().slerp(ziel @ fuss.inverted(), u)
+
+
 def stellen(k):
     """Haltung aus Stellgroessen."""
     m = _mass
@@ -394,12 +414,13 @@ def stellen(k):
     lang = (fig.l1 + fig.l2) * 0.9985
     knoechel, gelenk, bein, frei = {}, {}, {}, {}
     for s, a in ((1, 'l_'), (-1, 'r_')):
-        rel, tief = _schuh(m, s, k[a + 'fuss'], _mitte(k, a), k[a + 'zeh'], k[a + 'aus'])
+        rel, tief = _schuh(m, s, k[a + 'fuss'], _mitte(k, a), k[a + 'zeh'], k[a + 'aus'], k[a + 'kipp'])
         sp = m[s]['spitze'] + V((s * k[a + 'seit'], -k[a + 'vor'], 0.0))
         knoechel[s] = V((sp.x - rel.x, sp.y - rel.y, k[a + 'hoch'] - tief))
         gelenk[s] = fig.h0 + gh @ (fig.J0[s] - fig.h0)
         heb, weg = math.radians(k[a + 'heb']), math.radians(k[a + 'weg'])
         frei[s] = (k[a + 'frei'], lang * V((s * math.sin(heb) * math.sin(weg), math.sin(heb) * math.cos(weg), -math.cos(heb))))
+    folgt = {s: max(k[a + 'frei'], k[a + 'folgt']) for s, a in ((1, 'l_'), (-1, 'r_'))}
     schub = {1: V(), -1: V()}
     hoch = ort.z
 
@@ -415,13 +436,16 @@ def stellen(k):
             # Bein in der Luft zieht nicht
         for s, a in ((1, 'l_'), (-1, 'r_')):
             bein[s] = _bein(fig, s, weg_zum_knoechel(s), gh, k[a + 'knie'])
-            fuss = B.q([(X, -k[a + 'fuss']), (Z, k[a + 'aus'] * s)])
+            fuss = fussdrehung(s, k[a + 'fuss'], k[a + 'aus'], k[a + 'kipp'])
+            if folgt[s] > 0.0:              # das Bein in der Luft nimmt den Fuss mit, sonst steht er seitlich verdreht
+                fuss = _gerade(fuss, bein[s][1], folgt[s]) @ fuss
             schub[s] = bein[s][1] @ fuss_schub(bein[s][1].inverted() @ fuss)
     for s, a, e in ((1, 'l_', '.L'), (-1, 'r_', '.R')):
-        p.W['foot' + e] = B.q([(X, -k[a + 'fuss']), (Z, k[a + 'aus'] * s)])
         p.W['thigh' + e], p.W['shin' + e] = bein[s]
-        p.W['arch' + e] = B.q([(X, -_mitte(k, a)), (Z, k[a + 'aus'] * s)])
-        p.W['toe' + e] = B.q([(X, -k[a + 'zeh']), (Z, k[a + 'aus'] * s)])
+        teile = {n: fussdrehung(s, w, k[a + 'aus'], k[a + 'kipp']) for n, w in (('foot', k[a + 'fuss']), ('arch', _mitte(k, a)), ('toe', k[a + 'zeh']))}
+        mit = _gerade(teile['foot'], bein[s][1], folgt[s]) if folgt[s] > 0.0 else Quaternion()
+        for n, g in teile.items():
+            p.W[n + e] = mit @ g
     # ganze Figur drehen, schieben, heben
     g = B.q([(Z, k['gier'])])
     c = V((k['achse_x'], k['achse_y'], 0.0))
@@ -458,8 +482,8 @@ ARM = ('ab', 'vor', 'dreh', 'beuge', 'udreh', 'hand_dreh', 'hand_kipp', 'hand_kn
 RUHE = dict(                    # Bild 1 des Idle; Ort und Fuesse traegt _messen() ein
     x=0.0, y=0.0, z=0.0, flug=0.0, px=0.0, py=0.0, gier=0.0, achse_x=0.0, achse_y=0.0,
     vor=-2.0, dreh=0.0, seit=0.0, becken_dreh=0.0, becken_vor=0.0, becken_seit=0.0, kopf_dreh=0.0, kopf_nick=-2.0, kopf_seit=0.0,
-    l_vor=0.0, l_seit=0.0, l_hoch=0.0, l_fuss=-50.0, l_zeh=-50.0, l_aus=0.0, l_knie=4.0,
-    r_vor=0.0, r_seit=0.0, r_hoch=0.0, r_fuss=-46.0, r_zeh=-46.0, r_aus=0.0, r_knie=4.0,
+    l_vor=0.0, l_seit=0.0, l_hoch=0.0, l_fuss=-50.0, l_zeh=-50.0, l_aus=0.0, l_kipp=0.0, l_folgt=0.0, l_knie=4.0,
+    r_vor=0.0, r_seit=0.0, r_hoch=0.0, r_fuss=-46.0, r_zeh=-46.0, r_aus=0.0, r_kipp=0.0, r_folgt=0.0, r_knie=4.0,
     al_ab=16.0, al_vor=6.0, al_dreh=34.0, al_beuge=18.0, al_udreh=0.0, al_hand_dreh=0.0, al_hand_kipp=0.0, al_hand_knick=-10.0,
     ar_ab=16.0 + 3 * math.sin(0.7), ar_vor=6.0 + 4 * math.sin(0.7), ar_dreh=34.0, ar_beuge=18.0 + 5 * math.sin(0.7), ar_udreh=0.0,
     ar_hand_dreh=0.0, ar_hand_kipp=0.0, ar_hand_knick=-10.0,
@@ -485,6 +509,10 @@ def _lage(fig, p, namen):
     aus = {'hips': (fig.G(p, 'hips'), V())}
 
     def holen(n):
+        if n not in aus and n in FG.NAMEN:
+            e, g, o, _ = FG.lagen(fig, lambda m: fig.G(p, m), n[-2:], fuss_schub)[n]        # ohne die Streckung: hier unerheblich
+            ge, oe = holen(e)
+            aus[n] = (ge @ g, oe + ge @ (o - fig.sk.data.bones[e].head_local))
         if n not in aus:
             e = fig.eltern[n]
             g, o = holen(e)
@@ -1070,7 +1098,7 @@ def tiefster(fig, p):
 # =============================================================================
 
 ROLLT = [(2.62, 0.0), (2.95, 38.0), (3.30, 128.0), (3.62, 236.0), (3.95, 322.0), (4.25, 366.0), (4.55, 354.0), (4.85, 361.0), (5.10, 360.0)]
-AM_BODEN = (2.30, 2.62, 7.20, 7.45)         # dazwischen liegt der tiefste Punkt genau auf dem Boden
+AM_BODEN = (2.30, 2.62, 7.45, 7.80)         # dazwischen liegt der tiefste Punkt genau auf dem Boden
 _hoehe = {}
 
 
@@ -1078,8 +1106,9 @@ def _purzeln(fig, t, dauer, ablage=True):
     """Haltung ohne und mit Bodenhoehe (die Hoehe kommt aus _hoehe)."""
     hocke = beide(seit=0.03, vor=0.02, aus=14, knie=16, fuss=0.0, zeh=0.0, hoch=0.0)
     stand = beide(seit=0.045, vor=0.02, aus=18, knie=20)
-    kugel = beide(vor=0.20, seit=0.0, aus=6, knie=8, fuss=-30.0, zeh=-46.0, hoch=0.04)
-    sitz = beide(vor=0.30, seit=0.03, aus=10, knie=12, fuss=0.0, zeh=0.0, hoch=0.0)
+    kugel = beide(vor=0.20, seit=0.036, aus=6, knie=8, fuss=-30.0, zeh=-46.0, hoch=0.04, kipp=0.0)
+    # Nutzervorgabe 2026-12-26: im Sitzen liegen die Fuesse auf der Aussenkante, die Sohlen zueinander, die Knie fallen nach aussen
+    sitz = beide(vor=0.42, seit=-0.053, aus=6, knie=80, fuss=0.0, zeh=0.0, hoch=0.0, kipp=80.0, folgt=0.0)
     haelt = dict(ab=26, vor=74, dreh=30, beuge=70, hand_knick=0)
     stuetzt = dict(ab=16, vor=92, dreh=4, beuge=22, hand_knick=0)
     keys = landen(1.30, tief=-0.06, stand=stand) + [
@@ -1091,26 +1120,29 @@ def _purzeln(fig, t, dauer, ablage=True):
         (1.85, dict(fl_mitte=40, fl_weite=10)),
         (2.30, dict(hocke, z=-0.40, y=0.06, vor=34, becken_vor=20, kopf_nick=10, **arme(**stuetzt))),
         (2.62, dict(hocke, z=-0.52, y=0.06, vor=48, becken_vor=34, kopf_nick=34, **arme(**stuetzt))),
+        (3.30, beide(folgt=0.0)), (3.75, beide(folgt=1.0)), (4.02, beide(folgt=1.0)),
         (2.80, beide(fuss=-34.0, zeh=0.0, hoch=0.0, vor=0.02)),
         # als Kugel herum
         (3.15, dict(kugel, z=-0.62, y=0.05, vor=62, becken_vor=20, kopf_nick=44, **arme(**haelt))),
-        (3.80, dict(kugel, z=-0.64, y=0.05, vor=60, becken_vor=14, kopf_nick=40, **arme(**haelt))),
+        (3.60, beide(knie=10)), (3.80, beide(knie=18)), (4.00, beide(knie=46)),        # die Knie fallen nach und nach auseinander
+        (3.80, dict({n: w for n, w in kugel.items() if 'knie' not in n}, z=-0.64, y=0.05, vor=60, becken_vor=14, kopf_nick=40, **arme(**haelt))),
         (2.80, arme(ab=33, vor=86, dreh=4, beuge=26, hand_knick=0)), (4.02, arme(ab=74, vor=46, dreh=8, beuge=36, hand_knick=0)),
         # sitzt
-        (4.25, dict(sitz, z=-0.918, y=0.05, vor=22, becken_vor=-4, kopf_nick=8, **arme(ab=56, vor=10, dreh=0, beuge=30, hand_knick=0))),
+        (4.25, dict(sitz, z=-0.865, y=0.05, vor=22, becken_vor=-4, kopf_nick=8, **arme(ab=56, vor=10, dreh=0, beuge=30, hand_knick=0))),
         (4.75, dict(sitz, vor=16, becken_vor=-6, kopf_nick=-4)),
         # benommen: der Kopf kreist, dann schuettelt sie ihn
         (4.70, arme(ab=52, vor=-28, dreh=0, beuge=22, hand_knick=-6)),
         (5.95, dict(kopf_dreh=0.0)), (6.08, dict(kopf_dreh=24.0)), (6.22, dict(kopf_dreh=-24.0)), (6.36, dict(kopf_dreh=20.0)), (6.50, dict(kopf_dreh=-12.0)), (6.64, dict(kopf_dreh=0.0)),
         (6.60, arme(ab=52, vor=-28, dreh=0, beuge=22, hand_knick=-6)),
         # reisst die Arme hoch: geschafft!
-        (6.75, dict(sitz, z=-0.918, y=0.05, vor=20, becken_vor=-6, kopf_nick=4)),
+        (6.75, dict(sitz, z=-0.865, y=0.05, vor=20, becken_vor=-6, kopf_nick=4)),
         (7.05, dict(vor=2, kopf_nick=-16, **arme(ab=140, vor=0, dreh=-60, beuge=16, hand_knick=0))),
-        (7.60, dict(sitz, z=-0.918, y=0.05, vor=2, becken_vor=-6, kopf_nick=-16, **arme(ab=144, vor=0, dreh=-60, beuge=14, hand_knick=0))),
+        (7.60, dict(sitz, z=-0.865, y=0.05, vor=2, becken_vor=-6, kopf_nick=-16, **arme(ab=144, vor=0, dreh=-60, beuge=14, hand_knick=0))),
         # die Fluegel tragen sie aus dem Sitz hoch
         (7.60, dict(fl_mitte=40, fl_weite=30)), (9.40, dict(fl_mitte=38, fl_weite=28)),
         (8.05, dict(vor=12, becken_vor=4, kopf_nick=2, **arme(ab=62, vor=10, dreh=0, beuge=20, hand_knick=-6))),
-        (8.60, dict(z=-0.20, y=0.02, gier=48.0, px=0.0, py=0.0, **beide(vor=0.06, seit=0.0, fuss=-50.0, zeh=-72.0, aus=4, knie=6))),
+        (8.05, beide(folgt=1.0)),
+        (8.60, dict(z=-0.20, y=0.02, gier=48.0, px=0.0, py=0.0, **beide(vor=0.06, seit=0.0, fuss=-50.0, zeh=-72.0, aus=4, knie=6, kipp=0.0, folgt=0.0))),
     ]
     keys += hand((0.65, 3, 6), (1.25, 13, 30), (1.85, 2, 2), (2.35, 0, 4), (3.10, 12, 34), (3.90, 12, 34), (4.35, 2, 6), (5.40, 4, 10), (6.70, 12, 28), (7.10, 1, -4), (7.60, 4, 6), (8.10, 13, 32), (9.0, 6, 14))
     rollt = 0.0 if t <= ROLLT[0][0] or t >= ROLLT[-1][0] else fluss(ROLLT, t)
@@ -1252,8 +1284,8 @@ def _hand_links(fig):
     if _flaeche.get('hand_fig') is not fig:
         namen = [g.name for g in fig.koerper.vertex_groups]
         wahl = np.array([bool(v.groups) and namen[max(v.groups, key=lambda g: g.weight).group] in ('hand.L', 'hand2.L', 'hand3.L') for v in fig.koerper.data.vertices])
-        _flaeche.update(hand_fig=fig, hand=_teil(fig, wahl))
-    return _flaeche['hand']
+        _flaeche.update(hand_fig=fig, hand_ganz=_teil(fig, wahl))      # nicht 'hand': das ist der Schuh aus _flaechen()
+    return _flaeche['hand_ganz']
 
 
 @mit_haenden

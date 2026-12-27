@@ -77,7 +77,7 @@ schneidet die Medaillonbilder (Feenkönigin: `tests\render_fairy_portrait.gd`). 
 **Bewegungen** seit 2026-12-23 in `menue_clips.py`, unabhängig von den Sheets und länger. Weitere Einlagen stehen seit 2026-12-24 je
 Figur in einem eigenen Modul mit einer Liste `CLIPS` (Name, Funktion, Dauer), das `menue.py` (`_weitere`) nur beim Bau dieser Figur lädt:
 `wolf_menue.py` (`itch`, `swipe`, `playbow`, `whet`, `chase`), `fuchs_menue.py` (`toss`, `pounce`, `groom`, `twirl`, `ring`, `curl`, `peek`), `harpie_menue.py` (`preen`, `display`, `stretch`, `snap`, `doze`),
-`lamia_menue.py`, `drache_menue.py` (alle Clips von `drachenmaid_anmut`), `fee_menue.py` (`wave`, `pirouette`, `stretch`, `idle_b`, in `WEITERE` `arabesque`, `tumble`, `sneak`, `preen`).
+`lamia_menue.py`, `drache_menue.py` (alle Clips von `drachenmaid_anmut`), `fee_menue.py` (`wave`, `pirouette`, `stretch`, `idle_b`, in `WEITERE` `arabesque`, `tumble`, `sneak`, `preen`; Knöchel und Hüfte weich über `fee_gelenke.py`).
 Nur Clips neu: `<einheit> menue clips bau`; mit `probe` dahinter entsteht `werkbank\probe_<name>.glb`, das Spiel bleibt unberührt. Nach einer
 Formänderung einmal ohne `clips` bauen. Regeln:
 
@@ -197,6 +197,17 @@ früher ins Schienbein übergehen (`KNOECHEL`). Der Mittelfuß steht halb zwisch
 gestreckten Fuß im Knöchel bis 32 mm nach vorn (`SCHUB`), sonst springt der Spann hinter das Schienbein zurück; ab 50 mm staucht die Achillessehne.
 Fuß und Zehen nie auf denselben Winkel stellen (Sohle wie ein Brett), dann knickt der Knöchel ab. Im Schweben (`fee_idle`, `fee_gesture`) macht das
 `fuesse_woelben()`: der Knöchel streckt sich um `KNICK` (34°, bei gebeugtem Knie weniger), Mittelfuß und Ballen je `WOELBUNG` (17°) weiter.
+**Knöchel und Hüfte weich** (`fee_gelenke.py`, nach Nutzermeldung 2026-12-26): `anlegen()` setzt beim Laden Hilfsknochen ein (nur im Menümodell),
+`stellen()` führt sie in jedem Bild nach, `_clip` schreibt auch Ort und Skalierung.
+- Knöchel: Beim Strecken drehte das Schienbeinende samt modelliertem Knöchel starr mit und blieb als Buckel stehen. `ankle_front` und `ankle_back`
+  spannen die Haut jetzt gerade vom Schienbein zum Schuhrand; der Knöchelhöcker ist um höchstens 3 mm geglättet, die Beinbänder folgen.
+- Hüfte: Im Sitz drehen sich Becken und Oberschenkel um 168° gegeneinander, in einem Schritt fiel der Querschnitt dort zusammen.
+  `hip_half`, `thigh_a` und `thigh_b` verteilen Beugung und Verdrehung.
+- `*_kipp` legt den Fuß auf die Außenkante (90 = Sohlen zueinander), `*_folgt` (0 bis 1) richtet ihn seitlich nach dem Schienbein. Ohne eins von beiden
+  knickt der Knöchel seitlich ab, sobald das Knie weit nach außen zeigt. Bei `*_frei` geschieht das von selbst.
+- Sitz in `fee_tumble` (Nutzervorgabe): Füße kommen seitlich auf, Sohlen zueinander; 3 mm Spalt zwischen den Schuhen.
+- Die Golems im Spiel hatten denselben Knöchelfehler; seit 2026-12-26 behoben mit denselben Streckknochen (`gymnastikschuh/golem_fein/knoechel_weich.mjs`,
+  `LIESMICH_POPULOUS.md` „Knöchel weich“).
 Flügeltakt: `SCHLAEGE` je Teil der Ruhe (9 in 6 s), daraus `SCHLAG`; `abspielen()` lässt die Flügel auch in den Übergängen durchschlagen.
 
 **Fuchsfeuer** (`fuchsfeuer.py`, seit 2026-12-23): Flamme aus drei leuchtenden Schichten an den Knochen `feuer` und `feuer2`. Ein Clip

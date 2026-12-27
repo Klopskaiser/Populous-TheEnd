@@ -5195,8 +5195,12 @@ func test_sit_animation_layers_filter_legs_and_arms() -> void:
 	check(layers.usable() == has_clips, "it is in use exactly when the model brings sit attack clips")
 	# Seit 2026-11-21 bringt das Modell die Zehenknochen mit (leftToes, rightToes: der Schuh
 	# knickt in grow und walk am Ballen) - sie zaehlen zu den Beinen: 8 statt 6 Spuren.
-	check(layers.leg_paths.size() == 8 and layers.arm_paths.size() == 8,
-		"8 leg and 8 arm tracks (%d / %d)" % [layers.leg_paths.size(), layers.arm_paths.size()])
+	# Seit 2026-12-26 dazu je Bein zwei Streckknochen am Knoechel (left/rightFootFront, ...Back): 12.
+	check(layers.leg_paths.size() == 12 and layers.arm_paths.size() == 8,
+		"12 leg and 8 arm tracks (%d / %d)" % [layers.leg_paths.size(), layers.arm_paths.size()])
+	for bone in ["leftFootFront", "leftFootBack", "rightFootFront", "rightFootBack"]:
+		check(layers.leg_paths.any(func(path: NodePath) -> bool: return str(path).ends_with(":" + bone)),
+			"the ankle bone %s moves with the legs" % bone)
 	var legs: AnimationNodeOneShot = layers._blend.get_node(&"legs") as AnimationNodeOneShot
 	var arms: AnimationNodeOneShot = layers._blend.get_node(&"arms") as AnimationNodeOneShot
 	var leg_path: NodePath = layers.leg_paths[0]

@@ -27,6 +27,7 @@ from mathutils import Quaternion, Vector
 from mathutils.kdtree import KDTree
 
 import bewegung as B
+import fee_gelenke as FG
 import fee_menue as FM
 import fuchsfeuer as FF
 import drache_menue as DM
@@ -372,6 +373,9 @@ def _clip(figur, einheit, name, fn, dauer):
         if einheit == 'feenkoenigin':           # der Fuss gleitet im Knoechel, siehe fee_menue.fuss_schub
             for n in ('foot.L', 'foot.R'):
                 sk.pose.bones[n].keyframe_insert('location', frame=i)
+            for n in FG.NAMEN:                  # Hilfsknochen an Knoechel und Huefte
+                sk.pose.bones[n].keyframe_insert('location', frame=i)
+                sk.pose.bones[n].keyframe_insert('scale', frame=i)
         if FF.KNOCHEN[0] in sk.pose.bones:      # Fuchsfeuer
             FF.setzen(sk, p)
             for n in FF.KNOCHEN:
@@ -517,6 +521,7 @@ def laden(einheit):
     if einheit == 'feenkoenigin':               # ebenso: Gelenk im Mittelfuss fuer den Spitzenstand
         FM.mittelfuss(ob[d['skelett']], ob[d['koerper']])
         FM.handgelenke(ob[d['skelett']], ob[d['koerper']])
+        E.log('  Knoechel und Huefte weich (weiteste Verschiebung m, Punkte): %s' % (FG.anlegen(ob[d['skelett']], ob[d['koerper']]),))
     if einheit == 'drachenmaid_anmut':          # ebenso: Fingerknochen und zwoelf Schwanzknochen (die Clips der Sheets brauchen vier)
         teile = {n: ob[o] for n, o in d['objekte'].items()}
         DM.finger_anlegen(ob[d['skelett']], teile)
