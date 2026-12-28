@@ -16802,3 +16802,44 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
 - **Zweite Runde am selben Tag:** Drachenmaid dreht mit aufliegenden Zehen und Zehenballen statt auf der Krallenspitze; Rutenjagd (`chase`), Einrollen (`curl`), Versteckspiel (`peek`) gebaut.
   Umschlingen (Lamia) verworfen, ihr achter Clip steht aus. Geprüft: Anschluss 0,0 mm, keine Sprünge, Bilder im Menü, Ladecheck, Kampagnentests 7859 bestanden, 0 fehlgeschlagen.
   Bekannt: In `curl` streift die Rute beim Hinlegen und Aufstehen Rock und Körper (gemessen bis 95 mm), sie reicht nicht bis zur Schnauze; in `peek` Fell bis 8 mm im Oberarm, in `chase` Hand 5 mm im Fell.
+
+## Verstärkter Wachturm mit Bolzenwerfer (2026-12-28, Abnahme offen)
+
+- **Nutzervorgabe:** 7 Bretter, Besatzung bleibt bis Zerstörungsstufe 2, Sturm wirft sofort hinaus, Bolzenwerfer auf Drehplattform (erste zwei der Besatzung, Rate wie Ausf. B, 1 bis 15 m), steiler
+  Einschlag mit 10 Schaden im Umkreis von 1 m. Beschreibung in `docs/game_spec.md` §5; LP nach der Brettregel 2100.
+- **Gebaut:** `TowerBallista`, `TowerBallistaLook`, `TowerBolt`, `ReinforcedWatchtower` neu, Modell neu (`wachturm2.py`, Knoten `turm_plattform`), Handbuchtext und -bild, Reichweitenring, Infozeile, Spielstand.
+- **Nachtrag am selben Tag (Nutzer):** Einer allein bedient den Bolzenwerfer mit halber Feuer- und Nachladerate (`TOWER_BALLISTA_SINGLE_RATE`); vorher ruhte er.
+- **Startmission:** die beiden äußeren roten Türme sind verstärkte mit drei Leuten; im Start geprüft (voll besetzt, kein Gegner in Reichweite).
+- **Normaler Wachturm (Nutzer, selber Tag):** Besatzung fliegt erst in Stufe 2 hinaus (`WATCHTOWER_EJECT_STAGE`, `Watchtower.eject_stage`), Bann, Bonus und Reparatur im bemannten Turm wie beim verstärkten.
+- **Festgelegt ohne Vorgabe:** Gleitgrenze 25° (auf ebenem Boden ab gut 12 m vom Turm); Volltreffer im Flug bleibt 20; Schützen kämpfen nicht selbst; keine Luftschiffe und Gebäude als Ziel;
+  Braves reparieren den beschädigten, bemannten Turm per Rechtsklick; auch ein zweiter Sturm wirft hinaus (beide Türme).
+- **Geprüft:** Testsuite in acht Teilen 26152 bestanden, 0 fehlgeschlagen; Ladecheck ohne Fehler; Bilder mit
+  `diag_tower_ballista_look.gd`. Mission I.6 (vier bemannte Türme): Bot mit 30 Kriegern und vollem Aufbau 4 von 4 gewonnen, Schlacht 49 bis 57 s, Sprung nach 595 bis 607 s. Spieltest offen.
+
+## Feuertempel aus Holz (2026-12-28, im Spiel, Spieltest offen)
+
+- **Nutzervorgabe:** Feuertempel, Kaserne und Tempel weniger aus Stein, mehr aus Holz; Feuertempel zuerst, die anderen danach. Der Entwurf wurde
+  über vier Fassungen angepasst (Glut aus dem Tor, Fenster zwischen den Dächern, dickere Torflügel, eine große Flamme) und zum Einbau freigegeben.
+- **Gebaut:** `tools/gebaeude/modelle/feuertempel.py` neu, Modell und Handbuchbild neu, alte Texturen `fachwerk`, `glut`, `platten` des Modells entfernt.
+  Beschreibung in `docs/game_spec.md` (Dorfgebäude-Modelle). Skelett und Effekte sind unverändert.
+- **Gemessen (sichtbarer Anteil aus der Spielkamera, Mittel aus vier Richtungen):** Feuertempel Stein 28 → 5 %, Holz 1 → 23 %. Vorher-Werte der anderen:
+  Tempel Stein 26, Holz 4; Kaserne Stein 7, Holz 77 (Späneboden mitgezählt); Ausbildungshalle Stein 0, Holz 48.
+- **Offen:** Kaserne (Tempel folgte am selben Tag, siehe unten). Vorschlag: Turm aus Balken, Stein nur am Feuerbecken.
+- **Geprüft:** Bau- und Schadensstufen mit `diag_building_decay.gd` (Bilder); Ladecheck ohne Fehler; Testsuite in acht Teilen 26152 bestanden, 0 fehlgeschlagen.
+
+## Tempel aus Holz (2026-12-28, im Spiel, Spieltest offen)
+
+- **Gebaut:** `tools/gebaeude/modelle/tempel.py` neu (Entwurf gezeigt und zum Einbau freigegeben), Modell und Handbuchbild neu, alte Texturen `balken`,
+  `fachwerk`, `lehm`, `platten`, `stein` des Modells entfernt. Beschreibung in `docs/game_spec.md` (Dorfgebäude-Modelle). Skelett und Effekte unverändert.
+- **Skelettbalken:** nehmen ihre Textur aus dem Modell; dafür `BuildingSkeleton.BEAM_MATERIALS` (`balken`, `tempel_holz`), sonst wären sie einfarbig geworden.
+- **Gemessen (sichtbarer Anteil aus der Spielkamera):** Stein 26 → 0 %, Holz 4 → 35 %.
+- **Geprüft:** Bau- und Schadensstufen mit `diag_building_decay.gd` (Bilder); Ladecheck ohne Fehler; Testsuite in acht Teilen 26152 bestanden, 0 fehlgeschlagen.
+
+## Kaserne aus Holz und Baumvariationen (2026-12-28, im Spiel, Spieltest offen)
+
+- **Kaserne:** `tools/gebaeude/modelle/kaserne.py` neu nach freigegebenem Entwurf, Skelett und Effekte unverändert, alte Modelltexturen `fachwerk` und
+  `glut` entfernt. Damit sind Feuertempel, Tempel und Kaserne umgestellt. Sichtbarer Anteil: Holz 77 → 88 %, Stein und Lehm 11 → 0 %.
+- **Bäume:** `modelle/wald.py` baut Fichte, Kiefer, Linde und Birke; `variants` in `Balance.TREE_TYPE_PARAMS`, `TreeResource.model_path()`,
+  `DiscPlanet._scatter_trees()`. Alte Tanne und Laubbaum samt Bauskript entfernt. Handbuch: „Nadelbaum“ statt „Tanne“, Bilder zeigen beide Variationen.
+- **Gemessen:** 8000 Bäume 7,6 statt 7,1 ms je Bild (Abstand 45), 4,0 statt 3,6 ms (Abstand 160); alt und neu abwechselnd, drei Durchgänge.
+- **Geprüft:** Bau- und Schadensstufen der Kaserne, Karte, Kampagnenmenü und Handbuchbilder (Bilder); Ladecheck ohne Fehler; Testsuite 116 Dateien, 26738 bestanden, 0 fehlgeschlagen (`test_handbook` lief während der Textänderung und wurde danach wiederholt).

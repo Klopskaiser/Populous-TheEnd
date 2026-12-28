@@ -476,6 +476,7 @@ diese sechs Hauptkampagnen.
   (`shaders/fairy_wing.gdshader`, `ShamanStage.wing_material`), aus einem Ansatz am Rücken. Die Spitzen biegen sich und laufen dem Schlag und jeder Drehung
   nach. Dazu glatte Schultern, eine saubere Hüftkante und Latex, Gummiband und Sohle mit ihren Texturen.
   Seit demselben Tag haben auch Sprites (vereinfacht, helle Adern vom Nutzer gewählt), Porträt und Handbuchbild diese Flügel.
+  Seit 2026-12-28 ist ihr Kopf-Schuh 8 % breiter und 5 % kürzer (Nutzervorgabe), in Menü, Sprites, Porträt und Handbuch. Seit demselben Tag hat ihn auch die Engelsgolemin (Nutzervorgabe).
 - **Hände der Feenkönigin** (Nutzervorgabe 2026-12-24, „total starr“; Abnahme offen): Die Hand-Schuhe biegen sich in allen Clips, in Ruhe leicht und links anders
   als rechts; das Handgelenk wird nie überstreckt. Ihr zweiter Ruheteil `idle_b` (Nutzervorgabe): Sie betrachtet ihre Hand, poliert deren Sohle am
   Anzug, sieht noch einmal hin und nickt einmal kurz. Nur im Menü, die Sprites haben weiter starre Hände.
@@ -1457,6 +1458,9 @@ Dämonengolemin zeigt „Stufe x/40“ statt „Wachstumsstufe x/40“, die Gene
   roten Wachturm (Feuerkrieger und Prediger, 12 m Reichweite): Die Techniker brannten an der Tür,
   ließen die Arbeit fallen, starben, und die Werft baute praktisch nichts (Nutzerbericht).
   Ein fertiges Fahrzeug wartet weiter am Ausgang auf Besatzung, bevor das nächste beginnt.
+- **Startmission, rote Türme (Nutzervorgabe 2026-12-28):** Die beiden äußeren der drei roten Wachtürme sind verstärkte
+  mit voller Besatzung (Norden: zwei Feuerkrieger am Bolzenwerfer, dazu ein Priester; Süden: drei Feuerkrieger), der
+  mittlere bleibt ein normaler mit zwei Feuerkriegern (`Main._setup_chamber_red`).
 - **Startmission:** seit 2026-12-10 abends ohne Golems (Nutzerwunsch; vorher standen dort zwei, mit Overdrive die
   große einen Schritt vor 1 km). Den Overdrive probiert man an einer selbst beschworenen Golemin.
 - Bekannt: der Brandeffekt ist bei dieser Größe grob gepixelt; steht die Kamera in ihrem Körper, ist sie
@@ -2558,6 +2562,20 @@ vier wie die bisherige Schamanin.
   Gerüst mit zwei ineinandergreifenden Zahnrädern, im Hof eine Sonnenuhr und eine Werkbank. Der Hammer bleibt das
   Zeichen (Scheitel des Bogens, Nabe je eines Kammrads an drei Wänden). Kein Schornstein, keine Esse, kein
   Steinpflaster, kein Podest mehr.
+  **Feuertempel aus Holz (Nutzervorgabe 2026-12-28):** Feuertempel, Tempel und Kaserne sollen weniger aus Stein und mehr
+  aus Holz sein; der Feuertempel ist der erste. Wände aus Bohlen mit dunklen Eckpfosten und Balkenkreuzen, Torhaus als
+  Balkenrahmen, niedrige Blockwände statt der Steinmauern, Feuerpfeiler aus Holz, Bohlenweg statt Pflaster; Stein nur
+  noch als niedriger Sockel und unter den Pfeilern. Keine Glut im Tor, zwischen den Dächern 16 Fenster statt der
+  Lehmwand (gemalt, leuchten nicht), Torflügel 9 cm dick, auf jeder Schale eine einzelne große Flamme. Grundfläche,
+  Dächer, Schilde, Effekte und Innenskelett unverändert; mit der Flamme 5,58 m hoch (vorher 4,95 m), 1004 Dreiecke.
+  **Tempel aus Holz (2026-12-28):** helles Holz, damit er friedlich wirkt und sich vom dunklen Feuertempel abhebt.
+  Dielenterrasse auf kurzen Stützen statt der Steinplatte, Wände aus hellen Brettern statt Lehm, Türbogen mit
+  geschnitztem Rautenband, niedriges Geländer hinten und an den Seiten, vorn offen. Kirchenfenster, Dächer, Schilde,
+  Knauf, Effekte, Maße und Innenskelett unverändert; kein Stein mehr, 544 Dreiecke.
+  **Kaserne aus Holz (2026-12-28):** Turm als Blockbau aus liegenden Stämmen auf einer Schwelle, mit acht Eckpfosten und
+  fünf dunklen Luken im Holzkragen; Hütte mit Blockwänden statt Lehm auf Steinsockel; Torflügel 8 cm dick; im
+  Feuerbecken (als Einziges noch aus Stein) dunkle Kohle und eine einzelne Flamme wie am Feuertempel. Palisade, Dächer,
+  Schilde, Hof, Effekte, Maße und Innenskelett unverändert, 590 Dreiecke (vorher 382).
 - **Holzstapel-Sprite** (Nutzervorgabe 2026-12-06, `WoodPile`): der volle Stapel (5 Holz) ist
   knapp unter 1 m lang (0,95 m) und passt auf eine Kachel; vorher 1,3 m. Ein kleiner Stapel
   bleibt so groß wie bisher (ein Stamm 0,24 m), der Stapel wächst nur langsamer
@@ -2567,7 +2585,15 @@ vier wie die bisherige Schamanin.
   Stapel mit 1–2 Holz liegen mittig im Sprite (vorher am linken Rand). Die Holzstation stellt
   neue Stapel auf den ersten freien Platz (`WoodDepot._free_slot`), nicht mehr auf Platz Nr.
   „Anzahl Stapel“, der nach einem verbrauchten Stapel noch belegt sein konnte.
-- **Baummodelle** (Nutzervorgabe 2026-12-06): Tanne, Laubbaum und Bambus
+- **Baumvariationen** (Nutzervorgabe 2026-12-28): Der Nadelbaum (`TreeType.STANDARD`) ist eine **Fichte** (`tree.glb`) oder
+  **Kiefer** (`tree_pine.glb`), der Laubbaum (`LEAF`) eine **Linde** (`tree_leaf.glb`) oder **Birke** (`tree_birch.glb`). Die
+  bisherige Tanne und der bisherige Laubbaum sind entfernt. Variationen sind nur Optik: Wachstum, Holz, Abstand und
+  Vermehrung gehören zum Baumtyp. Welche ein Baum zeigt und wie er gedreht steht, entscheidet seine Kachel
+  (`Balance.TREE_TYPE_PARAMS.variants`, `TreeResource.model_path()`, Hash statt `randf()`), je zur Hälfte; nach dem
+  Laden sieht der Wald gleich aus. Die Planeten im Kampagnenmenü mischen sie ebenso (`DiscPlanet._scatter_trees`).
+  Gebaut von `tools/gebaeude/modelle/wald.py`, 148 bis 192 Dreiecke. Im Handbuch heißt die Tanne jetzt „Nadelbaum“;
+  wo diese Spezifikation „Tanne“ sagt, ist der Nadelbaum gemeint.
+- **Baummodelle** (Nutzervorgabe 2026-12-06; Tanne und Laubbaum seit 2026-12-28 ersetzt, siehe oben): Tanne, Laubbaum und Bambus
   (`assets/models/trees/tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb`) baut ebenfalls
   `tools/gebaeude/gebaeude_bauen.py` (`-- baeume`), mit eigenen 64-px-Texturen, Low-Poly
   (80–116 Dreiecke). Gegenüber den alten Bäumen: Bambus schmaler (vier dünne Rohre mit
@@ -2626,7 +2652,7 @@ vier wie die bisherige Schamanin.
   die von außen in den Kreis reicht, ist erlaubt. Es gilt für **alle** Zauber (auch Golems,
   Landbrücke, Baumwachstum) und jeden fremden Stamm; eigene Türme bannen nie.
   „Bemannt“ heißt nutzbar und mit Besatzung (`Watchtower.wards_spells`): eine Baustelle nimmt
-  keine Besatzung, und ab Schadensstufe 1 wird sie ohnehin ausgeworfen — der Bann fällt damit
+  keine Besatzung, und ab Schadensstufe 2 (`WATCHTOWER_EJECT_STAGE`, bis 2026-12-28 Stufe 1; verstärkter Turm 3) wird sie ohnehin ausgeworfen — der Bann fällt damit
   weg, ebenso sobald die letzte Besatzung aussteigt. Abfrage `BuildingManager.spell_ward_at` /
   `TribeCommands.spell_ward_at` (Turmregister `BuildingManager.watchtowers`).
   - **Befehl:** Ein Zauber mit Ziel im Bann wird verweigert (`TribeCommands.cast_spell` und
@@ -2693,8 +2719,8 @@ vier wie die bisherige Schamanin.
 - **Kartenstart**: auf Sandzellen ist ein wilder Baum zu 75 % eine Palme (`TREE_PALM_SHARE`), sonst
   eine Tanne. Dazu je Standardkarte drei Palmengruppen am Strand mit 3–6 Palmen
   (`TreeManager.spawn_palm_groves`, `TREE_PALM_GROVE_*`), skaliert wie die Haine.
-- **Baumgröße**: ausgewachsene Bäume sind doppelt so groß (`TREE_FULL_SCALE = 2,0`): Tanne 4,4 m,
-  Laubbaum 5,0 m, Palme 5,5 m, neben 1,44 m hohen Einheiten und 3–5 m hohen Hütten. Der Bambus
+- **Baumgröße**: ausgewachsene Bäume sind doppelt so groß (`TREE_FULL_SCALE = 2,0`): Nadelbaum 4,6 m,
+  Laubbaum 4,9 bis 5,2 m, Palme 5,5 m, neben 1,44 m hohen Einheiten und 3–5 m hohen Hütten. Der Bambus
   wächst nur auf das 1,5-Fache (`TREE_BAMBOO_FULL_SCALE`, 2,9 m; Nutzervorgabe 2026-12-11).
   Vorher waren sie mit 2,0–2,5 m kaum größer als eine Einheit. Der Setzling bleibt klein, die
   Zwischenstufen verteilen sich neu (`stage_scales`). Der Laubbaum wird dabei in der Breite auf 75 %
@@ -3004,19 +3030,42 @@ Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz
   voll = die Säge ruht. **„Sägen an/aus“** ist der Pausenschalter im Besatzungsreiter (`Building.paused`).
   Zerstört bleibt das Lager als normale Stapel liegen. Werte `Balance.SAWMILL_*`.
 - **Verstärkter Wachturm** (`ReinforcedWatchtower` erbt von `Watchtower`, eigenes Gebäude und Modell): 3 × 3,
-  **4 Bretter**, **600 LP** (doppelt), **3 Plätze** (Dreieck mit 0,6 m Radius auf 5,6 m Höhe), **18 m Sicht** statt
+  **7 Bretter** (bis 2026-12-28 4), LP nach Brettern (§5 „Lebenspunkte“, 2100), **3 Plätze** (auf 5,6 m Höhe), **18 m Sicht** statt
   15, **Zauberbann 15 m** statt 12, Abreißer bleiben 5, Reichweitenbonus +3 m bleibt. Baubar mit fertigem
   Sägewerk. Die Turmwerte sind dafür virtuell geworden (`crew_capacity`, `spell_ward_radius`, `sight_radius`,
-  `platform_stand_y`); die Infoleiste steht über dem 7,3 m hohen Turm (`Building.overlay_y`).
+  `platform_stand_y`); die Infoleiste steht über dem gut 7 m hohen Turm (`Building.overlay_y`).
   Maße des alten Wachturms zum Vergleich: 2 × 2, runder Steinschaft Ø ≈ 2 m bis 3,95 m, Plattform 4,45–4,75 m
   (Ø ≈ 2,1 m), Brüstung und Pfosten bis ≈ 5,4 m. Neuer Turm: Schaft Ø 2,9 m, Plattform-Oberkante 5,6 m (Ø 3,0 m),
-  Zinnen bis 6,45 m, Eckpfosten mit Spitzkappen bis 7,3 m; kein Spitzdach (es verdeckte aus der Spielkamera die
+  Zinnen bis 6,45 m, Pfosten mit Spitzkappen bis 7,05 m; kein Spitzdach (es verdeckte aus der Spielkamera die
   hintere Besatzung).
+- **Verstärkter Wachturm: Besatzung und Bolzenwerfer (Nutzervorgabe 2026-12-28):**
+  - Die **Besatzung bleibt in den Zerstörungsstufen 1 und 2** im Turm und kämpft weiter (auch der Zauberbann hält); erst
+    in **Stufe 3** fliegt sie hinaus (`REINFORCED_WATCHTOWER_EJECT_STAGE`, `Watchtower.eject_stage`,
+    Katapulttreffer über `Building.holds_occupants_after`). Beim **normalen Wachturm** fliegt sie eine Stufe früher,
+    also in **Stufe 2** (`WATCHTOWER_EJECT_STAGE`, Nutzervorgabe 2026-12-28; vorher Stufe 1). Dringen Feinde im **Nahkampf** ein, purzelt sie **sofort**
+    hinaus, auch aus dem heilen Turm und auch beim zweiten Sturm (`Watchtower.begin_storm`; gilt für beide Türme).
+    Goleminnen stürmen nicht, ihre Schläge zählen als Schaden. Beschädigt und bemannt: Braves reparieren per Rechtsklick,
+    Kämpfer ziehen ein.
+  - Oben dreht sich die ganze **Plattform mit einem Bolzenwerfer** (`TowerBallista`, kein Fahrzeug). Die **ersten beiden**
+    der Besatzung (`crew[0]`, `crew[1]`) bedienen ihn und tun sonst nichts (keine Feuerbälle, keine Predigt; eine
+    Schamanin zaubert weiter); der dritte kämpft wie auf dem Wachturm samt +3 m Reichweite. Feuerrate, Magazin und Nachladen
+    zu zweit wie Ausf. B (150/min, 25, 3 s); **einer allein** schafft die **halbe** Feuer- und Nachladerate (75/min, 6 s,
+    `TOWER_BALLISTA_SINGLE_RATE`, Nutzervorgabe 2026-12-28); **Reichweite 15 m**, **Mindestreichweite 1 m** ab der Turmachse, rundum schwenkbar
+    (3 rad/s), bis 88° nach unten neigbar. Ziele: Bodeneinheiten, Goleminnen, Panzer; keine Luftschiffe, keine
+    sitzenden Bekehrten, keine Gebäude. Steht ein Hang oder Gebäude in der Bahn, nimmt er ein anderes Ziel.
+  - **Bolzen** (`TowerBolt`): fliegt in gerader Linie schräg hinab; wen er dabei durchschlägt, der bekommt den normalen
+    Treffer (20). Trifft er **flacher als 25°** auf (`TOWER_BOLT_GLIDE_ANGLE`, auf ebenem Boden ab gut 12 m), gleitet er
+    wie gewohnt bis zur vollen Reichweite. **Steiler** schlägt er ein: **10 Schaden im Umkreis von 1 m** mit der
+    Trefferreaktion des Volltreffers (wegstoßen, umwerfen), wer schon getroffen ist, nicht noch einmal. Eigene Leute
+    trifft er wie jeder Bolzen mit halbem Schaden. Werte `Balance.TOWER_BALLISTA_*`, `TOWER_BOLT_*`.
+  - Modell: Knoten `turm_plattform` dreht sich (`TowerBallistaLook`), die Armbrust ist die des Bolzenwerfers Ausf. B. Die
+    Plattform bleibt in Stufe 1 und 2 ganz und geht in Stufe 3 auf einmal. Magazin und Ausrichtung stehen im
+    Spielstand. Prüfung: `tests/test_tower_ballista.gd`, Bilder `tests/diag_tower_ballista_look.gd`.
 - **Modelle** aus `tools/gebaeude` (`modelle/saegewerk.py` Aufruf `saege`, `modelle/wachturm2.py` Aufruf `turm2`):
   Sägewerk mit stehendem Kessel, liegendem Zylinder, Schwungrad und Pleuel auf ein **Bundgatter mit geraden
   Blättern** (keine Kreissäge), Blochwagen mit Stamm; Effekte Rauch, Dampf, Sägestaub; beide mit Innenskelett.
   Seit 2026-12-20 abends ist das Sägewerk 7 × 7: die Halle steht um 1,15 vergrößert hinten
-  (6,8 × 6,9 × 4,8 m, Schornstein 4,77 m, knapp unter dem Feuertempel mit 7,6 × 7,8 × 4,95 m), davor ein Holzplatz
+  (6,8 × 6,9 × 4,8 m, Schornstein 4,77 m, knapp unter dem Feuertempel mit 7,6 × 7,8 × 4,95 m, seit 2026-12-28 mit größerer Flamme 5,58 m), davor ein Holzplatz
   mit verlängerten Schienen, Stammholz-Polter und Sägebock (`_holzplatz`). Die Lagerplätze `Sawmill.BOARD_SLOTS`
   liegen weiter auf dem Bretterstapel (Oberkante `BOARD_STACK_TOP` 0,47 m).
 - **Säge in Bewegung, sichtbarer Arbeiter** (Nutzervorgabe 2026-12-20 abends): solange `Sawmill.is_working()`,
@@ -3039,7 +3088,7 @@ Technik-Richtung: nach der Ausbildungshalle sägt ein Sägewerk Bretter aus Holz
   sobald eine Ausbildungshalle steht (`AI_TARGET_SAWMILLS`);
   besetzt und beliefert wie eine Werkstatt. Ohne Bretterbaustelle sägt sie nur bis `AI_SAWMILL_BOARD_RESERVE` (8)
   Bretter (schaltet „Sägen aus“). Bis zu `AI_TARGET_REINFORCED_WATCHTOWERS` (2) verstärkte Türme zusätzlich zu den
-  normalen, aber nur mit 4 Brettern auf Lager. Holztrupps zählen Brettergebäude nicht als Holzbedarf.
+  normalen, aber nur mit 7 Brettern auf Lager. Holztrupps zählen Brettergebäude nicht als Holzbedarf.
 - Prüfung: `tests/test_boards.gd`.
 
 - **Auslieferung der Bretter (Nutzervorgabe 2026-12-20 spät):** ist das Lager voll, steigt **ein Arbeiter** aus und
@@ -3187,7 +3236,7 @@ Technik-Richtung, Fortsetzung von Paket 2.
   Försterei, Ritualkammer, Tierzucht; verstärkt: Kaserne, Holzstation, verstärkter Wachturm; sonst normal. Die
   Hütte zählt ihre Ausbaustufen zum Vollpreis (420 / 660 / 900 / 1140 / 1380). Ergebnis: Holzstation 120,
   Wachturm 300, Kaserne 1200, Ausbildungshalle 300, Werkstatt und Sägewerk 720, Tempel 900, Försterei 450,
-  Feuertempel und Werft 1080, Ritualkammer und Tierzucht 750, verstärkter Wachturm 1200,
+  Feuertempel und Werft 1080, Ritualkammer und Tierzucht 750, verstärkter Wachturm 2100 (bis 2026-12-28 1200),
   Dampfmaschinenhalle 1950. Geprüft in `test_boards.gd` (`test_building_hp_rule`).
 - **Bis 2026-12-21, Lebenspunkte der Brettergebäude:** das **2,5-Fache** dessen, was das Holzgebäude gleicher Rolle für die gleichen
   Kosten in Holz hätte (1 Brett = `SAWMILL_WOOD_PER_BOARD` = 2 Holz, `BOARD_BUILDING_HP_MULT`). Die LP je Holz der

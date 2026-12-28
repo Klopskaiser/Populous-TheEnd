@@ -21,7 +21,7 @@ wenn im Protokoll `fertig` steht (gut 30 s für alle drei).
 & "$env:LOCALAPPDATA\Microsoft\WindowsApps\BlenderFoundation.Blender_ppwjx1n5r4v9t\blender-launcher.exe" --background --factory-startup --python D:\game\Populous-TheEnd\tools\gebaeude\gebaeude_bauen.py -- alle
 ```
 
-Statt `alle` geht `ramme`, `turm`, `ritual`, `stapel`, `tanne`, `laub`, `bambus`, `palme`, `steine`
+Statt `alle` geht `ramme`, `turm`, `ritual`, `stapel`, `bambus`, `palme`, `steine`
 oder die Gruppen `gebaeude`, `baeume` und `deko`. Ein zweites Argument ist ein Ordner für
 Vorschaubilder aus Blender (Workbench, ohne Leuchten; ein 1,44 m hoher Pfahl als Maßstab).
 
@@ -61,7 +61,7 @@ Stufen in `docs/game_spec.md` §5 „Innenskelett“).
 - Pfosten **je Geschoss teilen** (Schwelle → Riegel → Rähm) und Sparren in Stücke: dann bleibt
   beim Abbau von oben alles getragen, und vom Dach stehen in Stufe 3 noch ein paar Stümpfe.
 - Balkenstärke `SKELETT_D` = 0,15 m; dünner flimmert bei Standardzoom. Die Balken nehmen das
-  Material `balken` des Modells.
+  Material `balken` des Modells (oder `tempel_holz`, Liste `BuildingSkeleton.BEAM_MATERIALS`).
 - Das GLB selbst ändert sich dadurch nicht (die Werkstatt hat weiter 341 Dreiecke).
 - Prüfen: `tests\diag_building_decay.gd -- <ordner> <art>` (ohne `--headless`, Bilder z. B. nach
   `bilder_zerfall\`): Baustufen, Zerstörungsstufen von vorn und hinten, Nahaufnahmen, Standardzoom,
@@ -163,6 +163,21 @@ vorn und hinten. 214 Dreiecke. Prüfbilder `16_holzstation` und `17_holzstation_
 Die Stapel selbst zeichnet das Spiel (`scripts/core/wood_pile.gd`), nicht dieses Skript.
 
 ## Bäume
+
+**Seit 2026-12-28 baut das Modul `modelle\wald.py` die Nadel- und Laubbäume**, je zwei Variationen desselben Baumtyps:
+Fichte (`tree.glb`, 148 Dreiecke) und Kiefer (`tree_pine.glb`, 164), Linde (`tree_leaf.glb`, 192) und Birke
+(`tree_birch.glb`, 184). Einzeln: `bash tools/gebaeude/werkbank_bauen.sh wald`. Texturen `fichtenzweig`, `kiefernadeln`,
+`lindenlaub`, `birkenlaub`, `kiefernrinde`, `birkenrinde`, dazu `rinde` aus dem Kern.
+
+- Die Kronentexturen laufen je Kronenteil von unten (dunkel) nach oben (hell). So steht unter jedem Astkranz und jedem
+  Laubballen ein Schatten, ohne zusätzliches Material.
+- `weich()` setzt die Normalen der Krone halb vom Ballen, halb von der ganzen Krone weg: das Licht läuft weich darüber,
+  obwohl ein Ballen nur 24 bis 32 Dreiecke hat.
+- Eine weitere Variation: Modell in `wald.py` anmelden, Pfad in `Balance.TREE_TYPE_PARAMS.variants` eintragen.
+- 8000 Bäume kosten auf dem Entwicklungsrechner rund 0,5 ms je Bild mehr als mit den alten Modellen (7,6 statt 7,1 ms).
+
+`tanne()`, `laubbaum()` und `krone()` sind aus dem Kern entfernt; was unten über die beiden steht, ist Vorgeschichte. Die
+Texturen `nadeln` und `laub` bleiben, die Försterei nutzt sie.
 
 Seit 2026-12-06 baut dasselbe Skript auch die drei Bäume (`tanne()`, `laubbaum()`, `bambus()`
 → `assets\models\trees\tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb`), mit eigenen Texturen
@@ -295,16 +310,16 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 | Modul | Modell(e) | Footprint | Dreiecke | Zeichen | Eigene Texturen |
 |---|---|---|---|---|---|
 | `huette` | `hut.glb`, `hut1` … `hut4` | 4 × 4 | 196 / 226 / 248 / 195 / 259 | `stamm_huette` (Dachwinkel über Punkt) | `huette_tuer`, `huette_fenster` |
-| `kaserne` | `warrior_camp.glb` | 5 × 5 | 382 | `stamm_axt` | `kaserne_palisade` |
-| `feuertempel` | `firewarrior_camp.glb` | 8 × 8 | 391 | `stamm_feuerschale` | – (`feuertempel_fachwerk` = Material auf `fachwerk`) |
-| `tempel` | `temple.glb` | 6 × 6 | 415 | `stamm_sonne` | `tempel_kirchenglas` (seit 2026-12-20 abends statt `glut`: Kirchenfenster, Effekt `glanz`) |
+| `kaserne` | `warrior_camp.glb` | 5 × 5 | 590 | `stamm_axt` | `kaserne_palisade`; seit 2026-12-28 aus Holz: `kaserne_stammwand`, `kaserne_flamme` |
+| `feuertempel` | `firewarrior_camp.glb` | 8 × 8 | 1004 (die fünf Flammen 285) | `stamm_feuerschale` | seit 2026-12-28 aus Holz: `feuertempel_bohlen`, `feuertempel_rahmen`, `feuertempel_blockwand`, `feuertempel_weg`, `feuertempel_fenster`, `feuertempel_flamme` |
+| `tempel` | `temple.glb` | 6 × 6 | 544 | `stamm_sonne` | `tempel_kirchenglas` (seit 2026-12-20 abends statt `glut`: Kirchenfenster, Effekt `glanz`); seit 2026-12-28 aus hellem Holz: `tempel_bretter`, `tempel_dielen`, `tempel_holz`, `tempel_laterne`, `tempel_rand`, `tempel_schnitz` |
 | `foersterei` | `forester.glb` | 2 × 4 | 274 | `stamm_baum` | `foersterei_block`, `foersterei_beet` |
 | `werkstatt` | `workshop.glb` | 7 × 4 | 422 | `stamm_rad` | `werkstatt_rad` |
 | `werft` | `airship_wharf.glb` | 8 × 8 | 530 | `stamm_ballon` | – |
 | `reinkarnation` | `reincarnation_site.glb` | 3 × 3 | 268 | `stamm_mond` | `reinkarnation_licht` (leuchtet 0,30), `reinkarnation_zahn`, Anstrich `stamm_reinkarnation_rand` |
 | `halle` | `training_hall.glb` | 4 × 4 | 840 | `stamm_hammer` | `halle_kammrad`, `halle_messing`, `halle_zifferblatt`, `halle_bretter`, `halle_hellholz` |
 | `saegewerk` (Auftrag `saege`) | `sawmill.glb` | 7 × 7 | 1090 | `stamm_saege` | `saegewerk_stahl`, `saegewerk_kupfer`, `saegewerk_brett`, `saegewerk_rad`, `saegewerk_kessel` |
-| `wachturm2` (Auftrag `turm2`) | `reinforced_watchtower.glb` | 3 × 3 | 504 | `stamm_auge` (wie Wachturm) | – |
+| `wachturm2` (Auftrag `turm2`) | `reinforced_watchtower.glb` | 3 × 3 | 676 (Turm 380, Plattform 296) | `stamm_auge` (wie Wachturm) | – |
 | `dampfhalle` (Auftrag `dampf`) | `steam_factory.glb` | 8 × 10 | 2044 (Hülle 1814, fünf bewegte Teile 230) | `stamm_zahnrad` | `dampfhalle_wand` (Bretterwand), `dampfhalle_luefter`, `dampfhalle_rad`, `dampfhalle_kupfer`, `dampfhalle_stahl`, `dampfhalle_kessel`, `dampfhalle_riemen`, `dampfhalle_kohle` |
 | `tierfarm` (Auftrag `tier`) | `animal_farm.glb` | 7 × 5 | 1294 (Hülle 539, Hirsch 167, Rehe je 103, Affen je 116, zehn Fleischstücke je 15) | `stamm_hufeisen` | `tierfarm_rehfell`, `tierfarm_geweih`, `tierfarm_affenfell`, `tierfarm_affengesicht`, `tierfarm_fleisch`, `tierfarm_streu`, `tierfarm_heu` |
 | `totem` | `totem.glb` | 3 × 3 | 458 (Sockel mit unterem Kopf 184, Vogel 80, Flügel je 27, Maske 140) | – | `totem_holz`, `totem_holz_dunkel`, `totem_schnitz`, `totem_knochen`, `totem_auge`, Anstriche `stamm_totem_federn`, `stamm_totem_band` |
@@ -313,6 +328,13 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
   die Höhe; Silhouetten: Kegel, Kegel mit Haube und Vordach, steiles Langhaus mit Giebelhörnern,
   Fachwerkhaus mit Zwerchgiebel, Wohnpalast mit Kreuzdach, Dachreiter und Ecktürmchen (höchstens
   4,85 m, damit sie Tempel und Feuertempel nicht überragt).
+- Feuertempel (seit 2026-12-28 aus Holz): `eckpfosten` legt sich außen um die Wandecke, `leiste` liegt flach auf der
+  Wand; innen bleibt so alles frei und das Skelett passt unverändert. Eine Strebe als gedrehter Vierkant verdreht sich
+  gegen die Wand, deshalb `leiste` mit der Wandnormalen. `flamme` formt eine einzelne Flamme (Nutzer: eine große statt
+  mehrerer kleiner). Steinanteil aus der Spielkamera 5 statt 28 %, Holz 23 statt 1 %.
+- Tempel (seit 2026-12-28 aus hellem Holz): `terrasse` legt die Dielen in acht Feldern parallel zu den Kanten,
+  `bohlenrand` malt die Stützen darunter, `bogenband` zieht ein Musterband mit ganzen Rauten um den Türbogen. Hell
+  gegen den dunklen Feuertempel, damit man beide auseinanderhält. Stein 0 statt 26 %, Holz 35 statt 4 %.
 - Reinkarnationsstätte: vier gebogene Steinzähne um eine leuchtende Schale, bewusst ohne Mauer und
   Stele, damit sie nicht wie die Ritualkammer aussieht. Füße reichen 0,25 m unter den Ursprung, weil
   der Boden vor dem Einebnen schräg sein kann.
@@ -366,7 +388,7 @@ waren nur Vorlage für Rolle und Größe (Bilder davon: `werkbank/vorlage/`, nic
 ## Sägewerk und verstärkter Wachturm (seit 2026-12-20)
 
 Zwei neue Gebäude für die Bretter-Wirtschaft (Nutzervorgabe 2026-12-20: Sägewerk kostet 12 Holz,
-vier Arbeitsplätze; verstärkter Wachturm kostet 4 Bretter, eigenes, größeres Modell). Gebaut
+vier Arbeitsplätze; verstärkter Wachturm kostet 4 Bretter (seit 2026-12-28 sieben), eigenes, größeres Modell). Gebaut
 und ins Projekt geschrieben werden sie einzeln, ohne die übrigen Modelle anzufassen:
 
 ```powershell
@@ -377,12 +399,16 @@ und ins Projekt geschrieben werden sie einzeln, ohne die übrigen Modelle anzufa
 bzw. `wachturm2`.) Prüfbilder `bilder\saege_*`, `bilder\turm2_*` aus Blender; die Diagnose
 `tests\diag_building_models.gd` kennt die beiden noch nicht (dafür fehlen die Spielszenen).
 
-**Sägewerk** (`modelle\saegewerk.py` → `sawmill.glb`, Footprint 7 × 7, 1 175 Dreiecke, vor dem Stamm-Umbau 1090; seit
+**Sägewerk** (`modelle\saegewerk.py` → `sawmill.glb`, Footprint 7 × 7, 1 265 Dreiecke, bis 2026-12-28 1 175, vor dem Stamm-Umbau 1090; seit
 2026-12-20 abends, vorher 6 × 4 mit 838): Die Halle wird in den alten Maßen gebaut (`_halle`) und
 mit `S` = 1,15 vergrößert um (`DX`, `DY`) = (0,10, 1,20) nach hinten geschoben; `T()` rechnet
 Effekte und Skelett mit (`_SkelettT`). Davor ein Holzplatz (`_holzplatz`): Schienen bis an die
 Vorderkante, rechts ein Polter aus fünf Stämmen, links ein Sägebock. Schornstein vor dem
-Vergrößern 4,15 m, also 4,77 m (knapp unter dem Feuertempel, 4,95 m). Maße 6,78 × 6,92 × 4,80 m.
+Vergrößern 4,15 m, also 4,77 m (knapp unter dem Feuertempel, damals 4,95 m, seit 2026-12-28 mit größerer Flamme 5,58 m); seit 2026-12-28 rund wie an
+der Dampfhalle (Nutzervorgabe): zwölf statt sechs Ecken (`SCHLOT_SEG`), glatt schattiert, oben ein
+Kupferrand um den versenkten dunklen Schlund. Am selben Tag Kessel größer und Schornstein breiter
+(Nutzervorgabe, Hallenmaß): Mantel Ø 1,44 m bis 2,62 m Höhe (`KM`, vorher 1,16 und 2,30), Feuerkasten Ø 1,60 m
+(`KF`), Rohr Ø 0,48 m (`KS`, vorher 0,26), Mitte (`BX`, `BY`) = (2,14, 0,90), Schilde Ø 0,68 m; Gesamthöhe unverändert. Abgenommen 2026-12-28. Maße 6,88 × 6,92 × 4,80 m.
 Die alten Maße unten gelten für die Halle vor dem Vergrößern. Offener
 Bretterschuppen mit Pultdach (vorn 3,40 m, hinten 2,40 m; Rückwand, linke Wand und rechts eine
 halbe Wand aus Brettern). Das Dach steigt nach vorn an und endet vorn bei y = −0,30 m, damit die
@@ -441,7 +467,7 @@ Lagen auf Stapellatten), vorn rechts ein Wasserfass, hinten links ein Spänehauf
 - Dreiecke: Rumpf 867, Teile 88 + 76 + 8 + 18 + 8 + 24 + 86, zusammen 1 175 (vorher 1 090).
 
 **Verstärkter Wachturm** (`modelle\wachturm2.py` → `reinforced_watchtower.glb`, Footprint 3 × 3,
-504 Dreiecke): im Stil von `turm()`, alle Drehkörper Zwölfecke mit `a0` = 15°, damit Tür und
+676 Dreiecke): im Stil von `turm()`, alle Drehkörper Zwölfecke mit `a0` = 15°, damit Tür und
 Schilde flach nach Süden, Norden, Osten und Westen liegen. Steinschaft mit Sockel (Ø 2,92 m am
 Fuß, 2,52 m bei 2,40 m), darüber bis 4,85 m Verschalung aus senkrechten Brettern (Ø 2,56 → 2,44 m)
 mit drei Eisenbändern (2,36, 3,55, 4,70 m), Holzkragen bis 5,30 m mit acht Kopfbändern, Deckkante
@@ -456,6 +482,14 @@ vorn über der Tür und hinten, viermal außen an der Brüstung. Keine Effekte.
   Dachflanke. Deshalb ist auch das Deck des alten Wachturms offen.
 - Die Infoleiste des Spiels steht fest bei 4,4 m (`Building.OVERLAY_Y`), beim verstärkten Turm
   also auf der Verschalung unter dem Kragen.
+- **Drehplattform (seit 2026-12-28):** Deck, Brüstung, Zinnen, Pfosten und Ausleger liegen im eigenen Knoten
+  `turm_plattform` und drehen sich im Spiel um die Turmachse; fest bleiben Schaft und Eisenring darunter. Die Maße
+  oben gelten weiter mit diesen Abweichungen: Brüstung vorn offen, fünf Zinnen, vier Pfosten bis **7,05 m**
+  (Gesamthöhe), zusammen 676 Dreiecke (Turm 380, Plattform 296). Auf dem Ausleger steht ein Eisenständer, Drehpunkt
+  der Armbrust 1,45 m vor der Achse in 6,55 m Höhe. Die Armbrust selbst ist **nicht** im GLB: `TowerBallistaLook.mount`
+  hängt den Knoten `Elevation` aus `models/units/steam_tank_crossbow.glb` ein (Spiel, Handbuch, Kampagnenplanet).
+- Zerstörungsstufen: Die Plattform ist im Skelett als `sk.ganz` gemeldet, bleibt in Stufe 1 und 2 ganz und
+  verschwindet in Stufe 3 auf einmal (`BuildingSkeleton`, Schlüssel „steine“ neben „balken“).
 
 ## Dampfmaschinenhalle (seit 2026-12-20)
 
