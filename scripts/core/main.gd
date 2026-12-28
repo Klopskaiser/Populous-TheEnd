@@ -261,6 +261,9 @@ func _ready() -> void:
 	_tree_manager.setup(td, nav)
 	if map_id in MapGenerator.map_ids():
 		_tree_manager.set_max_trees(MapGenerator.max_trees(map_id))
+		# Ferns without a parent, new match or loaded one (2026-12-28).
+		if config.mode == MatchConfig.Mode.SKIRMISH or config.mode == MatchConfig.Mode.SURVIVAL:
+			_tree_manager.fern_ground = MapFlora.fern_ground(map_id, td, GameState.ISLAND_SEED)
 	_wood_pile_manager.setup(td)
 	_tribe_commands.setup(nav, _building_manager, _unit_manager, _tree_manager)
 	# Phase 6: spell world access + one spell set (own charges) per tribe.
@@ -533,7 +536,8 @@ func _setup_animals(look: WorldLook, td: TerrainData, nav: NavGrid, saved: Dicti
 	_animals = AnimalManager.new()
 	_animals.name = "AnimalManager"
 	add_child(_animals)
-	_animals.setup(td, nav, _unit_manager, _building_manager, _tree_manager, GameState.ISLAND_SEED)
+	_animals.setup(td, nav, _unit_manager, _building_manager, _tree_manager, GameState.ISLAND_SEED,
+		_wood_pile_manager)
 	_animals.immigration = AnimalManager.immigration_wanted(GameState.match_config)
 	if _status_fx != null:
 		_status_fx.animal_manager = _animals   # burning animals get flames

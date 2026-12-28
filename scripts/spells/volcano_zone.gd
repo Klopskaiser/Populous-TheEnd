@@ -16,8 +16,9 @@ class_name VolcanoZone extends Node3D
 
 const LIFETIME: float = Balance.VOLCANO_ZONE_LIFETIME
 const RADIUS: float = 5.0
-## How far the lava sheets run past the cone (surge radius = lava reach).
-const LAVA_REACH: float = RADIUS + 2.5
+## How far the lava sheet runs, from the centre: past the mountain's foot
+## (surge radius = lava reach; user spec 2026-12-28).
+const LAVA_REACH: float = VolcanoSpell.RADIUS + Balance.VOLCANO_LAVA_RANGE
 ## The zone's OWN continuous burn covers the vent only; everything further out
 ## is the surges' business (phase 10c).
 const CRATER_REACH: float = RADIUS * 0.6

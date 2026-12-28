@@ -477,6 +477,7 @@ func _reachable_while_held(point: Vector3) -> bool:
 ## machine itself: it takes the nearest crew member and keeps going through the
 ## crew (_focus_next_crew). Airships and anyone aboard them are out of reach.
 func order_attack(enemy: Unit) -> void:
+	_fire_from_here()
 	attack_building = null
 	_ordered_vehicle = null
 	if enemy == null or not is_instance_valid(enemy):
@@ -502,8 +503,22 @@ func order_attack(enemy: Unit) -> void:
 func order_attack_building(building) -> void:
 	if building != null and is_instance_valid(building) and building.tribe_id == tribe_id:
 		return
+	_fire_from_here()
 	_ordered_vehicle = null
 	super.order_attack_building(building)
+
+
+func order_attack_animal(a: Animal) -> bool:
+	_fire_from_here()
+	return super.order_attack_animal(a)
+
+
+## Attack order while it is set down (user spec 2026-12-28): whatever is in range is shot
+## from where it stands. Forgets a drive-up still pending from the previous target, which
+## made it pack up and close in to CLOSE_IN_RANGE first.
+func _fire_from_here() -> void:
+	if _set_down():
+		_closing_in = false
 
 
 ## Distance to an own building's footprint within which a melee attacker counts as
@@ -784,12 +799,15 @@ func _shoot_point(target_pos: Vector3, delta: float, approach: bool,
 
 
 ## Animals (plans/10p stage 3b): it sets down and shoots bolts at it (FlakBolt hits
-## animals on its line); it packs up before it drives on.
+## animals on its line); it packs up before it drives on. Like with units it closes in
+## (0.9 of the range) only while driving up; standing it fires out to the full range
+## (user spec 2026-12-28: at 13 m it packed up and drove closer first).
 func _hunt_reach() -> float:
-	return fire_range() * 0.9
+	return fire_range() * (0.9 if _closing_in and mode == Mode.PACKED else 1.0)
 
 
 func _hunt_walk(dest: Vector3, delta: float) -> bool:
+	_closing_in = true
 	if not _ready_to_drive():
 		_hunt_walking = false
 		return true   # packing up first

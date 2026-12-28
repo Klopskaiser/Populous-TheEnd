@@ -14,7 +14,7 @@ extends SceneTree
 ## Stills (camera like the game: pitch -55 degrees):
 ##   vulkan_1_ausbruch   shortly after the eruption: lava wells up, first balls fly
 ##   vulkan_2_flug       more balls in the air, the first craters of the impacts
-##   vulkan_3_ende       all nine landed: the catapult puddles around the mountain
+##   vulkan_3_ende       all of them landed, the lava at its full reach
 
 const PITCH_DEG: float = 55.0
 const STEP: float = 1.0 / 30.0
@@ -79,7 +79,7 @@ func _run() -> void:
 	await _shot("vulkan_1_ausbruch")
 	await _run_for(1.6, um)
 	await _shot("vulkan_2_flug")
-	await _run_for(3.0, um)
+	await _run_for(7.7, um)
 	await _shot("vulkan_3_ende")
 	print("Stills in ", ProjectSettings.globalize_path(_out_dir))
 	quit()

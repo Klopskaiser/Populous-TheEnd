@@ -14,7 +14,8 @@ class_name TreeManager extends Node
 ## check by a local density limit, a global tree cap and the minimum spacing.
 ## Ferns (undergrowth, 2026-12-22) spread by the same rounds, but among themselves:
 ## they count neither as neighbours nor as wood for the trees, have their own cap
-## (fern_cap), and other trees nearby halve their chance.
+## (fern_cap), and other trees nearby halve their chance. Since 2026-12-28 they also come up
+## without a parent on the map's fern ground (fern_ground, _grow_wild_ferns).
 ##
 ## Growth zones (spell "Baumwachstum", 2026-12-06): circles in which trees grow
 ## AND reproduce Balance.TREE_GROWTH_SPELL_FACTOR times faster for
@@ -75,6 +76,13 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Parents still to be drawn: a round's worth (repro_samples) every REPRO_INTERVAL,
 ## spread evenly over its ticks.
 var _repro_credit: float = 0.0
+## Where ferns come up without a parent: func(cell: Vector2i) -> float, the chance 0..1 that
+## the cell belongs to the map's fern ground (MapFlora.fern_ground). Unset = nowhere.
+var fern_ground: Callable = Callable()
+## A drawn cell of open fern ground gets its fern with this chance. Below 1 to leave room
+## for the growth spell's factor; the number of draws makes up for it.
+const WILD_FERN_CHANCE: float = 0.1
+var _wild_credit: float = 0.0
 ## Active growth zones: {"pos": Vector2 (world x/z), "time_left": float}.
 var growth_zones: Array[Dictionary] = []
 ## Green terrain ring marking each zone (rebuilt only when a zone opens/closes or
@@ -224,6 +232,7 @@ func tick(delta: float) -> void:
 	_tick_growth_zones(delta)
 	if _zones_dirty:
 		_rebuild_zone_mesh()
+	_grow_wild_ferns(delta)
 	if trees.is_empty():
 		return
 	_repro_credit += delta / REPRO_INTERVAL * float(repro_samples(trees.size()))
@@ -876,6 +885,45 @@ func repro_chance(parent: TreeResource, parent_cell: Vector2i) -> float:
 	if parent.is_undergrowth() and _tree_within(parent_cell, Balance.FERN_TREE_RADIUS):
 		chance *= Balance.FERN_TREE_FACTOR
 	return chance
+
+
+## Ferns without a parent (user spec 2026-12-28): random cells of the map are drawn, and one
+## of the map's fern ground where a sprout could stand now and then gets a fern. So they come
+## back where fire, storms or workers took the last one.
+func _grow_wild_ferns(delta: float) -> void:
+	if not fern_ground.is_valid() or terrain_data == null or nav_grid == null:
+		return
+	_wild_credit += delta * Weather.tree_factor() * float(terrain_data.size * terrain_data.size) \
+		/ (Balance.FERN_WILD_SECONDS_PER_CELL * WILD_FERN_CHANCE)
+	while _wild_credit >= 1.0:
+		_wild_credit -= 1.0
+		if not has_room_for(TreeResource.TreeType.FERN):
+			continue
+		var c: Vector2i = Vector2i(_rng.randi_range(0, terrain_data.size - 1),
+			_rng.randi_range(0, terrain_data.size - 1))
+		if _rng.randf() < wild_fern_chance(c):
+			spawn_tree(c, 1, TreeResource.TreeType.FERN)
+
+
+## Chance that a drawn cell gets a fern of its own: 0 where no fern sprout could stand, or
+## off the map's fern ground.
+func wild_fern_chance(c: Vector2i) -> float:
+	var fern: TreeResource.TreeType = TreeResource.TreeType.FERN
+	var params: Dictionary = Balance.TREE_TYPE_PARAMS[fern]
+	if not nav_grid.is_cell_free_ground(c) or not is_home_ground(fern, c) \
+			or terrain_data.is_scorched(c) or _too_close(c, int(params.min_spacing), true):
+		return 0.0
+	var chance: float = WILD_FERN_CHANCE * float(fern_ground.call(c))
+	if chance <= 0.0:
+		return 0.0
+	var limit: int = int(params.density_limit)
+	if _neighbor_count(c, true, limit) > limit:
+		return 0.0
+	if _tree_within(c, Balance.FERN_TREE_RADIUS):
+		chance *= Balance.FERN_TREE_FACTOR
+	if not growth_zones.is_empty():
+		chance *= growth_factor_at(nav_grid.cell_to_world(c))
+	return minf(chance, 1.0)
 
 
 ## Parents sampled per reproduction round for `count` trees.

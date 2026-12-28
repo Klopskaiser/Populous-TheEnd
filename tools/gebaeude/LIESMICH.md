@@ -173,6 +173,11 @@ Fichte (`tree.glb`, 148 Dreiecke) und Kiefer (`tree_pine.glb`, 164), Linde (`tre
   Laubballen ein Schatten, ohne zusätzliches Material.
 - `weich()` setzt die Normalen der Krone halb vom Ballen, halb von der ganzen Krone weg: das Licht läuft weich darüber,
   obwohl ein Ballen nur 24 bis 32 Dreiecke hat.
+- Seit 2026-12-28 dazu je eine Variation für **Bambus** (`goldbambus()` → `tree_bamboo_gold.glb`, 200 Dreiecke), **Palme**
+  (`faecherpalme()` → `tree_palm_fan.glb`, 210) und **Farn** (`adlerfarn()` → `decor/ferns_bracken.glb` mit `bracken_1` und
+  `bracken_2`, 125 und 174). Die bisherigen (`bambus()`, `palme()` im Kern, `farne()` in `wildnis.py`) bleiben daneben. Texturen
+  `goldrohr`, `faecherblatt`, `trockenblatt`, `adlerfarn`. Neue Farnnetze in `TreeResource.FERN_MESHES` eintragen.
+  Nebeneinander: `tests\diag_tree_models.gd`, Bild `8_varianten`.
 - Eine weitere Variation: Modell in `wald.py` anmelden, Pfad in `Balance.TREE_TYPE_PARAMS.variants` eintragen.
 - 8000 Bäume kosten auf dem Entwicklungsrechner rund 0,5 ms je Bild mehr als mit den alten Modellen (7,6 statt 7,1 ms).
 

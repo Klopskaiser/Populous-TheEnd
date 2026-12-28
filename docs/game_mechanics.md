@@ -188,8 +188,9 @@ Im Nebel sind Tiere 8 m weiter zu sehen als alles andere (`ANIMAL_SIGHT_BONUS`),
 (`HUNT_TRACK_RADIUS`). Taste `L` „Tiere jagen“: Rechteck, Rudel daraus bis 70 m darum (`HUNT_AREA_*`), ohne Pause, bis kein Tier mehr da ist; sind alle versorgt, setzt Jagdfleisch den ältesten Jagdbuff wieder auf 90 s, es verfällt nur, wenn Zuchtfleisch alle versorgt (seit 2026-12-22). KI: höchstens 3 Jäger, Umkreis 60 m, lässt jedem Rudel 2 erwachsene Tiere (`AI_HUNT_*`).
 
 **Plagetiere** (Zauber Stampede, `PLAGUE_*`, seit 2026-12-22): Obergrenze ×4, Vermehrung und Wachstum ×7, Lebenspunkte
-×2 (60 / Affe 40), keine Flucht außer brennend, nächster Baum egal wo; wer sie angreift, wird gebissen (6, Affen 8 Schaden alle
-0,8 s, Leine 20 m). Junge sind Plage, wenn ein Elternteil es ist, und kosten **2 Holz** (hat der Baum
+×2 (60 / Affe 40), keine Flucht außer brennend, nächster Baum oder Holzstapel egal wo (seit 2026-12-28 auch Vorräte an Gebäuden, keine Bretter); wer sie angreift, wird gebissen (6, Affen 8 Schaden alle
+0,8 s, Leine 20 m), bei Fahrzeugen die äußere Mannschaft, beim Dampfpanzer der Rumpf (seit 2026-12-28); das Ziel wehrt sich
+wie gegen feindliche Einheiten, Fahrzeuge feuern schon beim Anlauf. Junge sind Plage, wenn ein Elternteil es ist, und kosten **2 Holz** (hat der Baum
 nur noch eins, dann eins). Fleisch geben sie nur in 1 von 10 Fällen.
 
 Vermehrung: die Welt trägt 1 Tier je 2 Bäume (`ANIMAL_TREES_PER_ANIMAL`; Lebende bleiben). Darunter
@@ -483,7 +484,7 @@ sonst vor angehobenen Gebäuden (Vulkan) stehen, statt zu zaubern.
 | 4 | **Landbrücke** | 140 | 4 | 10 m | Kein Schaden. Hebt Terrain in breiter Linie (Halbbreite 1,6 m) an: über Wasser auf Küstenniveau, sonst auf Zielpunkt-Niveau; bei Höhendifferenz entsteht eine begehbare Schräge. |
 | 5 | **Tornado** | 220 | 3 | 11 m | Windhose (10 s, r = 2,2 m), wandert zufällig; Gebäude **+1 Stufe alle 2 s**. Einheiten werden hochgewirbelt und weggeschleudert (Sturzschaden 30 HP + Rollschaden; ins Wasser = Tod). Ungehärtete Goleminnen am Bodenkreis: **20 HP/s** (seit 2026-12-22). |
 | 6 | **Erdbeben** | 360 | 2 | 12 m | Hebt/senkt Terrain entlang einer zufälligen Verwerfung (r = 7 m); Gebäude **+2 Stufen**, Einheiten 15 HP, Lava in der Spalte. |
-| 7 | **Vulkan** | 1500 | 1 | 12 m | Teuerster Zauber: hebt einen Vulkankegel mit **echtem Krater** (r = 7 m, Rand bei 0,55 × R, Kratertiefe 1,5 m), **eine** Lavawelle (8 s), die den Krater zu einem Plateau **auffüllt**; dazu **9 Feuerbälle** (Katapultgeschosse, 5–12 m ab dem Bergfuß = 12–19 m ab der Mitte, alle 0,25–0,75 s); aktive Zone 20 s. |
+| 7 | **Vulkan** | 1500 | 1 | 12 m | Teuerster Zauber: hebt einen Vulkankegel mit **echtem Krater** (r = 7 m, Rand bei 0,55 × R, Kratertiefe 1,5 m), **eine** Lavawelle (12 s, bis 3,5 m über den Bergfuß = 10,5 m ab der Mitte), die den Krater zu einem Plateau **auffüllt**; dazu **14 Feuerbälle** über rund 7 s (Katapultgeschosse, 5–12 m ab dem Bergfuß = 12–19 m ab der Mitte, alle 0,25–0,75 s); aktive Zone 20 s. |
 | 8 | **Feuerregen** | 775 | 2 | 12 m | **Verbotszone** über **20 s**: Bälle in zufälligen Abständen (Ø 0,3 s) auf Zufallspunkte im Gebiet (r = 7,2 m), je 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden je Ball**. **Trifft auch eigene Einheiten und Gebäude** (kennt keine Freunde). Wer außen herum zusieht (bis 11,5 m) und **Gegner** ist, gerät in **Panik**. |
 | 9 | **Ebene** | 280 | 3 | 10 m | Ebnet das Zielquadrat (9×9 m) exakt ein, harte Kanten. |
 | 0 | **Absinken** | 320 | 3 | 11 m | Senkt das Zielgebiet (r = 6 m) um bis zu 3 m ab — nie unter den Meeresboden. |

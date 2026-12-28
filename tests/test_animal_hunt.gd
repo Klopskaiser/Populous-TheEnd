@@ -269,6 +269,45 @@ func test_ground_vehicles_fire_their_weapon_at_animals() -> void:
 		_free(w)
 
 
+## User report 2026-12-28: set down and with the target in range it packed up and drove
+## closer before it fired (animals beyond 0.9 of the range; buildings beyond 12 m when a
+## drive-up of the previous target was still pending).
+func test_a_set_down_flak_fires_at_an_ordered_target_in_range_from_where_it_stands() -> void:
+	for anchored in [false, true]:
+		for kind in ["plague animal", "unit", "building"]:
+			var w: Dictionary = _world()
+			var flak: CrossbowFlak = w.um.spawn_unit(
+				FLAK_SCENE, 0, _at(w, Vector2i(40, 64))) as CrossbowFlak
+			_crew(w, flak, BRAVE_SCENE)
+			flak._heading = Vector3(1, 0, 0)
+			flak.facing = Vector3(1, 0, 0)
+			flak.mode = CrossbowFlak.Mode.DEPLOYED
+			flak.anchor_held = anchored
+			flak._closing_in = true   # left over from the previous target
+			var start: Vector3 = flak.position
+			var units: Array[Unit] = [flak]
+			match kind:
+				"plague animal":
+					var a: Animal = w.am.add_animal(Animal.Kind.STAG, start + Vector3(13.6, 0, 0))
+					w.am.make_plague(a)
+					check(w.tc.order_attack_animal(units, a) == 1, "it takes the order")
+				"unit":
+					w.tc.order_attack(units, w.um.spawn_unit(BRAVE_SCENE, 1, start + Vector3(13.6, 0, 0)))
+				"building":
+					var hut: Building = w.bm.place(HUT_SCENE, w.tribes[1], Vector2i(52, 63), 0, true)
+					var d: float = _flat(hut.center_world() - start)
+					check(d > CrossbowFlak.CLOSE_IN_RANGE and d < flak.fire_range(),
+						"the hut stands between 12 m and the range (%.1f m)" % d)
+					w.tc.order_attack_building(units, hut)
+			var fired: bool = _until(w, 1.0, func() -> bool:
+				return flak.ammo < CrossbowFlak.MAGAZINE or flak.mode != CrossbowFlak.Mode.DEPLOYED)
+			var stayed: bool = flak.mode == CrossbowFlak.Mode.DEPLOYED
+			check(fired and stayed and flak.ammo < CrossbowFlak.MAGAZINE,
+				"%s in range, anchored=%s: it fires at once and stays set down" % [kind, anchored])
+			check(flak.position.distance_to(start) < 0.01, "%s: it has not moved" % kind)
+			_free(w)
+
+
 func test_a_vehicle_without_its_crew_drops_the_hunt() -> void:
 	var w: Dictionary = _world()
 	var tank: Unit = w.um.spawn_unit(TANK_CANNON_SCENE, 0, _at(w, Vector2i(40, 64)))

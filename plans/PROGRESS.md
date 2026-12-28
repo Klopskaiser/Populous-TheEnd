@@ -16843,3 +16843,40 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
   `DiscPlanet._scatter_trees()`. Alte Tanne und Laubbaum samt Bauskript entfernt. Handbuch: „Nadelbaum“ statt „Tanne“, Bilder zeigen beide Variationen.
 - **Gemessen:** 8000 Bäume 7,6 statt 7,1 ms je Bild (Abstand 45), 4,0 statt 3,6 ms (Abstand 160); alt und neu abwechselnd, drei Durchgänge.
 - **Geprüft:** Bau- und Schadensstufen der Kaserne, Karte, Kampagnenmenü und Handbuchbilder (Bilder); Ladecheck ohne Fehler; Testsuite 116 Dateien, 26738 bestanden, 0 fehlgeschlagen (`test_handbook` lief während der Textänderung und wurde danach wiederholt).
+
+## Vulkan stärker (2026-12-28, im Spiel, Spieltest offen)
+
+- **Nutzervorgabe:** Die Lava reicht weiter und fließt etwas länger, der Krater spuckt länger Geschosse.
+- **Werte:** Lava bis 3,5 statt 0,5 m über den Bergfuß (`VOLCANO_LAVA_RANGE`, neu; `VolcanoZone.LAVA_REACH` 7,5 → 10,5 m), Lebensdauer 8 → 12 s
+  (`VOLCANO_LAVA_LIFETIME`), 14 statt 9 Feuerbälle bei gleichem Abstand (`VOLCANO_BOMB_COUNT`). Manakosten und Schaden je Treffer unverändert.
+- **Gemessen (ebener Boden):** Die Front steht 9 s nach dem Ausbruch am Ende, die Lava glüht 12 statt 8 s, die Geschosse fallen über 6,7 statt 4,6 s.
+  Hütte in der Mitte verliert zwei statt einer Stufe, Hütten in 6 bis 10 m Abstand eine statt keiner. Gilt auch für die Vulkane der Vulkanwelt.
+- **KI:** `_cast_on_village` zählt Gebäude jetzt in 10,5 m, wirkt den Vulkan also eher.
+- **Geprüft:** neuer Test `test_the_lava_runs_past_the_foot`; Ladecheck ohne Fehler; Testsuite in acht Teilen 26767 bestanden, 0 fehlgeschlagen.
+
+## Variationen für Bambus, Palme und Farn, Farn ohne Mutterfarn (2026-12-28, im Spiel, Spieltest offen)
+
+- **Modelle:** `modelle/wald.py` baut Goldrohrbambus, Fächerpalme und Adlerfarn (zwei Größen); eingetragen als `variants`, die bisherigen Modelle
+  bleiben daneben. `TreeResource._load_fern_meshes()` hält die Farnnetze je Datei.
+- **Farn:** keimt in Skirmish und Überleben von selbst in den Farnabschnitten der Karte (`TreeManager.fern_ground`, `_grow_wild_ferns`,
+  `wild_fern_chance`; `Balance.FERN_WILD_SECONDS_PER_CELL`). Gemessen ohne Startfarne nach 20 Minuten samt Ablegern: Insel 7, Seenland 56, Kontinent 308;
+  Aufwand höchstens 0,3 ms je Spielsekunde.
+- **Geprüft:** Testsuite 117 Dateien ohne Fehler, Spielstand-Rundlauf identisch, Bilder auf dem Seenland und im Handbuch.
+
+## Plagetiere fressen auch von Holzstapeln (2026-12-28, im Spiel, Spieltest offen)
+
+- **Nutzervorgabe:** Plagetiere fressen Holz von jedem Stapel, ob für ein Gebäude aufgestapelt oder nicht, aber keine Bretter.
+- **Umsetzung:** `AnimalManager._to_nearest_food` (vorher `_to_nearest_tree`) sucht unter Bäumen und Stapeln, `Animal.feed_pile` neben `feed_tree`
+  (`food()`, `set_food()`, `clear_food()`), `setup(..., p_wood_pile_manager)`. Zwei Holz je Jungem wie am Baum; der Stapel steht mit im Spielstand.
+- **Geprüft:** fünf neue Tests in `test_stampede.gd` (auch Holzstation und Tierzucht in allen vier Drehungen); Ladecheck ohne Fehler;
+  Testsuite in acht Teilen 26812 bestanden, 0 fehlgeschlagen.
+
+## Plagetiere gegen Fahrzeuge, Ziele wehren sich (2026-12-28, im Spiel, Spieltest offen)
+
+- **Nutzervorgabe:** Plagetiere greifen die äußere Mannschaft des Fahrzeugs an, das sie trifft; das Ziel nimmt sie als Gegner wahr und feuert.
+- **Vorher:** `_can_bite` schloss jedes Fahrzeug aus, auch die Dampfpanzer; zurückgeschlagen hat nur eine untätige Einheit.
+- **Umsetzung:** `AnimalManager._foe_for`, `Animal.foe_vehicle`, `Unit.defend_against_animal` (nutzt `State.HUNT` mit `_hunt_defends`),
+  `GroundVehicle.fires_at_attacker`, `CrewedVehicle.crew_helps_against`, `SteamTank._animal_threat`. Regeln in `docs/game_spec.md` §4 „Plagetiere“.
+- **Erkenntnis:** Am Fahrzeug steht das Tier oft zu nah zum Schießen; ohne Nahkampf des Gebissenen stürbe die Mannschaft auf ihren Posten.
+- **Geprüft:** neue Tests in `test_stampede.gd` (Abschnitt „Vehicles and the defence of the bitten“); Ladecheck ohne Fehler;
+  Testsuite in acht Teilen 26885 bestanden, 0 fehlgeschlagen.

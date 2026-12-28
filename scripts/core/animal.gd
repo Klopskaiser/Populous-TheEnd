@@ -64,6 +64,9 @@ var home: Vector3 = Vector3.ZERO
 var timer: float = 0.0
 ## FEED: the tree it eats from (null otherwise).
 var feed_tree: TreeResource = null
+## FEED: the wood pile a plague animal eats from instead of a tree (user spec 2026-12-28;
+## untyped: somebody else may use the pile up, then it is freed).
+var feed_pile = null
 ## Current speed in m/s, 0 while standing.
 var speed: float = 0.0
 ## Exhaustion (user spec 2026-12-21): seconds of sprinting left before it tires. Counts
@@ -121,6 +124,9 @@ var guide: bool = false
 ## FIGHT: the unit it goes for (untyped: units load this class, and it may be freed), where
 ## the fight began, seconds until the next bite and until the next path search.
 var foe = null
+## FIGHT: the vehicle that struck it, when the foe is one of its outside crew: the next member's
+## turn once that one is gone (untyped as `foe`).
+var foe_vehicle = null
 var fight_from: Vector3 = Vector3.ZERO
 var fight_cooldown: float = 0.0
 var repath: float = 0.0
@@ -145,6 +151,25 @@ var _render_hidden: bool = false
 var _render_size: float = 1.0
 var _render_tint: bool = false   ## drawn as plague
 var _render_blob: float = -1.0   ## blob size drawn (0: a corpse has none)
+
+
+## What it feeds on: its tree or its wood pile; null when it has none or that is gone.
+func food() -> Node3D:
+	if feed_tree != null and is_instance_valid(feed_tree):
+		return feed_tree
+	if feed_pile != null and is_instance_valid(feed_pile):
+		return feed_pile
+	return null
+
+
+func set_food(source: Node3D) -> void:
+	feed_tree = source as TreeResource
+	feed_pile = source as WoodPile
+
+
+func clear_food() -> void:
+	feed_tree = null
+	feed_pile = null
 
 
 func is_monkey() -> bool:

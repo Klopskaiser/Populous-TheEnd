@@ -451,7 +451,7 @@ func _create_visuals() -> void:
 
 
 ## Model file of this tree. A type with "variants" (fir: spruce or pine, leaf tree: lime or
-## birch) picks one by its cell (hash, no randf()), so a loaded game shows the same wood. Looks
+## birch, bamboo, palm, fern) picks one by its cell (hash, no randf()), so a loaded game shows the same wood. Looks
 ## only: growth, wood and spacing belong to the type.
 func model_path() -> String:
 	var p: Dictionary = _params()
@@ -460,27 +460,36 @@ func model_path() -> String:
 	return String(variants[mini(int(pick * variants.size()), variants.size() - 1)])
 
 
-## The three ferns of assets/models/decor/ferns.glb (small, middle, large), loaded once.
-static var _fern_meshes: Array[Mesh] = []
+## The fern meshes used as trees, per model file, loaded once: the two larger ones of
+## ferns.glb (the small fern_1 is ground decor only) and both of ferns_bracken.glb.
+static var _fern_meshes: Dictionary[String, Array] = {}
+const FERN_MESHES: Array[String] = ["fern_2", "fern_3", "bracken_1", "bracken_2"]
 
-## A fern shows one of the two larger meshes, turned by its place (hash, no randf()).
+
+static func _load_fern_meshes(path: String) -> Array:
+	if not _fern_meshes.has(path):
+		var found: Array = []
+		var scene: Node3D = AssetLibrary.instantiate_model(path)
+		if scene != null:
+			for mesh_name in FERN_MESHES:
+				var mi: MeshInstance3D = scene.find_child(mesh_name, true, false) as MeshInstance3D
+				if mi != null and mi.mesh != null:
+					found.append(mi.mesh)
+			scene.free()
+		_fern_meshes[path] = found
+	return _fern_meshes[path]
+
+
+## A fern shows one of the two meshes of its variant, turned by its place (hash, no randf()).
 ## False when the model is missing (the tree falls back to the procedural one).
 func _create_fern() -> bool:
-	if _fern_meshes.is_empty():
-		var scene: Node3D = AssetLibrary.instantiate_model(String(_params().model))
-		if scene == null:
-			return false
-		for i in range(2, 4):
-			var mi: MeshInstance3D = scene.find_child("fern_%d" % i, true, false) as MeshInstance3D
-			if mi != null and mi.mesh != null:
-				_fern_meshes.append(mi.mesh)
-		scene.free()
-		if _fern_meshes.is_empty():
-			return false
+	var meshes: Array = _load_fern_meshes(model_path())
+	if meshes.is_empty():
+		return false
 	var cx: int = int(floor(position.x))
 	var cz: int = int(floor(position.z))
 	var fern: MeshInstance3D = MeshInstance3D.new()
-	fern.mesh = _fern_meshes[int(GroundDecor.hash01(cx, cz, 71) * 0.999 * float(_fern_meshes.size()))]
+	fern.mesh = meshes[int(GroundDecor.hash01(cx, cz, 71) * 0.999 * float(meshes.size()))]
 	fern.rotation.y = GroundDecor.hash01(cx, cz, 72) * TAU
 	add_child(fern)
 	return true

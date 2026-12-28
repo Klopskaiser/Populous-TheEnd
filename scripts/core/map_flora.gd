@@ -72,6 +72,14 @@ static func plant(map_id: String, trees: TreeManager, anchors: Array[Vector2i],
 	return Vector2i(_plant_ferns(map_id, trees, anchors, int(what["ferns"]), p_seed), bushes)
 
 
+## Where ferns come up without a parent (TreeManager.fern_ground, user spec 2026-12-28): the
+## same sections they are planted in. An empty Callable on a map without ferns.
+static func fern_ground(map_id: String, td: TerrainData, p_seed: int) -> Callable:
+	if int(plan(map_id)["ferns"]) <= 0:
+		return Callable()
+	return func(cell: Vector2i) -> float: return share(map_id, FERN, td, cell, p_seed)
+
+
 # --- Zones --------------------------------------------------------------------------
 
 ## How likely `cell` of the map carries `kind`: 0 = never, 1 = wherever a site falls.

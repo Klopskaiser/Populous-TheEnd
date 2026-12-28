@@ -4554,6 +4554,13 @@ func _maybe_retaliate(attacker) -> void:
 	super._maybe_retaliate(attacker)
 
 
+## An attacking animal by the same rule; at a building she goes on (user spec 2026-12-28).
+func defend_against_animal(a: Animal, bitten: bool) -> void:
+	if state == State.ATTACK or (state == State.MOVE and not move_aggressive) or is_sit_locked():
+		return
+	super.defend_against_animal(a, bitten)
+
+
 ## Melee cannot reach flyers — _is_ranged() would otherwise let the base lock
 ## onto airborne targets.
 func _begin_attack(enemy: Unit) -> void:

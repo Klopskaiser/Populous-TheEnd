@@ -26,12 +26,45 @@ func can_hunt_animals() -> bool:
 	return true
 
 
-## Without a driving crew (or neutral) the hunt ends, like a march or a fight.
+## Without a driving crew (or neutral) the hunt ends, like a march or a fight. Defending itself
+## the vehicle does not drive after the animal either: out of range or too close is the end.
 func _hunt_busy(_delta: float) -> bool:
-	if is_neutral() or active_crew_count() < _min_move_crew():
+	if is_neutral() or active_crew_count() < _min_move_crew() \
+			or (_hunt_defends and hunt_animal != null and not _can_fire_from_here(hunt_animal)):
 		_end_hunt()
 		return true
 	return false
+
+
+## Too near for the weapon (the subclass' minimum range); a steam tank backs off instead.
+func too_close(_point: Vector3) -> bool:
+	return false
+
+
+func _can_fire_from_here(a: Animal) -> bool:
+	return _flat_dist(position, a.position) <= _hunt_reach() and not too_close(a.position)
+
+
+## Fires at the attacking animal under the rules for enemy units: from idle, on an attack-move
+## or off a building it picked itself; an ordered building, a passive drive and a target in
+## hand come first.
+func fires_at_attacker(a: Animal) -> bool:
+	if is_neutral() or active_crew_count() < maxi(_min_fire_crew(), _min_move_crew()) \
+			or (tribe != null and tribe.holds_fire) or not _can_fire_from_here(a):
+		return false
+	if state == State.HUNT:
+		return hunt_animal == a
+	var free: bool = state == State.IDLE or (state == State.MOVE and move_aggressive) \
+		or (state == State.ATTACK and _building_target_valid() and _building_yields_to_units())
+	if not free or (attack_target != null and is_instance_valid(attack_target)):
+		return false
+	_defend_hunt(a)
+	return state == State.HUNT
+
+
+## Bitten itself (a steam tank's hull).
+func defend_against_animal(a: Animal, _bitten: bool) -> void:
+	fires_at_attacker(a)
 
 
 ## Vehicles drive their vehicle grid only (no straight foot line), re-planned at most every

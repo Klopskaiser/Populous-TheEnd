@@ -6,6 +6,11 @@ im Spiel seine Kachel (Balance.TREE_TYPE_PARAMS.variants, TreeResource._create_v
   linde  -> trees/tree_leaf.glb  birke  -> trees/tree_birch.glb   (Typ Laubbaum, LEAF; das
                                  Spiel staucht ihn in der Breite auf 75 %)
 
+  goldbambus   -> trees/tree_bamboo_gold.glb  (Typ Bambus, neben dem Horst aus dem Kern)
+  faecherpalme -> trees/tree_palm_fan.glb     (Typ Palme, neben der Kokospalme aus dem Kern)
+  adlerfarn    -> decor/ferns_bracken.glb     (Typ Farn, neben decor/ferns.glb; zwei Groessen
+                                 bracken_1, bracken_2)
+
 Alle Kronentexturen laufen ueber die Hoehe eines Kronenteils (v = 0 unten, 1 oben), damit
 unter jedem Astkranz und jedem Laubballen ein Schatten steht. Je Baum zwei Materialien.
 """
@@ -69,6 +74,50 @@ def tex_birkenrinde(rng):
     return mische(col, farbe(52, 46, 42), glatt(1.25, 1.75, rausch(rng, 5, 18)) * 0.9)
 
 
+def tex_goldrohr(rng):
+    """Bambusrohr goldgelb, einzelne gruene Laengsstreifen, drei Knoten je Kachel."""
+    col = np.ones((N, N, 3)) * farbe(192, 152, 56)
+    col *= (1 + 0.07 * rausch(rng, 20, 2) + 0.04 * rausch(rng, 160, 8))[..., None]
+    col = mische(col, farbe(104, 122, 44), glatt(0.9, 1.3, rausch(rng, 9, 1)) * 0.8)
+    knoten = np.abs(((YY * 3) % 1.0) - 0.5)
+    col = mische(col, farbe(226, 200, 116), glatt(0.41, 0.45, knoten) * 0.7)
+    return mische(col, farbe(92, 66, 28), glatt(0.465, 0.485, knoten))
+
+
+def tex_faecherblatt(rng):
+    """Faecherblatt: v = 0 am Stiel, 1 an den Spitzen; schmale Falten laengs (u)."""
+    v = 1 - YY
+    col = mische(farbe(58, 90, 48), farbe(112, 142, 74), glatt(0.05, 0.95, v))
+    col = col * (1 + 0.06 * rausch(rng, 8) + 0.04 * rausch(rng, 100))[..., None]
+    falte = np.abs(((XX * 6) % 1.0) - 0.5) * 2
+    col *= (0.72 + 0.36 * falte)[..., None]
+    return mische(col, farbe(176, 160, 92), glatt(0.88, 1.0, v) * 0.6)
+
+
+def tex_trockenblatt(rng):
+    """Trockene Blaetter unter der Krone: strohbraun, laengs gefasert, oben im Schatten."""
+    v = 1 - YY
+    col = np.ones((N, N, 3)) * farbe(150, 118, 74)
+    col *= (1 + 0.20 * rausch(rng, 34, 4) + 0.06 * rausch(rng, 90))[..., None]
+    return mische(col, farbe(70, 50, 32), glatt(0.45, 1.0, v) * 0.75)
+
+
+def tex_adlerfarn(rng):
+    """Fieder des Adlerfarns: v = 0 an der Mittelrippe, 1 an der Spitze; gelbgruen, kleine
+    Fiederchen als Querstreifen beiderseits der hellen Rippe (u = 0,5)."""
+    mitte = np.abs(XX - 0.5)
+    v = 1 - YY
+    col = mische(farbe(78, 112, 36), farbe(142, 164, 62), glatt(0.0, 1.0, v))
+    col = col * (1 + 0.07 * rausch(rng, 7) + 0.05 * rausch(rng, 90))[..., None]
+    streif = (v * 8 - mitte * 1.6) % 1.0
+    col = mische(col, farbe(38, 62, 22), glatt(0.24, 0.06, streif) * glatt(0.02, 0.10, mitte) * 0.75)
+    return mische(col, farbe(176, 178, 96), glatt(0.05, 0.02, mitte) * 0.7)
+
+
+textur_neu('goldrohr', tex_goldrohr, 0.7)
+textur_neu('faecherblatt', tex_faecherblatt, 1.0, beidseitig=True)
+textur_neu('trockenblatt', tex_trockenblatt, 1.0, beidseitig=True)
+textur_neu('adlerfarn', tex_adlerfarn, 1.0, beidseitig=True)
 textur_neu('fichtenzweig', tex_fichtenzweig)
 textur_neu('kiefernadeln', tex_kiefernadeln)
 textur_neu('lindenlaub', tex_lindenlaub)
@@ -237,7 +286,139 @@ def birke():
     return weich(b.objekt('tree_birch'), 'birkenlaub', L, (0.05, 0, 1.55))
 
 
+def _blatt(b, fuss, d, laenge, breit, fall, mat='bambusblatt'):
+    """Schmales, haengendes Blatt aus zwei Dreiecken."""
+    q = Vector((-d.y, d.x, 0))
+    m = fuss + d * laenge * 0.4 + Vector((0, 0, 0.02 - fall * 0.25))
+    sp = fuss + d * laenge - Vector((0, 0, fall))
+    k = breit / kachel(mat)
+    poly(b, [fuss, m + q * breit, sp], mat, (0, 0, 1), [(0.5, 0.0), (0.5 + k, 0.2), (0.5, 0.5)])
+    poly(b, [fuss, sp, m - q * breit], mat, (0, 0, 1), [(0.5, 0.0), (0.5, 0.5), (0.5 - k, 0.2)])
+
+
+def goldbambus():
+    """Goldrohrbambus: fuenf gelbe Rohre, die sich oben leicht nach aussen neigen, mit
+    Laubbuescheln an den Knoten ueber die obere Haelfte statt eines Schopfs an der Spitze."""
+    rng = np.random.default_rng(25)
+    b = Bau()
+    for k, (h, w_grad, r0) in enumerate(((2.02, 75, 0.05), (1.82, 200, 0.13), (1.66, 325, 0.13),
+                                         (1.46, 20, 0.16), (1.24, 140, 0.16))):
+        w = math.radians(w_grad)
+        aus = Vector((math.cos(w), math.sin(w), 0))
+        fuss = aus * r0
+        neig = rng.uniform(0.10, 0.17)
+        # Achse: unten gerade, oben im Bogen nach aussen
+        achse = lambda t: fuss + aus * (neig * h * t * t) + Vector((0, 0, h * t))
+        ast(b, achse(0.0), achse(0.55), 0.040, 0.034, 'goldrohr')
+        ast(b, achse(0.55), achse(1.0), 0.034, 0.016, 'goldrohr')
+        a = rng.uniform(0, 2 * math.pi)
+        for t, n_bl, lang in ((0.46, 2, 0.30), (0.62, 3, 0.36), (0.80, 3, 0.36), (0.985, 4, 0.32)):
+            a += 2.4                                   # Bueschel stehen reihum
+            for i in range(n_bl):
+                aa = a + (2 * math.pi * i / n_bl if t > 0.9 else (i - (n_bl - 1) / 2) * 0.95)
+                d = Vector((math.cos(aa), math.sin(aa), 0))
+                _blatt(b, achse(t), d, lang * rng.uniform(0.85, 1.12), 0.062, rng.uniform(0.10, 0.24))
+    return b.objekt('tree_bamboo_gold', schweissen=False)
+
+
+def _faecher(b, mitte, d, hoch, r, zacken, winkel=1.9):
+    """Faecherblatt um mitte: Blattebene aus d (vom Stiel weg) und der Querrichtung, die
+    Zacken haengen aussen etwas. hoch = Neigung der Ebene."""
+    q = Vector((-d.y, d.x, 0))
+    vor = (d * math.cos(hoch) + Vector((0, 0, math.sin(hoch)))).normalized()
+    auf = q.cross(vor)
+    if auf.z < 0:
+        auf = -auf
+    n = 2 * zacken
+    P = []
+    for j in range(n + 1):
+        w = winkel * (2 * j / n - 1)
+        rr = r * (1.0 if j % 2 else 0.62) * (0.80 + 0.20 * math.cos(w * 0.7))
+        falte = 0.035 if j % 2 else -0.02
+        P.append(mitte + (vor * math.cos(w) + q * math.sin(w)) * rr
+                 + auf * (falte - 0.16 * r * abs(math.sin(w))) - Vector((0, 0, 0.16 * r if j % 2 else 0.05 * r)))
+    for j in range(n):
+        u0, u1 = j / 6.0, (j + 1) / 6.0
+        va, vc = (0.98, 0.62) if j % 2 else (0.62, 0.98)
+        poly(b, [mitte, P[j], P[j + 1]], 'faecherblatt', auf, [((u0 + u1) / 2, 0.02), (u0, va), (u1, vc)])
+
+
+def faecherpalme():
+    """Faecherpalme: gerader, kraeftiger Stamm, darunter ein Kragen aus trockenen Blaettern,
+    oben eine runde Krone aus gefaltelten Faecherblaettern an Stielen."""
+    rng = np.random.default_rng(26)
+    b = Bau()
+    stamm(b, [(0, 0, 0, 0.19), (0, 0, 0.20, 0.13), (0.03, 0.01, 1.05, 0.115), (0.04, 0.01, 1.92, 0.13)],
+          'palmstamm')
+    kopf = Vector((0.04, 0.01, 1.92))
+    # Kragen aus trockenen Blaettern: zwei gezackte Kegel uebereinander
+    kranz(b, rng, 1.96, 1.38, 0.31, 6, 0.2, 'trockenblatt', (kopf.x, kopf.y), haengen=0.12)
+    # Drei Lagen: unten haengend, in der Mitte flach, oben steil; zusammen eine runde Krone
+    for lage, (n_bl, steig, stiel, r) in enumerate(((6, -0.42, 0.24, 0.62), (5, 0.28, 0.24, 0.62),
+                                                    (4, 0.95, 0.20, 0.54))):
+        for i in range(n_bl):
+            a = 2 * math.pi * (i + 0.5 * lage) / n_bl + rng.uniform(-0.15, 0.15)
+            d = Vector((math.cos(a), math.sin(a), 0))
+            s = steig + rng.uniform(-0.12, 0.12)
+            l = stiel * rng.uniform(0.85, 1.15)
+            m = kopf + Vector((0, 0, 0.04 + 0.05 * lage)) + d * l * math.cos(s) + Vector((0, 0, l * math.sin(s)))
+            q = Vector((-d.y, d.x, 0)) * 0.02
+            poly(b, [kopf - q, kopf + q, m + q, m - q], 'faecherblatt', (0, 0, 1),
+                 [(0.0, 0.3), (0.08, 0.3), (0.08, 0.6), (0.0, 0.6)])
+            _faecher(b, m, d, s, r * rng.uniform(0.92, 1.08), 4, 1.25)
+    return b.objekt('tree_palm_fan', schweissen=False)
+
+
+def _adlerfarn(name, wedel, stiel, blatt, breite, paare, saat):
+    """Adlerfarn: einzelne Wedel auf hohen Stielen, die Blattflaeche liegt als breites Dreieck
+    fast waagerecht darueber (der andere Farn ist ein Trichter aus Boegen vom Boden weg)."""
+    rng = np.random.default_rng(saat)
+    b = Bau()
+    oben = Vector((0, 0, 1))
+    a0 = rng.uniform(0, 2 * math.pi)
+    for i in range(wedel):
+        a = a0 + 2 * math.pi * i / wedel + rng.uniform(-0.22, 0.22)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        q = Vector((-d.y, d.x, 0))
+        g = rng.uniform(0.86, 1.10) * (0.80 if i % 2 else 1.0)
+        fuss = d * 0.06
+        knick = fuss + d * stiel * 0.30 * g + oben * stiel * (1.18 if i % 2 else 1.0) * g
+        lang = blatt * g
+        achse = lambda t: knick + d * lang * t + oben * lang * (0.26 * t - 0.52 * t * t)
+        for quer, w in ((q, 0.014), (d, 0.014)):       # Stiel als Kreuz aus zwei Streifen
+            poly(b, [fuss - quer * w, fuss + quer * w, knick + quer * w * 0.7, knick - quer * w * 0.7],
+                 'adlerfarn', None, [(0.46, 0.0), (0.54, 0.0), (0.54, 0.4), (0.46, 0.4)])
+        for k in range(paare):
+            t = 0.02 + 0.84 * k / paare
+            w = breite * g * (1 - t) ** 0.9 * rng.uniform(0.93, 1.07)
+            tief = lang * 0.84 / paare * 0.62               # halbe Breite der Fieder
+            p = achse(t)
+            for s in (-1, 1):
+                r_ = (q * s + d * 0.42).normalized()
+                sp = p + r_ * w - oben * w * 0.26
+                m = p + r_ * w * 0.42 + oben * 0.01
+                vorn, hinten = m + d * tief, m - d * tief
+                poly(b, [p, hinten, sp], 'adlerfarn', oben, [(0.5, 0.0), (0.12, 0.42), (0.5, 1.0)])
+                poly(b, [p, sp, vorn], 'adlerfarn', oben, [(0.5, 0.0), (0.5, 1.0), (0.88, 0.42)])
+        p, sp = achse(0.84), achse(1.06)
+        poly(b, [p - q * 0.035, p + q * 0.035, sp], 'adlerfarn', oben, [(0.3, 0.5), (0.7, 0.5), (0.5, 1.0)])
+    return b.objekt(name, schweissen=False)
+
+
+def adlerfarn():
+    objs = []
+    for nr, (wedel, stiel, blatt, breite, paare) in enumerate(((5, 0.40, 0.58, 0.34, 5),
+                                                              (6, 0.52, 0.76, 0.42, 6))):
+        ob = _adlerfarn('bracken_%d' % (nr + 1), wedel, stiel, blatt, breite, paare, 90 + nr)
+        ob.location = (2.0 * (nr - 0.5), 0, 0)
+        objs.append(ob)
+    return objs
+
+
 auftrag_neu('fichte', 'trees/tree.glb', fichte)
 auftrag_neu('kiefer', 'trees/tree_pine.glb', kiefer)
 auftrag_neu('linde', 'trees/tree_leaf.glb', linde)
 auftrag_neu('birke', 'trees/tree_birch.glb', birke)
+auftrag_neu('goldbambus', 'trees/tree_bamboo_gold.glb', goldbambus)
+auftrag_neu('faecherpalme', 'trees/tree_palm_fan.glb', faecherpalme)
+auftrag_neu('adlerfarn', 'decor/ferns_bracken.glb', adlerfarn)

@@ -12,6 +12,7 @@ extends SceneTree
 ##               right, plus a small grove of each at full size; 1.44 m posts (a unit
 ##               sprite) for scale
 ##   2_tanne, 3_laub, 4_bambus, 7_palme   close-ups of a lone full-grown tree, from the side
+##   8_varianten the two looks each of bamboo, palm and fern side by side
 ##   5_standard  the game's default zoom (CameraRig boom 45)
 ##   6_standard_ausschnitt  the groves cut out and blown up 3x (nearest)
 
@@ -93,6 +94,19 @@ func _run() -> void:
 		_camera.look_at_from_position(at + Vector3(2.4, 2.8, 8.4), at, Vector3.UP)
 		await _wait(0.15)
 		await _shot(names[i])
+	var x: float = 64.0
+	for t: TreeResource.TreeType in [TreeResource.TreeType.BAMBOO, TreeResource.TreeType.PALM,
+			TreeResource.TreeType.FERN]:
+		for look: String in Balance.TREE_TYPE_PARAMS[t].variants:
+			_look(t, look, Vector3(x, GROUND, 60.0))
+			x += 3.4
+	_post(Vector3(62.4, GROUND, 60.0))
+	var mid: Vector3 = Vector3(72.5, GROUND + 1.8, 60.0)
+	_camera.fov = 34.0
+	_camera.look_at_from_position(mid + Vector3(0.0, 9.0, 20.0), mid, Vector3.UP)
+	await _wait(0.15)
+	await _shot("8_varianten")
+	_camera.fov = 75.0
 	_aim(Vector3(42.0, GROUND, 32.0), 45.0)
 	await _wait(0.15)
 	await _shot("5_standard", _camera.unproject_position(Vector3(50.0, GROUND, 32.0)))
@@ -106,6 +120,17 @@ func _tree(t: TreeResource.TreeType, at: Vector3, stage: int) -> void:
 	tree.position = at
 	root.add_child(tree)
 	tree.set_stage(stage)
+
+
+## A full-grown tree showing the model `look`: built on a cell that picks it, then moved.
+func _look(t: TreeResource.TreeType, look: String, at: Vector3) -> void:
+	var tree: TreeResource = TreeResource.new()
+	tree.type = t
+	while tree.model_path() != look:
+		tree.position.x += 1.0
+	root.add_child(tree)
+	tree.set_stage(int(Balance.TREE_TYPE_PARAMS[t].max_stage))
+	tree.position = at
 
 
 ## A thin post as tall as a unit sprite, standing on `foot`.

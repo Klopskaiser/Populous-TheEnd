@@ -26,7 +26,7 @@ func _world() -> Dictionary:
 	var bm: BuildingManager = BuildingManager.new()
 	bm.setup(td, nav, um, wpm)
 	var am: AnimalManager = AnimalManager.new()
-	am.setup(td, nav, um, bm, tm, 4242)
+	am.setup(td, nav, um, bm, tm, 4242, wpm)
 	var ctx: SpellContext = SpellContext.new()
 	ctx.terrain_data = td
 	ctx.nav_grid = nav
@@ -478,6 +478,109 @@ func test_the_last_wood_of_a_tree_is_enough() -> void:
 	_free(w)
 
 
+# --- Wood piles (user spec 2026-12-28) ------------------------------------------------------
+
+## A plague pair near `cell` that may have young; returns the hind.
+func _pair(w: Dictionary, cell: Vector2i) -> Animal:
+	w.am.fixed_capacity = 20
+	var h: int = _plague(w, Animal.Kind.STAG, _at(w, cell.x, cell.y)).herd
+	return _plague(w, Animal.Kind.DEER, _at(w, cell.x + 1, cell.y), h)
+
+
+func test_they_eat_from_a_wood_pile_but_leave_the_boards() -> void:
+	var w: Dictionary = _world()
+	w.tm.spawn_tree(Vector2i(80, 60), 3)
+	var pile: WoodPile = w.wpm.create_pile_at(_at(w, 66, 60))
+	w.wpm.add_to_pile(pile, 3)
+	w.wpm.add_to_pile(pile, 2, true)
+	var planks: WoodPile = w.wpm.create_pile_at(_at(w, 63, 60))
+	w.wpm.add_to_pile(planks, 5, true)
+	var hind: Animal = _pair(w, Vector2i(60, 60))
+	check(w.am.start_feeding(hind.herd) == hind and hind.feed_pile == pile and hind.feed_tree == null,
+		"past the boards to the nearest pile with wood, nearer than the tree")
+	w.am._birth_timers[hind.herd] = 1000.0
+	_run(w, 12.0)
+	check(pile.amount == 1 and pile.boards == 2, "two wood eaten, the boards stay (%d / %d)" % [pile.amount, pile.boards])
+	check(w.am.alive_count() == 3 and hind.food() == null, "and a young one is born")
+	check(w.am.start_feeding(hind.herd) != null, "she goes for the last log")
+	w.am._birth_timers[hind.herd] = 1000.0
+	_run(w, 12.0)
+	check(w.am.alive_count() == 4 and pile.amount == 0 and pile.boards == 2, "one is enough, the boards still stay")
+	var next: Animal = w.am.start_feeding(hind.herd)
+	check(next != null and next.feed_pile == null and next.feed_tree != null, "only boards left: on to the tree")
+	check(planks.boards == 5, "a pile of boards is never touched")
+	_free(w)
+
+
+func test_they_eat_a_buildings_stock() -> void:
+	for scene in ["wood_depot", "animal_farm"]:
+		for turn in range(4):
+			var w: Dictionary = _world()
+			var b: Building = w.bm.place(load("res://scenes/buildings/%s.tscn" % scene), w.tribes[0],
+				Vector2i(66, 58), turn, true)
+			check(b != null, "setup: %s stands" % scene)
+			if b == null:
+				_free(w)
+				continue
+			b.call("store_wood" if b is WoodDepot else "_store_wood", 25)
+			var before: int = w.wpm.total_wood()
+			var good: bool = before > 0
+			for pile: WoodPile in w.wpm.piles:
+				var spot: Vector3 = w.am._spot_beside(pile, _at(w, 60, 60), false)
+				good = good and spot != Vector3.INF and w.nav.same_island(spot, _at(w, 60, 60))
+			check(good, "%s turned %d: each of its piles can be reached" % [scene, turn])
+			var hind: Animal = _pair(w, Vector2i(58, 60))
+			check(w.am.start_feeding(hind.herd) == hind and hind.feed_pile != null, "%s: she goes for the stock" % scene)
+			w.am._birth_timers[hind.herd] = 1000.0
+			_run(w, 16.0)
+			check(w.wpm.total_wood() == before - 2 and w.am.alive_count() == 3,
+				"%s: two wood of the stock for one young (%d of %d left)" % [scene, w.wpm.total_wood(), before])
+			_free(w)
+
+
+func test_a_pile_used_up_or_burning_feeds_nobody() -> void:
+	var w: Dictionary = _world()
+	var pile: WoodPile = w.wpm.create_pile_at(_at(w, 66, 60))
+	w.wpm.add_to_pile(pile, 2)
+	var hind: Animal = _pair(w, Vector2i(60, 60))
+	check(w.am.start_feeding(hind.herd) == hind, "setup: she sets off")
+	w.am._birth_timers[hind.herd] = 1000.0
+	w.wpm.take_from_pile(pile, 2)   # a brave was faster: the pile is freed
+	_run(w, 12.0)
+	check(hind.state != Animal.State.FEED and hind.food() == null and w.am.alive_count() == 2, "no wood, no young")
+	var fire: WoodPile = w.wpm.create_pile_at(_at(w, 66, 60))
+	w.wpm.add_to_pile(fire, 5)
+	fire.ignite()
+	check(w.am.start_feeding(hind.herd) == null, "they keep off a burning pile")
+	_free(w)
+
+
+func test_wild_animals_leave_the_piles_alone() -> void:
+	var w: Dictionary = _world()
+	w.am.fixed_capacity = 20
+	w.wpm.add_to_pile(w.wpm.create_pile_at(_at(w, 63, 60)), 5)
+	var h: int = w.am.add_animal(Animal.Kind.STAG, _at(w, 60, 60)).herd
+	w.am.add_animal(Animal.Kind.DEER, _at(w, 61, 60), h)
+	check(w.am.start_feeding(h) == null, "a pile is no food for them")
+	_free(w)
+
+
+func test_feeding_at_a_pile_survives_a_save() -> void:
+	var w: Dictionary = _world()
+	var pile: WoodPile = w.wpm.create_pile_at(_at(w, 66, 60))
+	w.wpm.add_to_pile(pile, 5)
+	var hind: Animal = _pair(w, Vector2i(60, 60))
+	w.am.start_feeding(hind.herd)
+	var data: Dictionary = w.am.save_state()
+	var again: AnimalManager = AnimalManager.new()
+	again.setup(w.td, w.nav, w.um, w.bm, w.tm, 1, w.wpm)
+	again.load_state(data)
+	check(str(again.save_state()) == str(data), "identical after the round trip")
+	check(again.animals[1].state == Animal.State.FEED and again.animals[1].feed_pile == pile, "she still goes for her pile")
+	again.free()
+	_free(w)
+
+
 # --- Fighting back -----------------------------------------------------------------------
 
 func test_a_struck_plague_animal_bites_back() -> void:
@@ -528,7 +631,7 @@ func test_an_idle_victim_defends_itself() -> void:
 	_free(w)
 
 
-func test_spells_and_vehicles_have_no_foe_to_bite() -> void:
+func test_spells_have_no_foe_to_bite() -> void:
 	var w: Dictionary = _world()
 	var a: Animal = _plague(w, Animal.Kind.DEER, _at(w, 60, 60))
 	w.am.hurt(a, 5, null, a.position + Vector3(1, 0, 0))
@@ -542,6 +645,197 @@ func test_spells_and_vehicles_have_no_foe_to_bite() -> void:
 		w.am.tick(DT)
 		fought = fought or a.state == Animal.State.FIGHT
 	check(fought, "and goes for him once it is up again")
+	_free(w)
+
+
+# --- Vehicles and the defence of the bitten (user spec 2026-12-28) ---------------------------
+
+const VEHICLES: String = "res://scenes/units/%s.tscn"
+
+
+## Units, projectiles and animals together (a real fight).
+func _fight(w: Dictionary, seconds: float, until: Callable = Callable()) -> bool:
+	for i in range(int(seconds / DT)):
+		for u in w.um.units.duplicate():
+			if is_instance_valid(u):
+				u.tick(DT)
+		w.um.tick(DT)
+		w.am.tick(DT)
+		if until.is_valid() and until.call():
+			return true
+	return false
+
+
+func _vehicle(w: Dictionary, scene: String, cell: Vector2i, member: String = "brave", n: int = -1) -> CrewedVehicle:
+	var v: CrewedVehicle = w.um.spawn_unit(load(VEHICLES % scene), 0, _at(w, cell.x, cell.y)) as CrewedVehicle
+	for i in range(v.max_crew if n < 0 else n):
+		var u: Unit = w.um.spawn_unit(load(VEHICLES % member), 0, v.position)
+		u.order_crew(v)
+		v.on_crew_boarded(u)
+	return v
+
+
+func _hp(crew: Array) -> int:
+	var sum: int = 0
+	for m in crew:
+		sum += m.health if is_instance_valid(m) else 0
+	return sum
+
+
+func test_struck_by_a_vehicle_it_goes_for_the_crew_outside() -> void:
+	for scene in ["siege_engine", "fire_ram", "crossbow_flak"]:
+		var w: Dictionary = _world()
+		var v: CrewedVehicle = _vehicle(w, scene, Vector2i(60, 60))
+		var crew: Array = v.crew.duplicate()
+		_fight(w, 0.5)   # to their posts
+		var a: Animal = _plague(w, Animal.Kind.STAG, _at(w, 68, 60))
+		w.am.hurt(a, 1, v)
+		var nearest: float = INF
+		for m in crew:
+			nearest = minf(nearest, _dist(m.position, a.position))
+		check(a.state == Animal.State.FIGHT and a.foe in crew and a.foe_vehicle == v
+			and is_equal_approx(_dist(a.foe.position, a.position), nearest), "%s: the nearest of its crew" % scene)
+		var full: int = _hp(crew)
+		_run(w, 4.0)   # the animals alone: nobody shoots back here
+		check(_hp(crew) < full, "%s: and bites" % scene)
+		var first: Unit = a.foe
+		first.take_damage(1000)
+		w.am.tick(DT)
+		check(a.state == Animal.State.FIGHT and a.foe != first and a.foe in crew, "%s: then the next one" % scene)
+		for m in crew:
+			if is_instance_valid(m) and m.state != Unit.State.DEAD:
+				m.take_damage(1000)
+		w.am.tick(DT)
+		check(a.state != Animal.State.FIGHT and a.foe == null and a.foe_vehicle == null, "%s: the empty machine is no foe" % scene)
+		_free(w)
+
+
+func test_a_steam_tank_is_bitten_itself() -> void:
+	for scene in ["steam_tank_cannon", "steam_tank_crossbow"]:
+		var w: Dictionary = _world()
+		var tank: CrewedVehicle = _vehicle(w, scene, Vector2i(60, 60), "technician")
+		_fight(w, 0.2)
+		for off in [Vector3(9, 0, 0), Vector3(0, 0, 9)]:
+			var a: Animal = _plague(w, Animal.Kind.STAG, tank.position + off)
+			w.am.hurt(a, 1, tank)
+			check(a.state == Animal.State.FIGHT and a.foe == tank, "%s: it goes for the tank" % scene)
+			var full: int = tank.health
+			_run(w, 4.0)
+			check(tank.health < full, "%s: and bites the hull" % scene)
+			check(_dist(tank.nearest_hull_point(a.position), a.position) <= Balance.HUNT_MELEE_REACH + 0.05
+				and not tank.body_covers(a.position), "%s: from beside it" % scene)
+			w.am.hurt(a, 1000)
+		_free(w)
+
+
+func test_an_airship_and_its_passengers_are_out_of_reach() -> void:
+	var w: Dictionary = _world()
+	var ship: CrewedVehicle = _vehicle(w, "airship", Vector2i(60, 60), "firewarrior", 2)
+	var a: Animal = _plague(w, Animal.Kind.DEER, _at(w, 63, 60))
+	w.am.hurt(a, 1, ship)
+	w.am.hurt(a, 1, ship.crew[0])
+	check(a.state != Animal.State.FIGHT and a.foe == null, "nobody to bite")
+	_free(w)
+
+
+## The crew's machine meets the charging animal with fire, without an order.
+func test_vehicles_fire_at_the_attacking_animal() -> void:
+	for c in [["siege_engine", "brave", 14], ["fire_ram", "brave", 10], ["crossbow_flak", "brave", 12],
+			["steam_tank_cannon", "technician", 12], ["steam_tank_crossbow", "technician", 12]]:
+		var w: Dictionary = _world()
+		var v: CrewedVehicle = _vehicle(w, c[0], Vector2i(60, 60), c[1])
+		_fight(w, 0.5)
+		var a: Animal = _plague(w, Animal.Kind.STAG, _at(w, 60 + c[2], 60))
+		w.am.hurt(a, 1, v)
+		var fired: Array = [false]
+		var dead: bool = _fight(w, 40.0, func() -> bool:
+			fired[0] = fired[0] or (v.state == Unit.State.HUNT and v.hunt_animal == a)
+			return not a.is_alive())
+		check(fired[0], "%s takes aim at it" % c[0])
+		check(dead, "%s: the animal is killed" % c[0])
+		_fight(w, 2.0)
+		check(v.state == Unit.State.IDLE and v.hunt_animal == null, "%s stands idle after" % c[0])
+		var posts: int = 0
+		for m in v.crew:
+			posts += 1 if is_instance_valid(m) and m.state == Unit.State.CREW else 0
+		check(posts == v.crew.size() and posts >= v.max_crew / 2, "%s: the crew is at its posts (%d)" % [c[0], posts])
+		_free(w)
+
+
+func test_crew_fights_by_hand_when_the_machine_cannot_fire() -> void:
+	var w: Dictionary = _world()
+	var v: CrewedVehicle = _vehicle(w, "siege_engine", Vector2i(60, 60))
+	_fight(w, 0.5)
+	var member: Unit = v.crew[0]
+	var a: Animal = _plague(w, Animal.Kind.DEER, member.position + (member.position - v.position).normalized())
+	check((v as SiegeEngine).too_close(a.position), "setup: inside the minimum range")
+	w.am.hurt(a, 1, v)
+	var by_hand: Array = [false]
+	var killed: bool = _fight(w, 40.0, func() -> bool:
+		for m in v.crew:
+			by_hand[0] = by_hand[0] or (is_instance_valid(m) and m.state == Unit.State.HUNT and m.hunt_animal == a)
+		return not a.is_alive())
+	check(by_hand[0] and killed, "the crew strikes back until it is dead")
+	_fight(w, 2.0)
+	var posts: int = 0
+	for m in v.crew:
+		posts += 1 if m.state == Unit.State.CREW else 0
+	check(posts == v.max_crew and member.siege_engine == v, "together, so nobody falls, and all return to their posts (%d)" % posts)
+	_free(w)
+
+
+func test_a_defence_does_not_end_the_march_or_the_siege() -> void:
+	var w: Dictionary = _world()
+	var goal: Vector3 = _at(w, 90, 60)
+	var foe: Unit = w.um.spawn_unit(WARRIOR_SCENE, 0, _at(w, 60, 60))
+	foe.order_move(goal, false, true)
+	_fight(w, 0.5)
+	var a: Animal = _plague(w, Animal.Kind.DEER, foe.position + Vector3(1.0, 0, 1.0))
+	w.am.hurt(a, 1, foe)
+	check(_fight(w, 5.0, func() -> bool: return foe.state == Unit.State.HUNT), "on an attack-move he turns on it")
+	_fight(w, 60.0, func() -> bool: return _dist(foe.position, goal) < 1.5)
+	check(not a.is_alive() and _dist(foe.position, goal) < 1.5, "kills it and marches on to his goal")
+	# A plain move: he runs on, only every third bite makes him turn.
+	foe.order_move(_at(w, 60, 60))
+	var b: Animal = _plague(w, Animal.Kind.MONKEY, _at(w, 30, 30))
+	foe.defend_against_animal(b, false)
+	foe.defend_against_animal(b, true)
+	foe.defend_against_animal(b, true)
+	check(foe.state == Unit.State.MOVE, "a fleeing unit keeps running at first")
+	foe.defend_against_animal(b, true)
+	check(foe.state == Unit.State.HUNT, "the third bite makes it turn")
+	# Busy with an enemy unit: that one first.
+	var enemy: Unit = w.um.spawn_unit(WARRIOR_SCENE, 1, foe.position + Vector3(1, 0, 0))
+	foe.order_attack(enemy)
+	foe.defend_against_animal(b, true)
+	check(foe.state == Unit.State.ATTACK and foe.attack_target == enemy, "whoever has a target keeps it")
+	# At a building: the animal first, then the building again.
+	var hut: Building = w.bm.place(HUT_SCENE, w.tribes[1], Vector2i(40, 90), 0, true)
+	var fw: Unit = w.um.spawn_unit(load(VEHICLES % "firewarrior"), 0, _at(w, 42, 84))
+	fw.order_attack_building(hut)
+	var c: Animal = _plague(w, Animal.Kind.DEER, _at(w, 46, 84))
+	fw.defend_against_animal(c, false)
+	check(fw.state == Unit.State.HUNT and fw.hunt_animal == c, "off the building")
+	w.am.hurt(c, 1000)
+	fw.tick(DT)
+	check(fw.state == Unit.State.ATTACK and fw.attack_building == hut, "and back to it")
+	_free(w)
+
+
+func test_a_driving_tank_fires_at_the_animal_and_drives_on() -> void:
+	var w: Dictionary = _world()
+	var tank: CrewedVehicle = _vehicle(w, "steam_tank_crossbow", Vector2i(40, 60), "technician")
+	_fight(w, 0.2)
+	tank.order_move(_at(w, 90, 60))
+	_fight(w, 1.0)
+	var a: Animal = _plague(w, Animal.Kind.STAG, tank.position + Vector3(9, 0, 1))
+	w.am.hurt(a, 1, tank)
+	var moving: Array = [true]
+	var dead: bool = _fight(w, 14.0, func() -> bool:
+		moving[0] = moving[0] and tank.state == Unit.State.MOVE
+		return not a.is_alive())
+	check(dead, "it shoots the attacker")
+	check(moving[0], "and never stops for it")
 	_free(w)
 
 

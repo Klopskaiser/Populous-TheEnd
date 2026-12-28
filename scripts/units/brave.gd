@@ -456,6 +456,9 @@ func _on_hunt_lost() -> void:
 
 
 func _on_hunt_kill(a: Animal) -> void:
+	if _hunt_defends or is_crew_seated():
+		_end_hunt()   # it only defended itself: back to the march or the vehicle, no meat
+		return
 	if not AnimalHarm.yields_meat(a):
 		_on_hunt_quarry_gone()   # a plague animal without meat: on to the next
 		return
@@ -474,6 +477,9 @@ func _on_hunt_kill(a: Animal) -> void:
 ## in sight; with none left, stand idle (like an area harvest that runs out). In an area
 ## hunt the next one of the area.
 func _on_hunt_quarry_gone() -> void:
+	if _hunt_defends or is_crew_seated():
+		_end_hunt()
+		return
 	if has_hunt_area():
 		hunt_animal = null
 		_hunt_area_timer = 0.0

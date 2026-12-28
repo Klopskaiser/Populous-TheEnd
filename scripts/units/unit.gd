@@ -4604,6 +4604,8 @@ var _hunt_repath: float = 0.0
 ## In reach and striking / walking (animation only).
 var _hunt_striking: bool = false
 var _hunt_walking: bool = false
+## The hunt is a defence (_defend_hunt): afterwards the unit goes on with what it was doing.
+var _hunt_defends: bool = false
 
 
 ## Whether this unit takes an attack order on an animal (user spec 2026-12-21: every unit
@@ -4670,6 +4672,7 @@ func _clear_hunt() -> void:
 	_hunt_last_seen = Vector3.INF
 	_hunt_striking = false
 	_hunt_walking = false
+	_hunt_defends = false
 	_on_hunt_cleared()
 
 
@@ -4678,13 +4681,67 @@ func _on_hunt_cleared() -> void:
 	pass
 
 
-## Ends the hunt and stands idle.
+## Ends the hunt and stands idle; after a defence on to the building it was attacking or the
+## goal it was marching to (crew: idle, the vehicle calls it back, _resummon_crew).
 func _end_hunt() -> void:
+	var resume: bool = _hunt_defends
 	_clear_hunt()
 	if _has_path():
 		_clear_path()
-	if state == State.HUNT:
+	if state != State.HUNT:
+		return
+	if resume and _building_target_valid():
+		_set_state(State.ATTACK)
+	elif resume and not waypoint_queue.is_empty():
+		_start_path_to(waypoint_queue[0])
+	else:
 		_set_state(State.IDLE)
+
+
+## A plague animal attacks this unit: it is an enemy like any other (user spec 2026-12-28).
+## `bitten`: a blow fell; false: it is still on its way. Same rules as against units
+## (_maybe_retaliate): idle, on an attack-move or attacking a building it fights back and then
+## goes on; fleeing only after every FLEE_RETALIATE_HITS-th bite; busy workers keep working and
+## whoever has a target already keeps it. A vehicle's crew fires at the animal as it comes
+## (CrewedVehicle.fires_at_attacker); the bitten member fights by hand, as against units, and
+## when the vehicle cannot fire at it the others help him (crew_helps_against).
+func defend_against_animal(a: Animal, bitten: bool) -> void:
+	if a == null or not a.is_alive() or rides_airborne() \
+			or (attack_target != null and is_instance_valid(attack_target)):
+		return
+	match state:
+		State.IDLE:
+			order_attack_animal(a)
+		State.CREW:
+			if not is_crew_seated():
+				return
+			var fires: bool = siege_engine.fires_at_attacker(a)
+			if bitten:
+				_defend_hunt(a)
+				if not fires:
+					siege_engine.crew_helps_against(a)
+		State.ATTACK:
+			if _building_target_valid():
+				_defend_hunt(a)
+		State.MOVE:
+			if move_aggressive:
+				_defend_hunt(a)
+			elif bitten:
+				_flee_hits += 1
+				if _flee_hits >= FLEE_RETALIATE_HITS:
+					_flee_hits = 0
+					_defend_hunt(a)
+
+
+## Turns on `a` without dropping the route, the building target or the seat in a crew.
+func _defend_hunt(a: Animal) -> void:
+	if not can_hunt_animals() or not can_take_orders():
+		return
+	_on_combat_interrupt()
+	_end_attack()
+	_clear_path()
+	_begin_hunt(a)
+	_hunt_defends = true
 
 
 func _tick_hunt(delta: float) -> void:
@@ -4723,8 +4780,13 @@ func _tick_hunt(delta: float) -> void:
 
 
 ## Hook: the unit cannot act on the hunt this tick (a golem's blow on its way, a vehicle
-## without its crew — which ends the hunt itself). True = skip the tick.
+## without its crew — which ends the hunt itself). True = skip the tick. Crew defending itself
+## lets go before it strays off its vehicle (CREW_LEASH: it would lose its seat).
 func _hunt_busy(_delta: float) -> bool:
+	if is_crew_seated() and hunt_animal != null \
+			and _flat_dist(hunt_animal.position, siege_engine.position) > Balance.SIEGE_CREW_LEASH - 2.0:
+		_end_hunt()
+		return true
 	return false
 
 

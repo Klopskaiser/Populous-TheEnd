@@ -31,8 +31,9 @@ class_name AnimalManager extends Node3D
 ##
 ## Plague animals (spell Stampede, user spec 2026-12-22; Animal.plague, Balance.PLAGUE_*):
 ## four times the cap, seven times the birth rate and the growth, twice the hit points. They flee from
-## nobody (only from their own fire), mind no buildings, eat from the nearest tree with
-## wood wherever it stands (a path leads them there) and bite back at who strikes them.
+## nobody (only from their own fire), mind no buildings, eat from the nearest tree or wood
+## pile (user spec 2026-12-28: any pile with logs, also a building's stock; never boards)
+## wherever it is (a path leads them there) and bite back at who strikes them.
 ## Their herds split on the spot. A young one is plague when either parent is.
 ##
 ## Harm like the units' (plans/10p stage 1b, user spec 2026-12-21): animals burn (ignite,
@@ -69,7 +70,7 @@ const FLEE_ANGLES: Array[float] = [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 1
 ## Spawn: tries per herd, and the least distance between two herds (metres).
 const SPAWN_TRIES: int = 80
 const HERD_SPACING: float = 24.0
-## Trees a plague mother tries to find a way to before she gives up until the next time.
+## Trees and wood piles a plague mother tries to find a way to before she gives up until the next time.
 const PLAGUE_TREE_TRIES: int = 4
 ## Distance between the clusters of a Stampede, where there is room.
 const CLUSTER_SPACING: float = 8.0
@@ -83,6 +84,8 @@ var nav_grid: NavGrid = null
 var unit_manager: UnitManager = null
 var building_manager: BuildingManager = null
 var tree_manager: TreeManager = null
+## Its piles feed the plague animals (null: they eat from trees only).
+var wood_pile_manager: WoodPileManager = null
 
 var animals: Array[Animal] = []
 ## Per herd: its animals (Array of Array[Animal]). An index stays valid for the whole
@@ -107,12 +110,14 @@ var _harm_dirty: bool = true
 
 
 func setup(p_terrain_data: TerrainData, p_nav_grid: NavGrid, p_unit_manager: UnitManager,
-		p_building_manager: BuildingManager, p_tree_manager: TreeManager, p_seed: int) -> void:
+		p_building_manager: BuildingManager, p_tree_manager: TreeManager, p_seed: int,
+		p_wood_pile_manager: WoodPileManager = null) -> void:
 	terrain_data = p_terrain_data
 	nav_grid = p_nav_grid
 	unit_manager = p_unit_manager
 	building_manager = p_building_manager
 	tree_manager = p_tree_manager
+	wood_pile_manager = p_wood_pile_manager
 	_rng.seed = p_seed ^ RNG_SALT
 	if not Events.terrain_deformed.is_connected(_on_terrain_deformed):
 		Events.terrain_deformed.connect(_on_terrain_deformed)
@@ -248,7 +253,7 @@ func spawn_herds_in_area(center: Vector3, half_extent: Vector2, total: int) -> i
 ## The spell Stampede (user spec 2026-12-22): `count` grown plague animals around `center`,
 ## half monkeys and half deer, in herds of their largest size; their first births are due
 ## at once. The herds stand scattered over STAMPEDE_RADIUS, each a cluster of its own, and
-## every animal makes for the tree nearest to it. The trees do not limit the number.
+## every animal makes for the tree or wood pile nearest to it. The trees do not limit the number.
 ## Returns how many found room (0 over water).
 func spawn_plague(center: Vector3, count: int) -> int:
 	var spawned: int = 0
@@ -269,7 +274,7 @@ func spawn_plague(center: Vector3, count: int) -> int:
 			var h: int = herds.size() - 1
 			for a: Animal in herds[h]:
 				make_plague(a)
-				if _to_nearest_tree(a) != null:
+				if _to_nearest_food(a) != null:
 					a.state = Animal.State.WANDER
 					a.home = a.target if a.path.is_empty() else a.path[a.path.size() - 1]
 			_birth_timers[h] = _rng.randf_range(0.0, Balance.PLAGUE_FIRST_BIRTH)
@@ -344,8 +349,9 @@ func make_guide(a: Animal) -> void:
 	_leave_herd(a)
 	_stop(a)
 	a.guide = true
-	a.feed_tree = null
+	a.clear_food()
 	a.foe = null
+	a.foe_vehicle = null
 	a.state = Animal.State.GRAZE
 	a.burn_time = 0.0
 	if a.body != null:
@@ -531,8 +537,9 @@ func start_flee(a: Animal, away: Vector3, scared: bool = false) -> void:
 		return   # in the air or tumbling it flees once it is up again (_end_roll)
 	if a.plague and not a.is_burning() and not scared:
 		return   # it fears nobody, only its own fire and the swarm
-	a.feed_tree = null   # a flight ends any feeding: no young this time
+	a.clear_food()   # a flight ends any feeding: no young this time
 	a.foe = null
+	a.foe_vehicle = null
 	a.path.clear()
 	a.state = Animal.State.FLEE
 	a.timer = Balance.ANIMAL_CALM_TIME
@@ -723,11 +730,11 @@ func _arrive(a: Animal) -> void:
 	if a.state == Animal.State.WANDER:
 		a.state = Animal.State.GRAZE
 		a.timer = _rng.randf_range(Balance.ANIMAL_GRAZE_TIME_MIN, Balance.ANIMAL_GRAZE_TIME_MAX)
-	elif a.state == Animal.State.FEED and a.feed_tree != null and is_instance_valid(a.feed_tree):
-		a.timer = Balance.ANIMAL_FEED_TIME   # at the tree: eat
-		var to_tree: Vector3 = _flat(a.feed_tree.position - a.position)
-		if to_tree.length() > 0.01:
-			a.facing = to_tree.normalized()
+	elif a.state == Animal.State.FEED and a.food() != null:
+		a.timer = Balance.ANIMAL_FEED_TIME   # at the tree or pile: eat
+		var to_food: Vector3 = _flat(a.food().position - a.position)
+		if to_food.length() > 0.01:
+			a.facing = to_food.normalized()
 	# FLEE: stands until _think sees it calm (timer) or flees on.
 
 
@@ -768,7 +775,7 @@ func hurt(a: Animal, amount: int, attacker: Node = null, from: Vector3 = Vector3
 	if attacker != null and is_instance_valid(attacker) and attacker is Unit:
 		a.last_attacker = attacker
 	if a.take_damage(amount):
-		a.feed_tree = null
+		a.clear_food()
 		a.burn_time = 0.0
 		_leave_herd(a)
 		if not a.is_tumbling():
@@ -786,30 +793,55 @@ func hurt(a: Animal, amount: int, attacker: Node = null, from: Vector3 = Vector3
 
 # --- Plague animals fight back (user spec 2026-12-22) ------------------------------------------
 
-## Can a plague animal bite `u`? A living unit on the ground and in the open; not a vehicle
-## (nobody to bite), nobody aloft, inside a building or in the air.
+## Can a plague animal bite `u`? A living unit on the ground and in the open; nobody aloft,
+## inside a building or in the air. Of the vehicles only a steam tank (its hull has hit
+## points); the others through their crew (_foe_for, user spec 2026-12-28).
 static func _can_bite(u) -> bool:
-	if u == null or not is_instance_valid(u) or not (u is Unit) or u is CrewedVehicle:
+	if u == null or not is_instance_valid(u) or not (u is Unit):
+		return false
+	if u is CrewedVehicle and not (u.has_hull_health() and u.auto_attackable()):
 		return false
 	return u.state != Unit.State.DEAD and u.state != Unit.State.THROWN and u.in_world \
 		and not u.garrison_housed and not u.rides_airborne()
 
 
-## `a` was struck by `attacker` and goes for it; a feeding is given up. One already
+## Whom a plague animal at `from` goes for when `attacker` struck it: himself, or for a vehicle
+## with its crew outside (catapult, fire ram, Bolzenwerfer) the nearest member at it (user
+## spec 2026-12-28). null: nobody it can bite (an airship and its passengers).
+static func _foe_for(attacker, from: Vector3) -> Unit:
+	if _can_bite(attacker):
+		return attacker
+	if attacker == null or not is_instance_valid(attacker) or not (attacker is CrewedVehicle):
+		return null
+	var best: Unit = null
+	var best_d: float = INF
+	for m in attacker.crew:
+		if not _can_bite(m) or not m.siege_boarded:
+			continue
+		var d: float = _flat(m.position - from).length()
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
+
+
+## `a` was struck by `attacker` and goes for it (_foe_for); a feeding is given up. One already
 ## fighting stays with its foe, one in the air or tumbling starts once it is up (_end_roll).
 func _fight_back(a: Animal, attacker) -> void:
-	if not _can_bite(attacker):
+	var foe: Unit = _foe_for(attacker, a.position)
+	if foe == null:
 		return
 	if a.state == Animal.State.FIGHT and _can_bite(a.foe):
 		a.timer = Balance.PLAGUE_FIGHT_TIME
 		return
-	a.foe = attacker
+	a.foe = foe
+	a.foe_vehicle = attacker if foe != attacker else null
 	if not a.is_tumbling():
 		_start_fight(a)
 
 
 func _start_fight(a: Animal) -> void:
-	a.feed_tree = null
+	a.clear_food()
 	_stop(a)
 	a.state = Animal.State.FIGHT
 	a.fight_from = a.position
@@ -819,19 +851,26 @@ func _start_fight(a: Animal) -> void:
 
 
 ## In reach it bites like a brave that only punches (a monkey: only kicks); else it runs after its foe (tiring as in
-## a flight). Over when the foe is gone, too far off, or no blow fell for PLAGUE_FIGHT_TIME.
+## a flight). Over when the foe is gone (of a vehicle's crew: the last one), too far off, or
+## no blow fell for PLAGUE_FIGHT_TIME. The foe learns of it on the way already, so whoever
+## shoots can meet it with fire (Unit.defend_against_animal, user spec 2026-12-28).
 func _tick_fight(a: Animal, delta: float) -> void:
 	a.fight_cooldown = maxf(0.0, a.fight_cooldown - delta)
 	a.repath -= delta
+	if not _can_bite(a.foe) and a.foe_vehicle != null:
+		a.foe = _foe_for(a.foe_vehicle, a.position)
 	var foe = a.foe
 	if a.timer <= 0.0 or not _can_bite(foe) \
 			or _flat(a.position - a.fight_from).length() > Balance.PLAGUE_FIGHT_LEASH \
 			or _flat(foe.position - a.position).length() > Balance.PLAGUE_FIGHT_LEASH:
 		a.foe = null
+		a.foe_vehicle = null
 		_stop(a)
 		_settle(a)
 		return
-	var to: Vector3 = _flat(foe.position - a.position)
+	# To the hull of a steam tank, not to its middle.
+	var to: Vector3 = _flat((foe.nearest_hull_point(a.position) if foe is CrewedVehicle else foe.position)
+		- a.position)
 	var reach: float = Balance.HUNT_MELEE_REACH
 	if foe is Golem:
 		reach += (foe as Golem).body_half_width()
@@ -841,6 +880,7 @@ func _tick_fight(a: Animal, delta: float) -> void:
 		if a.repath <= 0.0:
 			a.repath = Balance.PLAGUE_REPATH_INTERVAL
 			_go_around(a, foe.position, a.flight_speed())
+			foe.defend_against_animal(a, false)
 		elif a.path.is_empty() and (a.is_moving() or line_free(a.position, foe.position)):
 			a.target = foe.position   # keep on its heels between two path searches
 			a.speed = a.flight_speed()
@@ -857,9 +897,9 @@ func _tick_fight(a: Animal, delta: float) -> void:
 	var victim: Unit = foe
 	victim._emit_combat_hit(&"kick" if a.is_monkey() else &"punch")
 	victim.take_damage(Balance.PLAGUE_DAMAGE_MONKEY if a.is_monkey() else Balance.PLAGUE_DAMAGE)
-	# An idle victim defends itself (no unit picks an animal as a target by itself).
-	if is_instance_valid(victim) and victim.state == Unit.State.IDLE:
-		victim.order_attack_animal(a)
+	# The victim takes it for an enemy (no unit picks an animal as a target by itself).
+	if is_instance_valid(victim) and victim.state != Unit.State.DEAD:
+		victim.defend_against_animal(a, true)
 
 
 ## Runs away from `from` (flat; straight back when standing on it) and warns its herd.
@@ -934,7 +974,7 @@ func throw_animal(a: Animal, velocity: Vector3, fall_damage: int = 0) -> void:
 		a.velocity += velocity
 		a.fall_damage = maxi(a.fall_damage, fall_damage)
 		return
-	a.feed_tree = null
+	a.clear_food()
 	_stop(a)
 	a.state = Animal.State.FLY
 	a.velocity = velocity
@@ -1058,7 +1098,7 @@ func start_roll(a: Animal, dir: Vector3, duration: float = Balance.MINI_ROLL_DUR
 		if initial_speed <= 0.0 and duration > 0.0:
 			a.roll_momentum = false
 		return
-	a.feed_tree = null
+	a.clear_food()
 	_stop(a)
 	a.state = Animal.State.ROLL
 	a.roll_time = 0.0
@@ -1144,7 +1184,7 @@ func _end_roll(a: Animal) -> void:
 	a.timer = Balance.ANIMAL_CALM_TIME
 	a.home = a.position
 	_stop(a)
-	if a.plague and _can_bite(a.foe):
+	if a.plague and (_can_bite(a.foe) or _foe_for(a.foe_vehicle, a.position) != null):
 		_start_fight(a)   # who threw it gets bitten
 
 
@@ -1171,7 +1211,7 @@ func _fall_into_void(a: Animal) -> void:
 func _lay_corpse(a: Animal, drowned: bool = false) -> void:
 	_leave_herd(a)
 	_stop(a)
-	a.feed_tree = null
+	a.clear_food()
 	a.burn_time = 0.0
 	a.burn_source = null
 	a.velocity = Vector3.ZERO
@@ -1230,6 +1270,7 @@ func _remove_dead() -> void:
 			a.body.queue_free()
 		a.body = null
 		a.foe = null
+		a.foe_vehicle = null
 		a.last_attacker = null
 		animal_removed.emit(a)
 
@@ -1350,20 +1391,21 @@ static func _largest(a: Animal) -> int:
 ## it reachable in a straight line, and eats there for ANIMAL_FEED_TIME (_tick_feeding).
 ## Returns the mother, or null when the herd may not or no such tree stands near. `second`:
 ## another mother besides the one already feeding, at a tree of her own (user spec 2026-12-22).
+## A plague mother goes for the nearest tree or wood pile (_to_nearest_food).
 func start_feeding(h: int, second: bool = false) -> Animal:
 	var mother: Animal = birth_mother(h, second)
 	if mother == null:
 		return null
-	var taken: Array[TreeResource] = []
+	var taken: Array[Node3D] = []
 	for b: Animal in herds[h]:
-		if b.feed_tree != null:
-			taken.append(b.feed_tree)
+		if b.food() != null:
+			taken.append(b.food())
 	if mother.plague:
-		var found: TreeResource = _to_nearest_tree(mother, taken)
+		var found: Node3D = _to_nearest_food(mother, taken)
 		if found == null:
 			return null
 		mother.state = Animal.State.FEED
-		mother.feed_tree = found
+		mother.set_food(found)
 		mother.timer = Balance.ANIMAL_FEED_TIME
 		if not mother.is_moving() or _flat(mother.target - mother.position).length() < 0.05:
 			_arrive(mother)
@@ -1394,23 +1436,29 @@ func start_feeding(h: int, second: bool = false) -> Animal:
 	return mother
 
 
-## Sends a plague animal (a mother, or one fresh from the spell) to the nearest tree with
-## wood, whoever tends it, but none of `taken`: rings of PLAGUE_FEED_RINGS around it, then
-## the whole map. A blocked straight way is walked around; the few nearest trees are tried
-## until one can be reached. Returns that tree or null; the caller sets the state.
-func _to_nearest_tree(mother: Animal, taken: Array[TreeResource] = []) -> TreeResource:
+## Sends a plague animal (a mother, or one fresh from the spell) to the nearest tree or
+## wood pile with wood (user spec 2026-12-28), whoever tends it, but none of `taken`: rings
+## of PLAGUE_FEED_RINGS around it, then the whole map. A blocked straight way is walked
+## around; the few nearest are tried until one can be reached. Returns that TreeResource
+## or WoodPile, or null; the caller sets the state.
+func _to_nearest_food(mother: Animal, taken: Array[Node3D] = []) -> Node3D:
 	if tree_manager == null:
 		return null
+	var piles: Array = []   # [distance, pile]
+	if wood_pile_manager != null:
+		for pile: WoodPile in wood_pile_manager.piles:
+			if _edible(pile) and not taken.has(pile):
+				piles.append([_flat(pile.position - mother.position).length(), pile])
 	var tries: int = PLAGUE_TREE_TRIES
 	var seen: float = -1.0
 	for ring in range(Balance.PLAGUE_FEED_RINGS.size() + 1):
 		var whole: bool = ring >= Balance.PLAGUE_FEED_RINGS.size()
 		var radius: float = INF if whole else Balance.PLAGUE_FEED_RINGS[ring]
-		var found: Array = []   # [distance, tree], those of the inner rings are done
+		# [distance, tree or pile], those of the inner rings are done
+		var found: Array = piles.filter(func(e: Array) -> bool: return e[0] > seen and e[0] <= radius)
 		for tree: TreeResource in (tree_manager.trees if whole
 				else tree_manager._trees_in_buckets(mother.position, radius)):
-			if not is_instance_valid(tree) or tree.felled_flag or tree.is_burning() \
-					or tree.wood_yield() <= 0 or taken.has(tree):
+			if not _edible(tree) or taken.has(tree):
 				continue
 			var d: float = _flat(tree.position - mother.position).length()
 			if d > seen and d <= radius:
@@ -1418,16 +1466,26 @@ func _to_nearest_tree(mother: Animal, taken: Array[TreeResource] = []) -> TreeRe
 		seen = radius
 		found.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 		for entry: Array in found:
-			var tree: TreeResource = entry[1]
-			var spot: Vector3 = _spot_beside(tree, mother.position, false)
+			var food: Node3D = entry[1]
+			var spot: Vector3 = _spot_beside(food, mother.position, false)
 			if spot == Vector3.INF or not nav_grid.same_island(mother.position, spot):
 				continue
 			if _go_around(mother, spot, mother.flee_speed() * Balance.PLAGUE_TROT):
-				return tree
+				return food
 			tries -= 1
 			if tries <= 0:
 				return null
 	return null
+
+
+## Has `food` (a tree or a wood pile, may be freed) wood to eat, and does not burn? Of a
+## pile only the logs count: boards are no food.
+static func _edible(food) -> bool:
+	if not is_instance_valid(food) or food.is_queued_for_deletion() or food.is_burning():
+		return false
+	if food is WoodPile:
+		return food.amount > 0
+	return not food.felled_flag and food.wood_yield() > 0
 
 
 ## Trees within ANIMAL_FEED_RADIUS of `pos` with wood to eat: standing, not burning,
@@ -1453,14 +1511,14 @@ static func _claimed(tree: TreeResource) -> bool:
 	return false
 
 
-## The walkable cell beside `tree` (the ring just outside the cells it blocks, within
-## _feed_reach: a thorn bush's far corners are too far) nearest to `from` and reachable
+## The walkable cell beside `food`, a tree or a wood pile (the ring just outside the cells a
+## tree blocks, within _feed_reach: a thorn bush's far corners are too far) nearest to `from` and reachable
 ## from it in a straight line (`straight` false: whatever lies between); INF when there is
 ## none.
-func _spot_beside(tree: TreeResource, from: Vector3, straight: bool = true) -> Vector3:
-	var c: Vector2i = nav_grid.world_to_cell(tree.position)
-	var ring: int = 1 + tree.blocked_cells()
-	var reach: float = _feed_reach(tree)
+func _spot_beside(food: Node3D, from: Vector3, straight: bool = true) -> Vector3:
+	var c: Vector2i = nav_grid.world_to_cell(food.position)
+	var ring: int = 1 + ((food as TreeResource).blocked_cells() if food is TreeResource else 0)
+	var reach: float = _feed_reach(food)
 	var best: Vector3 = Vector3.INF
 	var best_d: float = INF
 	for dz in range(-ring, ring + 1):
@@ -1471,7 +1529,7 @@ func _spot_beside(tree: TreeResource, from: Vector3, straight: bool = true) -> V
 			if not terrain_data.in_disc(n) or not nav_grid.is_cell_walkable(n):
 				continue
 			var p: Vector3 = nav_grid.cell_to_world(n)
-			if _flat(p - tree.position).length() > reach:
+			if _flat(p - food.position).length() > reach:
 				continue
 			var d: float = _flat(p - from).length()
 			if d < best_d and (not straight or line_free(from, p)):
@@ -1480,35 +1538,37 @@ func _spot_beside(tree: TreeResource, from: Vector3, straight: bool = true) -> V
 	return best
 
 
-## A feeding animal: on its way it waits for _move; at the tree it eats until its timer
-## runs out, then the tree loses one wood and the young is born. It gives up (grazes on,
-## no young) when the tree is gone, burns, has no wood left or a woodcutter claimed it,
-## or when it stopped short of the tree.
+## A feeding animal: on its way it waits for _move; at the tree (a plague animal: or wood
+## pile) it eats until its timer runs out, then that loses one wood (PLAGUE_WOOD_PER_BIRTH)
+## and the young is born. It gives up (grazes on, no young) when the tree or pile is gone, burns, has no wood left or a woodcutter claimed it,
+## or when it stopped short of it.
 func _tick_feeding(a: Animal) -> void:
 	if a.is_moving():
 		return
-	var tree: TreeResource = a.feed_tree
-	if tree == null or not is_instance_valid(tree) or tree.felled_flag or tree.is_burning() \
-			or tree.wood_yield() <= 0 or (not a.plague and _claimed(tree)) \
-			or _flat(tree.position - a.position).length() > _feed_reach(tree) + 0.01:
+	var food: Node3D = a.food()
+	if food == null or not _edible(food) \
+			or (not a.plague and food is TreeResource and _claimed(food as TreeResource)) \
+			or _flat(food.position - a.position).length() > _feed_reach(food) + 0.01:
 		_end_feeding(a)
 		return
 	if a.timer > 0.0:
 		return
-	var eaten: int = tree_manager.browse_tree(tree, Balance.PLAGUE_WOOD_PER_BIRTH if a.plague else 1)
+	var bites: int = Balance.PLAGUE_WOOD_PER_BIRTH if a.plague else 1
+	var eaten: int = wood_pile_manager.take_from_pile(food as WoodPile, bites) if food is WoodPile \
+		else tree_manager.browse_tree(food as TreeResource, bites)
 	_end_feeding(a)
 	if eaten > 0:
 		give_birth(a)
 
 
-## How near (flat) an animal stands to eat from `tree`: ANIMAL_FEED_REACH from the edge
-## of the cells it blocks.
-static func _feed_reach(tree: TreeResource) -> float:
-	return Balance.ANIMAL_FEED_REACH + tree.reach_extra()
+## How near (flat) an animal stands to eat from `food`: ANIMAL_FEED_REACH, at a tree from
+## the edge of the cells it blocks.
+static func _feed_reach(food: Node3D) -> float:
+	return Balance.ANIMAL_FEED_REACH + ((food as TreeResource).reach_extra() if food is TreeResource else 0.0)
 
 
 func _end_feeding(a: Animal) -> void:
-	a.feed_tree = null
+	a.clear_food()
 	a.state = Animal.State.GRAZE
 	a.timer = _rng.randf_range(Balance.ANIMAL_GRAZE_TIME_MIN, Balance.ANIMAL_GRAZE_TIME_MAX)
 
@@ -1659,6 +1719,8 @@ func save_state() -> Dictionary:
 			"corpse": a.corpse_time, "drowned": a.drowned, "trampled": a.trample_left,
 			"feed": tree_manager.tree_cell(a.feed_tree) if tree_manager != null
 				and a.feed_tree != null and is_instance_valid(a.feed_tree) else Vector2i(-1, -1)})
+		if _edible(a.feed_pile):
+			list[i]["feed_pile"] = Vector2(a.feed_pile.position.x, a.feed_pile.position.z)
 	var herd_list: Array = []
 	for herd in herds:
 		herd_list.append((herd as Array).map(func(a: Animal) -> int: return int(index[a])))
@@ -1719,8 +1781,14 @@ func load_state(d: Dictionary) -> void:
 		var feed: Vector2i = e.get("feed", Vector2i(-1, -1))
 		if feed.x >= 0 and tree_manager != null:
 			a.feed_tree = tree_manager.tree_at(feed)
-		if a.state == Animal.State.FEED and a.feed_tree == null:
-			a.state = Animal.State.GRAZE   # its tree is not in the save any more
+		if e.has("feed_pile") and wood_pile_manager != null:
+			var spot: Vector2 = e["feed_pile"]
+			for pile: WoodPile in wood_pile_manager.piles:
+				if Vector2(pile.position.x, pile.position.z).distance_to(spot) < 0.01 and _edible(pile):
+					a.feed_pile = pile
+					break
+		if a.state == Animal.State.FEED and a.food() == null:
+			a.state = Animal.State.GRAZE   # its tree or pile is not in the save any more
 		built.append(a)
 	var timers: Array = d.get("birth_timers", [])
 	var herd_list: Array = d.get("herds", [])

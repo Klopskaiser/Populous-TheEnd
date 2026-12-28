@@ -345,12 +345,12 @@ static func terrain_page() -> String:
 		&"tree_leaf")
 	var bamboo: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.BAMBOO]
 	t += _entry("Bambus", _tree_facts(TreeResource.TreeType.BAMBOO),
-		"Wächst nur auf Gras. Er steht dichter als die anderen Bäume und vermehrt sich %s-mal so schnell; " \
+		"Grün oder als Goldrohrbambus, das ist nur ein anderes Aussehen. Wächst nur auf Gras. Er steht dichter als die anderen Bäume und vermehrt sich %s-mal so schnell; " \
 		% _factor(float(bamboo.repro_home)) + "ein dichter Bambushain verdrängt andere Bäume.",
 		&"tree_bamboo")
 	var palm: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.PALM]
 	t += _entry("Palme", _tree_facts(TreeResource.TreeType.PALM),
-		"Wächst nur auf Sand, dort %s-mal so schnell wie der Nadelbaum. Abseits vom Sand wächst sie nicht " \
+		"Kokospalme oder Fächerpalme, das ist nur ein anderes Aussehen. Wächst nur auf Sand, dort %s-mal so schnell wie der Nadelbaum. Abseits vom Sand wächst sie nicht " \
 		% _factor(float(palm.growth_home)) + "weiter und sprosst nicht.", &"tree_palm")
 	t += _entry("Dornbusch", _tree_facts(TreeResource.TreeType.THORN),
 		"In der Kampagne und auf manchen Karten. Ein Dickicht, durch das niemand kommt und auf dem " \
@@ -367,6 +367,8 @@ static func terrain_page() -> String:
 	t += _entry("Farn", "%s, nur ausgewachsen" % _tree_facts(TreeResource.TreeType.FERN),
 		("Unterwuchs, wächst auf Gras und Fels, nur nicht auf Sand, und doppelt so schnell wie der Nadelbaum. Auf freien " \
 		+ "Flächen breitet er sich auch doppelt so schnell aus, neben anderen Bäumen nur halb so gut. " \
+		+ "In den Farngebieten einer Karte keimt er ab und zu auch von selbst, ohne einen Farn in der Nähe. " \
+		+ "Es gibt zwei Arten, die sich nur im Aussehen unterscheiden. " \
 		+ "Junger Farn gibt kein Holz und wird bei Fällaufträgen stehen gelassen; wer dort baut, räumt " \
 		+ "ihn weg. Er hält niemanden auf. Feuer, Stürme und Bolzen vernichten ihn."), &"tree_fern")
 	return t
@@ -875,8 +877,9 @@ static func animals_page() -> String:
 			_num(Balance.ANIMAL_FLEE_RADIUS_MONKEY), _num(Balance.ANIMAL_FLEE_SPEED_MONKEY)], &"animal_monkey")
 	t += _entry("Plagetiere", "%d Leben, Affen %d" % [Balance.ANIMAL_HP_DEER * Balance.PLAGUE_HEALTH_FACTOR,
 			Balance.ANIMAL_HP_MONKEY * Balance.PLAGUE_HEALTH_FACTOR],
-		("Rötliche Rehe und Affen aus dem Zauber Stampede. Sie fressen den Wald, vermehren sich %s-mal so " \
-		+ "schnell, fliehen nicht und beißen zurück (%d Schaden, Affen %d). Ihr Nachwuchs ist auch dann eine Plage, " \
+		("Rötliche Rehe und Affen aus dem Zauber Stampede. Sie fressen den Wald und deine Holzstapel (keine Bretter), vermehren sich %s-mal so " \
+		+ "schnell, fliehen nicht und beißen zurück (%d Schaden, Affen %d), bei Fahrzeugen die Mannschaft, beim " \
+		+ "Dampfpanzer den Rumpf. Ihr Nachwuchs ist auch dann eine Plage, " \
 		+ "wenn das andere Elternteil wild ist.") % [_num(Balance.PLAGUE_BIRTH_FACTOR), Balance.PLAGUE_DAMAGE,
 			Balance.PLAGUE_DAMAGE_MONKEY], &"animal_plague")
 	t += _h("Jagd")
@@ -956,7 +959,7 @@ static func _spell_text(id: StringName) -> String:
 				% [_num(Balance.ANGEL_GOLEM_START_HEIGHT), _num(Balance.ANGEL_GOLEM_MAX_HEIGHT)]
 		&"stampede":
 			return ("%d Plagetiere, halb Affen, halb Rehe, fallen über die Bäume am Ziel her: vor jedem Jungen " \
-				+ "fressen sie zwei Holz vom nächsten Baum — auch von deinen. Sie vermehren sich %s-mal und " \
+				+ "fressen sie zwei Holz vom nächsten Baum oder Holzstapel — auch von deinen, nur keine Bretter. Sie vermehren sich %s-mal und " \
 				+ "wachsen %s-mal so schnell wie wilde Tiere, haben doppelte Lebenspunkte, fliehen nicht und beißen " \
 				+ "zurück. Jedes Junge eines Plagetiers ist wieder eine Plage. Erlegt geben sie nur " \
 				+ "in einem von zehn Fällen Fleisch.") % [Balance.STAMPEDE_ANIMALS, _num(Balance.PLAGUE_BIRTH_FACTOR),

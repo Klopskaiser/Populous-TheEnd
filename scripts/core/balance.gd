@@ -2499,8 +2499,13 @@ const VOLCANO_RIM_FRACTION: float = 0.55
 ## Rand und laeuft dann aussen hinunter.
 const VOLCANO_CRATER_DEPTH: float = 1.5
 ## Lebensdauer der Vulkanlava — laenger als LAVA_LIFETIME, weil es nur noch EINEN
-## Schwall gibt (Nutzervorgabe) und der dafuer weiter kommen soll.
-const VOLCANO_LAVA_LIFETIME: float = 8.0
+## Schwall gibt (Nutzervorgabe) und der dafuer weiter kommen soll. 8 -> 12 s
+## (Nutzervorgabe 2026-12-28): die Front braucht rund 9 s bis VOLCANO_LAVA_RANGE.
+const VOLCANO_LAVA_LIFETIME: float = 12.0
+## So weit laeuft die Lava ueber den Bergfuss (VOLCANO_RADIUS) hinaus, in Metern: 0,5 -> 3,5
+## (Nutzervorgabe 2026-12-28), ab der Mitte also 10,5 m. Muss mit dem halben Totem unter
+## TOTEM_SAFE_RADIUS bleiben.
+const VOLCANO_LAVA_RANGE: float = 3.5
 ## Lebensdauer der aktiven Vulkanzone (Lava/Stufenschaden).
 const VOLCANO_ZONE_LIFETIME: float = 20.0
 ## Gezählte Lavastöße je Ausbruch (robust gegen spätere Lifetime-Änderungen).
@@ -2511,14 +2516,15 @@ const VOLCANO_SURGE_COUNT: int = 1
 const VOLCANO_SURGE_INTERVAL: float = 3.5
 ## Feuerbaelle beim Ausbruch (Nutzervorgabe 2026-12-11): der Krater spuckt
 ## zusaetzlich zur Lava echte Katapultgeschosse (SiegeShot, gleicher Einschlag)
-## in zufaellige Richtungen, gezaehlt, vom Gipfel aus.
-const VOLCANO_BOMB_COUNT: int = 9
+## in zufaellige Richtungen, gezaehlt, vom Gipfel aus. 9 -> 14 (Nutzervorgabe 2026-12-28),
+## bei gleichem Abstand: der Krater spuckt also laenger.
+const VOLCANO_BOMB_COUNT: int = 14
 ## Weite waagerecht gemessen AB DEM BERGFUSS (VOLCANO_RADIUS), nicht ab der Mitte:
 ## der Hang beansprucht keine Reichweite, jeder Ball landet ausserhalb davon
 ## (Nutzervorgabe 2026-12-11). Ab der Mitte also 12 bis 19 m.
 const VOLCANO_BOMB_RANGE: float = 12.0
 const VOLCANO_BOMB_MIN_RANGE: float = 5.0
-## Zufaelliger Abstand zwischen zwei Baellen (s), 9 Baelle also ueber ~4 s.
+## Zufaelliger Abstand zwischen zwei Baellen (s), 14 Baelle also ueber ~7 s.
 const VOLCANO_BOMB_INTERVAL_MIN: float = 0.25
 const VOLCANO_BOMB_INTERVAL_MAX: float = 0.75
 
@@ -3101,7 +3107,8 @@ const TREE_REPRO_SAMPLE_SHARE: float = 0.12
 ## keine Einheit mehr zu sehen ist; mit 0,75 bleibt er bei 3,5 m.
 ## variants (optional, Nutzervorgabe 2026-12-28): gleichwertige Modelle desselben Typs, nur
 ## Optik; welches ein Baum zeigt, entscheidet seine Kachel. Nadelbaum = Fichte oder Kiefer,
-## Laubbaum = Linde oder Birke.
+## Laubbaum = Linde oder Birke, Bambus = grüner Horst oder Goldrohrbambus, Palme = Kokos- oder
+## Fächerpalme, Farn = Wurm- oder Adlerfarn (je Datei zwei Größen).
 const TREE_FULL_SCALE: float = 2.0
 const TREE_BAMBOO_FULL_SCALE: float = 1.5
 const TREE_TYPE_PARAMS: Array[Dictionary] = [
@@ -3118,10 +3125,12 @@ const TREE_TYPE_PARAMS: Array[Dictionary] = [
 	{ "home": "grass", "growth_home": 1.0, "growth_off": 0.0,  "repro_home": 3.0, "repro_off": 0.0,
 	  "max_stage": 2, "min_spacing": 1, "density_limit": 18, "home_only": true,
 	  "model": "models/trees/tree_bamboo.glb",
+	  "variants": ["models/trees/tree_bamboo.glb", "models/trees/tree_bamboo_gold.glb"],
 	  "stage_scales": [0.3, 0.9, TREE_BAMBOO_FULL_SCALE] },
 	{ "home": "sand", "growth_home": 1.5, "growth_off": 0.0,  "repro_home": 1.0, "repro_off": 0.0,
 	  "max_stage": 3, "min_spacing": 2, "density_limit": 6, "home_only": true,
 	  "model": "models/trees/tree_palm.glb",
+	  "variants": ["models/trees/tree_palm.glb", "models/trees/tree_palm_fan.glb"],
 	  "stage_scales": [0.28, 0.75, 1.4, TREE_FULL_SCALE] },
 	# Dornbusch (2026-12-21, Kampagne): wächst und vermehrt sich nicht, steht von
 	# Anfang an voll da (Stufe 2 = 2 Holz). "blocks" = Zellen um die eigene, die er
@@ -3140,6 +3149,7 @@ const TREE_TYPE_PARAMS: Array[Dictionary] = [
 	{ "home": "not_sand", "growth_home": 2.0, "growth_off": 0.0, "repro_home": 2.0, "repro_off": 0.0,
 	  "max_stage": 4, "min_spacing": 1, "density_limit": 6, "home_only": true,
 	  "model": "models/decor/ferns.glb", "undergrowth": true, "yields": [0, 0, 0, 0, 1],
+	  "variants": ["models/decor/ferns.glb", "models/decor/ferns_bracken.glb"],
 	  "stage_scales": [0.3, 0.5, 0.75, 1.0, 1.25] },
 	# Magische Dornen (Nutzervorgabe 2026-12-24, Mission I.5): sperren wie der Dornbusch, geben
 	# kein Holz und lassen sich nicht roden. "ram_only": nur die Flamme einer Feuerramme schadet
@@ -3159,6 +3169,13 @@ const FIRERAM_THORN_CLEAR_RADIUS: float = 5.0
 ## Faktor darauf.
 const FERN_TREE_RADIUS: int = 5
 const FERN_TREE_FACTOR: float = 0.5
+## Farn ohne Mutterfarn (Nutzervorgabe 2026-12-28): auf den Farnflächen der Karte
+## (MapFlora.share) keimt auf jeder freien, passenden Zelle im Mittel alle so viele Sekunden
+## ein Farn: Insel (960 solche Zellen) rund einer alle 90 s, Seenland drei, Kontinent dreizehn
+## je Minute. Es gelten dieselben Bedingungen
+## wie für Sprosse (Boden, Abstand, Dichte, Obergrenze, FERN_TREE_FACTOR neben Bäumen, Regen,
+## Baumwachstum).
+const FERN_WILD_SECONDS_PER_CELL: float = 90000.0
 ## Obergrenze der wilden Bäume auf den Skirmish-Karten (Nutzervorgabe 2026-12-22) nach
 ## Kartengröße: klein (144), mittel (288), riesig (432). Vorher überall 1000: die großen
 ## Karten waren damit nach 10 min bei 1-2 % der Fläche am Ende, die Insel hört von selbst
@@ -3849,13 +3866,13 @@ const ANIMAL_TREES_PER_ANIMAL: float = 2.0
 const ANIMAL_CAP_MAX: int = 500
 ## Plagetiere (Zauber Stampede, Nutzervorgabe 2026-12-22): vierfache Obergrenze, siebenfache
 ## Vermehrungs- und Wachstumsrate (am selben Tag vorher 4/4 und 8/10, mit langsameren Grundraten), doppelte Lebenspunkte. Sie fliehen vor niemandem (ausser
-## brennend), meiden keine Gebaeude und nehmen den naechsten Baum mit Holz, egal wem er dient.
+## brennend), meiden keine Gebaeude und nehmen den naechsten Baum oder Holzstapel mit Holz, egal wem er dient (keine Bretter).
 const PLAGUE_CAP_FACTOR: float = 4.0
 const PLAGUE_BIRTH_FACTOR: float = 7.0
 const PLAGUE_GROWTH_FACTOR: float = 7.0
 const PLAGUE_HEALTH_FACTOR: int = 2
 ## Wer ein Plagetier angreift, wird gebissen: Nahkampf wie ein Brave, der nur mit der Faust
-## schlaegt. Es gibt auf, wenn der Gegner weiter weg ist als der Leinenradius (m, auch ab dem
+## schlaegt; bei Fahrzeugen die aeussere Mannschaft, beim Dampfpanzer der Rumpf. Es gibt auf, wenn der Gegner weiter weg ist als der Leinenradius (m, auch ab dem
 ## Ort des Angriffs) oder PLAGUE_FIGHT_TIME Sekunden lang kein Schlag faellt.
 const PLAGUE_DAMAGE: int = MELEE_PUNCH
 ## Affen treffen mit jedem Schlag wie ein Tritt des Braves (Nutzervorgabe 2026-12-22).
@@ -3865,14 +3882,14 @@ const PLAGUE_FIGHT_LEASH: float = 20.0
 const PLAGUE_FIGHT_TIME: float = 8.0
 const PLAGUE_REPATH_INTERVAL: float = 1.0
 ## So viel Holz frisst ein Plagetier vor einem Jungen (Nutzervorgabe 2026-12-22; wilde Tiere 1).
-## Hat der Baum nur noch eins, genuegt das auch.
+## Hat der Baum oder Stapel nur noch eins, genuegt das auch.
 const PLAGUE_WOOD_PER_BIRTH: int = 2
 ## Ein erlegtes Plagetier gibt nur mit dieser Chance Fleisch (Nutzervorgabe 2026-12-22).
 const PLAGUE_MEAT_CHANCE: float = 0.1
 ## Paart sich ein wildes Tier mit einem erwachsenen Plagetier seiner Art in diesem Umkreis (m),
 ## ist das Junge eine Plage.
 const PLAGUE_MATE_RADIUS: float = 12.0
-## Suchringe (m) nach dem naechsten Baum, danach die ganze Karte; Trab zum Baum = Anteil des
+## Suchringe (m) nach dem naechsten Baum oder Holzstapel, danach die ganze Karte; Trab zum Baum = Anteil des
 ## Fluchttempos. Erste Geburt nach der Beschwoerung in hoechstens PLAGUE_FIRST_BIRTH Sekunden.
 const PLAGUE_FEED_RINGS: Array[float] = [8.0, 32.0]
 const PLAGUE_TROT: float = 0.5

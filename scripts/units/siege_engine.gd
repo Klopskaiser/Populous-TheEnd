@@ -401,6 +401,10 @@ func _hunt_reach() -> float:
 	return fire_range() * APPROACH_RANGE_FRACTION
 
 
+func too_close(point: Vector3) -> bool:
+	return _flat_dist(position, point) < MIN_RANGE
+
+
 func _hunt_in_reach(a: Animal, delta: float) -> void:
 	_hunt_striking = true
 	_bombard_point(a.position, delta, false, fire_range())

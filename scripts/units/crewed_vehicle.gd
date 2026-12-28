@@ -361,6 +361,34 @@ func body_covers(at: Vector3) -> bool:
 		and absf(dx * -head.z + dz * head.x) <= chassis_half_width
 
 
+## The point of the hull (flat, at the vehicle's height) nearest to `at`.
+func nearest_hull_point(at: Vector3) -> Vector3:
+	var head: Vector3 = _model_heading()
+	head.y = 0.0
+	head = head.normalized() if head.length_squared() > 0.000001 else Vector3(0, 0, 1)
+	var right: Vector3 = Vector3(-head.z, 0.0, head.x)
+	var d: Vector3 = at - position
+	return position + head * clampf(d.dot(head), -chassis_half_length, chassis_half_length) \
+		+ right * clampf(d.dot(right), -chassis_half_width, chassis_half_width)
+
+
+## A plague animal goes for this vehicle or its crew: does the vehicle fire at it (user spec
+## 2026-12-28)? It takes aim if it is free to. Only the ground vehicles do; false: the crew
+## has to defend itself.
+func fires_at_attacker(_a: Animal) -> bool:
+	return false
+
+
+## The members at their posts turn on `a`, which bites one of them, unless the vehicle is
+## driving or busy with another target.
+func crew_helps_against(a: Animal) -> void:
+	if state != State.IDLE and state != State.HUNT:
+		return
+	for m in crew:
+		if is_instance_valid(m) and m.state == State.CREW and m.siege_boarded:
+			m._defend_hunt(a)
+
+
 ## Flame contact (fire ram): the wooden vehicle catches fire properly — same
 ## as a fire-spell hit (units get the no-contact-damage burn instead).
 func scorch(source_pos: Vector3, source = null) -> void:

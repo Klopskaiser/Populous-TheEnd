@@ -189,3 +189,83 @@ func test_site_workers_clear_ferns_of_any_stage() -> void:
 	check(not hut.has_site_trees(), "the plot is clear (%d ticks)" % ticks)
 	check(wood == 1, "one wood from the full-grown one (%d)" % wood)
 	_free(w)
+
+
+## Ferns come up without a parent (user spec 2026-12-28), but only on the map's fern ground
+## and where a sprout could stand.
+func test_ferns_come_up_without_a_parent() -> void:
+	var w: Dictionary = _world()
+	var tm: TreeManager = w.tm
+	for i in range(600):
+		tm.tick(1.0)
+	check(tm.fern_count() == 0, "none where the map has no fern ground (missions, plateau)")
+	tm.fern_ground = func(c: Vector2i) -> float: return 1.0 if c.x < 64 else 0.0
+	var ticks: int = 0
+	while tm.fern_count() == 0 and ticks < 600:
+		tm.tick(1.0)
+		ticks += 1
+	check(tm.fern_count() > 0, "an empty map gets its first fern (%d s)" % ticks)
+	var first: TreeResource = tm.trees[0]
+	check(first.type == FERN and first.stage == 1 and tm.tree_cell(first).x < 64,
+		"a young one, on the fern ground")
+	_free(w)
+
+
+func test_wild_ferns_need_the_ground_of_a_sprout() -> void:
+	var w: Dictionary = _world()
+	var tm: TreeManager = w.tm
+	var td: TerrainData = w.td
+	tm.fern_ground = func(_c: Vector2i) -> float: return 1.0
+	var at: Vector2i = Vector2i(60, 60)
+	var open: float = tm.wild_fern_chance(at)
+	check_near(open, TreeManager.WILD_FERN_CHANCE, "open meadow", 0.000001)
+	var fir: TreeResource = tm.spawn_tree(at + Vector2i(Balance.FERN_TREE_RADIUS, 0), 4)
+	check_near(tm.wild_fern_chance(at), open * Balance.FERN_TREE_FACTOR, "a tree nearby halves it",
+		0.000001)
+	check_near(tm.wild_fern_chance(at + Vector2i(Balance.FERN_TREE_RADIUS, 0)), 0.0, "not on a tree")
+	tm.fell_tree(fir)
+	tm.add_growth_zone(w.nav.cell_to_world(at))
+	check_near(tm.wild_fern_chance(at), open * Balance.TREE_GROWTH_SPELL_FACTOR,
+		"the growth spell helps it too", 0.000001)
+	tm.growth_zones.clear()
+	var hut: Hut = w.tc.place_building(w.tribe, HUT_SCENE, at) as Hut
+	check(hut != null, "setup: a building site")
+	check_near(tm.wild_fern_chance(at + Vector2i.ONE), 0.0, "not on a building site")
+	var around: Vector2i = Vector2i(30, 30)
+	for i in range(int(Balance.TREE_TYPE_PARAMS[FERN].density_limit) + 1):
+		tm.spawn_tree(around + Vector2i(3 * (i % 3) - 3, 3 + 2 * (i / 3)), 4, FERN)
+	check_near(tm.wild_fern_chance(around), 0.0, "not into a thicket of ferns")
+	_free(w)
+	w = _world(4.0)
+	w.tm.fern_ground = func(_c: Vector2i) -> float: return 1.0
+	check_near(w.tm.wild_fern_chance(at), 0.0, "never on sand")
+	_free(w)
+
+
+func test_fern_ground_follows_the_map() -> void:
+	var td: TerrainData = MapGenerator.create_terrain("island", 7)
+	var ground: Callable = MapFlora.fern_ground("island", td, 7)
+	check(ground.is_valid(), "the island has fern ground")
+	var same: bool = true
+	for i in range(0, td.size, 7):
+		var c: Vector2i = Vector2i(i, td.size / 2)
+		same = same and is_equal_approx(ground.call(c), MapFlora.share("island", MapFlora.FERN, td, c, 7))
+	check(same, "the sections the start ferns are planted in")
+	check(not MapFlora.fern_ground("plateau", td, 7).is_valid(), "the plateau grows none")
+
+
+## Two looks per type, chosen by the cell, and each has a model.
+func test_bamboo_palm_and_fern_have_two_looks() -> void:
+	for t: TreeResource.TreeType in [TreeResource.TreeType.BAMBOO, TreeResource.TreeType.PALM, FERN]:
+		var seen: Dictionary = {}
+		for i in range(40):
+			var tree: TreeResource = TreeResource.new()
+			tree.type = t
+			tree.position = Vector3(float(i) + 0.5, 0.0, 9.5)
+			seen[tree.model_path()] = true
+			tree.free()
+		check(seen.size() == 2, "type %d shows both looks (%d)" % [t, seen.size()])
+		for path: String in seen:
+			check(ResourceLoader.exists("res://assets/" + path), "%s exists" % path)
+	for path: String in Balance.TREE_TYPE_PARAMS[FERN].variants:
+		check(TreeResource._load_fern_meshes(path).size() == 2, "two sizes in %s" % path)

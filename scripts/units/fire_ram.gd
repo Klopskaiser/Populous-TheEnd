@@ -607,6 +607,10 @@ func _hunt_reach() -> float:
 	return FIRE_RANGE * HOLD_RANGE_FRAC
 
 
+func too_close(point: Vector3) -> bool:
+	return _flat_dist(position, point) < FLAME_MIN_RANGE
+
+
 func _hunt_in_reach(a: Animal, delta: float) -> void:
 	_hunt_striking = true
 	_burn_point(a.position, delta, false, _flat_dist(position, a.position))

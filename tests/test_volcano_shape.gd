@@ -100,6 +100,37 @@ func test_the_volcano_got_wider() -> void:
 		"and its lava lives longer, so it runs further")
 
 
+## Nutzervorgabe 2026-12-28: die Lava läuft deutlich über den Bergfuß hinaus. Die Reichweite
+## allein genügt nicht — die Lebensdauer muss reichen, damit die Front auch ankommt und dort
+## noch glüht. Einem Totem im Sicherheitsabstand darf sie den Zugang nicht nehmen.
+func test_the_lava_runs_past_the_foot() -> void:
+	var w: Dictionary = _make_world()
+	var spell: VolcanoSpell = VolcanoSpell.new()
+	check(spell.execute(w.t0, Vector3(60.0, 6.0, 60.0), w.ctx), "the volcano was cast")
+	var smallest_front: float = 0.0
+	var glow_at_reach: float = 0.0
+	var elapsed: float = 0.0
+	while elapsed < Balance.VOLCANO_ZONE_LIFETIME:
+		w.um._tick_projectiles(TICK)
+		elapsed += TICK
+		for p in w.um.projectiles:
+			if not (p is LavaSurge) or (p as LavaSurge).max_radius <= SiegeShot.LAVA_RADIUS:
+				continue
+			var surge: LavaSurge = p
+			var front: float = INF
+			for r in surge._sector_radius:
+				front = minf(front, r)
+			smallest_front = maxf(smallest_front, front)
+			if front >= VolcanoZone.LAVA_REACH - 0.01 and surge.is_molten():
+				glow_at_reach += TICK
+	check_near(smallest_front, VolcanoSpell.RADIUS + Balance.VOLCANO_LAVA_RANGE,
+		"on flat ground every side of the lava reaches its full range", 0.05)
+	check(glow_at_reach >= 1.0, "and still glows there (%.1f s)" % glow_at_reach)
+	check(VolcanoZone.LAVA_REACH + float(Balance.TOTEM_FOOTPRINT.x) * 0.5 * TerrainData.CELL_SIZE
+		< Balance.TOTEM_SAFE_RADIUS, "a totem at the safe distance stays clear of the lava")
+	_free_world(w)
+
+
 # --- Der Krater im Gelände ----------------------------------------------------
 
 func test_casting_leaves_a_crater_in_the_terrain() -> void:
@@ -198,7 +229,7 @@ func test_a_single_surge_still_wrecks_a_building() -> void:
 ## VOLCANO_BOMB_COUNT Feuerbälle — echte Katapultgeschosse (SiegeShot) aus der
 ## Gipfelmitte in zufällige Richtungen. Die Weite zählt ab dem Bergfuß (der Hang
 ## beansprucht keine Reichweite): 5 bis 12 m außerhalb des Hangs.
-func test_the_eruption_spits_nine_catapult_fireballs() -> void:
+func test_the_eruption_spits_catapult_fireballs() -> void:
 	var w: Dictionary = _make_world()
 	var centre: Vector3 = Vector3(60.0, 6.0, 60.0)
 	var spell: VolcanoSpell = VolcanoSpell.new()

@@ -249,6 +249,11 @@ func _engage_on_sight(delta: float) -> bool:
 	return super._engage_on_sight(delta)
 
 
+func defend_against_animal(a: Animal, bitten: bool) -> void:
+	if not is_harvesting():
+		super.defend_against_animal(a, bitten)
+
+
 func _maybe_retaliate(attacker) -> void:
 	if is_harvesting():
 		return

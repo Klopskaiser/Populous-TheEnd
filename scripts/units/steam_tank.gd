@@ -755,6 +755,8 @@ func _tick_gun(delta: float) -> void:
 		elif _opportunity_building_ok(_opportunity_building):
 			_gun_target = _opportunity_building
 	if _gun_target == null:
+		if _animal_threat != null:
+			_fire_at_threat()
 		return
 	if _gun_target is Unit:
 		_track_target(_gun_target, delta)
@@ -796,8 +798,30 @@ func _hunt_reach() -> float:
 	return fire_range() * 0.9
 
 
-func _hunt_in_reach(_a: Animal, _delta: float) -> void:
+func _hunt_in_reach(a: Animal, delta: float) -> void:
 	_hunt_striking = true
+	if _flat_dist(_turret_pivot(), a.position) < min_range:
+		_back_off_from(a.position, delta)   # as from a unit
+
+
+## An animal biting the hull while the tank drives on: the gun takes it when no enemy unit or
+## building is in range (user spec 2026-12-28).
+var _animal_threat: Animal = null
+
+
+func defend_against_animal(a: Animal, bitten: bool) -> void:
+	super.defend_against_animal(a, bitten)
+	if state != State.HUNT:
+		_animal_threat = a
+
+
+func _fire_at_threat() -> void:
+	var a: Animal = _animal_threat
+	if a.state != Animal.State.FIGHT or a.foe != self or not a.is_alive() or (tribe != null and tribe.holds_fire):
+		_animal_threat = null
+		return
+	if _flat_dist(position, a.position) <= fire_range():
+		_fire_at_point(a.position)
 
 
 ## `u` untyped on purpose: the kept opportunity may have been freed since the last scan,

@@ -1699,6 +1699,11 @@ Schnellfeuer-Armbrust auf Rädern (`CrossbowFlak`, `FlakBolt`, Werte `Balance.FL
   Zu einem Gebäude fährt er einen Punkt `CLOSE_IN_MARGIN` (1 m) innerhalb der 12 m an und stellt
   ab, sobald er die 12 m unterschreitet (Fehlerbehebung 2026-12-13: Mit genau 12 m als Fahrziel
   blieb er bei einem Angriffsbefehl auf ein Gebäude knapp außerhalb stehen und schoss nie).
+  **Angriffsbefehl im Stand (Nutzervorgabe 2026-12-28, `CrossbowFlak._fire_from_here`, `_hunt_reach`):**
+  Ist er abgestellt und das angeklickte Ziel (Einheit, Tier oder Gebäude) in Reichweite, schießt er sofort
+  von dort und rückt nicht erst heran. Vorher nahm er für Tiere jenseits von 90 % der Reichweite (12,6 m)
+  auf und fuhr näher, bei Gebäuden jenseits von 12 m, wenn vom vorigen Ziel noch eine Anfahrt offen war.
+  Nur für ein Ziel außerhalb des Turmbogens (±100°) nimmt er weiterhin auf und dreht den Wagen.
 - **Aggro 16 m** (bis 2026-12-11 abends: nur Einheiten in Reichweite, Gebäude nur auf Befehl):
   - **Was er von hier treffen kann, zuerst (Nutzervorgabe 2026-12-13,
     `CrossbowFlak._engage_nearest`, `_hold_position_for`):** Er wählt in dieser Reihenfolge eine
@@ -2240,8 +2245,13 @@ vier wie die bisherige Schamanin.
     Wachstum** (erwachsen nach gut 21 s, `PLAGUE_GROWTH_FACTOR`; beides am selben Tag vorher 4/4 und 8/10 bei langsameren
     Grundraten), **doppelte Lebenspunkte** (60, Affe 40).
   - **Keine Scheu:** sie fliehen nur, wenn sie brennen, lassen sich vom Rudel nicht anstecken und meiden keine Gebäude.
-  - **Der nächste Baum mit Holz**, egal wo, wem er dient und ob ihn ein Holzfäller beansprucht (`_feed_plague`:
+  - **Der nächste Baum mit Holz**, egal wo, wem er dient und ob ihn ein Holzfäller beansprucht (`_to_nearest_food`:
     Suchringe 8 und 32 m, dann die ganze Karte), im Trab und auf einem Weg um Hindernisse (`Animal.path`).
+  - **Auch Holzstapel (Nutzervorgabe 2026-12-28):** liegt ein Stapel mit Holz näher als der nächste Baum, fressen sie
+    davon (`Animal.feed_pile`, `AnimalManager.wood_pile_manager`), ebenfalls zwei Holz je Jungem. Es zählt jeder Stapel, ob lose, vor Baustelle,
+    Fabrik oder Sägewerk oder als Vorrat in Holzstation und Tierzucht. **Bretter fressen sie nicht**: aus einem gemischten Stapel nur das Holz,
+    reine Bretterstapel lassen sie liegen. Brennende Stapel meiden sie; ist der Stapel weg, bevor sie fertig sind, gibt es kein Junges. Wilde Tiere
+    fressen weiter nur von Bäumen. Die Obergrenze hängt weiter allein an den Bäumen.
   - **Junge sind Plage, wenn ein Elternteil es ist** (`plague_birth`): die Mutter, ein Erwachsenes ihres Rudels
     oder ein erwachsenes Plagetier ihrer Art in 12 m (`PLAGUE_MATE_RADIUS`). So stecken sie auch wilde Rudel an.
   - **Zwei Holz je Jungem** (Nutzervorgabe 2026-12-22, `PLAGUE_WOOD_PER_BIRTH`; wilde Tiere eins). Hat der Baum nur
@@ -2250,11 +2260,21 @@ vier wie die bisherige Schamanin.
   - **Gegenwehr** (`Animal.State.FIGHT`, `_tick_fight`): wer eines angreift, wird verfolgt und gebissen, **6 Schaden
     alle 0,8 s** wie ein Brave, der nur mit der Faust schlägt; Affen **8** wie ein Tritt (Nutzervorgabe 2026-12-22,
     `PLAGUE_DAMAGE`, `PLAGUE_DAMAGE_MONKEY`). Es wehrt sich nur das getroffene Tier. Es lässt ab,
-    wenn der Gegner über 20 m weg ist oder 8 s lang kein Schlag fällt. Keine Gegner sind Fahrzeuge, Luftschiffe, wer
-    im Turm oder Gebäude steht, und Zauber ohne Schützen. Eine untätige Einheit, die gebissen wird, schlägt zurück.
+    wenn der Gegner über 20 m weg ist oder 8 s lang kein Schlag fällt. Keine Gegner sind Luftschiffe samt Insassen, wer
+    im Turm oder Gebäude steht, und Zauber ohne Schützen.
     Kämpfe stehen nicht im Spielstand (danach grasen sie).
     Eigenes Sheet `attack` (8 Bilder, 0,8 s = ein Schlagtakt, startet mit jedem Schlag): die Hirschkuh steigt und
     schlägt mit den Vorderhufen, der Hirsch stößt mit dem Geweih, der Affe drischt mit beiden Händen.
+  - **Gegenwehr gegen Fahrzeuge (Nutzervorgabe 2026-12-28, vorher gar nicht):** Trifft ein Katapult, eine Feuerramme oder ein
+    Bolzenwerfer, geht das Tier auf das nächste Mitglied der äußeren Mannschaft los (`AnimalManager._foe_for`), nach dessen Tod auf das
+    nächste (`Animal.foe_vehicle`). Dampfpanzer haben keine äußere Mannschaft, dort beißt es den Rumpf (`nearest_hull_point`).
+  - **Angreifende Plagetiere sind Gegner (Nutzervorgabe 2026-12-28, `Unit.defend_against_animal`):** Das Ziel wehrt sich nach den Regeln wie gegen
+    feindliche Einheiten. Wer untätig ist, auf Angriffsmarsch ist oder ein Gebäude angreift, kämpft und macht danach weiter; wer nur
+    marschiert, erst beim dritten Biss; wer arbeitet, arbeitet weiter; wer schon ein Ziel hat, behält es. Fleisch bringt die Gegenwehr nicht.
+    **Fahrzeuge** feuern, sobald das Tier auf die Mannschaft zuläuft und in Reichweite ist (`GroundVehicle.fires_at_attacker`), fahren ihm aber
+    nicht nach. Vorrang haben Fahrbefehl, befohlenes Gebäude und vorhandenes Ziel; bei „Feuer einstellen“ schießen sie nicht. Das gebissene Mitglied
+    kämpft von Hand; kann das Fahrzeug nicht feuern (Tier zu nah), helfen die übrigen mit (`crew_helps_against`), danach kehren alle auf ihre Posten
+    zurück. Der Dampfpanzer schießt auch in Fahrt auf ein Tier an seinem Rumpf, wenn kein feindliches Ziel in Reichweite ist (`_animal_threat`).
   - Jagd und Flächenschaden wie bei wilden Tieren, **Fleisch aber nur in einem von zehn Fällen** (Nutzervorgabe
     2026-12-22, `PLAGUE_MEAT_CHANCE`, `AnimalManager.yields_meat`): sonst nimmt der Brave gleich das nächste Tier.
     Gezeichnet mit denselben Sprites, rötlich getönt.
@@ -2593,6 +2613,10 @@ vier wie die bisherige Schamanin.
   Laden sieht der Wald gleich aus. Die Planeten im Kampagnenmenü mischen sie ebenso (`DiscPlanet._scatter_trees`).
   Gebaut von `tools/gebaeude/modelle/wald.py`, 148 bis 192 Dreiecke. Im Handbuch heißt die Tanne jetzt „Nadelbaum“;
   wo diese Spezifikation „Tanne“ sagt, ist der Nadelbaum gemeint.
+  Am selben Tag (Nutzervorgabe) auch für **Bambus** (grüner Horst oder Goldrohrbambus, `tree_bamboo_gold.glb`), **Palme**
+  (Kokospalme oder Fächerpalme, `tree_palm_fan.glb`) und **Farn** (Wurmfarn aus `ferns.glb` oder Adlerfarn,
+  `decor/ferns_bracken.glb`, je zwei Größen). Hier bleiben die bisherigen Modelle und die neuen kommen dazu. Die Farne der
+  Dornwildnis (Bodendeko) zeigen weiter nur den Wurmfarn.
 - **Baummodelle** (Nutzervorgabe 2026-12-06; Tanne und Laubbaum seit 2026-12-28 ersetzt, siehe oben): Tanne, Laubbaum und Bambus
   (`assets/models/trees/tree.glb`, `tree_leaf.glb`, `tree_bamboo.glb`) baut ebenfalls
   `tools/gebaeude/gebaeude_bauen.py` (`-- baeume`), mit eigenen 64-px-Texturen, Low-Poly
@@ -2792,6 +2816,13 @@ vier wie die bisherige Schamanin.
   und Wirbelstürme wie bei jedem Baum.
 - **Wachstum** immer doppelt so schnell wie die Tanne. **Vermehrung** doppelt so schnell; steht ein anderer Baum
   höchstens `FERN_TREE_RADIUS` (5) Zellen entfernt, halbiert sich die Chance (`TreeManager.repro_chance`).
+- **Ohne Mutterfarn** (Nutzervorgabe 2026-12-28: „auch spontan wachsen auf den Flächen, wo er sonst wächst“): Im Skirmish
+  und im Überleben keimt Farn von selbst in den Farnabschnitten der Karte (`MapFlora.share`, dieselben wie beim Start; §3
+  „Abschnitte der Skirmish-Karten“). Er kommt also wieder, wo Feuer oder Arbeiter den letzten genommen haben. Die Zelle muss einen Spross
+  tragen können: freier Boden, kein Sand, kein Bauplatz, nicht verbrannt, Abstand, höchstens 6 Farne in der Nachbarschaft, Platz unter
+  der Obergrenze. Neben Bäumen halbe Chance, Regen und „Baumwachstum“ wirken mit (`TreeManager.wild_fern_chance`). Tempo:
+  je passende Zelle im Mittel alle `FERN_WILD_SECONDS_PER_CELL` (90 000 s), das sind auf der Insel einer in rund 90 s,
+  auf dem Seenland drei und auf dem Kontinent dreizehn je Minute. Auf dem Plateau (kein Farn vorgesehen) und in der Kampagne keimt keiner.
 - **Kein Hindernis:** Einheiten laufen hindurch, auch die KI baut darüber. Auf einem **Bauplatz** räumen die Arbeiter
   alle Farne jeder Stufe ab (`TreeManager.clear_tree`, 0,8 s je jungem Farn), Holz gibt nur der ausgewachsene. Das
   gilt seitdem auch für Setzlinge auf dem Bauplatz: ein Hieb, kein Holz.
@@ -3409,7 +3440,7 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 | 4 | **Landbridge (Landbrücke)** | 140 | 4 | 10 m | Kein Schaden. Hebt Terrain in **breiter Linie** an: über Wasser auf Küstenniveau, sonst auf das Niveau des Zielpunkts; bei Höhendifferenz entsteht eine **begehbare Schräge** (→ Laufzeit-Terrainverformung, §3). |
 | 5 | **Tornado** | 220 | 3 | 11 m | Windhose (8 s), wandert zufällig; der Wirkbereich ist ein **Trichter**: am Boden 2,2 m, zur Spitze hin auf das **1,7-Fache** aufgeweitet (`TornadoVortex.TOP_WIDEN`, also 3,7 m Mündung) — fliegende Ziele und Luftschiffe fängt er also deutlich weiter außen als Fußtruppen, und die Hochgewirbelten kreisen oben auf dem breiteren Radius; über Gebäuden **+1 Zerstörungsstufe alle 2 s**. Einheiten im Weg werden zur Spitze **hochgewirbelt**, kurz mitgetragen und mit hoher Geschwindigkeit **weggeschleudert** (Sturzschaden ½ Brave-Leben + Rollschaden; ins Wasser = Sofort-Tod). Ungehärtete Golems, deren Trefferkreis den Bodenkreis berührt, verlieren **20 LP/s** (`TORNADO_GOLEM_DPS`, 2026-12-22). |
 | 6 | **Erdbeben** | 360 | 2 | 12 m | Hebt/senkt das Terrain entlang einer zufälligen Verwerfung (Laufzeit-Verformung), beschädigt Gebäude. |
-| 7 | **Vulkan** | 1500 | 1 | 12 m | Hebt einen **Vulkan mit echtem Krater** (10k): Radius 7 m, höchster Ring ist der Kraterrand bei 0,55 × Radius, innen eine 1,5 m tiefe Mulde. Die Lava quillt in der Mulde hoch, tritt über den Rand und läuft außen hinunter — **ein** großer Schwall mit längerer Lebensdauer. Danach füllt sich die Mulde zum kleinen runden Gipfelplateau. Ab dem Ausbruch spuckt der Krater zusätzlich **9 Feuerbälle** (Nutzervorgabe 2026-12-11, `VolcanoZone._spit_fireball`, `VOLCANO_BOMB_*`): echte Katapultgeschosse (`SiegeShot`, gleicher Einschlag mit Schockwelle, Lavapfütze und Gebäudeschaden, Look des Katapultsteins) aus der Gipfelmitte in zufällige Richtungen, alle 0,25–0,75 s einer. Die Weite zählt waagerecht **ab dem Bergfuß** (`VOLCANO_RADIUS`), der Hang beansprucht keine Reichweite: 5–12 m außerhalb des Hangs, also 12–19 m ab der Mitte, flächengleich verteilt; jeder Ball fliegt in seinen eigenen 40°-Sektor (Reihenfolge und Winkel darin zufällig), damit keine Seite leer bleibt; Landepunkte außerhalb der Scheibe werden neu gewürfelt. Ohne Schützen: eigene Gebäude des Zaubernden bleiben verschont (Katapultregel), die Schockwelle trifft alle Einheiten. Gilt auch für die herrenlosen Vulkane der Vulkanwelt. Teuerster Zauber. |
+| 7 | **Vulkan** | 1500 | 1 | 12 m | Hebt einen **Vulkan mit echtem Krater** (10k): Radius 7 m, höchster Ring ist der Kraterrand bei 0,55 × Radius, innen eine 1,5 m tiefe Mulde. Die Lava quillt in der Mulde hoch, tritt über den Rand und läuft außen hinunter — **ein** großer Schwall mit längerer Lebensdauer. Seit 2026-12-28 (Nutzervorgabe) läuft er bis 3,5 m über den Bergfuß hinaus (`VOLCANO_LAVA_RANGE`, vorher 0,5), also 10,5 m ab der Mitte, und lebt 12 statt 8 s (`VOLCANO_LAVA_LIFETIME`). Danach füllt sich die Mulde zum kleinen runden Gipfelplateau. Ab dem Ausbruch spuckt der Krater zusätzlich **14 Feuerbälle** über rund 7 s (Nutzervorgabe 2026-12-11, bis 2026-12-28 waren es 9 über rund 4 s; `VolcanoZone._spit_fireball`, `VOLCANO_BOMB_*`): echte Katapultgeschosse (`SiegeShot`, gleicher Einschlag mit Schockwelle, Lavapfütze und Gebäudeschaden, Look des Katapultsteins) aus der Gipfelmitte in zufällige Richtungen, alle 0,25–0,75 s einer. Die Weite zählt waagerecht **ab dem Bergfuß** (`VOLCANO_RADIUS`), der Hang beansprucht keine Reichweite: 5–12 m außerhalb des Hangs, also 12–19 m ab der Mitte, flächengleich verteilt; jeder Ball fliegt in seinen eigenen Sektor (Vollkreis geteilt durch die Zahl der Bälle, Reihenfolge und Winkel darin zufällig), damit keine Seite leer bleibt; Landepunkte außerhalb der Scheibe werden neu gewürfelt. Ohne Schützen: eigene Gebäude des Zaubernden bleiben verschont (Katapultregel), die Schockwelle trifft alle Einheiten. Gilt auch für die herrenlosen Vulkane der Vulkanwelt. Teuerster Zauber. |
 | 8 | **Feuerregen** | 775 | 2 | 12 m | **Dauerregen statt Salve** (10k): 20 s lang fallen Bälle in zufälligen Abständen (Ø 0,3 s) auf zufällige Punkte im Umkreis von 7,2 m. Je Ball 20/10 HP, **kein** Hochwirbeln, dafür **Brand** und **20 HP Gebäudeschaden** (= ein Kriegerschlag). **Kennt keine Freunde** (2026-09-06, `FireballBolt.friendly_fire`): Schaden, Brand, Rückstoß und Gebäudeschaden treffen **auch eigene Einheiten und Gebäude** — nur der **Panik-Ring** für Zuschauer außerhalb der Einschläge bleibt gegnerisch (Brennende panieren ohnehin). Die KI lässt die Salve aus, wenn eine eigene Einheit im Zielgebiet steht. Über ~100 Bälle fallen Gebäude — gewollt (waren ~67, bis die Gebäude-HP am 2026-09-08 um 50 % stiegen; der Ballschaden blieb bewusst fest). |
 | 9 | **Ebene** | 280 | 3 | 10 m | Ebnet das Zielquadrat exakt ein (harte Kanten). |
 | 10 | **Absinken** | 320 | 3 | 11 m | Senkt das Zielgebiet ab (nie unter den Meeresboden). |
@@ -3717,7 +3748,7 @@ Zauber 19 (`scripts/spells/stampede_spell.gd`, `StampedeSpell`), eine Tierplage,
   gesperrt**. Wirkkreis 15 m am Mauszeiger (anfangs 6 m), Symbol rennender Hirsch.
 - **Effekt:** am Ziel erscheinen **16 Plagetiere** (`STAMPEDE_ANIMALS`, anfangs 20), 8 Affen und 8 Rehe, in vier Gruppen
   zufällig über das Feld verstreut (`_cluster_spot`, möglichst 8 m auseinander). **Jedes Tier läuft sofort zum nächsten
-  Baum** (`_to_nearest_tree`), nicht nur die Mütter (`AnimalManager.spawn_plague` über `AnimalHarm`). Die Beschwörung zählt nicht gegen die Obergrenze.
+  Baum oder Holzstapel** (`_to_nearest_food`), nicht nur die Mütter (`AnimalManager.spawn_plague` über `AnimalHarm`). Die Beschwörung zählt nicht gegen die Obergrenze.
   Auf Wasser scheitert der Zauber, die Ladung bleibt.
 - **Baumzerstörung kommt aus dem Vermehrungsdrang:** einen eigenen Schaden gibt es nicht, jedes Junge kostet zwei Holz.
   Verhalten, Obergrenze und Gegenwehr der Plagetiere: §4 „Plagetiere“.
