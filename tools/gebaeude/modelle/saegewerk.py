@@ -25,7 +25,8 @@ Aufbau (von links nach rechts, wie die Standardkamera es von Sueden sieht):
     Schieberkasten auf einem Steinbett, Kreuzkopf, Kolbenstange.
   - Rechts hinten der stehende Kessel auf gemauertem Feuerkasten (Feuertuer mit Glut nach
     Sueden), Dampfrohr aus Kupfer zum Schieberkasten, Schornstein bis 4,30 m (unter der
-    Infoleiste), Kranz aus Kupfer, dunkler Schlund ohne Glut. Nach dem Vergroessern endet
+    Infoleiste), rund mit zwoelf Ecken wie an der Dampfhalle (seit 2026-12-28, vorher
+    sechs), Kranz aus Kupfer, dunkler Schlund ohne Glut. Nach dem Vergroessern endet
     er bei 4,77 m, knapp unter dem Feuertempel (4,95 m).
   - Vorn rechts ein Wasserfass, hinten links ein Haufen Saegespaene.
 
@@ -152,7 +153,10 @@ DACH_V, DACH_H = (-0.30, 3.40), (2.00, 2.40)    # Pultdach (y, z) vorn und hinte
 XS, YS = -1.05, 0.20            # Gatter: Mitte, Ebene
 XC, ZC = 0.08, 0.70             # Welle (laengs Y): x, Hoehe
 YW = -0.78                      # Schwungrad
-BX, BY = 2.20, 0.80             # Kessel
+BX, BY = 2.14, 0.90             # Kessel (groesser seit 2026-12-28, Nutzervorgabe)
+KF, KM = 0.80, 0.72             # Radius Feuerkasten, Kesselmantel (vorher 0,66 und 0,58)
+KS = 0.24                       # Radius Schornstein (vorher 0,13)
+SCHLOT_SEG = 12                 # Ecken des runden Schornsteins (wie SEG der Dampfhalle)
 YZ = -0.64                      # Zylinderachse (y), Hoehe ZC
 KR, KW0 = 0.16, 115.0           # Gatterkurbel: Radius, Winkel in Ruhe (Grad, von +x nach +z)
 KRD, KWD0 = 0.25, 25.0          # Dampfkurbel am Schwungrad
@@ -344,25 +348,31 @@ def _halle(b, t):
         dreh(b, [(0.22, 0.0), (0.22, 0.62)], 'eisen', seg=8, deckel='beide')
     kiste(b, (1.80, YZ, ZC + 0.28), (0.40, 0.22, 0.16), 'eisen')                      # Schieberkasten
     effekt('sawmill', 'rauch', T((1.80, YZ, ZC + 0.42)), staerke=0.45, farbe=(0.93, 0.93, 0.90))
-    rohr(b, [(1.80, YZ, ZC + 0.34), (1.82, YZ + 0.08, 1.72), (2.02, BY - 0.52, 1.80)], 0.045,
+    rohr(b, [(1.80, YZ, ZC + 0.34), (1.82, YZ + 0.08, 1.72), (2.02, BY - KM + 0.05, 1.80)], 0.045,
          'saegewerk_kupfer', seg=4, enden=False)
 
     # --- Kessel: Feuerkasten, Mantel, Schornstein ------------------------------------------
     # Zehneck, eine Flaeche zeigt genau nach Sueden (Feuertuer, Schild), eine nach Ostsuedost
     with trafo(b, Matrix.Translation((BX, BY, 0))):
-        dreh(b, [(0.66, 0.0), (0.66, 0.50), (0.58, 0.56)], 'stein', seg=10)
-        dreh(b, [(0.58, 0.56), (0.58, 2.00), (0.42, 2.22), (0.14, 2.30)], 'saegewerk_kessel', seg=10)
-        dreh(b, [(0.14, 2.30), (0.13, 3.95)], 'eisen', seg=6)
-        dreh(b, [(0.13, 3.95), (0.21, 4.05), (0.21, 4.15)], 'saegewerk_kupfer', seg=6)
-        dreh(b, [(0.19, 4.12)], 'dunkel', seg=6, deckel='oben')
+        dreh(b, [(KF, 0.0), (KF, 0.54), (KM, 0.60)], 'stein', seg=10)
+        dreh(b, [(KM, 0.60), (KM, 2.25), (0.54, 2.50), (KS + 0.01, 2.62)], 'saegewerk_kessel', seg=10)
+        # Rund wie die Schornsteine der Dampfhalle (Nutzervorgabe 2026-12-28): zwoelf Ecken,
+        # glatt schattiert, oben ein Rand aus Kupfer um den versenkten dunklen Schlund
+        dreh(b, [(KS + 0.02, 2.58), (KS, 3.93)], 'eisen', seg=SCHLOT_SEG)
+        dreh(b, [(KS, 3.93), (KS + 0.10, 4.03), (KS + 0.10, 4.15)], 'saegewerk_kupfer', seg=SCHLOT_SEG)
+        ring = lambda r: [p[:2] for p in kreis(r, 0.0, SCHLOT_SEG)]
+        aussen, innen = ring(KS + 0.10), ring(KS + 0.03)
+        band(b, aussen + aussen[:1], innen + innen[:1], 4.15, 'saegewerk_kupfer')
+        wand(b, (innen + innen[:1])[::-1], 3.97, 4.15, 'dunkel')
+        poly(b, [(x, y, 3.97) for x, y in innen], 'dunkel', (0, 0, 1))
     effekt('sawmill', 'rauch', T((BX, BY, 4.17)), staerke=0.9)
-    yt = BY - 0.66 * math.cos(math.radians(18)) - 0.008
-    poly(b, [(BX - 0.17, yt, 0.10), (BX + 0.17, yt, 0.10), (BX + 0.17, yt, 0.40), (BX - 0.17, yt, 0.40)],
+    yt = BY - KF * math.cos(math.radians(18)) - 0.008
+    poly(b, [(BX - 0.20, yt, 0.10), (BX + 0.20, yt, 0.10), (BX + 0.20, yt, 0.45), (BX - 0.20, yt, 0.45)],
          'glut', (0, -1, 0))
-    am = 0.58 * math.cos(math.radians(18)) + 0.03
-    scheibe(b, (BX, BY - am, 1.32), 0.28, 'stamm_saege', (0, -1, 0), seg=10, uv_rund=True)
+    am = KM * math.cos(math.radians(18)) + 0.03
+    scheibe(b, (BX, BY - am, 1.50), 0.34, 'stamm_saege', (0, -1, 0), seg=10, uv_rund=True)
     ws = math.radians(-18)
-    scheibe(b, (BX + am * math.cos(ws), BY + am * math.sin(ws), 1.32), 0.28, 'stamm_saege',
+    scheibe(b, (BX + am * math.cos(ws), BY + am * math.sin(ws), 1.50), 0.34, 'stamm_saege',
             (math.cos(ws), math.sin(ws), 0), seg=10, uv_rund=True)
 
     # --- Schilde am Schuppen: linke Wand, Rueckwand ----------------------------------------
