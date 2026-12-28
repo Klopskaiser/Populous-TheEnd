@@ -2,9 +2,10 @@
 
 Footprint 5 x 5 (Balance.WARRIOR_CAMP_FOOTPRINT), Eingang nach -Y.
 Ein kleines Fort: Palisade aus gespitzten Staemmen im Hufeisen um einen Hof, vorn ein
-Balkentor, hinten links ein gedrungener Wehrturm aus Feldstein mit Holzkragen und
-Kegeldach, hinten rechts die Mannschaftshuette (Fachwerk, Schindeldach). Im Hof ein
-Uebungspfahl mit Strohbalg und in der Mitte ein Feuerbecken. Die Turmtuer zeigt nach
+Balkentor, hinten links ein gedrungener Wehrturm als Blockbau mit Eckpfosten, Luken im Holzkragen und
+Kegeldach, hinten rechts die Mannschaftshuette (Blockwaende, Schindeldach). Im Hof ein
+Uebungspfahl mit Strohbalg und in der Mitte ein Feuerbecken. Seit 2026-12-28 ohne Feldstein
+und Lehm (Nutzervorgabe: weniger Stein, mehr Holz); nur das Feuerbecken ist noch aus Stein. Die Turmtuer zeigt nach
 Sueden zum Tor, ein Brettersteg fuehrt ueber den Sockelanlauf zur Schwelle.
 
 Aus dem Gebaeudeskript (scripts/buildings/warrior_camp.gd, training_building.gd):
@@ -74,6 +75,99 @@ def tex_palisade(rng):
 textur_neu('kaserne_palisade', tex_palisade, kachel_m=1.0, beidseitig=True)
 
 
+# --- Blockbau (Nutzervorgabe 2026-12-28: weniger Stein, mehr Holz): vier liegende Staemme je
+# Kachel, geschaelt und heller als die Palisade, damit sich Turm und Huette davon abheben
+
+def tex_stammwand(rng):
+    n = 4
+    k = np.floor(YY * n).astype(int) % n
+    fu = YY * n - np.floor(YY * n)
+    col = farbe(158, 120, 78) * (0.84 + 0.28 * rng.random((n, 1)))[k]
+    col *= (1 + 0.12 * rausch(rng, 4, 70) + 0.05 * rausch(rng, 12, 150))[..., None]
+    col *= (0.52 + 0.48 * np.sin(math.pi * fu) ** 0.6)[..., None]          # runde Staemme
+    return mische(col, farbe(34, 25, 17), glatt(0.08, 0.03, np.minimum(fu, 1 - fu)))
+
+
+textur_neu('kaserne_stammwand', tex_stammwand, kachel_m=0.86)
+
+
+def tex_flamme(rng):
+    """Flamme ueber die ganze Hoehe (v = 0 Fuss, 1 Spitze): hellgelb, orange, rote Spitzen."""
+    v = 1 - YY + 0.05 * rausch(rng, 5, 2)
+    col = mische(np.ones((N, N, 3)) * farbe(255, 214, 96), farbe(250, 142, 30), glatt(0.05, 0.38, v))
+    col = mische(col, farbe(206, 58, 16), glatt(0.38, 0.88, v))
+    return col * (1 + 0.05 * rausch(rng, 12, 4))[..., None]
+
+
+textur_neu('kaserne_flamme', tex_flamme, kachel_m=1.0, leucht=0.7)
+
+
+FLAMME = ((0.0, 0.70), (0.09, 0.93), (0.20, 1.0), (0.34, 0.78), (0.50, 0.50), (0.67, 0.29), (0.84, 0.13))
+
+
+def flamme(b, z, r, h, seg, profil=FLAMME):
+    """Eine einzelne Flamme (Tropfen): unten bauchig, oben in einer S-Form ausgezogen. Drei
+    flache Grate winden sich nach oben, damit sie von allen Seiten lebendig aussieht."""
+    def achse(t):                              # Mittellinie: erst nach links, die Spitze nach rechts
+        return h * (0.13 * t * t - 0.16 * math.sin(math.pi * t) * t), h * 0.07 * math.sin(2 * math.pi * t) * t
+    ringe = []
+    for t, f in profil:
+        mx, my = achse(t)
+        dreh_w = 1.5 * t
+        ringe.append((t, [(mx + r * f * (1 + 0.22 * math.cos(3 * w)) * math.cos(w + dreh_w),
+                           my + r * f * (1 + 0.22 * math.cos(3 * w)) * math.sin(w + dreh_w), z + h * t)
+                          for w in (2 * math.pi * k / seg for k in range(seg))]))
+    vv = lambda t: 0.04 + 0.92 * t
+    for (ta, ra), (tb, rb) in zip(ringe, ringe[1:]):
+        for k in range(seg):
+            j = (k + 1) % seg
+            u0, u1 = k / seg, (k + 1) / seg
+            b.flaeche([ra[k], ra[j], rb[j]], [(u0, vv(ta)), (u1, vv(ta)), (u1, vv(tb))], 'kaserne_flamme')
+            b.flaeche([ra[k], rb[j], rb[k]], [(u0, vv(ta)), (u1, vv(tb)), (u0, vv(tb))], 'kaserne_flamme')
+    ta, ra = ringe[-1]
+    for k in range(seg):
+        b.flaeche([ra[k], ra[(k + 1) % seg], (*achse(1.0), z + h)],
+                  [(k / seg, vv(ta)), ((k + 1) / seg, vv(ta)), ((k + 0.5) / seg, vv(1.0))], 'kaserne_flamme')
+
+
+def ecke_verkleiden(b, w, r0, z0, r1, z1, breit=0.11, dick=0.045):
+    """Pfosten aussen um eine Ecke des Turmachtecks (Winkel w), folgt der Verjuengung."""
+    def umriss(r, z):
+        c = Vector((math.cos(w), math.sin(w)))
+        pts = []
+        for sg in (-1, 1):
+            wn = w + sg * math.pi / 8                       # Normale der Nachbarflaeche
+            n, t = Vector((math.cos(wn), math.sin(wn))), Vector((-math.sin(wn), math.cos(wn))) * sg
+            p = c * r + t * breit
+            pts.append([p, p + n * dick])
+        mitte = c * (r + dick / KOS)
+        return [(*p, z) for p in (pts[0][0], pts[0][1], mitte, pts[1][1], pts[1][0])]
+    u, o = umriss(r0, z0), umriss(r1, z1)
+    for i in range(4):
+        m = (Vector(u[i]) + Vector(u[i + 1])) / 2
+        q = (Vector(u[i + 1]) - Vector(u[i]))
+        poly(b, [u[i], u[i + 1], o[i + 1], o[i]], 'balken', (q.y, -q.x, 0))
+
+
+def torfluegel(b, sx):
+    """Offener Torfluegel, 8 cm dick, zur Hofseite mit zwei Querriegeln."""
+    a, c = Vector((sx * 0.68, TOR_Y + 0.10, 0)), Vector((sx * 0.86, TOR_Y + 0.80, 0))
+    u = (c - a).normalized()
+    n = Vector((-sx, 0.26, 0)).normalized()                 # zur Torweg-Mitte
+    n = (n - u * n.dot(u)).normalized()
+    l, d, z0, z1 = (c - a).length, 0.08, 0.04, 1.60
+    p = lambda s, z, t: a + u * s - n * t + Vector((0, 0, z))
+    poly(b, [p(0, z0, 0), p(l, z0, 0), p(l, z1, 0), p(0, z1, 0)], 'bretter', n)
+    poly(b, [p(0, z0, d), p(l, z0, d), p(l, z1, d), p(0, z1, d)], 'bretter', -n)
+    poly(b, [p(0, z1, 0), p(l, z1, 0), p(l, z1, d), p(0, z1, d)], 'balken', (0, 0, 1))
+    poly(b, [p(l, z0, 0), p(l, z1, 0), p(l, z1, d), p(l, z0, d)], 'balken', u)
+    for z in (0.36, 1.18):                                  # Riegel: Vorderseite und Oberkante
+        poly(b, [p(0.02, z, -0.03), p(l - 0.02, z, -0.03), p(l - 0.02, z + 0.13, -0.03), p(0.02, z + 0.13, -0.03)],
+             'balken', n)
+        poly(b, [p(0.02, z + 0.13, -0.03), p(l - 0.02, z + 0.13, -0.03), p(l - 0.02, z + 0.13, 0), p(0.02, z + 0.13, 0)],
+             'balken', (0, 0, 1))
+
+
 def versetzen(pfad, d):
     """Pfad um d nach rechts der Laufrichtung versetzt (= aussen, wenn der Pfad gegen den
     Uhrzeigersinn um den Hof laeuft); Ecken auf Gehrung."""
@@ -124,13 +218,6 @@ def palisade(b, pfad, z_wand, z_spitze, dicke=0.2, mat='kaserne_palisade'):
                 P = [p(i / n), p((i + 1) / n), (sp.x, sp.y, z_spitze)]
                 U = [(i / n_k, v_f), ((i + 1) / n_k, v_f), ((i + 0.5) / n_k, v_top)]
                 b.flaeche(P[::-1] if innen else P, U[::-1] if innen else U, mat)
-
-
-def wand_fit(b, a, c, z0, z1, mat, felder):
-    """Wandstueck von a nach c (Normale rechts der Laufrichtung = aussen bei Umlauf gegen
-    den Uhrzeigersinn) mit einer ganzen Zahl Fachwerkfelder: Pfosten an beiden Ecken."""
-    b.flaeche([(a[0], a[1], z0), (c[0], c[1], z0), (c[0], c[1], z1), (a[0], a[1], z1)],
-              [(0, 0), (felder, 0), (felder, 1), (0, 1)], mat)
 
 
 # --- Masse --------------------------------------------------------------------------
@@ -203,8 +290,7 @@ def kaserne():
         pfosten(b, x, TOR_Y, 2.04, 2.18, 0.22, 'stamm_pfosten')
         poly(b, [(x - 0.11, TOR_Y - 0.11, 2.18), (x + 0.11, TOR_Y - 0.11, 2.18),
                  (x + 0.11, TOR_Y + 0.11, 2.18), (x - 0.11, TOR_Y + 0.11, 2.18)], 'stamm_pfosten', (0, 0, 1))
-        poly(b, [(sx * 0.70, TOR_Y + 0.10, 0.04), (sx * 0.88, TOR_Y + 0.78, 0.04),
-                 (sx * 0.88, TOR_Y + 0.78, 1.60), (sx * 0.70, TOR_Y + 0.10, 1.60)], 'bretter')
+        torfluegel(b, sx)
     x0, x1, y0, y1, z0, z1 = -TOR, TOR, TOR_Y - 0.06, TOR_Y + 0.06, 1.66, 1.92
     poly(b, [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], 'balken', (0, -1, 0))
     poly(b, [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], 'balken', (0, 1, 0))
@@ -220,9 +306,14 @@ def kaserne():
         m = a + (c - a) * f + n * (PAL_D / 2 + 0.03)
         schild(b, (m.x, m.y, 0.92), r, (n.x, n.y, 0))
 
-    # Wehrturm: Feldstein, Holzkragen, Kegeldach
+    # Wehrturm: Blockbau auf einem Schwellenkranz, Eckpfosten, Holzkragen mit Luken, Kegeldach
     with trafo(b, Matrix.Translation((TX, TY, 0)) @ Matrix.Rotation(T_DREH, 4, 'Z')):
-        dreh(b, T_STEIN, 'stein', seg=8)
+        dreh(b, [(0.95, 0.0), (0.95, 0.20), (T_STEIN[1][0], 0.30)], 'balken', seg=8)
+        dreh(b, T_STEIN[1:], 'kaserne_stammwand', seg=8)
+        for k in range(8):
+            ecke_verkleiden(b, k * math.pi / 4, *T_STEIN[1], *T_STEIN[2])
+        dreh(b, [(T_KRAGEN_R + 0.03, T_STEIN[-1][1] - 0.02), (T_KRAGEN_R + 0.03, T_STEIN[-1][1] + 0.11),
+                 (T_KRAGEN_R, T_STEIN[-1][1] + 0.11)], 'balken', seg=8)
         dreh(b, [(T_KRAGEN_R, T_STEIN[-1][1]), (T_KRAGEN_R, T_KRAGEN_O)], 'bretter', seg=8)
     dach_rund(b, [(0.0, T_SPITZE), (T_TRAUFE_R, T_TRAUFE_Z)], seg=8, mat=DACH, spitze_m=0.32,
               mitte=(TX, TY), a0=T_DREH)
@@ -239,17 +330,25 @@ def kaserne():
         with turmseite(b, grad):
             poly(b, [(xr(1.00, 0.008), -0.05, 1.00), (xr(1.00, 0.008), 0.05, 1.00),
                      (xr(1.50, 0.008), 0.05, 1.50), (xr(1.50, 0.008), -0.05, 1.50)], 'dunkel', (1, 0, 0))
+    for grad in (270, 225, 315, 135, 45):   # Luken im Kragen, wo kein Schild haengt
+        with turmseite(b, grad):
+            x = T_KRAGEN_R * KOS + 0.01
+            poly(b, [(x, -0.20, 2.38), (x, 0.20, 2.38), (x, 0.20, 2.70), (x, -0.20, 2.70)], 'dunkel', (1, 0, 0))
     for grad in (180, 90):       # Schilde am Kragen: West und Nord (zum Hof keiner mehr)
         with turmseite(b, grad):
             schild(b, (T_KRAGEN_R * KOS + 0.03, 0, 2.47), 0.28, (1, 0, 0))
 
-    # Mannschaftshuette: Fachwerk, Giebel aus Brettern, Schindeldach mit First entlang X
+    # Mannschaftshuette: Blockbau auf einer Schwelle, Giebel aus Brettern, Schindeldach mit First entlang X
     yc, hb = (HY0 + HY1) / 2, (HY1 - HY0) / 2
     first = H_WAND + hb * H_NEIG
     ecken = [(HX0, HY0), (HX1, HY0), (HX1, HY1), (HX0, HY1), (HX0, HY0)]
-    wand(b, ecken, 0.0, H_SOCKEL, 'stein')
-    for (a, c), felder in zip(zip(ecken, ecken[1:]), (3, 2, 3, 2)):
-        wand_fit(b, a, c, H_SOCKEL, H_WAND, 'fachwerk', felder)
+    wand(b, ecken, 0.0, 0.14, 'balken')
+    wand(b, ecken, 0.14, H_WAND, 'kaserne_stammwand')
+    # Eckpfosten an den beiden hinteren Ecken (vorn links steht der Turm, vorn rechts die Palisade)
+    for x, sx in ((HX1, 1), (HX0, -1)):
+        d, br = 0.05, 0.13
+        pts = [(x, HY1 - br), (x + sx * d, HY1 - br), (x + sx * d, HY1 + d), (x - sx * br, HY1 + d), (x - sx * br, HY1)]
+        wand(b, pts if sx > 0 else pts[::-1], 0.0, H_WAND - 0.03, 'balken')
     for x, sx in ((HX1, 1), (HX0, -1)):
         poly(b, [(x, HY0, H_WAND), (x, HY1, H_WAND), (x, yc, first)], 'bretter', (sx, 0, 0))
     ueber = 0.155
@@ -278,7 +377,8 @@ def kaserne():
     # dem Turmdach zu sehen (hinter dem Torpfosten schaute nur ein Keil Glut heraus)
     with trafo(b, Matrix.Translation((-0.10, -0.45, 0))):
         dreh(b, [(0.25, 0.0), (0.30, 0.30)], 'stein', seg=6)
-        dreh(b, [(0.30, 0.30)], 'glut', seg=6, deckel='oben')
+        dreh(b, [(0.30, 0.30)], 'dunkel', seg=6, deckel='oben')
+        flamme(b, 0.28, 0.20, 0.62, 6, FLAMME[::2])
     effekt('warrior_camp', 'flamme', (-0.10, -0.45, 0.34), staerke=1.0)
     effekt('warrior_camp', 'rauch', (-0.10, -0.45, 0.70), staerke=0.45)
 

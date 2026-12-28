@@ -1,13 +1,14 @@
 """Tempel (temple.glb): bildet Prediger aus. Footprint 6 x 6, Eingang -Y.
 
-Friedlicher Lehmrundbau auf einer flachen Steinplatte mit gebrochenen Ecken: weit
-ausladendes, glockig geschwungenes Strohdach auf einem Kranz von Holzpfosten, darauf eine
-achteckige Fachwerk-Laterne mit vier spitzbogigen Kirchenfenstern (Bleiruten, farbiges Glas;
+Seit 2026-12-28 aus hellem Holz statt Stein und Lehm (Nutzervorgabe: weniger Stein, mehr Holz;
+die Steinfassung steht im Git). Friedlicher Rundbau aus Brettern auf einer niedrigen
+Dielenterrasse mit gebrochenen Ecken: weit ausladendes, glockig geschwungenes Strohdach auf einem Kranz von Holzpfosten, darauf eine
+achteckige Bretter-Laterne mit vier spitzbogigen Kirchenfenstern (Bleiruten, farbiges Glas;
 bis 2026-12-20 Glutfenster, Nutzervorgabe: unpassend), kleinem zweitem Dach und bemaltem Knauf.
-Vorn woelbt sich das Dach als runder Vorbau mit Traufschwung ueber einen Lehmgiebel mit
-Rundbogen; davor eine Stufe. An den vier gebrochenen Ecken der Platte stehen schlanke
+Vorn woelbt sich das Dach als runder Vorbau mit Traufschwung ueber einen Brettergiebel mit
+geschnitztem Rundbogen; davor eine Holzstufe. An den vier gebrochenen Ecken der Platte stehen schlanke
 Gebetspfosten mit Holzhuetchen (kein Feuer: der Tempel ist friedlich, Licht gibt es
-nur in den vier Laternenfenstern; keine Farbe an den Ecken, das ist das Bild des Feuertempels).
+nur in den vier Laternenfenstern; dazwischen hinten und seitlich ein Gelaender; keine Farbe an den Ecken, das ist das Bild des Feuertempels).
 Arbeitseffekt: vor jedem Fenster faellt farbiges Licht (Effektart 'glanz', blau und gold wie das
 Glas, an allen Fenstern gleich), ruhig nach aussen und unten; aus dem Knauf steigt goldenes Licht.
 
@@ -81,6 +82,52 @@ def tex_kirchenglas(rng):
 
 
 textur_neu('tempel_kirchenglas', tex_kirchenglas, kachel_m=1.0, leucht=0.8)
+# --- Helles Holz (Nutzervorgabe 2026-12-28: weniger Stein, mehr Holz) ---------------------
+# Honigfarbene Bretter, Dielen und Pfosten: hell und friedlich, klar getrennt vom dunklen,
+# angekohlten Holz des Feuertempels.
+WAND, DIELEN, PFOSTEN = (222, 188, 138), (178, 152, 116), (122, 80, 48)
+textur_neu('tempel_bretter', lambda rng: tex_bretter(rng, 6, WAND), kachel_m=1.4)
+textur_neu('tempel_dielen', lambda rng: tex_bretter(rng, 5, DIELEN), kachel_m=1.3)
+textur_neu('tempel_holz', lambda rng: tex_bretter(rng, 1, PFOSTEN, fugen=False), kachel_m=0.6)
+
+
+def tex_laterne(rng):
+    """Feld der Laterne: helle Bretter zwischen Pfosten, Schwelle und Rahm (wie tex_fachwerk)."""
+    col = tex_bretter(rng, 4, WAND)
+    holz = tex_bretter(rng, 1, PFOSTEN, fugen=False)
+    d = np.minimum(XX, 1 - XX)
+    rand = np.minimum(d, np.minimum(YY, 1 - YY))
+    balken = np.maximum(np.maximum(glatt(0.075, 0.06, d), glatt(0.10, 0.085, YY)), glatt(0.90, 0.915, YY))
+    col *= (1 - 0.35 * glatt(0.14, 0.08, rand))[..., None]
+    return mische(col, holz, balken)
+
+
+def tex_rand(rng):
+    """Kante der Terrasse (v = Hoehe): oben eine liegende Bohle, darunter dunkler Hohlraum
+    mit kurzen Stuetzen, damit die Terrasse aus Holz auf dem Boden steht."""
+    v = 1 - YY
+    holz = np.transpose(tex_bretter(rng, 1, PFOSTEN, fugen=False), (1, 0, 2))
+    col = np.ones((N, N, 3)) * farbe(40, 30, 22)
+    stuetze = np.abs((XX * 2) % 1.0 - 0.5) < 0.13
+    col = np.where(stuetze[..., None], holz * 0.72, col)
+    col = np.where((v > 0.42)[..., None], holz * 1.12, col)
+    return col * (1 - 0.45 * glatt(0.06, 0.0, np.abs(v - 0.42)) * (v < 0.42))[..., None]
+
+
+def tex_schnitz(rng):
+    """Geschnitztes Band (u laengs, v quer): Rauten zwischen zwei Leisten."""
+    col = tex_bretter(rng, 1, (112, 66, 38), fugen=False)
+    d = np.abs(XX - 0.5) / 0.5 + np.abs(YY - 0.5) / 0.30
+    hell = farbe(232, 194, 132)          # helle Schnitzerei auf dunklem Holz
+    col = mische(col, hell, glatt(1.10, 1.00, d) * glatt(0.62, 0.72, d))
+    col = mische(col, hell, glatt(0.34, 0.24, d))
+    return mische(col, hell, glatt(0.035, 0.02, np.abs(np.minimum(YY, 1 - YY) - 0.12)))
+
+
+textur_neu('tempel_laterne', tex_laterne, kachel_m=1.0)
+textur_neu('tempel_rand', tex_rand, kachel_m=1.0)
+textur_neu('tempel_schnitz', tex_schnitz, kachel_m=0.26)
+
 # Licht vor den Fenstern: an jedem Fenster dasselbe (Nutzervorgabe: kein Fenster einfarbig
 # in einer eigenen Farbe), Blau und Gold aus dem bunten Glas, leicht versetzt.
 GLANZ = [((0.50, 0.66, 1.0), -0.06, 0.8), ((1.0, 0.84, 0.45), 0.07, 0.6)]
@@ -88,7 +135,7 @@ GLANZ = [((0.50, 0.66, 1.0), -0.06, 0.8), ((1.0, 0.84, 0.45), 0.07, 0.6)]
 CY = 0.12                       # Mitte des Rundbaus (hinter der Footprint-Mitte)
 A12 = math.pi / 12              # Zwoelfeck: eine Kante zeigt nach vorn
 PODEST = 0.24
-PX, PY0, PY1, FASE = 2.90, -2.76, 2.94, 0.85      # Steinplatte mit gebrochenen Ecken
+PX, PY0, PY1, FASE = 2.90, -2.76, 2.94, 0.85      # Dielenterrasse mit gebrochenen Ecken
 # unteres Dach von der Laterne zur Traufe: oben steil, unten flach (Glocke)
 DACH_U = [(0.96, 2.98), (1.70, 2.30), (2.80, 1.78)]
 R_LAT = 1.05                    # Laterne (Achteck, Eckradius)
@@ -113,10 +160,69 @@ def dach_u_z(r):
     return DACH_U[-1][1]
 
 
+def bohlenrand(b, pfad, z0, z1):
+    """Senkrechte Holzkante einer Terrasse oder Stufe (tex_rand, eine Kachel = ganze Hoehe)."""
+    s = 0.0
+    for (xa, ya), (xb, yb) in zip(pfad, pfad[1:]):
+        l = math.hypot(xb - xa, yb - ya)
+        b.flaeche([(xa, ya, z0), (xb, yb, z0), (xb, yb, z1), (xa, ya, z1)],
+                  [(s, 0), (s + l, 0), (s + l, 1), (s, 1)], 'tempel_rand')
+        s += l
+
+
 def stufe(b, x0, x1, y0, y1, z0, z1):
-    """Stufe vor dem Podest: Stirn und Wangen aus Stein, Tritt aus Platten."""
-    wand(b, [(x0, y1), (x0, y0), (x1, y0), (x1, y1)], z0, z1, 'stein')
-    poly(b, [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], 'platten', (0, 0, 1))
+    """Holzstufe vor der Terrasse, die Dielen liegen quer."""
+    bohlenrand(b, [(x0, y1), (x0, y0), (x1, y0), (x1, y1)], z0, z1)
+    pts = [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    t = kachel('tempel_dielen')
+    poly(b, pts, 'tempel_dielen', (0, 0, 1), uvs=[(y / t, x / t) for x, y, _ in pts])
+
+
+def terrasse(b, platte, z):
+    """Dielen in acht Feldern, jedes parallel zu seiner Kante, auf Gehrung gestossen."""
+    t = kachel('tempel_dielen')
+    m = Vector((0, CY))
+    for p0, p1 in zip(platte, platte[1:] + platte[:1]):
+        p0, p1 = Vector(p0), Vector(p1)
+        laengs = (p1 - p0).normalized()
+        quer = Vector((laengs.y, -laengs.x))
+        pts = [m, p0, p1]
+        poly(b, [(*p, z) for p in pts], 'tempel_dielen', (0, 0, 1),
+             uvs=[((p - p0).dot(quer) / t, (p - p0).dot(laengs) / t) for p in pts])
+
+
+def holm(b, a, c, w):
+    """Waagerechter Vierkant von a nach c ohne Enden und Unterseite (6 Dreiecke)."""
+    (xa, ya, z), (xb, yb, _) = a, c
+    l = math.hypot(xb - xa, yb - ya)
+    nx, ny = (yb - ya) / l * w / 2, -(xb - xa) / l * w / 2
+    t = kachel('tempel_holz')
+    uv = [(0, 0), (0, l / t), (w / t, l / t), (w / t, 0)]
+    for s in (1, -1):
+        poly(b, [(xa + s * nx, ya + s * ny, z), (xb + s * nx, yb + s * ny, z), (xb + s * nx, yb + s * ny, z + w),
+                 (xa + s * nx, ya + s * ny, z + w)], 'tempel_holz', (s * nx, s * ny, 0), uv)
+    poly(b, [(xa + nx, ya + ny, z + w), (xb + nx, yb + ny, z + w), (xb - nx, yb - ny, z + w),
+             (xa - nx, ya - ny, z + w)], 'tempel_holz', (0, 0, 1), uv)
+
+
+def bogenband(b, innen, aussen, y, dick, mat):
+    """Band zwischen zwei gleich langen Linien (x, z) in der Ebene y, um dick nach vorn gesetzt:
+    Vorderseite sowie innere und aeussere Kante. Das Muster laeuft einmal quer, laengs in Kacheln."""
+    t, s = kachel(mat), 0.0
+    m = [((xi + xa) / 2, (zi + za) / 2) for (xi, zi), (xa, za) in zip(innen, aussen)]
+    laenge = sum(math.dist(p, q) for p, q in zip(m, m[1:]))
+    f = max(1, round(laenge / t)) / laenge           # ganze Rauten
+    yv = y - dick
+    for i in range(len(innen) - 1):
+        l = math.dist(m[i], m[i + 1])
+        u0, u1 = s * f, (s + l) * f
+        (x0, z0), (x1, z1), (X0, Z0), (X1, Z1) = innen[i], innen[i + 1], aussen[i], aussen[i + 1]
+        poly(b, [(x0, yv, z0), (x1, yv, z1), (X1, yv, Z1), (X0, yv, Z0)], mat, (0, -1, 0),
+             uvs=[(u0, 0), (u1, 0), (u1, 1), (u0, 1)])
+        r = Vector((X0 + X1 - x0 - x1, 0, Z0 + Z1 - z0 - z1))
+        poly(b, [(X0, yv, Z0), (X1, yv, Z1), (X1, y, Z1), (X0, y, Z0)], 'tempel_holz', r)
+        poly(b, [(x0, yv, z0), (x1, yv, z1), (x1, y, z1), (x0, y, z0)], 'tempel_holz', -r)
+        s += l
 
 
 def vorbau_z(x, y):
@@ -137,8 +243,8 @@ def gebetspfosten(b, x, y):
     stehen schraeg wie die gebrochenen Ecken der Platte). Das Huetchen ist unten offen,
     die Kamera sieht nie darunter. 12 Dreiecke."""
     with trafo(b, Matrix.Translation((x, y, PODEST))):
-        dreh(b, [(0.12, 0.0), (0.10, 1.14)], 'balken', seg=4)
-        dreh(b, [(0.21, 1.10), (0.0, 1.36)], 'balken', seg=4)
+        dreh(b, [(0.12, 0.0), (0.10, 1.14)], 'tempel_holz', seg=4)
+        dreh(b, [(0.21, 1.10), (0.0, 1.36)], 'tempel_holz', seg=4)
 
 
 def fenster(b, ap, c, s, zm):
@@ -152,7 +258,7 @@ def fenster(b, ap, c, s, zm):
         uvs = [((l + hx) / (2 * hx), (z - z0) / (z1 + spitze - z0)) for l, z in teile]
         return pts, uvs
     pts, _ = umriss(ap + 0.012, 0.185, zm - 0.27, zm + 0.22, 0.15)
-    poly(b, pts, 'balken', (c, s, 0))
+    poly(b, pts, 'tempel_holz', (c, s, 0))
     pts, uvs = umriss(ap + 0.022, 0.15, zm - 0.24, zm + 0.21, 0.12)
     poly(b, pts, 'tempel_kirchenglas', (c, s, 0), uvs)
 
@@ -162,16 +268,16 @@ def tempel():
     mitte = Matrix.Translation((0, CY, 0))
     rund = dict(seg=12, a0=A12, a1=A12 + 2 * math.pi)
 
-    # Steinplatte: Quadrat mit gebrochenen Ecken, fuellt den Footprint
+    # Dielenterrasse: Quadrat mit gebrochenen Ecken, fuellt den Footprint
     platte = [(-PX + FASE, PY0), (PX - FASE, PY0), (PX, PY0 + FASE), (PX, PY1 - FASE),
               (PX - FASE, PY1), (-PX + FASE, PY1), (-PX, PY1 - FASE), (-PX, PY0 + FASE)]
-    wand(b, platte + platte[:1], 0.0, PODEST, 'stein')
-    poly(b, [(x, y, PODEST) for x, y in platte], 'platten', (0, 0, 1))
+    bohlenrand(b, platte + platte[:1], 0.0, PODEST)
+    terrasse(b, platte, PODEST)
 
     with trafo(b, mitte):
-        # Rundbau aus Lehm, leicht nach innen geneigt (acht ganze Kacheln rundum, keine Naht)
-        dreh(b, [(2.00, PODEST), (1.88, 2.15)], 'lehm', r_ref=8 * kachel('lehm') / (2 * math.pi), **rund)
-        # Laterne: acht Fachwerkfelder (sichtbares Feld = eine Kachel), Flaechen in den Achsen
+        # Rundbau aus hellen Brettern, leicht nach innen geneigt (neun ganze Kacheln rundum, keine Naht)
+        dreh(b, [(2.00, PODEST), (1.88, 2.15)], 'tempel_bretter', r_ref=9 * kachel('tempel_bretter') / (2 * math.pi), **rund)
+        # Laterne: acht Bretterfelder (sichtbares Feld = eine Kachel), Flaechen in den Achsen
         ap = R_LAT * math.cos(math.pi / 8)
         v0 = (Z_LAT0 - Z_LATS) / (Z_LAT1 - Z_LATS)
         zm = (Z_LATS + Z_LAT1) / 2
@@ -184,7 +290,7 @@ def tempel():
                    (R_LAT * math.cos(w1), R_LAT * math.sin(w1), Z_LAT0),
                    (R_LAT * math.cos(w1), R_LAT * math.sin(w1), Z_LAT1),
                    (R_LAT * math.cos(w0), R_LAT * math.sin(w0), Z_LAT1)]
-            poly(b, pts, 'fachwerk', (c, s, 0), uvs=[(0, v0), (1, v0), (1, 1), (0, 1)])
+            poly(b, pts, 'tempel_laterne', (c, s, 0), uvs=[(0, v0), (1, v0), (1, 1), (0, 1)])
             if k % 2 == 1:       # in den Achsen: Sonnenschild (vorn, hinten, beide Seiten)
                 scheibe(b, ((ap + 0.03) * c, (ap + 0.03) * s, Z_LATS + 0.32), 0.32, 'stamm_sonne',
                         (c, s, 0), seg=10, uv_rund=True)
@@ -205,7 +311,7 @@ def tempel():
         d = ((w + A12) % (2 * A12)) - A12              # Winkel zur naechsten Kantenmitte
         # 0,08 unter dem Dach ueber der Pfostenmitte: auch die aeussere Kante bleibt darunter
         z_oben = dach_u_z(r_pf * math.cos(d) / math.cos(A12)) - 0.08
-        pfosten(b, r_pf * math.cos(w), CY + r_pf * math.sin(w), PODEST, z_oben, 0.16, 'balken')
+        pfosten(b, r_pf * math.cos(w), CY + r_pf * math.sin(w), PODEST, z_oben, 0.16, 'tempel_holz')
 
     # Daecher: unten weit ausladend, oben klein; beide mit der dunklen Kappe samt Bogenlinie
     dach_rund(b, DACH_U, seg=12, mat='stroh', spitze='stamm_dach', spitze_m=0.5,
@@ -213,18 +319,22 @@ def tempel():
     dach_rund(b, DACH_O, seg=8, mat='stroh', spitze='stamm_dach', spitze_m=0.5,
               mitte=(0, CY), a0=math.pi / 8)
 
-    # Vorbau: Lehmwangen (bis in die Rundwand), Lehmgiebel mit Rundbogen, Steinrahmen,
+    # Vorbau: Bretterwangen (bis in die Rundwand), Brettergiebel mit geschnitztem Bogen,
     # dunkle Oeffnung. Der Giebel folgt dem Dachprofil 2 cm darunter: kein Spalt an den Schultern
-    wand(b, [(HV, YV), (HV, CY - 1.45)], PODEST, ZV0, 'lehm')
-    wand(b, [(-HV, CY - 1.45), (-HV, YV)], PODEST, ZV0, 'lehm')
+    wand(b, [(HV, YV), (HV, CY - 1.45)], PODEST, ZV0, 'tempel_bretter')
+    wand(b, [(-HV, CY - 1.45), (-HV, YV)], PODEST, ZV0, 'tempel_bretter')
     xs = [x for x, _ in PROFIL_V if x < HV - 0.05]
     xs = [-HV] + [-x for x in reversed(xs[1:])] + xs + [HV]
     giebel = [(-HV, PODEST)] + [(x, vorbau_z(x, YV) - 0.02) for x in xs] + [(HV, PODEST)]
-    poly(b, [(x, YV, z) for x, z in giebel], 'lehm', (0, -1, 0))
-    rahmen = [(-0.63, PODEST)] + bogen(-0.63, 0.63, 1.26, 0.63, 5) + [(0.63, PODEST)]
-    tuer = [(-0.50, PODEST)] + bogen(-0.50, 0.50, 1.26, 0.50, 5) + [(0.50, PODEST)]
-    poly(b, [(x, YV - 0.015, z) for x, z in rahmen], 'stein', (0, -1, 0))
-    poly(b, [(x, YV - 0.03, z) for x, z in tuer], 'dunkel', (0, -1, 0))
+    poly(b, [(x, YV, z) for x, z in giebel], 'tempel_bretter', (0, -1, 0))
+    rahmen = [(-0.68, PODEST)] + bogen(-0.68, 0.68, 1.22, 0.64, 6) + [(0.68, PODEST)]
+    tuer = [(-0.48, PODEST)] + bogen(-0.48, 0.48, 1.22, 0.46, 6) + [(0.48, PODEST)]
+    poly(b, [(x, YV - 0.01, z) for x, z in tuer], 'dunkel', (0, -1, 0))
+    bogenband(b, tuer, rahmen, YV, 0.07, 'tempel_schnitz')
+    # Ortbrett: die Stirn der Dachtonne ist mit einem gebogenen Holzband eingefasst
+    oben = [(-x, z) for x, z in reversed(PROFIL_V[1:])] + PROFIL_V
+    unten = [(x * 0.89, ZV0 + (z - ZV0) * 0.89 if z > ZV0 else z - 0.10) for x, z in oben]
+    bogenband(b, unten, [(x, z + 0.015) for x, z in oben], YVF + 0.02, 0.06, 'tempel_holz')
     scheibe(b, (0, YV - 0.04, 2.17), 0.29, 'stamm_sonne', (0, -1, 0), seg=10, uv_rund=True)
 
     # Vorbaudach: das Stroh woelbt sich als Tonne ueber den Giebel und laeuft nach hinten
@@ -251,6 +361,12 @@ def tempel():
     for sx in (-1, 1):
         for sy in (-1, 1):
             gebetspfosten(b, sx * 2.30, CY + sy * 2.24)
+
+    # Gelaender zwischen den Gebetspfosten: hinten und an beiden Seiten, vorn bleibt es offen
+    xp, yv, yh = 2.30, CY - 2.24, CY + 2.24
+    for a, c in (((-xp, yh), (xp, yh)), ((-xp, yv), (-xp, yh)), ((xp, yv), (xp, yh))):
+        for z in (0.24, 0.50):
+            holm(b, (*a, PODEST + z), (*c, PODEST + z), 0.09)
 
     tempel_skelett()
     return b.objekt('temple')
