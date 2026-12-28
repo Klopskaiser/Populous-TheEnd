@@ -297,13 +297,13 @@ static func terrain_page() -> String:
 	t += _entry("Sand", "bis %s m über dem Wasser" % _num(sand_top),
 		"Der Strand. Hier wachsen die Palmen: beim Kartenstart ist ein wilder Baum auf Sand zu %d %% eine " \
 		% roundi(Balance.TREE_PALM_SHARE * 100.0) \
-		+ "Palme, sonst eine Tanne, dazu stehen kleine Palmengruppen am Strand. Die Dünen sind nur Schattierung.",
+		+ "Palme, sonst ein Nadelbaum, dazu stehen kleine Palmengruppen am Strand. Die Dünen sind nur Schattierung.",
 		&"terrain_sand")
 	t += _entry("Gras", "%s bis %s m über dem Wasser" % [_num(sand_top), _num(grass_top)],
 		"Die Wiese, der Heimatboden von Laubbaum und Bambus. Grasbüschel stehen in Flecken darauf.",
 		&"terrain_grass")
 	t += _entry("Fels", "ab %s m über dem Wasser" % _num(grass_top),
-		"Das Hochland über dem Grasband. Wilde Bäume sind hier beim Kartenstart immer Tannen; " \
+		"Das Hochland über dem Grasband. Wilde Bäume sind hier beim Kartenstart immer Nadelbäume; " \
 		+ "Feldsteine liegen hier und an Hängen besonders dicht.", &"terrain_rock")
 	t += _entry("Verbrannter Boden", "nach Lava",
 		("Wo Lava läuft — vom Vulkan, vom Erdbeben, aus den Lavapfützen des Katapults —, verbrennt der Boden. " \
@@ -334,12 +334,13 @@ static func terrain_page() -> String:
 	t += "Bäume liefern das Holz. Sie wachsen in Stufen (etwa %s s je Stufe): der Setzling bringt nichts, " \
 		% _num(Balance.TREE_GROWTH_TIME) \
 		+ "jede weitere Stufe ein Holz mehr. Jede Art hat einen Heimatboden; dort wächst und vermehrt sie " \
-		+ "sich am besten. Die Försterei pflanzt nur Tannen.\n\n"
-	t += _entry("Tanne", _tree_facts(TreeResource.TreeType.STANDARD),
-		"Der gewöhnliche Baum. Wächst auf jedem Boden gleich schnell.", &"tree_standard")
+		+ "sich am besten. Die Försterei pflanzt nur Nadelbäume.\n\n"
+	t += _entry("Nadelbaum", _tree_facts(TreeResource.TreeType.STANDARD),
+		"Fichte oder Kiefer, der Unterschied ist nur das Aussehen. Der gewöhnliche Baum, wächst auf " \
+		+ "jedem Boden gleich schnell.", &"tree_standard")
 	var leaf: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.LEAF]
 	t += _entry("Laubbaum", _tree_facts(TreeResource.TreeType.LEAF),
-		"Auf Gras wächst er %s-mal so schnell wie die Tanne und vermehrt sich schneller, abseits davon " \
+		"Linde oder Birke, auch hier nur ein anderes Aussehen. Auf Gras wächst er %s-mal so schnell wie der Nadelbaum und vermehrt sich schneller, abseits davon " \
 		% _factor(float(leaf.growth_home)) + "nur %s-mal so schnell." % _factor(float(leaf.growth_off)),
 		&"tree_leaf")
 	var bamboo: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.BAMBOO]
@@ -349,7 +350,7 @@ static func terrain_page() -> String:
 		&"tree_bamboo")
 	var palm: Dictionary = Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.PALM]
 	t += _entry("Palme", _tree_facts(TreeResource.TreeType.PALM),
-		"Wächst nur auf Sand, dort %s-mal so schnell wie die Tanne. Abseits vom Sand wächst sie nicht " \
+		"Wächst nur auf Sand, dort %s-mal so schnell wie der Nadelbaum. Abseits vom Sand wächst sie nicht " \
 		% _factor(float(palm.growth_home)) + "weiter und sprosst nicht.", &"tree_palm")
 	t += _entry("Dornbusch", _tree_facts(TreeResource.TreeType.THORN),
 		"In der Kampagne und auf manchen Karten. Ein Dickicht, durch das niemand kommt und auf dem " \
@@ -364,7 +365,7 @@ static func terrain_page() -> String:
 			int(Balance.TREE_TYPE_PARAMS[TreeResource.TreeType.MAGIC_THORN].max_stage) + 1,
 			_num(Balance.FIRERAM_THORN_CLEAR_RADIUS)], &"tree_magic_thorn")
 	t += _entry("Farn", "%s, nur ausgewachsen" % _tree_facts(TreeResource.TreeType.FERN),
-		("Unterwuchs, wächst auf Gras und Fels, nur nicht auf Sand, und doppelt so schnell wie die Tanne. Auf freien " \
+		("Unterwuchs, wächst auf Gras und Fels, nur nicht auf Sand, und doppelt so schnell wie der Nadelbaum. Auf freien " \
 		+ "Flächen breitet er sich auch doppelt so schnell aus, neben anderen Bäumen nur halb so gut. " \
 		+ "Junger Farn gibt kein Holz und wird bei Fällaufträgen stehen gelassen; wer dort baut, räumt " \
 		+ "ihn weg. Er hält niemanden auf. Feuer, Stürme und Bolzen vernichten ihn."), &"tree_fern")
@@ -429,9 +430,9 @@ static func _building_text(id: StringName) -> String:
 				% _num(Watchtower.TOWER_RANGE_BONUS) \
 				+ " Solange er besetzt ist, kann keine gegnerische " \
 				+ "Schamanin auf ein Ziel in %s m Umkreis zaubern." % _num(Watchtower.SPELL_WARD_RADIUS) \
-				+ " Baubar, solange ein fertiger Tempel oder Feuertempel steht."
 				+ " Die Besatzung bleibt in der ersten Zerstörungsstufe im Turm, in der zweiten fliegt " \
 				+ "sie hinaus; dringen Feinde im Nahkampf ein, sofort." \
+				+ " Baubar, solange ein fertiger Tempel oder Feuertempel steht."
 		&"wood_depot":
 			return "Kleines Lager für %d Holz oder Bretter (gemischt) — kurze Wege beim Bauen." \
 				% WoodDepot.CAPACITY

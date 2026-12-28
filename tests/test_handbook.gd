@@ -154,7 +154,7 @@ func test_terrain_and_trees_page() -> void:
 	check(idx >= 0 and Handbook.page_text(idx) == Handbook.terrain_page(), "the tab shows the terrain page")
 	var t: String = Handbook.terrain_page()
 	for name in ["Wasser", "Sand", "Gras", "Fels", "Verbrannter Boden", "Hänge", "Bodendeko",
-			"Tanne", "Laubbaum", "Bambus", "Palme"]:
+			"Nadelbaum", "Laubbaum", "Bambus", "Palme"]:
 		check(t.contains(name), "%s on the terrain page" % name)
 	for id in [&"terrain_sand", &"terrain_grass", &"terrain_rock", &"terrain_scorched",
 			&"tree_standard", &"tree_leaf", &"tree_bamboo", &"tree_palm", &"tree_fern"]:

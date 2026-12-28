@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mof0nrlx2wan"
-path="res://.godot/imported/tree_nadeln.png-e7a1abd2fb05383b898144d8b3c30082.ctex"
+uid="uid://cy0gx0u7xuf7l"
+path="res://.godot/imported/tree_pine_kiefernadeln.png-afc69e83ab9a8a31b5dbacc89d9ada21.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ffebc76d08232c90e93faec53ccf0566"
+"md5": "5172bb78bdbd4af429eddf4983fa3e6d"
 }
 
 [deps]
 
-source_file="res://assets/models/trees/tree_nadeln.png"
-dest_files=["res://.godot/imported/tree_nadeln.png-e7a1abd2fb05383b898144d8b3c30082.ctex"]
+source_file="res://assets/models/trees/tree_pine_kiefernadeln.png"
+dest_files=["res://.godot/imported/tree_pine_kiefernadeln.png-afc69e83ab9a8a31b5dbacc89d9ada21.ctex"]
 
 [params]
 

@@ -2,14 +2,14 @@
 
 Aufruf (Blender im Hintergrund, siehe LIESMICH.md):
     blender --background --factory-startup --python gebaeude_bauen.py -- <was> [<vorschau-ordner>]
-    <was> = ramme | turm | ritual | stapel | tanne | laub | bambus | palme | steine |
+    <was> = ramme | turm | ritual | stapel | bambus | palme | steine |
             gebaeude | baeume | deko | alle
            oder ein Auftrag bzw. Modulname aus modelle/*.py (huette, kaserne, ...)
     Werkbank: ... -- <was> <vorschau-ordner|-> <werkbank-ordner> <modul|->  (werkbank_bauen.sh)
 
 Ausgang:   ../../assets/models/buildings/fireram_workshop.glb, watchtower.glb, ritual_chamber.glb,
            wood_depot.glb
-           ../../assets/models/trees/tree.glb, tree_leaf.glb, tree_bamboo.glb, tree_palm.glb
+           ../../assets/models/trees/tree_bamboo.glb, tree_palm.glb
            ../../assets/models/decor/stones.glb (Feldsteine der Bodendeko)
 Texturen:  texturen/*.png (zum Ansehen; dieselben Bytes stecken in den GLBs)
 Protokoll: bau_protokoll.txt neben diesem Skript (der Store-Starter gibt nichts aus).
@@ -1674,8 +1674,8 @@ def holzstation():
 
 # =============================================================================
 # Baeume  (Ursprung am Fuss des Stamms; das Spiel skaliert je Wachstumsstufe,
-# Balance.TREE_TYPE_PARAMS.stage_scales). Low-Poly wie die alten Baeume (40-70
-# Dreiecke), Groesse wie diese: Tanne 2,2 m, Laubbaum 2,5 m, Bambus 1,9 m.
+# Balance.TREE_TYPE_PARAMS.stage_scales). Hier nur Bambus und Palme,
+# Nadel- und Laubbaeume baut seit 2026-12-28 das Modul modelle/wald.py.
 # =============================================================================
 
 def tri(b, a, c, d, mat, aussen):
@@ -1683,71 +1683,6 @@ def tri(b, a, c, d, mat, aussen):
     n = normale([a, c, d])
     mitte = (Vector(a) + Vector(c) + Vector(d)) / 3
     return poly(b, [a, c, d], mat, n if n.dot(mitte - Vector(aussen)) > 0 else -n)
-
-
-def krone(b, ringe, seg, rng, mat, innen, rauh=0.0, z_rauh=0.0, spitze=None, unten=None,
-          lappen=0.0):
-    """Krone aus Ringen [(r, z), ...] von unten nach oben. Jeder Ring ist um einen halben
-    Schritt gegen den vorigen gedreht und mit Dreiecken verbunden; rauh/z_rauh wuerfeln
-    Radius und Hoehe jeder Ecke, damit Silhouette und Kronenkante nicht glatt werden.
-    spitze = (x, y, z) schliesst oben, unten = (x, y, z) schliesst unten (Facher).
-    lappen: die unterste Ecke haengt abwechselnd tiefer und hoeher (Kronenkante in Lappen)."""
-    P = []
-    for i, (r, z) in enumerate(ringe):
-        ring = []
-        for j in range(seg):
-            w = 2 * math.pi * (j + 0.5 * (i % 2)) / seg
-            rr = r * (1 + rauh * rng.uniform(-1, 1))
-            zz = z + z_rauh * rng.uniform(-1, 1)
-            if i == 0 and lappen:
-                zz += lappen * (1 if j % 2 else -1) * rng.uniform(0.5, 1.0)
-            ring.append((rr * math.cos(w), rr * math.sin(w), zz))
-        P.append(ring)
-    for i in range(len(P) - 1):
-        a, c = P[i], P[i + 1]
-        for j in range(seg):
-            j1 = (j + 1) % seg
-            if i % 2 == 0:      # oberer Ring liegt einen halben Schritt weiter
-                tri(b, a[j], a[j1], c[j], mat, innen)
-                tri(b, a[j1], c[j1], c[j], mat, innen)
-            else:
-                tri(b, a[j], a[j1], c[j1], mat, innen)
-                tri(b, a[j], c[j1], c[j], mat, innen)
-    if spitze is not None:
-        for j in range(seg):
-            tri(b, P[-1][j], P[-1][(j + 1) % seg], spitze, mat, innen)
-    if unten is not None:
-        for j in range(seg):
-            tri(b, P[0][j], P[0][(j + 1) % seg], unten, mat, (unten[0], unten[1], unten[2] + 1.0))
-    return P
-
-
-def tanne():
-    """Tanne: dicker Stamm (Nutzervorgabe 2026-12-06), zwei Nadelstufen."""
-    rng = np.random.default_rng(11)
-    b = Bau()
-    dreh(b, [(0.15, 0.0), (0.12, 0.30), (0.09, 0.80)], 'rinde', seg=6)
-    krone(b, [(0.52, 0.42), (0.27, 1.30)], 8, rng, 'nadeln', (0, 0, 0.9), rauh=0.08,
-          z_rauh=0.04, unten=(0, 0, 0.58))
-    krone(b, [(0.40, 1.12), (0.16, 1.85)], 8, rng, 'nadeln', (0, 0, 1.5), rauh=0.08,
-          z_rauh=0.03, spitze=(0.02, -0.01, 2.2), unten=(0, 0, 1.28))
-    return b.objekt('tree')
-
-
-def laubbaum():
-    """Laubbaum: leicht schiefer Stamm, Krone mit unregelmaessiger Kante (Nutzervorgabe
-    2026-12-06: die alte Kronenkante war zu glatt)."""
-    rng = np.random.default_rng(12)
-    b = Bau()
-    with trafo(b, Matrix.Rotation(math.radians(5), 4, 'Y')):
-        dreh(b, [(0.19, 0.0), (0.13, 0.55), (0.11, 1.36)], 'rinde', seg=7)
-    # 11 statt 9 Ecken je Ring und weniger Wuerfel (Nutzervorgabe 2026-12-06: rund 20 %
-    # mehr Dreiecke, nicht ganz so kantig und unruhig), Kante bleibt leicht gelappt
-    with trafo(b, Matrix.Translation((0.06, 0.0, 0.0))):
-        krone(b, [(0.95, 1.02), (1.22, 1.42), (1.12, 1.90), (0.66, 2.30)], 11, rng, 'laub',
-              (0, 0, 1.7), rauh=0.09, z_rauh=0.06, spitze=(0.05, 0.03, 2.5),
-              unten=(0, 0, 1.30), lappen=0.09)
-    return b.objekt('tree_leaf')
 
 
 def bambus():
@@ -2071,14 +2006,12 @@ AUFTRAEGE = {
     'turm': ('buildings/watchtower.glb', turm),
     'ritual': ('buildings/ritual_chamber.glb', ritual),
     'stapel': ('buildings/wood_depot.glb', holzstation),
-    'tanne': ('trees/tree.glb', tanne),
-    'laub': ('trees/tree_leaf.glb', laubbaum),
     'bambus': ('trees/tree_bamboo.glb', bambus),
     'palme': ('trees/tree_palm.glb', palme),
     'steine': ('decor/stones.glb', steine),
 }
 GRUPPEN = {'alle': list(AUFTRAEGE), 'gebaeude': ['ramme', 'turm', 'ritual', 'stapel'],
-           'baeume': ['tanne', 'laub', 'bambus', 'palme'], 'deko': ['steine']}
+           'baeume': ['bambus', 'palme'], 'deko': ['steine']}
 
 
 FOOTPRINT = {'ramme': (3, 6), 'turm': (2, 2), 'ritual': (3, 3), 'stapel': (1, 1)}

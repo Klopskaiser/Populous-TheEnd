@@ -377,16 +377,25 @@ func _spells() -> void:
 
 # --- Trees (2026-12-12) ------------------------------------------------------------
 
-## Every tree type fully grown, framed like the buildings.
+## Every tree type fully grown, framed like the buildings; a type with variants shows them all
+## side by side.
 func _trees() -> void:
 	for id in TREES.keys():
 		_clear_stage()
-		var tree: TreeResource = TreeManager.TREE_SCENE.instantiate() as TreeResource
-		tree.type = TREES[id]
-		tree.set_stage(Balance.TREE_TYPE_PARAMS[TREES[id]].max_stage)
-		_stage.add_child(tree)
+		var group: Node3D = Node3D.new()
+		_stage.add_child(group)
+		var looks: Array = Balance.TREE_TYPE_PARAMS[TREES[id]].get("variants", [""])
+		for i in range(looks.size()):
+			var tree: TreeResource = TreeManager.TREE_SCENE.instantiate() as TreeResource
+			tree.type = TREES[id]
+			tree.set_stage(Balance.TREE_TYPE_PARAMS[TREES[id]].max_stage)
+			# The cell decides the look: build the tree on a fitting one, then move it into the picture.
+			while looks[i] != "" and tree.model_path() != looks[i]:
+				tree.position.x += 1.0
+			group.add_child(tree)
+			tree.position = Vector3(3.0 * (float(i) - 0.5 * float(looks.size() - 1)), 0.0, 0.0)
 		await _wait(0.2)
-		await _shoot(tree, id)
+		await _shoot(group, id)
 	_clear_stage()
 
 

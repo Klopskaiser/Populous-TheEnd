@@ -505,12 +505,27 @@ func _build_trees() -> void:
 		var size: float = float(_look["tree_size"]) * lerpf(0.72, 1.25, _pick(i, 4))
 		places.append(Transform3D(Basis(Vector3.UP, TAU * _pick(i, 5)).scaled(Vector3.ONE * size),
 			Vector3(p.x * RADIUS, h - 0.01, p.y * RADIUS)))
-	_scatter(String(_look["trees"]), places)
+	_scatter_trees(places)
 	if look_id == &"spanwelt":
 		_build_stumps()
 
 
 ## Many copies of one model, scaled so that its height is 1 before the placement.
+## The trees of this world. A tree type with several looks (Balance.TREE_TYPE_PARAMS.variants)
+## shows them all, one after the other.
+func _scatter_trees(places: Array[Transform3D]) -> void:
+	var model: String = String(_look["trees"])
+	var models: Array = [model]
+	for params in Balance.TREE_TYPE_PARAMS:
+		if String(params.model) == model:
+			models = params.get("variants", models)
+	for k in range(models.size()):
+		var share: Array[Transform3D] = []
+		for i in range(k, places.size(), models.size()):
+			share.append(places[i])
+		_scatter(String(models[k]), share)
+
+
 func _scatter(model: String, places: Array[Transform3D]) -> void:
 	var scene: Node3D = AssetLibrary.instantiate_model(model)
 	if scene == null:
@@ -565,6 +580,7 @@ func _place(model: String, p: Vector2, size: float, turn: float = 0.0) -> void:
 	if node == null:
 		return
 	var box: AABB = model_bounds(node)
+	TowerBallistaLook.mount(node)   # the Bolzenwerfer on the verstärkter Wachturm
 	var unit: float = size / maxf(box.size.y, 0.001)
 	var holder: Node3D = Node3D.new()
 	holder.position = _ground_point(p) + Vector3(0, -box.position.y * unit - 0.02, 0)
@@ -580,7 +596,6 @@ func _build_places() -> void:
 			_place("training_hall", Vector2(0.40, -0.42), 0.62, 0.6)
 			_place("hut1", Vector2(0.28, -0.40), 0.38, 1.4)
 			_place("hut1", Vector2(0.44, -0.28), 0.38, -0.5)
-	TowerBallistaLook.mount(node)   # the Bolzenwerfer on the verstärkter Wachturm
 			_place("watchtower", Vector2(0.27, -0.27), 0.62, 0.7)
 			_place("wood_depot", Vector2(0.18, 0.24), 0.34, 0.2)
 			_totem(Vector2(0.60, -0.54), 0.72, Color(0.35, 0.95, 0.80))
@@ -718,7 +733,7 @@ func _wood(middle: Vector2, reach: float, count: int, size: float, salt: int) ->
 		var p: Vector2 = (middle + _pick_spot(i, salt, reach)) / BARE_SCALE
 		places.append(Transform3D(Basis(Vector3.UP, TAU * _pick(i, salt + 2)).scaled(
 			Vector3.ONE * size * lerpf(0.75, 1.2, _pick(i, salt + 3))), _ground_point(p) - Vector3(0, 0.01, 0)))
-	_scatter(String(_look["trees"]), places)
+	_scatter_trees(places)
 
 
 ## A beaten track that lies on the ground, `half` metres to either side of `points`.

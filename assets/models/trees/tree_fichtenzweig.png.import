@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://do3mu2oye32qm"
-path="res://.godot/imported/tree_leaf_laub.png-b0c6f4393bfe62442fc0bea58243e74f.ctex"
+uid="uid://coie34qtm5m01"
+path="res://.godot/imported/tree_fichtenzweig.png-0a281e69088a14b21fc5e5a0e41afe7c.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "af2e0befcb6f05e7f4f21d888ca41cc6"
+"md5": "2467acfc763415ff57c48569b38efb14"
 }
 
 [deps]
 
-source_file="res://assets/models/trees/tree_leaf_laub.png"
-dest_files=["res://.godot/imported/tree_leaf_laub.png-b0c6f4393bfe62442fc0bea58243e74f.ctex"]
+source_file="res://assets/models/trees/tree_fichtenzweig.png"
+dest_files=["res://.godot/imported/tree_fichtenzweig.png-0a281e69088a14b21fc5e5a0e41afe7c.ctex"]
 
 [params]
 

@@ -411,8 +411,7 @@ func _ready() -> void:
 	set_growth(growth)   # apply crown visibility now that the mesh exists
 
 
-## User-provided model per type (assets/models/trees/tree.glb / tree_leaf.glb /
-## tree_bamboo.glb / tree_palm.glb) when present, otherwise a procedural fallback:
+## User-provided model per type (assets/models/trees, model_path()) when present, otherwise a procedural fallback:
 ## STANDARD = trunk + cone crown, LEAF = trunk + sphere crown (lighter green),
 ## BAMBOO = thin tall stalk + small leaf tuft, PALM = slim tall trunk + flat crown. Growth stages scale the whole node either
 ## way; the burn flicker/crown-hiding only applies to the procedural crown (the
@@ -421,8 +420,11 @@ func _ready() -> void:
 func _create_visuals() -> void:
 	if type == TreeType.FERN and _create_fern():
 		return
-	var model: Node3D = AssetLibrary.instantiate_model(String(_params().model))
+	var model: Node3D = AssetLibrary.instantiate_model(model_path())
 	if model != null:
+		if _params().has("variants"):
+			# Same reason as the thorn bush below: neighbours of one look face different ways.
+			model.rotation.y = GroundDecor.hash01(int(floor(position.x)), int(floor(position.z)), 77) * TAU
 		if is_thorn():
 			# Each bush turned and nudged by its place, so a thicket is no row of copies.
 			var cx: int = int(floor(position.x))
@@ -446,6 +448,16 @@ func _create_visuals() -> void:
 	_crown.material_override = _crown_mat
 	_crown.position.y = vis.crown_y
 	add_child(_crown)
+
+
+## Model file of this tree. A type with "variants" (fir: spruce or pine, leaf tree: lime or
+## birch) picks one by its cell (hash, no randf()), so a loaded game shows the same wood. Looks
+## only: growth, wood and spacing belong to the type.
+func model_path() -> String:
+	var p: Dictionary = _params()
+	var variants: Array = p.get("variants", [p.model])
+	var pick: float = GroundDecor.hash01(int(floor(position.x)), int(floor(position.z)), 76)
+	return String(variants[mini(int(pick * variants.size()), variants.size() - 1)])
 
 
 ## The three ferns of assets/models/decor/ferns.glb (small, middle, large), loaded once.

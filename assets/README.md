@@ -27,7 +27,7 @@ assets/
 │   │                            # airship_wharf | watchtower | wood_depot | reincarnation_site
 │   ├── units/<kind>.glb         # siege_engine | fire_ram | airship | crossbow_flak | golem  (Fahrzeuge + Golem;
 │   │                            # alle anderen Fußeinheiten sind Sprites, s. units/)
-│   ├── trees/<kind>.glb         # tree | tree_leaf | tree_bamboo | tree_palm
+│   ├── trees/<kind>.glb         # tree | tree_pine | tree_leaf | tree_birch | tree_bamboo | tree_palm
 │   └── decor/stones.glb         # Feldsteine der Bodendeko (Netze stone_1..3); Mission I.2:
 │                                # cage_wagon | great_fire | jump_stone | tree_stump | wood_stack |
 │                                # sword_rack, dazu buildings/prison_cage (tools/gebaeude, spanwelt.py)
@@ -417,8 +417,8 @@ unverändert (Tanne 2,2 m, Laubbaum 2,5 m, Bambus 1,95 m, Palme 2,75 m):
 
 | Datei | Typ | Stufen-Skalierung (Stufe 0 → max) | Bemerkung |
 |---|---|---|---|
-| `tree.glb` | Standardbaum (Nadel) | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 | überall |
-| `tree_leaf.glb` | Laubbaum | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 (Breite × 0,75) | wächst auf Gras schneller |
+| `tree.glb`, `tree_pine.glb` | Nadelbaum: Fichte und Kiefer (Variationen, nur Optik) | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 | überall |
+| `tree_leaf.glb`, `tree_birch.glb` | Laubbaum: Linde und Birke (Variationen, nur Optik) | 0,28 · 0,6 · 1,05 · 1,55 · 2,0 (Breite × 0,75) | wächst auf Gras schneller |
 | `tree_bamboo.glb` | Bambus | 0,3 · 0,9 · 1,5 (nur 3 Stufen, `TREE_BAMBOO_FULL_SCALE`) | nur auf Gras, steht dicht |
 | `tree_palm.glb` | Palme | 0,28 · 0,75 · 1,4 · 2,0 (nur 4 Stufen) | nur auf Sand |
 | `../decor/ferns.glb` | Farn (`fern_2`, `fern_3`) | 0,3 · 0,5 · 0,75 · 1,0 · 1,25 | nicht auf Sand, 1 Holz nur ausgewachsen |

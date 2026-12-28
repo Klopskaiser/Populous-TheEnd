@@ -3093,22 +3093,27 @@ const TREE_REPRO_SAMPLE_SHARE: float = 0.12
 ## die Tanne, höchstens 3 Holz, sonst wie der Standardbaum.
 ## stage_scales = Modellgröße je Wachstumsstufe (dazwischen stufenlos). Seit
 ## 2026-12-11 (Nutzervorgabe: ausgewachsene Bäume doppelt so groß, realistischer
-## neben den 1,44 m hohen Einheiten) endet jede Art bei TREE_FULL_SCALE: Tanne
-## 4,4 m, Laubbaum 5,0 m, Palme 5,5 m. Der Setzling bleibt klein. Ausnahme Bambus
+## neben den 1,44 m hohen Einheiten) endet jede Art bei TREE_FULL_SCALE: Nadelbaum
+## 4,6 m, Laubbaum 5,0 m, Palme 5,5 m. Der Setzling bleibt klein. Ausnahme Bambus
 ## (Nutzervorgabe 2026-12-11): nur TREE_BAMBOO_FULL_SCALE = 1,5, also 2,9 m.
 ## girth (optional, sonst 1) staucht das Modell in der Breite: der Laubbaum wäre
-## doppelt so groß 5,1 m breit, ein Hain damit ein geschlossenes Dach, unter dem
-## keine Einheit mehr zu sehen ist; mit 0,75 bleibt er bei 3,8 m.
+## doppelt so groß 4,6 m breit, ein Hain damit ein geschlossenes Dach, unter dem
+## keine Einheit mehr zu sehen ist; mit 0,75 bleibt er bei 3,5 m.
+## variants (optional, Nutzervorgabe 2026-12-28): gleichwertige Modelle desselben Typs, nur
+## Optik; welches ein Baum zeigt, entscheidet seine Kachel. Nadelbaum = Fichte oder Kiefer,
+## Laubbaum = Linde oder Birke.
 const TREE_FULL_SCALE: float = 2.0
 const TREE_BAMBOO_FULL_SCALE: float = 1.5
 const TREE_TYPE_PARAMS: Array[Dictionary] = [
 	{ "home": "grass", "growth_home": 1.0, "growth_off": 1.0,  "repro_home": 1.0, "repro_off": 1.0,
 	  "max_stage": 4, "min_spacing": 2, "density_limit": 6, "home_only": false,
 	  "model": "models/trees/tree.glb",
+	  "variants": ["models/trees/tree.glb", "models/trees/tree_pine.glb"],
 	  "stage_scales": [0.28, 0.6, 1.05, 1.55, TREE_FULL_SCALE] },
 	{ "home": "grass", "growth_home": 1.5, "growth_off": 0.75, "repro_home": 1.2, "repro_off": 0.6,
 	  "max_stage": 4, "min_spacing": 2, "density_limit": 6, "home_only": false,
 	  "model": "models/trees/tree_leaf.glb", "girth": 0.75,
+	  "variants": ["models/trees/tree_leaf.glb", "models/trees/tree_birch.glb"],
 	  "stage_scales": [0.28, 0.6, 1.05, 1.55, TREE_FULL_SCALE] },
 	{ "home": "grass", "growth_home": 1.0, "growth_off": 0.0,  "repro_home": 3.0, "repro_off": 0.0,
 	  "max_stage": 2, "min_spacing": 1, "density_limit": 18, "home_only": true,

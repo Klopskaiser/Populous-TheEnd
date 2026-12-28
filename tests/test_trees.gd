@@ -55,6 +55,30 @@ func test_growth_rate_by_type_and_ground() -> void:
 	sand.tm.free()
 
 
+## Variants are looks of ONE type: both show up in a wood, the cell decides, nothing else differs.
+func test_variants_belong_to_one_type() -> void:
+	for type in [TreeResource.TreeType.STANDARD, TreeResource.TreeType.LEAF]:
+		var w: Dictionary = _make_tm(_flat_terrain(5.0))
+		var tm: TreeManager = w.tm
+		var variants: Array = Balance.TREE_TYPE_PARAMS[type].variants
+		var seen: Dictionary = {}
+		for x in range(12):
+			for z in range(12):
+				var tree: TreeResource = tm.spawn_tree(Vector2i(30 + 2 * x, 30 + 2 * z), 4, type)
+				seen[tree.model_path()] = int(seen.get(tree.model_path(), 0)) + 1
+				var twin: TreeResource = TreeResource.new()
+				twin.type = type
+				twin.position = tree.position
+				check(twin.model_path() == tree.model_path(), "the cell decides the look")
+				twin.free()
+				check(tree.type == type and tree.wood_yield() == 4, "type and wood stay the same")
+		check(seen.size() == variants.size(), "every variant of type %d shows up" % type)
+		for path in variants:
+			check(ResourceLoader.exists("res://assets/" + String(path)), "%s exists" % path)
+			check(int(seen.get(path, 0)) >= 144 / 4, "%s is no rarity (%d of 144)" % [path, int(seen.get(path, 0))])
+		tm.free()
+
+
 func test_growth_is_continuous_and_deterministic() -> void:
 	var w: Dictionary = _make_tm(_flat_terrain(5.0))
 	var tree: TreeResource = w.tm.spawn_tree(Vector2i(20, 20), 1)
