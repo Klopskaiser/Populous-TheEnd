@@ -323,7 +323,7 @@ func _hit_units(a: Vector3, b: Vector3) -> void:
 		_touched[u.get_instance_id()] = true
 		var own: bool = u.tribe_id == shooter_tribe   # friendly fire: half (2026-12-12)
 		if u is Golem or u is SteamTank:
-			u.take_damage(Unit.projectile_damage(Weather.ranged_damage(DAMAGE), own), _attacker())
+			u.take_damage(_hull_damage(u, Unit.projectile_damage(Weather.ranged_damage(DAMAGE), own)), _attacker())
 			hits += 1
 			done = true   # a golem (and a steam tank's hull) stops the bolt
 			_emit_hit(u.position)
@@ -506,6 +506,12 @@ func _roll_duration() -> float:
 
 func _lift_scale() -> float:
 	return randf_range(Balance.FLAK_BOLT_LIFT_SCALE_MIN, Balance.FLAK_BOLT_LIFT_SCALE_MAX)
+
+
+## What a golem or a steam tank takes of `amount` (TowerBolt halves it for the tank, which
+## does that itself for the vehicles' bolts).
+func _hull_damage(_u, amount: int) -> int:
+	return amount
 
 
 func _attacker():

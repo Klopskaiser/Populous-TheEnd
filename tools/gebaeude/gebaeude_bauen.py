@@ -1180,9 +1180,15 @@ def skelett_schreiben(name, sk):
     spiel = lambda v: [round(v.x, 4), round(v.z, 4), round(-v.y, 4)]
     zeilen = [json.dumps({'a': spiel(a), 'b': spiel(c), 'oben': i in weg})
               for i, (a, c) in enumerate(sk.balken)]
+    # Teile, die bis zu einer Stufe ganz bleiben und dann auf einmal gehen (seit 2026-12-28,
+    # Plattform des verstaerkten Wachturms): sk.ganz = {'steine': [{'knoten', 'staerke'}], ...}
+    ganz = getattr(sk, 'ganz', None)
+    zusatz = '' if ganz is None else ' "weg_je_stufe": %s,\n "weg_beim_bau": %s,\n "steine": %s,\n' % (
+        json.dumps(ganz['weg_je_stufe']), json.dumps(ganz['weg_beim_bau']),
+        json.dumps([dict(s, rang=i) for i, s in enumerate(ganz['steine'])]))
     pfad = os.path.join(MODELLE, 'buildings', name + '_skelett.json')
     with open(pfad, 'w', encoding='utf-8') as f:
-        f.write('{"staerke": %s,\n "balken": [\n  %s\n ]\n}\n' % (sk.d, ',\n  '.join(zeilen)))
+        f.write('{"staerke": %s,\n%s "balken": [\n  %s\n ]\n}\n' % (sk.d, zusatz, ',\n  '.join(zeilen)))
     log('  geschrieben', pfad)
     return weg
 

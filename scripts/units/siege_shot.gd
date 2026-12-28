@@ -240,8 +240,10 @@ func _impact() -> void:
 			# Ranged rule (same as firewarrior fire reaching stage 1): everyone
 			# stationed inside an enemy building is hurled out VISIBLY with one
 			# brave life of damage — weak units collapse once their tumble ends,
-			# tough ones survive hurt. Never silently deleted.
-			building.eject_occupants(true)
+			# tough ones survive hurt. Never silently deleted. The watchtowers
+			# keep their crew until their eject_stage (2026-12-28).
+			if not building.holds_occupants_after(Balance.SIEGE_SHOT_BUILDING_STAGES):
+				building.eject_occupants(true)
 		# Full destruction stage (construction sites shatter — fragile rule).
 		building.apply_destruction_stages(Balance.SIEGE_SHOT_BUILDING_STAGES)
 		_spawn_lava(false)   # the shot already did the building damage

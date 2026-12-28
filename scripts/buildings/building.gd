@@ -673,6 +673,13 @@ func is_usable() -> bool:
 		and not demolishing
 
 
+## True when a hit worth `count` destruction stages leaves the people inside alone (the
+## watchtowers below their eject_stage). Asked by SiegeShot, whose stone otherwise
+## hurls everybody out at once.
+func holds_occupants_after(_count: int) -> bool:
+	return false
+
+
 ## Damage worth `count` destruction stages (30% of max HP each) — lightning
 ## (+2) and the tornado (+1 every 2 s) deal damage in these steps.
 ## Construction sites are FRAGILE: any staged spell hit levels them outright
@@ -2227,7 +2234,7 @@ func take_damage(amount: int, source: int = DMG_GENERIC) -> void:
 		_play_sfx(&"building_damaged")
 		_spawn_damage_burst(stage_before)
 	if was_usable and not is_usable():
-		# Just crossed into stage >= 1 (unusable). Ranged fire that reaches this
+		# Just became unusable (stage 1, the watchtowers later). Ranged fire that reaches this
 		# on its own hurls the occupants out hurt (weak units die in the tumble);
 		# spells / melee demolition eject them alive (melee already ejected them
 		# at the storm start -> no-op).
@@ -2604,6 +2611,11 @@ func _create_click_body() -> void:
 ## watchtower) override this so clicks on the upper structure still register.
 func _click_body_height() -> float:
 	return 2.5
+
+
+## How high the building stops a bolt that comes down at a slant (TowerBolt).
+func shot_height() -> float:
+	return _click_body_height()
 
 
 ## Visual construction stages (user spec 2026-11-23), all from build_progress:

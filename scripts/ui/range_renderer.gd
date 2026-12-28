@@ -99,6 +99,12 @@ func _process(_delta: float) -> void:
 			continue
 		if unit.siege_engine != null:
 			continue   # siege crew: no range of its own
+		if unit.garrison_housed and is_instance_valid(unit.garrison_target) \
+				and unit.garrison_target is ReinforcedWatchtower:
+			# The first gunner stands for the tower's Bolzenwerfer (15 m around its axis).
+			var bt: ReinforcedWatchtower = unit.garrison_target as ReinforcedWatchtower
+			if bt.ballista_manned() and bt.crew[0] == unit:
+				_draw_ring(bt.center_world(), TowerBallista.RANGE, C_SIEGE)
 		if unit is Golem:
 			_add_golem_zones(unit as Golem)
 			continue
@@ -121,6 +127,10 @@ func _process(_delta: float) -> void:
 		var origin: Vector3 = unit.position
 		if unit.garrison_housed and unit.garrison_target != null \
 				and is_instance_valid(unit.garrison_target):
+			var board_tower: ReinforcedWatchtower = unit.garrison_target as ReinforcedWatchtower
+			if board_tower != null and board_tower.ballista_manned() \
+					and board_tower.crew.find(unit) < Balance.TOWER_BALLISTA_CREW:
+				continue   # a gunner: the Bolzenwerfer's ring is drawn below
 			origin = unit.garrison_target.center_world()
 			r += Watchtower.TOWER_RANGE_BONUS
 		_draw_ring(origin, r, _color_for(unit.unit_kind()))

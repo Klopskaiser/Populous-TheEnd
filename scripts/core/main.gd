@@ -15,6 +15,7 @@ const TEMPLE_SCENE: PackedScene = preload("res://scenes/buildings/temple.tscn")
 const FORESTER_SCENE: PackedScene = preload("res://scenes/buildings/forester.tscn")
 const WORKSHOP_SCENE: PackedScene = preload("res://scenes/buildings/workshop.tscn")
 const WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/watchtower.tscn")
+const REINFORCED_WATCHTOWER_SCENE: PackedScene = preload("res://scenes/buildings/reinforced_watchtower.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
 const FIREWARRIOR_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
 const PREACHER_SCENE: PackedScene = preload("res://scenes/units/preacher.tscn")
@@ -37,8 +38,8 @@ const TREE_COUNT: int = 60
 ## Startmission = Debug-Testkammer (user request): blue on the west side with
 ## one building of each kind, one vehicle of each kind and this many braves;
 ## red on the east side with one building of each kind but THREE fully manned
-## watchtowers, two fully manned vehicles of each kind (firewarrior/preacher
-## crews) and this many warriors/firewarriors/preachers — the red BUILDINGS
+## watchtowers (since 2026-12-28 two of them reinforced), two fully manned vehicles of
+## each kind (firewarrior/preacher crews) and this many warriors/firewarriors/preachers — the red BUILDINGS
 ## face the player, everything else sits behind them. No AI: a static range.
 const CHAMBER_BRAVES: int = 100
 const CHAMBER_RED_ARMY: int = 100
@@ -991,7 +992,8 @@ func _add_survival_hud(survival: SurvivalMode) -> void:
 ## — one building of each kind, one unmanned vehicle of each kind and
 ## CHAMBER_BRAVES braves. Red on the EAST side: one building of each kind (and
 ## FOUR huts instead of one) but
-## THREE fully manned watchtowers, two fully manned vehicles of each kind
+## THREE fully manned watchtowers (the outer two reinforced, with their Bolzenwerfer:
+## user request 2026-12-28), two fully manned vehicles of each kind
 ## (firewarrior/preacher crews) and CHAMBER_RED_ARMY warriors/firewarriors/
 ## preachers. The red BUILDINGS face the player base; site, vehicles and army
 ## sit behind them. No AIController — a static firing range.
@@ -1094,21 +1096,25 @@ func _setup_chamber_red(red: Tribe, center: Vector2i, nav: NavGrid) -> void:
 	# (user request 2026-11-15).
 	_max_out_huts(red)
 	_fill_huts(red)
-	# ...three fully manned watchtowers as the front line...
+	# ...three fully manned watchtowers as the front line, the outer two reinforced: the
+	# first two of their crew man the Bolzenwerfer, the third fights on his own...
 	var towers: Array = [
-		[Vector2i(-5, -9), [PREACHER_SCENE, PREACHER_SCENE]],
-		[Vector2i(-7, 0), [FIREWARRIOR_SCENE, FIREWARRIOR_SCENE]],
-		[Vector2i(-5, 9), [FIREWARRIOR_SCENE, PREACHER_SCENE]],
+		[Vector2i(-5, -9), REINFORCED_WATCHTOWER_SCENE, ReinforcedWatchtower.R_FOOTPRINT,
+			[FIREWARRIOR_SCENE, FIREWARRIOR_SCENE, PREACHER_SCENE]],
+		[Vector2i(-7, 0), WATCHTOWER_SCENE, Watchtower.FOOTPRINT,
+			[FIREWARRIOR_SCENE, FIREWARRIOR_SCENE]],
+		[Vector2i(-5, 9), REINFORCED_WATCHTOWER_SCENE, ReinforcedWatchtower.R_FOOTPRINT,
+			[FIREWARRIOR_SCENE, FIREWARRIOR_SCENE, FIREWARRIOR_SCENE]],
 	]
 	for entry in towers:
-		var cell: Vector2i = _find_plot(banchor + entry[0], Watchtower.FOOTPRINT, nav)
+		var cell: Vector2i = _find_plot(banchor + entry[0], entry[2], nav)
 		if cell.x < 0:
 			continue
 		var tower: Watchtower = _building_manager.place_start(
-			WATCHTOWER_SCENE, red, cell) as Watchtower
+			entry[1], red, cell) as Watchtower
 		if tower == null:
 			continue
-		for crew_scene in entry[1]:
+		for crew_scene in entry[3]:
 			var u: Unit = _unit_manager.spawn_unit(
 				crew_scene, red.id, tower.edge_spawn_position())
 			if u != null:

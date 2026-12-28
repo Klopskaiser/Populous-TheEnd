@@ -580,6 +580,7 @@ func _build_places() -> void:
 			_place("training_hall", Vector2(0.40, -0.42), 0.62, 0.6)
 			_place("hut1", Vector2(0.28, -0.40), 0.38, 1.4)
 			_place("hut1", Vector2(0.44, -0.28), 0.38, -0.5)
+	TowerBallistaLook.mount(node)   # the Bolzenwerfer on the verstärkter Wachturm
 			_place("watchtower", Vector2(0.27, -0.27), 0.62, 0.7)
 			_place("wood_depot", Vector2(0.18, 0.24), 0.34, 0.2)
 			_totem(Vector2(0.60, -0.54), 0.72, Color(0.35, 0.95, 0.80))

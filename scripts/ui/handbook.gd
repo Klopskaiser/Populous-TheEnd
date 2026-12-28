@@ -430,6 +430,8 @@ static func _building_text(id: StringName) -> String:
 				+ " Solange er besetzt ist, kann keine gegnerische " \
 				+ "Schamanin auf ein Ziel in %s m Umkreis zaubern." % _num(Watchtower.SPELL_WARD_RADIUS) \
 				+ " Baubar, solange ein fertiger Tempel oder Feuertempel steht."
+				+ " Die Besatzung bleibt in der ersten Zerstörungsstufe im Turm, in der zweiten fliegt " \
+				+ "sie hinaus; dringen Feinde im Nahkampf ein, sofort." \
 		&"wood_depot":
 			return "Kleines Lager für %d Holz oder Bretter (gemischt) — kurze Wege beim Bauen." \
 				% WoodDepot.CAPACITY
@@ -448,13 +450,21 @@ static func _building_text(id: StringName) -> String:
 					Balance.SAWMILL_BOARD_STORAGE]
 		&"reinforced_watchtower":
 			return ("Wird aus Brettern gebaut und repariert. %d Lebenspunkte (der Wachturm " \
-				+ "%d), %d Plätze, %s m Sicht und ein Zauberbann von %s m; sonst wie der " \
+				+ "%d), %d Plätze, %s m Sicht und ein Zauberbann von %s m. Auf der drehbaren " \
+				+ "Plattform steht ein Bolzenwerfer: Die ersten beiden der Besatzung bedienen ihn und " \
+				+ "tun sonst nichts; einer allein schießt und lädt halb so schnell. Er schießt so schnell wie der Bolzenwerfer Ausf. B, %s m weit nach " \
+				+ "allen Seiten und steil nach unten bis an den Turmfuß. Schlägt ein Bolzen steil auf, " \
+				+ "gleitet er nicht weiter, sondern macht im Umkreis von %s m %d Schaden und stößt oder " \
+				+ "wirft um. Die Besatzung bleibt bis zur zweiten Zerstörungsstufe im Turm, erst in der " \
+				+ "dritten fliegt sie hinaus; dringen Feinde im Nahkampf ein, sofort. Sonst wie der " \
 				+ "Wachturm. Baubar, solange ein fertiges Sägewerk steht. Ohne fertigen verstärkten " \
 				+ "Wachturm lädt der Zauber Göttervision nicht.") % [
 					Balance.REINFORCED_WATCHTOWER_HP, Balance.WATCHTOWER_HP,
 					Balance.REINFORCED_WATCHTOWER_CREW,
 					_num(Balance.FOG_SIGHT_REINFORCED_WATCHTOWER),
-					_num(Balance.REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS)]
+					_num(Balance.REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS),
+					_num(Balance.TOWER_BALLISTA_RANGE), _num(Balance.TOWER_BOLT_BURST_RADIUS),
+					Balance.TOWER_BOLT_BURST_DAMAGE]
 		&"steam_factory":
 			return ("Wird aus %d Brettern gebaut. Bis zu %d Techniker bauen hier Panzer aus " \
 				+ "Brettern: den Bolzenwerfer Ausf. B (%d Bretter) und den Dampfpanzer (%d Bretter); welche, " \

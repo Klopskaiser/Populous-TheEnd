@@ -181,6 +181,8 @@ static func _capture_building(b: Building, unit_index: Dictionary, pile_index: D
 		d["crew"] = _indices(hut.crew, unit_index)
 	elif b is Watchtower:
 		d["crew"] = _indices((b as Watchtower).crew, unit_index)
+		if b is ReinforcedWatchtower:
+			d["ballista"] = (b as ReinforcedWatchtower).ballista.to_save()
 	if b is TrainingBuilding:
 		var tb: TrainingBuilding = b as TrainingBuilding
 		d["training"] = {
@@ -775,6 +777,8 @@ static func _restore_building_people(b: Building, d: Dictionary, units: Array, p
 			var u: Unit = _unit_at(units, int(i))
 			if u != null:
 				(b as Watchtower).admit_crew(u)
+		if b is ReinforcedWatchtower:
+			(b as ReinforcedWatchtower).ballista.from_save(d.get("ballista", []))
 	if b is TrainingBuilding:
 		var tb: TrainingBuilding = b as TrainingBuilding
 		var t: Dictionary = d.get("training", {})

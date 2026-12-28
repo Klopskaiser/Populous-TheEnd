@@ -114,7 +114,10 @@ static func building_badge(building: Building, braves: Array[Unit], garrison: bo
 		return Badge.HAMMER if has_braves else Badge.WALK
 	if building.is_usable():
 		if building is Watchtower:
-			return Badge.SHIELD if garrison and (building as Watchtower).has_crew_room() else Badge.WALK
+			if garrison and (building as Watchtower).has_crew_room():
+				return Badge.SHIELD
+			# The verstärkter Wachturm stays manned in stages 1 and 2: braves repair it.
+			return Badge.HAMMER if has_braves and building.destruction_stage() > 0 else Badge.WALK
 		if not has_braves:
 			return Badge.WALK
 		if building is Hut:

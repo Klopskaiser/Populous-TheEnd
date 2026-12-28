@@ -1878,7 +1878,8 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 		# A watchtower with no crew-capable unit selected falls through to a plain
 		# move onto the plot (an all-brave selection cannot garrison).
 		if building is Watchtower and building.is_usable() and not building.under_construction \
-				and not _selection_has_garrison_capable():
+				and not _selection_has_garrison_capable() \
+				and not (_wants_repair_while_usable(building) and _selection_has_brave()):
 			return false
 		# A usable hut with no brave selected falls through to a plain move
 		# (only braves can man it).
@@ -1900,6 +1901,8 @@ func _dispatch_context_command(hit: Dictionary, queue_up: bool = false) -> bool:
 					_apply_building_command([u] as Array[Unit], b)
 			var doer: Callable = _can_garrison if building is Watchtower \
 				and building.is_usable() and not building.under_construction else _is_brave
+			if _wants_repair_while_usable(building):
+				doer = func(u: Unit) -> bool: return _can_garrison(u) or _is_brave(u)
 			if not _queue_route_action(act, doer, hit.position):
 				return false   # nobody can work it: a plain Shift waypoint
 		else:
@@ -1922,6 +1925,12 @@ func _building_is_actionable(building: Building) -> bool:
 			or building is TrainingBuilding or building is Hut \
 			or building is WoodDepot
 	return building.health < building.max_health and building.health > 0
+
+
+## A tower that stays manned although it is damaged (below Watchtower.eject_stage):
+## braves repair it, the others may still move in.
+func _wants_repair_while_usable(building: Building) -> bool:
+	return building is Watchtower and building.is_usable() and building.destruction_stage() > 0
 
 
 ## Issues the context command for `units` on an own building (construction site
@@ -1952,6 +1961,8 @@ func _apply_building_command(units: Array[Unit], building: Building) -> void:
 			building.flash_ring()
 		elif building is Watchtower:
 			_tribe_commands.order_garrison(units, building as Watchtower)
+			if _wants_repair_while_usable(building):
+				_tribe_commands.order_repair(units.filter(_is_brave), building)
 			building.flash_ring()
 		elif building is Hut:
 			_tribe_commands.order_man_hut(units, building as Hut)

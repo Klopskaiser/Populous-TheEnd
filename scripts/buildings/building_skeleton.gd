@@ -33,6 +33,8 @@ const TILE_LAYER: float = 1.5
 ## Same offset as DECAY_OFFSET in the shader.
 const DECAY_OFFSET: Vector3 = Vector3(0.37, 0.11, 0.73)
 const BEAM_TEX_METRES: float = 0.6
+## Model materials the beams borrow their texture from (the wooden temple has its own light wood).
+const BEAM_MATERIALS: Array[String] = ["balken", "tempel_holz"]
 const BEAM_COLOR: Color = Color(0.42, 0.29, 0.17)
 ## Cap per stage loss: enough to read as "bits fly off", few enough to stay cheap.
 const MAX_TILE_SHARDS: int = 26
@@ -63,6 +65,9 @@ var _beam_mat: Material = null
 var _decay: float = -1.0
 ## false: the shell never decays (stone circle); only beams and stones change.
 var hull_decays: bool = true
+## Besides a stone circle also a part that stays whole while the shell around it decays and
+## then goes at once (platform of the verstärkter Wachturm, "steine" next to "balken";
+## "staerke" = thickness of its shards).
 ## {node: Node3D, mesh: MeshInstance3D, rank: int, a: Vector3, b: Vector3, thick: float}
 ## in model space; the stone with rank r is gone once more than r stones are lost.
 var stones: Array[Dictionary] = []
@@ -147,7 +152,7 @@ func _collect_stones(model: Node3D, list: Array) -> void:
 		var scale_xz: float = (xf.basis.x.length() + xf.basis.z.length()) * 0.5
 		stones.append({"node": node, "mesh": mi, "rank": int(e.get("rang", stones.size())),
 			"a": xf * Vector3(c.x, box.position.y, c.z), "b": xf * Vector3(c.x, box.end.y, c.z),
-			"thick": minf(box.size.x, box.size.z) * 0.75 * scale_xz})
+			"thick": float(e.get("staerke", minf(box.size.x, box.size.z) * 0.75 * scale_xz))})
 
 
 ## Transform of `node` relative to its ancestor `root`.
@@ -657,12 +662,12 @@ static func _shell_material(src: Material, height: float) -> ShaderMaterial:
 	return mat
 
 
-## The model's own beam material ("balken" from tools/gebaeude), else plain wood.
+## The model's own beam material (BEAM_MATERIALS from tools/gebaeude), else plain wood.
 func _find_beam_material() -> Material:
 	for mi in _hull:
 		for i in range(mi.mesh.get_surface_count()):
 			var src: Material = mi.mesh.surface_get_material(i)
-			if src != null and src.resource_name == "balken":
+			if src != null and src.resource_name in BEAM_MATERIALS:
 				return src
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.albedo_color = BEAM_COLOR

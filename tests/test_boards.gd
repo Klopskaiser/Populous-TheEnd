@@ -65,7 +65,7 @@ func test_values() -> void:
 		"2 wood -> 1 board in 20 worker-seconds")
 	check(Balance.SAWMILL_BOARD_STORAGE == 20, "board store of 20")
 	var t: ReinforcedWatchtower = RTOWER_SCENE.instantiate() as ReinforcedWatchtower
-	check(t.builds_with_boards() and t.wood_cost == 4, "reinforced tower costs 4 boards")
+	check(t.builds_with_boards() and t.wood_cost == 7, "reinforced tower costs 7 boards")
 	check(t.max_health == Balance.REINFORCED_WATCHTOWER_HP, "the tower has its board-building HP")
 	check(t.crew_capacity() == 3 and is_equal_approx(t.sight_radius(), 18.0)
 		and is_equal_approx(t.spell_ward_radius(), 15.0)
@@ -87,7 +87,7 @@ func test_values() -> void:
 		found[e["id"]] = e
 	check(found.has(&"sawmill") and found.has(&"reinforced_watchtower"), "both in the build menu")
 	check(bool(found[&"reinforced_watchtower"].get("boards", false))
-		and int(found[&"reinforced_watchtower"]["wood_cost"]) == 4, "the menu shows 4 boards")
+		and int(found[&"reinforced_watchtower"]["wood_cost"]) == 7, "the menu shows 7 boards")
 
 
 ## User spec 2026-12-21: every building's HP come from its cost — 60 per wood, 150 per board
@@ -117,8 +117,8 @@ func test_building_hp_rule() -> void:
 		check(Balance.HUT_HP_PER_STAGE[stage] == int(float(cost) * Balance.BUILDING_HP_PER_WOOD),
 			"hut stage %d: %d HP for %d wood" % [stage, Balance.HUT_HP_PER_STAGE[stage], cost])
 		cost += Balance.HUT_UPGRADE_WOOD_COST
-	check(Balance.REINFORCED_WATCHTOWER_HP == 1200 and Balance.STEAM_FACTORY_HP == 1950
-		and Balance.HUT_HP_PER_STAGE[4] == 1380, "1200, 1950 and 1380 HP")
+	check(Balance.REINFORCED_WATCHTOWER_HP == 2100 and Balance.STEAM_FACTORY_HP == 1950
+		and Balance.HUT_HP_PER_STAGE[4] == 1380, "2100, 1950 and 1380 HP")
 
 
 # --- Piles ----------------------------------------------------------------------------
@@ -408,7 +408,7 @@ func test_reinforced_tower_is_built_from_boards() -> void:
 	var site: Building = w.building_manager.place(RTOWER_SCENE, w.tribe, Vector2i(60, 60))
 	check(site != null and site.under_construction, "site placed")
 	var far: Vector3 = w.nav.cell_to_world(Vector2i(72, 60))
-	w.wood_pile_manager.deposit(far, 4, true)
+	w.wood_pile_manager.deposit(far, 7, true)
 	w.wood_pile_manager.deposit(far + Vector3(0.0, 0.0, 4.0), 5)   # wood: of no use here
 	for i in range(6):
 		w.tree_manager.spawn_tree(Vector2i(48 + 2 * i, 72), 3)
@@ -428,7 +428,7 @@ func test_reinforced_tower_is_built_from_boards() -> void:
 		ticks += 1
 	check(not site.under_construction, "the board tower got finished (%d ticks, %d/%d boards)" % [
 		ticks, site.wood_delivered, site.wood_cost])
-	check(w.wood_pile_manager.total_boards() == 0, "all four boards were used")
+	check(w.wood_pile_manager.total_boards() == 0, "all seven boards were used")
 	check(w.wood_pile_manager.total_wood() == 5, "the wood pile was left alone")
 	check(max_wood_carried == 0, "nobody fetched wood or felled a tree for it")
 	_free_world(w)
@@ -478,8 +478,10 @@ func test_ai_builds_a_sawmill_then_board_towers() -> void:
 	c["sawmill"] = 1
 	c["reinforced_unlocked"] = true
 	check(AIState.next_building_kind(c) != &"reinforced_watchtower", "no board tower without boards")
-	c["boards_stored"] = 4
-	check(AIState.next_building_kind(c) == &"reinforced_watchtower", "a board tower with 4 boards (%s)"
+	c["boards_stored"] = 6
+	check(AIState.next_building_kind(c) != &"reinforced_watchtower", "not with 6 boards")
+	c["boards_stored"] = 7
+	check(AIState.next_building_kind(c) == &"reinforced_watchtower", "a board tower with 7 boards (%s)"
 		% AIState.next_building_kind(c))
 	c["reinforced_watchtower"] = Balance.AI_TARGET_REINFORCED_WATCHTOWERS
 	check(AIState.next_building_kind(c) != &"reinforced_watchtower", "capped")

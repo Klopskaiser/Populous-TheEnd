@@ -1379,6 +1379,15 @@ func _selected_crew_target() -> Object:
 
 ## The selection as a group of live own crossbow flaks — empty as soon as
 ## anything else is in it (a mixed selection keeps its own panels).
+## The Bolzenwerfer on the verstärkter Wachturm: magazine and pace, or that nobody mans it.
+static func _ballista_info(t: ReinforcedWatchtower) -> String:
+	if not t.ballista_manned():
+		return "   Bolzenwerfer: unbesetzt"
+	return "   Bolzen: %d/%d%s%s" % [t.ballista.ammo, TowerBallista.MAGAZINE,
+		", lädt nach" if t.ballista.is_reloading() else "",
+		", halbe Rate" if t.gunner_count() < Balance.TOWER_BALLISTA_CREW else ""]
+
+
 static func flak_group(selected: Array, player_id: int) -> Array[CrossbowFlak]:
 	var out: Array[CrossbowFlak] = []
 	for u in selected:
@@ -1478,7 +1487,8 @@ func _crew_view(target: Object) -> Dictionary:
 	if target is Watchtower:
 		var t: Watchtower = target as Watchtower
 		return {"members": t.crew, "cap": t.crew_capacity(),
-			"info": "Besatzung: %d/%d" % [t.crew.size(), t.crew_capacity()]}
+			"info": "Besatzung: %d/%d%s" % [t.crew.size(), t.crew_capacity(),
+				_ballista_info(t as ReinforcedWatchtower) if t is ReinforcedWatchtower else ""]}
 	if target is WoodDepot:
 		var d: WoodDepot = target as WoodDepot
 		return {"members": [], "cap": 0,

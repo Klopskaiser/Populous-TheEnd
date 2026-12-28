@@ -36,7 +36,7 @@ Jede Basis bekommt mindestens 12 große Bäume im Umkreis; wilde Bäume skaliere
 ## Startmission (Menü „Kampagne“)
 Sie ist eine Testkammer auf der Standardinsel und ein statischer Schießstand ohne KI, mit Siegprüfung.
 - **Blau (West):** je ein Gebäude jeder Art: Hütte (sofort Wohnpalast, voll besetzt), Kaserne, Feuertempel, Tempel, Försterei, Werkstatt, Ausbildungshalle, Luftschiffwerft, Wachturm. Dazu je ein unbemanntes Katapult, Feuerramme und Luftschiff, ein voll bemannter Bolzenwerfer, 100 Braves und die Schamanin. Jeder Zauber hat eine Ladung.
-- **Rot (Ost):** dieselben Gebäude mit 4 Palast-Hütten, 3 voll besetzte Wachtürme als Front. Dahinter Schamanin, je 2 voll bemannte Katapulte, Feuerrammen und Luftschiffe, 1 Bolzenwerfer und 100 Krieger/Feuerkrieger/Prediger.
+- **Rot (Ost):** dieselben Gebäude mit 4 Palast-Hütten, 3 voll besetzte Wachtürme als Front (seit 2026-12-28 die beiden äußeren verstärkt, mit Bolzenwerfer). Dahinter Schamanin, je 2 voll bemannte Katapulte, Feuerrammen und Luftschiffe, 1 Bolzenwerfer und 100 Krieger/Feuerkrieger/Prediger.
 - Goleminnen stehen dort seit 2026-12-10 nicht mehr.
 
 ## Goleminnen

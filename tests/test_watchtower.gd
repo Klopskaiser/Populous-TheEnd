@@ -3,7 +3,7 @@ extends TestBase
 ## Headless tests for phase 7h: the watchtower (Wachturm). Two crew slots for
 ## combat units / the shaman (never braves); ranged crew fight from the tower
 ## with +3 m range; crew are a protected reserve (no fireball/conversion target)
-## until ejected by a storm, ranged stage-1 fire (killed) or a disabling spell.
+## until ejected by a storm, ranged stage-2 fire (killed) or a disabling spell.
 ##
 ## Phase 10j note: the positions below sit near the MAP CENTRE, not near the origin.
 ## The world is a disc inscribed in the square grid, so the old (10, 10) corner area
@@ -539,7 +539,7 @@ func test_storm_ejects_crew_alive() -> void:
 	_free_world(w)
 
 
-func test_ranged_stage1_hurts_crew() -> void:
+func test_ranged_stage2_hurts_crew() -> void:
 	var w: Dictionary = _make_world()
 	var tower: Watchtower = _tower(w, w.tribe1)
 	var warrior: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 32))
@@ -547,14 +547,18 @@ func test_ranged_stage1_hurts_crew() -> void:
 	tower.admit_crew(warrior)
 	tower.admit_crew(fire)
 	var pop_before: int = w.tribe1.population()
-	# One destruction stage' worth of RANGED fire crosses into stage 1. Derived
-	# from max_health, not hardcoded (the tower HP grew by 50 % on 2026-09-08).
-	tower.take_damage(int(ceil(Building.STAGE_DAMAGE * float(tower.max_health))),
-		Building.DMG_RANGED)
-	check(tower.destruction_stage() == 1, "tower at stage 1")
+	# Stage 1 leaves the crew inside, working (user spec 2026-12-28); the next stage'
+	# worth of RANGED fire hurls it out. Derived from max_health, not hardcoded.
+	var stage: int = int(ceil(Building.STAGE_DAMAGE * float(tower.max_health)))
+	tower.take_damage(stage, Building.DMG_RANGED)
+	check(tower.destruction_stage() == 1 and tower.crew.size() == 2, "stage 1: the crew stays")
+	check(tower.wards_spells() and warrior.garrison_housed, "and the ward holds")
+	check(tower.holds_occupants_after(0) and not tower.holds_occupants_after(1), "one stage more is too much")
+	tower.take_damage(stage, Building.DMG_RANGED)
+	check(tower.destruction_stage() == 2, "tower at stage 2")
 	check(tower.crew.is_empty(), "crew ejected")
 	check(warrior.state == Unit.State.ROLL and fire.state == Unit.State.ROLL,
-		"ranged stage-1 fire hurls the crew into a tumble")
+		"ranged stage-2 fire hurls the crew into a tumble")
 	var ticks: int = 0
 	while ticks < 100 \
 			and (warrior.state == Unit.State.ROLL or fire.state == Unit.State.ROLL):
@@ -576,15 +580,15 @@ func test_ranged_stage1_hurts_crew() -> void:
 	_free_world(w)
 
 
-func test_spell_stage1_ejects_crew_alive() -> void:
+func test_spell_stage2_ejects_crew_alive() -> void:
 	var w: Dictionary = _make_world()
 	var tower: Watchtower = _tower(w, w.tribe1)
 	var warrior: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 32))
 	tower.admit_crew(warrior)
-	# Generic (spell) damage crossing stage 1 keeps the living eject.
-	tower.take_damage(int(ceil(Building.STAGE_DAMAGE * float(tower.max_health))),
+	# Generic (spell) damage crossing stage 2 keeps the living eject.
+	tower.take_damage(int(ceil(Building.STAGE_DAMAGE * float(tower.max_health))) * 2,
 		Building.DMG_GENERIC)
-	check(tower.destruction_stage() == 1, "tower at stage 1")
+	check(tower.destruction_stage() == 2, "tower at stage 2")
 	check(tower.crew.is_empty(), "crew ejected")
 	check(warrior.state != Unit.State.DEAD and warrior in w.unit_manager.units,
 		"a disabling spell ejects the crew ALIVE")
@@ -776,11 +780,11 @@ func test_ward_needs_a_manned_usable_tower() -> void:
 		tower.eject_crew(0)
 		check(w.bm.spell_ward_at(0, pt) == null,
 			"the ward drops as soon as the crew is out (%s)" % u.unit_kind())
-	# A damage stage throws the crew out — the ward goes with it.
+	# The second damage stage throws the crew out — the ward goes with it.
 	var guard: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(31, 0, 33))
 	tower.admit_crew(guard)
 	check(w.bm.spell_ward_at(0, pt) == tower, "manned again")
-	tower.take_damage(int(ceil(Building.STAGE_DAMAGE * float(tower.max_health))),
+	tower.take_damage(int(ceil(Building.STAGE_DAMAGE * float(tower.max_health))) * 2,
 		Building.DMG_GENERIC)
 	check(w.bm.spell_ward_at(0, pt) == null, "a damaged (unusable) tower wards nothing")
 	# A construction site can take no crew at all.

@@ -2772,6 +2772,8 @@ const WATCHTOWER_HP: int = int(WATCHTOWER_WOOD_COST * BUILDING_HP_PER_WOOD * WAT
 const WATCHTOWER_RANGE_BONUS: float = 3.0
 ## Wachtürme sind klein: weniger gleichzeitige Abreißer als der Standard.
 const WATCHTOWER_MAX_RAIDERS: int = 5
+## Ab dieser Zerstoerungsstufe fliegt die Besatzung raus (Nutzervorgabe 2026-12-28, vorher 1).
+const WATCHTOWER_EJECT_STAGE: int = 2
 ## Zauberbann (Nutzervorgabe 2026-12-07, Phase 10m): ein BEMANNTER Wachturm verbietet
 ## gegnerischen Schamaninnen jeden Zauber, dessen Zielpunkt (bei Flaechenzaubern der
 ## Mittelpunkt) in diesem Radius um den Turm liegt — so weit, wie ein Feuerkrieger vom
@@ -2808,10 +2810,33 @@ const SAWMILL_FRONT_DROP: float = 3.0
 const BOARD_FETCH_RADIUS: float = 60.0
 ## Verstaerkter Wachturm: eigenes Gebaeude (Bretter statt Holz), groesser und zaeher.
 const REINFORCED_WATCHTOWER_FOOTPRINT: Vector2i = Vector2i(3, 3)
-const REINFORCED_WATCHTOWER_BOARD_COST: int = 4
+const REINFORCED_WATCHTOWER_BOARD_COST: int = 7   # 4 bis 2026-12-28 (Nutzervorgabe)
 const REINFORCED_WATCHTOWER_HP_FACTOR: float = HP_REINFORCED
 const REINFORCED_WATCHTOWER_HP: int = int(REINFORCED_WATCHTOWER_BOARD_COST * BUILDING_HP_PER_BOARD * REINFORCED_WATCHTOWER_HP_FACTOR)   # 1500 until 2026-12-21
 const REINFORCED_WATCHTOWER_CREW: int = 3
+## Ab dieser Zerstoerungsstufe fliegt die Besatzung raus (Nutzervorgabe 2026-12-28; der
+## Wachturm verliert sie eine Stufe frueher, WATCHTOWER_EJECT_STAGE). Ein Sturm wirft sie weiterhin sofort hinaus.
+const REINFORCED_WATCHTOWER_EJECT_STAGE: int = 3
+## Bolzenwerfer auf der drehbaren Plattform (Nutzervorgabe 2026-12-28): die ersten beiden der
+## Besatzung bedienen ihn. Feuerrate, Magazin und Nachladen wie beim Bolzenwerfer Ausf. B,
+## Reichweite 15 m und Mindestreichweite 1 m ab der Turmachse, rundum schwenkbar.
+const TOWER_BALLISTA_CREW: int = 2
+## Einer allein: Feuer- und Nachladerate mal diesem Wert (Nutzervorgabe 2026-12-28).
+const TOWER_BALLISTA_SINGLE_RATE: float = 0.5
+const TOWER_BALLISTA_RANGE: float = 15.0
+const TOWER_BALLISTA_MIN_RANGE: float = 1.0
+const TOWER_BALLISTA_SHOT_INTERVAL: float = STEAM_TANK_CROSSBOW_SHOT_INTERVAL
+const TOWER_BALLISTA_MAGAZINE: int = STEAM_TANK_CROSSBOW_MAGAZINE
+const TOWER_BALLISTA_RELOAD_TIME: float = STEAM_TANK_CROSSBOW_RELOAD_TIME
+const TOWER_BALLISTA_TURN_RATE: float = STEAM_TANK_TURRET_TURN_RATE   # rad/s, Plattform
+const TOWER_BALLISTA_TILT_RATE: float = 4.0   # rad/s, Neigung
+## Trifft der Bolzen steiler als so auf den Boden, gleitet er nicht weiter, sondern schlaegt ein:
+## Flaechenschaden mit der Trefferreaktion des Volltreffers (wegstossen, umwerfen). Flacher
+## gleitet er wie gewohnt bis zur vollen Reichweite. Auf ebenem Boden liegt die Grenze bei
+## gut 12 m vom Turm.
+const TOWER_BOLT_GLIDE_ANGLE: float = 0.43633231   # 25 Grad
+const TOWER_BOLT_BURST_RADIUS: float = 1.0
+const TOWER_BOLT_BURST_DAMAGE: int = 10
 ## Zauberbann 15 m statt 12 m.
 const REINFORCED_WATCHTOWER_SPELL_WARD_RADIUS: float = 15.0
 ## Sicht 18 m statt 15 m (Nebel des Krieges).

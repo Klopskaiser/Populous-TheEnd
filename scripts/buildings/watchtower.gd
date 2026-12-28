@@ -14,8 +14,9 @@ class_name Watchtower extends Building
 ##     only fights once thrown out by a storm, then with normal warrior stats.
 ##
 ## The tower is the coordinator: housed crew have no world tick of their own.
-## Only a USABLE tower keeps its crew — any damage stage (>= 1) or destruction
-## ejects them (base _on_disabled / destroy), and the 7g melee storm throws them
+## Only a USABLE tower keeps its crew: it stays manned and working until damage stage
+## eject_stage() (2, the verstärkter Wachturm 3; user spec 2026-12-28, 1 before). That
+## stage or destruction ejects them (base _on_disabled / destroy), and the 7g melee storm throws them
 ## out alive first (has_occupants -> begin_storm). Storming the tower is harder:
 ## max 5 melee raiders instead of 15.
 
@@ -96,6 +97,22 @@ func sight_radius() -> float:
 	return Balance.FOG_SIGHT_WATCHTOWER
 
 
+## Destruction stage that throws the crew out and puts the tower out of use.
+func eject_stage() -> int:
+	return Balance.WATCHTOWER_EJECT_STAGE
+
+
+func is_usable() -> bool:
+	return not under_construction and health > 0 and not demolishing \
+		and destruction_stage() < eject_stage()
+
+
+func holds_occupants_after(count: int) -> bool:
+	var left: int = health - int(ceil(STAGE_DAMAGE * float(max_health))) * count
+	return is_usable() and left > 0 \
+		and 1.0 - float(left) / float(max_health) < STAGE_DAMAGE * float(eject_stage())
+
+
 ## Height above the base the crew stand at (top of the platform).
 func platform_stand_y() -> float:
 	return PLATFORM_STAND_Y
@@ -116,7 +133,7 @@ func has_crew_room() -> bool:
 ## A MANNED tower (any crew: warrior, firewarrior, preacher, shaman) bans every
 ## enemy spell whose target point lies within SPELL_WARD_RADIUS — for area spells
 ## the centre counts, not the reach of the effect. An unusable tower has already
-## ejected its crew (damage stage >= 1), so the ward drops with it; a construction
+## ejected its crew (eject_stage), so the ward drops with it; a construction
 ## site never has crew.
 const SPELL_WARD_RADIUS: float = Balance.WATCHTOWER_SPELL_WARD_RADIUS
 
@@ -243,6 +260,15 @@ func _eject_all(killed: bool, dest: Vector3) -> void:
 	_fire_cd.clear()
 
 
+## Enemies at the door throw the crew out at once, however whole the tower is — also the
+## crew that moved in again after an earlier storm was beaten off (Building.begin_storm
+## fires only once per building).
+func begin_storm() -> void:
+	super.begin_storm()
+	if has_occupants():
+		eject_occupants(false)
+
+
 func destroy() -> void:
 	_eject_all(false, Vector3.INF)
 	super.destroy()
@@ -264,13 +290,18 @@ func _tick_active(delta: float) -> void:
 		var u = crew[i]
 		u.position = crew_slot_position(i)   # pin visibly to the platform slot
 		u._sync_soa_pos()
-		match u.unit_kind():
-			&"firewarrior":
-				_tick_crew_firewarrior(u, delta)
-			&"preacher":
-				_tick_crew_preacher(u, delta)
-			_:
-				_set_crew_anim(u, &"idle")   # warrior / shaman: stand, no auto action
+		_tick_crew_member(i, u, delta)
+
+
+## What the crew member in slot `index` does this tick.
+func _tick_crew_member(_index: int, u, delta: float) -> void:
+	match u.unit_kind():
+		&"firewarrior":
+			_tick_crew_firewarrior(u, delta)
+		&"preacher":
+			_tick_crew_preacher(u, delta)
+		_:
+			_set_crew_anim(u, &"idle")   # warrior / shaman: stand, no auto action
 
 
 func _tick_crew_firewarrior(fw, delta: float) -> void:
