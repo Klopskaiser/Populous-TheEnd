@@ -27,7 +27,7 @@ from mathutils.bvhtree import BVHTree
 E = None            # einheit_bauen (Baukasten); von dort gesetzt
 FIGUR = None        # die gebaute Figur (fuer die Zusatzbilder)
 
-QUELLE = os.environ.get('FEE_VORLAGE', r'D:\game\gymnastikschuh\ballett_variante\out\golem\ballett_golem.glb')
+QUELLE = os.environ.get('FEE_VORLAGE', r'D:\game\gymnastikschuh\out\golem_groesse\stufen\engel.hart.glb')      # ohne die Knoechelknochen von knoechel_weich.mjs
 HOEHE = 1.70        # Sohle bis Spitze des Kopfschuhs (der Golem ist 4 m hoch exportiert); mit 1,74 stiessen
                     # Kopfschuh und Fluegel in einigen Zellen oben an den Rand
 
@@ -73,6 +73,7 @@ for _g, _e in (('left', '.L'), ('right', '.R')):
 GELENK = {}         # Knochenkopf je neuem Namen (Welt, nach dem Skalieren)
 MASS = 1.0          # Faktor Golem -> Feenkoenigin
 FLUEGEL_BAU = None  # andere Fluegel fuer die Sheets (fee_fein.fluegel_sprite)
+KOPF = (1.08, 0.95) # Kopfschuh gegen den Golem: Breite, Laenge (Nutzervorgabe 2026-12-28); None = wie beim Golem
 TEXTUR = False      # True: Texturen und Materialien des Golems bleiben (fee_fein.py), sonst flache Farben
 
 # Fluegel: (Knochen, Achse in Grad ueber der Waagerechten, Laenge, groesste Breite, Wurzel ueber
@@ -127,14 +128,16 @@ def golem_laden():
     Koerper; die Gelenke stehen danach in GELENK."""
     global MASS
     if not os.path.exists(QUELLE):
-        raise RuntimeError('Vorlage fehlt: %s (Ballettschuh-Golem in D:\\game\\gymnastikschuh bauen, '
-                           'ballett_variante/LIESMICH.md)' % QUELLE)
+        raise RuntimeError('Vorlage fehlt: %s (in D:\\game\\gymnastikschuh: '
+                           'bash golem_fein/schuhgroesse_bauen.sh engel)' % QUELLE)
     bpy.ops.import_scene.gltf(filepath=QUELLE)
     skelett = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     netze = [o for o in bpy.data.objects if o.type == 'MESH' and o.parent == skelett]
     for o in list(bpy.data.objects):
         if o != skelett and o not in netze:
             bpy.data.objects.remove(o)
+    if 'leftFootFront' in skelett.data.bones:
+        raise RuntimeError('%s hat schon die weichen Knoechel, die Fee macht ihre selbst (fee_gelenke.py): die Stufe davor nehmen, stufen/engel.hart.glb' % QUELLE)
     zmin, zmax = 1e9, -1e9
     for o in netze:
         for v in o.data.vertices:
@@ -180,6 +183,8 @@ def golem_laden():
     E.log('  Golem: Massstab %.4f (Golem %.3f m -> %.2f m), %d Punkte, %d Flaechen, Materialien %s' % (
         MASS, zmax - zmin, HOEHE, len(koerper.data.vertices), len(koerper.data.polygons),
         [m.name for m in koerper.data.materials]))
+    if KOPF:
+        kopf_formen(koerper, *KOPF)
     return koerper
 
 
@@ -315,6 +320,35 @@ def fluegel_bauen(koerper, skelett):
 
 # =============================================================================
 # Figur
+KOPF_RAND = (0.067, 1.4345)       # y, z am hinteren Ende des Schuhrands
+KOPF_MITTE = (0.023, 1.475)       # y, z in der Mitte des Halses am Rand: der Punkt bleibt beim Kuerzen stehen
+KOPF_NEIGT = math.radians(41.0)   # Sohle und Rand gegen die Waagrechte
+
+
+def kopf_formen(koerper, breite, laenge):
+    """Dieselbe Rechnung wie gymnastikschuh/golem_fein/kopf_form.mjs (Engelsgolemin), Masse immer in beiden aendern.
+    Kopfschuh quer und laengs der Sohle skalieren, seine Hoehe ueber der Sohle bleibt. Haut, Baender und Schleife gehen mit,
+    am Hals laeuft es bis zum Ansatz der Schultern weich aus."""
+    def st(a, b, x):
+        u = max(0.0, min(1.0, (x - a) / (b - a)))
+        return u * u * (3 - 2 * u)
+    c, s = math.cos(KOPF_NEIGT), math.sin(KOPF_NEIGT)      # laengs zur Spitze: (y, z) = (-c, s)
+    n = 0
+    for v in koerper.data.vertices:
+        x, y, z = v.co
+        if z < 1.404 or abs(x) > 0.13:
+            continue
+        unter = -(y - KOPF_RAND[0]) * s - (z - KOPF_RAND[1]) * c     # Abstand unter der Ebene des Schuhrands
+        m = st(1.404, 1.436, z) * (1 - st(0.024, 0.078, unter))
+        if m <= 0:
+            continue
+        weg = (-(y - KOPF_MITTE[0]) * c + (z - KOPF_MITTE[1]) * s) * (laenge - 1) * m
+        v.co = (x * (1 + (breite - 1) * m), y - c * weg, z + s * weg)
+        n += 1
+    koerper.data.update()
+    E.log('  Kopf: Breite x %.3f, Laenge x %.3f, %d Punkte' % (breite, laenge, n))
+
+
 # =============================================================================
 
 def figur_bauen():

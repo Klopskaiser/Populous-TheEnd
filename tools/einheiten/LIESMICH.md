@@ -1078,7 +1078,7 @@ dem Boden** und hat deshalb eine **durchgehende Idle-Animation**.
 `_fluegel.png` (Flügel groß aus vier Richtungen), `_schweben.png` (Seite und Front mit Bodenlinie)
 und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
 
-- **Vorlage:** der abgenommene Ballettgolem `D:\game\gymnastikschuh\ballett_variante\out\golem\ballett_golem.glb`
+- **Vorlage:** der abgenommene Ballettgolem, seit 2026-12-28 aus `D:\game\gymnastikschuh\out\golem_groesse\stufen\engel.hart.glb`
   (wird nur gelesen; ein anderer Pfad über die Umgebungsvariable `FEE_VORLAGE`). Wird der Golem in
   gymnastikschuh neu gebaut, die Feenkönigin neu rendern. `golem_laden` importiert die GLB,
   skaliert sie von 4 m auf **1,70 m** (Sohle bis Spitze des Kopfschuhs; mit 1,74 m stießen
@@ -1161,6 +1161,11 @@ und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
   - **Porträt:** aus der Menüfigur mit `tests\render_fairy_portrait.gd` (ohne `--headless`), nicht mehr über `portraets.py`; die Flügel der Sheets sind dafür
     zu grob. Handbuchbild: `tests\render_handbook_images.gd -- <ordner> sprites`. Nach jeder Änderung an der Figur beide neu, dann `--headless --import`.
   - In der Pirouette bleibt vorn an der Hüftkante eine kleine Stufe.
+- **Kopfform (Nutzervorgabe 2026-12-28, im Spiel):** Der Kopfschuh ist gegen den Golem 8 % breiter und 5 % kürzer (`fee.KOPF`, `fee.kopf_formen`), in Menü, Sheets,
+  Porträt und Handbuch. Haut, Bänder und Schleife gehen mit, am Hals läuft es bis zu den Schultern weich aus.
+  Die Engelsgolemin hat dieselbe Form, gerechnet in `gymnastikschuh\golem_fein\kopf_form.mjs`; Maße immer in beiden ändern.
+- **Vorlage seit 2026-12-28:** `D:\game\gymnastikschuh\out\golem_groesse\stufen\engel.hart.glb`, derselbe Körper wie bisher. `ballett_golem.glb` hat seit 2026-12-26 die
+  Streckknochen der weichen Knöchel (`knoechel_weich.mjs`); damit bricht `golem_laden` ab, die Fee macht ihre Knöchel im Menü selbst (`fee_gelenke.py`).
 - **Offen:** Gaben der Feenkönigin.
 
 ## Natürliche Drachenmaid (`echse_natur.py`, `echse_natur_clips.py`, Einheit `drachenmaid_natur`)
