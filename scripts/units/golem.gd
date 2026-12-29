@@ -3454,7 +3454,7 @@ func _measure_worth(kind: StringName) -> float:
 	else:
 		var damage: float = float(attack_damage(kind))
 		for u in struck.units:   # (weighted by her attention, user spec 2026-12-06)
-			worth += weighted_damage(u, minf(damage * golem_hit_mult(u), float(u.health)))
+			worth += weighted_damage(u, blow_worth(u, damage))
 	# A building: GOLEM_BUILDING_VALUE_SHARE of what the same hit is worth against a unit (user spec
 	# 2026-11-18), no more than it has left; a vehicle: GOLEM_STRUCTURE_VALUE.
 	var per_building: float = building_value(kind)
@@ -3462,6 +3462,14 @@ func _measure_worth(kind: StringName) -> float:
 		if is_instance_valid(b):
 			worth += minf(per_building, float(b.health))
 	return worth + Balance.GOLEM_STRUCTURE_VALUE * float((struck.vehicles as Array).size())
+
+
+## The health one blow of `damage` takes off `u`: never more than it has left; a tank she crushes loses a
+## whole stage, whatever the blow (_crush_vehicle).
+func blow_worth(u, damage: float) -> float:
+	if u is SteamTank and crushes_vehicle(u):
+		return minf(float((u as SteamTank).stage_health()), float(u.health))
+	return minf(damage * golem_hit_mult(u), float(u.health))
 
 
 ## What one hit worth `amount` against a unit takes off a building (user spec 2026-11-18):
@@ -3516,6 +3524,9 @@ func _drum_unit_worth() -> float:
 			if left[i] <= 0.0:
 				continue
 			var dealt: float = minf(damage, left[i])
+			if order[i] is SteamTank and crushes_vehicle(order[i]):
+				# A tank loses one stage, with the last hit only (_land_attack).
+				dealt = blow_worth(order[i], damage) if hit == DRUM_HITS.size() - 1 else 0.0
 			worth += dealt * weight[i]
 			left[i] -= dealt
 			struck += 1
@@ -3649,7 +3660,10 @@ func stomp_plan_value() -> float:
 	if lead <= 0.0:
 		return 0.0
 	var n: float = float(Balance.GOLEM_STANCE_PLAN_ATTACKS)
-	var cooldown: float = cooldown_for(ATTACK_STOMP)
+	# From the crouch (may_plan_stomp: the angel golem) she gets up first — that whole switch
+	# belongs to the plan.
+	var rise: float = stance_switch_time() if stance == STANCE_CROUCH else 0.0
+	var cooldown: float = rise + cooldown_for(ATTACK_STOMP)
 	# The stomp itself needs no aim; she turns while she jumps, and only what is
 	# left of the turn afterwards delays the directed attacks that follow.
 	var turn: float = turn_time_needed()
@@ -3657,7 +3671,7 @@ func stomp_plan_value() -> float:
 	for kind in [ATTACK_SLAM, ATTACK_DRUM]:
 		best = maxf(best, (lead + n * attack_worth(kind))
 			/ (maxf(cooldown, turn) + n * cooldown_for(kind)))
-	var up: float = maxf(cooldown, attack_duration(ATTACK_STOMP) + stance_switch_time())
+	var up: float = maxf(cooldown, rise + attack_duration(ATTACK_STOMP) + stance_switch_time())
 	return maxf(best, (lead + n * attack_worth(ATTACK_KICK))
 		/ (maxf(up, turn) + n * cooldown_for(ATTACK_KICK)))
 
@@ -3666,6 +3680,18 @@ func stomp_plan_value() -> float:
 ## (the stomp ends crouched: she would rock up and down).
 func can_stomp() -> bool:
 	return stomp_enabled and stance == STANCE_STAND and not is_switching_stance() and stance_settled()
+
+
+## Does she get up from the crouch just to jump (again)? Only the angel golem (user spec 2026-12-29).
+func rises_to_stomp() -> bool:
+	return false
+
+
+## Is the stomp among the attacks she weighs right now? Standing when she may jump (can_stomp); a golem
+## that rises_to_stomp() also from the crouch — she then gets up first (_attack_or_switch).
+func may_plan_stomp() -> bool:
+	return can_stomp() or (rises_to_stomp() and stomp_enabled and stance == STANCE_CROUCH
+		and not is_switching_stance() and stance_settled())
 
 
 ## Seconds between two attacks at the current size (1,8 s .. 3 s at 80 m, linear on to 3,64 s at
@@ -4263,6 +4289,8 @@ func _tick_trample(delta: float) -> void:
 			continue
 		if not u.is_targetable() or u.is_airborne() or Golem.plain_vehicle(u):
 			continue
+		if crushes_vehicle(u):
+			continue   # a tank under a giant's feet loses stages like every vehicle (below)
 		if tramples_off(u):
 			continue   # a golem at least a quarter her height is not hurt by her feet (2026-11-23)
 		var id: int = u.get_instance_id()
@@ -5017,7 +5045,7 @@ func airship_beats_ground(ship: Airship) -> bool:
 ## attack she has standing or crouched, both kick legs. Leaves kick_side as it was.
 func best_ground_count() -> float:
 	var kinds: Array[StringName] = [ATTACK_SLAM, ATTACK_DRUM]
-	if can_stomp():
+	if may_plan_stomp():
 		kinds.append(ATTACK_STOMP)
 	var best: float = 0.0
 	for kind in kinds:
@@ -5655,7 +5683,8 @@ func crushes_own_vehicle(v) -> bool:
 
 
 ## Ground vehicles the attack `kind` would wreck right now (see crushes_vehicle; `friends`: her own,
-## crushes_own_vehicle).
+## crushes_own_vehicle). Without the steam tanks: they are targets like any unit and stand among the
+## _victims already — listed here too, one blow cost them hit points AND a stage (bugfix 2026-12-29).
 func _vehicles_in_area(kind: StringName, friends: bool = false) -> Array:
 	var out: Array = []
 	if not is_giant() or path_service == null:
@@ -5664,7 +5693,7 @@ func _vehicles_in_area(kind: StringName, friends: bool = false) -> Array:
 		return out   # crushes_vehicle refuses every one (checked once, not per unit of the crowd)
 	var frame: Array[Vector3] = _heading_frame()
 	for u in path_service.get_units_in_radius(position, _hit_zone_reach(kind)):
-		if u == self or not (u is CrewedVehicle):
+		if u == self or not Golem.plain_vehicle(u):
 			continue
 		var crushed: bool = crushes_own_vehicle(u) if friends else crushes_vehicle(u)
 		if crushed and _in_hit_zone(kind, u.position, frame[0], frame[1]):
@@ -5673,11 +5702,15 @@ func _vehicles_in_area(kind: StringName, friends: bool = false) -> Array:
 
 
 ## One blow or one step on a vehicle: its own damage steps apply (catapult gone
-## at once, fire ram three lives). A wrecked vehicle counts as ONE kill.
+## at once, fire ram three lives, steam tank one of its three stages — never hit points on top).
+## A wrecked vehicle counts as ONE kill.
 func _crush_vehicle(v) -> void:
 	var cv: CrewedVehicle = v as CrewedVehicle
 	var built: int = cv.build_wood() if cv.tribe_id != tribe_id else 0
-	cv.take_crush_hit(position)
+	if cv is SteamTank:
+		(cv as SteamTank).take_stage_hit(self)   # (it remembers who struck it)
+	else:
+		cv.take_crush_hit(position)
 	if not is_instance_valid(v) or v.state == State.DEAD:
 		_credit_kill()
 		_on_vehicle_wrecked(built)
@@ -5706,7 +5739,8 @@ func _on_vehicle_wrecked(_built: int) -> void:
 ## With the stomp (2026-11-16) the same comparison reads as PLANS — a lead-in
 ## plus GOLEM_STANCE_PLAN_ATTACKS attacks, valued by damage per second over the
 ## whole plan (attack_value): no lead-in (the attack of the stance she is in), a
-## stance switch (costs time, brings nothing), or — standing only — the stomp
+## stance switch (costs time, brings nothing), or — standing only, the angel golem
+## also from the crouch (may_plan_stomp) — the stomp
 ## (costs its cooldown, brings its own damage, and ends crouched). The returned
 ## kind is what she does FIRST; the stomp comes last in the order, so a tie goes
 ## to the plain attacks.
@@ -5714,7 +5748,7 @@ func _choose_attack() -> StringName:
 	var order: Array[StringName] = [ATTACK_KICK, ATTACK_SLAM, ATTACK_DRUM]
 	if stance == STANCE_CROUCH:
 		order = [ATTACK_SLAM, ATTACK_DRUM, ATTACK_KICK]
-	elif can_stomp():
+	if may_plan_stomp():
 		order.append(ATTACK_STOMP)
 	var best: StringName = ATTACK_KICK
 	var best_value: float = 0.0
@@ -6034,6 +6068,14 @@ func _land_attack(kind: StringName, hit: int = 0) -> Dictionary:
 	for u in struck.units:
 		var hp: int = kill_hp_of(u)
 		var before: int = u.health
+		if crushes_vehicle(u):
+			# A steam tank: one stage instead of the damage, the drum's with its last hit.
+			if last_hit:
+				_crush_vehicle(u)   # (credits the kill)
+				dealt += before - (maxi(u.health, 0) if is_instance_valid(u) else 0)
+				if not is_instance_valid(u) or u.state == State.DEAD:
+					killed += 1
+			continue
 		u.take_damage(damage, self)
 		dealt += before - (maxi(u.health, 0) if is_instance_valid(u) else 0)
 		if not is_instance_valid(u) or u.state == State.DEAD or u.doomed:
@@ -6125,6 +6167,10 @@ func _strike_animals(kind: StringName, damage: int, last_hit: bool, forward: Vec
 func _strike_friends(kind: StringName, damage: int, vehicles_too: bool) -> void:
 	for u in _victims(kind, true):
 		if is_instance_valid(u) and u.state != State.DEAD:
+			if u is CrewedVehicle:   # (a steam tank: a stage instead of the damage)
+				if vehicles_too:
+					(u as CrewedVehicle).take_crush_hit(position)
+				continue
 			u.take_damage(damage)
 	var to_building: int = building_damage_for(damage)
 	for b in _buildings_in_area(kind, true):

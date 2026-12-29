@@ -956,7 +956,7 @@ func _value(kind: StringName, hit: Array[Unit], hit_b: Array = [], hit_v: Array 
 		if is_instance_valid(b):
 			sum += minf(to_building, float(b.health))
 	for u in hit:   # (another golem: multiplied, 2026-11-23; weighted by her attention, 2026-12-06)
-		sum += g.weighted_damage(u, minf(float(dmg) * g.golem_hit_mult(u), float(u.health)))
+		sum += g.weighted_damage(u, g.blow_worth(u, float(dmg)))
 	return sum / maxf(cooldown_of(kind), 0.05)
 
 
@@ -1063,6 +1063,12 @@ func _land(kind: StringName, at: Vector3) -> void:
 	for u in struck:
 		var hp: int = Golem.kill_hp_of(u)
 		var before: int = u.health
+		if g.crushes_vehicle(u):   # a steam tank: one stage instead of the damage, like every vehicle
+			g._crush_vehicle(u)   # (credits the kill)
+			dealt += before - (maxi(u.health, 0) if is_instance_valid(u) else 0)
+			if not is_instance_valid(u) or u.state == Unit.State.DEAD:
+				killed += 1
+			continue
 		u.take_damage(dmg, g)
 		dealt += before - (maxi(u.health, 0) if is_instance_valid(u) else 0)
 		if not is_instance_valid(u) or u.state == Unit.State.DEAD or u.doomed:
@@ -1127,7 +1133,7 @@ func _land_on_friends(kind: StringName, at: Vector3, dmg: int) -> void:
 			var dz: float = u.position.z - bd.y
 			if dx * dx + dz * dz > r2 or not in_area(kind, u.position, at):
 				continue
-			if Golem.plain_vehicle(u):
+			if u is CrewedVehicle:
 				if g.crushes_own_vehicle(u):
 					(u as CrewedVehicle).take_crush_hit(g.position)
 			elif u.is_targetable() and not u.is_airborne():

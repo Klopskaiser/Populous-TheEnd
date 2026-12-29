@@ -132,7 +132,8 @@ func test_sacrifices_grow_and_heal_her() -> void:
 	a.free()
 
 
-func test_kills_heal_but_do_not_grow_her() -> void:
+## Nutzervorgabe 2026-12-29: Kills bringen ihr nichts, weder Heilung noch Lebenszeit noch Wachstum.
+func test_kills_bring_her_nothing() -> void:
 	var a: AngelGolem = ANGEL_SCENE.instantiate() as AngelGolem
 	a.health = 500
 	var life: float = a.life_left
@@ -141,8 +142,11 @@ func test_kills_heal_but_do_not_grow_her() -> void:
 	check(a.kills == 100, "her kills are counted")
 	check(a.level == 0 and a.growth_steps == 0 and is_equal_approx(a.height_m(), 6.0), "but she does not grow")
 	check(a.max_health == 1200, "nor does her health limit")
-	check(a.health == 1200, "each kill heals %d" % Balance.GOLEM_HP_PER_KILL)
-	check_near(a.life_left, life + 100.0 * Balance.GOLEM_LIFE_PER_KILL, "and buys %s s" % Balance.GOLEM_LIFE_PER_KILL)
+	check(a.health == 500, "no kill heals her")
+	check_near(a.life_left, life, "nor buys her time")
+	a.credit_sacrifice()
+	check(a.health == 500 + Balance.ANGEL_GOLEM_SACRIFICE_HEAL, "a sacrifice does heal her")
+	check_near(a.life_left, life + Balance.ANGEL_GOLEM_SACRIFICE_LIFE, "and buys her time")
 	a.free()
 
 
@@ -306,6 +310,98 @@ func test_twenty_percent_faster_at_every_size() -> void:
 	check_near(a.stance_switch_time(), 1.6, "140 m: 1,6 s instead of the golem's 2 s")
 	check_near(a.sit_switch_time(), 4.8, "140 m: sits down in 4,8 s instead of 6 s", 0.001)
 	a.free()
+
+
+## Nutzervorgabe 2026-12-29: ihr Sprung kommt 20 % schneller als der der gleich grossen Golemin (der Clip mit
+## ihm), alle anderen Angriffe im Takt der Golemin.
+func test_her_jump_is_faster() -> void:
+	var a: AngelGolem = ANGEL_SCENE.instantiate() as AngelGolem
+	for s in [0, 8, 19, 31]:
+		_to_stage(a, s)
+		var rhythm: float = a.strike_cooldown() / Golem.STRIKE_COOLDOWN
+		check_near(a.cooldown_for(Golem.ATTACK_STOMP), rhythm * 0.8, "stage %d: the jump takes 80 %%" % s, 0.0001)
+		check_near(a.attack_duration(Golem.ATTACK_STOMP), a.cooldown_for(Golem.ATTACK_STOMP),
+			"stage %d: its clip fills that time" % s, 0.0001)
+		check_near(a.cooldown_for(Golem.ATTACK_SLAM), rhythm * 1.25, "stage %d: the slam as before" % s, 0.0001)
+		check_near(a.cooldown_for(Golem.ATTACK_DRUM), rhythm * 1.8, "stage %d: the drum as before" % s, 0.0001)
+		check_near(a.cooldown_for(Golem.ATTACK_KICK), rhythm * 1.8, "stage %d: the kick as before" % s, 0.0001)
+	a.free()
+
+
+## Nutzervorgabe 2026-12-29: keine 3 s Mindestzeit zwischen zwei Haltungswechseln, und sie richtet sich aus der
+## gebueckten Haltung auf, um (wieder) zu springen. Springen kann sie weiter nur aus dem Stand. Die Golemin
+## springt aus der Hocke nie.
+func test_she_gets_up_to_jump_again() -> void:
+	for angel in [true, false]:
+		var w: Dictionary = _make_world()
+		var g: Golem = w.um.spawn_unit(ANGEL_SCENE if angel else GOLEM_SCENE, 0, Vector3(64, 5, 64)) as Golem
+		if angel:
+			_to_stage(g as AngelGolem, 14)
+		else:
+			g.level = Balance.GOLEM_MAX_LEVEL
+			g.growth_steps = 9
+		g._stretch_queued = false
+		g.facing = Vector3(0, 0, 1)
+		g._heading = Vector3(0, 0, 1)
+		g.stance = Golem.STANCE_CROUCH
+		g._stance_age = 0.0   # she only just bent down
+		check_near(g.stomp_plan_value(), 0.0, "nobody around: no reason to jump")
+		# A crowd at both her SIDES: inside the jump's circle, out of reach of hands and kick.
+		var foes: Array[Unit] = []
+		for i in range(16):
+			var u: Unit = w.um.spawn_unit(preload("res://scenes/units/warrior.tscn"), 1,
+				Vector3(64.0 + g.stomp_radius() * (0.85 if i % 2 == 0 else -0.85), 5, 62.0 + 0.4 * float(i / 2)))
+			u.max_health = 100000
+			u.health = 100000
+			foes.append(u)
+		# ... and one ahead, so the hands have something to strike too.
+		var ahead: Unit = w.um.spawn_unit(preload("res://scenes/units/warrior.tscn"), 1,
+			Vector3(64, 5, 64.0 + Golem.SLAM_FORWARD * g.limb_factor()))
+		ahead.max_health = 100000
+		ahead.health = 100000
+		w.um.tick(0.05)
+		check(g.attack_worth(Golem.ATTACK_SLAM) > 0.0 and g.attack_worth(Golem.ATTACK_STOMP) > 0.0,
+			"hands and jump both strike something")
+		check(not g.can_stomp(), "crouched she cannot jump")
+		check(g.stance_settled() == angel, "only the angel golem needs no waiting time")
+		g._begin_attack(ahead)
+		g._in_melee = true
+		if not angel:
+			g._stance_age = 1000.0
+			check(g._choose_attack() != Golem.ATTACK_STOMP, "the golem never plans the jump from the crouch")
+			_free_world(w)
+			continue
+		# The plan from the crouch pays the whole getting-up.
+		var n: float = float(Balance.GOLEM_STANCE_PLAN_ATTACKS)
+		var down: float = 0.0
+		for kind in [Golem.ATTACK_SLAM, Golem.ATTACK_DRUM]:
+			down = maxf(down, (g.attack_worth(Golem.ATTACK_STOMP) + n * g.attack_worth(kind))
+				/ (g.stance_switch_time() + g.cooldown_for(Golem.ATTACK_STOMP) + n * g.cooldown_for(kind)))
+		var up: float = (g.attack_worth(Golem.ATTACK_STOMP) + n * g.attack_worth(Golem.ATTACK_KICK)) \
+			/ (2.0 * g.stance_switch_time() + g.cooldown_for(Golem.ATTACK_STOMP) + n * g.cooldown_for(Golem.ATTACK_KICK))
+		check_near(g.stomp_plan_value(), maxf(down, up), "getting up + jump + three attacks", 0.001)
+		check(g._choose_attack() == Golem.ATTACK_STOMP, "the crowd at her sides: the jump is her best plan")
+		g._attack_or_switch()
+		check(g.is_switching_stance() and g._stance_target == Golem.STANCE_STAND and g._pending_attack == &"",
+			"she gets up first — nothing is struck yet")
+		g._tick_stance(g.stance_switch_time() + 0.01)
+		check(g.stance == Golem.STANCE_STAND and g.can_stomp(), "standing she may jump at once")
+		g._attack_or_switch()
+		check(g._pending_attack == Golem.ATTACK_STOMP, "and she jumps")
+		# After the landing she gets up for the next jump.
+		var again: bool = false
+		for i in range(60):
+			g._tick_pending_attack(0.05)
+			g._tick_stance(0.05)
+			g._tick_stretch(0.05)   # (runs the attack's clip out)
+			if g.stance == Golem.STANCE_CROUCH and g.is_switching_stance():
+				again = true
+				break
+		check(foes[0].health < 100000, "the landing struck the crowd")
+		check(again and g._stance_target == Golem.STANCE_STAND, "then she gets up again to jump once more")
+		g.stomp_enabled = false
+		check(not g.may_plan_stomp(), "switched off: no jump")
+		_free_world(w)
 
 
 func test_her_model() -> void:

@@ -19,9 +19,10 @@ class_name SteamTank extends GroundVehicle
 ## - Attackable like a golem by every unit (is_targetable), at most
 ##   STEAM_TANK_MAX_MELEE melee attackers at once. Firewarriors and bolts do half
 ##   damage; a fire-ram burst, a catapult stone or a cannon ball costs one stage
-##   (one stage per impact, STAGE_SAME_IMPACT). Golems hit it with their normal
-##   damage; a giant's crush costs one stage. Against golems the tank does double
-##   damage (Golem.take_damage).
+##   (one stage per impact, STAGE_SAME_IMPACT). A golem that crushes vehicles (the
+##   giants, Golem.crushes_vehicle) costs it one stage with every blow and step and
+##   no hit points on top (user spec 2026-12-29); smaller golems hit it with their
+##   normal damage. Against golems the tank does double damage (Golem.take_damage).
 ## - Drives (STEAM_TANK_SPEED) and fires at the same time: the turret swings within
 ##   turret_arc of the hull and takes the nearest enemy in range while the tank
 ##   follows its route; standing, it turns the hull toward a target beyond the arc.
@@ -329,7 +330,12 @@ func take_stage_hit(attacker = null) -> void:
 	if _clock - _last_stage_hit < STAGE_SAME_IMPACT:
 		return
 	_last_stage_hit = _clock
-	_apply_hull_damage(int(ceil(float(max_health) / float(STAGES))), attacker)
+	_apply_hull_damage(stage_health(), attacker)
+
+
+## Hit points of one destruction stage.
+func stage_health() -> int:
+	return int(ceil(float(max_health) / float(STAGES)))
 
 
 func _apply_hull_damage(amount: int, attacker) -> void:

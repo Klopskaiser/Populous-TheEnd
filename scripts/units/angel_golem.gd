@@ -13,6 +13,8 @@ class_name AngelGolem extends Golem
 ## In JEDER Groesse ANGEL_GOLEM_MOVE_SPEEDUP schneller als die gleich grosse Golemin: Lauftempo und Drehrate
 ## x 1,2, Haltungswechsel, Hinsetzen/Aufstehen und Krebsgang x 0,8 der Zeit (die Zeiten der Golemin sind ab
 ## GOLEM_TEMPO_MAX_HEIGHT gedeckelt, die 20 % gelten also auch bei 140 m). Kein Overdrive.
+## Seit 2026-12-29 (Nutzer) springt sie auch 20 % schneller, wechselt die Haltung ohne die 3 s Mindestzeit und
+## richtet sich aus der gebueckten Haltung auf, um wieder zu springen.
 ## unit_kind() bleibt "golem".
 
 ## Ground one loop of the walk clip covers in the 4-m model (golem_fein_export.mjs prints it, ballet golem
@@ -133,11 +135,10 @@ func credit_sacrifice() -> void:
 	health = mini(health + Balance.ANGEL_GOLEM_SACRIFICE_HEAL + Balance.ANGEL_GOLEM_STAGE_HEAL * ups, max_health)
 
 
-## A kill heals and buys time like the golemin's, but she does not grow by it.
+## Kills only count (user spec 2026-12-29): no healing, no lifetime, no growth — all that comes from the
+## sacrifices alone.
 func _credit_kill(_victim_hp: int = -1) -> void:
 	kills += 1
-	life_left += Balance.GOLEM_LIFE_PER_KILL
-	health = mini(health + Balance.GOLEM_HP_PER_KILL, max_health)
 
 
 func status_text() -> String:
@@ -322,6 +323,27 @@ func sit_switch_time() -> float:
 
 func crab_switch_time() -> float:
 	return super.crab_switch_time() * (1.0 - Balance.ANGEL_GOLEM_MOVE_SPEEDUP)
+
+
+# --- The jump (user spec 2026-12-29) --------------------------------------------------------
+# Her quick crouch made the jump — the other way down — a poor bargain; she hardly ever jumped.
+
+## The jump comes faster than the same-sized golem's (its clip with it, attack_speed); everything
+## else at the golem's rhythm.
+func cooldown_for(kind: StringName) -> float:
+	var t: float = super.cooldown_for(kind)
+	return t * Balance.ANGEL_GOLEM_STOMP_COOLDOWN_FACTOR if kind == ATTACK_STOMP else t
+
+
+## No waiting time between two stance changes (GOLEM_STANCE_MIN_TIME): the cost of the switch in the
+## attack choice alone keeps her from rocking up and down.
+func stance_settled() -> bool:
+	return true
+
+
+## She gets up from the crouch to jump again when that is her best plan.
+func rises_to_stomp() -> bool:
+	return true
 
 
 # --- Build ---------------------------------------------------------------------------

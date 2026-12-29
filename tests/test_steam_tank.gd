@@ -1042,3 +1042,116 @@ func test_the_crossbow_flak_fires_at_a_big_golem() -> void:
 	check(int(g.damage_taken.get(&"flak", 0)) > 0 and flak.reach_dist_to(g) > 10.0,
 		"it hits the 31-m golem from %.1f m off her rim (%s)" % [flak.reach_dist_to(g), g.damage_taken])
 	_free_world(w)
+
+
+## An overdrive golem as far as friendly fire goes, at any size.
+class FriendlyFireGolem extends Golem:
+	func hits_friends() -> bool:
+		return true
+
+
+## Health the tank lost by `blow`, with the throttle of an earlier impact lifted and the tank whole again.
+func _loss(tank: SteamTank, blow: Callable) -> int:
+	tank.health = tank.max_health
+	tank._last_stage_hit = -100.0
+	blow.call()
+	return tank.max_health - tank.health
+
+
+## Bug (Nutzer 2026-12-29): ein Schlag der Riesin kostete den Panzer Lebenspunkte UND eine Schadensstufe. Jetzt
+## kostet jeder ihrer Angriffe genau eine Stufe, das Trommeln erst mit dem letzten Schlag.
+func test_a_giants_blow_costs_one_stage_and_nothing_else() -> void:
+	for scene in [CROSSBOW_TANK, CANNON_TANK]:
+		var w: Dictionary = _make_world()
+		var tank: SteamTank = _tank(w, scene)
+		var g: Golem = _golem_dummy(w, tank.position + Vector3(0, 0, -3.0), 16.0)
+		g.facing = Vector3(0, 0, 1)
+		g._heading = Vector3(0, 0, 1)
+		w.unit_manager.tick(TICK)
+		check(g.crushes_vehicle(tank), "(a giant)")
+		var stage: int = tank.stage_health()
+		for kind in [Golem.ATTACK_SLAM, Golem.ATTACK_KICK, Golem.ATTACK_STOMP]:
+			var struck: Dictionary = g._struck_targets(kind)
+			check((struck.units as Array).count(tank) + (struck.vehicles as Array).count(tank) == 1,
+				"%s: the tank stands on the list once" % kind)
+			check_near(g.attack_worth(kind), float(stage) * g.foe_weight(tank), "%s: worth a stage in her choice" % kind, 0.01)
+			var lost: int = _loss(tank, func() -> void: g._land_attack(kind))
+			check(lost == stage, "%s: one stage, no hit points on top (%d of %d)" % [kind, lost, stage])
+			check(tank.destruction_stage() == 1, "%s: it burns at stage 1" % kind)
+			g.stance = Golem.STANCE_STAND
+		check(tank.last_attacker == g, "it knows who struck it")
+		for hit in [0, 1]:
+			check(_loss(tank, func() -> void: g._land_attack(Golem.ATTACK_DRUM, hit)) == 0,
+				"the drum's hit %d costs it nothing" % (hit + 1))
+		check(_loss(tank, func() -> void: g._land_attack(Golem.ATTACK_DRUM, 2)) == stage, "the last one a stage")
+		check_near(g.attack_worth(Golem.ATTACK_DRUM), minf(float(stage), float(tank.health)) * g.foe_weight(tank),
+			"the whole drum: worth one stage", 0.01)
+		# Three blows destroy it, and that is ONE kill.
+		tank.health = tank.max_health
+		var kills: int = g.kills
+		for i in range(3):
+			tank._last_stage_hit = -100.0
+			g._land_attack(Golem.ATTACK_SLAM)
+		check(tank.state == Unit.State.DEAD and g.kills == kills + 1, "three blows destroy it: one kill")
+		_free_world(w)
+
+
+## Trampeln und Sitzangriffe kosteten nur Lebenspunkte: jetzt wie jedes Fahrzeug eine Stufe.
+func test_a_giants_feet_and_seated_blows_cost_a_stage() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w)
+	var g: Golem = _golem_dummy(w, tank.position + Vector3(0, 0, -0.5), 31.0)
+	w.unit_manager.tick(TICK)
+	var step: Callable = func() -> void:
+		g._tick_pos = g.position - Vector3(0, 0, 0.5)
+		g._tick_trample(TICK)
+	check(_loss(tank, step) == tank.stage_health(), "a step on it: one stage")
+	check(_loss(tank, step) == 0, "the next one not before the vehicles' interval")
+	g._trampled.clear()
+	g.stance = Golem.STANCE_SIT
+	g._stance_target = Golem.STANCE_SIT
+	var c: GolemSitCombat = GolemSitCombat.new(g)
+	g.sit_combat = c
+	for kind in [GolemSitCombat.STOMP_R, GolemSitCombat.KICK_R, GolemSitCombat.DOUBLE_STOMP, GolemSitCombat.HAND_SLAM_R]:
+		_pin(tank, c.impact_point(kind))
+		w.unit_manager.tick(TICK)
+		var lost: int = _loss(tank, func() -> void: c._land(kind, tank.position))
+		check(lost == tank.stage_health(), "%s, seated: one stage (%d)" % [kind, lost])
+	_free_world(w)
+
+
+## Kleine Goleminnen zertruemmern keine Fahrzeuge: weiter ihr normaler Schaden, keine Stufe.
+func test_a_small_golem_does_plain_damage() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w)
+	var g: Golem = _golem_dummy(w, tank.position + Vector3(0, 0, -2.0), 4.0)
+	g.facing = Vector3(0, 0, 1)
+	g._heading = Vector3(0, 0, 1)
+	w.unit_manager.tick(TICK)
+	check(not g.crushes_vehicle(tank), "(no giant)")
+	for kind in [Golem.ATTACK_SLAM, Golem.ATTACK_KICK]:
+		var lost: int = _loss(tank, func() -> void: g._land_attack(kind))
+		check(lost == g.attack_damage(kind), "%s: its damage and no more (%d)" % [kind, lost])
+	_free_world(w)
+
+
+## Eigenbeschuss im Overdrive: auch der eigene Panzer verliert nur die Stufe.
+func test_friendly_fire_costs_an_own_tank_one_stage() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CROSSBOW_TANK, 1)
+	var proto: Node3D = FriendlyFireGolem.new()
+	var scene: PackedScene = PackedScene.new()
+	scene.pack(proto)
+	proto.free()
+	var g: Golem = _spawn(w, scene, tank.position + Vector3(0, 0, -3.0), 1) as Golem
+	while g.height_m() < 16.0:
+		g._credit_kill()
+	g._stretch_queued = false
+	g.facing = Vector3(0, 0, 1)
+	g._heading = Vector3(0, 0, 1)
+	w.unit_manager.tick(TICK)
+	var kills: int = g.kills
+	check(_loss(tank, func() -> void: g._land_attack(Golem.ATTACK_SLAM)) == tank.stage_health(), "the slam: one stage")
+	check(_loss(tank, func() -> void: g._land_attack(Golem.ATTACK_DRUM, 0)) == 0, "the drum's first hit nothing")
+	check(g.kills == kills, "and never a kill")
+	_free_world(w)

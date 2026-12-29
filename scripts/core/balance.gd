@@ -1390,8 +1390,8 @@ const GENESIS_GOLEM_DEPOT_HAULERS: int = 4
 ##    (Stufe 31, 140 m; Nutzervorgabe 2026-12-22, vorher 10 m je Stufe bis 200 m).
 ##  * Leben ANGEL_GOLEM_HP + ANGEL_GOLEM_STAGE_HP je Stufe (3060 auf Stufe 31), Heilung ANGEL_GOLEM_BASE_REGEN
 ##    + ANGEL_GOLEM_STAGE_REGEN je Stufe (103 LP/s auf Stufe 31), jeder Stufenaufstieg heilt ANGEL_GOLEM_STAGE_HEAL.
-##  * Lebenszeit GOLEM_LIFETIME (180 s), NIE unbegrenzt; echte Kills heilen GOLEM_HP_PER_KILL und geben
-##    GOLEM_LIFE_PER_KILL wie bei der Golemin, lassen sie aber nicht wachsen.
+##  * Lebenszeit GOLEM_LIFETIME (180 s), NIE unbegrenzt. Kills zaehlen nur mit (Nutzervorgabe 2026-12-29): keine
+##    Heilung, keine Lebenszeit, kein Wachstum (vorher GOLEM_HP_PER_KILL und GOLEM_LIFE_PER_KILL je Kill).
 ##  * Schaden (Nutzervorgabe 2026-12-21): der Startgolemin (Stufe 0) plus ANGEL_GOLEM_STAGE_DAMAGE je Stufe
 ##    (Handschlag, Tritt, Luftschlag +3, Trommeln +4), hoechstens ANGEL_GOLEM_MAX_DAMAGE (70 / 100 / 110 / 70).
 ##    Im Sitzen wie bei Daemonen- und Genesisgolemin nur die Stufen, die bei mindestens 30 m beginnen, und nie
@@ -1405,6 +1405,9 @@ const GENESIS_GOLEM_DEPOT_HAULERS: int = 4
 ##    Golemin auf Stufe 6 (14,1 m).
 ##  * ANGEL_GOLEM_MOVE_SPEEDUP schneller in JEDER Groesse: Lauftempo und Drehrate x 1,2, Haltungswechsel,
 ##    Hinsetzen/Aufstehen und Krebsgang x 0,8 der Zeit der gleich grossen Golemin.
+##  * Sprung (Nutzervorgabe 2026-12-29): Abklingzeit und Clip x ANGEL_GOLEM_STOMP_COOLDOWN_FACTOR. Keine
+##    Mindestzeit zwischen zwei Haltungswechseln (GOLEM_STANCE_MIN_TIME gilt fuer sie nicht), und sie richtet
+##    sich aus der gebueckten Haltung auf, um zu springen, wenn sich das samt Aufstehen lohnt.
 ##  * Zauber SPELL_ANGEL_GOLEM_CHARGE_COST (1000 Mana), Unterhalt ANGEL_GOLEM_MANA_UPKEEP_SHARE des
 ##    Einkommens + ANGEL_GOLEM_MANA_UPKEEP_FLAT je Sekunde. Kein Overdrive.
 const ANGEL_GOLEM_START_HEIGHT: float = 6.0
@@ -1426,6 +1429,7 @@ const ANGEL_GOLEM_SACRIFICE_LIFE: float = 7.0   # 10 until 2026-12-22, 8 until 2
 const ANGEL_GOLEM_GIANT_HEIGHT: float = 30.0
 const ANGEL_GOLEM_HARDENED_HEIGHT: float = 60.0
 const ANGEL_GOLEM_MOVE_SPEEDUP: float = 0.2
+const ANGEL_GOLEM_STOMP_COOLDOWN_FACTOR: float = 0.8
 const ANGEL_GOLEM_MANA_UPKEEP_SHARE: float = 0.10
 const ANGEL_GOLEM_MANA_UPKEEP_FLAT: float = 4.0
 const ANGEL_GOLEM_STAGE_TARGETS: int = 2
