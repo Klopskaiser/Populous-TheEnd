@@ -1164,6 +1164,8 @@ und `werkbank\feenkoenigin.blend`. `sheets` braucht rund 4 min.
 - **Kopfform (Nutzervorgabe 2026-12-28, im Spiel):** Der Kopfschuh ist gegen den Golem 8 % breiter und 5 % kürzer (`fee.KOPF`, `fee.kopf_formen`), in Menü, Sheets,
   Porträt und Handbuch. Haut, Bänder und Schleife gehen mit, am Hals läuft es bis zu den Schultern weich aus.
   Die Engelsgolemin hat dieselbe Form, gerechnet in `gymnastikschuh\golem_fein\kopf_form.mjs`; Maße immer in beiden ändern.
+- **Hals (Nutzervorgabe 2026-12-29, im Spiel, Abnahme offen):** rund 10 % schlanker, die dunkle Falte an der Kehle ist weg. Kommt fertig aus der Vorlage
+  (`gymnastikschuh\golem_fein\hals_form.mjs`, ein Schritt vor `engel.hart.glb`), gilt darum ohne eigene Rechnung für Feenkönigin und Engelsgolemin.
 - **Vorlage seit 2026-12-28:** `D:\game\gymnastikschuh\out\golem_groesse\stufen\engel.hart.glb`, derselbe Körper wie bisher. `ballett_golem.glb` hat seit 2026-12-26 die
   Streckknochen der weichen Knöchel (`knoechel_weich.mjs`); damit bricht `golem_laden` ab, die Fee macht ihre Knöchel im Menü selbst (`fee_gelenke.py`).
 - **Offen:** Gaben der Feenkönigin.

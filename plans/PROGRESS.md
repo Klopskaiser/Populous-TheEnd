@@ -16903,3 +16903,11 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
   Försterei schaltet Baumwachstum und Stampede frei, die Tierzucht weiter die Genesisgolemin.
 - Zauberleiste („Försterei“), Technologiebaum (Kasten unter Baumwachstum) und Handbuch angepasst. Die KI nutzt Stampede nicht, für sie ändert sich nichts.
 - **Geprüft:** Ladecheck ohne Fehler; Testsuite in acht Teilen 26893 bestanden, 0 fehlgeschlagen; Bild aus `tests/diag_tech_tree_look.gd`. Keine Partie gespielt.
+
+## Hals von Engelsgolemin und Feenkönigin schlanker (2026-12-29, im Spiel, Abnahme offen)
+
+- Hals rund 10 % schlanker, dunkle Falte an der Kehle behoben. Gerechnet in `gymnastikschuh\golem_fein\hals_form.mjs`, ein Schritt vor
+  `engel.hart.glb`, gilt darum für beide Figuren. Kopfschuh unverändert, Halsbänder gehen mit.
+- Neu im Spiel: `golem_angel.glb`, `fairy_queen.glb`, die 13 Sheets der Feenkönigin, ihr Porträt und beide Handbuchbilder.
+- **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite 26893 Prüfungen bestanden. Ein Test des Kampagnenmenüs riss unter Last das Zeitlimit
+  (48 s), einzeln lief er in 3,4 s durch. Bilder alt gegen neu verglichen, im Spiel nicht in Bewegung angesehen.
