@@ -253,7 +253,7 @@ static func game_page() -> String:
 		+ "Wälder vermehren sich von selbst: je dichter (aber nicht zu dicht), desto schneller. " \
 		+ "Die Försterei pflanzt neue Bäume. Welche Baumart wo wächst, steht im Reiter „Gelände“.\n\n"
 	t += _h("Mana und Zauber")
-	t += "Mana entsteht aus deiner Bevölkerung (bis 100 Anhänger zählt jeder voll, darüber weniger). " \
+	t += "Mana entsteht aus deiner Bevölkerung (bis 100 Anhänger zählt jeder voll, darüber etwa ein Viertel, ab 500 noch weniger). " \
 		+ "Abzüglich Unterhalt (Försterei, Ausbildung, Ritualkammer, Goleminnen) lädt es gleichzeitig " \
 		+ "alle eingeschalteten Zauber, die noch nicht voll sind. Ein Rechtsklick auf " \
 		+ "einen Zauber schaltet sein Aufladen ein oder aus. Mana, das niemand aufnimmt, verfällt.\n" \

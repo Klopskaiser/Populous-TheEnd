@@ -19,7 +19,7 @@ class_name TreeManager extends Node
 ##
 ## Growth zones (spell "Baumwachstum", 2026-12-06): circles in which trees grow
 ## AND reproduce Balance.TREE_GROWTH_SPELL_FACTOR times faster for
-## TREE_GROWTH_SPELL_DURATION seconds; overlapping zones multiply (x4, x16, x64),
+## TREE_GROWTH_SPELL_DURATION seconds; overlapping zones multiply (x3, x9, x27),
 ## each keeps its own timer.
 
 const TREE_SCENE: PackedScene = preload("res://scenes/tree_resource.tscn")
@@ -940,7 +940,7 @@ func add_growth_zone(pos: Vector3, time_left: float = Balance.TREE_GROWTH_SPELL_
 
 
 ## Growth/reproduction multiplier at a world position: FACTOR per zone covering it,
-## multiplied (two zones x16, three x64); 1.0 outside of all zones.
+## multiplied (two zones x9, three x27); 1.0 outside of all zones.
 func growth_factor_at(pos: Vector3) -> float:
 	var factor: float = 1.0
 	var p: Vector2 = Vector2(pos.x, pos.z)
@@ -949,6 +949,15 @@ func growth_factor_at(pos: Vector3) -> float:
 		if p.distance_squared_to(zone["pos"] as Vector2) <= r2:
 			factor *= Balance.TREE_GROWTH_SPELL_FACTOR
 	return factor
+
+
+## Growth zones open on exactly this spot (the AI stacks its charges, AIController._cast_tree_stack).
+func growth_zones_on(pos: Vector3) -> int:
+	var n: int = 0
+	for zone in growth_zones:
+		if (zone["pos"] as Vector2).is_equal_approx(Vector2(pos.x, pos.z)):
+			n += 1
+	return n
 
 
 func _tick_growth_zones(delta: float) -> void:

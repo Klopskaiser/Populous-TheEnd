@@ -16973,3 +16973,34 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
   setzt, danach läuft die Bekehrung normal. Neuer Haken `Unit.is_conversion_resistant()`, `StagWarrior` antwortet immer mit ja; Handbuch ergänzt.
 - **Verworfen:** Feuerresistenz dazu, der Nutzer hält beides zusammen für zu stark.
 - **Geprüft:** Ladecheck ohne Fehler; Testsuite in acht Teilen 27101 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
+
+## Manakosten von sieben Zaubern (2026-12-29)
+
+- **Nutzervorgabe:** Feuerball 25 → 30, Ebene 280 → 200, Feuerregen 775 → 700, Supertornado 1100 → 900, Vulkan 1500 → 1400,
+  Dämonengolem 600 → 580, Genesisgolem 650 → 720. Die übrigen Kosten und der Unterhalt der Golems bleiben.
+- **KI:** ihre Schwelle „lohnt der Zauber?“ rechnet mit den Kosten (`AIState.spell_worth_needed`), sie wirkt Feuerregen, Supertornado und Vulkan
+  also schon bei etwas kleineren Zielen. Keine Partie gemessen.
+
+## Baumwachstum neu eingestellt, KI an den neuen Ausbau angepasst (2026-12-29)
+
+- **Nutzervorgabe Zauber:** Baumwachstum 210 → 180 Mana, Reichweite 10 → 12 m, Radius 5 → 6 m, Faktor ×4 → ×3 (gestapelt ×9, ×27).
+- **Ökonom stapelt:** er wartet auf drei Ladungen, wirkt sie auf denselben Hain und schickt danach einen Fälltrupp
+  (`AIController._cast_tree_stack`). Vorher lagen die Ladungen meist ungenutzt oder gingen einzeln in den Wald.
+- **Mehrere Naturhaine (Nutzervorgabe „falls nötig“):** bis zu drei, sobald die Hirschkrieger trotz arbeitender Haine zurückbleiben
+  (`AIState.groves_lag`). Regeln: `docs/game_spec.md` §7.
+- **Gemessen:** Fälltrupp von 6 Braves, 80 s, 15 Läufe: eine Ladung +1 Holz, zwei +4, drei +11 (mit den alten Werten etwa +20 für drei).
+- **Verworfen:** früheres Sägewerk für den Ökonomen: ab 60 Anhängern nach 8 min 11 % mehr Holz, aber keine Anhänger mehr und 11 % weniger Heer.
+- **Bauleiter hing fest (gefunden beim Prüfen):** fehlte für ein Gebäude der Platz, fragte die KI endlos dasselbe ab und baute nichts
+  dahinter. Jetzt überspringt sie es für eine Weile (`_hold_kind`). Dazu fand die Suche auf dem Plateau trotz Hunderter freier
+  Plätze oft nichts; sie macht jetzt zellgenau weiter und geht schnell durch das eigene Dorf (9,8 statt 14,0 ms je Suche).
+  In friedlichen Partien (insel und plateau, Seed 7) haben nach 10 min alle vier Ökonomen Tierzucht gebaut, drei ein Sägewerk stehen
+  und drei einen Naturhain. Regeln: `docs/game_spec.md` §7.
+- **Geprüft:** ganze Testsuite in acht Teilen 27140 bestanden, 0 fehlgeschlagen; KI-Partien auf insel, plateau und seenland.
+- `tests/diag_ai_match.gd` zeigt das geschlagene Holz je Stamm und kennt `peace=1` (keine Angriffe) und `stack=`.
+
+## Weniger Mana ab 500 Anhängern (2026-12-29)
+
+- **Nutzervorgabe:** ab 500 zählt jeder weitere Anhänger fest 0,15 eines vollen Kopfes (`MANA_LATE_CAP`, `MANA_LATE_SHARE`), vorher rund 0,24.
+  Einkommen bei 800 Anhängern 27,0 statt 30,0 Mana/s, bei 1000 30,3 statt 35,2. Die KI rechnet mit ihrem Einkommen und brauchte keine Änderung.
+- **Zurückgestellt:** Ritualkammer 18 statt 20 Mana je zwei Opfer; sie ist mit 1,5 s je Opfer am selben Tag schon deutlich schwächer geworden.
+- **Geprüft:** Ladecheck ohne Fehler, alle 117 Testdateien (27145 Prüfungen) bestanden. Keine Partie gespielt.

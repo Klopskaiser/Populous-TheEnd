@@ -190,6 +190,9 @@ var _carry_drop_goal: Vector3 = Vector3.INF
 ## so it had no trigger left at all.
 var _carry_drop_into: Building = null
 
+## Wood felled per tribe id, for the match diagnosis only (tests/diag_ai_match.gd).
+static var dbg_wood_chopped: Dictionary = {}
+
 ## Standing area-harvest order (phase 10e, key B and the AI wood crews): while
 ## set, the brave keeps claiming trees inside this world-XZ rectangle, fills
 ## CARRY_CAPACITY and delivers, until the area is worked out. Any other order
@@ -1687,7 +1690,9 @@ func _tick_job_chop(delta: float) -> void:
 			_end_subtask()
 			return
 		_begin_load(false)
-		carried_wood += tree_manager.harvest_tree(task_tree)
+		var chopped: int = tree_manager.harvest_tree(task_tree)
+		carried_wood += chopped
+		dbg_wood_chopped[tribe_id] = int(dbg_wood_chopped.get(tribe_id, 0)) + chopped
 		# Full load (2026-12-20): keep chopping until the load is full or the site
 		# needs no more than we already carry. The site used to count our OWN
 		# remaining claim as incoming (_job_wants_wood), so with a few workers each
@@ -2237,6 +2242,7 @@ func _tick_loose_chop(delta: float) -> void:
 		var got: int = tree_manager.harvest_tree(task_tree) if tree_manager != null else 0
 		_begin_load(false)
 		carried_wood += got
+		dbg_wood_chopped[tribe_id] = int(dbg_wood_chopped.get(tribe_id, 0)) + got
 		_loose_return_pos = position
 		# Keep filling the load, and prefer staying on the SAME tree (harvest_tree
 		# only ever takes one piece and the claim is already ours, so the next piece

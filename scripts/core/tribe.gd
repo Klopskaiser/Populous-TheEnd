@@ -521,7 +521,8 @@ func tank_repair_mult() -> float:
 ## Wirksame Bevölkerung für die Manaerzeugung (Phase 10k). Bis
 ## Balance.MANA_SOFT_CAP zählt jeder Anhänger voll, darüber dämpft eine
 ## logarithmische Kurve auf etwa ein Viertel je weiterem Kopf: 500 Anhänger
-## liefern genau das Doppelte von 100, 1000 das 3,197-Fache.
+## liefern genau das Doppelte von 100. Ab Balance.MANA_LATE_CAP zählt jeder weitere
+## fest Balance.MANA_LATE_SHARE (Nutzervorgabe 2026-12-29), 1000 liefern das 2,75-Fache.
 ##
 ## Rein und statisch gehalten (die Kurve ist erschöpfend headless prüfbar,
 ## Muster: Sidebar.pip_state, Fireball.lift_chance_for_health). Die Schamanin
@@ -530,9 +531,11 @@ func tank_repair_mult() -> float:
 static func mana_population_for(n: int) -> float:
 	if n <= Balance.MANA_SOFT_CAP:
 		return float(maxi(n, 0))
-	var over: float = float(n - Balance.MANA_SOFT_CAP)
+	var over: float = float(mini(n, Balance.MANA_LATE_CAP) - Balance.MANA_SOFT_CAP)
+	var late: float = float(maxi(n - Balance.MANA_LATE_CAP, 0))
 	return float(Balance.MANA_SOFT_CAP) * (1.0
-		+ log(1.0 + over / Balance.MANA_LOG_SCALE) / log(Balance.MANA_LOG_BASE))
+		+ log(1.0 + over / Balance.MANA_LOG_SCALE) / log(Balance.MANA_LOG_BASE)) \
+		+ late * Balance.MANA_LATE_SHARE
 
 
 func mana_population() -> float:

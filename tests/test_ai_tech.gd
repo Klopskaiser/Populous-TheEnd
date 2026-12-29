@@ -206,6 +206,34 @@ func test_stag_warriors_take_part_of_the_warrior_share() -> void:
 		"an enemy one is worth more mana than a warrior")
 
 
+## Nutzervorgabe 2026-12-29: "mehr als einmal bauen, falls noetig".
+func test_another_grove_only_when_the_stag_warriors_fall_behind() -> void:
+	var lag: int = Balance.AI_GROVE_LAG
+	check(not AIState.groves_lag(100, 0, 0), "no grove yet: the farm branch's business")
+	check(not AIState.groves_lag(2 * lag, lag, 1), "a few short of their share: one grove copes")
+	check(AIState.groves_lag(8 * lag, lag, 1), "far behind: one grove is not enough")
+	check(not AIState.groves_lag(4 * lag, lag, 2), "a second one gets its own minute of slack")
+	var c: Dictionary = {"warrior_camp": 1, "firewarrior_camp": 1, "temple": 1, "nature_grove": 1,
+		"nature_grove_unlocked": true, "brave_stream": 0.0}
+	check(AIState.missing_camp_kind(c) == &"", "no backlog: one grove is enough")
+	c["camp_backlog"] = {&"nature_grove": true}
+	check(AIState.missing_camp_kind(c) == &"nature_grove", "backlog: another grove")
+	c["camp_backlog"] = {}
+	check(AIState._may_add_shop(c, 1), "all camps stand: a second shop may come")
+	c["plot_short"] = true
+	check(not AIState._may_add_shop(c, 1), "a building waits for a plot: no extra shop takes the ground")
+	check(AIState._may_add_shop(c, 0), "the first shop of a kind always may")
+	c.erase("plot_short")
+	c["camp_backlog"] = {&"nature_grove": true, &"temple": true}
+	check(AIState.missing_camp_kind(c) == &"temple", "a camp that is short goes first")
+	c["camp_backlog"] = {&"nature_grove": true}
+	c["nature_grove_unlocked"] = false
+	check(AIState.missing_camp_kind(c) == &"", "no farm any more: locked")
+	c["nature_grove_unlocked"] = true
+	c["nature_grove"] = Balance.AI_MAX_NATURE_GROVES
+	check(AIState.missing_camp_kind(c) == &"", "capped at AI_MAX_NATURE_GROVES")
+
+
 func test_grove_braves_come_in_pairs() -> void:
 	check(AIState.grove_braves_needed(0) == 2 and AIState.grove_braves_needed(4) == 2, "even: a pair")
 	check(AIState.grove_braves_needed(1) == 1 and AIState.grove_braves_needed(5) == 1, "odd: the partner")

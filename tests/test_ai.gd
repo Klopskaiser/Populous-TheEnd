@@ -802,6 +802,33 @@ func test_ai_trains_stag_warriors_and_marches_with_them() -> void:
 	_free_world(w)
 
 
+func test_ai_notices_that_one_grove_is_not_enough() -> void:
+	var w: Dictionary = _grove_world(30)
+	var ai: AIController = w.ai
+	for i in range(6 * Balance.AI_GROVE_LAG):
+		w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, w.nav.cell_to_world(Vector2i(80 + i % 10, 80 + i / 10)))
+	var backlog: Dictionary = {}
+	for t in range(Balance.AI_CAMP_BACKLOG_TICKS):
+		ai._tick_count += 1
+		backlog = ai._camp_backlog(ai.build_tick_cache())
+	check(not backlog.get(&"nature_grove", false), "an idle grove lacks braves, not a second grove")
+	for i in range(Balance.NATURE_GROVE_BRAVES_PER_UNIT):
+		(w.tribes[1].units[i] as Brave).order_train(w.grove)
+	for t in range(Balance.AI_CAMP_BACKLOG_TICKS):
+		ai._tick_count += 1
+		backlog = ai._camp_backlog(ai.build_tick_cache())
+	check(backlog.get(&"nature_grove", false), "it works and still falls behind: another one")
+	for i in range(Balance.NATURE_GROVE_BRAVES_PER_UNIT):
+		(w.tribes[1].units[i] as Brave).order_move(w.nav.cell_to_world(Vector2i(70, 90)))
+	check((w.grove as TrainingBuilding).queue_load() == 0, "setup: the line is empty again")
+	ai._tick_count += 1
+	ai._camp_backlog(ai.build_tick_cache())
+	check(int(ai._camp_full_ticks[&"nature_grove"]) == Balance.AI_CAMP_BACKLOG_TICKS - 1,
+		"a short gap in the line does not start the count over")
+	ai.free()
+	_free_world(w)
+
+
 func test_ai_hut_rallies_include_the_grove() -> void:
 	var w: Dictionary = _grove_world(4)
 	var ai: AIController = w.ai
@@ -1179,7 +1206,7 @@ func test_ai_raid_target_breaks_the_ward() -> void:
 	_free_world(w)
 
 
-## Worth it (user spec 2026-12-05): five braves are no target for 775 mana — unless
+## Worth it (user spec 2026-12-05): five braves are no target for 700 mana — unless
 ## every spell is full and the income is being lost anyway.
 func test_ai_spares_the_firestorm_for_a_small_troop() -> void:
 	var w: Dictionary = _make_world()
@@ -3346,11 +3373,100 @@ func test_plot_search_gets_past_a_dense_village() -> void:
 		check(maxi(absi(found.x - anchor.x), absi(found.y - anchor.y)) > 10,
 			"outside the dense rings (%s)" % str(found))
 		check(ai._plot_has_clearance(found, fp, Balance.AI_PLOT_SPACING), "with the full spacing kept")
-	var key: Vector4i = Vector4i(anchor.x, anchor.y, Balance.AI_PLOT_SPACING, 1)
-	check(int(ai._ring_start.get(key, 0)) > Balance.AI_PLOT_MIN_RADIUS,
-		"the rings searched in vain are remembered (from ring %d on)" % int(ai._ring_start.get(key, 0)))
+	var key: Vector4i = AIController.ring_memory_key(anchor, fp, Balance.AI_PLOT_SPACING, true)
+	var ring: int = int(ai._ring_start.get(key, 0)) / AIController.RING_STRIDE
+	check(ring > Balance.AI_PLOT_MIN_RADIUS,
+		"the rings searched in vain are remembered (from ring %d on)" % ring)
+	check(ai._search_start(anchor, AIController.BUILD_FOOTPRINTS[&"airship_wharf"],
+		Balance.AI_PLOT_SPACING, true) / AIController.RING_STRIDE == ring,
+		"where no hut fits, no wharf fits either: the bigger footprint starts there too")
+	check(ai._search_start(anchor, AIController.BUILD_FOOTPRINTS[&"watchtower"],
+		Balance.AI_PLOT_SPACING, true) == Balance.AI_PLOT_MIN_RADIUS * AIController.RING_STRIDE,
+		"a smaller one still looks at the inner rings")
 	ai._on_building_destroyed(w.tribes[1].buildings[0])
 	check(ai._ring_start.is_empty(), "losing an own building forgets them (ground may be free again)")
+	ai.free()
+	_free_world(w)
+
+
+## 2026-12-29: eine Gebaeudeart ohne Bauplatz blockierte die Bauleiter fuer immer (volle Insel:
+## die Werft fand keinen Platz, Saegewerk, Tierzucht und Naturhain kamen nie dran). Nach
+## AI_NO_PLOT_TRIES vergeblichen Suchen laesst die Leiter sie eine Weile aus.
+func test_ladder_passes_over_a_kind_without_a_plot() -> void:
+	var w: Dictionary = _make_world()
+	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(64, 64))
+	var first: StringName = ai.next_building_kind(ai.build_tick_cache())
+	for i in range(Balance.AI_NO_PLOT_TRIES - 1):
+		ai._hold_kind(first)
+	check(ai.next_building_kind(ai.build_tick_cache()) == first,
+		"a few searches in vain: still %s, the search goes on ring by ring" % first)
+	ai._hold_kind(first)
+	var second: StringName = ai.next_building_kind(ai.build_tick_cache())
+	check(second != first and second != &"", "then the next rung gets its turn (%s)" % second)
+	ai._tick_count += Balance.AI_NO_PLOT_HOLD_TICKS
+	check(ai.next_building_kind(ai.build_tick_cache()) == first,
+		"after the pause the ladder asks for %s again" % first)
+	ai._hold_kind(&"hut_rack")
+	check(ai._no_plot_until.has(&"hut_rack"), "a rack without room is passed over at once")
+	ai.free()
+	_free_world(w)
+
+
+## 2026-12-29: das Ringgedaechtnis gilt je Grundflaeche. Vorher uebersprang eine Huette die
+## Ringe, in denen nur eine Werft (8 x 8) keinen Platz gefunden hatte.
+func test_ring_memory_is_kept_per_footprint() -> void:
+	var hut: Vector2i = AIController.BUILD_FOOTPRINTS[&"hut"]
+	var wharf: Vector2i = AIController.BUILD_FOOTPRINTS[&"airship_wharf"]
+	var anchor: Vector2i = Vector2i(64, 64)
+	check(AIController.ring_memory_key(anchor, hut, 2, true)
+		!= AIController.ring_memory_key(anchor, wharf, 2, true), "own memory per footprint")
+	check(AIController.ring_memory_key(anchor, hut, 2, true)
+		!= AIController.ring_memory_key(anchor, hut, 2, false), "and per tree demand")
+	check(AIController.ring_memory_key(anchor, hut, 2, false)
+		!= AIController.ring_memory_key(anchor, hut, 1, true), "and per spacing")
+
+
+## 2026-12-29: auf dem weiten Plateau lief das Zellbudget im eigenen Dorf leer. Die Schnellpruefung
+## darf nur verwerfen, was can_place_at ebenfalls verwirft.
+func test_quick_plot_check_never_turns_down_a_good_plot() -> void:
+	var w: Dictionary = _make_world()
+	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(64, 64))
+	w.building_manager.place(WOOD_DEPOT_SCENE, w.tribes[1], Vector2i(64, 64), 0, true)
+	w.building_manager.place(WOOD_DEPOT_SCENE, w.tribes[1], Vector2i(70, 61), 0, true)
+	var quick: int = 0
+	var wrong: int = 0
+	for fp in [Vector2i(4, 4), Vector2i(8, 8), Vector2i(1, 1)]:
+		for dz in range(-12, 13):
+			for dx in range(-12, 13):
+				var cell: Vector2i = Vector2i(64 + dx, 64 + dz)
+				if ai._plot_surely_blocked(cell, fp):
+					quick += 1
+					if ai.commands.can_place_at(cell, fp, 0):
+						wrong += 1
+	check(quick > 0 and wrong == 0, "%d cells turned down quickly, %d of them wrongly" % [quick, wrong])
+	var near: Array[Vector2i] = [Vector2i(64, 64)]
+	check(not AIController._anchor_is_apart(Vector2i(60, 62), near), "an anchor in the same village is no second one")
+	check(AIController._anchor_is_apart(Vector2i(90, 64), near), "one further off is")
+	ai.free()
+	_free_world(w)
+
+
+## 2026-12-29: eine Suche, die mitten in einem Ring aufgab, fing den Ring beim naechsten Mal von
+## vorn an und gab an derselben Zelle wieder auf. Jetzt geht sie an der Zelle weiter.
+func test_plot_search_goes_on_inside_a_ring() -> void:
+	var w: Dictionary = _make_world(1.0)   # unter dem Meeresspiegel: nichts platzierbar
+	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(64, 64))
+	var fp: Vector2i = AIController.BUILD_FOOTPRINTS[&"hut"]
+	ai._plot_sweep = true
+	ai._plot_anchor_cells = 10   # weniger als ein Ring
+	var last: int = 0
+	for i in range(4):
+		ai._plot_budget = Balance.AI_MAX_PLOT_SCAN_CELLS
+		ai._find_supplied_plot(Vector2i(64, 64), fp, 0)
+		var now: int = ai._search_start(Vector2i(64, 64), fp, 0, true)
+		check(now > last, "search %d gets further (%d after %d)" % [i + 1, now, last])
+		last = now
+	ai._plot_sweep = false
 	ai.free()
 	_free_world(w)
 

@@ -12,6 +12,8 @@ extends SceneTree
 ##   ... -- animals=0   (ohne Tiere; seit 2026-12-21 wie im Skirmish mit Tieren und KI-Jagd)
 ##   ... -- flora=0   (ohne Farne und Dornbüsche der Karte; seit 2026-12-22 wie im Skirmish mit)
 ##   ... -- weather=storm   (Wetter: sunny, fog, rain, storm, changeable; ohne Angabe keins)
+##   ... -- stack=1   (Baumzauber einzeln statt gestapelt)
+##   ... -- peace=1   (keine Angriffe: vergleicht nur das Wachstum)
 ##   ... -- fog=0   (ohne Nebel des Krieges; seit 2026-12-20 wie im Skirmish mit Nebel)
 ##
 ## Startbedingungen wie main.gd._setup_skirmish_base (Platz, Schamanin, 1 Huette,
@@ -40,10 +42,14 @@ func _initialize() -> void:
 	var with_fog: bool = true
 	var with_animals: bool = true
 	var with_flora: bool = true
+	var peace: bool = false
+	var stack: int = 0
 	var weather_id: StringName = Weather.OFF
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("fog="): with_fog = a.trim_prefix("fog=") != "0"
 		if a.begins_with("animals="): with_animals = a.trim_prefix("animals=") != "0"
+		if a.begins_with("stack="): stack = int(a.trim_prefix("stack="))
+		if a.begins_with("peace="): peace = a.trim_prefix("peace=") != "0"
 		if a.begins_with("flora="): with_flora = a.trim_prefix("flora=") != "0"
 		if a.begins_with("weather="): weather_id = StringName(a.trim_prefix("weather="))
 		if a.begins_with("map="): map_id = a.trim_prefix("map=")
@@ -94,6 +100,15 @@ func _initialize() -> void:
 		ai.fog = fog
 		if i < kinds.size() and "personality" in ai:
 			ai.apply_personality(AIPersonality.from_id(StringName(kinds[i])))
+		if stack > 0:
+			ai.personality.tree_growth_stack = stack
+			ai.personality.spell_reserve[&"tree_growth"] = maxi(stack, 2)
+		if peace:
+			ai.personality.attack_min_pop = 100000
+			ai.attack_wave_size = 100000
+			ai.personality.first_wave = 100000
+			ai.personality.first_wave_cramped = 100000
+			ai.personality.spell_raids = false
 		ais.append(ai)
 	if with_flora:
 		print("Unterwuchs (Farne, Dornbüsche): %s" % MapFlora.plant(map_id, tm, anchors, seed_value))
@@ -181,6 +196,26 @@ func _personality_name(ai: AIController) -> String:
 	return "(ohne)"
 
 
+## Building kind -> free plots within the search radius of the base (every cell looked at, with the
+## AI's relaxed spacing): is there really no room, or does the search miss it?
+func _free_plots(ai: AIController) -> Dictionary:
+	var out: Dictionary = {}
+	for kind in ai.dbg_plot_fails:
+		if kind == &"hut_rack" or kind == &"shop_rack":
+			continue
+		var fp: Vector2i = AIController.BUILD_FOOTPRINTS[kind]
+		var n: int = 0
+		for radius in range(Balance.AI_PLOT_MIN_RADIUS, AIState.plot_search_radius(ai._arena_span())):
+			for cell in AIController.ring_cells(ai.base_anchor, radius):
+				var o: int = ai._orientation_toward(cell, fp, ai.base_anchor)
+				var turned: Vector2i = Vector2i(fp.y, fp.x) if o % 2 == 1 else fp
+				if ai.commands.can_place_at(cell, turned, o) \
+						and ai._plot_has_clearance(cell, turned, Balance.AI_PLOT_SPACING_RELAXED):
+					n += 1
+		out[kind] = n
+	return out
+
+
 func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 	print("--- t=%4.0f s ---" % t)
 	for ai in ais:
@@ -265,6 +300,12 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 				tanks += 1
 			if u is AngelGolem:
 				angels += 1
+		print("        Holz geschlagen %d | Baumzauber liegen gelassen: %s" % [
+			int(Brave.dbg_wood_chopped.get(tribe.id, 0)), str(ai.dbg_tree_skips)])
+		print("        Ohne Bauplatz: %s | %d Suchen aller KIs, im Schnitt %.2f ms" % [str(ai.dbg_plot_fails),
+			AIController.dbg_plot_scans, float(AIController.dbg_plot_us) / 1000.0 / maxi(1, AIController.dbg_plot_scans)])
+		if not ai.dbg_plot_fails.is_empty():
+			print("        Freie Plaetze um die Basis: %s" % str(_free_plots(ai)))
 		print("        Linien %s | Dampfhalle %d, Panzer %d | Tierzucht %d | Engelsgolemin %d" % [
 			str(ai.personality.tech_order), int(kinds.get("steam_factory", 0)), tanks,
 			int(kinds.get("animal_farm", 0)), angels])

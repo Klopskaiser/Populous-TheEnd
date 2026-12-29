@@ -94,10 +94,10 @@ func test_spell_is_the_players_alone_and_costs_what_the_demon_golem_costs() -> v
 	check(spell != null and spell is GenesisGolemSpell, "the player's set carries the Genesis golem")
 	check(w.t1.get_spell(&"genesis_golem") == null, "the default set (the AI's) does not")
 	var demon: Spell = w.t0.get_spell(&"demon_golem")
-	check(is_equal_approx(spell.charge_cost, 650.0) and is_equal_approx(demon.charge_cost, 600.0)
+	check(is_equal_approx(spell.charge_cost, 720.0) and is_equal_approx(demon.charge_cost, 580.0)
 		and spell.max_charges == demon.max_charges
 		and is_equal_approx(spell.cast_range, demon.cast_range),
-		"650 against the demon's 600 (2026-12-11); charges and range of the demon golem")
+		"720 against the demon's 580 (user spec 2026-12-29, before 650 / 600); charges and range of the demon golem")
 	spell.charges = 1
 	check(spell.cast(w.t0, Vector3(50, 5, 50), w.ctx), "the cast succeeds")
 	var found: GenesisGolem = null

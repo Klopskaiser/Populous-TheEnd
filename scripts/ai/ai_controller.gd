@@ -307,6 +307,13 @@ const CLEARANCE_REJECT_FACTOR: int = 5
 ## (_ring_start) — for at most this many AI ticks, and forgotten at once when one of
 ## the tribe's own buildings goes down (that frees ground in the inner rings).
 const RING_MEMORY_TICKS: int = 120
+## Cells per ring in the memory value (the widest ring has 8 * 40).
+const RING_STRIDE: int = 1000
+## Cells standing in a building or in water are turned down by a handful of lookups
+## (_plot_surely_blocked), long before can_place_at: so many of them cost one cell of the budget.
+const CHEAP_CELLS_PER_BUDGET: int = 8
+## A second anchor this close (cells) to one already swept would only search the same village again.
+const PLOT_ANCHOR_MIN_DISTANCE: float = 12.0
 ## Hard cap on ring cells INSPECTED per plot search. Water/blocked cells fail
 ## can_place_at without counting toward MAX_PLOT_CANDIDATES — on lakeside anchors
 ## (Seenland) the ring search would otherwise sweep every cell every tick.
@@ -320,6 +327,8 @@ const MAX_PLOT_SCAN_CELLS: int = Balance.AI_MAX_PLOT_SCAN_CELLS
 ## empty — the full double search (base + expansion) is the most expensive
 ## thing the AI does and repeating it every second changes nothing.
 const PLOT_FAIL_COOLDOWN_TICKS: int = 5
+## Stand-in count for a kind on hold (_hold_kind): above every target of the ladder.
+const HELD_KIND_COUNT: int = 9999
 ## Ticks a resolved expansion anchor is reused before re-picking.
 const EXPANSION_ANCHOR_TTL_TICKS: int = 10
 ## Idle braves sent along to a remote expansion site (the BuildingManager
@@ -406,6 +415,10 @@ var _self_scrap: bool = false
 ## Round-robin cursor over the own ground vehicles (10g Teil 3).
 var _vehicle_cursor: int = 0
 var _plot_fail_ticks: int = 0
+## Building kinds without a plot -> tick until which the ladder passes them over (2026-12-29).
+var _no_plot_until: Dictionary = {}
+## Building kind -> searches in vain in a row (Balance.AI_NO_PLOT_TRIES).
+var _no_plot_tries: Dictionary = {}
 var _expansion_anchor_cache: Vector2i = Vector2i(-1, -1)
 var _expansion_anchor_age: int = 0
 ## Army size required for the next attack; grows after every wave
@@ -577,6 +590,10 @@ static var dbg_casts: Dictionary = {}
 var casts: Dictionary = {}
 ## Casts this tribe passed up because the target was not worth the mana (2026-12-05).
 var dbg_spell_skips: Dictionary = {}
+## Why a stored tree-growth charge was not cast: the shaman away, or no grove worth it.
+var dbg_tree_skips: Dictionary = {}
+## Building kind -> plot searches that came up empty (diag_ai_match).
+var dbg_plot_fails: Dictionary = {}
 ## Casts this tribe passed up because a manned enemy watchtower wards the target
 ## point (phase 10m): spell id -> count (diag_ai_match).
 var dbg_ward_skips: Dictionary = {}
@@ -996,6 +1013,7 @@ func _tick_build(cache: TickCache) -> void:
 		# Nothing buildable right now — repeating the expensive double ring
 		# search every second changes nothing, so back off for a few ticks.
 		_plot_fail_ticks = PLOT_FAIL_COOLDOWN_TICKS
+		_hold_kind(kind)
 		return
 	# The expansion escort is gone: it was a plain order_move that hoped
 	# _recruit_workers would pick the braves up within 30 m. _tick_build_crews
@@ -1003,7 +1021,23 @@ func _tick_build(cache: TickCache) -> void:
 	# WOOD-STALLED sites stays in _tick_wood_logistics — those need wood, not hands.
 	var site: Building = commands.place_building(tribe, scene, cell, _plot_orientation)
 	if site != null:
+		_no_plot_tries.erase(kind)
 		_accept_or_scrap_site(site, cell)
+	else:
+		_hold_kind(kind)
+
+
+## No plot for this kind right now: the ladder passes it over for a while, so the rungs behind
+## it still get their turn (2026-12-29: a full island never reached its tech buildings).
+func _hold_kind(kind: StringName) -> void:
+	dbg_plot_fails[kind] = int(dbg_plot_fails.get(kind, 0)) + 1
+	var tries: int = int(_no_plot_tries.get(kind, 0)) + 1
+	_no_plot_tries[kind] = tries
+	# A rack looks at the few cells around its building only, a second look finds the same.
+	var bounded: bool = kind == &"hut_rack" or kind == &"shop_rack"
+	if bounded or tries >= Balance.AI_NO_PLOT_TRIES:
+		_no_plot_tries.erase(kind)
+		_no_plot_until[kind] = _tick_count + Balance.AI_NO_PLOT_HOLD_TICKS
 
 
 ## Every own site either has hands on it, waits on WOOD (then the wood logistics
@@ -1216,6 +1250,15 @@ func next_building_kind(cache: TickCache) -> StringName:
 		if is_instance_valid(sm):
 			boards += (sm as Sawmill).stored_boards()
 	counts["boards_stored"] = boards
+	# A kind on hold (_hold_kind) counts as amply built, so every rung asking for it is passed over.
+	for held in _no_plot_until.keys():
+		if int(_no_plot_until[held]) <= _tick_count:
+			_no_plot_until.erase(held)
+			continue
+		counts[held] = HELD_KIND_COUNT
+		counts["plot_short"] = true
+		if held == &"wood_depot":
+			counts["forward_depot"] = HELD_KIND_COUNT
 	return AIState.next_building_kind(counts)
 
 
@@ -2576,7 +2619,7 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 		return
 	# Quiet at home (user spec 2026-12-06): the woods around the base grow faster.
 	if enemies.is_empty():
-		_cast_tree_growth(shaman)
+		_cast_tree_growth(shaman, cache)
 
 
 ## Spell "Baumwachstum" for the AI (2026-12-06): every AI_TREE_GROWTH_TICK_INTERVAL ticks,
@@ -2584,22 +2627,81 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 ## base (TreeManager.growth_spell_spot). No worth check — it hits no enemy. "Near home"
 ## is where she STANDS (within the defend radius), not _shaman_at_home, which also says
 ## no whenever the tribe is attacking — a shaman left at home may garden then too.
-func _cast_tree_growth(shaman: Unit) -> bool:
+## A personality with a tree_growth_stack casts the whole stack onto one grove instead (_cast_tree_stack).
+func _cast_tree_growth(shaman: Unit, cache: TickCache = null) -> bool:
 	if tree_manager == null or nav_grid == null or tribe == null:
 		return false
-	if _tick_count % Balance.AI_TREE_GROWTH_TICK_INTERVAL != 0:
+	if _tree_stack_spot == Vector3.INF and _tick_count % Balance.AI_TREE_GROWTH_TICK_INTERVAL != 0:
 		return false
 	var spell: Spell = tribe.get_spell(&"tree_growth")
-	if spell == null or spell.charges <= 0:
+	if spell == null or (spell.charges <= 0 and _tree_stack_spot == Vector3.INF):
 		return false
 	var home: Vector3 = nav_grid.cell_to_world(base_anchor)
 	if _flat_span(shaman.position, home) > _defend_radius():
+		dbg_tree_skips[&"weg"] = int(dbg_tree_skips.get(&"weg", 0)) + 1
 		return false
+	if personality.tree_growth_stack > 1:
+		return _cast_tree_stack(spell, home, cache)
 	var spot: Vector3 = tree_manager.growth_spell_spot(home,
 		Balance.AI_TREE_GROWTH_SEARCH_RADIUS, Balance.AI_TREE_GROWTH_MIN_SCORE)
 	if spot == Vector3.INF:
+		dbg_tree_skips[&"kein Platz"] = int(dbg_tree_skips.get(&"kein Platz", 0)) + 1
 		return false
 	return _cast(&"tree_growth", spot)
+
+
+## The grove and spot of the running stack (_cast_tree_stack; INF = none) and its first tick.
+var _tree_stack_grove: Rect2 = Rect2()
+var _tree_stack_spot: Vector3 = Vector3.INF
+var _tree_stack_tick: int = 0
+## The first circle is gone after this many ticks: an interrupted stack starts over.
+const TREE_STACK_TICKS: int = 45
+
+
+## Tree growth as a wood source (2026-12-29): with the whole stack charged, every cast goes onto the
+## best grove near the base where no crew fells yet (overlapping circles multiply), and once they
+## are all open a wood crew goes there. Too few charges: wait for the stack.
+func _cast_tree_stack(spell: Spell, home: Vector3, cache: TickCache) -> bool:
+	if _tree_stack_spot != Vector3.INF:
+		if _tick_count - _tree_stack_tick > TREE_STACK_TICKS:
+			_tree_stack_spot = Vector3.INF
+		elif tree_manager.growth_zones_on(_tree_stack_spot) >= personality.tree_growth_stack:
+			_tree_stack_spot = Vector3.INF
+			_send_stack_crew(cache)
+			return false
+	if _tree_stack_spot == Vector3.INF:
+		if spell.charges < personality.tree_growth_stack:
+			return false
+		_tree_stack_spot = _tree_stack_target(home)
+		_tree_stack_tick = _tick_count
+		if _tree_stack_spot == Vector3.INF:
+			dbg_tree_skips[&"kein Platz"] = int(dbg_tree_skips.get(&"kein Platz", 0)) + 1
+			return false
+	return _cast(&"tree_growth", _tree_stack_spot)
+
+
+## Where the stack goes: the best grove within the defend radius (the woods closer by are often
+## felled by then) that no crew is felling
+## (it becomes _tree_stack_grove), there onto the growing trees, else its middle. INF = none.
+func _tree_stack_target(home: Vector3) -> Vector3:
+	for grove in _grove_candidates_cached(home):
+		var mid: Vector2 = grove.get_center()
+		if mid.distance_to(Vector2(home.x, home.z)) > _defend_radius() \
+				or _grove_is_taken(grove):
+			continue
+		_tree_stack_grove = grove
+		var at: Vector3 = Vector3(mid.x, tree_manager.terrain_data.get_height(mid.x, mid.y), mid.y)
+		var spot: Vector3 = tree_manager.growth_spell_spot(at, Balance.TREE_GROWTH_SPELL_RADIUS, 0.0)
+		return spot if spot != Vector3.INF else at
+	return Vector3.INF
+
+
+func _send_stack_crew(cache: TickCache) -> void:
+	if cache == null or commands == null:
+		return
+	var crew: Array[Unit] = cache.take_idle(Balance.AI_WOOD_CREW_SIZE)
+	if not crew.is_empty() and commands.order_chop_area(crew, _tree_stack_grove) > 0:
+		_wood_crews.append({"units": crew, "area": _tree_stack_grove})
 
 
 ## The crowd spells for a big fight (2026-11-22). Supertornado and earthquake were
@@ -3066,16 +3168,29 @@ var _camp_full_tick: int = -1
 func _camp_backlog(cache: TickCache) -> Dictionary:
 	if _camp_full_tick != _tick_count:
 		_camp_full_tick = _tick_count
-		for key in [&"warrior_camp", &"firewarrior_camp", &"temple"]:
+		for key in [&"warrior_camp", &"firewarrior_camp", &"temple", &"nature_grove"]:
 			var camps: Array = cache.camp_lists.get(key, [])
 			var full: bool = not camps.is_empty() \
 				and int(cache.planned.get(key, 0)) <= camps.size()
+			# A Naturhain takes pairs, so its line swings: there "working, and the Hirschkrieger
+			# still fall behind" counts instead of a full line.
+			var line: int = Balance.AI_TRAIN_QUEUE_PER_CAMP
+			if key == &"nature_grove":
+				line = Balance.NATURE_GROVE_BRAVES_PER_UNIT
+				full = full and AIState.groves_lag(int(cache.kind_counts[&"warrior"]),
+					int(cache.kind_counts[&"stag_warrior"]), camps.size())
 			for b in camps:
-				if not is_instance_valid(b) or (b as TrainingBuilding).queue_load() \
-						< Balance.AI_TRAIN_QUEUE_PER_CAMP:
+				if not is_instance_valid(b) or (b as TrainingBuilding).queue_load() < line:
 					full = false
 					break
-			_camp_full_ticks[key] = int(_camp_full_ticks.get(key, 0)) + 1 if full else 0
+			var ticks: int = int(_camp_full_ticks.get(key, 0))
+			if full:
+				ticks = mini(ticks + 1, Balance.AI_CAMP_BACKLOG_TICKS)
+			elif key == &"nature_grove":
+				ticks = maxi(ticks - 1, 0)   # a short gap between two pairs is no lack of work
+			else:
+				ticks = 0
+			_camp_full_ticks[key] = ticks
 	var out: Dictionary = {}
 	for key in _camp_full_ticks.keys():
 		if int(_camp_full_ticks[key]) >= Balance.AI_CAMP_BACKLOG_TICKS:
@@ -3119,11 +3234,13 @@ var _settlement_cache: Array[Vector2i] = []
 var _settlement_age: int = 0
 var _base_island_cache: int = -1
 var _base_island_version: int = -1
-## Per anchor and pass: the first ring that still has to be searched — every ring
-## inside it held no plot when it was last swept (see RING_MEMORY_TICKS).
-## Key Vector4i(anchor.x, anchor.y, spacing, require_trees).
+## Per anchor, pass and footprint: where the search goes on, as ring * RING_STRIDE + index in the
+## ring — everything before it held no plot when it was last swept (see RING_MEMORY_TICKS).
+## Key: ring_memory_key.
 var _ring_start: Dictionary = {}
 var _ring_start_tick: int = 0
+## Every footprint of BUILD_FOOTPRINTS once (_search_start).
+static var _footprint_sizes: Array[Vector2i] = _distinct_footprints()
 ## Cells ONE anchor may scan in the current sweep: the shared budget split evenly
 ## over the sweep's anchors, so the first ones cannot starve the rest.
 var _plot_anchor_cells: int = 0
@@ -3158,10 +3275,10 @@ func _find_plot(footprint: Vector2i, cache: TickCache = null,
 	if settlement.size() > 1:
 		_anchor_cursor = (_anchor_cursor + 1) % (settlement.size() - 1)
 		var rotating: Vector2i = settlement[1 + _anchor_cursor]
-		if not (rotating in anchors):
+		if _anchor_is_apart(rotating, anchors):
 			anchors.append(rotating)
 	var expansion: Vector2i = _expansion_anchor()
-	if expansion.x >= 0 and not (expansion in anchors):
+	if expansion.x >= 0 and _anchor_is_apart(expansion, anchors):
 		anchors.append(expansion)
 	var cell: Vector2i = Vector2i(-1, -1)
 	if _tick_count - _ring_start_tick >= RING_MEMORY_TICKS:
@@ -3212,6 +3329,21 @@ func _find_plot(footprint: Vector2i, cache: TickCache = null,
 	return cell
 
 
+static func _distinct_footprints() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for kind in BUILD_FOOTPRINTS:
+		if not (BUILD_FOOTPRINTS[kind] in out):
+			out.append(BUILD_FOOTPRINTS[kind])
+	return out
+
+
+## Key of the ring memory (_ring_start): anchor, spacing, tree demand and footprint.
+static func ring_memory_key(anchor: Vector2i, footprint: Vector2i, spacing: int,
+		require_trees: bool) -> Vector4i:
+	return Vector4i(anchor.x, anchor.y, spacing * 2 + (1 if require_trees else 0),
+		footprint.x * 100 + footprint.y)
+
+
 ## Ring search for the first valid plot that has wood in reach AND is
 ## reachable from the base (phase 8.2). Gives up after MAX_PLOT_CANDIDATES
 ## unsupplied/unreachable candidates (then the next anchor takes over).
@@ -3236,6 +3368,7 @@ func _find_supplied_plot(anchor: Vector2i, footprint: Vector2i,
 	# placeable candidate, so EVERY anchor gave up just short of it, the plot search
 	# failed for good and the AI only stockpiled wood. Spacing rejections now have
 	# their own, larger cap, and one anchor no longer eats the whole cell budget.
+	var cheap: int = 0
 	var crowded: int = 0
 	var crowded_cap: int = per_sweep * CLEARANCE_REJECT_FACTOR
 	var cells_left: int = _plot_budget
@@ -3244,16 +3377,22 @@ func _find_supplied_plot(anchor: Vector2i, footprint: Vector2i,
 	# Rings searched in vain before are skipped: in a grown village the inner rings
 	# are full, and walking through them again every time is what used up the
 	# budget before the search ever reached free ground.
-	var memory_key: Vector4i = Vector4i(anchor.x, anchor.y, spacing, 1 if require_trees else 0)
-	var first_ring: int = maxi(Balance.AI_PLOT_MIN_RADIUS, int(_ring_start.get(memory_key, 0)))
+	# Per footprint size (2026-12-29): a ring without room for a wharf may well hold a hut.
+	var memory_key: Vector4i = ring_memory_key(anchor, footprint, spacing, require_trees)
+	# To the very cell (2026-12-29): a sweep that gave up inside a ring used to begin the same ring
+	# again and give up at the same cell, so it never got any further out.
+	var start: int = _search_start(anchor, footprint, spacing, require_trees)
+	var first_ring: int = start / RING_STRIDE
 	# 10g Teil 5: der Suchradius folgt der Arena. 40 Zellen reichen auf einer
 	# 144er-Karte AN DER NACHBARBASIS VORBEI; eine enge Arena haelt die Basis
 	# kompakt — und macht den Sweep billiger.
 	var search_radius: int = AIState.plot_search_radius(_arena_span())
 	for radius in range(first_ring, search_radius):
-		# Every ring this loop gets PAST held no plot: remember that.
-		_ring_start[memory_key] = radius
-		for cell in ring_cells(anchor, radius):
+		var cells: Array[Vector2i] = ring_cells(anchor, radius)
+		for i in range(start % RING_STRIDE if radius == first_ring else 0, cells.size()):
+			var cell: Vector2i = cells[i]
+			# Everything this loop gets PAST held no plot: remember that.
+			_ring_start[memory_key] = radius * RING_STRIDE + i
 			# Der Void kostet KEIN Budget (Phase 10j). Anders als Wasser kann er
 			# niemals bebaubar werden — keine Landbruecke reicht hinaus —, ihn zu
 			# pruefen ist also reine Verschwendung. Auf den Eckanker-Karten liegt
@@ -3266,15 +3405,24 @@ func _find_supplied_plot(anchor: Vector2i, footprint: Vector2i,
 				continue
 			if _plot_budget <= 0 or cells_left <= 0:
 				return Vector2i(-1, -1)
-			dbg_plot_cells += 1
-			_plot_budget -= 1
-			cells_left -= 1
 			# Entrance faces the settlement; a non-square footprint turns with
 			# it, so orientation has to be decided BEFORE the placement checks.
 			var orientation: int = _orientation_toward(cell, footprint, anchor)
 			var fp: Vector2i = footprint
 			if orientation % 2 == 1:
 				fp = Vector2i(footprint.y, footprint.x)
+			# The village itself is most of what a sweep walks through (2026-12-29: on an open
+			# plateau with hundreds of free plots the budget ran out inside the village).
+			var blocked: bool = _plot_surely_blocked(cell, fp)
+			if blocked:
+				cheap += 1
+				if cheap % CHEAP_CELLS_PER_BUDGET != 0:
+					continue
+			dbg_plot_cells += 1
+			_plot_budget -= 1
+			cells_left -= 1
+			if blocked:
+				continue
 			# Checks strictly cheapest-first: can_place_at (a few cell lookups),
 			# then the bucket-indexed tree count, then the clearance ring
 			# ((footprint+4)^2 lookups — 144 for the 8x8 firewarrior camp), and
@@ -3304,7 +3452,42 @@ func _find_supplied_plot(anchor: Vector2i, footprint: Vector2i,
 				continue
 			_plot_orientation = orientation
 			return cell
+	_ring_start[memory_key] = search_radius * RING_STRIDE
 	return Vector2i(-1, -1)
+
+
+## A corner, the middle or an edge of the footprint stands in a building or in water: can_place_at
+## says no as well (it looks at every cell), only at many times the price.
+func _plot_surely_blocked(cell: Vector2i, footprint: Vector2i) -> bool:
+	if nav_grid == null:
+		return false
+	var terrain: TerrainData = nav_grid.terrain
+	for z in [cell.y, cell.y + footprint.y / 2, cell.y + footprint.y - 1]:
+		for x in [cell.x, cell.x + footprint.x / 2, cell.x + footprint.x - 1]:
+			var c: Vector2i = Vector2i(x, z)
+			if not terrain.in_bounds(c) or nav_grid.is_cell_blocked_by_building(c) \
+					or terrain.cell_height(c) <= TerrainData.SEA_LEVEL + 0.1:
+				return true
+	return false
+
+
+static func _anchor_is_apart(anchor: Vector2i, others: Array[Vector2i]) -> bool:
+	for other in others:
+		if Vector2(anchor - other).length() < PLOT_ANCHOR_MIN_DISTANCE:
+			return false
+	return true
+
+
+## Where the plot search of this footprint goes on. What held no room for a smaller footprint
+## holds none for this one either, so their memories count as well.
+func _search_start(anchor: Vector2i, footprint: Vector2i, spacing: int,
+		require_trees: bool) -> int:
+	var start: int = Balance.AI_PLOT_MIN_RADIUS * RING_STRIDE
+	for other in _footprint_sizes:
+		if other.x <= footprint.x and other.y <= footprint.y:
+			start = maxi(start, int(_ring_start.get(
+				ring_memory_key(anchor, other, spacing, require_trees), 0)))
+	return start
 
 
 ## No other building within AI_PLOT_SPACING cells of the footprint. This is what

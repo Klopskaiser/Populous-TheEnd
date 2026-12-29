@@ -362,6 +362,63 @@ func test_tree_growth_on_the_own_grove_when_quiet() -> void:
 	_free_world(w)
 
 
+## 2026-12-29: single circles bring next to nothing, so the economist puts all charges on one
+## grove and sends a wood crew after the last one.
+func test_the_economist_stacks_tree_growth_and_sends_a_crew() -> void:
+	var w: Dictionary = _make_world()
+	var ai_tribe: Tribe = w.tribes[1]
+	var anchor: Vector2i = Vector2i(100, 100)
+	var ai: AIController = _make_ai(w, ai_tribe, anchor)
+	ai.apply_personality(AIPersonality.economic())
+	var home: Vector3 = w.nav.cell_to_world(anchor)
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, home)
+	for i in range(Balance.AI_WOOD_CREW_SIZE + 2):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 1, home + Vector3(-3 - i % 4, 0, i / 4))
+	_grove(w, anchor)
+	var ctx: SpellContext = SpellContext.new()
+	ctx.terrain_data = w.td
+	ctx.nav_grid = w.nav
+	ctx.unit_manager = w.unit_manager
+	ctx.building_manager = w.building_manager
+	ctx.tree_manager = w.tree_manager
+	ctx.wood_pile_manager = w.wood_pile_manager
+	w.commands.spell_context = ctx
+	_arm_only(ai_tribe, &"tree_growth")
+	var spell: Spell = ai_tribe.get_spell(&"tree_growth")
+	spell.charges = Balance.AI_TREE_GROWTH_STACK - 1
+	ai._tick_count = Balance.AI_TREE_GROWTH_TICK_INTERVAL
+	ai._cast_spells(ai.build_tick_cache())
+	check(_pending(ai_tribe) == &"", "one charge short: he waits for the stack")
+	spell.charges = Balance.AI_TREE_GROWTH_STACK
+	var crew_before_last: int = 0
+	for t in range(60 * 30):
+		if t % 30 == 0:
+			ai._tick_count += 1
+			if w.tree_manager.growth_zones.size() < Balance.AI_TREE_GROWTH_STACK:
+				crew_before_last = maxi(crew_before_last, _choppers(ai_tribe))
+			ai._cast_spells(ai.build_tick_cache())
+		w.unit_manager.tick_units(1.0 / 30.0)
+		w.unit_manager.tick(1.0 / 30.0)
+		if _choppers(ai_tribe) > 0:
+			break
+	var zones: Array = w.tree_manager.growth_zones
+	check(zones.size() == Balance.AI_TREE_GROWTH_STACK, "all charges are out (%d)" % zones.size())
+	for zone in zones:
+		check(zone["pos"] == zones[0]["pos"], "on the same spot, so they multiply")
+	check(crew_before_last == 0, "nobody fells before the stack stands")
+	check(_choppers(ai_tribe) == Balance.AI_WOOD_CREW_SIZE, "then the wood crew goes (%d)" % _choppers(ai_tribe))
+	ai.free()
+	_free_world(w)
+
+
+func _choppers(tribe: Tribe) -> int:
+	var n: int = 0
+	for u in tribe.units:
+		if u is Brave and (u as Brave).has_chop_area():
+			n += 1
+	return n
+
+
 func test_no_tree_growth_with_an_enemy_near() -> void:
 	var w: Dictionary = _make_world()
 	var ai_tribe: Tribe = w.tribes[1]

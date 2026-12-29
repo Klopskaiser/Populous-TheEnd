@@ -6,7 +6,8 @@ extends TestBase
 ## 100). Ab Balance.MANA_SOFT_CAP dämpft eine logarithmische Kurve auf etwa ein
 ## Viertel je weiterem Kopf. Die Zielwerte sind EXAKT, nicht gefittet: 500
 ## Anhänger liefern genau das Doppelte von 100 (weil 400/10000 = 0,04 und der
-## Logarithmus damit genau ln(1,04) ist), 1000 das 3,197-Fache.
+## Logarithmus damit genau ln(1,04) ist). Ab Balance.MANA_LATE_CAP zählt jeder weitere
+## fest 0,15 (Nutzervorgabe 2026-12-29), 1000 liefern das 2,75-Fache.
 ##
 ## Zweiter Teil: nur die AUSBILDUNG kostet Mana. Fahrzeugbau und die
 ## Brave-Produktion der Hütte sind ausdrücklich kostenlos (Nutzervorgabe) — die
@@ -81,11 +82,23 @@ func test_500_is_exactly_double_100() -> void:
 	check(absf(p500 - 200.0) < 0.001, "the value is exact (%.6f)" % p500)
 
 
-func test_1000_is_about_triple_100() -> void:
+func test_1000_is_2_75_times_100() -> void:
 	var ratio: float = Tribe.mana_population_for(1000) / Tribe.mana_population_for(100)
-	check(ratio > 3.0 and ratio < 3.5,
-		"1000 followers land above 3x and below 3,5x (%.3f)" % ratio)
-	check_near(ratio, 3.197, "and specifically on 3,197x", 0.01)
+	check_near(ratio, 2.75, "1000 followers produce 2,75 times as much as 100")
+
+
+## User spec 2026-12-29: from 500 followers on every further one counts 0,15 of a head.
+func test_from_500_on_a_follower_counts_0_15() -> void:
+	check(Balance.MANA_LATE_CAP == 500, "the late range starts at 500")
+	var cap: int = Balance.MANA_LATE_CAP
+	var before: float = Tribe.mana_population_for(cap) - Tribe.mana_population_for(cap - 1)
+	check(before > 0.24 and before < 0.25,
+		"the 500th still counts about a quarter (%.4f)" % before)
+	for n in [cap, 750, 999]:
+		var step: float = Tribe.mana_population_for(n + 1) - Tribe.mana_population_for(n)
+		check(absf(step - 0.15) < 0.0001, "follower %d counts 0,15 (%.4f)" % [n + 1, step])
+	check(absf(Tribe.mana_population_for(800) - 245.0) < 0.001,
+		"800 followers count as 245 heads")
 
 
 func test_marginal_contribution_drops_to_about_a_quarter() -> void:

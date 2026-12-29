@@ -82,10 +82,10 @@ func test_spell_is_the_players_alone_and_costs_what_the_golem_costs() -> void:
 	check(spell != null and spell is DemonGolemSpell, "the player's set carries the demon golem")
 	check(w.t1.get_spell(&"demon_golem") == null, "the default set (the tests' base) does not")
 	var golem: Spell = w.t0.get_spell(&"golem")
-	check(is_equal_approx(spell.charge_cost, 600.0) and is_equal_approx(golem.charge_cost, 800.0)
+	check(is_equal_approx(spell.charge_cost, 580.0) and is_equal_approx(golem.charge_cost, 800.0)
 		and spell.max_charges == golem.max_charges
 		and is_equal_approx(spell.cast_range, golem.cast_range),
-		"600 against the golem's 800 (2026-12-11 back from 650 / 850); same charges and range")
+		"580 (600 until 2026-12-29) against the golem's 800; same charges and range")
 	check(Spell.create_default_set().size() + 6 == Spell.create_player_set().size(),
 		"the full set (every tribe in the game, the AI too since 2026-11-21) is the default set plus the demon and the Genesis golem, tree growth (2026-12-06), the angel golem (2026-12-19), Göttervision and Stampede (2026-12-22)")
 	spell.charges = 1

@@ -113,6 +113,10 @@ var ritual_chambers: int = 0
 ## The aggressor: tanks, then sacrifices for its golemins, the farm last.
 var tech_order: Array[StringName] = [BRANCH_STEAM, BRANCH_RITUAL, BRANCH_FARM]
 
+## Tree-growth charges cast onto ONE grove, followed by a wood crew (Balance.AI_TREE_GROWTH_STACK);
+## 1 = single circles over the woods near the base.
+var tree_growth_stack: int = 1
+
 const BRANCH_STEAM: StringName = &"steam"
 const BRANCH_FARM: StringName = &"farm"
 const BRANCH_RITUAL: StringName = &"ritual"
@@ -145,8 +149,9 @@ static func economic() -> AIPersonality:
 	p.towers_max = 4
 	p.spell_reserve = {
 		&"fireball": 3, &"lightning": 2, &"swarm": 1, &"hypnosis": 2, &"tornado": 1,
-		&"landbridge": 1, &"tree_growth": 2,   # the economist grows its woods hardest
+		&"landbridge": 1, &"tree_growth": Balance.AI_TREE_GROWTH_STACK,
 	}
+	p.tree_growth_stack = Balance.AI_TREE_GROWTH_STACK   # the economist grows its woods hardest
 	p.spell_goals = [
 		&"earthquake", &"volcano", &"golem", &"angel_golem", &"firestorm", &"supertornado",
 		&"genesis_golem",
@@ -357,7 +362,8 @@ func tech_rungs(population: int) -> Array:
 				out.append([&"steam_factory", Balance.AI_TARGET_STEAM_FACTORIES + extra])
 			BRANCH_FARM:
 				out.append([&"animal_farm", Balance.AI_TARGET_ANIMAL_FARMS + extra])
-				# Locked until a farm stands (Tribe.BUILDING_PREREQUISITES), then one grove.
+				# Locked until a farm stands (Tribe.BUILDING_PREREQUISITES), then one grove;
+				# more only when it falls behind (AIState.groves_lag, missing_camp_kind).
 				out.append([&"nature_grove", Balance.AI_TARGET_NATURE_GROVES])
 	return out
 

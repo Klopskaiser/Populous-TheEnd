@@ -18,8 +18,8 @@ func test_every_building_and_spell_is_described() -> void:
 	for e in Sidebar.default_spell_entries():
 		check(spells.contains(String(e["name"])), "%s listed" % e["name"])
 		check(Handbook._spell_text(e["id"]) != "", "%s described" % e["name"])
-	check(spells.contains("210 Mana"), "tree growth costs shown from the spell (210)")
-	check(spells.contains("Kreis von 10 m Durchmesser 4-mal so schnell") and spells.contains("(×4, ×16, ×64)"),
+	check(spells.contains("180 Mana"), "tree growth costs shown from the spell (180)")
+	check(spells.contains("Kreis von 12 m Durchmesser 3-mal so schnell") and spells.contains("(×3, ×9, ×27)"),
 		"tree growth: circle and factor shown from the balance values")
 
 

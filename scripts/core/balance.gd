@@ -2254,7 +2254,7 @@ const SCORCH_BLOCK_LEVEL: float = 0.35
 # ZAUBER — Ladungen (charge_cost = Mana pro Ladung) und Reichweite
 # =============================================================================
 
-const SPELL_FIREBALL_CHARGE_COST: float = 25.0   # 30 -> 25 (Nutzervorgabe 2026-12-11)
+const SPELL_FIREBALL_CHARGE_COST: float = 30.0   # 30 -> 25 (Nutzervorgabe 2026-12-11) -> 30 (2026-12-29)
 const SPELL_FIREBALL_MAX_CHARGES: int = 4
 ## 8 -> 9 m (Nutzervorgabe 2026-09-07: KEIN Zauber unter 9 m Reichweite — der
 ## Feuerball war der einzige, der die Schamanin naeher heranzwang).
@@ -2276,7 +2276,7 @@ const SPELL_TORNADO_CHARGE_COST: float = 220.0
 const SPELL_TORNADO_MAX_CHARGES: int = 3
 const SPELL_TORNADO_CAST_RANGE: float = 11.0
 
-const SPELL_SUPERTORNADO_CHARGE_COST: float = 1100.0   # teurer als Tornado, ~Vulkan; 1200 -> 1100 (Nutzervorgabe 2026-12-11)
+const SPELL_SUPERTORNADO_CHARGE_COST: float = 900.0   # 1200 -> 1100 (Nutzervorgabe 2026-12-11) -> 900 (2026-12-29)
 const SPELL_SUPERTORNADO_MAX_CHARGES: int = 1
 const SPELL_SUPERTORNADO_CAST_RANGE: float = 12.0
 
@@ -2284,15 +2284,15 @@ const SPELL_EARTHQUAKE_CHARGE_COST: float = 360.0   # 400 -> 360 (Nutzervorgabe 
 const SPELL_EARTHQUAKE_MAX_CHARGES: int = 2
 const SPELL_EARTHQUAKE_CAST_RANGE: float = 12.0   # 11 -> 12 (Nutzervorgabe 2026-12-11)
 
-const SPELL_VOLCANO_CHARGE_COST: float = 1500.0   # 1600 -> 1500 (Nutzervorgabe 2026-12-11)
+const SPELL_VOLCANO_CHARGE_COST: float = 1400.0   # 1600 -> 1500 (Nutzervorgabe 2026-12-11) -> 1400 (2026-12-29)
 const SPELL_VOLCANO_MAX_CHARGES: int = 1
 const SPELL_VOLCANO_CAST_RANGE: float = 12.0
 
-const SPELL_FIRESTORM_CHARGE_COST: float = 775.0
+const SPELL_FIRESTORM_CHARGE_COST: float = 700.0   # 775 -> 700 (Nutzervorgabe 2026-12-29)
 const SPELL_FIRESTORM_MAX_CHARGES: int = 2
 const SPELL_FIRESTORM_CAST_RANGE: float = 12.0
 
-const SPELL_FLATTEN_CHARGE_COST: float = 280.0   # 300 -> 280 (Nutzervorgabe 2026-12-11)
+const SPELL_FLATTEN_CHARGE_COST: float = 200.0   # 300 -> 280 (Nutzervorgabe 2026-12-11) -> 200 (2026-12-29)
 const SPELL_FLATTEN_MAX_CHARGES: int = 3
 const SPELL_FLATTEN_CAST_RANGE: float = 10.0
 
@@ -2325,13 +2325,13 @@ const SPELL_GOLEM_CAST_RANGE: float = 10.0
 ## 900 -> 600). Vorerst nur beim menschlichen Spieler in der Leiste
 ## (Spell.create_player_set), Taste C. Seit der Golem 800 kostet (2026-11-18), blieb er fest bei 600;
 ## am 2026-12-11 kurz alle Golems +50, dann Golem und Daemon wieder 800 / 600 (Genesis blieb 650).
-const SPELL_DEMON_GOLEM_CHARGE_COST: float = 600.0
+const SPELL_DEMON_GOLEM_CHARGE_COST: float = 580.0   # 600 -> 580 (Nutzervorgabe 2026-12-29)
 const SPELL_DEMON_GOLEM_MAX_CHARGES: int = SPELL_GOLEM_MAX_CHARGES
 const SPELL_DEMON_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
 ## Zauber 15 "Genesisgolem beschwoeren" (Nutzervorgabe 2026-11-17): Kosten anfangs wie der
 ## Daemonengolem; seit 2026-12-11 eigener Wert 650 (Golem und Daemon gingen auf 800 / 600 zurueck,
 ## Genesis nicht). Taste Y.
-const SPELL_GENESIS_GOLEM_CHARGE_COST: float = 650.0
+const SPELL_GENESIS_GOLEM_CHARGE_COST: float = 720.0   # 650 -> 720 (Nutzervorgabe 2026-12-29)
 const SPELL_GENESIS_GOLEM_MAX_CHARGES: int = SPELL_DEMON_GOLEM_MAX_CHARGES
 const SPELL_GENESIS_GOLEM_CAST_RANGE: float = SPELL_DEMON_GOLEM_CAST_RANGE
 ## Zauber 17 "Engelsgolemin beschwoeren" (Nutzervorgabe 2026-12-19): vorerst Kosten, Ladungen und Reichweite
@@ -2359,18 +2359,18 @@ const SPELL_STAMPEDE_CAST_RANGE: float = 11.0
 const STAMPEDE_ANIMALS: int = 16
 const STAMPEDE_RADIUS: float = 15.0
 ## Zauber 16 "Baumwachstum" (Nutzervorgabe 2026-12-06): anfangs 15 % billiger als der
-## Tornado (220 -> 187), 2026-12-11 fest 170, seit 2026-12-22 210 (Nutzervorgaben), 3 Ladungen. Die KI nutzt ihn
+## Tornado (220 -> 187), 2026-12-11 fest 170, 2026-12-22 210, seit 2026-12-29 180 (Nutzervorgaben), 3 Ladungen. Die KI nutzt ihn
 ## seit 2026-12-06 (AI_TREE_GROWTH_*).
-const SPELL_TREE_GROWTH_CHARGE_COST: float = 210.0
+const SPELL_TREE_GROWTH_CHARGE_COST: float = 180.0
 const SPELL_TREE_GROWTH_MAX_CHARGES: int = 3
-const SPELL_TREE_GROWTH_CAST_RANGE: float = 10.0
-## Wirkkreis 10 m Durchmesser, 60 s; Baeume darin wachsen und vermehren sich
-## FACTOR-mal so schnell (Nutzervorgabe 2026-12-22; vorher 8 m und x2). Ueberlappende
-## Kreise multiplizieren sich (x4, x16, x64),
+const SPELL_TREE_GROWTH_CAST_RANGE: float = 12.0   # 10 until 2026-12-29 (user spec)
+## Wirkkreis 12 m Durchmesser, 60 s; Baeume darin wachsen und vermehren sich
+## FACTOR-mal so schnell (Nutzervorgabe 2026-12-29; vorher 10 m und x4, bis 2026-12-22 8 m
+## und x2). Ueberlappende Kreise multiplizieren sich (x3, x9, x27),
 ## jeder behaelt seine eigene Laufzeit (TreeManager.growth_zones).
-const TREE_GROWTH_SPELL_RADIUS: float = 5.0
+const TREE_GROWTH_SPELL_RADIUS: float = 6.0
 const TREE_GROWTH_SPELL_DURATION: float = 60.0
-const TREE_GROWTH_SPELL_FACTOR: float = 4.0
+const TREE_GROWTH_SPELL_FACTOR: float = 3.0
 ## KI (Nutzervorgabe 2026-12-06: "KI soll den Spell auch nutzen"): jede Persoenlichkeit
 ## haelt eine Ladung vorraetig (AIPersonality.spell_reserve). Gewirkt wird nur ohne Gegner
 ## in Zauberreichweite und mit der Schamanin daheim, alle AI_TREE_GROWTH_TICK_INTERVAL
@@ -2379,11 +2379,17 @@ const TREE_GROWTH_SPELL_FACTOR: float = 4.0
 ## Baum 1 Punkt, ausgewachsener AI_TREE_GROWTH_GROWN_WEIGHT (er sprosst nur schneller);
 ## mindestens AI_TREE_GROWTH_MIN_SCORE, nie in einen schon laufenden Kreis. Gemessen in
 ## einer KI-Partie: wegen des Baumabstands (2 Zellen) stehen selten mehr als 3 wachsende
-## Baeume in einem Kreis von 4 m Radius (seit 2026-12-22 5 m) — "mindestens 4 wachsende" kam fast nie vor.
+## Baeume in einem Kreis von 4 m Radius (seit 2026-12-22 5 m, seit 2026-12-29 6 m) — "mindestens 4 wachsende" kam fast nie vor.
 const AI_TREE_GROWTH_TICK_INTERVAL: int = 5
 const AI_TREE_GROWTH_SEARCH_RADIUS: float = 30.0
 const AI_TREE_GROWTH_MIN_SCORE: float = 3.0
 const AI_TREE_GROWTH_GROWN_WEIGHT: float = 0.5
+## Baumwachstum als Holzquelle (2026-12-29, AIPersonality.tree_growth_stack): Kreise auf DERSELBEN
+## Stelle multiplizieren sich, einzelne bringen fast nichts. Gemessen mit einem Faelltrupp von 6
+## Braves in 80 s (insel, plateau, seenland, je 5 Seeds), Holz mehr als derselbe Trupp ohne Zauber:
+## 1 Ladung +1, 2 +4, 3 +11 (mit x4, 5 m und 210 Mana etwa +1, +5, +20). Der Trupp geht erst nach dem letzten Zauber los, sonst
+## ist der Hain schon kahl.
+const AI_TREE_GROWTH_STACK: int = 3
 
 # =============================================================================
 # ZAUBER — Effektwerte
@@ -2996,14 +3002,19 @@ const MANA_BASE_RATE: float = 0.11
 # WARUM GENAU DIESE ZAHLEN: sie sind nicht gefittet, sie fallen aus den
 # Zielwerten heraus. 400/10000 = 0,04, also ist der Logarithmus bei 500
 # Anhängern EXAKT ln(1,04) und der Bruch exakt 1 -> genau die doppelte
-# Produktion. Bei 1000 ergibt ln(1,09)/ln(1,04) = 2,1972 -> 3,197-fach.
+# Produktion. Bis 2026-12-29 lief die Kurve weiter (1000: 3,197-fach), siehe MANA_LATE_CAP.
 # Der Beitrag des 101. Anhängers ist 25,5 % eines Kopfes unterhalb der Grenze
-# und fällt bis 1000 nur auf 23,4 % — die Kurve liegt also über ihre ganze Länge
+# und fällt bis 500 nur auf 24,5 % — die Kurve liegt also über ihre ganze Länge
 # an der Vorgabe "ein Viertel je neuem Mitglied".
 ## Bis hierhin zählt jeder Anhänger voll (linear wie bisher).
 const MANA_SOFT_CAP: int = 100
 const MANA_LOG_SCALE: float = 10000.0
 const MANA_LOG_BASE: float = 1.04
+## Ab hier endet die Logarithmuskurve (Nutzervorgabe 2026-12-29): jeder weitere Anhaenger zaehlt
+## fest MANA_LATE_SHARE eines vollen Kopfes (vorher rund 0,24). 1000 Anhaenger bringen damit das
+## 2,75-Fache von 100 statt des 3,197-Fachen.
+const MANA_LATE_CAP: int = 500
+const MANA_LATE_SHARE: float = 0.15
 
 ## Mana/s je Trainingsgebäude, das GERADE ausbildet (Phase 10k). Bewusst
 ## derselbe Wert wie FORESTER_MANA_PER_WORKER — Nutzervorgabe: "so viel wie ein
@@ -3038,9 +3049,9 @@ const AI_SUPERTORNADO_MIN_BUILDINGS: int = 3
 const AI_FIRESTORM_MIN_BUILDINGS: int = 3
 ## Lohnt der Zauber? (Nutzervorgabe 2026-12-05, AIState.spell_worth_needed): die KI wirkt nur,
 ## wenn im Wirkbereich genug Gegnerwert steht — Kosten / AI_SPELL_MANA_PER_VALUE Punkte.
-## Ein Brave ist 1 Punkt; Feuerball (25) lohnt also immer, Blitz (200) braucht 3,3 Punkte
-## (Prediger, Schamanin, Golem, Gebäude), Feuerregen (775) 12,9 (rund 7 Soldaten), Vulkan
-## (1500) 25 (ein halbes Dorf); der Wert muss die Schwelle UEBERSTEIGEN (seit 2026-12-11, sonst
+## Ein Brave ist 1 Punkt; Feuerball (30) lohnt also immer, Blitz (200) braucht 3,3 Punkte
+## (Prediger, Schamanin, Golem, Gebäude), Feuerregen (700) 11,7 (rund 6 Soldaten), Vulkan
+## (1400) 23,3 (ein halbes Dorf); der Wert muss die Schwelle UEBERSTEIGEN (seit 2026-12-11, sonst
 ## lohnte Absinken mit 320 daheim genau eine Huette). Vorher genügten Kopfzahlen, und Feuerregen fiel auf 5
 ## Braves, Erdbeben und Absinken auf eine einzelne Hütte.
 const AI_SPELL_MANA_PER_VALUE: float = 60.0
@@ -3389,6 +3400,12 @@ const AI_TARGET_STEAM_FACTORIES: int = 1
 const AI_TARGET_ANIMAL_FARMS: int = 1
 ## Ein Naturhain je KI (Nutzervorgabe 2026-12-29), in der Farmlinie direkt hinter der Tierzucht.
 const AI_TARGET_NATURE_GROVES: int = 1
+## Weitere Naturhaine nur bei Bedarf (Nutzervorgabe 2026-12-29), hoechstens so viele: einer dazu,
+## wenn alle Haine AI_CAMP_BACKLOG_TICKS lang arbeiten und den Hirschkriegern trotzdem mehr als
+## AI_GROVE_LAG je Hain (eine Minute Ausbildung) zu ihrem Anteil fehlen. Die volle Schlange der
+## anderen Lager taugt hier nicht als Zeichen: der Hain nimmt Paare, seine Schlange pendelt.
+const AI_MAX_NATURE_GROVES: int = 3
+const AI_GROVE_LAG: int = 10
 ## Anteil der Hirschkrieger am KRIEGERanteil (Krieger + Hirschkrieger), solange ein benutzbarer
 ## Naturhain steht; ohne ihn bildet die KI nur Krieger aus.
 const AI_STAG_WARRIOR_SHARE: float = 0.5
@@ -3509,6 +3526,13 @@ const AI_POP_FOR_TRAIN_CRAMPED: int = 12
 ## vor 10g: eine Landbruecke kann sie spaeter anschliessen, und ein Sitzungs-Bann
 ## machte die KI dafuer blind.
 const AI_PLOT_BAN_TICKS: int = 300
+## So viele Ticks laesst die Bauleiter eine Gebaeudeart aus, fuer die gerade kein Bauplatz zu
+## finden war (2026-12-29). Vorher fragte sie alle 5 Ticks wieder dieselbe Sprosse ab, und alles
+## dahinter (Saegewerk, Tierzucht, Naturhain, weitere Lager) wurde nie gebaut.
+const AI_NO_PLOT_HOLD_TICKS: int = 40
+## So viele vergebliche Suchen in Folge braucht es dafuer: eine Suche schafft nur einen Teil der
+## Ringe und macht beim naechsten Mal dort weiter (AIController._ring_start).
+const AI_NO_PLOT_TRIES: int = 4
 ## Abstand im Anti-Aushunger-Durchgang: EIN Ring Luft statt gar keiner. Der
 ## Unterschied zwischen "eng gebaut" und "Eingang zugemauert".
 const AI_PLOT_SPACING_RELAXED: int = 1

@@ -130,6 +130,13 @@ static func warrior_share_kinds(warriors: int, stag_warriors: int,
 	return [&"warrior"]
 
 
+## Do `groves` working Naturhaine fall behind? The Hirschkrieger then miss more than AI_GROVE_LAG
+## per grove of their share, so another grove is worth its wood (user spec 2026-12-29).
+static func groves_lag(warriors: int, stag_warriors: int, groves: int) -> bool:
+	return groves > 0 and float(stag_warriors + Balance.AI_GROVE_LAG * groves) \
+		< Balance.AI_STAG_WARRIOR_SHARE * float(warriors + stag_warriors)
+
+
 ## Braves to send to a Naturhain with `queued` braves in line and inside, so that they always end
 ## up in pairs: a full pair, or the missing partner of one who is there alone.
 static func grove_braves_needed(queued: int) -> int:
@@ -510,8 +517,11 @@ static func wharf_rung(counts: Dictionary) -> StringName:
 ## must have caught up with the brave stream — building vehicle shops while the
 ## army production lags was the user's "6 workshops, few vehicles, should have
 ## been huts".
+## Nor while some kind is on hold for want of a plot ("plot_short", AIController._hold_kind): the
+## extra shops would take the last ground and wood the missing building needs.
 static func _may_add_shop(counts: Dictionary, have: int) -> bool:
-	return have < 1 or missing_camp_kind(counts) == &""
+	return have < 1 or (not bool(counts.get("plot_short", false))
+		and missing_camp_kind(counts) == &"")
 
 
 ## Camp kind that is short of its stream target, or &"" when all three are met.
@@ -533,6 +543,12 @@ static func missing_camp_kind(counts: Dictionary) -> StringName:
 		if short > worst:
 			worst = short
 			best = kind
+	# One Naturhain more (user spec 2026-12-29) only on a backlog, never from the stream: the
+	# first one is the farm branch's rung (tech_rung).
+	if best == &"" and backlog.get(&"nature_grove", false) \
+			and bool(counts.get("nature_grove_unlocked", false)) \
+			and int(counts.get("nature_grove", 0)) < Balance.AI_MAX_NATURE_GROVES:
+		return &"nature_grove"
 	return best
 
 
