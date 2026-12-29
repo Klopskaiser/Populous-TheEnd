@@ -17,7 +17,7 @@ const FIRE_COOLDOWN: float = Balance.FIREWARRIOR_FIRE_COOLDOWN
 ## then closes to fire range, instead of only reacting to enemies right on top.
 const RANGED_AGGRO: float = Balance.FIREWARRIOR_AGGRO_RADIUS
 ## Building damage per fireball hit (phase 7g). Roughly HALF the melee raid
-## DPS-equivalent: 5 HP / FIRE_COOLDOWN (1.5 s) ≈ 3.3 HP/s vs. a raider's
+## DPS-equivalent: 5 HP / FIRE_COOLDOWN (1.4 s) ≈ 3.6 HP/s vs. a raider's
 ## 6 HP/s (Building.RAID_DPS_PER_RAIDER). Balance in phase 8.
 const BUILDING_FIRE_DAMAGE: int = Balance.FIREWARRIOR_BUILDING_DAMAGE
 ## Melee attack-kind chances (see Unit._roll_attack_kind). Forced into melee he

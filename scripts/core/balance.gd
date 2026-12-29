@@ -1455,7 +1455,7 @@ const FIREWARRIOR_HP: int = 70   # 65 -> 70 (Nutzervorgabe 2026-11-17)
 const FIREWARRIOR_SPEED: float = 4.0
 ## 8 -> 9 m (Nutzerentscheidung 2026-09-06 nach dem 200-gegen-200-Labor).
 const FIREWARRIOR_FIRE_RANGE: float = 9.0
-const FIREWARRIOR_FIRE_COOLDOWN: float = 1.5
+const FIREWARRIOR_FIRE_COOLDOWN: float = 1.4
 const FIREWARRIOR_AGGRO_RADIUS: float = 13.0
 ## Schaden eines Feuerballs an Einheiten.
 ## 9 -> 10 (Nutzerentscheidung 2026-09-06, zweiter Labor-Schritt nach der Reichweite).
@@ -1481,6 +1481,7 @@ const FIREWARRIOR_KICK_CHANCE: float = 0.6
 const PREACHER_HP: int = 90   # 85 -> 90 (Nutzervorgabe 2026-11-17)
 const PREACHER_SPEED: float = 4.0
 const PREACHER_CONVERT_RANGE: float = 5.0
+const PREACHER_MAX_TARGETS: int = 10
 ## Bekehrdauer: pro Ziel zufällig aus [MIN, MAX] gewürfelt.
 const PREACHER_CONVERT_TIME_MIN: float = 4.0
 const PREACHER_CONVERT_TIME_MAX: float = 9.0
@@ -1857,15 +1858,15 @@ const FLAK_TECH_FIRERATE_PER_EXTRA: float = 0.15
 ## Nutzervorgabe 2026-12-12, wie TECHNICIAN_SIEGE_RANGE_BONUS beim Katapult; weitere
 ## bringen keine). Das Heranfahren (FLAK_CLOSE_IN_RANGE, 12 m) bleibt.
 const FLAK_TECH_RANGE_BONUS: float = 1.0
-const FLAK_WOOD: int = 6
+const FLAK_WOOD: int = 5
 
 # Bolzen
 const FLAK_BOLT_SPEED: float = 40.0
 ## 10 -> 15 -> 20 (beides Nutzervorgabe 2026-12-12).
 const FLAK_BOLT_DAMAGE: int = 20
-## Gebäudeschaden: bis 2026-12-12 die Hälfte des Volltreffers, wie beim Feuerkrieger;
-## beim Anheben des Volltreffers auf 15 nicht mitgenannt, bleibt also 5.
+## Ausf. A, Ausf. B und Turmbolzen gegen Gebäude und gepanzerte Rümpfe.
 const FLAK_BOLT_BUILDING_DAMAGE: int = 5
+const FLAK_BOLT_VEHICLE_DAMAGE: int = 10
 const FLAK_BOLT_MAX_HITS: int = 6
 ## Bäume (Nutzervorgabe 2026-12-12): ein Volltreffer (Stamm ≤ FLAK_BOLT_HIT_RADIUS
 ## neben der Bahn) kostet den Baum eine Wachstumsstufe ohne Holz, auf der letzten
@@ -2762,7 +2763,7 @@ const WORKSHOP_WOOD_COST: int = 12          # war 13 (10h)
 const WORKSHOP_HP_FACTOR: float = HP_NORMAL
 const WORKSHOP_HP: int = int(WORKSHOP_WOOD_COST * BUILDING_HP_PER_WOOD * WORKSHOP_HP_FACTOR)   # 525 until 2026-12-21
 ## Arbeiter-Sekunden pro Katapult (3 Arbeiter -> 20 s).
-## Regel: Produktionsaufwand = Holzkosten des Fahrzeugs x 10 Arbeiter-Sekunden.
+## Beim Katapult fallen 10 Arbeitersekunden je Holz an.
 const WORKSHOP_WORK_PER_CATAPULT: float = 60.0
 const WORKSHOP_CATAPULT_WOOD: int = 6   # 5 vom 2026-11-21 bis 2026-12-29 (Nutzervorgabe), davor schon 6
 
@@ -2770,7 +2771,7 @@ const WORKSHOP_CATAPULT_WOOD: int = 6   # 5 vom 2026-11-21 bis 2026-12-29 (Nutze
 const FIRERAM_WORKSHOP_WOOD_COST: int = 8   # war 10 (Nutzervorgabe 2026-11-21), davor 11 (10h)
 const FIRERAM_WORKSHOP_HP_FACTOR: float = HP_NORMAL
 const FIRERAM_WORKSHOP_HP: int = int(FIRERAM_WORKSHOP_WOOD_COST * BUILDING_HP_PER_WOOD * FIRERAM_WORKSHOP_HP_FACTOR)   # 525 until 2026-12-21
-## Arbeiter-Sekunden pro Feuerramme (3 Arbeiter -> ~13 s); 4 Holz x 10.
+## Arbeiter-Sekunden pro Feuerramme (3 Arbeiter -> ~13 s).
 const FIRERAM_WORK_PER_RAM: float = 40.0
 const FIRERAM_WOOD: int = 3   # war 4 (Nutzervorgabe 2026-11-21)
 
@@ -2779,10 +2780,10 @@ const AIRSHIP_WHARF_WOOD_COST: int = 18   # war 20 (Nutzervorgabe 2026-11-21)
 const AIRSHIP_WHARF_HP_FACTOR: float = HP_NORMAL
 const AIRSHIP_WHARF_HP: int = int(AIRSHIP_WHARF_WOOD_COST * BUILDING_HP_PER_WOOD * AIRSHIP_WHARF_HP_FACTOR)   # 750 until 2026-12-21
 const WHARF_WORKER_SLOTS: int = 4
-## Arbeiter-Sekunden pro Luftschiff (4 Arbeiter -> 20 s); 8 Holz x 10.
+## Arbeiter-Sekunden pro Luftschiff (4 Arbeiter -> 20 s).
 const WHARF_WORK_PER_AIRSHIP: float = 80.0
 const WHARF_AIRSHIP_WOOD: int = 7   # war 8 (Nutzervorgabe 2026-11-21)
-## Arbeiter-Sekunden pro Armbrust-Flak (Werft seit 2026-12-11): 6 Holz x 10.
+## Arbeitersekunden pro Bolzenwerfer Ausf. A (4 Techniker -> 15 s).
 const WHARF_WORK_PER_FLAK: float = 60.0
 
 # --- Holzstation ---
@@ -2882,10 +2883,8 @@ const STEAM_FACTORY_BOARD_COST: int = 13   # 15 until 2026-12-21 (user spec)
 const STEAM_FACTORY_HP_FACTOR: float = HP_NORMAL
 const STEAM_FACTORY_HP: int = int(STEAM_FACTORY_BOARD_COST * BUILDING_HP_PER_BOARD * STEAM_FACTORY_HP_FACTOR)   # 2708 until 2026-12-21
 const STEAM_FACTORY_WORKER_SLOTS: int = 3   # 4 until 2026-12-21 (user spec)
-## Ein Brett wird doppelt so schnell verarbeitet wie ein Holz in den anderen Werkstaetten
-## Bezug ist die Werft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
-## Holz): 5 Arbeitersekunden je Brett.
-const STEAM_WORK_PER_BOARD: float = WHARF_WORK_PER_FLAK / float(FLAK_WOOD) * 0.5
+## Arbeitersekunden je Brett in der Dampfmaschinenhalle, unabhängig von der Werft.
+const STEAM_WORK_PER_BOARD: float = 5.0
 ## Tierzucht (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 20 Holz (bis 2026-12-29 25), 3 Arbeiter (Braves; bis 2026-12-21 6, dann 5),
 ## 3 Holz und 30 Arbeitersekunden je Fleisch, bis 25 Holz Vorrat vor dem Gebaeude, bis 10
 ## Fleisch auf der Halde (im Modell sichtbar). Ein Fleisch gibt 10 einquartierten Leuten
@@ -2901,12 +2900,12 @@ const ANIMAL_FARM_WORK_PER_MEAT: float = 30.0
 const ANIMAL_FARM_STOCK_WOOD: int = 25
 const ANIMAL_FARM_MEAT_STORAGE: int = 10
 ## Naturhain (Nutzervorgabe 2026-12-29): folgt auf die Tierzucht und bildet je
-## NATURE_GROVE_BRAVES_PER_UNIT Braves in 6 s zu einem Hirschkrieger aus.
+## NATURE_GROVE_BRAVES_PER_UNIT Braves in 5 s zu einem Hirschkrieger aus.
 const NATURE_GROVE_WOOD_COST: int = 20
 const NATURE_GROVE_FOOTPRINT: Vector2i = Vector2i(5, 5)
 const NATURE_GROVE_HP_FACTOR: float = HP_NORMAL
 const NATURE_GROVE_HP: int = int(NATURE_GROVE_WOOD_COST * BUILDING_HP_PER_WOOD * NATURE_GROVE_HP_FACTOR)
-const NATURE_GROVE_TRAINING_TIME: float = 6.0
+const NATURE_GROVE_TRAINING_TIME: float = 5.0
 const NATURE_GROVE_BRAVES_PER_UNIT: int = 2
 const MEAT_BUFF_TIME: float = 90.0
 const MEAT_BUFF_PEOPLE: int = 10
@@ -2914,7 +2913,7 @@ const MEAT_BONUS_SMALL_TRIBE: float = 0.75   # 0.5 until 2026-12-21 (user spec)
 const MEAT_BONUS_LARGE_TRIBE: float = 0.5   # 0.35 until 2026-12-21 (user spec)
 const MEAT_BONUS_POPULATION: int = 200
 ## Kosten der beiden Dampfpanzer in Brettern.
-const STEAM_TANK_CROSSBOW_BOARDS: int = 5   # 4 until 2026-12-21 (user spec)
+const STEAM_TANK_CROSSBOW_BOARDS: int = 4
 const STEAM_TANK_CANNON_BOARDS: int = 7   # 5, then 6 until 2026-12-21 (user spec)
 ## Gemeinsame Werte der Dampfpanzer: genau 4 Techniker (ohne 4 weder Fahren noch Schiessen),
 ## Besatzung geschuetzt im Inneren, Tempo 3 m/s, Lebenspunkte und 3 Zerstoerungsstufen

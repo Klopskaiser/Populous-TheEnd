@@ -204,11 +204,11 @@ static func image_tag(image: StringName) -> String:
 ## no attack-order details, no regen numbers, nothing it cannot do.
 static func tank_text(weapon: String) -> String:
 	return weapon + (" Fährt und schießt zugleich; die %d Techniker sitzen geschützt im Inneren. " \
-		+ "Feuerkrieger und Bolzen machen halben Schaden, Katapultsteine, Kanonenkugeln und Feuerrammen " \
+		+ "Feuerkrieger machen halben Schaden, Bolzen verursachen %d Schaden. Katapultsteine, Kanonenkugeln und Feuerrammen " \
 		+ "kosten je eine von drei Schadensstufen; bei 0 Leben explodiert er mit der Besatzung. " \
 		+ "Repariert sich außerhalb des Kampfes selbst. Überfährt Fußvolk, macht doppelten Schaden an " \
 		+ "Goleminnen und fährt durch Bäume und über flache Hänge. Gebaut in der " \
-		+ "Dampfmaschinenhalle.") % Balance.STEAM_TANK_CREW
+		+ "Dampfmaschinenhalle.") % [Balance.STEAM_TANK_CREW, Balance.FLAK_BOLT_VEHICLE_DAMAGE]
 
 
 ## "doppelt so schnell" / "3-mal so schnell".
@@ -607,11 +607,12 @@ static func units_page() -> String:
 			_num(Balance.BUFF_CONVERT_RESIST_DELAY), Balance.NATURE_GROVE_BRAVES_PER_UNIT], &"stag_warrior")
 	t += _entry("Feuerkrieger", "%d Leben, %s m Reichweite" % [Balance.FIREWARRIOR_HP,
 			_num(Balance.FIREWARRIOR_FIRE_RANGE)],
-		"Wirft Feuerbälle mit kleinem Flächenschaden — stark gegen dichte Gruppen. Ausbildung im Feuertempel.",
+		"Wirft alle %s s einen Feuerball mit kleinem Flächenschaden. Ausbildung im Feuertempel."
+			% _num(Balance.FIREWARRIOR_FIRE_COOLDOWN),
 		&"firewarrior")
 	t += _entry("Prediger", "%d Leben, %s m Reichweite" % [Balance.PREACHER_HP,
 			_num(Balance.PREACHER_CONVERT_RANGE)],
-		"Bekehrt Gegner zum eigenen Stamm, statt zu kämpfen. Ausbildung im Tempel.", &"preacher")
+		"Bekehrt bis zu %d Gegner gleichzeitig. Ausbildung im Tempel." % Balance.PREACHER_MAX_TARGETS, &"preacher")
 	t += _entry("Techniker", "%d Leben" % Balance.TECHNICIAN_HP,
 		"Baut und repariert wie ein Brave, fällt aber keine Bäume, trägt kein Holz und bemannt keine Hütte, " \
 		+ "Försterei oder Werkstatt. An Bord eines Fahrzeugs macht er es " \
@@ -649,10 +650,12 @@ static func units_page() -> String:
 	t += _entry("Bolzenwerfer Ausf. A", "%s, Reichweite %s–%s m, %d Besatzung" % [lives_text(1),
 			_num(Balance.FLAK_MIN_RANGE), _num(Balance.FLAK_FIRE_RANGE), Balance.FLAK_MAX_CREW],
 		("Schnellfeuer-Armbrust auf Rädern. Zum Schießen wird sie abgestellt, zum Fahren wieder " \
-		+ "aufgenommen. Ein Bolzen macht %d Schaden und durchschlägt bis zu %d Einheiten oder Bäume " \
+		+ "aufgenommen. Bolzen aller Bauarten verursachen %d Schaden an Gebäuden und %d an Panzern. " \
+		+ "Ein Volltreffer macht %d Schaden an Fußtruppen und durchschlägt bis zu %d Einheiten oder Bäume " \
 		+ "(ein getroffener Baum verliert eine Stufe, gibt aber kein Holz); Gelände und Gebäude halten ihn auf, auch eigene Leute werden getroffen. Nach %d Schuss lädt sie nach. " \
 		+ "Ein Feuertreffer lässt sie sofort explodieren. " \
-		+ "Gebaut in der Luftschiffwerft.") % [Balance.FLAK_BOLT_DAMAGE, Balance.FLAK_BOLT_MAX_HITS,
+		+ "Gebaut in der Luftschiffwerft.") % [Balance.FLAK_BOLT_BUILDING_DAMAGE,
+			Balance.FLAK_BOLT_VEHICLE_DAMAGE, Balance.FLAK_BOLT_DAMAGE, Balance.FLAK_BOLT_MAX_HITS,
 			Balance.FLAK_MAGAZINE], &"flak")
 	t += _entry("Bolzenwerfer Ausf. B", "%d Leben, Reichweite %s m, %d Techniker" % [
 			Balance.STEAM_TANK_CROSSBOW_HP, _num(Balance.STEAM_TANK_CROSSBOW_RANGE),

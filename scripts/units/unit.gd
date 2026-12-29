@@ -3598,6 +3598,9 @@ func begin_conversion(preacher: Unit, duration: float,
 		return false   # airship passengers are out of a preacher's reach
 	if _preach_disturbed_by_enemy_shaman(preacher):
 		return false   # a fighting enemy shaman breaks the sermon (10i, part 2)
+	# All sources (orders, automatic scans, towers and decks) share this gate.
+	if preacher is Preacher and not preacher.reserve_sermon_target(self):
+		return false
 	# Conversion resistance: the preacher has to work on this one for
 	# BUFF_CONVERT_DELAY seconds before it sits down at all. Checked AFTER every
 	# other refusal and BEFORE the combat interrupt below — a mere warm-up must

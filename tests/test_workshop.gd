@@ -73,6 +73,9 @@ func test_stock_target_is_one_product() -> void:
 	var aw: Workshop = WHARF_SCENE.instantiate() as Workshop
 	check(aw.stock_target() == aw.product_wood(),
 		"the wharf bunkers one airship's worth")
+	aw.current_product = &"flak"
+	check(aw.stock_target() == 5 and aw.product_wood() == 5, "a flak costs 5 wood")
+	check_near(aw.work_per_product(), 60.0, "a flak takes 60 worker-seconds", 0.01)
 	ws.free()
 	rws.free()
 	aw.free()

@@ -29,6 +29,24 @@ const PREACHER_KICK_CHANCE: float = Balance.PREACHER_KICK_CHANCE
 ## Enemy this preacher walks toward to convert (untyped: may be freed).
 var _convert_target = null
 var _preach_sound_timer: float = 0.0
+var _sermon_targets: Array[Unit] = []
+
+
+## One slot per listener, including the warm-up against resistant units.
+## Revalidate on admission so death, interruption and conversion free a slot
+## without needing callbacks on every way a unit can leave SIT.
+func reserve_sermon_target(target: Unit) -> bool:
+	for i in range(_sermon_targets.size() - 1, -1, -1):
+		var u: Unit = _sermon_targets[i]
+		if not is_instance_valid(u) or u.state == State.DEAD \
+				or not (u.sermon_warming_for(self) or (u.state == State.SIT and u.converting_preacher == self)):
+			_sermon_targets.remove_at(i)
+		elif u == target:
+			return true
+	if _sermon_targets.size() >= Balance.PREACHER_MAX_TARGETS:
+		return false
+	_sermon_targets.append(target)
+	return true
 
 
 ## Sets the approach focus AND stamps the reverse claim on the target (see
@@ -246,7 +264,7 @@ func _on_hold_elapsed(elapsed: float) -> void:
 	_preach_sound_timer -= elapsed
 
 
-## Scan pass while channeling: duel-check, pacify everyone convertible in
+## Scan pass while channeling: duel-check, pacify up to the target limit in
 ## range (with fight inertia), pick a new approach focus, or go idle.
 func _refresh_conversion() -> void:
 	if path_service == null:

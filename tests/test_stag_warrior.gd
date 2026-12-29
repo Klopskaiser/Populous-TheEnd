@@ -2,7 +2,7 @@ extends TestBase
 
 ## Hirschkrieger and Naturhain (user spec 2026-12-29): two braves become one Hirschkrieger,
 ## 200 HP, 6 m/s, four times a brave's blows, a bigger target and drawing; the building costs
-## 20 wood, takes 6 s and follows the Tierzucht. Plus ejection and the save game.
+## 20 wood, takes 5 s and follows the Tierzucht. Plus ejection and the save game.
 
 const TICK: float = 0.05
 const MAX_TICKS: int = 4000
@@ -107,7 +107,7 @@ func test_values() -> void:
 	var grove: Building = GROVE_SCENE.instantiate() as Building
 	check(grove.wood_cost == 20 and grove.footprint == Vector2i(5, 5) and not grove.builds_with_boards(),
 		"the Naturhain: 20 wood, 5 x 5")
-	check_near((grove as NatureGrove).training_time, 6.0, "6 s of training")
+	check_near((grove as NatureGrove).training_time, 5.0, "5 s of training")
 	check(grove.asset_kind() == &"nature_grove" and grove.display_name() == "Naturhain", "its names")
 	grove.free()
 
@@ -144,7 +144,7 @@ func test_two_braves_become_one() -> void:
 	check(w.tribe.population() == 2, "both still count")
 	check(grove.is_working() and grove.production_progress() >= 0.0, "it works")
 	var ticks: int = _run(w, grove, func() -> bool: return not _stags(w).is_empty())
-	check_near(float(ticks) * TICK, 6.0, "6 s inside", 0.2)
+	check_near(float(ticks) * TICK, 5.0, "5 s inside", 0.2)
 	check(_stags(w).size() == 1 and w.tribe.population() == 1 and w.tribe.units.size() == 1,
 		"one Hirschkrieger for two braves")
 	check(grove.inside().is_empty() and not grove.is_working(), "the bay is free again")
@@ -246,6 +246,31 @@ func test_he_resists_the_sermon_at_first() -> void:
 			break
 	check_near(t, Balance.BUFF_CONVERT_RESIST_DELAY, "after the delay he sits", TICK * 2.0)
 	check(stag.state == Unit.State.SIT and stag.converting_preacher == p, "and the conversion runs")
+	_free_world(w)
+
+
+func test_listener_limit_per_preacher_including_warmup() -> void:
+	var w := _make_world()
+	var at: Vector3 = w.nav.cell_to_world(Vector2i(30, 30))
+	var p: Unit = w.um.spawn_unit(PREACHER_SCENE, 1, at)
+	var other: Unit = w.um.spawn_unit(PREACHER_SCENE, 1, at)
+	var stag: Unit = w.um.spawn_unit(STAG_SCENE, 0, at)
+	check(Balance.PREACHER_MAX_TARGETS == 10, "ten listeners per preacher")
+	for i in range(Balance.PREACHER_MAX_TARGETS - 1):
+		var brave: Unit = w.um.spawn_unit(BRAVE_SCENE, 0, at)
+		check(brave.begin_conversion(p, 5.0), "there is room for listener %d" % (i + 1))
+	for i in 2:
+		stag.begin_conversion(p, 5.0)
+	check(stag.sermon_warming_for(p), "the stag occupies the last slot")
+	var extra: Unit = w.um.spawn_unit(BRAVE_SCENE, 0, at)
+	check(not extra.begin_conversion(p, 5.0), "no room for another listener")
+	check(extra.begin_conversion(other, 5.0), "a second preacher has its own slots")
+	extra.reset_conversion()
+	stag.reset_sermon()
+	check(extra.begin_conversion(p, 5.0), "a broken warm-up releases a slot")
+	extra.convert_to_tribe(p.tribe)
+	stag.begin_conversion(p, 5.0)
+	check(stag.sermon_warming_for(p), "a finished conversion releases a slot")
 	_free_world(w)
 
 

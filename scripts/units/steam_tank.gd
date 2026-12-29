@@ -323,6 +323,13 @@ func take_damage(amount: int, attacker = null) -> void:
 	_apply_hull_damage(amount, attacker)
 
 
+## Bolts already carry the armour-specific damage. Do not halve it again
+## based on the shooter (a tower gunner can be any combat unit).
+func take_bolt_hit(amount: int, attacker) -> void:
+	if state != State.DEAD and amount > 0 and attacker != self:
+		_apply_hull_damage(amount, attacker)
+
+
 ## One destruction stage (a third of the hit points), at most one per impact.
 func take_stage_hit(attacker = null) -> void:
 	if state == State.DEAD or attacker == self:

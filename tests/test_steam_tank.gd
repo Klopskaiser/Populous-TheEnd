@@ -560,13 +560,13 @@ func test_magazine_and_reload() -> void:
 
 
 func test_factory_costs_and_times() -> void:
-	# 4 and 5 boards until 2026-12-21 (user spec: 5 and 6, then the cannon tank 7).
-	check(Workshop.wood_for_kind(&"steam_tank_crossbow") == 5, "crossbow tank: 5 boards")
+	var boards := Workshop.wood_for_kind(&"steam_tank_crossbow")
+	check(boards == 4, "crossbow tank: 4 boards")
 	check(Workshop.wood_for_kind(&"steam_tank_cannon") == 7, "cannon tank: 7 boards")
-	# Reference: the wharf, also technicians only (crossbow flak, 10 s per wood).
-	var per_wood: float = Workshop.work_for_kind(&"flak") / float(Workshop.wood_for_kind(&"flak"))
-	check_near(Workshop.work_for_kind(&"steam_tank_crossbow") / 5.0, per_wood * 0.5,
-		"a board takes half the time of a wood", 0.01)
+	check_near(Workshop.work_for_kind(&"steam_tank_crossbow"), 20.0,
+		"crossbow tank: 20 worker-seconds", 0.01)
+	check_near(Workshop.work_for_kind(&"steam_tank_cannon"), 35.0,
+		"cannon tank: 35 worker-seconds", 0.01)
 	var f: SteamFactory = SteamFactory.new()
 	check(f.wood_cost == 13 and f.builds_with_boards(), "the factory costs 13 boards (15 until 2026-12-21)")
 	check(f.worker_slots() == 3, "three workers (four until 2026-12-21)")
@@ -617,15 +617,15 @@ func test_factory_builds_a_tank_from_boards() -> void:
 	brave.order_workshop(factory)
 	check(factory.occupants.size() == 3 and not (brave in factory.occupants),
 		"three technicians work there (the fourth finds no slot), no brave")
-	w.wood_pile_manager.deposit(factory.delivery_point(), 5, true)
+	w.wood_pile_manager.deposit(factory.delivery_point(), 4, true)
 	var ticks: int = 0
 	while w.tribe.owned_vehicle_count(&"steam_tank_crossbow") < 1 and ticks < 2000:
 		_tick_world(w)
 		ticks += 1
 	check(w.tribe.owned_vehicle_count(&"steam_tank_crossbow") == 1,
-		"5 boards became a crossbow tank (%.1f s)" % (float(ticks) * TICK))
+		"4 boards became a crossbow tank (%.1f s)" % (float(ticks) * TICK))
 	check(w.wood_pile_manager.total_boards() == 0, "the boards are used up")
-	# 5 boards x 5 worker-seconds with 3 workers: about 8 s plus walking in.
+	# 4 boards x 5 worker-seconds with 3 workers: about 7 s plus walking in.
 	check(float(ticks) * TICK < 20.0, "a board is quick (%.1f s)" % (float(ticks) * TICK))
 	check(not factory.exit_blocked(), "an unmanned tank does not block the gate")
 	_free_world(w)

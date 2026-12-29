@@ -177,8 +177,7 @@ func _burst() -> void:
 			continue   # whirled high above, or on another ledge
 		_touched[u.get_instance_id()] = true
 		var own: bool = u.tribe_id == shooter_tribe
-		u.take_damage(_hull_damage(u, Unit.projectile_damage(Weather.ranged_damage(BURST_DAMAGE), own)),
-			_attacker())
+		_deal_damage(u, BURST_DAMAGE, own)
 		if u is Golem or u is SteamTank or u.state == Unit.State.DEAD:
 			continue
 		var away: Vector3 = Vector3(u.position.x - position.x, 0.0, u.position.z - position.z)
@@ -189,15 +188,6 @@ func _burst() -> void:
 			AnimalHarm.hurt(beast, Weather.ranged_damage(BURST_DAMAGE), _attacker(), position)
 	if not struck.is_empty():
 		_emit_hit(position)
-
-
-## A steam tank takes half from bolts. It tells by the attacker, and here that is a gunner:
-## for a firewarrior it halves already.
-func _hull_damage(u, amount: int) -> int:
-	var by = _attacker()
-	if not (u is SteamTank) or (by != null and by.unit_kind() == &"firewarrior"):
-		return amount
-	return maxi(1, int(round(float(amount) * Balance.STEAM_TANK_RANGED_DAMAGE_MULT)))
 
 
 func _orient() -> void:

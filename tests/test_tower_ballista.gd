@@ -260,6 +260,43 @@ func _fly(b: TowerBolt) -> void:
 		b.tick(0.02)
 
 
+func test_bolt_damage_against_buildings_and_armour() -> void:
+	for scene in [preload("res://scenes/units/crossbow_flak.tscn"),
+			preload("res://scenes/units/steam_tank_crossbow.tscn"), WARRIOR_SCENE, FIREWARRIOR_SCENE]:
+		var w := _make_world()
+		var tower := _tower(w)
+		var at := tower.center_world()
+		var shooter: Unit = w.um.spawn_unit(scene, 0, at)
+		var tank: Unit = w.um.spawn_unit(preload("res://scenes/units/steam_tank_cannon.tscn"),
+			1, at + Vector3.BACK * 7.0)
+		var hut: Building = w.bm.place(HUT_SCENE, w.tribe1, Vector2i(59, 69), 0, true)
+		for target in [tank, hut]:
+			var b: FlakBolt
+			if shooter is CrewedVehicle:
+				b = FlakBolt.new()
+				b.setup(shooter, at + Vector3(0, FlakBolt.FLY_HEIGHT, 2), target.position, 14.0)
+				w.um.register_projectile(b)
+			else:
+				b = _bolt(w, tower, shooter, 10.0)
+			for i in 100:
+				if b.done:
+					break
+				b.tick(0.02)
+			var expected := 5 if target == hut else 10
+			check(target.health == target.max_health - expected, "%s deals %d to %s" % [
+				shooter.unit_kind(), expected, target.name])
+			if target == tank:
+				if b is TowerBolt:
+					var burst := _bolt(w, tower, shooter, 6.0)
+					burst.position = tank.position
+					burst._burst()
+					check(tank.health == tank.max_health - 20, "a tower burst also deals 10")
+					burst.done = true
+				tank.position.x += 8.0
+				tank._sync_soa_pos()
+		_free_world(w)
+
+
 func test_a_steep_bolt_bursts_and_a_flat_one_glides() -> void:
 	var w: Dictionary = _make_world()
 	var t: ReinforcedWatchtower = _tower(w)

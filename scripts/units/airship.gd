@@ -909,7 +909,8 @@ func _tick_deck_combat(delta: float) -> void:
 	# channel refresh run at ~5x/s instead of once per frame.
 	_deck_elapsed += delta
 	_deck_scan -= delta
-	if _deck_scan > 0.0:
+	# A tiny rounding remainder must not defer an entire scan or shot.
+	if _deck_scan > 0.0 and not is_zero_approx(_deck_scan):
 		return
 	_deck_scan = DECK_SCAN_INTERVAL
 	var step: float = _deck_elapsed
@@ -929,6 +930,8 @@ func _tick_deck_combat(delta: float) -> void:
 
 func _tick_deck_firewarrior(fw, delta: float) -> void:
 	var cd: float = float(_fire_cd.get(fw, 0.0)) - delta
+	if is_zero_approx(cd):
+		cd = 0.0
 	var reach: float = Firewarrior.FIRE_RANGE + RANGE_BONUS
 	# Ordered unit first, then the ordered building, then free fire at will.
 	var target: Unit = null
@@ -989,7 +992,7 @@ func _free_fire_building(reach: float):
 	return _nearest_enemy_building_by_wall(reach)
 
 
-## Pacifies EVERY convertible ground enemy within the boosted reach via the
+## Pacifies up to PREACHER_MAX_TARGETS ground enemies within boosted reach via the
 ## standard begin_conversion/SIT path (ground-preacher pattern): targets
 ## visibly sit down and Unit._tick_sit runs the per-target timer — it keeps
 ## ticking while this preacher stays aboard and channeling

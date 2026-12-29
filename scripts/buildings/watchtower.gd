@@ -326,7 +326,7 @@ func _tick_crew_firewarrior(fw, delta: float) -> void:
 	_fire_cd[fw] = cd
 
 
-## Pacifies EVERY convertible enemy within the boosted reach via the standard
+## Pacifies up to PREACHER_MAX_TARGETS enemies within boosted reach via the standard
 ## begin_conversion/SIT path (ground-preacher pattern): the targets visibly
 ## sit down and Unit._tick_sit runs the per-target timer — it keeps ticking
 ## while this preacher stays garrisoned and channeling (station_channeling).

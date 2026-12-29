@@ -110,7 +110,7 @@ func test_product_kinds() -> void:
 		"the wharf builds airships and flaks")
 	check(old.product_kinds() == ([&"fireram"] as Array[StringName]),
 		"an old fire-ram workshop keeps building fire rams")
-	check(Workshop.wood_for_kind(&"flak") == 6, "a flak costs 6 wood")
+	check(Workshop.wood_for_kind(&"flak") == 5, "a flak costs 5 wood")
 	# Alternation, switches, caps.
 	ws.last_product = &"siege"
 	check(ws.pick_product() == &"fireram", "both on: after a catapult a fire ram")

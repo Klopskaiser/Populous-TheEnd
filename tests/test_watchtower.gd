@@ -165,6 +165,37 @@ func test_order_garrison_full_flow() -> void:
 
 # --- Range bonus: firewarrior ------------------------------------------------
 
+## Count launches, leaving projectiles in flight so the target cannot be knocked away.
+func test_firewarrior_interval_on_ground_tower_and_deck() -> void:
+	for station in ["ground", "tower", "deck"]:
+		var w := _make_world()
+		var um: UnitManager = w.unit_manager
+		var at: Vector3 = w.nav.cell_to_world(Vector2i(31, 31))
+		var fw := um.spawn_unit(FIREWARRIOR_SCENE, 0, at)
+		var enemy := um.spawn_unit(BRAVE_SCENE, 1, at + Vector3.BACK * 7.0)
+		var tower: Watchtower
+		match station:
+			"ground":
+				fw.order_attack(enemy)
+			"tower":
+				tower = _tower(w, w.tribe0)
+				check(tower.admit_crew(fw), "firewarrior admitted")
+			"deck":
+				fw.order_crew(um.spawn_unit(preload("res://scenes/units/airship.tscn"), 0, at))
+		um._rebuild_grid()
+		var shots: Array[int] = []
+		for frame in 100:
+			var before := um.projectiles.size()
+			if tower != null:
+				tower.tick(1.0 / 30.0)
+			um.tick_units(1.0 / 30.0)
+			if um.projectiles.size() > before:
+				shots.append(frame)
+		check(shots.size() == 3 and shots[1] - shots[0] == 42 and shots[2] - shots[1] == 42,
+			"%s fires every 1.4 seconds at 30 Hz, shots %s" % [station, shots])
+		_free_world(w)
+
+
 func test_firewarrior_fires_within_range_bonus() -> void:
 	var w: Dictionary = _make_world()
 	var tower: Watchtower = _tower(w, w.tribe0)
@@ -227,6 +258,35 @@ func test_warrior_in_tower_never_attacks() -> void:
 
 
 # --- Range bonus: preacher ---------------------------------------------------
+
+func test_preacher_listener_limit_on_ground_tower_and_deck() -> void:
+	for station in ["ground", "tower", "deck"]:
+		var w := _make_world()
+		var um: UnitManager = w.unit_manager
+		var at: Vector3 = w.nav.cell_to_world(Vector2i(31, 31))
+		var preacher := um.spawn_unit(PREACHER_SCENE, 0, at)
+		var tower: Watchtower
+		if station == "tower":
+			tower = _tower(w, w.tribe0)
+			check(tower.admit_crew(preacher), "preacher admitted")
+		elif station == "deck":
+			preacher.order_crew(um.spawn_unit(preload("res://scenes/units/airship.tscn"), 0, at))
+		var enemies: Array[Unit] = []
+		for i in range(Balance.PREACHER_MAX_TARGETS + 2):
+			var offset := Vector3.BACK.rotated(Vector3.UP, TAU * i / (Balance.PREACHER_MAX_TARGETS + 2))
+			enemies.append(um.spawn_unit(BRAVE_SCENE, 1, at + offset * 3.5))
+		um._rebuild_grid()
+		for frame in 30:
+			if tower != null:
+				tower.tick(1.0 / 30.0)
+			um.tick_units(1.0 / 30.0)
+		var listeners := 0
+		for enemy in enemies:
+			if enemy.state == Unit.State.SIT and enemy.converting_preacher == preacher:
+				listeners += 1
+		check(listeners == Balance.PREACHER_MAX_TARGETS, "%s has %d listeners" % [station, listeners])
+		_free_world(w)
+
 
 func test_preacher_converts_within_range_bonus() -> void:
 	var w: Dictionary = _make_world()

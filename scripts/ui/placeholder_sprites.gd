@@ -235,7 +235,7 @@ static func _anim_fps(anim: StringName) -> float:
 			return 5.0
 		&"kick", &"shove":
 			return 2.5
-		# Throw: 2 frames over Firewarrior.FIRE_COOLDOWN (1.5 s).
+		# Throw: 2 frames over Firewarrior.FIRE_COOLDOWN.
 		&"throw":
 			return 4.0 / 3.0
 		&"roll":
