@@ -23,7 +23,7 @@ static func bild(pfad: String) -> ImageTexture:
 	return ImageTexture.create_from_image(i)
 
 
-func bauen(name: String, karten: String, licht: Vector3) -> void:
+func bauen(name: String, karten: String, licht: Vector3, mit_schein: bool = true) -> void:
 	add_child(_dreh)
 	var luft: Color = LUFT[name]
 	var glut: float = 1.0 if name == "glutpfad" else 0.0
@@ -47,9 +47,11 @@ func bauen(name: String, karten: String, licht: Vector3) -> void:
 	kuppel.rings = 48
 	var huelle: MeshInstance3D = _setzen(kuppel, _stoff("welt_luft", {"luft": luft, "licht": licht, "kraft": 0.55}), 0.0, 9)
 	huelle.scale = Vector3(1.0, 0.16, 1.0)
+	if not mit_schein: return
+	var planet: GDScript = load("res://scripts/ui/campaign/disc_planet.gd")
 	schein = MeshInstance3D.new()
-	schein.mesh = DiscPlanet.glow_quad(RADIUS * 3.3)
-	var hauch: ShaderMaterial = DiscPlanet.glow_material(luft, 0.10, 1.8)
+	schein.mesh = planet.glow_quad(RADIUS * 3.3)
+	var hauch: ShaderMaterial = planet.glow_material(luft, 0.10, 1.8)
 	hauch.set_shader_parameter("push", RADIUS * 1.6)
 	hauch.render_priority = -2
 	schein.material_override = hauch
@@ -65,7 +67,7 @@ func drehen(winkel: float, zeit: float) -> void:
 
 func _stoff(name: String, werte: Dictionary) -> ShaderMaterial:
 	var mat: ShaderMaterial = ShaderMaterial.new()
-	mat.shader = load("res://tools/trailer/%s.gdshader" % name)
+	mat.shader = load(get_script().resource_path.get_base_dir().path_join(name + ".gdshader"))
 	for k in werte:
 		mat.set_shader_parameter(k, werte[k])
 	_stoffe.append(mat)

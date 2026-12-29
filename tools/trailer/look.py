@@ -27,8 +27,14 @@ def weich(a, r):
 
 
 def klein(auftrag):
-    name, (bild, sx, sy, sr) = auftrag
-    a = np.asarray(Image.open(name).convert("RGB").resize(KLEIN, Image.BOX)).astype(np.float32)
+    name, lage = auftrag
+    with Image.open(name) as quelle:
+        klein_bild(quelle, lage).save(name.replace("roh_", "klein_"))
+
+
+def klein_bild(quelle, lage):
+    bild, sx, sy, sr = lage
+    a = np.asarray(quelle.convert("RGB").resize(KLEIN, Image.BOX)).astype(np.float32)
     h, w = a.shape[:2]
     f = h / 234     # Weiten sind an 234 Zeilen gemessen
     # Schleier: was hell ist, streut weit ins Bild.
@@ -48,7 +54,7 @@ def klein(auftrag):
     a = SCHWARZ + np.clip(a, 0, 255) * (WEISS - SCHWARZ) / 255
     g = np.random.default_rng(1000 + bild)
     a += g.normal(0, KORN, (h, w, 1)) + g.normal(0, KORN * 0.4, a.shape)
-    Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8)).save(name.replace("roh_", "klein_"))
+    return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8))
 
 
 def gross(name):
