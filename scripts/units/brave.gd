@@ -2560,7 +2560,7 @@ func is_held_out_of_world() -> bool:
 			and forester_home.occupants.has(self):
 		return true
 	return train_target != null and is_instance_valid(train_target) \
-		and train_target.trainee == self
+		and train_target.holds_trainee(self)
 
 
 func reset_after_orphaned() -> void:

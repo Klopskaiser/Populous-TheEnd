@@ -323,6 +323,7 @@ const BUILDING_PREREQUISITES: Dictionary = {
 	# Paket 3 (2026-12-20 night): steam tanks need boards, the farm the forester.
 	&"steam_factory": [&"sawmill"],
 	&"animal_farm": [&"forester"],
+	&"nature_grove": [&"animal_farm"],   # user spec 2026-12-29
 }
 
 ## Zaubersperre (Nutzervorgabe 2026-12-20): a spell CHARGES only while a finished
@@ -332,10 +333,11 @@ const BUILDING_PREREQUISITES: Dictionary = {
 const SPELL_PREREQUISITES: Dictionary = {
 	&"golem": [&"ritual_chamber"],
 	&"demon_golem": [&"ritual_chamber"],
-	# Since 2026-12-21 the genesis golem follows the animal farm (Natur path), not the chamber.
-	&"genesis_golem": [&"animal_farm"],
+	# At the chamber again since 2026-12-29 (2026-12-21 to then the animal farm): every path
+	# has its own growth, Natur the farm's offspring, Mana the genesis golem, boards the trees.
+	&"genesis_golem": [&"ritual_chamber"],
 	&"angel_golem": [&"ritual_chamber"],
-	&"tree_growth": [&"forester"],
+	&"tree_growth": [&"sawmill"],   # user spec 2026-12-29, before that the forester
 	&"stampede": [&"forester"],   # user spec 2026-12-29
 	&"god_vision": [&"reinforced_watchtower"],   # Göttervision (user spec 2026-12-22)
 }

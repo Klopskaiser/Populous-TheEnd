@@ -740,6 +740,20 @@ Torpfosten des Gatters.
 **Skelett:** 42 Balken, in Stufe 3 fallen 14 (First, Königspfosten, obere Sparrenstücke und ein Teil der
 unteren); Prüfung 0 draußen, 0 zu nah (Abstand 0,13 m innerhalb der Wände).
 
+## Naturhain (`modelle/naturhain.py`)
+
+Stand 2026-12-29: Modell `nature_grove` (5×5) im Spiel, Form abgenommen.
+Zwei Stämme wachsen über dem Eingang zu einem zusammen und tragen ein Geweih (zwei Braves werden
+ein Hirschkrieger). Dahinter die runde Halle, davor Hof mit Quelle und Totem
+(geschnitzter Affenkopf, Stammesfarbe nur als Ring am Pfahl). Vorgabe 2026-12-29: Moos nur auf der
+Kuppel, keine Büsche, keine Menhire, nichts Grünes am Geweih.
+Das Geweih ist nach hinten geneigt, damit es in der steilen Spielkamera breit im Bild liegt. Es ist
+ein eigenes Objekt `geweih` und steht unter `sk.ganz['steine']`: es bleibt bei Bau und Schaden ganz
+und geht auf einmal. In der gemeinsamen Hülle zerfiel es in Dreiecke, einzelne Spitzen schwebten.
+
+Bauen mit `bash tools/gebaeude/werkbank_bauen.sh naturhain`. Ein Lauf `-- alle` oder
+`-- gebaeude` schreibt das Modell auch nach `assets/models/buildings/`.
+
 ## Vertrag mit dem Spiel
 
 - Meter, Ursprung am Boden in der Mitte des Footprints, Eingang +Z (in Blender: −Y, Z oben).

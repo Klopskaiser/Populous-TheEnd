@@ -32,16 +32,20 @@ func test_each_personality_has_its_order() -> void:
 func test_branches_start_one_after_the_other() -> void:
 	var p: AIPersonality = AIPersonality.economic()
 	check(p.tech_rungs(_p1() - 1).is_empty(), "nothing below the first branch's population")
-	check(p.tech_rungs(_p1()) == [[&"animal_farm", 1]], "the farm first")
-	check(p.tech_rungs(_p2()) == [[&"animal_farm", 1]], "the ritual branch builds nothing (chambers apart)")
-	check(p.tech_rungs(_p3()) == [[&"animal_farm", 1], [&"sawmill", 1], [&"steam_factory", 1]],
+	check(p.tech_rungs(_p1()) == [[&"animal_farm", 1], [&"nature_grove", 1]], "the farm first, then its grove")
+	check(p.tech_rungs(_p2()) == [[&"animal_farm", 1], [&"nature_grove", 1]],
+		"the ritual branch builds nothing (chambers apart)")
+	check(p.tech_rungs(_p3()) == [[&"animal_farm", 1], [&"nature_grove", 1], [&"sawmill", 1],
+		[&"steam_factory", 1]],
 		"in the endgame all three")
 	check(p.tech_rungs(Balance.AI_TECH_LEAD_EXTRA_POP)[0] == [&"animal_farm", 2], "the lead doubles late")
 	var a: AIPersonality = AIPersonality.aggressive()
 	check(a.tech_rungs(_p1()) == [[&"sawmill", 1], [&"steam_factory", 1]], "aggressive: the boards first")
 	var late: Array = a.tech_rungs(Balance.AI_TECH_LEAD_EXTRA_POP)
-	check(late == [[&"sawmill", 2], [&"steam_factory", 2], [&"animal_farm", 1]],
-		"aggressive late: two sawmills and factories, one farm (%s)" % str(late))
+	check(late == [[&"sawmill", 2], [&"steam_factory", 2], [&"animal_farm", 1], [&"nature_grove", 1]],
+		"aggressive late: two sawmills and factories, one farm and grove (%s)" % str(late))
+	check(p.tech_rungs(Balance.AI_TECH_LEAD_EXTRA_POP)[1] == [&"nature_grove", 1],
+		"the lead doubles the farm, never the grove")
 
 
 func test_sacrifices_follow_the_ritual_branch() -> void:
@@ -163,3 +167,45 @@ func test_no_pressure_hut_once_housing_covers_the_hard_cap() -> void:
 	c["population"] = Balance.TRIBE_MAX_UNITS - 5
 	check(AIState.next_building_kind(c) != &"hut", "covering the hard cap: no more pressure huts")
 	check(AIState.next_building_kind(c) == &"steam_factory", "so the ladder reaches the steam factory")
+
+
+# --- Naturhain und Hirschkrieger (Nutzervorgabe 2026-12-29) ---------------------------
+
+func test_the_grove_follows_a_finished_farm() -> void:
+	check(Tribe.BUILDING_PREREQUISITES[&"nature_grove"] == [&"animal_farm"], "premise: grove after farm")
+	var c: Dictionary = {"population": 120, "animal_farm_unlocked": true, "nature_grove_unlocked": false,
+		"tech_rungs": AIPersonality.economic().tech_rungs(_p1())}
+	check(AIState.tech_rung(c) == &"animal_farm", "the farm first")
+	c["animal_farm"] = 1
+	check(AIState.tech_rung(c) == &"", "farm still a site: the grove stays locked, nothing blocks")
+	c["nature_grove_unlocked"] = true
+	check(AIState.tech_rung(c) == &"nature_grove", "farm finished: the grove")
+	c["nature_grove"] = Balance.AI_TARGET_NATURE_GROVES
+	check(AIState.tech_rung(c) == &"", "one grove is enough")
+	c.erase("tech_rungs")
+	c.erase("nature_grove")
+	check(AIState.tech_rung(c) == &"nature_grove", "the fixed rungs know it too")
+
+
+func test_stag_warriors_take_part_of_the_warrior_share() -> void:
+	for n in range(6):
+		check(AIState.warrior_share_kinds(n, 0, false) == [&"warrior"], "no grove: warriors only")
+	var warriors: int = 0
+	var stags: int = 0
+	for i in range(40):
+		if AIState.warrior_share_kinds(warriors, stags, true)[0] == &"stag_warrior":
+			stags += 1
+		else:
+			warriors += 1
+	check(absi(stags - roundi(40.0 * Balance.AI_STAG_WARRIOR_SHARE)) <= 1,
+		"grove: AI_STAG_WARRIOR_SHARE of the warriors' places (%d of 40)" % stags)
+	check(AIState.warrior_share_kinds(4, 0, true) == [&"stag_warrior", &"warrior"],
+		"grove full: a warrior steps in")
+	check(AIState.warrior_share_kinds(0, 4, true) == [&"warrior"], "enough of them: warriors")
+	check(AIState.unit_spell_value(&"stag_warrior") > AIState.unit_spell_value(&"warrior"),
+		"an enemy one is worth more mana than a warrior")
+
+
+func test_grove_braves_come_in_pairs() -> void:
+	check(AIState.grove_braves_needed(0) == 2 and AIState.grove_braves_needed(4) == 2, "even: a pair")
+	check(AIState.grove_braves_needed(1) == 1 and AIState.grove_braves_needed(5) == 1, "odd: the partner")

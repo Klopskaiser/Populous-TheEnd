@@ -119,6 +119,24 @@ static func next_training_kind(warriors: int, firewarriors: int, preachers: int)
 	return training_kind_order(warriors, firewarriors, preachers)[0]
 
 
+## Which kinds may fill a place of the WARRIOR share, best first (user spec 2026-12-29): with a
+## usable Naturhain (`grove`) the Hirschkrieger takes AI_STAG_WARRIOR_SHARE of it; is he due but
+## the grove full, a warrior steps in. Without a grove always the plain warrior.
+static func warrior_share_kinds(warriors: int, stag_warriors: int,
+		grove: bool) -> Array[StringName]:
+	if grove and float(stag_warriors) \
+			< Balance.AI_STAG_WARRIOR_SHARE * float(warriors + stag_warriors + 1):
+		return [&"stag_warrior", &"warrior"]
+	return [&"warrior"]
+
+
+## Braves to send to a Naturhain with `queued` braves in line and inside, so that they always end
+## up in pairs: a full pair, or the missing partner of one who is there alone.
+static func grove_braves_needed(queued: int) -> int:
+	var per: int = Balance.NATURE_GROVE_BRAVES_PER_UNIT
+	return per - queued % per
+
+
 # --- Scaling rules (pure, phase 10e) ---------------------------------------------
 
 ## Braves kept out of training and logistics: a floor plus a share of the tribe,
@@ -256,7 +274,8 @@ static func vehicle_caps(braves: int) -> Dictionary:
 ## Bretter (Paket 2, 2026-12-20): "sawmill_unlocked", "reinforced_unlocked" (bool),
 ## "boards_stored" (int, boards in the own sawmills' stores).
 ## Paket 3: "steam_factory_unlocked" (bool), "steam_factory" (int);
-## "animal_farm_unlocked" (bool), "animal_farm" (int).
+## "animal_farm_unlocked" (bool), "animal_farm" (int);
+## "nature_grove_unlocked" (bool, a finished animal farm), "nature_grove" (int).
 ## Tech branches (2026-12-21, AIPersonality.tech_rungs): "tech_rungs" (Array of [kind, target]
 ## in the personality's order); missing = the old fixed rungs (all three from AI_FIRST_SHOPS_POP).
 ## Returns the kind identifier, or &"" for "nothing to build".
@@ -440,7 +459,7 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 
 ## The first tech building (AIPersonality.tech_rungs) that is short of its target and may be placed now,
 ## or &"". Without "tech_rungs" the fixed rungs from before 2026-12-21: one sawmill, one steam tank
-## factory and one animal farm, all from AI_FIRST_SHOPS_POP.
+## factory, one animal farm and (2026-12-29) one Naturhain, all from AI_FIRST_SHOPS_POP.
 static func tech_rung(counts: Dictionary) -> StringName:
 	var rungs: Array = counts.get("tech_rungs", []) as Array
 	if not counts.has("tech_rungs"):
@@ -448,7 +467,8 @@ static func tech_rung(counts: Dictionary) -> StringName:
 			return &""
 		rungs = [[&"sawmill", Balance.AI_TARGET_SAWMILLS],
 			[&"steam_factory", Balance.AI_TARGET_STEAM_FACTORIES],
-			[&"animal_farm", Balance.AI_TARGET_ANIMAL_FARMS]]
+			[&"animal_farm", Balance.AI_TARGET_ANIMAL_FARMS],
+			[&"nature_grove", Balance.AI_TARGET_NATURE_GROVES]]
 	for rung in rungs:
 		var kind: StringName = rung[0]
 		if int(counts.get(String(kind), 0)) >= int(rung[1]):
@@ -819,6 +839,8 @@ static func unit_spell_value(kind: StringName, power: int = 1) -> float:
 			return Balance.AI_SPELL_VALUE_BRAVE
 		&"warrior", &"firewarrior":
 			return Balance.AI_SPELL_VALUE_SOLDIER
+		&"stag_warrior":
+			return Balance.AI_SPELL_VALUE_STAG_WARRIOR
 		&"preacher":
 			return Balance.AI_SPELL_VALUE_PREACHER
 		&"shaman":

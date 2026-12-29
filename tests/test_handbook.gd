@@ -222,7 +222,7 @@ func test_tech_tree() -> void:
 		else:
 			check(ids.has(e["id"]) and int(ids[e["id"]]["kind"]) == TechTree.Kind.SPELL
 				and needs.has(ids[e["id"]]["from"]), "spell %s under its building" % e["id"])
-	for id in [&"brave", &"warrior", &"firewarrior", &"preacher", &"technician", &"siege", &"fireram",
+	for id in [&"brave", &"warrior", &"stag_warrior", &"firewarrior", &"preacher", &"technician", &"siege", &"fireram",
 			&"airship", &"flak", &"steam_tank_crossbow", &"steam_tank_cannon"]:
 		check(ids.has(id), "%s in the tree" % id)
 	check(TechTree.requirement_text(&"watchtower") == "Tempel oder Feuertempel", "either temple")

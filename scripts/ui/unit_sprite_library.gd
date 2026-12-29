@@ -54,6 +54,7 @@ const ART_FOLDERS: Dictionary = {
 ## maid has a single attack, her breath of fire (user spec 2026-12-23).
 const SHARED_ANIMS: Dictionary = {
 	&"shaman_dragon_maid": {&"punch": &"shove", &"kick": &"shove"},
+	&"stag_warrior": {&"shove": &"punch"},   # he never shoves
 }
 
 

@@ -723,6 +723,112 @@ func test_ai_keeps_training_lines_short_and_builds_another_camp() -> void:
 	_free_world(w)
 
 
+## Naturhain (Nutzervorgabe 2026-12-29): Hirschkrieger im Kriegeranteil, Braves nur paarweise.
+func _grove_world(braves: int) -> Dictionary:
+	var w: Dictionary = _make_world()
+	var anchor: Vector2i = Vector2i(64, 64)
+	w["camp"] = w.building_manager.place(WARRIOR_CAMP_SCENE, w.tribes[1], anchor, 0, true)
+	w["grove"] = w.building_manager.place(AIController.NATURE_GROVE_SCENE, w.tribes[1],
+		anchor + Vector2i(0, 14), 0, true)
+	for i in range(braves):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 1,
+			w.nav.cell_to_world(anchor + Vector2i(10 + i % 10, i / 10 - 4)))
+	w["ai"] = _make_ai(w, w.tribes[1], anchor)
+	return w
+
+
+func test_ai_sends_braves_to_the_grove_in_pairs() -> void:
+	var w: Dictionary = _grove_world(80)
+	var ai: AIController = w.ai
+	var grove: TrainingBuilding = w.grove
+	for t in range(8):
+		ai._tick_train(ai.build_tick_cache())
+		check(grove.queue_load() % 2 == 0, "tick %d: only pairs at the grove (%d)" % [t, grove.queue_load()])
+	check(grove.queue_load() == Balance.AI_TRAIN_QUEUE_PER_CAMP,
+		"the grove's line fills up to the AI's limit (%d)" % grove.queue_load())
+	check((w.camp as TrainingBuilding).queue_load() > 0, "the barracks keeps training warriors")
+	ai.free()
+	_free_world(w)
+
+
+func test_ai_sends_the_missing_partner_to_the_grove() -> void:
+	var w: Dictionary = _grove_world(30)
+	var ai: AIController = w.ai
+	var grove: TrainingBuilding = w.grove
+	ai._tick_grove_pairs(ai.build_tick_cache())
+	check(grove.queue_load() == 0, "nobody there: nobody sent")
+	(w.tribes[1].units[0] as Brave).order_train(grove)
+	check(grove.queue_load() == 1, "setup: one alone (a hut's rally point)")
+	ai._tick_grove_pairs(ai.build_tick_cache())
+	check(grove.queue_load() == 2, "his partner follows at once")
+	ai._tick_grove_pairs(ai.build_tick_cache())
+	check(grove.queue_load() == 2, "and nobody else")
+	ai.free()
+	_free_world(w)
+	# Without a surplus over the economy crew he waits, but not for good.
+	w = _grove_world(Balance.AI_MIN_ECONOMY_BRAVES)
+	ai = w.ai
+	grove = w.grove
+	(w.tribes[1].units[0] as Brave).order_train(grove)
+	for t in range(Balance.AI_GROVE_LONE_TICKS - 1):
+		ai._tick_grove_pairs(ai.build_tick_cache())
+	check(grove.queue_load() == 1, "no surplus: the economy crew stays")
+	ai._tick_grove_pairs(ai.build_tick_cache())
+	check(grove.queue_load() == 2, "after AI_GROVE_LONE_TICKS the partner comes anyway")
+	ai.free()
+	_free_world(w)
+
+
+func test_ai_trains_stag_warriors_and_marches_with_them() -> void:
+	var w: Dictionary = _grove_world(40)
+	var ai: AIController = w.ai
+	for t in range(60 * 30):
+		if t % 30 == 0:
+			ai._tick_train(ai.build_tick_cache())
+		w.unit_manager.tick_units(1.0 / 30.0)
+		w.unit_manager.tick(1.0 / 30.0)
+		w.building_manager.tick(1.0 / 30.0)
+	var cache: AIController.TickCache = ai.build_tick_cache()
+	var stags: int = cache.kind_counts[&"stag_warrior"]
+	check(stags > 0 and cache.kind_counts[&"warrior"] > 0,
+		"both kinds come out (%s)" % str(cache.kind_counts))
+	var marching: int = 0
+	for u in cache.army:
+		if u is StagWarrior:
+			marching += 1
+	check(marching == stags and cache.army_count == stags + int(cache.kind_counts[&"warrior"]),
+		"they count as army and march with it")
+	ai.free()
+	_free_world(w)
+
+
+func test_ai_hut_rallies_include_the_grove() -> void:
+	var w: Dictionary = _grove_world(4)
+	var ai: AIController = w.ai
+	for i in range(4):
+		w.building_manager.place(HUT_SCENE, w.tribes[1], Vector2i(30 + i * 5, 50), 0, true)
+	ai.state = AIState.State.TRAIN
+	ai._tick_count = Balance.AI_HUT_RALLY_TICK_INTERVAL
+	var cache: AIController.TickCache = ai.build_tick_cache()
+	ai._tick_hut_rallies(cache)
+	var to_grove: int = 0
+	var to_camp: int = 0
+	for hut in cache.huts:
+		to_grove += 1 if hut.rally_training_building() == w.grove else 0
+		to_camp += 1 if hut.rally_training_building() == w.camp else 0
+	check(to_grove > 0 and to_camp == 0, "no stag warrior yet: the warriors' huts feed the grove")
+	for i in range(4):
+		w.unit_manager.spawn_unit(NatureGrove.STAG_WARRIOR_SCENE, 1,
+			w.nav.cell_to_world(Vector2i(80, 80 + i)))
+	ai._tick_hut_rallies(ai.build_tick_cache())
+	to_grove = 0
+	for hut in cache.huts:
+		to_grove += 1 if hut.rally_training_building() == w.grove else 0
+	check(to_grove == 0, "their part filled: back to the barracks")
+	ai.free()
+	_free_world(w)
+
+
 # --- Win condition ---------------------------------------------------------------------
 
 func _usable_hut() -> Building:

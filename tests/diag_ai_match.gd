@@ -268,6 +268,15 @@ func _report(t: float, ais: Array[AIController], tribes: Array[Tribe]) -> void:
 		print("        Linien %s | Dampfhalle %d, Panzer %d | Tierzucht %d | Engelsgolemin %d" % [
 			str(ai.personality.tech_order), int(kinds.get("steam_factory", 0)), tanks,
 			int(kinds.get("animal_farm", 0)), angels])
+		# Naturhain (2026-12-29): groves, braves waiting there, Hirschkrieger alive beside the warriors.
+		var grove_load: int = 0
+		for b in tribe.buildings:
+			if is_instance_valid(b) and b is NatureGrove:
+				grove_load += (b as NatureGrove).queue_load()
+		print("        Naturhain %d (Braves dort %d) | Hirschkrieger %d, Krieger %d, Feuerkrieger %d, Prediger %d" % [
+			int(kinds.get("nature_grove", 0)), grove_load, int(c.kind_counts[&"stag_warrior"]),
+			int(c.kind_counts[&"warrior"]), int(c.kind_counts[&"firewarrior"]),
+			int(c.kind_counts[&"preacher"])])
 		print("        Zauber: %s | geladen: %s | Vorstoesse: %d | Ziel: Stamm %d | nicht gelohnt: %s | Bann: %s" % [
 			", ".join(casts) if not casts.is_empty() else "-",
 			" ".join(charges) if not charges.is_empty() else "-", int(ai.get("raids") if "raids" in ai else 0),

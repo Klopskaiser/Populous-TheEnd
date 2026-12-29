@@ -1427,6 +1427,38 @@ und schlägt mit den Vorderhufen), `h_stossen` (Hirsch mit dem Geweih), `a_schla
 liegt in Bild 2 und 3, denn das Spiel startet den Clip mit dem Schlag. Der Affe holt mit gebeugten Armen aus, gestreckt
 ragte er aus der 64er-Zelle. Beim Kopieren ins Spiel `attack.png` mitnehmen. Abnahme offen.
 
+## Hirschkrieger (`hirschkrieger.py`, Einheit `hirschkrieger`)
+
+Stand 2026-12-29: Form abgenommen; Skelett, elf Clips und Sheets gebaut, Bewegungen abgenommen. Seit demselben Tag im
+Spiel (`StagWarrior`, `docs/game_spec.md` §4 „Hirschkrieger“).
+Vorgabe: menschlich ist nur die grobe Gestalt auf zwei Beinen, alles andere Hirsch und Affe.
+
+- Hirsch: Kopf, Lauscher, Geweih mit Schaufeln, Hinterläufe mit hoher Ferse und Hufen, Kitzflecken.
+- Affe: Mandrillgesicht, Hauer, lange schwere Arme, Mantelfell, Greifschwanz.
+- Hände (Vorgabe 2026-12-29): lange schmale Handfläche, lange Finger, kurzer Daumen weit hinten am
+  Handgelenk, Fell auf dem Handrücken, Knöchel glatt ohne Wülste oder Hornplatten.
+- Hufe (Vorgabe 2026-12-29): durchgehend dunkel, keine Streifen.
+- Stammesfarbe: breite Wickel mit Bändern am Geweih, Unterarmwickel, Wangenwülste. Kein Lendenschurz (Vorgabe
+  2026-12-29, er störte das Bild); die Knochen `flap_*` bleiben leer, weil `bewegung.Figur` sie erwartet.
+- `SPIELMASS = 1.30`: so viel kleiner steht die Figur in der 64×96-Zelle, sie füllt sie mit bis zu 90 px fast aus.
+  Die Größe im Spiel ist davon unabhängig: `sprite_scale` je Einheit, wie bei der Schamanin. Vorgabe 2026-12-29:
+  1,5-mal `Balance.UNIT_SPRITE_SCALE` (`Balance.STAG_WARRIOR_SIZE`, rund 2,7 m mit Geweih). Eine größere Zelle
+  nur für ihn geht nicht: `UnitSpriteLibrary.build_atlas` legt alle Fußeinheiten in einen Atlas mit einer Zellgröße.
+- Gebaut wird in der Bindehaltung `G` (Arme 45° abgespreizt, Beine gleich). Die abgenommene Haltung `G_STAND` ist der
+  Clip `stand`; Fell, Mähne und Farben rechnen über `stand_lage()` in ihr und werden zurückgedreht.
+- Gewichte: Bone Heat auf einem groben Netz, dazu Rampen für Hals, Schwanz, Hand, Finger und Huf. Jede Fellsträhne
+  nimmt ganz die Gewichte ihrer Wurzel; Geweih, Augen und Kopffell hängen starr am Kopf, die Ohren an eigenen Knochen.
+- Clips in `hirschkrieger_clips.py`: `huf()` stellt die Hufspitze auf den Boden und rollt über sie ab, `sprung()` führt ein
+  Bein in der Luft, `faust()` ballt die Finger. Nur `punch` (Hammerschlag) und `kick`, kein `shove`. `walk` läuft mit 12 fps
+  und Flugphase, passend zu 6 m/s. `zurueck()` versetzt Lauf samt Hufen, damit das Einpassen nicht ruckt.
+
+    einheit_bauen.py -- hirschkrieger bau [grob]          # Figur mit Skelett nach werkbank/hirschkrieger_rig.blend, rund 80 s
+    einheit_bauen.py -- hirschkrieger entwurf             # Standbilder nach bilder/hirschkrieger_*.png
+    einheit_bauen.py -- hirschkrieger posen walk,punch    # Kontaktbögen nach bilder/posen
+    einheit_bauen.py -- hirschkrieger sheets [walk,punch] # Sheets nach sheets/stag_warrior, je bewegtem Clip 40 bis 110 s
+
+  `posen` und `sheets` nehmen das gesicherte Rig: nach Änderungen an `hirschkrieger.py` erst `bau`.
+
 ## Stolpersteine
 
 - Mengen von Blender-Elementen (`{e for e in bm.edges …}`) haben keine feste Reihenfolge: `set.pop()` zieht nach

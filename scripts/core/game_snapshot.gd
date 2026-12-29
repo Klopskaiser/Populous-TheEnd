@@ -191,6 +191,9 @@ static func _capture_building(b: Building, unit_index: Dictionary, pile_index: D
 			"timer": tb._train_timer,
 			"queue_limit": tb.queue_limit,
 		}
+		if tb is NatureGrove:
+			var second: Brave = (tb as NatureGrove).partner
+			d["training"]["partner"] = unit_index.get(second, -1) if is_instance_valid(second) else -1
 	if b is Workshop:
 		var ws: Workshop = b as Workshop
 		d["workshop"] = {"active": ws.production_active, "work": ws.work_done,
@@ -785,6 +788,11 @@ static func _restore_building_people(b: Building, d: Dictionary, units: Array, p
 		var trainee: Unit = _unit_at(units, int(t.get("trainee", -1)))
 		if trainee is Brave:
 			(trainee as Brave).order_train(tb)
+			# The Naturhain takes two at once: both have to stand at the door.
+			var second: Unit = _unit_at(units, int(t.get("partner", -1)))
+			if second is Brave:
+				(second as Brave).order_train(tb)
+				(second as Brave).train_reached_slot = tb.incoming.has(second)
 			if tb.incoming.has(trainee):
 				(trainee as Brave).train_reached_slot = true
 				tb._admit_front()

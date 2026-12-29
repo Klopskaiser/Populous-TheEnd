@@ -460,6 +460,8 @@ def stand(e):
         return echse_natur_clips.stand()
     if e == 'drachenmaid_anmut':        # Brust zurueckgelehnt: echse_anmut_clips.py
         return echse_anmut_clips.stand()
+    if e == 'hirschkrieger':    # halb Hirsch, halb Affe: hirschkrieger_clips.py
+        return hirschkrieger_clips.stand()
     if e == 'drachenmaid':      # Echsenfrau, langer Schwanz: echse_clips.py
         return echse_clips.stand()
     return pose(arme_stand(e), rumpf(), fuesse())
@@ -967,5 +969,7 @@ import echse_natur_clips  # noqa: E402  (natuerliche Drachenmaid: dieselben Clip
 CLIPS['drachenmaid_natur'] = echse_natur_clips.CLIPS
 import echse_anmut_clips  # noqa: E402  (stolze Drachenmaid: dieselben Clips in neuer Haltung)
 CLIPS['drachenmaid_anmut'] = echse_anmut_clips.CLIPS
+import hirschkrieger_clips  # noqa: E402  (Hirschkrieger: auf Hufen, nur Schlag und Tritt)
+CLIPS['hirschkrieger'] = hirschkrieger_clips.CLIPS
 import tiere_clips  # noqa: E402  (Tiere der Welt: Hirschkuh, Hirsch, Affe; nur Fressen und Laufen)
 CLIPS.update(tiere_clips.CLIPS)

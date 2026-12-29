@@ -20,7 +20,8 @@ extends SceneTree
 const PITCH_DEG: float = 55.0
 const OWN_ANIM: Dictionary = {
 	&"firewarrior": &"throw", &"preacher": &"cast", &"shaman": &"cast",
-	&"brave": &"attack", &"technician": &"attack", &"warrior": &"punch"}
+	&"brave": &"attack", &"technician": &"attack", &"warrior": &"punch",
+	&"stag_warrior": &"punch"}
 
 var _out_dir: String = "user://unit_sprites_look"
 var _kinds: Array[StringName] = [&"firewarrior", &"preacher"]

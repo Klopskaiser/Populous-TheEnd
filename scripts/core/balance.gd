@@ -55,6 +55,19 @@ const WARRIOR_MELEE_STRENGTH: float = 2.5
 const WARRIOR_SHOVE_CHANCE: float = 0.0
 const WARRIOR_KICK_CHANCE: float = 0.35
 
+# --- Hirschkrieger (Naturhain, Nutzervorgabe 2026-12-29) ---
+## Mischwesen aus Hirsch und Affe, aus ZWEI Braves ausgebildet: schneller, zaeher und haerter als
+## der Krieger, dafuer ein groesseres Ziel. Reiner Nahkaempfer, nur Schlag und Tritt.
+const STAG_WARRIOR_HP: int = 200
+const STAG_WARRIOR_SPEED: float = 6.0
+const STAG_WARRIOR_MELEE_STRENGTH: float = 4.0
+const STAG_WARRIOR_KICK_CHANCE: float = WARRIOR_KICK_CHANCE
+## Trefferkreis: Nahkaempfer, Feuerbaelle, Bolzen und Katapultsteine reichen bis an seinen Rand
+## (uebrige Fusseinheiten sind ein Punkt). Zauber messen wie bei allen Fusseinheiten zur Mitte.
+const STAG_WARRIOR_BODY_RADIUS: float = 0.45
+## Gezeichnete Groesse gegenueber den uebrigen Fusseinheiten (mit Geweih rund 2,7 m).
+const STAG_WARRIOR_SIZE: float = 1.5
+
 # --- Golem (beschworene Einheit, Zauber 13, 2026-09-06) ---
 ## Beschworene Riesin, seit 2026-11-15 eine schlanke Figur statt eines 4 x 3 m
 ## breiten Klotzes: so hoch wie der Wachturm, 2,3 m breit x 1,8 m tief, eigenes
@@ -2867,12 +2880,12 @@ const STEAM_FACTORY_WORKER_SLOTS: int = 3   # 4 until 2026-12-21 (user spec)
 ## Bezug ist die Werft (ebenfalls nur Techniker; Bolzenwerfer 60 s / 6 Holz = 10 s je
 ## Holz): 5 Arbeitersekunden je Brett.
 const STEAM_WORK_PER_BOARD: float = WHARF_WORK_PER_FLAK / float(FLAK_WOOD) * 0.5
-## Tierzucht (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 25 Holz, 3 Arbeiter (Braves; bis 2026-12-21 6, dann 5),
+## Tierzucht (Natur-Richtung, Nutzervorgabe 2026-12-20 nachts): 20 Holz (bis 2026-12-29 25), 3 Arbeiter (Braves; bis 2026-12-21 6, dann 5),
 ## 3 Holz und 30 Arbeitersekunden je Fleisch, bis 25 Holz Vorrat vor dem Gebaeude, bis 10
 ## Fleisch auf der Halde (im Modell sichtbar). Ein Fleisch gibt 10 einquartierten Leuten
 ## 90 s lang mehr Vermehrungsrate: +75 % unter 200 Bevoelkerung, sonst +50 % (bis 2026-12-21
 ## +50/+35 %); stackt nicht. Bei voller Bevoelkerung ruht das Fleisch (Tribe.meat_paused).
-const ANIMAL_FARM_WOOD_COST: int = 25
+const ANIMAL_FARM_WOOD_COST: int = 20   # 25 until 2026-12-29 (user spec, with the Naturhain)
 const ANIMAL_FARM_FOOTPRINT: Vector2i = Vector2i(7, 5)
 const ANIMAL_FARM_HP_FACTOR: float = HP_FRAGILE
 const ANIMAL_FARM_HP: int = int(ANIMAL_FARM_WOOD_COST * BUILDING_HP_PER_WOOD * ANIMAL_FARM_HP_FACTOR)   # 450 until 2026-12-21
@@ -2881,6 +2894,14 @@ const ANIMAL_FARM_WOOD_PER_MEAT: int = 3
 const ANIMAL_FARM_WORK_PER_MEAT: float = 30.0
 const ANIMAL_FARM_STOCK_WOOD: int = 25
 const ANIMAL_FARM_MEAT_STORAGE: int = 10
+## Naturhain (Nutzervorgabe 2026-12-29): folgt auf die Tierzucht und bildet je
+## NATURE_GROVE_BRAVES_PER_UNIT Braves in 6 s zu einem Hirschkrieger aus.
+const NATURE_GROVE_WOOD_COST: int = 20
+const NATURE_GROVE_FOOTPRINT: Vector2i = Vector2i(5, 5)
+const NATURE_GROVE_HP_FACTOR: float = HP_NORMAL
+const NATURE_GROVE_HP: int = int(NATURE_GROVE_WOOD_COST * BUILDING_HP_PER_WOOD * NATURE_GROVE_HP_FACTOR)
+const NATURE_GROVE_TRAINING_TIME: float = 6.0
+const NATURE_GROVE_BRAVES_PER_UNIT: int = 2
 const MEAT_BUFF_TIME: float = 90.0
 const MEAT_BUFF_PEOPLE: int = 10
 const MEAT_BONUS_SMALL_TRIBE: float = 0.75   # 0.5 until 2026-12-21 (user spec)
@@ -3031,6 +3052,7 @@ const AI_SPELL_OVERFLOW_WORTH_FACTOR: float = 0.25
 ## Wert je Einheit im Wirkbereich.
 const AI_SPELL_VALUE_BRAVE: float = 1.0
 const AI_SPELL_VALUE_SOLDIER: float = 2.0      # Krieger, Feuerkrieger
+const AI_SPELL_VALUE_STAG_WARRIOR: float = 4.0 # Hirschkrieger, aus zwei Braves
 const AI_SPELL_VALUE_PREACHER: float = 3.5     # bekehrt die eigene Armee
 const AI_SPELL_VALUE_SHAMAN: float = 10.0
 const AI_SPELL_VALUE_GOLEM_POWER: float = 2.5  # je AIGolems.power_of (Leben / 80)
@@ -3365,6 +3387,14 @@ const AI_SAWMILL_BOARD_RESERVE: int = 8
 const AI_TARGET_STEAM_FACTORIES: int = 1
 ## Eine Tierzucht je KI, sobald die Foersterei steht und der Stamm AI_FIRST_SHOPS_POP hat.
 const AI_TARGET_ANIMAL_FARMS: int = 1
+## Ein Naturhain je KI (Nutzervorgabe 2026-12-29), in der Farmlinie direkt hinter der Tierzucht.
+const AI_TARGET_NATURE_GROVES: int = 1
+## Anteil der Hirschkrieger am KRIEGERanteil (Krieger + Hirschkrieger), solange ein benutzbarer
+## Naturhain steht; ohne ihn bildet die KI nur Krieger aus.
+const AI_STAG_WARRIOR_SHARE: float = 0.5
+## Wartet am Naturhain ein Brave allein, schickt die KI sofort einen zweiten nach. Ohne
+## ueberzaehlige Braves erst nach so vielen KI-Takten, dann auch aus der Wirtschaft.
+const AI_GROVE_LONE_TICKS: int = 15
 ## AI_HUTS_PER_EXTRA_CAMP ist in 10g entfallen: die Lagerzahl kommt jetzt aus dem
 ## BRAVESTROM (AIState.camp_targets), nicht aus der Hüttenzahl — ein Lager bildet
 ## eine Einheit auf einmal aus, der Durchsatz ist also das Maß.

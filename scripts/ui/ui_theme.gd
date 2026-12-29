@@ -155,6 +155,8 @@ static func icon(key: StringName) -> ImageTexture:
 			_draw_steam_tank(img, true)
 		&"animal_farm":
 			_draw_animal_farm(img)
+		&"nature_grove", &"stag_warrior":
+			_draw_antlers(img)
 		&"meat":
 			_draw_meat(img)
 		&"boards":
@@ -426,6 +428,25 @@ static func _draw_animal_farm(img: Image) -> void:
 	_rect(img, 18, 6, 2, 3, C_DEER)           # head
 	img.set_pixel(19, 5, I_DARK)              # antler
 	img.set_pixel(20, 4, I_DARK)
+
+
+## Naturhain / Hirschkrieger (2026-12-29): a stag's head with a wide antler, from the front.
+static func _draw_antlers(img: Image) -> void:
+	const C_FUR: Color = Color(0.62, 0.4, 0.22)
+	for side in [-1, 1]:
+		var x: int = 11 if side < 0 else 12
+		_rect(img, x + side * 2, 8, 1, 4, I_LIGHT)     # beam, curving outwards
+		_rect(img, mini(x + side * 3, x + side * 6), 8, 4, 1, I_LIGHT)
+		_rect(img, x + side * 7, 3, 1, 6, I_LIGHT)
+		_rect(img, x + side * 5, 4, 1, 4, I_LIGHT)     # tines
+		_rect(img, x + side * 3, 5, 1, 3, I_LIGHT)
+		_rect(img, x + side * 7, 6, 1, 2, I_GOLD)      # painted bands
+		_rect(img, mini(x + side * 4, x + side * 6), 13, 3, 1, C_FUR)   # ears
+	_rect(img, 8, 12, 8, 5, C_FUR)                     # head
+	_rect(img, 9, 17, 6, 3, C_FUR)
+	_rect(img, 10, 20, 4, 2, I_DARK)                   # muzzle
+	_rect(img, 9, 14, 1, 2, I_DARK)                    # eyes
+	_rect(img, 14, 14, 1, 2, I_DARK)
 
 
 ## Paket 3: a joint of meat (Tierzucht store, breeding buff).

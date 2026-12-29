@@ -43,6 +43,7 @@ import tiere  # noqa: E402
 import frau  # noqa: E402
 import harpie_fein
 import harpie_arten  # noqa: E402
+import hirschkrieger  # noqa: E402
 import lamia_fein  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -71,6 +72,7 @@ ORDNER_IM_SPIEL['feenkoenigin'] = 'shaman_fairy_queen' + (ART_ENDUNG if fee_fein
 ORDNER_IM_SPIEL['drachenmaid'] = 'shaman_dragon_maid'
 ORDNER_IM_SPIEL['drachenmaid_anmut'] = 'shaman_dragon_maid_graceful'     # neue Haltung und neues Material (2026-12-23)
 ORDNER_IM_SPIEL['drachenmaid_natur'] = 'shaman_dragon_maid_natural'     # Extravariante nach Vorlagenbildern (2026-12-23)
+ORDNER_IM_SPIEL['hirschkrieger'] = 'stag_warrior'     # Naturzweig (2026-12-29), noch nicht im Spiel
 ORDNER_IM_SPIEL.update(tiere.ORDNER)      # Tiere der Welt (2026-12-21), siehe tiere.py
 # je Einheit und Modus ein eigenes Protokoll, damit zwei Laeufe nebeneinander gehen
 _log = open(os.path.join(BASIS, 'bau_protokoll_%s.txt' % LAUF), 'w', encoding='utf-8')
@@ -149,6 +151,7 @@ FARBEN.update(harpie_fein.FARBEN)
 FARBEN.update(lamia_fein.FARBEN)      # Lamia im Kampagnenmenue: lf_..., siehe lamia_fein.py
 FARBEN.update(echse_natur.FARBEN)     # natuerliche Drachenmaid: ihre Farben (en_...) stehen in echse_natur.py
 FARBEN.update(echse.FARBEN)     # Drachenmaid: ihre Farben (dm_...) stehen in echse.py
+FARBEN.update(hirschkrieger.FARBEN)   # Hirschkrieger: hk_..., siehe hirschkrieger.py
 FARBEN.update(tiere.FARBEN)     # Tiere: Hirsch (rh_...) und Affe (af_...), siehe tiere.py
 GLUT = ('glut_rand', 'glut', 'glut_kern')
 GLUT_KONTUR = (0.62, 0.16, 0.05)   # Aussenlinie um Flammen statt der dunklen Kontur
@@ -2189,7 +2192,7 @@ def main():
         frau.SCHNELL = True
     if MODUS in ('posen', 'handgelenke') or MODUS == 'menue' and ('clips' in ARGS or 'messen' in ARGS):       # ohne figur_bauen()
         frau.E = lamia.E = harpie.E = wolf_wild.E = lamia_fein.E = harpie_fein.E = echse_natur.E = sys.modules[__name__]
-    if MODUS == 'posen':
+    if MODUS == 'posen' and EINHEIT != 'hirschkrieger':
         posen_bilder(EINHEIT, ARGS[2].split(','))
         log('fertig')
         return
@@ -2217,6 +2220,13 @@ def main():
         import menue
         menue.E = sys.modules[__name__]
         menue.haende_messen(menue.laden(EINHEIT), EINHEIT)
+        log('fertig')
+        return
+    if EINHEIT == 'hirschkrieger':      # eigene Figur mit gesichertem Bau (bau, entwurf, posen, sheets): hirschkrieger.py
+        frau.E = wolf_wild.E = echse_natur.E = hirschkrieger.E = sys.modules[__name__]
+        hirschkrieger.lauf(MODUS, ARGS)
+        if os.path.exists(TMP):
+            os.remove(TMP)
         log('fertig')
         return
     figur = figur_bauen(EINHEIT)

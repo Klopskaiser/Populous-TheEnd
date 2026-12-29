@@ -70,7 +70,7 @@ func _hut(w: Dictionary, cell: Vector2i, crew: int) -> Hut:
 
 func test_values() -> void:
 	var farm: AnimalFarm = FARM_SCENE.instantiate() as AnimalFarm
-	check(farm.wood_cost == 25 and not farm.builds_with_boards(), "the farm costs 25 wood")
+	check(farm.wood_cost == 20 and not farm.builds_with_boards(), "the farm costs 20 wood")
 	check(farm.worker_slots() == 3 and farm.footprint == Vector2i(7, 5), "3 workers, 7 x 5")
 	check(farm.product_wood() == 3 and is_equal_approx(farm.work_per_product(), 30.0),
 		"3 wood and 30 worker-seconds per meat")

@@ -958,7 +958,7 @@ func technician_speed_bonus() -> float:
 ## Crew kinds in the order they give up their place to a technician (fewest
 ## technicians nearby: the braves go first, the deck fighters last). The shaman
 ## never does — she is no crew to be swapped out of the airship.
-const TECH_SWAP_ORDER: Array[StringName] = [&"brave", &"warrior", &"preacher", &"firewarrior"]
+const TECH_SWAP_ORDER: Array[StringName] = [&"brave", &"warrior", &"stag_warrior", &"preacher", &"firewarrior"]
 
 
 ## Is the vehicle fighting? Then "crew with technicians" is refused (user spec

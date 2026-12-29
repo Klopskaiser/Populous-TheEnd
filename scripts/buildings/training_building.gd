@@ -60,6 +60,31 @@ func has_occupants() -> bool:
 	return is_instance_valid(trainee)
 
 
+# --- The bay (the Naturhain holds two, see NatureGrove) ---------------------------
+
+## Is `brave` one of those inside?
+func holds_trainee(brave) -> bool:
+	return brave != null and brave == trainee
+
+
+## Everyone inside right now.
+func inside() -> Array[Brave]:
+	var result: Array[Brave] = []
+	if is_instance_valid(trainee):
+		result.append(trainee)
+	return result
+
+
+## Frees the place of `brave` without putting him anywhere.
+func _release_place(_brave) -> void:
+	trainee = null
+
+
+## Is the bay manned well enough for the training to run?
+func _bay_ready() -> bool:
+	return trainee != null and is_instance_valid(trainee)
+
+
 # --- Enrolment ------------------------------------------------------------------
 
 ## Registers a brave at the back of the training queue (called by
@@ -67,7 +92,7 @@ func has_occupants() -> bool:
 func add_trainee(brave: Brave) -> bool:
 	if brave == null:
 		return false
-	if brave in incoming or brave == trainee:
+	if brave in incoming or holds_trainee(brave):
 		return true
 	if not has_queue_room():
 		return false
@@ -98,7 +123,7 @@ func queue_max() -> int:
 
 ## Braves waiting or inside (the AI weighs camps by this).
 func queue_load() -> int:
-	return incoming.size() + (1 if is_instance_valid(trainee) else 0)
+	return incoming.size() + inside().size()
 
 
 func has_queue_room() -> bool:
@@ -110,8 +135,8 @@ func has_queue_room() -> bool:
 ## was the one inside, the bay frees up.
 func remove_trainee(brave) -> void:
 	incoming.erase(brave)
-	if brave == trainee:
-		trainee = null
+	if holds_trainee(brave):
+		_release_place(brave)
 		# Safety net: whatever yanked the INSIDE brave out of the training slot
 		# (combat interrupt, death) must put it back into the live world at the
 		# door — otherwise it stays an invisible, never-ticked orphan (the
@@ -135,7 +160,7 @@ func _tick_active(delta: float) -> void:
 	if paused:
 		return
 	_admit_front()
-	if trainee != null:
+	if _bay_ready():
 		_charge_training_mana(delta)
 		# The tribe's shaman may speed this building up (10n): the timer runs
 		# faster, the mana keeps flowing per second, so the unit gets cheaper.
@@ -146,7 +171,7 @@ func _tick_active(delta: float) -> void:
 
 ## Work effects: while a trainee is inside and being trained.
 func is_working() -> bool:
-	return trainee != null and is_instance_valid(trainee) and not paused
+	return _bay_ready() and not paused
 
 
 ## Mana cost of ACTIVE training (phase 10k): as much as one forester worker,
@@ -201,19 +226,28 @@ func _admit_front() -> void:
 	if trainee != null or incoming.is_empty() or unit_manager == null:
 		return
 	var front: Brave = incoming[0]
-	if not front.train_reached_slot:
+	if not _may_enter(front):
 		return
+	trainee = front
+	_walk_in(front)
+	_train_timer = training_time
+
+
+## Does this queued brave stand in his slot, free to walk in?
+func _may_enter(brave: Brave) -> bool:
+	if not brave.train_reached_slot:
+		return false
 	# A brave that enemies are actively brawling with stays outside: admitting
 	# it would leave the attackers' attack_target pointing INTO the building.
 	# is_alive() self-prunes, so a finished fight never blocks admission.
-	var fight = front.combat_group
-	if fight != null and fight.defender == front and fight.is_alive():
-		return
-	incoming.pop_front()
-	trainee = front
-	unit_manager.remove_from_world(front)
-	front.enter_training()
-	_train_timer = training_time
+	var fight = brave.combat_group
+	return not (fight != null and fight.defender == brave and fight.is_alive())
+
+
+func _walk_in(brave: Brave) -> void:
+	incoming.erase(brave)
+	unit_manager.remove_from_world(brave)
+	brave.enter_training()
 
 
 ## Graduates the trainee: free it (drop from tribe) and spawn one combat unit at
@@ -337,7 +371,7 @@ static func _dist_point_seg(p: Vector2, a: Vector2, b: Vector2) -> float:
 ## Progress toward the next graduating unit (drives the bar above the building);
 ## -1 while under construction/damaged or when nobody is inside training.
 func production_progress() -> float:
-	if not is_usable() or trainee == null or paused:
+	if not is_usable() or not _bay_ready() or paused:
 		return -1.0
 	return clampf(1.0 - _train_timer / training_time, 0.0, 1.0)
 
@@ -348,9 +382,8 @@ func production_progress() -> float:
 ## roll ends) when RANGED fire / a catapult hit did it (`killed` = true).
 ## The queued braves are always released.
 func eject_occupants(killed: bool) -> void:
-	if is_instance_valid(trainee):
-		var t: Brave = trainee
-		trainee = null
+	for t in inside():
+		_release_place(t)
 		t.position = edge_spawn_position()
 		if unit_manager != null:
 			unit_manager.register(t)

@@ -66,6 +66,7 @@ const FOLLOWER_ROWS: Array[Dictionary] = [
 	{"kind": &"brave", "name": "Gefolgsleute", "active": true},
 	{"kind": &"technician", "name": "Techniker", "active": true},
 	{"kind": &"warrior", "name": "Krieger", "active": true},
+	{"kind": &"stag_warrior", "name": "Hirschkrieger", "active": true},
 	{"kind": &"firewarrior", "name": "Feuerkrieger", "active": true},
 	{"kind": &"preacher", "name": "Prediger", "active": true},
 	{"kind": &"siege", "name": "Belagerungswaffe", "active": true},
@@ -92,6 +93,7 @@ const REINFORCED_WATCHTOWER_SCENE: PackedScene = preload(
 const WOOD_DEPOT_SCENE: PackedScene = preload("res://scenes/buildings/wood_depot.tscn")
 const STEAM_FACTORY_SCENE: PackedScene = preload("res://scenes/buildings/steam_factory.tscn")
 const ANIMAL_FARM_SCENE: PackedScene = preload("res://scenes/buildings/animal_farm.tscn")
+const NATURE_GROVE_SCENE: PackedScene = preload("res://scenes/buildings/nature_grove.tscn")
 
 # --- Injected references (setup) --------------------------------------------
 var _tribes: Array[Tribe] = []
@@ -293,6 +295,9 @@ static func _base_build_entries() -> Array[Dictionary]:
 		{"id": &"animal_farm", "name": "Tierzucht (Fleisch für mehr Nachwuchs)",
 			"scene": ANIMAL_FARM_SCENE, "icon": &"animal_farm",
 			"wood_cost": AnimalFarm.FARM_WOOD_COST, "enabled": true, "requires": "Försterei"},
+		{"id": &"nature_grove", "name": "Naturhain (Hirschkrieger, je 2 Braves)",
+			"scene": NATURE_GROVE_SCENE, "icon": &"nature_grove",
+			"wood_cost": NatureGrove.WOOD_COST, "enabled": true, "requires": "Tierzucht"},
 		# Combination shops (2026-12-11); the fire-ram workshop is retired.
 		{"id": &"workshop", "name": "Werkstatt (Katapulte, Feuerrammen)",
 			"scene": WORKSHOP_SCENE, "icon": &"workshop", "wood_cost": Workshop.WOOD_COST,
@@ -357,10 +362,10 @@ static func default_spell_entries() -> Array[Dictionary]:
 			"requires": "Ritualkammer"},
 		{"id": &"genesis_golem", "name": "Genesisgolemin beschwören", "icon": &"genesis_golem",
 			"max_charges": Balance.SPELL_GENESIS_GOLEM_MAX_CHARGES, "hotkey": "Y",
-			"requires": "Tierzucht"},
+			"requires": "Ritualkammer"},
 		{"id": &"tree_growth", "name": "Baumwachstum", "icon": &"tree_growth",
 			"max_charges": Balance.SPELL_TREE_GROWTH_MAX_CHARGES, "hotkey": "N",
-			"requires": "Försterei"},
+			"requires": "Sägewerk"},
 		{"id": &"angel_golem", "name": "Engelsgolemin beschwören", "icon": &"angel_golem",
 			"max_charges": Balance.SPELL_ANGEL_GOLEM_MAX_CHARGES, "hotkey": "M",
 			"requires": "Ritualkammer"},
@@ -1186,6 +1191,8 @@ static func _crew_kind_label(kind: StringName) -> String:
 			return "Techniker"
 		&"warrior":
 			return "Krieger"
+		&"stag_warrior":
+			return "Hirschkrieger"
 		&"firewarrior":
 			return "Feuerkrieger"
 		&"preacher":
@@ -1525,6 +1532,11 @@ func _crew_view(target: Object) -> Dictionary:
 		return {"members": [], "cap": 0, "info": "Wartend: %d   Opfer: %d%s   Unzerstörbar. Ein Opfer beruhigt die Welt für %s, sobald es hineingeht." % [
 			totem.incoming.size(), totem.tribe.totem_sacrifices if totem.tribe != null else 0, inside,
 			SurvivalHud.format_time(Balance.TOTEM_CALM_TIME)]}
+	if target is NatureGrove:
+		var grove: NatureGrove = target as NatureGrove
+		return {"members": [], "cap": 0, "info": "Drinnen: %d/%d   Wartend: %d   Je %d Braves werden zusammen ein Hirschkrieger." % [
+			grove.inside().size(), Balance.NATURE_GROVE_BRAVES_PER_UNIT, grove.incoming.size(),
+			Balance.NATURE_GROVE_BRAVES_PER_UNIT]}
 	if target is TrainingBuilding:
 		var tb: TrainingBuilding = target as TrainingBuilding
 		var queue: int = tb.incoming.size() + (1 if is_instance_valid(tb.trainee) else 0)

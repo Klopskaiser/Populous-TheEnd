@@ -33,7 +33,7 @@ const BLOB_Y: float = 0.04
 const BLOB_COLOR: Color = Color(0.0, 0.0, 0.0, 0.4)
 ## Kinds baked into the atlas.
 const KINDS: Array[StringName] = [&"brave", &"warrior", &"firewarrior", &"preacher",
-	&"shaman", &"technician",
+	&"shaman", &"technician", &"stag_warrior",
 	# Looks of the four shamans (phase 10n), after their base "shaman": what a
 	# look brings no sheet for is drawn as the classic shaman (UnitSpriteLibrary).
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage",

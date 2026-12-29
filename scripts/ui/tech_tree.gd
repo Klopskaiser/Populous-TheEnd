@@ -23,14 +23,15 @@ const PROD_H: float = 64.0
 const LEFT: float = 24.0
 const TOP: float = 34.0
 const COLUMNS: int = 7
-const ROWS: int = 10
+const ROWS: int = 13
 const SIDE_W: float = 214.0
 ## Share of the picture cut away on each side (the 256-px files have a wide margin).
 const IMAGE_CROP: float = 0.14
 
-## The bands like the ages of the original: what can be built at once, then after one
-## and after two other buildings. [title, first row, end row]
-const BANDS: Array = [["Sofort baubar", 0, 3], ["Ausbau I", 3, 6], ["Ausbau II", 6, 10]]
+## The bands like the ages of the original: what can be built at once, then after one,
+## two and three other buildings. [title, first row, end row]
+const BANDS: Array = [["Sofort baubar", 0, 3], ["Ausbau I", 3, 6], ["Ausbau II", 6, 11],
+	["Ausbau III", 11, 13]]
 
 ## Every box: id (build-menu id, unit kind or Spell.id), kind, grid cell, the label in the
 ## box ("\n" breaks it), the picture in Handbook.IMAGE_DIR and for the products the
@@ -53,24 +54,24 @@ const NODES: Array = [
 	{"id": &"wood_depot", "kind": Kind.BUILDING, "col": 6, "row": 0, "label": "Holzstation"},
 	# Ausbau I
 	{"id": &"forester", "kind": Kind.BUILDING, "col": 1, "row": 3, "label": "Försterei"},
-	{"id": &"tree_growth", "kind": Kind.SPELL, "col": 1, "row": 4, "label": "Baum-\nwachstum",
-		"from": &"forester"},
-	{"id": &"stampede", "kind": Kind.SPELL, "col": 1, "row": 5, "label": "Stampede", "from": &"forester"},
+	{"id": &"stampede", "kind": Kind.SPELL, "col": 1, "row": 4, "label": "Stampede", "from": &"forester"},
 	{"id": &"watchtower", "kind": Kind.BUILDING, "col": 2, "row": 3, "label": "Wachturm"},
 	{"id": &"airship_wharf", "kind": Kind.BUILDING, "col": 4, "row": 3, "label": "Luftschiff-\nwerft"},
 	{"id": &"airship", "kind": Kind.VEHICLE, "col": 4, "row": 4, "label": "Luftschiff", "from": &"airship_wharf"},
 	{"id": &"flak", "kind": Kind.VEHICLE, "col": 4, "row": 5, "label": "Bolzenwerfer\nAusf. A",
 		"from": &"airship_wharf"},
 	{"id": &"sawmill", "kind": Kind.BUILDING, "col": 5, "row": 3, "label": "Sägewerk"},
+	{"id": &"tree_growth", "kind": Kind.SPELL, "col": 5, "row": 4, "label": "Baum-\nwachstum",
+		"from": &"sawmill"},
 	# Ausbau II
 	{"id": &"animal_farm", "kind": Kind.BUILDING, "col": 1, "row": 6, "label": "Tierzucht"},
-	{"id": &"genesis_golem", "kind": Kind.SPELL, "col": 1, "row": 7, "label": "Genesis-\ngolemin",
-		"from": &"animal_farm"},
 	{"id": &"ritual_chamber", "kind": Kind.BUILDING, "col": 2, "row": 6, "label": "Ritualkammer"},
 	{"id": &"golem", "kind": Kind.SPELL, "col": 2, "row": 7, "label": "Golemin", "from": &"ritual_chamber"},
 	{"id": &"demon_golem", "kind": Kind.SPELL, "col": 2, "row": 8, "label": "Dämonen-\ngolemin",
 		"from": &"ritual_chamber"},
-	{"id": &"angel_golem", "kind": Kind.SPELL, "col": 2, "row": 9, "label": "Engels-\ngolemin",
+	{"id": &"genesis_golem", "kind": Kind.SPELL, "col": 2, "row": 9, "label": "Genesis-\ngolemin",
+		"from": &"ritual_chamber"},
+	{"id": &"angel_golem", "kind": Kind.SPELL, "col": 2, "row": 10, "label": "Engels-\ngolemin",
 		"from": &"ritual_chamber"},
 	{"id": &"steam_factory", "kind": Kind.BUILDING, "col": 5, "row": 6, "label": "Dampfmaschinen-\nhalle"},
 	{"id": &"steam_tank_crossbow", "kind": Kind.VEHICLE, "col": 5, "row": 7, "label": "Bolzenwerfer\nAusf. B",
@@ -80,6 +81,10 @@ const NODES: Array = [
 	{"id": &"reinforced_watchtower", "kind": Kind.BUILDING, "col": 6, "row": 6, "label": "Verstärkter\nWachturm"},
 	{"id": &"god_vision", "kind": Kind.SPELL, "col": 6, "row": 7, "label": "Götter-\nvision",
 		"from": &"reinforced_watchtower"},
+	# Ausbau III
+	{"id": &"nature_grove", "kind": Kind.BUILDING, "col": 1, "row": 11, "label": "Naturhain"},
+	{"id": &"stag_warrior", "kind": Kind.UNIT, "col": 1, "row": 12, "label": "Hirsch-\nkrieger",
+		"from": &"nature_grove"},
 ]
 
 const KIND_NAMES: Array[String] = ["Gebäude", "Einheit", "Fahrzeug", "Zauber"]
@@ -303,6 +308,8 @@ static func node_tooltip(n: Dictionary, shaman: StringName = &"") -> String:
 				lines.append("Entsteht in Hütten, in denen Braves wohnen")
 			else:
 				lines.append("Ausbildung: %s (%s s)" % [building_name(from), Handbook._num(t)])
+			if id == &"stag_warrior":
+				lines.append("Aus %d Braves wird einer" % Balance.NATURE_GROVE_BRAVES_PER_UNIT)
 		Kind.VEHICLE:
 			lines.append(String(n["label"]).replace("-\n", "").replace("\n", " "))
 			lines.append("Gebaut in: %s" % building_name(n["from"]))
@@ -312,7 +319,7 @@ static func node_tooltip(n: Dictionary, shaman: StringName = &"") -> String:
 			var cost: float = _spell_cost(id)
 			if cost > 0.0:
 				lines.append("%s Mana je Ladung" % Handbook._num(cost))
-			lines.append("Lädt nur, solange eine fertige %s steht" % building_name(n["from"]))
+			lines.append("Lädt nur mit fertigem Gebäude: %s" % building_name(n["from"]))
 	if shaman != &"" and shaman_marks(shaman).has(id):
 		var note: String = mark_note(shaman, id)
 		if note != "":

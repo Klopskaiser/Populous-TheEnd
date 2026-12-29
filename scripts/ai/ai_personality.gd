@@ -106,7 +106,7 @@ var ritual_chambers: int = 0
 
 # --- Tech branches (user spec 2026-12-21) -------------------------------------------
 ## The three late branches in the order this AI takes them: &"steam" (sawmill + steam
-## tank factory), &"farm" (animal farm, also the Genesis key) and &"ritual" (sacrifices:
+## tank factory), &"farm" (animal farm, nature grove) and &"ritual" (sacrifices:
 ## golemin kills, the angel golem). The first starts at AI_TECH_BRANCH_POPS[0] followers,
 ## the second at [1], the third at [2] — the AI specialises first, and in the endgame it has
 ## all three; from AI_TECH_LEAD_EXTRA_POP the first one gets a second building.
@@ -192,7 +192,7 @@ static func defensive() -> AIPersonality:
 		&"volcano",
 	]
 	p.spell_raids = false
-	# Boards first (board towers, tanks at home), then the farm (its Genesis guard), sacrifices last.
+	# Boards first (board towers, tanks at home), then the farm, sacrifices last.
 	p.tech_order = [BRANCH_STEAM, BRANCH_FARM, BRANCH_RITUAL]
 	return p
 
@@ -357,6 +357,8 @@ func tech_rungs(population: int) -> Array:
 				out.append([&"steam_factory", Balance.AI_TARGET_STEAM_FACTORIES + extra])
 			BRANCH_FARM:
 				out.append([&"animal_farm", Balance.AI_TARGET_ANIMAL_FARMS + extra])
+				# Locked until a farm stands (Tribe.BUILDING_PREREQUISITES), then one grove.
+				out.append([&"nature_grove", Balance.AI_TARGET_NATURE_GROVES])
 	return out
 
 

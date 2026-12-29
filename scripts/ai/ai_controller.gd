@@ -40,7 +40,7 @@ class TickCache extends RefCounted:
 	var population: int = 0
 	var brave_count: int = 0
 	var army_count: int = 0
-	## StringName -> int for warrior/firewarrior/preacher.
+	## StringName -> int for warrior/stag_warrior/firewarrior/preacher.
 	var kind_counts: Dictionary = {}
 	var shaman_alive: bool = false
 	var army: Array[Unit] = []
@@ -230,6 +230,7 @@ const REINFORCED_WATCHTOWER_SCENE: PackedScene = preload(
 	"res://scenes/buildings/reinforced_watchtower.tscn")
 const STEAM_FACTORY_SCENE: PackedScene = preload("res://scenes/buildings/steam_factory.tscn")
 const ANIMAL_FARM_SCENE: PackedScene = preload("res://scenes/buildings/animal_farm.tscn")
+const NATURE_GROVE_SCENE: PackedScene = preload("res://scenes/buildings/nature_grove.tscn")
 
 ## Kind identifier (AIState.next_building_kind) -> scene. Keeps the build order
 ## itself scene-free and therefore testable without instantiating anything.
@@ -250,6 +251,7 @@ const BUILD_SCENES: Dictionary = {
 	&"reinforced_watchtower": REINFORCED_WATCHTOWER_SCENE,
 	&"steam_factory": STEAM_FACTORY_SCENE,
 	&"animal_farm": ANIMAL_FARM_SCENE,
+	&"nature_grove": NATURE_GROVE_SCENE,
 	# Zweiter Schluessel auf dieselbe Szene: das Werkstatt-Regal IST eine
 	# Holzstation, bekommt aber einen eigenen Bauplatz-Scan (10g Teil 4).
 	&"shop_rack": WOOD_DEPOT_SCENE,
@@ -277,6 +279,7 @@ const BUILD_FOOTPRINTS: Dictionary = {
 	&"reinforced_watchtower": Balance.REINFORCED_WATCHTOWER_FOOTPRINT,
 	&"steam_factory": Balance.STEAM_FACTORY_FOOTPRINT,
 	&"animal_farm": Balance.ANIMAL_FARM_FOOTPRINT,
+	&"nature_grove": Balance.NATURE_GROVE_FOOTPRINT,
 	&"shop_rack": Balance.WOOD_DEPOT_FOOTPRINT,
 	&"hut_rack": Balance.WOOD_DEPOT_FOOTPRINT,
 }
@@ -647,6 +650,8 @@ func tick_ai() -> void:
 	# im selben Tick nachbesetzt.
 	_tick_site_guard(cache)
 	_tick_build(cache)
+	# One brave at most: the partner of someone waiting alone at the Naturhain.
+	_tick_grove_pairs(cache)
 	# Bauarbeiter ZUERST aus dem Idle-Pool: Holztrupps, Foerstereien, Werkstaetten
 	# und Training lesen denselben Pool danach. Laeuft auch unter Bedrohung.
 	_tick_build_crews(cache)
@@ -747,7 +752,7 @@ func build_tick_cache() -> TickCache:
 	dbg_cache_builds += 1
 	dbg_unit_passes += 1
 	cache.population = tribe.population()
-	cache.kind_counts = {&"warrior": 0, &"firewarrior": 0, &"preacher": 0}
+	cache.kind_counts = {&"warrior": 0, &"stag_warrior": 0, &"firewarrior": 0, &"preacher": 0}
 	for unit in tribe.units:
 		if not is_instance_valid(unit) or unit.state == Unit.State.DEAD:
 			continue
@@ -763,11 +768,12 @@ func build_tick_cache() -> TickCache:
 			&"technician":
 				if Brave.is_free_worker(unit) and unit.siege_engine == null:
 					cache._idle_technicians.append(unit)
-			&"warrior", &"firewarrior", &"preacher":
+			&"warrior", &"stag_warrior", &"firewarrior", &"preacher":
 				cache.army_count += 1
 				cache.kind_counts[kind] += 1
 				# Idle warriors are the FIRST choice for a vehicle crew (10g Teil 3);
-				# there was no warrior pool at all before, only _idle_fw.
+				# there was no warrior pool at all before, only _idle_fw. The Hirschkrieger
+				# (two braves, a pure brawler) stays out of the crews.
 				if kind == &"warrior" and unit.state == Unit.State.IDLE:
 					cache._idle_warriors.append(unit)
 				if kind == &"firewarrior":
@@ -809,7 +815,7 @@ func build_tick_cache() -> TickCache:
 		&"airship_wharf": 0, &"watchtower": 0, &"wood_depot": 0,
 		&"training_hall": 0, &"training_hall_ready": 0, &"ritual_chamber": 0,
 		&"sawmill": 0, &"reinforced_watchtower": 0, &"steam_factory": 0,
-		&"animal_farm": 0,
+		&"animal_farm": 0, &"nature_grove": 0,
 	}
 	for building in tribe.buildings:
 		if not is_instance_valid(building) or building.health <= 0:
@@ -893,6 +899,9 @@ func build_tick_cache() -> TickCache:
 		elif building is Temple:
 			cache.planned[&"temple"] += 1
 			_note_camp(cache, building, &"temple", usable)
+		elif building is NatureGrove:
+			cache.planned[&"nature_grove"] += 1
+			_note_camp(cache, building, &"nature_grove", usable)
 		elif building is RitualChamber:
 			cache.planned[&"ritual_chamber"] += 1
 			if usable:
@@ -1201,6 +1210,7 @@ func next_building_kind(cache: TickCache) -> StringName:
 	counts["reinforced_unlocked"] = tribe.building_unlocked(&"reinforced_watchtower")
 	counts["steam_factory_unlocked"] = tribe.building_unlocked(&"steam_factory")
 	counts["animal_farm_unlocked"] = tribe.building_unlocked(&"animal_farm")
+	counts["nature_grove_unlocked"] = tribe.building_unlocked(&"nature_grove")
 	var boards: int = 0
 	for sm in cache.sawmills:
 		if is_instance_valid(sm):
@@ -1508,25 +1518,81 @@ func _tick_train(cache: TickCache) -> void:
 	var counts: Dictionary = cache.kind_counts.duplicate()
 	var batch_size: int = mini(mini(AIState.train_batch(cache.brave_count), spare),
 		cache.idle_left())
-	for i in range(batch_size):
-		var order: Array[StringName] = AIState.training_kind_order(
-			counts[&"warrior"], counts[&"firewarrior"], counts[&"preacher"], _army_shares())
+	var left: int = batch_size
+	while left > 0:
+		var sent: int = 0
 		# Biggest deficit whose camp actually stands and is usable.
-		for kind in order:
+		for kind in _training_order(cache, counts):
 			# The least loaded camp of this kind that is below the AI's queue limit
 			# (2026-11-23) — none: all lines of this kind are full, try the next kind.
 			var building: TrainingBuilding = _camp_with_room(cache, kind)
 			if building == null:
 				continue
+			# The Naturhain takes braves in pairs (2026-12-29): never open one with a single brave.
+			var need: int = 1
+			if building is NatureGrove:
+				need = AIState.grove_braves_needed(building.queue_load())
+				if need > left or need > cache.idle_left():
+					continue
 			# Claimed only once a camp is found — a kind without a camp must not
 			# burn a brave from the pool.
-			var brave: Array[Unit] = cache.take_idle(1)
-			if brave.is_empty():
+			var braves: Array[Unit] = cache.take_idle(need)
+			if braves.is_empty():
 				return
-			commands.order_train(building, brave)
+			commands.order_train(building, braves)
 			counts[kind] += 1
-			cache.sent_to_training += 1
+			cache.sent_to_training += braves.size()
+			sent = braves.size()
 			break
+		if sent == 0:
+			return   # every line is full
+		left -= sent
+
+
+## The kinds to train next, biggest deficit against the army mix first. Hirschkrieger count as
+## warriors there; which of the two gets the warriors' place says AIState.warrior_share_kinds.
+func _training_order(cache: TickCache, counts: Dictionary) -> Array[StringName]:
+	var warriors: int = counts[&"warrior"]
+	var stags: int = counts[&"stag_warrior"]
+	var order: Array[StringName] = []
+	for kind in AIState.training_kind_order(warriors + stags, counts[&"firewarrior"],
+			counts[&"preacher"], _army_shares()):
+		if kind == &"warrior":
+			order.append_array(AIState.warrior_share_kinds(warriors, stags,
+				cache.camps_by_kind.has(&"nature_grove")))
+		else:
+			order.append(kind)
+	return order
+
+
+## AI ticks in a row a brave has been alone at a Naturhain (AI_GROVE_LONE_TICKS).
+var _grove_lone_ticks: int = 0
+
+
+## Sends the missing partner to a brave alone at the Naturhain: his mate died on the way, or a
+## hut's rally point sent him there by himself. At once from the surplus, otherwise after
+## AI_GROVE_LONE_TICKS from the economy crew too, so nobody waits at the door for good.
+func _tick_grove_pairs(cache: TickCache) -> void:
+	var lone: Array[TrainingBuilding] = []
+	for b in cache.camp_lists.get(&"nature_grove", []):
+		var grove: TrainingBuilding = b as TrainingBuilding
+		if is_instance_valid(grove) and grove.has_queue_room() \
+				and AIState.grove_braves_needed(grove.queue_load()) \
+				< Balance.NATURE_GROVE_BRAVES_PER_UNIT:
+			lone.append(grove)
+	if lone.is_empty():
+		_grove_lone_ticks = 0
+		return
+	_grove_lone_ticks += 1
+	if cache.brave_count <= _min_economy(cache) \
+			and _grove_lone_ticks < Balance.AI_GROVE_LONE_TICKS:
+		return
+	for grove in lone:
+		var partner: Array[Unit] = cache.take_idle_near(grove.edge_spawn_position(), nav_grid)
+		if partner.is_empty():
+			return
+		commands.order_train(grove, partner)
+		cache.sent_to_training += 1
 
 
 # --- ATTACK ------------------------------------------------------------------------
@@ -2503,7 +2569,7 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 	if fireball != null and fireball.is_full() and not ground_foes.is_empty():
 		var pick: Unit = ground_foes[0]
 		for foe in ground_foes:
-			if foe.unit_kind() in [&"warrior", &"firewarrior", &"preacher"]:
+			if foe.unit_kind() in [&"warrior", &"stag_warrior", &"firewarrior", &"preacher"]:
 				pick = foe
 				break
 		_cast_worth(&"fireball", pick.position, WORTH_R_FIREBALL)
@@ -2612,7 +2678,8 @@ func _hypnosis_spot(foes: Array[Unit], min_units: int) -> Vector3:
 			continue
 		var score: float = 0.0
 		for u in caught:
-			score += 1.5 if u.unit_kind() in [&"warrior", &"firewarrior", &"preacher"] \
+			score += 1.5 if u.unit_kind() in [&"warrior", &"stag_warrior", &"firewarrior",
+					&"preacher"] \
 				else 1.0
 		if score > best_score:
 			best_score = score
@@ -2965,6 +3032,8 @@ static func _camp_key(kind: StringName) -> StringName:
 	match kind:
 		&"warrior":
 			return &"warrior_camp"
+		&"stag_warrior":
+			return &"nature_grove"
 		&"firewarrior":
 			return &"firewarrior_camp"
 		&"preacher":
@@ -3016,14 +3085,7 @@ func _camp_backlog(cache: TickCache) -> Dictionary:
 
 ## The usable training building that produces `kind` units, from the tick cache.
 func _camp_for(cache: TickCache, kind: StringName) -> TrainingBuilding:
-	match kind:
-		&"warrior":
-			return cache.camps_by_kind.get(&"warrior_camp") as TrainingBuilding
-		&"firewarrior":
-			return cache.camps_by_kind.get(&"firewarrior_camp") as TrainingBuilding
-		&"preacher":
-			return cache.camps_by_kind.get(&"temple") as TrainingBuilding
-	return null
+	return cache.camps_by_kind.get(_camp_key(kind)) as TrainingBuilding
 
 
 ## Telemetry for the benchmarks (pattern: Unit.dbg_plan_*) — pure counters.
@@ -3565,11 +3627,15 @@ func _tick_hut_rallies(cache: TickCache) -> void:
 		return
 	# Camps that can actually take a queue, in army-mix deficit order — the same
 	# truth _tick_train uses, so the routing and the batch cannot disagree.
-	var order: Array[StringName] = AIState.training_kind_order(
-		cache.kind_counts[&"warrior"], cache.kind_counts[&"firewarrior"],
-		cache.kind_counts[&"preacher"], _army_shares())
+	var order: Array[StringName] = _training_order(cache, cache.kind_counts)
 	var camps: Array[Building] = []
 	for kind in order:
+		# One camp for the warriors' share: the barracks only while the Naturhain's line is full.
+		# Huts send their braves one by one; _tick_grove_pairs adds a missing partner.
+		if kind == &"warrior" and not camps.is_empty() and camps.back() is NatureGrove:
+			continue
+		if kind == &"stag_warrior" and _camp_with_room(cache, kind) == null:
+			continue
 		# Prefer a camp whose line still has room (2026-11-23); a hut pointing at
 		# a full line just yields an idle brave, which the AI then uses elsewhere.
 		var camp: TrainingBuilding = _camp_with_room(cache, kind)

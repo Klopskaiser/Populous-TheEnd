@@ -421,8 +421,8 @@ static func _building_text(id: StringName) -> String:
 		&"forester":
 			return ("Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter; " \
 				+ "reicht das Mana nicht für alle, teilen es sich die Förstereien gleichmäßig. " \
-				+ "Baubar, solange eine fertige Kaserne steht. Ohne fertige Försterei laden die Zauber " \
-				+ "Baumwachstum und Stampede nicht.") % Forester.WORKER_SLOTS
+				+ "Baubar, solange eine fertige Kaserne steht. Ohne fertige Försterei lädt der Zauber " \
+				+ "Stampede nicht.") % Forester.WORKER_SLOTS
 		&"workshop":
 			return "Arbeiter bauen hier Katapulte und Feuerrammen aus angeliefertem Holz — " \
 				+ "welche, legen die Fertigungsschalter in der Werkstatt fest (gelten für alle Werkstätten; beide an: im Wechsel)."
@@ -453,7 +453,8 @@ static func _building_text(id: StringName) -> String:
 				+ "zur Holzstation in der Nähe, sonst vor den Eingang. Braves, die per Rechtsklick auf " \
 				+ "ein Sägewerk mit Brettern geschickt werden und keinen freien Arbeitsplatz bekommen, " \
 				+ "tragen ebenso. Der Schalter „Sägen an/aus“ hält " \
-				+ "die Säge an. Baubar, solange eine fertige Ausbildungshalle steht.") % [Balance.SAWMILL_WORKER_SLOTS,
+				+ "die Säge an. Baubar, solange eine fertige Ausbildungshalle steht. Ohne fertiges Sägewerk " \
+				+ "lädt der Zauber Baumwachstum nicht.") % [Balance.SAWMILL_WORKER_SLOTS,
 					Balance.SAWMILL_WOOD_PER_BOARD, _num(Balance.SAWMILL_WORK_PER_BOARD),
 					Balance.SAWMILL_WORKER_SLOTS,
 					_num(Balance.SAWMILL_WORK_PER_BOARD / float(Balance.SAWMILL_WORKER_SLOTS)),
@@ -493,13 +494,17 @@ static func _building_text(id: StringName) -> String:
 				+ "Hüttenbewohner ohne Bonus sind. Ist die Bevölkerung voll, ruht das Fleisch: der " \
 				+ "Bonus läuft nicht ab und es wird nichts verbraucht. Zuchtfleisch zählt vor Jagdfleisch. " \
 				+ "Baubar, solange eine fertige " \
-				+ "Försterei steht. Solange eine fertige Tierzucht steht, lädt der Zauber " \
-				+ "„Genesisgolemin beschwören“.") % [
+				+ "Försterei steht. Solange eine fertige Tierzucht steht, ist der Naturhain baubar.") % [
 					Balance.ANIMAL_FARM_WORKER_SLOTS, Balance.ANIMAL_FARM_WOOD_PER_MEAT,
 					_num(Balance.ANIMAL_FARM_WORK_PER_MEAT), Balance.ANIMAL_FARM_STOCK_WOOD,
 					Balance.ANIMAL_FARM_MEAT_STORAGE, Balance.MEAT_BUFF_PEOPLE,
 					_num(Balance.MEAT_BUFF_TIME), int(round(Balance.MEAT_BONUS_SMALL_TRIBE * 100.0)),
 					Balance.MEAT_BONUS_POPULATION, int(round(Balance.MEAT_BONUS_LARGE_TRIBE * 100.0))]
+		&"nature_grove":
+			return ("Immer %d Braves gehen zusammen hinein und kommen nach %s s als ein Hirschkrieger heraus. " \
+				+ "Ein einzelner Brave wartet am Eingang, bis ein zweiter neben ihm steht. Baubar, solange eine " \
+				+ "fertige Tierzucht steht.") % [
+					Balance.NATURE_GROVE_BRAVES_PER_UNIT, _num(Balance.NATURE_GROVE_TRAINING_TIME)]
 		&"ritual_chamber":
 			return ("Braves gehen hinein und kommen nicht wieder heraus. Je %d Opfer gibt es eine Belohnung. " \
 				+ "Ein Schalter (gilt für alle Kammern) wählt: [b]Golemin[/b] — eine lebende Golemin oder " \
@@ -507,8 +512,8 @@ static func _building_text(id: StringName) -> String:
 				+ "automatisch Mana, bis wieder eine beschworen ist. [b]Mana[/b] — %d Mana gehen in einen zufälligen " \
 				+ "eingeschalteten Zauber mit höchstens %d Ladungen, der noch nicht voll ist. Dazu zählt jedes " \
 				+ "Opfer für eine Engelsgolemin (reihum, gleich wie der Schalter steht). " \
-				+ "Baubar, solange ein fertiger Wachturm steht. Ohne fertige Ritualkammer laden Golemin, Dämonen- und Engelsgolemin " \
-				+ "nicht (die Genesisgolemin hängt an der Tierzucht).") % [
+				+ "Baubar, solange ein fertiger Wachturm steht. Ohne fertige Ritualkammer laden Golemin, Dämonen-, " \
+				+ "Genesis- und Engelsgolemin nicht.") % [
 					Balance.RITUAL_CHAMBER_BRAVES_PER_REWARD, int(Balance.RITUAL_CHAMBER_MANA_REWARD),
 					Balance.RITUAL_CHAMBER_MANA_MAX_CHARGES]
 	return ""
@@ -544,6 +549,8 @@ static func _base_training_time(id: StringName) -> float:
 			return Balance.TEMPLE_TRAINING_TIME
 		&"training_hall":
 			return Balance.TRAINING_HALL_TRAINING_TIME
+		&"nature_grove":
+			return Balance.NATURE_GROVE_TRAINING_TIME
 		&"ritual_chamber":
 			return Balance.RITUAL_CHAMBER_TRAINING_TIME
 	return 0.0
@@ -588,7 +595,15 @@ static func units_page() -> String:
 		% _num(Balance.BRAVE_IDLE_AGGRO_RADIUS) \
 		+ "Wird in Gebäuden zu den anderen Anhängern ausgebildet.", &"brave")
 	t += _entry("Krieger", "%d Leben" % Balance.WARRIOR_HP,
-		"Der stärkste Nahkämpfer. Ausbildung in der Kaserne.", &"warrior")
+		"Der Nahkämpfer: schlägt und tritt %s-mal so hart wie ein Brave. Ausbildung in der Kaserne." \
+		% _num(Balance.WARRIOR_MELEE_STRENGTH), &"warrior")
+	t += _entry("Hirschkrieger", "%d Leben" % Balance.STAG_WARRIOR_HP,
+		("Halb Hirsch, halb Affe, und der stärkste Nahkämpfer: er schlägt und tritt %s-mal so hart wie ein " \
+		+ "Brave und läuft mit %s m/s schneller als die anderen (Krieger %s m/s). Dafür ist er ein großes Ziel, " \
+		+ "das Angreifer und Geschosse eher erreichen. Er entsteht aus %d Braves im Naturhain und zählt " \
+		+ "danach als ein Anhänger.") % [_num(Balance.STAG_WARRIOR_MELEE_STRENGTH),
+			_num(Balance.STAG_WARRIOR_SPEED), _num(Balance.WARRIOR_SPEED),
+			Balance.NATURE_GROVE_BRAVES_PER_UNIT], &"stag_warrior")
 	t += _entry("Feuerkrieger", "%d Leben, %s m Reichweite" % [Balance.FIREWARRIOR_HP,
 			_num(Balance.FIREWARRIOR_FIRE_RANGE)],
 		"Wirft Feuerbälle mit kleinem Flächenschaden — stark gegen dichte Gruppen. Ausbildung im Feuertempel.",
@@ -828,14 +843,15 @@ static func angel_golem_text() -> String:
 	return ("Die Golemin im Ballett wächst nicht durch Kills, sondern durch [b]Opfer[/b]: jeder Brave, der in " \
 		+ "einer Ritualkammer deines Stammes verschwindet, zählt für sie — immer, gleich wie der Schalter der " \
 		+ "Kammer steht, und zusätzlich zu dessen Belohnung. Mehrere Engelsgoleminnen teilen sich die Opfer " \
-		+ "reihum. Jedes Opfer heilt sie um %d Leben und verlängert ihre Lebenszeit um %s s; Kills heilen und " \
-		+ "verlängern wie bei der Golemin, lassen sie aber nicht wachsen. Stufe 1 kostet %d Opfer, jede weitere " \
+		+ "reihum. Jedes Opfer heilt sie um %d Leben und verlängert ihre Lebenszeit um %s s; Kills " \
+		+ "bringen ihr nichts. Stufe 1 kostet %d Opfer, jede weitere " \
 		+ "%d mehr. Je Stufe wird sie %d %% größer bis %s m, danach %s m je Stufe bis %s m und %s m je Stufe bis %s m (Stufe %d, nach %d " \
 		+ "Opfern); jede Stufe bringt %d Leben, %s Leben/s Heilung und heilt sie um %d. Sie schlägt so hart " \
 		+ "wie eine frische Golemin und trampelt von Anfang an. Ab Stufe %d (%s m) ist sie [b]Gigantin[/b], " \
 		+ "ab %s m [b]gehärtet[/b]; ihre Lebenszeit läuft immer ab. Sie läuft und dreht sich %d %% schneller " \
 		+ "und wechselt ihre Haltung (bücken, Krebsgang, hinsetzen) %d %% schneller als eine Golemin gleicher " \
-		+ "Größe. Unterhalt: %d %% des Mana-Einkommens plus %s Mana je Sekunde.") % [
+		+ "Größe. Auch ihr Sprung kommt %d %% schneller, und sie richtet sich mitten im Kampf auf, um wieder zu " \
+		+ "springen. Unterhalt: %d %% des Mana-Einkommens plus %s Mana je Sekunde.") % [
 			Balance.ANGEL_GOLEM_SACRIFICE_HEAL, _num(Balance.ANGEL_GOLEM_SACRIFICE_LIFE),
 			Balance.ANGEL_GOLEM_SACRIFICES_FIRST, Balance.ANGEL_GOLEM_SACRIFICES_RISE,
 			roundi(Balance.ANGEL_GOLEM_STAGE_GROWTH * 100.0), _num(Balance.ANGEL_GOLEM_FAST_GROWTH_HEIGHT),
@@ -844,7 +860,9 @@ static func angel_golem_text() -> String:
 			AngelGolem.sacrifices_for_stages(top), Balance.ANGEL_GOLEM_STAGE_HP, _num(Balance.ANGEL_GOLEM_STAGE_REGEN),
 			Balance.ANGEL_GOLEM_STAGE_HEAL, giant, _num(AngelGolem.height_for_stage(giant)),
 			_num(Balance.ANGEL_GOLEM_HARDENED_HEIGHT), roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0),
-			roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0), roundi(Balance.ANGEL_GOLEM_MANA_UPKEEP_SHARE * 100.0),
+			roundi(Balance.ANGEL_GOLEM_MOVE_SPEEDUP * 100.0),
+			roundi((1.0 - Balance.ANGEL_GOLEM_STOMP_COOLDOWN_FACTOR) * 100.0),
+			roundi(Balance.ANGEL_GOLEM_MANA_UPKEEP_SHARE * 100.0),
 			_num(Balance.ANGEL_GOLEM_MANA_UPKEEP_FLAT)]
 
 
@@ -992,9 +1010,9 @@ static func spells_page() -> String:
 	var t: String = _h("Zauber")
 	t += "Zauber im Reiter „Zauber“ (Stern-Symbol) oder per Taste wählen und mit Linksklick zielen; Rechtsklick oder Esc " \
 		+ "bricht ab. Zauber mit Wirkbereich zeigen ihn am Mauszeiger. Kein Zauber hat eine Abklingzeit: " \
-		+ "jede gespeicherte Ladung ist sofort einsetzbar. Golemin, Dämonen- und Engelsgolemin laden nur, solange " \
-		+ "eine fertige Ritualkammer steht, die Genesisgolemin nur mit einer fertigen Tierzucht, Baumwachstum " \
-		+ "und Stampede nur mit einer fertigen Försterei, die Göttervision nur mit einem fertigen verstärkten Wachturm; " \
+		+ "jede gespeicherte Ladung ist sofort einsetzbar. Golemin, Dämonen-, Genesis- und Engelsgolemin laden nur, " \
+		+ "solange eine fertige Ritualkammer steht, Baumwachstum nur mit einem fertigen Sägewerk, " \
+		+ "Stampede nur mit einer fertigen Försterei, die Göttervision nur mit einem fertigen verstärkten Wachturm; " \
 		+ "schon gespeicherte Ladungen " \
 		+ "bleiben einsetzbar.\n\n"
 	var by_id: Dictionary = {}

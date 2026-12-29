@@ -95,7 +95,7 @@ func test_values() -> void:
 ## upgrades at full price.
 const HP_FACTORS: Dictionary = {
 	&"hut": 1.0, &"warrior_camp": 2.0, &"temple": 1.0, &"firewarrior_camp": 1.0,
-	&"training_hall": 0.5, &"forester": 0.5, &"animal_farm": 0.5, &"workshop": 1.0,
+	&"training_hall": 0.5, &"forester": 0.5, &"animal_farm": 0.5, &"nature_grove": 1.0, &"workshop": 1.0,
 	&"airship_wharf": 1.0, &"watchtower": 1.0, &"sawmill": 1.0, &"reinforced_watchtower": 2.0,
 	&"steam_factory": 1.0, &"wood_depot": 2.0, &"ritual_chamber": 0.5,
 }

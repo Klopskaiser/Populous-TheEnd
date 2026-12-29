@@ -54,6 +54,7 @@ const BUILDINGS: Dictionary = {
 	&"reinforced_watchtower": "res://scenes/buildings/reinforced_watchtower.tscn",
 	&"steam_factory": "res://scenes/buildings/steam_factory.tscn",
 	&"animal_farm": "res://scenes/buildings/animal_farm.tscn",
+	&"nature_grove": "res://scenes/buildings/nature_grove.tscn",
 }
 const MODELS: Dictionary = {
 	&"golem": "res://scenes/units/golem.tscn",
@@ -87,7 +88,7 @@ const WEATHER_VIEW: String = "res://scripts/ui/weather_view.gd"
 const WORLD_SEED: int = 7
 const WORLD_PITCH_DEG: float = 55.0
 const SPRITES: Array[StringName] = [
-	&"brave", &"warrior", &"firewarrior", &"preacher", &"technician",
+	&"brave", &"warrior", &"stag_warrior", &"firewarrior", &"preacher", &"technician",
 	&"shaman_werewolf", &"shaman_harpy", &"shaman_fox_mage", &"shaman_lamia",
 	&"shaman_dragon_maid", &"shaman_fairy_queen",
 ]
