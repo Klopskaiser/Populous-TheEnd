@@ -3602,7 +3602,7 @@ func begin_conversion(preacher: Unit, duration: float,
 	# BUFF_CONVERT_DELAY seconds before it sits down at all. Checked AFTER every
 	# other refusal and BEFORE the combat interrupt below — a mere warm-up must
 	# not yet pull the target out of its fight.
-	if buff_mask & BUFF_CONVERT_RESIST != 0 and not _sermon_ready(preacher):
+	if is_conversion_resistant() and not _sermon_ready(preacher):
 		return false
 	reset_sermon()
 	_on_combat_interrupt()
@@ -4057,6 +4057,12 @@ func is_fire_resistant() -> bool:
 	return buff_mask & BUFF_FIRE_RESIST != 0
 
 
+## Must a preacher work on this unit for BUFF_CONVERT_DELAY seconds before it sits down (the
+## buff; by nature the Hirschkrieger)?
+func is_conversion_resistant() -> bool:
+	return buff_mask & BUFF_CONVERT_RESIST != 0
+
+
 ## True when FIRE must not panic this unit. Deliberately separate from
 ## is_panic_immune(): fire resistance calms the flames, an insect swarm still
 ## scares its bearer.
@@ -4128,7 +4134,7 @@ func sermon_warming_for(preacher) -> bool:
 	return preacher != null and _sermon_preacher == preacher
 
 
-## Gate in front of begin_conversion for BUFF_CONVERT_RESIST. The first preacher
+## Gate in front of begin_conversion for is_conversion_resistant(). The first preacher
 ## to start takes the slot and has to keep at it for BUFF_CONVERT_DELAY seconds;
 ## a competing preacher is turned away meanwhile (without the incumbent rule two
 ## of them would reset each other every scan and the unit could never be taken).

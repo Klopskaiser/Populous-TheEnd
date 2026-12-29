@@ -600,10 +600,11 @@ static func units_page() -> String:
 	t += _entry("Hirschkrieger", "%d Leben" % Balance.STAG_WARRIOR_HP,
 		("Halb Hirsch, halb Affe, und der stärkste Nahkämpfer: er schlägt und tritt %s-mal so hart wie ein " \
 		+ "Brave und läuft mit %s m/s schneller als die anderen (Krieger %s m/s). Dafür ist er ein großes Ziel, " \
-		+ "das Angreifer und Geschosse eher erreichen. Er entsteht aus %d Braves im Naturhain und zählt " \
+		+ "das Angreifer und Geschosse eher erreichen. Ein Prediger muss erst %s s auf ihn " \
+		+ "einreden, bevor die Bekehrung beginnt. Er entsteht aus %d Braves im Naturhain und zählt " \
 		+ "danach als ein Anhänger.") % [_num(Balance.STAG_WARRIOR_MELEE_STRENGTH),
 			_num(Balance.STAG_WARRIOR_SPEED), _num(Balance.WARRIOR_SPEED),
-			Balance.NATURE_GROVE_BRAVES_PER_UNIT], &"stag_warrior")
+			_num(Balance.BUFF_CONVERT_RESIST_DELAY), Balance.NATURE_GROVE_BRAVES_PER_UNIT], &"stag_warrior")
 	t += _entry("Feuerkrieger", "%d Leben, %s m Reichweite" % [Balance.FIREWARRIOR_HP,
 			_num(Balance.FIREWARRIOR_FIRE_RANGE)],
 		"Wirft Feuerbälle mit kleinem Flächenschaden — stark gegen dichte Gruppen. Ausbildung im Feuertempel.",

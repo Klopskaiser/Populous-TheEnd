@@ -3,7 +3,7 @@ class_name StagWarrior extends Unit
 ## Hirschkrieger (user spec 2026-12-29): half stag, half ape, made of TWO braves in the
 ## Naturhain (NatureGrove). Faster, tougher and harder-hitting than the warrior, but a bigger
 ## target: attackers and shots reach him at the rim of his body, not at his middle.
-## Melee only, punches and kicks, never shoves.
+## Melee only, punches and kicks, never shoves. Conversion-resistant by nature.
 
 
 func _init() -> void:
@@ -35,6 +35,12 @@ func _shove_chance() -> float:
 
 func _kick_chance() -> float:
 	return Balance.STAG_WARRIOR_KICK_CHANCE
+
+
+## Conversion-resistant for good (user spec 2026-12-29), like a technician serving a ground
+## vehicle: a preacher works on him for BUFF_CONVERT_RESIST_DELAY seconds before he sits down.
+func is_conversion_resistant() -> bool:
+	return true
 
 
 # --- The bigger body ---------------------------------------------------------------

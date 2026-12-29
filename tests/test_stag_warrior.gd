@@ -12,6 +12,7 @@ const FARM_SCENE: PackedScene = preload("res://scenes/buildings/animal_farm.tscn
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
 const STAG_SCENE: PackedScene = preload("res://scenes/units/stag_warrior.tscn")
+const PREACHER_SCENE: PackedScene = preload("res://scenes/units/preacher.tscn")
 
 
 func _make_world(heights: PackedFloat32Array = PackedFloat32Array()) -> Dictionary:
@@ -223,6 +224,28 @@ func test_he_is_struck_at_his_rim() -> void:
 	check_near(foe.reach_dist_to(stag), 2.0 - Balance.STAG_WARRIOR_BODY_RADIUS, "distance to the rim")
 	check_near(stag.reach_dist_to(foe), 2.0, "a man is a point")
 	check_near(w.um.soa_reach[stag._idx], Balance.STAG_WARRIOR_BODY_RADIUS, "the kernels know it", 0.0001)
+	_free_world(w)
+
+
+## Conversion-resistant like a vehicle's technicians (user spec 2026-12-29): he sits down only
+## after BUFF_CONVERT_RESIST_DELAY seconds of one preacher's sermon, then it runs as usual.
+func test_he_resists_the_sermon_at_first() -> void:
+	var w: Dictionary = _make_world()
+	var at: Vector3 = w.nav.cell_to_world(Vector2i(30, 30))
+	var stag: Unit = w.um.spawn_unit(STAG_SCENE, 0, at)
+	var man: Unit = w.um.spawn_unit(WARRIOR_SCENE, 0, at + Vector3(0, 0, 10))
+	var p: Unit = w.um.spawn_unit(PREACHER_SCENE, 1, at + Vector3(2, 0, 0))
+	check(stag.is_conversion_resistant() and not man.is_conversion_resistant(), "he is, the warrior is not")
+	check(man.begin_conversion(p, 5.0), "a warrior sits down at once")
+	check(not stag.begin_conversion(p, 5.0) and stag.sermon_warming_for(p), "he does not, the sermon warms up")
+	var t: float = 0.0
+	while t < Balance.BUFF_CONVERT_RESIST_DELAY + 1.0:
+		stag._tick_buffs(TICK)
+		t += TICK
+		if stag.begin_conversion(p, 5.0):
+			break
+	check_near(t, Balance.BUFF_CONVERT_RESIST_DELAY, "after the delay he sits", TICK * 2.0)
+	check(stag.state == Unit.State.SIT and stag.converting_preacher == p, "and the conversion runs")
 	_free_world(w)
 
 

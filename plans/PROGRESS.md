@@ -16966,3 +16966,10 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
   ihre Ritualkammer ohnehin, das Baumwachstum bekommt sie erst mit ihrem Sägewerk (der Ökonom als letzte Linie, ab 200 Anhängern).
 - **Geprüft:** Ladecheck ohne Fehler, 20 betroffene Testdateien bestanden, Bild aus `tests/diag_tech_tree_look.gd`. Danach die ganze Testsuite in acht
   Teilen: 27096 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
+
+## Hirschkrieger bekehrungsresistent (2026-12-29)
+
+- **Nutzervorgabe:** dauerhaft bekehrungsresistent wie ein Techniker auf einem Bodenfahrzeug: ein Prediger muss 3 s auf ihn einreden, bevor er sich
+  setzt, danach läuft die Bekehrung normal. Neuer Haken `Unit.is_conversion_resistant()`, `StagWarrior` antwortet immer mit ja; Handbuch ergänzt.
+- **Verworfen:** Feuerresistenz dazu, der Nutzer hält beides zusammen für zu stark.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in acht Teilen 27101 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
