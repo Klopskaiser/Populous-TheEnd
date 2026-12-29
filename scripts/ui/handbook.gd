@@ -435,7 +435,7 @@ static func _building_text(id: StringName) -> String:
 		&"watchtower":
 			return "%d Plätze für Kampfeinheiten oder die Schamanin (keine Braves). Wer darin steht, " \
 				% Watchtower.CREW_CAPACITY \
-				+ "schießt, predigt oder zaubert mit +%s m Reichweite und ist geschützt." \
+				+ "schießt, predigt oder zaubert mit +%s m Reichweite und ist vor jedem Schaden geschützt." \
 				% _num(Watchtower.TOWER_RANGE_BONUS) \
 				+ " Solange er besetzt ist, kann keine gegnerische " \
 				+ "Schamanin auf ein Ziel in %s m Umkreis zaubern." % _num(Watchtower.SPELL_WARD_RADIUS) \
@@ -466,8 +466,8 @@ static func _building_text(id: StringName) -> String:
 				+ "tun sonst nichts; einer allein schießt und lädt halb so schnell. Er schießt so schnell wie der Bolzenwerfer Ausf. B, %s m weit nach " \
 				+ "allen Seiten und steil nach unten bis an den Turmfuß. Schlägt ein Bolzen steil auf, " \
 				+ "gleitet er nicht weiter, sondern macht im Umkreis von %s m %d Schaden und stößt oder " \
-				+ "wirft um. Die Besatzung bleibt bis zur zweiten Zerstörungsstufe im Turm, erst in der " \
-				+ "dritten fliegt sie hinaus; dringen Feinde im Nahkampf ein, sofort. Sonst wie der " \
+				+ "wirft um. Im Turm nimmt die Besatzung keinen Schaden. Sie fliegt bei " \
+				+ "Zerstörungsstufe drei oder beim Eindringen von Nahkämpfern hinaus. Sonst wie der " \
 				+ "Wachturm. Baubar, solange ein fertiges Sägewerk steht. Ohne fertigen verstärkten " \
 				+ "Wachturm lädt der Zauber Göttervision nicht.") % [
 					Balance.REINFORCED_WATCHTOWER_HP, Balance.WATCHTOWER_HP,
@@ -612,7 +612,9 @@ static func units_page() -> String:
 		&"firewarrior")
 	t += _entry("Prediger", "%d Leben, %s m Reichweite" % [Balance.PREACHER_HP,
 			_num(Balance.PREACHER_CONVERT_RANGE)],
-		"Bekehrt bis zu %d Gegner gleichzeitig. Ausbildung im Tempel." % Balance.PREACHER_MAX_TARGETS, &"preacher")
+		"Bekehrt bis zu %d Gegner gleichzeitig. Gibt es kein bekehrbares Ziel, greift er an. " % Balance.PREACHER_MAX_TARGETS \
+		+ "Der erste Nahkampftreffer unterbricht seine Predigt am Boden und zwingt ihn zur Gegenwehr. " \
+		+ "Unter Beschuss kann er weiterpredigen. Ausbildung im Tempel.", &"preacher")
 	t += _entry("Techniker", "%d Leben" % Balance.TECHNICIAN_HP,
 		"Baut und repariert wie ein Brave, fällt aber keine Bäume, trägt kein Holz und bemannt keine Hütte, " \
 		+ "Försterei oder Werkstatt. An Bord eines Fahrzeugs macht er es " \

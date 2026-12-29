@@ -870,17 +870,21 @@ func active_crew_count() -> int:
 
 
 ## Nearest crew member of this vehicle that a unit of `attacker_tribe` standing
-## at `from` can attack: alive, targetable, on the ground (not on a deck or
-## platform), boarded or still on its way. Used when an attack order on the
-## vehicle has to go to its crew instead (flak, foot units; 2026-12-11).
-func nearest_crew_target(from: Vector3, attacker_tribe: int) -> Unit:
+## at `from` can attack. Ground crews include reinforcements on their way.
+## Only ranged attackers can reach a ship's crew, and only boarded passengers count.
+func nearest_crew_target(from: Vector3, attacker_tribe: int, can_hit_air: bool = false) -> Unit:
+	var deck: bool = crew_rides_on_deck()
+	if deck and not can_hit_air:
+		return null
 	var best: Unit = null
 	var best_d: float = INF
 	for m in crew:
 		if not is_instance_valid(m) or m.state == State.DEAD \
 				or m.tribe_id == attacker_tribe:
 			continue
-		if not m.is_targetable() or m.rides_airborne() or m.garrison_housed or not m.in_world:
+		if not m.is_targetable() or m.garrison_housed or not m.in_world:
+			continue
+		if deck != m.rides_airborne() or (not can_hit_air and m.is_airborne()):
 			continue
 		var d: float = _flat_dist(from, m.position)
 		if d < best_d:

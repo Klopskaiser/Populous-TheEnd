@@ -703,15 +703,13 @@ var raiding_building = null
 ## Share of Balance.RAID_DPS_PER_RAIDER this unit demolishes with from the inside. 1 in
 ## every ordinary match; mission I.1 raises it for the lone werewolf (2026-12-22).
 var raid_damage_mult: float = 1.0
-## Watchtower this unit is walking to (approach) or stationed inside (phase 7h;
-## untyped: may be freed). While housed (garrison_housed) the unit is removed
-## from the world and driven by the tower.
+## Tower or hut this unit is walking to or stationed in (untyped: may be freed).
 var garrison_target = null
-## True once this unit is HOUSED inside the tower (removed from the world). It
-## then accepts no orders — the only way out is ejection (eject / storm / damage).
+## True only after admission. Tower crew stay visible and registered on the
+## platform, hut crew leave the world. Neither accepts orders until released.
 var garrison_housed: bool = false
 ## Maintained by UnitManager.register/unregister: false while the unit lives
-## INSIDE a building (trainee, forester/workshop worker, raider, tower crew).
+## INSIDE a building (trainee, forester/workshop worker, raider, hut crew).
 ## Stale attack_target references onto such a unit must drop it (it would be
 ## struck invisibly at its old spot and could be yanked out of the building's
 ## bookkeeping without ever being re-registered — the "vanished trainee" bug).
@@ -745,8 +743,11 @@ var _combat_waiting: bool = false
 ## Recently-unreachable combat targets: instance id -> ignore-until ticks-msec
 ## (Bergpass fix: scans skip these instead of re-running failing A*).
 var _unreach_targets: Dictionary = {}
-## Last unit that damaged this one (drives brave retaliation).
+## Last unit that damaged this one (kill attribution).
 var last_attacker: Unit = null
+## Source of the current counterattack, retained through a knockdown or panic.
+## For a vehicle we choose a live crew member again when we get back up.
+var _retaliation_source: Unit = null
 ## Kill statistics (2026-11-23): the tribe that harmed this unit last and whether
 ## a golem did it — plain values, because the harmer may be gone by the time the
 ## unit dies (burn, fall, drowning after the blow). -1 = nobody yet. Read by
@@ -1020,6 +1021,12 @@ func is_targetable() -> bool:
 	return in_world and not garrison_housed and not doomed and not at_mercy
 
 
+## Area attacks can find the visible crew even though they are not targetable.
+## The tower calls leave_garrison() before applying the ejecting hit.
+func is_tower_crew() -> bool:
+	return garrison_housed and garrison_target is Watchtower
+
+
 ## Drawn via the central sprite MultiMesh (UnitRenderer). The siege engine
 ## returns false and builds its own 3D model instead.
 func renders_as_sprite() -> bool:
@@ -1200,14 +1207,8 @@ func _on_combat_interrupt() -> void:
 func tick(delta: float) -> void:
 	# Stationed tower crew (phase 7h) are fully driven by the tower (position,
 	# facing, animation, fire/convert): they have no world tick of their own.
-	# The ONE exception is the burn: it still applies to them (user spec
-	# 2026-09-08 "Brand zählt") and therefore has to count DOWN normally too —
-	# without this call _burn_time froze and the flame icon plus its loop sound
-	# stayed on for the rest of the match. Panic is refused outright instead
-	# (see start_panic), so the re-assert inside _tick_burning is a no-op here.
 	if garrison_housed:
 		_tick_buffs(delta)
-		_tick_burning(delta)
 		return
 	# Corpses only decay (knockback/regen/burning already no-op when DEAD, and the
 	# pose was locked in _die): skip the four dead-weight calls per corpse per
@@ -1825,7 +1826,7 @@ func get_remaining_path() -> PackedVector3Array:
 ## the UnitManager deregisters it via the died signal. While ROLLing, death is
 ## DEFERRED: the unit only dies once the roll ends (plan 5d).
 func take_damage(amount: int, attacker = null) -> void:
-	if state == State.DEAD or at_mercy:
+	if state == State.DEAD or at_mercy or is_tower_crew():
 		return
 	if spare_life and amount >= health:
 		_beg_for_mercy()
@@ -1908,7 +1909,7 @@ func take_damage(amount: int, attacker = null) -> void:
 ## Sources without a tribe (lava, the fall itself) leave the record alone, so a
 ## unit that burns or falls to death after a blow counts for whoever struck it.
 func note_harm(source) -> void:
-	if source == null or not is_instance_valid(source):
+	if source == null or is_tower_crew() or not is_instance_valid(source):
 		return
 	var t = source.get("tribe_id")
 	if not (t is int):
@@ -2002,10 +2003,7 @@ func _die() -> void:
 	# and the second row retarget onto fresh enemies right away.
 	leave_crew()
 	clear_buffs()   # nothing may cling to a corpse (auras, spells, sermon)
-	# A unit killed INSIDE a tower (swarm sting, firestorm splash, now also the
-	# burn) kept garrison_housed = true — tick() then returned before _tick_dead
-	# and the corpse never decayed, stuck on the platform forever. The tower drops
-	# it from its crew list on its own once garrison_target is null (_prune_crew).
+	# A forced death must still release the crew slot so the corpse can decay.
 	# Deliberately NOT leave_garrison(): that hops through State.IDLE (an extra
 	# state_changed emit right before DEAD) and clears push_immune, which some
 	# units own for their own reasons. A corpse's push immunity is irrelevant —
@@ -2140,7 +2138,7 @@ func corpse_sink_depth() -> float:
 ## Small instant displacement along dir (played out via the knockback system);
 ## used by fireball knockback and melee shoves.
 func displace(dir: Vector3, dist: float) -> void:
-	if state == State.DEAD or rides_airborne():
+	if state == State.DEAD or rides_airborne() or is_tower_crew():
 		return   # deck passengers are carried by the airship, never shoved
 	if cast_locked():
 		return   # a shaman mid-incantation cannot be shoved off her spot
@@ -2157,7 +2155,7 @@ func displace(dir: Vector3, dist: float) -> void:
 ## the decayed value back into knockback_accum before it is read here).
 ## `scale` stretches the shove (the flak bolt rolls it at random, 2026-12-11).
 func apply_knockback(dir: Vector3, scale: float = 1.0) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or is_tower_crew():
 		return
 	_clear_soa_hold()
 	var dist: float = (KNOCKBACK_BASE + knockback_accum * KNOCKBACK_STACK_BONUS) * scale
@@ -2296,7 +2294,7 @@ func _roll_floor_speed(slope: float) -> float:
 ## gets back up (phase 8.2 — see _resume_after_stumble).
 func start_roll(dir: Vector3, duration: float = MINI_ROLL_DURATION,
 		initial_speed: float = 0.0, stumble: bool = false) -> void:
-	if state == State.DEAD or rides_airborne():
+	if state == State.DEAD or rides_airborne() or is_tower_crew():
 		return   # nobody tumbles across an airship deck
 	if cast_locked():
 		return   # the incantation holds: nothing but death or a tornado breaks it
@@ -2319,8 +2317,7 @@ func start_roll(dir: Vector3, duration: float = MINI_ROLL_DURATION,
 			# is a real combat roll — the saved orders are cleared like on a
 			# fresh combat roll.
 			_stumble_resume = -1
-			_on_combat_interrupt()
-			_end_attack()
+			_interrupt_for_recovery()
 			waypoint_queue.clear()
 		return
 	if stumble:
@@ -2328,8 +2325,7 @@ func start_roll(dir: Vector3, duration: float = MINI_ROLL_DURATION,
 		_on_stumble()
 	else:
 		_stumble_resume = -1
-		_on_combat_interrupt()
-		_end_attack()
+		_interrupt_for_recovery()
 		converting_preacher = null
 		conversion_progress = 0.0
 		waypoint_queue.clear()
@@ -2461,7 +2457,7 @@ func _end_roll() -> void:
 		_stumble_resume = -1
 		_resume_after_stumble(resume)
 		return
-	_set_state(State.IDLE)
+	_finish_recovery()
 
 
 ## Back on its feet after a harmless downhill stumble: continue what we were
@@ -2500,7 +2496,7 @@ func _resume_after_stumble(prev: int) -> void:
 ## rip a casting shaman out of her incantation (phase 10c, user spec).
 func throw_airborne(velocity: Vector3, fall_damage: int = 0,
 		force: bool = false) -> void:
-	if state == State.DEAD or rides_airborne():
+	if state == State.DEAD or rides_airborne() or is_tower_crew():
 		return   # deck passengers stay aboard (the ship's explode() drops them)
 	if cast_locked() and not force:
 		return
@@ -2508,8 +2504,7 @@ func throw_airborne(velocity: Vector3, fall_damage: int = 0,
 		_throw_velocity += velocity
 		_throw_fall_damage = maxi(_throw_fall_damage, fall_damage)
 		return
-	_on_combat_interrupt()
-	_end_attack()
+	_interrupt_for_recovery()
 	converting_preacher = null
 	conversion_progress = 0.0
 	waypoint_queue.clear()
@@ -2698,7 +2693,7 @@ func is_flooded_on(td: TerrainData) -> bool:
 ## renderer work needed. Vehicles keep their own sink (CrewedVehicle._sinking)
 ## and the airship ignores water entirely.
 func drown() -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or is_tower_crew():
 		return
 	if _can_swim and health > 0:
 		_start_swimming()
@@ -2779,7 +2774,7 @@ func _start_swimming() -> void:
 			_stumble_resume = -1
 			_resume_after_stumble(resume)
 		else:
-			_set_state(State.IDLE)
+			_finish_recovery()
 
 
 ## Route for a swimmer: the straight line when nothing but walkable ground and
@@ -3115,7 +3110,7 @@ func _leaves_the_disc(x: float, z: float) -> bool:
 ##
 ## Unlike drown(), the MOMENTUM is kept: the body sails on outwards and down.
 func fall_into_void(velocity: Vector3 = Vector3.ZERO) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or is_tower_crew():
 		return
 	var v: Vector3 = velocity if velocity != Vector3.ZERO else _throw_velocity
 	_knockback_remaining = Vector3.ZERO
@@ -3263,7 +3258,7 @@ func burn_fx_height() -> float:
 ## throttle fire per source (the fire ram's lives model) read its identity; the
 ## base ignores it.
 func ignite(source_pos: Vector3, _source = null) -> void:
-	if state == State.DEAD or at_mercy:
+	if state == State.DEAD or at_mercy or is_tower_crew():
 		return
 	note_harm(_source)
 	if damage_probe.is_valid():
@@ -3290,7 +3285,7 @@ var _lava_touch: float = 0.0
 ## a limit. The burn rests meanwhile (_tick_burning) and runs its full course afterwards.
 ## Fire resistance keeps its cap: the first touch costs the full hit, then its burn rate.
 func lava_contact(source_pos: Vector3, source = null) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or is_tower_crew():
 		return
 	note_harm(source)
 	if damage_probe.is_valid():
@@ -3326,7 +3321,7 @@ func lava_contact_damage() -> int:
 ## refreshes the burn (no stacking). CrewedVehicle overrides this with a real
 ## ignite (wooden vehicles catch fire properly).
 func scorch(source_pos: Vector3, _source = null) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or is_tower_crew():
 		return
 	note_harm(_source)
 	if damage_probe.is_valid():
@@ -3426,8 +3421,7 @@ func start_panic(source_pos: Vector3, duration: float = PANIC_DURATION) -> void:
 		_clear_soa_hold()   # settle the held time BEFORE refreshing the timer
 		_panic_time = maxf(_panic_time, duration)
 		return
-	_on_combat_interrupt()
-	_end_attack()
+	_interrupt_for_recovery()
 	converting_preacher = null
 	conversion_progress = 0.0
 	waypoint_queue.clear()
@@ -3443,7 +3437,7 @@ func _tick_panic(delta: float) -> void:
 	_panic_time -= delta
 	if _panic_time <= 0.0:
 		_clear_path()
-		_set_state(State.IDLE)
+		_finish_recovery()
 		return
 	# Only re-pick on the redirect timer — NOT when the path is empty. A flee
 	# hop clamped short by a cliff (or blocked entirely) exhausts its path in a
@@ -3622,7 +3616,7 @@ func begin_conversion(preacher: Unit, duration: float,
 
 ## Sitting under a preacher's spell: progress while the preacher keeps
 ## channeling in range; stand up when the spell breaks. If the preacher got
-## drawn into a fight (priest duel), the released units join in against him.
+## drawn into a fight, the released units join in against him.
 ## Beaten, not killed (spare_life). In mid-air or tumbling it finishes that first; the script
 ## lets it kneel once it lies still.
 func _beg_for_mercy() -> void:
@@ -3666,7 +3660,7 @@ func _tick_sit(delta: float) -> void:
 		_stand_up(false)
 		return
 	if p.state == State.ATTACK:
-		_stand_up(true)   # trance broken by a duel -> fight the preacher
+		_stand_up(true)   # the preacher is fighting -> trance broken
 		return
 	if _preach_disturbed_by_enemy_shaman(p):
 		# A fighting enemy shaman nearby breaks the sermon (10i, part 2).
@@ -4110,9 +4104,9 @@ func _tick_buffs(delta: float) -> void:
 	if _sermon_preacher == null:
 		return
 	# The warm-up runs on the TARGET's own clock: every attempt clears the idle
-	# timer, so progress accrues for as long as the preacher keeps at it.
+	# timer. Once the preacher fights, even the short grace period ends.
 	var p = _sermon_preacher
-	if not is_instance_valid(p) or p.state == State.DEAD:
+	if not is_instance_valid(p) or p.state == State.DEAD or p.state == State.ATTACK:
 		reset_sermon()
 		return
 	_sermon_idle += delta
@@ -4322,18 +4316,21 @@ func _wake_idle_hold() -> void:
 
 
 ## Throttled enemy scan + engage; used from IDLE and while marching (MOVE,
-## attack-move). Returns true when the unit switched into a fight. The
-## preacher overrides this to prefer converting over brawling.
+## attack-move). Returns true when the unit switched into a fight.
 func _engage_on_sight(delta: float) -> bool:
 	if not _due_to_scan(delta):
 		return false
+	return _try_engage_unit() or _try_engage_building()
+
+
+## Shared by the first sighting, retargeting and interruptions of a siege.
+## Self-defence against an active attacker takes precedence over this scan.
+func _try_engage_unit() -> bool:
 	var enemy: Unit = _scan_for_enemy(aggro_radius())
-	if enemy != null:
-		_begin_attack(enemy)
-		return true
-	# Buildings are the LOWEST-priority target: only when no enemy unit is near
-	# (phase 7g — attack-move / idle scan sieges an enemy building it can reach).
-	return _try_engage_building()
+	if enemy == null:
+		return false
+	_begin_attack(enemy)
+	return true
 
 
 ## Pursues the current target and strikes it when in range. The combat-group
@@ -4451,12 +4448,17 @@ func _do_strike(target: Unit) -> void:
 	anim_start_ms = Time.get_ticks_msec()
 	_no_combat_timer = 0.0   # dealing damage also blocks regeneration
 	var at: Vector3 = target.position
-	target.take_damage(melee_damage(kind), self)
+	target._take_melee_hit(melee_damage(kind), self)
 	if kind == &"shove" and is_instance_valid(target) and target.state != State.DEAD:
 		_apply_shove(target)
 	# Animals in the brawl take the blow as well (plans/10p stage 2: melee splash).
 	AnimalHarm.damage_in_radius(at, MELEE_RANGE, melee_damage(kind), self)
 	_emit_combat_hit(kind)
+
+
+## Only direct blows. A projectile can name the very same attacker as its source.
+func _take_melee_hit(amount: int, attacker: Unit) -> void:
+	take_damage(amount, attacker)
 
 
 ## A shove always shifts the target slightly (the brawl moves around — the
@@ -4994,11 +4996,8 @@ func _tick_no_unit_target(delta: float) -> void:
 	if attack_target != null:
 		_end_attack()   # clear a stale/dead unit target and its slot
 	if _building_target_valid():
-		if _is_combatant() and _due_to_scan(delta):
-			var enemy: Unit = _scan_for_enemy(aggro_radius())
-			if enemy != null:
-				_begin_attack(enemy)
-				return
+		if _is_combatant() and _due_to_scan(delta) and _try_engage_unit():
+			return
 		_assault_building(delta)
 		return
 	_clear_building_target()
@@ -5164,6 +5163,11 @@ func _tick_garrison(delta: float) -> void:
 func enter_garrison(tower, slot_pos: Vector3) -> void:
 	garrison_target = tower
 	garrison_housed = true
+	# Extinguish an incoming burn, including any pending lava contact.
+	_burn_time = 0.0
+	_burn_frac = 0.0
+	_lava_touch = 0.0
+	_lava_wait = 0.0
 	garrison_reached = false
 	push_immune = true
 	station_channeling = false
@@ -5244,6 +5248,7 @@ func _end_attack() -> void:
 	_clear_soa_hold()
 	_leave_combat_group()
 	attack_target = null
+	_retaliation_source = null
 	_sync_soa_target()
 	_target_ordered = false
 	_in_melee = false
@@ -5273,11 +5278,8 @@ func _retarget_or_idle() -> void:
 		if foe != null:
 			_begin_attack(foe)
 			return
-	if _is_combatant():
-		var enemy: Unit = _scan_for_enemy(aggro_radius())
-		if enemy != null:
-			_begin_attack(enemy)
-			return
+	if _is_combatant() and _try_engage_unit():
+		return
 	# No enemy unit left: keep sieging a targeted building (phase 7g) before
 	# giving up. Buildings are always the lowest-priority target.
 	if _building_target_valid():
@@ -5309,6 +5311,24 @@ func _breaks_off_vs_sitting(target: Unit) -> bool:
 	return true
 
 
+## A hit can start a counterattack and knock us down in the very same tick.
+## Release the melee slot now. A throw, landing roll and burn panic can chain.
+func _interrupt_for_recovery() -> void:
+	var source = _retaliation_source
+	_on_combat_interrupt()
+	_end_attack()
+	if is_instance_valid(source):
+		_retaliation_source = source
+
+
+func _finish_recovery() -> void:
+	var source = _retaliation_source   # may have been freed
+	_retaliation_source = null
+	_set_state(State.IDLE)
+	if state == State.IDLE and not at_mercy and is_instance_valid(source):
+		_maybe_retaliate(source)
+
+
 ## Braves fight back when hit (from idle/moving only — busy workers keep working);
 ## combatants already have a target, so this is mostly a brave hook. FLEEING
 ## units (passive move) only fall back into the fight after every
@@ -5321,25 +5341,24 @@ func _maybe_retaliate(attacker) -> void:
 	if attacker.tribe_id == tribe_id:
 		return   # friendly fire (e.g. a rescue fireball) is not retaliated
 	if attack_target != null and is_instance_valid(attack_target):
+		if attacker == attack_target or attacker == attack_target.siege_engine:
+			_retaliation_source = attacker
 		return
 	if rides_airborne():
 		return   # deck passengers never leave the airship; it returns fire itself
-	if state == State.IDLE or state == State.CREW:
-		# Siege crew defends itself, leaving its post if necessary — it stays
-		# crew (leash rule) and returns to the engine after the fight.
-		# Fire-ram crew is immune to ranged distraction (user spec): it only
-		# defends against direct melee pressure.
-		if state == State.CREW and siege_engine != null \
-				and is_instance_valid(siege_engine) \
-				and siege_engine.crew_defends_melee_only() \
-				and _flat_dist(position, attacker.position) > FLEE_MELEE_RANGE:
-			return
-		_begin_attack(attacker)
+	# Ranged hits must not pull a crew member away from a ground vehicle,
+	# even when a knockdown temporarily replaces the CREW state.
+	if is_instance_valid(siege_engine) and siege_engine.crew_defends_melee_only() \
+			and _flat_dist(position, attacker.position) > FLEE_MELEE_RANGE:
+		return
+	if state == State.ROLL or state == State.THROWN or state == State.PANIC:
+		if _stumble_resume < 0 and not _target_valid(_retaliation_source):
+			_retaliation_source = attacker
+		return
+	if state == State.IDLE or state == State.CREW or (state == State.MOVE and move_aggressive):
+		_counterattack(attacker)
 		return
 	if state != State.MOVE:
-		return
-	if move_aggressive:
-		_begin_attack(attacker)
 		return
 	# Fleeing: only melee-range pressure counts, and only every n-th hit.
 	if _flat_dist(position, attacker.position) > FLEE_MELEE_RANGE:
@@ -5347,7 +5366,19 @@ func _maybe_retaliate(attacker) -> void:
 	_flee_hits += 1
 	if _flee_hits >= FLEE_RETALIATE_HITS:
 		_flee_hits = 0
-		_begin_attack(attacker)
+		_counterattack(attacker)
+
+
+func _counterattack(attacker: Unit) -> void:
+	var target: Unit = attacker
+	if attacker is CrewedVehicle and not attacker.is_targetable() \
+			and not _may_target_vehicle(attacker):
+		target = attacker.nearest_crew_target(position, tribe_id, _is_ranged())
+		if target == null:
+			return
+	_begin_attack(target)
+	if attack_target == target:
+		_retaliation_source = attacker
 
 
 ## Nearest enemy in radius, scored by the group-slot cost (free enemies and

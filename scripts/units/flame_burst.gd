@@ -40,7 +40,8 @@ static func apply(source: Unit, origin: Vector3, forward: Vector3, struck: Dicti
 			if not near.has(big):
 				near.append(big)
 		for u in near:
-			if u == source or u.state == Unit.State.DEAD:
+			# A sheltered unit can still be hit later in this burst after ejection.
+			if u == source or u.state == Unit.State.DEAD or u.is_tower_crew():
 				continue
 			if u.state == Unit.State.THROWN or u.rides_airborne():
 				continue   # airborne units pass over the flames

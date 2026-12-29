@@ -39,6 +39,7 @@ class TickCache extends RefCounted:
 	# --- units ---
 	var population: int = 0
 	var brave_count: int = 0
+	var braves_in_training: int = 0
 	var army_count: int = 0
 	## StringName -> int for warrior/stag_warrior/firewarrior/preacher.
 	var kind_counts: Dictionary = {}
@@ -701,8 +702,11 @@ func tick_ai() -> void:
 	# Own golems sit down among many enemies (from 30 m) and get up again (2026-11-21).
 	if golem_ai != null:
 		golem_ai.tick(cache.golems, cache, threat)
-	# An attack on the own village takes priority over everything else.
-	if not threat.is_empty():
+	# Advance the order timer only once per tick. Decrementing the same countdown twice let
+	# a lone scout recall the whole wave depending on the countdown's parity.
+	var continue_wave: bool = state == AIState.State.ATTACK \
+		and int(threat.get("count", 0)) < Balance.AI_ATTACK_ABORT_ENEMIES
+	if not threat.is_empty() and not continue_wave:
 		_tick_defend(cache, threat)
 	# Spell raid (2026-11-22): the shaman takes a charged siege spell to the enemy.
 	_tick_raid(cache, threat)
@@ -716,9 +720,8 @@ func tick_ai() -> void:
 			_tick_train(cache)
 		AIState.State.ATTACK:
 			_tick_train(cache)   # keep reinforcements coming
-			# 10g: ein Spaeher am Dorfrand darf keine laufende Welle zurueckrufen.
-			if int(threat.get("count", 0)) < Balance.AI_ATTACK_ABORT_ENEMIES:
-				_tick_attack(cache)
+			if continue_wave:
+				_tick_attack(cache, threat)
 	# Fox mage (phase 10n): what training left of the surplus goes into the chambers.
 	_tick_ritual(cache, serious)
 
@@ -777,6 +780,8 @@ func build_tick_cache() -> TickCache:
 		match kind:
 			&"brave":
 				cache.brave_count += 1
+				if unit.state == Unit.State.TRAIN:
+					cache.braves_in_training += 1
 				# _militia_braves and _idle_braves had identical predicates —
 				# one pool serves both. Golem haulers count as idle (2026-12-06):
 				# every AI job outranks carrying golem wood into a rack.
@@ -1643,16 +1648,19 @@ func _tick_grove_pairs(cache: TickCache) -> void:
 ## Marches the army (attack-move engages on contact) at the nearest enemy
 ## building — fallback: nearest enemy unit. Spells are cast by the global
 ## per-tick heuristic.
-func _tick_attack(cache: TickCache) -> void:
+func _tick_attack(cache: TickCache, threat: Dictionary = {}) -> void:
 	_attack_order_countdown -= 1
 	if _attack_order_countdown > 0:
 		return
 	_attack_order_countdown = ATTACK_ORDER_TICKS
-	var target: Vector3 = _attack_target_position()
+	var marching: Array[Unit] = _marching_only(cache.army)
+	if not threat.is_empty():
+		marching = _without(marching, _intercept_raiders(marching, threat))
+	var target: Vector3 = _attack_target_position(not threat.is_empty())
 	if target == Vector3.INF:
 		return
 	var squad: Array[Unit] = []
-	for u in _marching_only(cache.army):
+	for u in marching:
 		# The Genesis golem guards the village, and joins only while that is safe (2026-11-23).
 		if golem_ai == null or golem_ai.joins_wave(u):
 			squad.append(u)
@@ -1666,6 +1674,24 @@ func _tick_attack(cache: TickCache) -> void:
 		squad.append(shaman)
 	if not squad.is_empty():
 		commands.order_move(squad, target, false, true)   # attack-move
+
+
+## A small raid during a wave: send local reinforcements, never turn the
+## front line around. Keep at least half the mobile force on the offensive.
+func _intercept_raiders(marching: Array[Unit], threat: Dictionary) -> Array[Unit]:
+	var pos: Vector3 = threat["pos"]
+	var local: Array[Unit] = []
+	for u in marching:
+		if not (u is CrewedVehicle) and not (u is Golem) and u.can_take_orders() \
+				and _near_home(u.position):
+			local.append(u)
+	local.sort_custom(func(a: Unit, b: Unit) -> bool:
+		return a.position.distance_squared_to(pos) < b.position.distance_squared_to(pos))
+	var count: int = mini(int(threat["count"]) + 1, marching.size() / 2)
+	var guards: Array[Unit] = local.slice(0, count)
+	if not guards.is_empty():
+		commands.order_move(guards, pos, false, true)
+	return guards
 
 
 # --- Terrain unblocking (attack path via landbridge/sink) --------------------------
@@ -1927,6 +1953,8 @@ func _detect_threat() -> Dictionary:
 	for unit in unit_manager.get_units_in_radius(anchor_world, radius):
 		if unit.tribe_id == tribe.id or unit.state == Unit.State.DEAD or not _sees(unit):
 			continue
+		if unit is CrewedVehicle and not unit.auto_attackable():
+			continue
 		if not _in_own_territory(unit.position, unit.tribe_id, anchor_world):
 			continue
 		# An enemy golem weighs by its health (2026-11-21), not as one man.
@@ -2065,15 +2093,15 @@ func _marching_only(squad: Array[Unit]) -> Array[Unit]:
 ## existing "nearest enemy unit" fallback takes over — and that is exactly the
 ## 10d defeat chain: last follower dies -> the circle sinks itself -> the shaman
 ## dies -> the tribe is out.
-func _attack_target_position() -> Vector3:
+func _attack_target_position(ignore_raiders: bool = false) -> Vector3:
 	# The chosen target tribe first (2026-12-05, _update_target_tribe); the old
 	# "nearest enemy anything" stays the fallback.
 	var only: int = tribe.ai_target_tribe
 	var aimed: Vector3 = Vector3.INF
 	if only >= 0:
-		aimed = _nearest_target_of(only)
+		aimed = _nearest_target_of(only, ignore_raiders)
 	if aimed == Vector3.INF:
-		aimed = _nearest_target_of(-1)
+		aimed = _nearest_target_of(-1, ignore_raiders)
 	# Ward breaking (phase 10m): a target under a manned enemy watchtower is out of
 	# the shaman's reach — the wave goes for that tower first.
 	_ward_tower = _warding_tower_at(aimed)
@@ -2144,7 +2172,7 @@ static func _without(squad: Array[Unit], taken: Array[Unit]) -> Array[Unit]:
 
 ## Nearest attackable building of tribe `only` (-1: any enemy) to the own anchor,
 ## else its nearest attackable unit; INF without any.
-func _nearest_target_of(only: int) -> Vector3:
+func _nearest_target_of(only: int, ignore_raiders: bool = false) -> Vector3:
 	var anchor_world: Vector3 = nav_grid.cell_to_world(base_anchor) \
 		if nav_grid != null else Vector3.ZERO
 	var best: Vector3 = Vector3.INF
@@ -2174,6 +2202,13 @@ func _nearest_target_of(only: int) -> Vector3:
 			best = rec["pos"]
 	if best != Vector3.INF or unit_manager == null:
 		return best
+	# Before discovering the first hut, a scout can be the only visible
+	# enemy. Explore the remembered site instead, until we see it ourselves.
+	if ignore_raiders:
+		for rec in _fog_memory():
+			if rec["site"] and (only < 0 or rec["tribe"] == only) \
+					and not fog.is_visible(tribe.id, rec["pos"]):
+				return rec["pos"]
 	for unit in unit_manager.units:
 		if not is_instance_valid(unit) or unit.tribe_id == tribe.id \
 				or unit.state == Unit.State.DEAD or not _sees(unit):
@@ -3826,11 +3861,21 @@ func _tick_hut_rallies(cache: TickCache) -> void:
 			camp = _camp_for(cache, kind)
 		if camp != null:
 			camps.append(camp)
+	# On long approaches, keep the village growing once its home guard stands.
+	# Trainees are already committed while they are still walking to camp.
+	var below_guard: bool = _below_guard(cache)
+	var boost: bool = cache.brave_count - cache.braves_in_training > _min_economy(cache) \
+		and (below_guard or cache.population >= Balance.AI_DISTANT_BUILDUP_POP \
+			or _arena_span() < Balance.AI_DISTANT_BASE)
+	var share_build: float = Balance.AI_TRAINING_SURPLUS_BUILD if boost \
+		else personality.training_share_build
+	var share_army: float = Balance.AI_TRAINING_SURPLUS_ARMY if boost \
+		else personality.training_share_army
 	var share: float = AIState.training_hut_share(state, cache.army_count,
-		attack_wave_size, personality.training_share_build, personality.training_share_army)
+		attack_wave_size, share_build, share_army)
 	# Below the home guard the huts feed the camps at the army share, even in BUILD.
-	if _below_guard(cache):
-		share = maxf(share, personality.training_share_army)
+	if below_guard:
+		share = maxf(share, share_army)
 	# floori, never ceil: rounding UP would route every hut of a one-hut tribe and
 	# leave it without a single free brave.
 	var wanted: int = clampi(int(floor(float(cache.usable_huts) * share)),

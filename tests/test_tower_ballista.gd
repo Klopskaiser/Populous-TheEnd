@@ -112,7 +112,7 @@ func test_a_damaged_tower_takes_crew_and_is_repaired() -> void:
 func test_a_catapult_stone_throws_nobody_out_before_stage_three() -> void:
 	var w: Dictionary = _make_world()
 	var t: ReinforcedWatchtower = _tower(w)
-	_man(w, t, [WARRIOR_SCENE, WARRIOR_SCENE])
+	var crew: Array = _man(w, t, [WARRIOR_SCENE, FIREWARRIOR_SCENE])
 	check(t.holds_occupants_after(1) and t.holds_occupants_after(2) and not t.holds_occupants_after(3),
 		"holds two stages")
 	for i in range(3):
@@ -123,6 +123,13 @@ func test_a_catapult_stone_throws_nobody_out_before_stage_three() -> void:
 		shot.terrain_data = w.td
 		shot.target_pos = t.center_world()
 		shot._impact()
+		w.um.tick(TICK)   # include the stone's lava puddle
+		for u in crew:
+			if i < 2:
+				check(u.health == u.max_health and not u.is_burning(), "stone and lava spare the crew")
+				check(u.state == Unit.State.GARRISON, "the shockwave cannot topple the crew")
+			else:
+				check(not u.garrison_housed and u.health < u.max_health, "the ejecting stone hurts")
 		check(t.crew_count() == (2 if i < 2 else 0), "stone %d: %d in the tower" % [i + 1, t.crew_count()])
 		shot.free()
 	_free_world(w)

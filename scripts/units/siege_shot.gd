@@ -309,7 +309,7 @@ func _shockwave(center: Vector3, radius: float, reaches_deck: bool) -> void:
 	var widest: float = maxf(maxf(Balance.GOLEM_BODY_HALF_WIDTH * Golem.max_size_factor(),
 		DemonGolem.max_body_radius()), maxf(GenesisGolem.max_body_radius(), AngelGolem.max_body_radius()))
 	for u in unit_manager.get_units_in_radius(center, radius + widest):
-		if u.state == Unit.State.DEAD or u == shooter:
+		if u.state == Unit.State.DEAD or u == shooter or u.is_tower_crew():
 			continue
 		if not reaches_deck and u.rides_airborne():
 			continue

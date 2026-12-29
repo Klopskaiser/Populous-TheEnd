@@ -17004,3 +17004,79 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
   Einkommen bei 800 Anhängern 27,0 statt 30,0 Mana/s, bei 1000 30,3 statt 35,2. Die KI rechnet mit ihrem Einkommen und brauchte keine Änderung.
 - **Zurückgestellt:** Ritualkammer 18 statt 20 Mana je zwei Opfer; sie ist mit 1,5 s je Opfer am selben Tag schon deutlich schwächer geworden.
 - **Geprüft:** Ladecheck ohne Fehler, alle 117 Testdateien (27145 Prüfungen) bestanden. Keine Partie gespielt.
+
+## Skirmish-KI – Verstärkung und Abwehr kleiner Überfälle (2026-12-29)
+
+- Die drei Wesen behalten ihre Baufolge, Armeemischung und Angriffsschwellen. Bei Arbeiterüberschuss schicken
+  mehr Hütten den Nachwuchs direkt zur Ausbildung. Ab 150 m Basisabstand hat der Ausbau nach der Hauswache
+  bis 120 Anhänger Vorrang. Die genauen Regeln stehen in `docs/game_spec.md` §7.
+- Angriff und Abwehr zählten denselben Timer teils zweimal herunter. Ein einzelner Späher konnte so die ganze
+  Welle umkehren lassen. Jetzt fangen nahe Fußtruppen kleine Überfälle ab. Neutrale Geräte lösen keinen Alarm aus.
+- In den Vorversuchen half die schnellere Ausbildung mehr als eine größere erste Welle oder ein dauerhaft
+  bevorzugter Blitz. Die Versuchsversion ohne Rücksicht auf die Entfernung gewann 12 der 20 Duelle bei
+  5 Niederlagen und 3 offenen Partien. Auf Flusstal und Seenland hatte sie nach 300 s im Mittel 101,3 Anhänger.
+  Mit der späteren Verstärkung nach Aufbau der Hauswache waren es 136,5 in den sechs entsprechenden Partien.
+- **Vergleich mit `4fdbd5c`** in Godot 4.7.1, headless. Je Paar dieselbe Karte, derselbe Seed, dasselbe Wesen
+  und dieselbe Schamanin, mit Seitenwechsel, Nebel, Tieren und Unterwuchs. Eine temporäre Unterklasse in der
+  Testkopie führte für den Gegner die bisherigen Entscheidungen aus. `tests/diag_ai_match.gd` erkennt jetzt
+  das Ausscheiden nach der Spielregel. Zeitlimit 900 s, kein Punktesieg. Die Ergebnisse können trotz gleichem
+  Seed zwischen Läufen schwanken.
+- **Endfassung** gewann 9 Partien und verlor 3, 8 blieben offen. Nach 150 s hatte sie im Mittel
+  13,8 Armeestärke gegenüber 7,1 bei der bisherigen KI. Auf den beiden größeren Karten gab es keinen Sieg
+  innerhalb des Zeitlimits. Auch eine Übermacht findet den letzten Gegner nicht immer (Insel, Seed 19,
+  neue KI als Stamm 0, zum Schluss 989 gegen 1 Anhänger).
+- **Prüfung** in einer vollständigen Testkopie wegen lokal fehlender Dateien. Ladecheck bestanden,
+  117 Testdateien mit 27.170 bestandenen Prüfungen, darunter 939 zur KI. Die Headless-Meldungen aus
+  Gebäudeoptik, Minimap und Statusdarstellung treten ebenfalls auf `4fdbd5c` auf. Ein Vierer-Test
+  (Insel, Seed 77) lief nach dem Ausscheiden von Stamm 0 bei 285 s bis zum Zeitlimit von 300 s weiter.
+
+| Karte | Seed | Wesen | Schamanin | Neue KI als Stamm 0 | Neue KI als Stamm 1 |
+|---|---:|---|---|---|---|
+| flusstal | 321 | defensive | fairy_queen | offen (900 s) | offen (900 s) |
+| island | 1337 | aggressive | werewolf | Niederlage (430 s) | Sieg (341 s) |
+| island | 151 | defensive | fox_mage | Sieg (412 s) | Sieg (472 s) |
+| island | 19 | economic | lamia | offen (900 s) | Sieg (456 s) |
+| island | 7 | aggressive | classic | Sieg (331 s) | Sieg (299 s) |
+| plateau | 23 | economic | harpy | offen (900 s) | Sieg (347 s) |
+| plateau | 42 | aggressive | classic | Niederlage (726 s) | Sieg (524 s) |
+| plateau | 63 | aggressive | lamia | Sieg (584 s) | offen (900 s) |
+| seenland | 31 | defensive | werewolf | offen (900 s) | Niederlage (748 s) |
+| seenland | 91 | economic | dragon_maid | offen (900 s) | offen (900 s) |
+
+## Prediger am Boden und Hirschkrieger (2026-12-29)
+
+- `Preacher._try_engage_unit` bevorzugt bekehrbare Gegner bei automatischer Zielwahl, auch nach einem
+  Kampf. Ein gegnerischer Prediger allein bricht die Predigt nicht mehr. Die Störung durch eine
+  kämpfende Schamanin bleibt bestehen.
+- `Unit._do_strike` meldet direkte Schläge, Tritte und Schubser über `_take_melee_hit`. Der erste
+  Treffer zwingt den Prediger zur Gegenwehr. Zuhörer stehen auf, der Vorlauf bei resistenten
+  Einheiten verfällt. Ein neuer Angriffsbefehl kann im Nahkampf keine Bekehrung starten.
+  Reiner Fernkampfschaden unterbricht die Predigt nicht.
+- In den Kontrollläufen wechselte der Prediger bei allen 100 ersten Treffern des Hirschkriegers
+  zur Gegenwehr. Nach 93 von 100 Feuerballtreffern predigte er weiter, fünfmal rollte er und
+  zweimal wurde er weggeschleudert.
+- Godot 4.7.1, headless, flaches Gelände, 30 Hz, höchstens 30 s, Seeds ab 452 je Aufstellung.
+  Nur in der zweiten Testkopie betrug der Vorlauf für Hirschkrieger 2 s. Im Spiel bleiben es 3 s.
+  Ein Sieg der Verteidiger bedeutet, dass alle gegnerischen Hirschkrieger tot oder bekehrt sind.
+  K steht für Krieger und P für Prediger. Die Spalten zählen gewonnene Gefechte.
+
+| Hirschkrieger | Verteidiger | Runden je Variante | 3 s | 2 s |
+|---:|---|---:|---:|---:|
+| 1 | 1 P | 500 | 0 | 0 |
+| 1 | 2 P | 500 | 25 | 101 |
+| 1 | 1 K + 1 P | 500 | 54 | 155 |
+| 1 | 2 K + 1 P | 500 | 500 | 500 |
+| 1 | 1 K + 2 P | 500 | 109 | 251 |
+| 2 | 2 K + 2 P | 500 | 32 | 188 |
+| 4 | 4 K + 4 P | 200 | 9 | 72 |
+| 8 | 8 K + 8 P | 200 | 2 | 69 |
+
+In den ersten sechs Aufstellungen griff jeder Hirschkrieger zunächst einen Krieger in 3 m
+Abstand an, ohne Krieger den ersten Prediger in 5 m Abstand. Bei 1 K + 1 P endeten 54 bzw.
+148 Kämpfe mit einer Bekehrung, sieben weitere Siege bei 2 s durch Tod des Hirschkriegers.
+In den letzten beiden Aufstellungen wählten alle ihre Ziele frei. Die Hirschkrieger rückten
+per Angriffsmarsch gegen zwei Reihen vor, mit leicht versetzten Startpositionen. Bei acht
+Hirschkriegern und 2 s blieben drei Runden offen. Alle anderen endeten innerhalb von 30 s.
+
+Ladecheck und 27.179 Prüfungen in 117 Testdateien bestanden. Die Testkopie ergänzt lokal
+fehlende Testdateien aus Git. Dieselben Headless-Meldungen wie vor der Änderung.

@@ -110,7 +110,7 @@ Einkommen ohne Abnehmer (alles voll oder abgeschaltet) verfällt.
 | **Krieger** | 120 | 4,0 m/s | Nahkampf ×2,5 | Stärkster Nahkämpfer; schubst nie, tritt in 35 % der Schläge. Aggro-Radius 8 m (gegen Goleminnen wie bei allen Fußeinheiten und der Feuerramme ab Rand des Zielkreises, seit 2026-12-25). |
 | **Hirschkrieger** (Naturhain, aus **2 Braves**; seit 2026-12-29) | 200 | **6,0 m/s** | Nahkampf ×4,0; 65 % Schlag / 35 % Tritt, kein Schubser | 1,5-mal so groß wie die anderen. Größeres Ziel: Angreifer und Schützen erreichen ihn 0,45 m vor der Körpermitte; Flächenzauber messen wie bei allen zur Mitte. **Bekehrungsresistent** (2026-12-29, wie Techniker an Bord): erst 3 s Predigt, dann beginnt die Bekehrung. Aggro wie der Krieger. |
 | **Feuerkrieger** | 60 | 4,0 m/s | Feuerball: 10 HP (Einheiten) / 5 HP (Gebäude), Reichweite 9 m, alle 1,4 s, dazu **Flächenschaden 3 HP (30 %) im Umkreis 1,3 m** | Fernkämpfer; großer Aggro-Radius (13 m). Kann Wachtürme bemannen (+3 m Reichweite). Der Flächenschaden trifft **nur Feinde** und schleudert Umstehende nicht (Phase 10i); Fahrzeuge sind ausgenommen, sie haben eigene Schadensmodelle. Der Radius folgt der Einheitengeometrie — 1,2 m fasst genau ein 6er-Pack (max. 1,10 m breit) bzw. eine Nahkampfgruppe (0,9-m-Ring), die Nachbargruppe (2,2 m Abstand) bleibt außen. Gemessen **flach in XZ**: ein senkrechter Zylinder, ein Bodeneinschlag trifft also auch Fliegende darüber. **Die Wirkung skaliert mit der Dichte** — im 200er-Klumpen nimmt fast jeder Ball ~3 Umstehende mit, bei 20 gegen 20 meist keinen: Feuerkrieger sind bewusst eine Masseneinheit. |
-| **Prediger** | 85 | 4,0 m/s | konvertiert statt zu kämpfen | **Bekehrt bis zu 10 Feinde gleichzeitig** pro Prediger, auch im Turm und auf dem Luftschiff (Reichweite am Boden 5 m, Dauer zufällig 4–9 s). Mehrere Prediger verteilen sich auf verschiedene Ziele; Einheiten **in Bekehrung sind kein gültiges Ziel** für Nah-/Fernkampf (Katapult ausgenommen). **Eine kämpfende feindliche Schamanin im Umkreis von 6 m unterbricht die Predigt** (Phase 10i): laufende Bekehrungen brechen ab und verlieren ihren Fortschritt, neue beginnen nicht — und das gilt für **alle** Prediger in ihrem Radius, nicht nur den, den sie angreift. „Kämpfend" heißt: sie schlägt zu oder wird im Nahkampf angegriffen; bloßes Herumstehen stört nicht. |
+| **Prediger** | 90 | 4,0 m/s | bekehrt bevorzugt, wehrt sich im Nahkampf | **Bekehrt bis zu 10 Feinde gleichzeitig** pro Prediger, auch im Turm und auf dem Luftschiff (Reichweite am Boden 5 m, Dauer zufällig 4–9 s). Ohne bekehrbares Ziel greift er an. Am Boden bricht der erste direkte Nahkampftreffer die Predigt ab. Der Prediger wehrt sich und kann währenddessen niemanden bekehren. Reiner Fernkampfschaden unterbricht ihn nicht. Mehrere Prediger verteilen sich auf verschiedene Ziele; Einheiten **in Bekehrung sind kein gültiges Ziel** für Nah-/Fernkampf (Katapult ausgenommen). **Eine kämpfende feindliche Schamanin im Umkreis von 6 m unterbricht die Predigt** (Phase 10i): laufende Bekehrungen brechen ab und verlieren ihren Fortschritt, neue beginnen nicht — und das gilt für **alle** Prediger in ihrem Radius, nicht nur den, den sie angreift. „Kämpfend" heißt: sie schlägt zu oder wird im Nahkampf angegriffen; bloßes Herumstehen stört nicht. |
 | **Schamanin** | 240 (4× Brave) | 4,0 m/s | Nahkampf ×2,0; einzige Zauberwirkerin (Wind-up 0,5 s) | Genau eine pro Stamm. Stirbt sie, **respawnt** sie nach **20 s** am Reinkarnationsplatz; der Stamm des Tötenden erhält einmalig **10 %** der Manaproduktion einer Minute des getöteten Stammes. Im Skirmish wählbar als Werwölfin, Harpie, Fuchsmagierin, Lamia, Drachenmaid oder Feenkönigin mit eigenen Boni (Tabelle unten). |
 | **Katapult** | — (nicht direkt angreifbar) | 2,0 m/s | Schuss: Reichweite 3–16 m, Aggro 22 m, gegen Goleminnen beides ab Rand des Zielkreises (seit 2026-12-25) und +2 m je volle 10 m Höhe; Einschlag 30 HP im 3,5-m-Radius (**Friendly Fire!**, eigene Einheiten seit 2026-12-12 nur 15); Gebäude +1 Zerstörungsstufe; Raider im eigenen Gebäude: 30 HP + Rauswurf | Fahrzeug mit Crew (bis 6): Schuss-Cooldown 6 s bei 2 Crew → 2,5 s bei voller Crew. Dreht wie die Feuerramme mit 2 rad/s und schießt erst ausgerichtet; gegen laufende Einheiten **Vorhalt** (Zielgeschwindigkeit × Flugzeit, Stein fliegt fest 12 m/s — Techniker ändern nur die Nachladezeit). Bekämpft wird die **Crew**, nicht das Fahrzeug; ein unbemanntes Katapult kann jeder Stamm übernehmen. |
 | **Bolzenwerfer Ausf. A** (Werft, 5 Holz; bis 2026-12-11 „Armbrust-Flak“, bis 2026-12-21 „Bolzenwerfer“) | — (nicht direkt angreifbar) | 3,5 m/s | Angriff 14 m (Mindestabstand 0,5 m ab der Turmachse, seit 2026-12-12; vorher 1,5 m ab der Wagenmitte), fährt er ein Ziel an, rückt er auf 12 m heran; Aggro 16 m (was er von hier trifft zuerst: Einheit, dann Gebäude; erst dann fährt er einer Einheit bis 16 m nach; abgestellt hält er die Stellung, solange er von dort etwas trifft, seit 2026-12-13), Bolzen fliegt 14 m; 160 Schuss/min (seit 2026-12-12, vorher 150; unabhängig von der Besatzung), Magazin 25 (seit 2026-12-12 abends, davor 20, 30), Nachladen 4 s mit 4 Mann, 6 s mit 3, 8 s mit 2 (auch nach derselben Zeit ohne Schuss); Volltreffer 20 HP (≤ 0,5 m neben der Bahn, seit 2026-12-12 abends, vorher 0,4 m), Streifschaden 10 HP (≤ 0,7 m, vorher 0,6 m; seit 2026-12-12 abends, davor 5 HP, ursprünglich 10 HP / 3 HP bei 0,3 / 0,5 m); durchschlägt bis zu 6 Einheiten oder Bäume (Baum: Volltreffer kostet eine Wachstumsstufe ohne Holz, auf der letzten Stufe gefällt; seit 2026-12-12); Gebäude 5 HP und Panzer 10 HP pro Bolzen (auch Ausf. B und Turmbolzen); **Friendly Fire!** (eigene Einheiten seit 2026-12-12 halber Schaden, aufgerundet: 10 / 5) | Besatzung bis 4 (1 fahren, 2 feuern). Zum Feuern 1 s abstellen (seit 2026-12-12, vorher 0,5 s), zum Fahren 0,5 s aufnehmen (automatisch); Schalter „Verankern“: bleibt abgestellt, bis man ihn ausschaltet, fährt nicht und schießt nur im Schwenkbereich (nur mit eigener Besatzung); abgestellt bleibt der Wagen stehen und nur der Drehturm schwenkt, ±100° mit 5 rad/s; ein Ziel außerhalb: aufnehmen, Wagen drehen (2 rad/s), wieder abstellen (seit 2026-12-12, vorher drehte der ganze Wagen mit 8 rad/s). Vorhalt wie das Katapult. Schwenkfeuer (seit 2026-12-12): der Bolzen fliegt entlang der Armbrust, gefeuert wird, sobald diese Linie das Ziel bis 0,7 m verfehlt, also schon für einen Streifschuss (nah früh im Schwenk, weit genau). Bolzen gleitet 0,9 m über dem Boden, Wände stoppen ihn, in Gebäude fliegt er die halbe Schnittlänge; geschossen wird nur bei freier Linie. Trefferreaktion wie der Feuerkrieger-Feuerball mit Zufall in den Stärken: 20 % keine, 5 % Uppercut, 25 % Umwerfen, 50 % Schubser; rollt das Ziel schon: 20 % keine, 10 % Uppercut, 55 % weiterrollen, 15 % lenken (seit 2026-12-12). Techniker: der erste wie auf der Feuerramme (+33 % Tempo, Resistenzen) und +1 m Reichweite (schießt und Bolzen fliegt 15 m, Heranfahren bleibt 12 m; seit 2026-12-12), jeder weitere −20 % Nachladezeit und +15 % Feuerrate. Auf Befehl gegen ein Fahrzeug schießt er dessen Besatzung ab; Luftschiffe nie. Zerstört (schon beim ersten Feuertreffer) explodiert er sofort wie die Feuerramme: 30 HP + Rückstoß im Feld 3 m breit, 2 m vor / 4 m hinter der Mitte, Gebäude +1 Zerstörungsstufe (**Friendly Fire!**). |
@@ -289,6 +289,12 @@ Trainingszeit kommt die Kampfeinheit heraus und läuft zum **Rally Point**.
 Rally Points sind für alle Gebäude per Rechtsklick setzbar (bei Selektion
 mehrerer Gebäude für alle gleichzeitig).
 
+**Skirmish-KI (2026-12-29)** prüft alle 10 Sekunden die Arbeitskräfte. Bei Überschuss leiten
+60–90 % der Hütten den Nachwuchs direkt in die Ausbildung. Mindestens eine Hütte bleibt frei.
+Ab 150 m Abstand zum nächsten Gegner gilt nach Aufbau der Hauswache bis zu 120 Anhängern wieder
+der normale Anteil des jeweiligen Wesens. Kleine Überfälle während einer Angriffswelle fangen
+nahe Kämpfer ab. Ab fünf Gegnern nach Kampfgewicht hat die Dorfverteidigung Vorrang.
+
 **Bauen über Bäumen (2026-12-10):** ein Bauplatz darf auf Bäumen liegen; die Arbeiter fällen sie
 zuerst, erst dann wird eingeebnet. Startbasen und KI-Platzsuche verlangen weiter freien Boden.
 
@@ -338,6 +344,9 @@ Gebäude haben **4 Zerstörungsstufen** (`Building.destruction_stage()`), je
   innen ab — **6 HP/s je Raider**, max. **15** gleichzeitig (Wachturm: 5).
   Katapultbeschuss auf das **eigene** geraidete Gebäude wirft Raider lebend
   hinaus (30 HP Schaden je Treffer, kostet das eigene Gebäude 1 Stufe).
+- **Turmbesatzung** ist auf der Plattform beider Wachtürme vor jedem Schaden geschützt.
+  Beim Einzug erlischt ein bestehender Brand. Der Schutz endet beim Verlassen des Turms.
+  Schon der Treffer, der die Besatzung hinauswirft, kann sie verletzen.
 - **Insassen bei Beschuss:** Schaltet **Fernkampf** (Feuerkrieger, Katapult)
   ein besetztes Gebäude aus, werden die Insassen hinausgeworfen und rollen vom
   Gebäude weg — mit **1 Brave-Leben (60 HP) Schaden**, plus dem üblichen
@@ -360,6 +369,12 @@ Schaden wird flach von den HP abgezogen. Variation entsteht auf Angreiferseite:
   nur zu 4 %). Angriffs-Cooldown: **0,8 s** zwischen zwei Schlägen.
 - **Kampfgruppen:** Maximal **3 Nahkampf-Angreifer** gleichzeitig pro Ziel;
   weitere warten in zweiter Reihe und rücken nach.
+- **Gegenwehr bei Beschuss** funktioniert auch außerhalb des eigenen Aggroradius.
+  Untätige Einheiten und Einheiten auf Angriffsmarsch greifen den Schützen an.
+  Bei Katapult, **Bolzenwerfer Ausf. A** und Feuerramme wählen sie das nächste
+  angreifbare Besatzungsmitglied. Beim **Bolzenwerfer Ausf. B** und beim
+  **Dampfpanzer** greifen sie das Fahrzeug selbst an, auch nach einem Niederschlag.
+  Ein normaler Marschbefehl erlaubt weiterhin den Rückzug unter Beschuss.
 - **Regeneration:** **8 s** nach dem letzten Kampfkontakt heilen Einheiten mit
   **2 HP/s** selbst.
 - **Klippensturz:** Wer über eine Kante (≥ 1,6 m Höhendifferenz) gestoßen wird
@@ -370,10 +385,12 @@ Schaden wird flach von den HP abgezogen. Variation entsteht auf Angreiferseite:
 ### Statuseffekte
 
 Alle vier Effekte machen die Einheit **unsteuerbar** (sie nimmt keine Befehle
-an, bis der Effekt endet). Panik und Rollen brechen den laufenden Kampf ab und
-**löschen die Wegpunkt-Route** — die Einheit steht danach untätig (`IDLE`) da
-und braucht neue Befehle. Auch eine laufende Bekehrung durch einen Prediger
-wird zurückgesetzt. Angreifbar bleibt die Einheit währenddessen normal.
+an, bis der Effekt endet). Panik und Rollen unterbrechen den Kampf und
+**löschen die Wegpunkt-Route**. Nach dem Aufstehen oder dem Ende der Panik
+nimmt die Einheit die Gegenwehr wieder auf, sofern der Angreifer noch feindlich
+und angreifbar ist. Bei Fahrzeugen prüft sie die Besatzung erneut. Ein Treffer
+während des Sturzes kann die Gegenwehr ebenfalls auslösen. Eine laufende Bekehrung
+durch einen Prediger wird zurückgesetzt. Die Einheit bleibt angreifbar.
 
 **Panik** — Auslöser: Insektenschwarm (6 s) und Brand (für die Brenndauer).
 - Die Einheit flieht in kurzen, zufällig wechselnden Richtungshüpfern **von der
@@ -381,8 +398,8 @@ wird zurückgesetzt. Angreifbar bleibt die Einheit währenddessen normal.
   wehrt sich nicht.
 - Erneute Panik **verlängert** den Timer (kein Stapeln).
 - Die **Schamanin ist immun** — sie brennt z. B. stehend weiter und bleibt
-  steuerbar. Geschleuderte/rollende Einheiten beenden erst ihren Sturz/Roller,
-  Panik greift dann nicht mehr rückwirkend.
+  steuerbar. Geschleuderte oder rollende Einheiten beenden erst ihren Sturz.
+  Brennen sie danach noch, fliehen sie für die restliche Brenndauer.
 
 **Rollen** — Auslöser: Schubser im Nahkampf (25 % Umwerf-Chance), Landung nach
 Feuerball-/Tornado-Schleudern, Blitz (angrenzende Einheiten), Klippensturz,

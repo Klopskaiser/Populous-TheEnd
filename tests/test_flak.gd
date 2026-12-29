@@ -325,10 +325,15 @@ func test_target_beyond_the_arc_turns_the_frame() -> void:
 	flak.facing = Vector3(0, 0, 1)
 	var enemy: Unit = _tough(w, 1, Vector3(40, 0, 68))   # straight ahead
 	flak.order_attack(enemy)
+	# Move the target before the first bolt lands. Otherwise it can rush the
+	# crew in retaliation and interrupt the turn this test is measuring.
 	for i in range(15):
 		_tick_world(w)
+		if flak.mode == CrossbowFlak.Mode.DEPLOYED:
+			break
 	check(flak.mode == CrossbowFlak.Mode.DEPLOYED, "deployed against the target ahead")
 	enemy.position = Vector3(41, 0, 52)   # behind, beyond the arc
+	enemy._sync_soa_pos()
 	var fired: int = flak.ammo
 	_tick_world(w)
 	_tick_world(w)

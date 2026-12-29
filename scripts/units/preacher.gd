@@ -3,10 +3,9 @@ class_name Preacher extends Unit
 ## Converter unit trained at the temple (Tempel). Pacifies nearby enemy units
 ## (they sit down and are converted to his tribe after a random per-target
 ## time) while he stands and channels (CAST state, cast animation). Never
-## converts shamans or other preachers; an enemy preacher in range triggers a
-## melee PRIEST DUEL instead — the trance breaks and the released units join
-## the fight against him (handled in Unit._tick_sit). Slightly tougher than a
-## brave; brawls at brave strength.
+## converts shamans or other preachers. A direct melee hit breaks the trance
+## and the released units join the fight against him (Unit._tick_sit).
+## Slightly tougher than a brave; brawls at brave strength.
 
 ## Conversion (channel) range — deliberately below the firewarrior's
 ## FIRE_RANGE, so fireballs can interrupt conversions from outside.
@@ -99,24 +98,24 @@ func _tick_state(delta: float) -> void:
 		super._tick_state(delta)
 
 
-## Prefer converting over brawling — normal enemies pull the preacher into
-## CAST (approach + channel); preachers/shamans are attacked in melee. Runs
-## from IDLE and while marching (attack-move, Unit._tick_move). Multiple
-## preachers spread out: the approach focus prefers a target no other own
-## preacher is already handling (phase 7i).
-func _engage_on_sight(delta: float) -> bool:
-	if not _due_to_scan(delta):
+## A direct blow forces a ground preacher to defend himself, even on the
+## approach to an ordered target. Damage alone (e.g. a fireball) does not.
+func _take_melee_hit(amount: int, attacker: Unit) -> void:
+	super._take_melee_hit(amount, attacker)
+	if state == State.CAST and attacker.tribe_id != tribe_id:
+		_convert_target = null
+		_begin_attack(attacker)
+
+
+## Prefer a convertible even when an immune unit is closer. With a fighting
+## enemy shaman nearby no sermon can start, so use normal combat priorities.
+func _try_engage_unit() -> bool:
+	if tribe != null and tribe.holds_fire:
 		return false
-	var enemy: Unit = _scan_for_enemy(AGGRO_RADIUS)
-	if enemy == null:
-		return _try_engage_building()   # lowest-priority fallback (phase 7g)
-	if enemy.is_conversion_immune():
-		_begin_attack(enemy)   # priest duel (or shaman) -> melee
-		return true
-	# Convertible: prefer an unclaimed target so preachers fan out instead of
-	# piling onto the same crowd (falls back to the nearest if all are claimed).
 	var focus: Unit = _pick_convert_focus()
-	_set_convert_target(focus if focus != null else enemy)
+	if focus == null or _preach_disturbed_by_enemy_shaman(self):
+		return super._try_engage_unit()
+	_set_convert_target(focus)
 	_set_state(State.CAST)
 	return true
 
@@ -177,6 +176,10 @@ func order_attack(enemy: Unit) -> void:
 	if enemy != null and is_instance_valid(enemy) and enemy.state != State.DEAD \
 			and enemy.tribe_id != tribe_id and not enemy.is_conversion_immune() \
 			and not enemy.is_airborne():
+		# A repeated AI/player order cannot restart the sermon between blows.
+		if state == State.ATTACK and _unit_target_attackable(attack_target) \
+				and reach_dist_to(attack_target) <= MELEE_RANGE:
+			return
 		_end_attack()   # clears _target_ordered — re-set it below (sticky order)
 		_set_convert_target(enemy)
 		_target_ordered = true   # march to THIS one; the auto-scan must not drop it
@@ -206,7 +209,7 @@ func _engage_assault_foe(foe: Unit) -> void:
 
 
 ## CAST: channel on everything convertible in range; walk toward the focus
-## target while nobody is in range; duel enemy preachers that come close.
+## target while nobody is in range.
 func _tick_convert(delta: float) -> void:
 	# Explicit order (right-click / AI / TribeCommands): march to the ordered
 	# target and pacify it, regardless of the local auto-scan. Without this the
@@ -235,7 +238,7 @@ func _tick_convert(delta: float) -> void:
 	if _due_to_scan(delta):
 		_refresh_conversion()
 		if state != State.CAST:
-			return   # switched to duel/idle during the refresh
+			return   # switched to combat/idle during the refresh
 	var t = _convert_target
 	if t != null and is_instance_valid(t) and t.state != State.DEAD:
 		if _flat_dist(position, t.position) > CONVERT_RANGE * 0.85:
@@ -306,22 +309,10 @@ func _refresh_conversion() -> void:
 		if not u.is_targetable():
 			continue
 		# Airship passengers (and whirled bodies) are no legitimate target
-		# either: begin_conversion refuses them, so latching on here only
-		# pinned this preacher on something that can never say yes (user bug —
-		# it stood channelling under a passing ship). Asked BEFORE the duel
-		# check on purpose: a flying priest is out of melee reach as well,
-		# _begin_attack would refuse him anyway.
-		if u.is_airborne():
+		# either. A nearby rival must actually land a blow to break the sermon.
+		if u.is_airborne() or u.is_conversion_immune():
 			continue
 		var d: float = _flat_dist(position, u.position)
-		if u.is_conversion_immune():
-			# An enemy priest in range breaks the channel: melee duel. The
-			# sitting units stand up and join in (see Unit._tick_sit).
-			if u is Preacher and d <= CONVERT_RANGE:
-				_convert_target = null
-				_begin_attack(u)
-				return
-			continue
 		if d <= CONVERT_RANGE:
 			if u.state == State.SIT:
 				# Already sitting: only one under MY spell keeps me here. A unit
@@ -330,9 +321,7 @@ func _refresh_conversion() -> void:
 					responsible = true
 				continue
 			# In range and NOT a peer's victim: this one is mine to work on, so I
-			# stay and channel (responsible) even if fight-inertia holds the actual
-			# pacify for a scan — leaving now would let it hit me and drag me into
-			# a melee it never gets converted from (regression fix).
+			# stay and channel even if fight inertia delays sitting for a scan.
 			responsible = true
 			if u.state == State.ATTACK and randf() < FIGHT_INERTIA_CHANCE:
 				continue
@@ -353,10 +342,10 @@ func _refresh_conversion() -> void:
 	if nearest != null:
 		_set_convert_target(nearest)
 		return
-	# Nothing of my own to convert (everyone in range is a peer's already, and
-	# nothing free is near): resume a building assault or the pending
-	# (attack-)move, else go idle — do NOT stand channeling over another
-	# preacher's victim.
+	# Only immune enemies or another preacher's sitting victims remain.
+	_convert_target = null
+	if super._try_engage_unit():
+		return
 	_resume_route_or_idle()
 
 
@@ -365,10 +354,7 @@ func _refresh_conversion() -> void:
 ## idle. Until 2026-09-06 every CAST exit was a bare IDLE — the attack-move's
 ## waypoint_queue survived untouched, but nothing ever restarted it, so a preacher
 ## sent on an attack-move stopped for good after its first conversion (user
-## report) and a patrol route broke at the first sermon. Deliberately NOT the
-## base _retarget_or_idle: that scans and _begin_attack()s the nearest enemy,
-## which for a preacher means brawling a convertible instead of preaching — the
-## resumed march re-enters CAST itself via _tick_move -> _engage_on_sight.
+## report) and a patrol route broke at the first sermon.
 func _resume_route_or_idle() -> void:
 	_convert_target = null
 	if _building_target_valid():

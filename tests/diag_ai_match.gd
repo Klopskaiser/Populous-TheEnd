@@ -6,7 +6,8 @@ extends SceneTree
 ## Fahrzeuge, Armee, Zustand und die Zauber JE STAMM. KEIN test_-Praefix, laeuft also
 ## nicht in der Suite; urteilt nicht, liefert Zahlen.
 ##
-##   godot --headless -s res://tests/diag_ai_match.gd -- map=insel sim=1200 report=300
+##   godot --headless -s res://tests/diag_ai_match.gd -- map=island sim=1200 report=300
+##   ... -- tribes=2   (Duell bis zur Entscheidung oder zum Zeitlimit)
 ##   ... -- personalities=aggressive,economic,defensive,economic seed=7
 ##   ... -- shamans=werewolf,harpy,fox_mage,lamia   (Phase 10n, sonst klassisch)
 ##   ... -- animals=0   (ohne Tiere; seit 2026-12-21 wie im Skirmish mit Tieren und KI-Jagd)
@@ -24,6 +25,7 @@ extends SceneTree
 # (keine Brut, Bevoelkerung haengt bei 21; gefunden 2026-12-21). main.gd laedt
 # ueber main.tscn in der richtigen Reihenfolge.
 const HUT_SCENE: PackedScene = preload("res://scenes/buildings/hut.tscn")
+const GameStateScript: GDScript = preload("res://scripts/core/game_state.gd")
 const BRAVE_SCENE: PackedScene = preload("res://scenes/units/brave.tscn")
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
 const SITE_SCENE: PackedScene = preload("res://scenes/buildings/reincarnation_site.tscn")
@@ -32,7 +34,7 @@ const START_BRAVES: int = 20
 
 
 func _initialize() -> void:
-	var map_id: String = "insel"
+	var map_id: String = "island"
 	var sim: float = 1200.0
 	var report: float = 300.0
 	var seed_value: int = 4242
@@ -63,6 +65,7 @@ func _initialize() -> void:
 		elif a.begins_with("personalities="):
 			for k in a.trim_prefix("personalities=").split(","):
 				kinds.append(String(k))
+	if map_id == "insel": map_id = "island"   # old command-line example
 	seed(seed_value)
 	var td: TerrainData = MapGenerator.create_terrain(map_id, seed_value)
 	var nav: NavGrid = NavGrid.new(td)
@@ -140,7 +143,8 @@ func _initialize() -> void:
 		print("  KI %d: %s, Schamanin %s" % [ai.tribe.id, _personality_name(ai),
 			ShamanKind.display_name(ai.tribe.shaman_kind)])
 	var frames: int = int(sim / TICK)
-	var report_frames: int = int(report / TICK)
+	var report_frames: int = maxi(1, int(report / TICK))
+	var survivors: Array[Tribe] = tribes.duplicate()
 	var ai_accum: float = 0.0
 	var t0: int = Time.get_ticks_msec()
 	var fog_us: int = 0
@@ -149,7 +153,7 @@ func _initialize() -> void:
 		weather.tick(TICK)
 		um.tick_units(TICK)
 		um.tick(TICK); bm.tick(TICK); tm.tick(TICK)
-		for t in tribes: t.tick(TICK)
+		for t in survivors: t.tick(TICK)
 		var fog_t: int = Time.get_ticks_usec()
 		if am != null:
 			am.tick(TICK)
@@ -162,6 +166,16 @@ func _initialize() -> void:
 		ai_accum += TICK
 		if ai_accum >= 1.0:
 			ai_accum -= 1.0
+			# No human player here. Keep going after tribe 0 falls.
+			for i in range(survivors.size() - 1, -1, -1):
+				var t: Tribe = survivors[i]
+				if GameStateScript.is_tribe_defeated(t):
+					t.eliminate()
+					survivors.remove_at(i)
+					print("Stamm %d ausgeschieden nach %.0f s" % [t.id, (f + 1) * TICK])
+			if survivors.size() <= 1:
+				_report((f + 1) * TICK, ais, tribes)
+				break
 			for ai in ais: ai.tick_ai()
 		if (f + 1) % report_frames == 0:
 			_report(float(f + 1) * TICK, ais, tribes)
@@ -183,9 +197,20 @@ func _initialize() -> void:
 				print("  Nebel: gemerkte Feindgebaeude je Stamm %s; Sicht im Schnitt %.2f ms/Bild,"
 					% [",".join(mems), float(fog_us) / 1000.0 / float(f + 1)]
 					+ " schlimmstes Bild %.2f ms" % [float(fog_worst_us) / 1000.0])
+	if survivors.size() == 1:
+		print("Sieger: Stamm %d" % survivors[0].id)
+	elif survivors.is_empty():
+		print("Unentschieden: alle Stämme ausgeschieden")
+	else:
+		print("Zeitlimit erreicht: %d Stämme noch im Spiel" % survivors.size())
 	if weather_id != Weather.OFF:
 		print("Wetter %s: %d Blitzeinschläge" % [Weather.choice_name(weather_id), strikes[0]])
 	print("Laufzeit %.1f s real" % (float(Time.get_ticks_msec() - t0) / 1000.0))
+	for ai in ais: ai.free()
+	tc.free()
+	FogOfWar.active = null
+	Weather.active = null
+	weather.free()
 	fog.free()
 	quit(0)
 

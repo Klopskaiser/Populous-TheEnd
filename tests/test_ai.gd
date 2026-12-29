@@ -2381,6 +2381,64 @@ func test_ai_points_some_hut_rallies_at_training_buildings() -> void:
 	_free_world(w)
 
 
+func test_surplus_rallies_stop_when_workers_are_committed() -> void:
+	var w: Dictionary = _make_world()
+	var tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, tribe, Vector2i(40, 40))
+	var camp: TrainingBuilding = w.building_manager.place(WARRIOR_CAMP_SCENE,
+		tribe, Vector2i(50, 40), 0, true) as TrainingBuilding
+	for i in range(6):
+		w.building_manager.place(HUT_SCENE, tribe, Vector2i(30 + i * 5, 50), 0, true)
+	var workers: Array[Unit] = []
+	for i in range(12):
+		workers.append(w.unit_manager.spawn_unit(BRAVE_SCENE, 1, Vector3(30 + i, 5, 36)))
+	ai.state = AIState.State.TRAIN
+	ai._tick_count = Balance.AI_HUT_RALLY_TICK_INTERVAL
+	ai._arena_span_cache = Balance.AI_DISTANT_BASE - 1.0
+	ai._arena_span_tick = ai._tick_count
+	ai._tick_hut_rallies(ai.build_tick_cache())
+	check(AIController.dbg_hut_rallies == 5, "surplus and no army: five of six huts train")
+	w.commands.order_train(camp, workers.slice(0, 4))
+	var cache: AIController.TickCache = ai.build_tick_cache()
+	check(cache.braves_in_training == 4, "braves walking to camp are already committed")
+	ai._tick_count += Balance.AI_HUT_RALLY_TICK_INTERVAL
+	ai._tick_hut_rallies(cache)
+	check(AIController.dbg_hut_rallies == 3, "at the economy floor: normal routing again")
+	ai.free()
+	_free_world(w)
+
+
+func test_distant_base_allows_growth_after_forming_a_guard() -> void:
+	var w: Dictionary = _make_world()
+	var tribe: Tribe = w.tribes[1]
+	var ai: AIController = _make_ai(w, tribe, Vector2i(40, 40))
+	ai.apply_personality(AIPersonality.economic())
+	w.building_manager.place(WARRIOR_CAMP_SCENE, tribe, Vector2i(50, 40), 0, true)
+	for i in range(6):
+		w.building_manager.place(HUT_SCENE, tribe, Vector2i(30 + i * 5, 50), 0, true)
+	ai.state = AIState.State.TRAIN
+	ai.attack_wave_size = ai.personality.first_wave
+	ai._tick_count = Balance.AI_HUT_RALLY_TICK_INTERVAL
+	ai._arena_span_cache = Balance.AI_DISTANT_BASE
+	ai._arena_span_tick = ai._tick_count
+	var cache: AIController.TickCache = ai.build_tick_cache()
+	cache.population = Balance.AI_DISTANT_BUILDUP_POP - 1
+	cache.army_count = ai.personality.guard_size(cache.population) - 1
+	cache.brave_count = cache.population - cache.army_count
+	ai._tick_hut_rallies(cache)
+	check(AIController.dbg_hut_rallies == 5, "even far from the enemy, fill the guard first")
+	cache.army_count += 1
+	cache.brave_count -= 1
+	ai._tick_hut_rallies(cache)
+	check(AIController.dbg_hut_rallies < 3, "guard ready: leave more huts to the economy")
+	cache.population += 1
+	cache.brave_count += 1
+	ai._tick_hut_rallies(cache)
+	check(AIController.dbg_hut_rallies >= 3, "village established: reinforce the army again")
+	ai.free()
+	_free_world(w)
+
+
 func test_ai_hut_rallies_need_a_usable_camp() -> void:
 	var w: Dictionary = _make_world()
 	var tribe: Tribe = w.tribes[1]
@@ -2760,6 +2818,49 @@ func test_enemy_inside_our_territory_is_a_threat() -> void:
 	w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, w.nav.cell_to_world(mine + Vector2i(2, 2)))
 	check(not ai._detect_threat().is_empty(),
 		"ein Gegner IN unserem Gebiet ist sehr wohl eine Bedrohung")
+	ai.free()
+	_free_world(w)
+
+
+func test_scout_does_not_recall_the_wave_under_fog() -> void:
+	var w: Dictionary = _make_world()
+	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(30, 30))
+	w.building_manager.place(SITE_SCENE, w.tribes[0], Vector2i(95, 30), 0, true)
+	var shaman: Unit = w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(30, 5, 30))
+	var troops: Array[Unit] = []
+	for x in [31, 32, 33, 60, 61, 62]:
+		troops.append(w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(x, 5, 32)))
+	w.unit_manager.spawn_unit(preload("res://scenes/units/siege_engine.tscn"),
+		0, Vector3(34, 5, 34))
+	check(ai._detect_threat().is_empty(), "an abandoned catapult is no threat")
+	w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(28, 5, 32))
+	ai.fog = FogOfWar.new()
+	ai.fog.setup(w.td.size, w.tribes, w.unit_manager, w.building_manager, true)
+	ai.fog.reveal_start_sites()
+	ai.fog.refresh_all()
+	ai.state = AIState.State.ATTACK
+	for delay in [1, 2]:
+		ai._attack_order_countdown = delay
+		for i in range(delay):
+			ai.tick_ai()
+		check(ai._attack_order_countdown == AIController.ATTACK_ORDER_TICKS,
+			"only one countdown per tick, start %d" % delay)
+		for i in range(troops.size()):
+			var route: Array[Vector3] = troops[i].waypoint_queue
+			check(not route.is_empty() and (route[0].x < 40 if i < 2 else route[0].x > 80),
+				"only the two closest fighters intercept the scout, fighter %d" % i)
+		check(not shaman.waypoint_queue.is_empty() and shaman.waypoint_queue[0].x > 80,
+			"the shaman stays with the wave headed for the remembered site")
+	for i in range(Balance.AI_ATTACK_ABORT_ENEMIES - 1):
+		w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(28, 5, 33 + i))
+	ai.fog.refresh_all()
+	ai._attack_order_countdown = 1
+	ai.tick_ai()
+	check(not shaman.waypoint_queue.is_empty() and shaman.waypoint_queue[0].x < 40,
+		"a real invasion calls the shaman back")
+	check(not troops.back().waypoint_queue.is_empty() and troops.back().waypoint_queue[0].x < 40,
+		"the front line comes back too")
+	ai.fog.free()
 	ai.free()
 	_free_world(w)
 

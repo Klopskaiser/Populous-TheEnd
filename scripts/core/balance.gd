@@ -3434,6 +3434,14 @@ const AI_CAMP_BACKLOG_TICKS: int = 15
 ## Werkstattbesatzung) und die Wirtschaft stirbt ohne Fehlermeldung.
 const AI_TRAINING_HUT_SHARE_BUILD: float = 0.25
 const AI_TRAINING_HUT_SHARE_ARMY: float = 0.60
+## Bei genügend Arbeitskräften mehr Nachwuchs direkt ausbilden, besonders
+## wenn die nächste Welle noch nicht steht.
+const AI_TRAINING_SURPLUS_BUILD: float = 0.60
+const AI_TRAINING_SURPLUS_ARMY: float = 0.90
+## Bei langen Anmarschwegen zuerst die Hauswache aufstellen, danach bis
+## zu dieser Bevölkerung mit den normalen Anteilen weiter ausbilden.
+const AI_DISTANT_BASE: float = 150.0
+const AI_DISTANT_BUILDUP_POP: int = 120
 ## Die Zuordnung ist träge: ein wandernder Rally Point schickt den Bravestrom
 ## zwischen den Lagern hin und her.
 const AI_HUT_RALLY_TICK_INTERVAL: int = 10

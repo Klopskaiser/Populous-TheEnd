@@ -274,6 +274,50 @@ func test_listener_limit_per_preacher_including_warmup() -> void:
 	_free_world(w)
 
 
+## A rival nearby is no reason to abandon a convertible. Only once the stag
+## is gone does the preacher have to fight the rival.
+func test_sermon_has_priority_over_a_closer_rival() -> void:
+	var w: Dictionary = _make_world()
+	var at: Vector3 = w.nav.cell_to_world(Vector2i(30, 30))
+	var p: Preacher = w.um.spawn_unit(PREACHER_SCENE, 1, at) as Preacher
+	var rival: Unit = w.um.spawn_unit(PREACHER_SCENE, 0, at + Vector3(2, 0, 0))
+	var stag: Unit = w.um.spawn_unit(STAG_SCENE, 0, at + Vector3(4, 0, 0))
+	p._engage_on_sight(1.0)
+	check(p.state == Unit.State.CAST and p._convert_target == stag, "the stag takes priority")
+	p._refresh_conversion()
+	check(stag.sermon_warming_for(p), "the rival's presence alone does not interrupt")
+	stag.convert_to_tribe(p.tribe)
+	p._refresh_conversion()
+	check(p.state == Unit.State.ATTACK and p.attack_target == rival, "only the rival remains")
+	_free_world(w)
+
+
+func test_direct_hit_breaks_sermon_and_forces_defence() -> void:
+	var w: Dictionary = _make_world()
+	var at: Vector3 = w.nav.cell_to_world(Vector2i(30, 30))
+	var p: Preacher = w.um.spawn_unit(PREACHER_SCENE, 1, at) as Preacher
+	var stag: Unit = w.um.spawn_unit(STAG_SCENE, 0, at + Vector3(1, 0, 0))
+	var brave: Unit = w.um.spawn_unit(BRAVE_SCENE, 0, at + Vector3(3, 0, 0))
+	var shooter: Unit = w.um.spawn_unit(preload("res://scenes/units/firewarrior.tscn"),
+		0, at + Vector3(7, 0, 0))
+	p._engage_on_sight(1.0)
+	p._refresh_conversion()
+	check(stag.sermon_warming_for(p) and brave.state == Unit.State.SIT, "both hear the sermon")
+	p.take_damage(5, shooter)
+	brave._tick_sit(TICK)
+	check(p.state == Unit.State.CAST and brave.conversion_progress > 0.0, "ranged damage alone is harmless to the sermon")
+	stag.order_attack(p)
+	stag._tick_attack(TICK)
+	check(p.state == Unit.State.ATTACK and p.attack_target == stag, "the first blow forces defence")
+	brave._tick_sit(TICK)
+	stag._tick_buffs(TICK)
+	check(brave.state != Unit.State.SIT and brave.conversion_progress == 0.0, "the listener stands up")
+	check(not stag.sermon_warming_for(p), "the interrupted warm-up no longer reserves the stag")
+	p.order_attack(brave)
+	check(p.state == Unit.State.ATTACK and p.attack_target == stag, "orders cannot restart a sermon in melee")
+	_free_world(w)
+
+
 ## One Hirschkrieger beats a warrior, most of the time two at once.
 func test_he_beats_a_warrior() -> void:
 	var w: Dictionary = _make_world()

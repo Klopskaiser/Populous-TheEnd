@@ -510,50 +510,68 @@ func test_garrisoned_crew_never_panics() -> void:
 	_free_world(w)
 
 
-## Nutzervorgabe zum selben Bug: "Brand zaehlt, aber es muss eben nach der
-## normalen Zeit enden." Der Brand laeuft also weiter — und weil Unit.tick fuer
-## stationierte Einheiten _tick_burning aufruft, zaehlt er auch normal ab.
-func test_garrisoned_crew_burns_and_the_burn_runs_out() -> void:
+func test_tower_protects_only_while_housed() -> void:
 	var w: Dictionary = _make_world()
 	var tower: Watchtower = _tower(w, w.tribe0)
-	var warrior: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, Vector3(31, 0, 32))
-	tower.admit_crew(warrior)
-	var hp_before: int = warrior.health
-	warrior.ignite(Vector3(31, 0, 34))
-	check(warrior.is_burning(), "die Turmbesatzung brennt")
-	check(warrior.state == Unit.State.GARRISON, "aber sie paniert deswegen nicht")
-	for i in range(int(Unit.BURN_DURATION / TICK) + 10):
-		w.unit_manager.tick_units(TICK)
-		w.unit_manager.tick(TICK)
-		w.bm.tick(TICK)
-	check(not warrior.is_burning(),
-		"der Brand endet nach BURN_DURATION (%.1f s) statt einzufrieren"
-			% Unit.BURN_DURATION)
-	check(warrior.health < hp_before,
-		"und hat unterwegs Schaden gemacht (%d -> %d)" % [hp_before, warrior.health])
-	check(warrior.state == Unit.State.GARRISON and warrior in tower.crew,
-		"danach ist sie wieder normale Besatzung")
+	var u: Unit = w.unit_manager.spawn_unit(SHAMAN_SCENE, 0, tower.edge_spawn_position())
+	u.order_garrison(tower)
+	var hp: int = u.health
+	u.take_damage(1)
+	u.scorch(u.position)
+	check(u.health == hp - 1 and u.is_burning(), "still vulnerable on approach")
+	check(tower.admit_crew(u), "burning shaman admitted")
+	check(not u.is_burning(), "entering the tower puts out an existing fire")
+	u.ignite(u.position)
+	u.scorch(u.position)
+	u.lava_contact(u.position)
+	u.take_damage(hp)
+	u.start_roll(Vector3.RIGHT)
+	u.throw_airborne(Vector3.UP, 10, true)
+	u.tick(TICK)
+	check(u.health == hp - 1 and not u.is_burning(), "no damage or fire on the platform")
+	check(u.state == Unit.State.GARRISON and u.garrison_housed, "no roll or throw on the platform")
+	tower.eject_crew(0)
+	u.lava_contact(u.position)
+	check(u.health == hp - 1 - u.lava_contact_damage() and u.is_burning(),
+		"lava hurts and ignites immediately after leaving")
 	_free_world(w)
 
 
-## Dritter Zweig desselben Einfrier-Fehlers: eine IM Turm getoetete Einheit
-## behielt garrison_housed = true, Unit.tick stieg weiter vor _tick_dead aus und
-## die Leiche verrottete nie — sie klebte fuer den Rest der Partie auf der
-## Plattform. Durch den Brandtod (oben) ist der Fall jetzt haeufig erreichbar.
+func test_fire_ram_burns_the_tower_but_spares_its_crew() -> void:
+	var w: Dictionary = _make_world()
+	var tower: Watchtower = _tower(w, w.tribe0)
+	var centre: Vector3 = tower.center_world()
+	var ram: FireRam = w.unit_manager.spawn_unit(preload("res://scenes/units/fire_ram.tscn"),
+		1, centre - Vector3(0, 0, 4)) as FireRam
+	var crew: Unit = w.unit_manager.spawn_unit(FIREWARRIOR_SCENE, 0, tower.edge_spawn_position())
+	check(tower.admit_crew(crew), "firewarrior admitted")
+	var ground: Unit = w.unit_manager.spawn_unit(WARRIOR_SCENE, 0, centre - Vector3(0, 0, 2))
+	var contact: float = FlameBurst.CHECK_INTERVAL * FlameBurst.CONTACT_FACTOR
+	var checks_per_stage: int = ceili(Balance.LAVA_BUILDING_STAGE_TIME / contact)
+	for i in range(checks_per_stage):
+		ram._apply_flames()
+	check(ground.is_burning() and ground.health < ground.max_health, "jet hits the ground unit")
+	check(tower.destruction_stage() == 1 and crew.garrison_housed, "jet damages the tower")
+	check(crew.health == crew.max_health and not crew.is_burning(), "jet spares the crew")
+	ram._burst_struck.clear()   # second burst reaches the ejection stage
+	for i in range(checks_per_stage):
+		ram._apply_flames()
+	check(tower.destruction_stage() == 2 and not crew.garrison_housed, "second burst ejects the crew")
+	ram._apply_flames()
+	check(crew.health == crew.max_health - FireRam.BURST_DAMAGE and crew.is_burning(),
+		"the same jet can hit the crew once outside")
+	_free_world(w)
+
+
+## Even a forced death must release the crew slot so the corpse can decay.
 func test_crew_killed_inside_the_tower_decays() -> void:
 	var w: Dictionary = _make_world()
 	var tower: Watchtower = _tower(w, w.tribe0)
 	var fire: Unit = w.unit_manager.spawn_unit(FIREWARRIOR_SCENE, 0, Vector3(31, 0, 32))
 	tower.admit_crew(fire)
-	# 20 Kontaktschaden + 60 Brandschaden > 65 LP: der Feuerkrieger stirbt im Turm.
-	fire.ignite(Vector3(31, 0, 34))
-	var ticks: int = 0
-	while fire.state != Unit.State.DEAD and ticks < 200:
-		w.unit_manager.tick_units(TICK)
-		w.unit_manager.tick(TICK)
-		w.bm.tick(TICK)
-		ticks += 1
-	check(fire.state == Unit.State.DEAD, "die Besatzung stirbt am Brand im Turm")
+	fire.health = 0
+	fire._die()
+	w.bm.tick(TICK)
 	check(not fire.garrison_housed,
 		"der Tod loest die Stationierung — sonst tickt die Leiche nie")
 	check(not (fire in tower.crew), "der Turm hat sie aus der Besatzung geworfen")

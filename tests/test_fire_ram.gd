@@ -1067,6 +1067,9 @@ func test_ram_measures_a_golem_by_her_rim() -> void:
 	for _i in range(200):
 		_pin_giant(g, at)
 		_tick_world(w)
+		# Measure at ignition. The giant can then kill the crew and the fire expires.
+		if g.is_burning():
+			break
 	var gap: float = ram.reach_dist_to(g)
 	var standoff: float = FireRam.FIRE_RANGE * FireRam.HOLD_RANGE_FRAC
 	check(absf(gap - standoff) <= 0.7, "she stops %.1f m before the rim (stand-off %.1f)" % [gap, standoff])
