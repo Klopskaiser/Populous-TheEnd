@@ -1058,6 +1058,7 @@ Vier Arten: sonnig (wie zuvor), neblig, Regen, Sturm. Nacht und Beleuchtung sind
 | **Brave (Gefolgsmann)** | Basis-Einheit. Sammelt **passiv Holz** und baut Gebäude aus. Wird von Hütten gespawnt. |
 | **Techniker** | Ausbildung in der **Ausbildungshalle** (7 s seit 2026-12-10, davor 8 s, bis 2026-11-21 10 s). Werte wie ein Brave, aber **70 LP** (Nutzervorgabe 2026-12-07; 65 seit 2026-11-17, Brave 60), Nahkampf **50 % Tritt / 50 % Schlag** (kein Schubser). Zivil **baut und repariert** er wie ein Brave, **fällt aber nie einen Baum** und **bemannt keine Hütten** — er verbaut nur Holz, das schon in Reichweite liegt (Stapel/Holzstation). Sein Wert liegt an Bord: **jedes Fahrzeug mit mindestens einem Techniker fährt 33 % schneller** (einmalig, stapelt nicht — außer auf der Feuerramme: dort seit 2026-11-21 +5 % je weiterem Techniker, 4er-Crew +48 %). **Katapult:** vom ersten Techniker **keine** Feuerrate, stattdessen sind **die Techniker an Bord** (nur sie) feuer-, panik- und bekehrungsresistent wie auf der Feuerramme (Nutzervorgabe 2026-12-12, `SiegeEngine.crew_aura_for`; vorher +20 % Feuerrate vom ersten, bis 2026-11-21 +33 %), **+15 % je weiterem, additiv** (6er-Crew = +75 %, vorher +95 %), und der erste bringt **+1 m Reichweite** (`TECHNICIAN_SIEGE_RANGE_BONUS`, auch im Reichweitenring). **Feuerramme:** vom ersten **kein** Feuerratenbonus — stattdessen sind **die Techniker an Bord** (nur sie) feuer-, panik- und bekehrungsresistent; jeder weitere gibt +12 % (4er-Crew = +36 %; bis 2026-11-21 +10 %). **Luftschiff:** repariert die Hülle wie die Feuerramme ihre Feuer-Leben (1 Trefferpunkt je 30 s, bei `AIRSHIP_HULL_HITS = 2` also genau ein zurückgewinnbarer Treffer, das Hüllenfeuer geht dabei aus), und **jeder Techniker nach dem ersten** gibt **allen Insassen** einen **Stärke**-Stack (×1,8 je Stapel seit 2026-11-21, vorher ×1,5). Boni zählen nur für Techniker, die wirklich am Posten sind (dieselben Bedingungen wie `active_crew_count`) — ein bekehrter, panischer oder zu Fuß kämpfender Techniker zählt nicht. **Ein BRENNENDER Techniker auf der Feuerramme schon** (2026-09-10): die Ramme fährt durch ihren eigenen Flammenkegel und zündet dabei ihre Besatzung an, und mit der Feuerresistenz ist das folgenlos (5 statt 15 HP/s, keine Panik) — sie bedient und feuert weiter, statt die Ramme neutral werden zu lassen. Die Ausnahme hängt am **Buff**, nicht an der Einheitenart: ein brennender Brave auf derselben Ramme fällt wie bisher aus. Seit 2026-12-12 bleiben brennende Techniker auch auf Katapult und Bolzenwerfer am Posten, weil sie dort dieselbe Aura bekommen; auf dem Luftschiff gibt es sie nicht. **„Mit Technikern besetzen“** (Nutzervorgabe 2026-12-07, Knopf im Besatzungsreiter jedes eigenen Fahrzeugs, `CrewedVehicle.crew_with_technicians`, `TribeCommands.order_crew_technicians`): freie Techniker des Stammes im Umkreis von `Balance.VEHICLE_TECH_SWAP_RADIUS` (15 m; stehend oder laufend, keiner anderen Besatzung zugeteilt, nicht im Nahkampf), nächste zuerst, tauschen mit den Nicht-Technikern der Besatzung den Platz und füllen danach freie Plätze bis zur Höchstbesatzung auf. Reichen die Techniker nicht, gehen zuerst Braves, dann Krieger, Prediger, Feuerkrieger (`TECH_SWAP_ORDER`); die Schamanin wird nie ausgetauscht. Ein Ersetzter läuft dorthin, wo sein Techniker stand; vom Luftschiff wird er unter dem Schiff abgesetzt (`drop_member`). **Nicht im Kampf** (`is_in_combat`): eigenes Angriffsziel oder Gebäudeziel, Luftschiff mit befohlenem Ziel, ein Besatzungsmitglied kämpft zu Fuß, steht im Nahkampf oder feuert/predigt vom Deck — der Knopf ist dann grau. |
 | **Krieger** | Nahkampf-Einheit. Ausbildung in der **Kaserne** (Krieger-Trainingslager). Nahkampf-Multiplikator **2,5 x Brave** (2026-09-07, vorher 3,0), dafuer haeufiger der harte Tritt: **65 % Schlag / 35 % Tritt**, er **schubst nicht mehr**. |
+| **Hirschkrieger** | Schnelle, schwere Nahkampf-Einheit des Naturzweigs, halb Hirsch, halb Affe (Nutzervorgabe 2026-12-29). Aus **2 Braves** im **Naturhain** (§5). 200 LP, 6 m/s, Nahkampf **4 x Brave**, 65 % Schlag / 35 % Tritt. Einzelheiten unten „Hirschkrieger“. |
 | **Feuerkrieger** | Fernkampf-Einheit (Feuerbälle). Ausbildung im **Feuertempel** (Feuerkrieger-Trainingslager). **Zielwahl: Reichweite schlägt Priorität** (2026-09-06, `Firewarrior._retarget_by_reach`/`_scan_for_enemy`): ein Priester **innerhalb** der Feuerreichweite (9 m, seit 2026-09-06; vorher 8) geht immer vor; steht das Ziel außer Reichweite, wird geschossen, wer schon in Reichweite steht, statt zu verfolgen; erst wenn niemand schießbar ist, wird ein Priester bis zum Aggro-Radius (13 m) gejagt. Vorher zog ein Priester irgendwo im Aggro-Radius die Feuerkrieger an den Gegnern vor ihrer Nase vorbei. Der Feuerball macht **Flächenschaden** (**30 %** des Hauptschadens im Umkreis von **1,3 m**, **nur Feinde**, kein Rückstoß auf Umstehende) — ohne ihn teilten Feuerkrieger viel Schaden aus und töteten fast nichts. Der Radius ist an der Einheitengeometrie ausgerichtet: 1,3 m fasst **ein 6er-Pack** (max. 1,10 m breit) bzw. eine Nahkampfgruppe (0,9-m-Ring) und lässt die Nachbargruppe (2,2 m) draußen. Gemessen **flach in XZ**, der Bereich ist also ein senkrechter Zylinder. **Die Wirkung skaliert mit der Dichte:** im 200er-Klumpen nimmt fast jeder Ball ~3 Umstehende mit, bei 20 gegen 20 meist keinen — Feuerkrieger sind damit bewusst eine **Masseneinheit**. **Der Ball gleitet ueber den Boden** (2026-09-07, `Fireball._follow_ground_or_block`): der Boden ist eine **Untergrenze**, keine Wand — der Ball wird auf 0,8 m ueber Grund angehoben und nimmt Kuppen, Rampenkanten und Heightmap-Wellen mit, wie die Flamme der Feuerramme. Vorher flog er auf einer geraden 3D-Linie mit knapp einem Meter Bodenfreiheit und **verpuffte still** an jeder Erhebung dazwischen. Nach **unten** wird er nie gedrueckt: Schuesse vom Wachturm/Luftschiffdeck und die Jagd auf Luftziele behalten ihre Hoehe. Eine echte **Steilwand blockt weiter** — Grenze ist `TerrainData.MAX_SLOPE` (1,5 m je Meter), also genau die Begehbarkeitsgrenze: *der Ball kommt ueber alles, was eine Einheit hochlaufen koennte.* Im **Nahkampf** schubst (40 %) und tritt (60 %) er nur noch — den Faustschlag hat er nicht mehr. |
 | **Prediger** | **Konvertiert** feindliche Einheiten zum eigenen Stamm. Ausbildung im **Tempel**. Im Nahkampf **schubst** er (60 %) statt zu verletzen und **tritt gar nicht** (2026-09-07); 40 % bleiben der Faustschlag. Mehrere Prediger verteilen sich auf verschiedene Ziele; **Einheiten in Bekehrung sind kein gültiges Ziel** für Nah-/Fernkampf (Katapult ausgenommen). Eine **kämpfende feindliche Schamanin** im Umkreis von 6 m **unterbricht die Predigt** — laufende Bekehrungen brechen ab, neue beginnen nicht, und das gilt für alle Prediger in ihrem Radius. Bloßes Herumstehen stört nicht. **Gegnerische Prediger singen hörbar anders** als die eigenen (`preach_enemy` statt `preach`, Perspektive Spieler) — eine fremde Predigt soll man erkennen. **Luftschiffinsassen sind kein Bekehrungsziel** (am Deck unerreichbar) und werden gar nicht erst gewählt — weder vom Prediger am Boden noch von einem im Wachturm oder auf einem Deck, und ein Rechtsklick darauf wird abgewiesen. **Im Angriffsmove bekehrt der Prediger, was er trifft, und marschiert danach weiter** zum Zielpunkt wie jede andere Einheit (`Preacher._resume_route_or_idle`, 2026-09-06 — vorher endete jede Predigt in IDLE und die Route war vergessen); die KI schont Prediger mitten in der Bekehrung bei ihrem Wellen-Refresh (`_marching_only` überspringt `State.CAST`). |
 | **Belagerungswaffe (Katapult)** | Fernkampf-Fahrzeug mit Crew, gebaut in der **Werkstatt** (Phase 7f). **Zielsuche wie bei den Fußtruppen** (2026-09-08): Katapult, Feuerramme und Luftschiff scannen über `UnitManager.get_enemy_candidates` — dort verbrauchen eigene Einheiten und Leichen keine Kandidatenplätze. Vorher fraß die eigene Welle das Budget der gekappten Abfrage auf, und ein Fahrzeug im Angriffsmove fuhr mitten durch erreichbare Feinde hindurch. Feindliche **Fahrzeuge** kommen aus einem zweiten Durchgang (`get_enemy_vehicles_in_radius`), weil sie nicht anvisierbar sind und der Zellenvorfilter sie sonst wegmaskiert. |
@@ -1485,7 +1486,7 @@ Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
   zusätzlich zu dem, was die Opfer sonst bringen (je 2 Opfer ein Kill für eine andere Golemin oder Mana).
   Den Belohnungs-Kill bekommt sie nie (`RitualChamber.kill_targets` lässt sie aus).
   `AngelGolem.credit_sacrifice()`: +`ANGEL_GOLEM_SACRIFICE_HEAL` (10) LP sofort, +`ANGEL_GOLEM_SACRIFICE_LIFE`
-  (7 s; Nutzervorgabe 2026-12-29, vorher 8 s, bis 2026-12-22 10 s) Lebenszeit. Echte Kills heilen 15 LP und geben 6 s wie bei der Golemin, lassen sie aber nicht wachsen.
+  (7 s; Nutzervorgabe 2026-12-29, vorher 8 s, bis 2026-12-22 10 s) Lebenszeit. **Kills bringen ihr nichts** (Nutzervorgabe 2026-12-29, sie zählen nur in der Statistik; vorher 15 LP und 6 s je Kill).
 - **31 Stufen** (`growth_steps` = Stufe, `level` bleibt 0; `sacrifices` zählt die Opfer). Stufe s kostet
   `ANGEL_GOLEM_SACRIFICES_FIRST` + `ANGEL_GOLEM_SACRIFICES_RISE` × (s − 1) = 10, 11, … 40 Opfer, zusammen
   **775** bis 140 m. Höhe (`height_for_stage`): 6 m × 1,15^s bis 60 m (Stufe 17), danach +10 m je Stufe bis
@@ -1531,7 +1532,13 @@ Kills bis 80 m). Seit 2026-12-21 (Nutzervorgabe) gilt:
 - **20 % schneller in jeder Größe** (`ANGEL_GOLEM_MOVE_SPEEDUP`): Lauftempo und Drehrate × 1,2, Haltungswechsel,
   Hinsetzen/Aufstehen und Krebsgang-Wechsel × 0,8 der Zeit der gleich großen Golemin (mit dem Tempodeckel
   bei 120 m gilt das auch bei 140 m: Haltungswechsel 1,6 statt 2,0 s, Hinsetzen 4,8 statt 6,0 s). Angriffstakt
-  wie die gleich große Golemin. Lauftempo 4,7 m/s am Start, 9,5 m/s bei 140 m.
+  wie die gleich große Golemin, außer dem Sprung. Lauftempo 4,7 m/s am Start, 9,5 m/s bei 140 m.
+- **Sprung** (Nutzervorgabe 2026-12-29; vorher sprang sie bis etwa 20 m fast nie, weil sich neben ihrem schnellen
+  Bücken der Sprung als Weg nach unten kaum lohnte): Abklingzeit und Clip × `ANGEL_GOLEM_STOMP_COOLDOWN_FACTOR`
+  (0,8) der gleich großen Golemin, Schaden unverändert. **Keine Mindestzeit** zwischen zwei Haltungswechseln
+  (`AngelGolem.stance_settled()` immer wahr, `GOLEM_STANCE_MIN_TIME` gilt für sie nicht). Sie springt weiter nur aus
+  dem Stand, **richtet sich dafür aber aus der gebückten Haltung auf** (`rises_to_stomp()`, `Golem.may_plan_stomp()`),
+  wenn der Plan samt ganzer Aufstehzeit der beste ist (`stomp_plan_value()`), auch direkt nach einem Sprung.
 - **Kosten:** `SPELL_ANGEL_GOLEM_CHARGE_COST` **1000 Mana**, 1 Ladung, 10 m; Unterhalt
   `ANGEL_GOLEM_MANA_UPKEEP_SHARE` (10 %) des Einkommens + `ANGEL_GOLEM_MANA_UPKEEP_FLAT` (4 Mana/s)
   (`Golem.mana_upkeep_flat()` neu).
@@ -2051,6 +2058,20 @@ vier wie die bisherige Schamanin.
   Am selben Tag nachgebessert: **Beinform der wilden Werwölfin**, für sie schlanker, mit schmalen Pfoten und glattem Lauf; **Hinterkopf größer**.
   `UnitSpriteLibrary.ART_FOLDERS` (Kennung bleibt `shaman_fox_mage`); für das Kampagnenmenü liegt ihr 3D-Modell bereit
   (`ShamanStage.MODELS`, Geste: sie zaubert), zu sehen, sobald ihre Kampagne Missionen hat. Baukette `tools\einheiten\fuchs_natur.py`.
+
+### Hirschkrieger (Nutzervorgabe 2026-12-29, gebaut 2026-12-29)
+
+`StagWarrior` (`unit_kind` `stag_warrior`), Werte `Balance.STAG_WARRIOR_*`.
+
+- **Werte:** 200 LP (`_HP`; zuerst 160 vorgesehen, auf 200 gesetzt, damit er gegen Kriegermassen besteht), 6 m/s
+  (`_SPEED`), Nahkampf ×4 (`_MELEE_STRENGTH`), nur Schlag und Tritt (`_KICK_CHANCE` wie der Krieger), kein Schubser.
+  Aggro, Befehle, Jagd und Fahrzeugbesatzung wie beim Krieger.
+- **Größeres Ziel:** `target_radius()` und `body_hit_radius()` sind 0,45 m (`_BODY_RADIUS`): Nahkämpfer und Geschosse
+  erreichen ihn am Rand des Körpers. `hit_radius` bleibt 0, Flächenzauber messen wie bei allen Fußeinheiten zur Mitte.
+- **Bevölkerung:** zählt als **ein** Anhänger. Zwei Braves werden zu einem, jeder Hirschkrieger kostet also einen Kopf.
+- **Optik:** 1,5-mal so groß wie die übrigen Fußeinheiten (`_SIZE`, Sprite und Auswahlring). Stammesfarbe an Geweih,
+  Unterarmen und Wangen, kein Lendenschurz. Das Schubsen fehlt als Sheet (`UnitSpriteLibrary.SHARED_ANIMS`: `shove`
+  zeigt `punch`). Baukette `tools/einheiten/hirschkrieger.py`. Tests: `tests/test_stag_warrior.gd`.
 
 ### Tiere (Nutzervorgabe 2026-12-21)
 
@@ -3213,7 +3234,10 @@ Technik-Richtung, Fortsetzung von Paket 2.
   Feld fast ganz im eigenen Rumpf.
 - **Angreifbar wie die Golemin** von allen Einheiten, höchstens **4 Nahkämpfer gleichzeitig**. **Halber Schaden**
   durch Feuerkrieger und Bolzenwerfer (bzw. wie an Gebäuden festgelegt). **Feuerramme, Kanonentreffer und
-  Katapulttreffer** ziehen je eine **Schadensstufe** ab (wie an Gebäuden). Golems machen normalen Schaden; Panzer
+  Katapulttreffer** ziehen je eine **Schadensstufe** ab (wie an Gebäuden). **Goleminnen, die Fahrzeuge zertrümmern**
+  (`Golem.crushes_vehicle`: Golemin ab Stufe 7, die anderen ab 30 m), kosten ihn mit jedem Angriff **eine Schadensstufe und
+  keine Lebenspunkte obendrauf** (Nutzervorgabe 2026-12-29), im Stand, im Sitzen, beim Trampeln (alle 2 s) und beim Draufsetzen, beim
+  Trommeln erst mit dem letzten Schlag. Kleinere Goleminnen machen normalen Schaden. Panzer
   machen gegen Golems **doppelten** Schaden.
 - **Trampeln:** flach **8 Schaden je Sekunde** an Einheiten unter dem Panzer. Keine Kollision mit Einheiten, aber
   mit Gebäuden und Fahrzeugen.
@@ -3224,7 +3248,9 @@ Technik-Richtung, Fortsetzung von Paket 2.
   beim Aussteigen neben dem Rumpf zurück (`remove_crew`); der Waisen-Abgleich lässt sie in Ruhe
   (`Unit.is_held_out_of_world`). Schaden: `SteamTank.take_damage` (Katapult/Kanone → `take_stage_hit` = ein
   Drittel der LP, höchstens einmal je Einschlag; Feuerkrieger, Bolzenwerfer, Bolzenpanzer ×0,5); Feuer
-  (`ignite`/`scorch`, je Quelle) und Golem-Zerquetschen kosten eine Stufe. Golemin nimmt ×2 vom Panzer
+  (`ignite`/`scorch`, je Quelle) und Golem-Zerquetschen kosten eine Stufe. Bugfix 2026-12-29: der Panzer stand bei
+  einem Schlag der Riesin als Einheit **und** als Fahrzeug auf der Trefferliste; jetzt nur noch als Einheit, und
+  `Golem._crush_vehicle` nimmt ihm die Stufe (Wert in der Angriffswahl: `Golem.blow_worth`). Golemin nimmt ×2 vom Panzer
   (`STEAM_TANK_GOLEM_DAMAGE_MULT`). Fußvolk geht durch den Panzer (`passes_foot_units`,
   `UnitManager.FLAG_NO_UNIT_PUSH`), Fahrzeuge halten Abstand. Turm: `_slew_heading`, Ziel nach Gelegenheit alle
   0,3 s, Vorhalt mit Geschossgeschwindigkeit. Die Kanone schießt eine Eisenkugel (`SiegeShot` mit `iron_ball`,
@@ -3267,7 +3293,7 @@ Technik-Richtung, Fortsetzung von Paket 2.
   Försterei, Ritualkammer, Tierzucht; verstärkt: Kaserne, Holzstation, verstärkter Wachturm; sonst normal. Die
   Hütte zählt ihre Ausbaustufen zum Vollpreis (420 / 660 / 900 / 1140 / 1380). Ergebnis: Holzstation 120,
   Wachturm 300, Kaserne 1200, Ausbildungshalle 300, Werkstatt und Sägewerk 720, Tempel 900, Försterei 450,
-  Feuertempel und Werft 1080, Ritualkammer und Tierzucht 750, verstärkter Wachturm 2100 (bis 2026-12-28 1200),
+  Feuertempel und Werft 1080, Ritualkammer 750, Tierzucht 600 (bis 2026-12-29 750), Naturhain 1200, verstärkter Wachturm 2100 (bis 2026-12-28 1200),
   Dampfmaschinenhalle 1950. Geprüft in `test_boards.gd` (`test_building_hp_rule`).
 - **Bis 2026-12-21, Lebenspunkte der Brettergebäude:** das **2,5-Fache** dessen, was das Holzgebäude gleicher Rolle für die gleichen
   Kosten in Holz hätte (1 Brett = `SAWMILL_WOOD_PER_BOARD` = 2 Holz, `BOARD_BUILDING_HP_MULT`). Die LP je Holz der
@@ -3319,8 +3345,9 @@ Technik-Richtung, Fortsetzung von Paket 2.
 ### Tierzucht (Nutzervorgabe 2026-12-20 nachts, Natur-Richtung)
 Hieß bis 2026-12-25 „Tierfarm“ (Nutzervorgabe); im Code weiter `AnimalFarm`, `animal_farm`.
 
-Natur-Richtung: Kaserne → Försterei → Tierzucht.
-- `AnimalFarm`, `asset_kind` `animal_farm`, Modell `animal_farm.glb`, **7 × 5** (breiter als tief), **25 Holz**,
+Natur-Richtung: Kaserne → Försterei → Tierzucht → Naturhain (seit 2026-12-29).
+- `AnimalFarm`, `asset_kind` `animal_farm`, Modell `animal_farm.glb`, **7 × 5** (breiter als tief), **20 Holz**
+  (Nutzervorgabe 2026-12-29, vorher 25; damit 600 statt 750 LP),
   baubar mit fertiger **Försterei**. **3 Arbeiter** (Braves, `ANIMAL_FARM_WORKER_SLOTS`; bis 2026-12-21 6, dann 5; seit 2026-12-21 3, Nutzervorgabe: eine Farm versorgte rund 100 Hüttenbewohner, jetzt rund 60 bei Holz in etwa 20 m, mit Feenkönigin rund 90). Vor dem Gebäude lagern bis zu **25 Holz**.
 - **Produktion:** **3 Holz → 1 Fleisch**, **30 Arbeitersekunden** je Fleisch. Fleisch ist keine eigene Ressource:
   es liegt sichtbar im Fleischlager des Modells, **höchstens 10** (Lager voll = die Arbeit ruht).
@@ -3349,6 +3376,20 @@ Natur-Richtung: Kaserne → Försterei → Tierzucht.
   Stufenwechsel alle Teile wieder einblendet, setzen Look und `_refresh_meat` die Sichtbarkeit jedes Bild neu und
   richten sich nach dem Hauptmodell (ist die Hülle weg, sind auch Tiere und Fleisch weg). Modell: Affen ohne
   Löcher, schlanker, mit Schnauze (`tools/gebaeude/modelle/tierfarm.py`).
+
+### Naturhain (Nutzervorgabe 2026-12-29, gebaut 2026-12-29)
+
+- `NatureGrove` (erbt von `TrainingBuilding`), `asset_kind` `nature_grove`, **5 × 5**, **20 Holz**, **1200 LP** (normal),
+  baubar mit fertiger **Tierzucht** (`Tribe.BUILDING_PREREQUISITES`). Werte `Balance.NATURE_GROVE_*`.
+- **Zwei Braves, ein Hirschkrieger, 6 s.** Die vorderen zwei der Schlange gehen **zusammen** hinein, sobald beide am
+  Eingang stehen. Ein einzelner wartet draußen: er bleibt angreifbar und lässt sich wegschicken. Verschwindet einer der
+  beiden drinnen, ruht die Ausbildung, bis der nächste nachrückt; sie beginnt dann von vorn.
+- **Umsetzung:** `partner` neben `trainee`; `TrainingBuilding` hat dafür die Haken `inside`, `holds_trainee`,
+  `_release_place`, `_bay_ready`, `_may_enter` und `_walk_in`. Die anderen Ausbildungsgebäude verhalten sich wie
+  vorher. Der Spielstand sichert beide (`GameSnapshot`, `training.partner`).
+- **Modell:** das Geweih über dem Eingang ist ein eigenes Teil (`geweih`), das bei Bau und Schaden ganz bleibt
+  (steht ab Baustufe 3, fällt in Schadensstufe 3). Technologiebaum: Band „Ausbau III“.
+  Tests: `tests/test_stag_warrior.gd`.
 
 ## 6. Magiesystem
 
@@ -3449,7 +3490,7 @@ schon bei 9-12 m. Neue Zauber halten diese Untergrenze ein.
 | 13 | **Golem beschwören** | 800 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt (auf die nächste begehbare Zelle geschnappt) einen **Golem** (siehe §4). Kein Platz oder Einheiten-Hardcap erreicht → der Zauber schlägt fehl und die **Ladung bleibt**. Hotkey **X** (`cast_spell_13`). Die KI beschwört ihn 3 m vor ihrer Schamanin in Richtung des Ziels — an einem Feindgebäude, in einem großen Gefecht oder gegen einen feindlichen Golem (seit 2026-11-21 mit allen drei Golemzaubern, s. §7 „KI und Golems“). Sounds `spell_voice_golem`/`spell_golem`, dazu je Aufschlag ein eigener Sound je Angriff — `golem_kick`, `golem_slam`, `golem_drum` (je Trommelschlag), `golem_swat` (2026-11-16, `Golem.strike_sfx_key`); fehlt die Datei, spielt wie bisher `golem_strike` —, **seit 2026-12-05 auch je Sitzangriff ein eigener Sound und Kategorien als Rückfall** (`Golem.STRIKE_SFX`, `strike_sfx_chain`): fehlt die eigene Datei, spielt die der Kategorie, zuletzt `golem_strike` — **Tritt** `golem_kick` (dazu der Schlag gegen Luftschiffe `golem_swat`), **Handschlag** `golem_slam` (Trommeln `golem_drum`, Handschlag seitlich im Sitzen `golem_sit_hand_slam`, Handstampfer hinten `golem_sit_clap`), **Stampfer** `golem_stomp` (Fuß-Stampfer `golem_sit_stomp`, Doppelstampfer `golem_sit_double_stomp`, Po-Klatscher `golem_sit_hop`), **Wischer** `golem_sit_wipe` (Bein strecken im Sitzen `golem_sit_kick`, ebenso das Strecken beim Wachsen im Sitz); **Schritte** (2026-12-05, `GolemSteps`, `Golem._tick_steps`): jeder Aufsetzer eines Fußes im Gang (`golem_step`) und eines Fußes oder einer Hand im Krebsgang (`golem_crab_step` / `golem_crab_hand`, Rückfall `golem_crab_step` → `golem_step`; Drehen bleibt stumm). Wann ein Glied aufsetzt, liest das Spiel aus dem Clip selbst (Knochen `leftFoot`/`rightFoot`/`leftHand`/`rightHand`, je Modell und Clip einmal; Hand und Gegenfuß zugleich klingen als ein Schritt). Lautstärke nach der Höhe: **unter 30 m stumm, linear bis 80 m auf 1, darüber nicht lauter** (`Balance.GOLEM_STEP_SILENT_HEIGHT`/`GOLEM_STEP_FULL_HEIGHT`, `GolemSteps.volume`, `AudioManager.play_sfx(…, volume)`) —, und `golem_death` beim Zerfall. **Eigene Stimme in der Bedienung** (`SelectionManager.voice_key`, UI-Sounds): `select_golem` bei der Anwahl, `move_golem` beim Bewegungsbefehl (ein **Luftschiff mit der Schamanin an Deck** spricht mit ihrer Stimme, egal wer sonst an Bord ist — `SelectionManager.airship_carries_shaman`, 2026-11-26), `attack_golem` beim Angriffsbefehl auf Einheit, Luftschiff oder Gebäude (andere Einheiten haben dafür keinen Sound); die Schamanin in der Gruppe geht vor, und solange eine Datei fehlt, spielt der allgemeine Sound (`select_unit`/`move_unit`, für den Angriffsbefehl `move_golem`). |
 | 14 | **Dämonengolem beschwören** | 600 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört am Zielpunkt einen **Dämonengolem** (siehe §4) — Ladungen, Reichweite und Ablauf wie Zauber 13, die Ladung kostet 600 (`SPELL_DEMON_GOLEM_CHARGE_COST`, fest; der Golem seit 2026-11-18 800) (`DemonGolemSpell` erbt von `GolemSpell`). Hotkey **C** (`cast_spell_14`). **Seit 2026-11-21 bei allen Stämmen** (`Spell.create_player_set()` ist der volle Satz, den `Main` jedem Stamm gibt; bis dahin nur beim menschlichen Spieler, Nutzervorgabe 2026-11-16: erst testen). `Spell.create_default_set()` (13 Zauber) bleibt die Grundlage der headless Tests. Sounds `spell_voice_demon_golem` / `spell_demon_golem` (fehlen: stumm). |
 | 15 | **Genesisgolem beschwören** | 650 | 1 (seit 2026-12-20, vorher 2; nur mit Ritualkammer) | 10 m | Beschwört einen **Genesisgolem** (siehe §4) — Ablauf wie Zauber 13 (`GenesisGolemSpell` erbt von `GolemSpell`). Hotkey **Y** (`cast_spell_15`). Wie der Dämonengolem seit 2026-11-21 bei allen Stämmen. Sounds `spell_voice_genesis_golem` / `spell_genesis_golem` (fehlen: stumm). |
-| 16 | **Baumwachstum** (2026-12-06) | 210 (seit 2026-12-22, vorher 170) | 3 (seit 2026-12-20 nur mit Försterei) | 10 m | Öffnet einen Wachstumskreis (10 m Durchmesser seit 2026-12-22, vorher 8 m; 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **viermal so schnell** (`TREE_GROWTH_SPELL_FACTOR`, Nutzervorgabe 2026-12-22, vorher doppelt), und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×4, ×16, ×64), jeder läuft für sich ab — die Dauer verlängert sich nicht. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem Kreis von 4 m Radius (gemessen vor der Vergrößerung auf 5 m). Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
+| 16 | **Baumwachstum** (2026-12-06) | 210 (seit 2026-12-22, vorher 170) | 3 (seit 2026-12-29 nur mit Sägewerk, vorher Försterei) | 10 m | Öffnet einen Wachstumskreis (10 m Durchmesser seit 2026-12-22, vorher 8 m; 60 s, `TreeManager.add_growth_zone`, grüner Ring am Boden; seit 2026-12-12 nach Nutzervorgabe ein Ring statt zwei, der Rand läuft nach innen weich aus (`TerrainRing.add_band_fade`, 0,45 m), und im Kreis steigen grüne Funken auf, schwellen an und verglühen (`GrowthZoneLook`, `shaders/growth_motes.gdshader`, 36 je Kreis, ~2,8 s Lebenszeit, ohne `randf()`; blenden 1 s ein und in den letzten 2 s aus). Optik-Diagnose `tests/diag_growth_zone_look.gd`). Bäume darin wachsen **viermal so schnell** (`TREE_GROWTH_SPELL_FACTOR`, Nutzervorgabe 2026-12-22, vorher doppelt), und die Sprosschance eines Elternbaums im Kreis wird nach der 20-%-Kappung mit demselben Faktor multipliziert (höchstens 100 %). Überlappende Kreise **multiplizieren** sich (×4, ×16, ×64), jeder läuft für sich ab — die Dauer verlängert sich nicht. Taste **N** (`cast_spell_16`). Jeder Stamm hat ihn. **KI** (Nutzervorgabe 2026-12-06): jede Persönlichkeit hält eine Ladung vorrätig (Ökonom zwei, `AIPersonality.spell_reserve`) und wirkt ihn nur, wenn kein Gegner in Zauberreichweite ist und die Schamanin innerhalb des Verteidigungsradius um die Basis steht (auch während eines Angriffs, wenn sie daheim blieb), alle 5 KI-Ticks geprüft (`AIController._cast_tree_growth`). Ziel ist im Umkreis von 30 m um die Basis der Kreis mit der höchsten Punktzahl: wachsender Baum 1 Punkt, ausgewachsener ½ (er sprosst nur schneller), mindestens 3 Punkte, nie in einen laufenden Kreis (`TreeManager.growth_spell_spot`, Werte `AI_TREE_GROWTH_*`). Grund für die Punkte: wegen des Baumabstands stehen selten mehr als 3 wachsende Bäume in einem Kreis von 4 m Radius (gemessen vor der Vergrößerung auf 5 m). Offene Kreise gehören seit 2026-12-06 auch zum Vergleich des Spielstand-Rundlaufs (`GameSnapshot.fingerprint`). Offene Kreise stehen im Spielstand (`tree_zones`). Werte `SPELL_TREE_GROWTH_*`, `TREE_GROWTH_SPELL_*`. |
 | 18 | **Göttervision** (2026-12-22) | 300 (seit 2026-12-29, vorher 450) | 2 (nur mit verstärktem Wachturm) | unbegrenzt | Deckt am Zielpunkt **20 s** (seit 2026-12-29, vorher 10 s) lang einen Kreis von **20 m** Radius auf, als stünde dort eine eigene Einheit (`GodVisionSpell`, `FogOfWar.add_eye`). Taste **O** (`cast_spell_18`). Nur im Nebel des Krieges. Einzelheiten im Abschnitt „Göttervision“ unten. |
 | 19 | **Stampede** (2026-12-22) | 170 (vorher 150) | 4 (vorher 3; seit 2026-12-29 nur mit Försterei) | 11 m | Beschwört **16 Plagetiere** (8 Affen, 8 Rehe), die sich siebenmal so schnell vermehren und dabei den Wald fressen (`StampedeSpell`). Taste **U** (`cast_spell_19`). Einzelheiten im Abschnitt „Stampede“ unten und §4 „Plagetiere“. |
 
@@ -3679,11 +3720,10 @@ später Tierzucht) und etwas Balancing.
   (`Balance.SPELL_GOLEM_MAX_CHARGES` 2 → 1, die anderen drei erben den Wert). Kosten bleiben.
 - **Zaubersperre** (`Tribe.SPELL_PREREQUISITES`, `Tribe.spell_unlocked`, `Spell.locked`): ein Zauber **lädt
   nur**, solange ein **fertiges** Gebäude der genannten Art steht (gleiche Regel wie die Bauvoraussetzungen:
-  lebt, keine Baustelle). Die vier Golemzauber brauchen eine **Ritualkammer**, Baumwachstum eine **Försterei**.
-  **Seit 2026-12-21** (Nutzervorgabe) hängt die **Genesisgolemin an der Tierzucht** statt an der Ritualkammer
-  (`SPELL_PREREQUISITES[&"genesis_golem"] = [&"animal_farm"]`, Seitenleiste „Tierzucht“); Golemin, Dämonen- und
-  Engelsgolemin bleiben an der Kammer. **Seit 2026-12-29** (Nutzervorgabe) braucht auch **Stampede** eine
-  **Försterei** (vorher nicht gesperrt).
+  lebt, keine Baustelle). Die vier Golemzauber brauchen eine **Ritualkammer**, Baumwachstum ein **Sägewerk**, Stampede eine
+  **Försterei**. So hat jede Ausbaurichtung etwas mit Wachstum (Nutzervorgabe 2026-12-29): Natur den Nachwuchs der
+  Tierzucht, Magie die Genesisgolemin, Technik das Baumwachstum. Vorher hing die Genesisgolemin seit 2026-12-21 an der
+  Tierzucht und das Baumwachstum an der Försterei; Stampede war bis 2026-12-29 nicht gesperrt.
   - Gesperrt nimmt der Zauber kein Mana (`Spell.wants_mana`), sein Anteil geht an die übrigen wie bei einem
     abgeschalteten Zauber. **Schon gespeicherte Ladungen bleiben einsetzbar** und der angefangene Balken bleibt
     stehen; fällt die Kammer, ist also eine geladene Golemin nicht verloren.
@@ -3694,8 +3734,8 @@ später Tierzucht) und etwas Balancing.
     spielbar: Ladungen sind nicht gesperrt, nur das Laden.
   - **Zauberleiste:** ein gesperrter Zauber ist gedimmt wie ein abgeschalteter, ohne Ratenbalken und Restzeit;
     der Tooltip nennt „Gesperrt — lädt erst mit: Ritualkammer“ bzw. „Försterei“ (Eintrag `requires` in
-    `Sidebar.default_spell_entries`). Das Handbuch nennt die Bedingung in der Faktenzeile und bei Försterei und
-    Ritualkammer.
+    `Sidebar.default_spell_entries`). Das Handbuch nennt die Bedingung in der Faktenzeile und bei Försterei,
+    Sägewerk und Ritualkammer.
 - **Försterei hinter der Kaserne** (`Tribe.BUILDING_PREREQUISITES`): baubar nur, solange eine fertige Kaserne
   steht; Baumenü graut aus („Benötigt: Kaserne“).
 - **KI:**
@@ -3937,6 +3977,13 @@ Welle (`_attack_target_position`) und Zaubervorstoß gehen dorthin, sonst wie bi
 **Erste Werkstätten (Nutzermeldung 2026-12-05 „nie Zeppeline"):** die Werft war die letzte Sprosse der Bauordnung;
 gemessen baute in 20 min Seenland keine KI eine (auch nicht mit fast 1000 Anhängern). Ab `AI_FIRST_SHOPS_POP` (100)
 Anhängern kommt die erste Werkstatt jeder Art (Katapult, Feuerramme, Werft) vor der Lager-Skalierung.
+
+**Naturhain und Hirschkrieger (2026-12-29):** jede KI baut in der Farmlinie direkt hinter der Tierzucht einen Naturhain
+(`AI_TARGET_NATURE_GROVES`). Hirschkrieger zählen zum Kriegeranteil und sollen die Hälfte davon stellen
+(`AI_STAG_WARRIOR_SHARE`, `AIState.warrior_share_kinds`); ist die Schlange dort voll, bildet sie Krieger aus. Braves
+schickt sie nur paarweise (`AIState.grove_braves_needed`); steht einer allein, bekommt er sofort einen Partner, ohne
+überzählige Braves nach `AI_GROVE_LONE_TICKS` KI-Takten (`_tick_grove_pairs`). Fahrzeuge bemannt sie mit ihnen nicht.
+Zauberwert 4 statt 2 (`AI_SPELL_VALUE_STAG_WARRIOR`).
 
 **Ausbaulinien der KI (Nutzervorgabe 2026-12-21):** Tierzucht, Dampfmaschinenhalle mit Sägewerk und Ritualkammer
 gehören alle zur KI, auch als Schlüssel der Zauber, die Engelsgolemin mit dabei. Die KI baut sie nicht auf einmal,

@@ -208,7 +208,7 @@ Lamia und Göttin sprechen hier zum ersten Mal und brauchen je eine Platzhalters
 | Friedlicher Stamm (B11) | Die Engine kennt nur Feinde. Niemand darf die Fischer oder ihre Hütten von selbst angreifen, Prediger müssen sie trotzdem bekehren. | M |
 | Fischer reagieren auf den Hain | heraus, versammeln, enttäuscht zurück | S bis M |
 | Holztrupp | kommt, fällt, trägt weg, lässt sich weglocken | M |
-| Baumwachstum ohne Försterei | Der Zauber lädt sonst nur mit fertiger Försterei, die Mission braucht eine Ausnahme. | S |
+| Baumwachstum ohne Sägewerk | Der Zauber lädt sonst nur mit fertigem Sägewerk (seit 2026-12-29, vorher Försterei), die Mission braucht eine Ausnahme. | S |
 | Gebet | Kniende, Balken, Unterbrechung | S bis M |
 | Modelle | Perle, versunkener Schrein | S |
 

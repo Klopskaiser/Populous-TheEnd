@@ -16911,3 +16911,58 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
 - Neu im Spiel: `golem_angel.glb`, `fairy_queen.glb`, die 13 Sheets der Feenkönigin, ihr Porträt und beide Handbuchbilder.
 - **Geprüft:** Import und Ladecheck ohne Fehler; Testsuite 26893 Prüfungen bestanden. Ein Test des Kampagnenmenüs riss unter Last das Zeitlimit
   (48 s), einzeln lief er in 3,4 s durch. Bilder alt gegen neu verglichen, im Spiel nicht in Bewegung angesehen.
+
+## Schuhrand und Halsband von Engelsgolemin und Feenkönigin (2026-12-29, im Spiel)
+
+- Haut hinten und seitlich glatt in den Kopfschuh geführt. Das Halsband läuft tiefer den Hals hinunter, kommt ohne Knick aus dem Schuh und kreuzt am
+  Schlüsselbein. Gerechnet in `gymnastikschuh` (`golem_fein\hals_rand.mjs`, `ballett_variante\halsbaender.js --muster=tief`, Commit d8f9fcf).
+- Neu im Spiel: `golem_angel.glb`, `fairy_queen.glb`, die Sheets der Feenkönigin, ihr Porträt und beide Handbuchbilder. Kein Code geändert.
+- **Geprüft** in einer Kopie des Stands 426a899 (hier lief parallel andere Arbeit): Import und Ladecheck ohne Fehler, Testsuite in acht Teilen 26893
+  bestanden, 0 fehlgeschlagen. Zusammen mit den offenen Änderungen am Hirschkrieger nicht getestet, im Spiel nicht in Bewegung angesehen.
+
+## Engelsgolemin springt öfter (2026-12-29)
+
+- **Nutzervorgabe:** Sprung 20 % schneller (`ANGEL_GOLEM_STOMP_COOLDOWN_FACTOR`), keine 3 s Mindestzeit zwischen Haltungswechseln, und sie steht
+  aus der Hocke auf, um wieder zu springen (`rises_to_stomp`, `Golem.may_plan_stomp`). Die anderen Goleminnen unverändert.
+- **Ursache vorher:** Der Sprung ist in der Angriffswahl ein Weg in die gebückte Haltung. Ihr schnelleres Bücken machte ihn unattraktiv, unter 10 m
+  ist zudem der Sprungschaden zu klein (aus der Höhe: 6 m 4, 18 m 14).
+- **Gemessen** (Kriegerwellen, je 6 Kämpfe zu 60 s, Anteil der Sprünge an den Angriffen alt → neu): 6 m 0 → 0 %, 10,5 m 0 → 2 %, 14 m 2 → 10 %,
+  18 m 4 → 14 %, 24 m 12 → 19 %, 42 m 11 → 18 %, 80 m 13 → 20 %, 140 m 4 → 10 %. Kein leeres Pendeln zwischen den Haltungen.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in acht Teilen 26930 bestanden, 0 fehlgeschlagen. Im Spiel nicht angesehen, Abnahme offen.
+
+## Engelsgolemin: Kills bringen nichts (2026-12-29)
+
+- **Nutzervorgabe:** Sie wächst und heilt durch Opfer, Kills bringen ihr nichts. `AngelGolem._credit_kill` zählt nur noch mit (vorher 15 LP und
+  6 s Lebenszeit je Kill). Die Dauerheilung (10 + 3 LP/s je Stufe) ist geblieben.
+- **Gemessen** (Kriegerwellen bis zum Tod, Kills im Mittel, alt → neu, daneben die Golemin gleicher Größe): Start 10 → 10 (4), 16 m 21 → 17 (24),
+  32 m 63 → 55 (69), 80 m 605 → 438 (571), 140 m rund 1500 → 1230. Je Wert 3 bis 6 Läufe, große Streuung. Duelle unverändert.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in acht Teilen 26932 bestanden, 0 fehlgeschlagen. Im Spiel nicht angesehen.
+
+## Goleminnen treffen den Panzer nicht mehr doppelt (2026-12-29)
+
+- **Fehler (Nutzer):** Ein Schlag der Riesin kostete den Dampfpanzer Lebenspunkte und eine Schadensstufe, er stand als Einheit und als Fahrzeug auf
+  der Trefferliste. Jetzt nur noch eine Stufe je Angriff, auch bei eigenen Panzern im Overdrive. Im Sitzen und beim Trampeln waren es nur
+  Lebenspunkte, dort gilt jetzt ebenfalls die Stufe. Kleine Goleminnen (keine Riesinnen) machen weiter normalen Schaden (Nutzer bestätigt).
+- **Geprüft:** vier neue Tests in `tests/test_steam_tank.gd`; Testsuite in acht Teilen 26982 bestanden, 0 fehlgeschlagen.
+
+## Hirschkrieger und Naturhain (2026-12-29, im Spiel, Abnahme offen)
+
+- **Nutzervorgabe:** neues Gebäude hinter der Tierzucht (20 Holz, die Tierzucht jetzt ebenfalls 20 statt 25), aus 2 Braves wird in 6 s ein
+  Hirschkrieger: 200 LP (zuerst 160), 6 m/s, Nahkampf ×4, nur Schlag und Tritt, größeres Ziel, 1,5-mal so groß. Regeln: `docs/game_spec.md` §4
+  „Hirschkrieger“, §5 „Naturhain“, §7 (KI).
+- **Umsetzung:** `StagWarrior`, `NatureGrove`; `TrainingBuilding` um Haken für zwei Auszubildende erweitert, die anderen Gebäude verhalten sich wie
+  vorher. Dazu Baumenü, Technologiebaum (Band „Ausbau III“), Handbuch, Spielstand, KI.
+- **Erkenntnis:** Das Geweih zerfiel bei Bau und Schaden mit der Hülle, Spitzen schwebten. Es ist jetzt ein eigenes, ganz bleibendes Teil.
+- **Gemessen:** zwei KI-Partien (je 2 KIs, 900 s): Naturhain nach 450 und 600 s, am Ende 49 Hirschkrieger neben 159 Kriegern und 40 neben 167.
+  Ein Naturhain schafft höchstens 10 je Minute, der angestrebte halbe Kriegeranteil wird bei großen Stämmen darum nicht erreicht.
+- **Geprüft:** Import und Ladecheck ohne Fehler, alle 117 Testdateien bestanden (neu `tests/test_stag_warrior.gd`). Ausbildung, Bau und Schaden in einer
+  Szene mit dem Spielrenderer angesehen, keine Partie von Hand gespielt.
+
+## Genesisgolemin an der Ritualkammer, Baumwachstum am Sägewerk (2026-12-29)
+
+- **Nutzervorgabe:** jede Ausbaurichtung soll etwas mit Wachstum haben: Natur den Nachwuchs der Tierzucht, Magie die Genesisgolemin
+  (vorher Tierzucht), Technik das Baumwachstum (vorher Försterei). Stampede bleibt an der Försterei (`Tribe.SPELL_PREREQUISITES`).
+- Zauberleiste, Technologiebaum (eine Zeile mehr unter der Ritualkammer), Handbuch und Doku angepasst. Am KI-Verhalten nichts geändert: jede KI baut
+  ihre Ritualkammer ohnehin, das Baumwachstum bekommt sie erst mit ihrem Sägewerk (der Ökonom als letzte Linie, ab 200 Anhängern).
+- **Geprüft:** Ladecheck ohne Fehler, 20 betroffene Testdateien bestanden, Bild aus `tests/diag_tech_tree_look.gd`. Danach die ganze Testsuite in acht
+  Teilen: 27096 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
