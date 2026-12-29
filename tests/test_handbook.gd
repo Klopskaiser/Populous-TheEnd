@@ -109,7 +109,7 @@ func test_shamans_and_their_buildings() -> void:
 	check(Handbook.shaman_speed_note(&"workshop") == "Mit der Harpie doppelt so schnell.", "workshop note")
 	check(Handbook.shaman_speed_note(&"steam_factory") == "Mit der Harpie doppelt so schnell.", "steam factory note")
 	check(Handbook.shaman_speed_note(&"hut") == "", "no note for the hut")
-	check(Handbook.buildings_page().contains("Mit der Fuchsmagierin doppelt so schnell (0,5 s)."),
+	check(Handbook.buildings_page().contains("Mit der Fuchsmagierin doppelt so schnell (0,75 s)."),
 		"ritual chamber note on the page")
 
 

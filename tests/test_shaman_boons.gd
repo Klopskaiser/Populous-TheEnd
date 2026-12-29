@@ -239,8 +239,8 @@ func test_fox_mage_ritual_chamber_twice_as_fast() -> void:
 			"%s: 1.2 mana/s while a brave is inside" % kind)
 		_free_world(w)
 	check(is_equal_approx(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0
-		* Balance.TRAINING_MANA_PER_BUILDING * Balance.RITUAL_CHAMBER_MANA_MULT, 0.6),
-		"a sacrifice of the fox mage costs 0.6 mana")
+		* Balance.TRAINING_MANA_PER_BUILDING * Balance.RITUAL_CHAMBER_MANA_MULT, 0.9),
+		"a sacrifice of the fox mage costs 0.9 mana")
 
 
 func test_fox_mage_mana_only_while_she_lives() -> void:

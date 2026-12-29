@@ -77,7 +77,7 @@ func test_values_follow_the_user_spec() -> void:
 	var s: StampedeSpell = StampedeSpell.new()
 	check(s.id == &"stampede" and s.max_charges == 4 and s.charge_cost == 170.0 and s.cast_range == 11.0,
 		"4 charges, 170 mana, 11 m")
-	check(not Tribe.SPELL_PREREQUISITES.has(&"stampede"), "not locked")
+	check(Tribe.SPELL_PREREQUISITES.get(&"stampede", []) == [&"forester"], "charges only with a forester")
 	var slot: int = SpellTargeting.HOTKEY_SPELLS.find(&"stampede")
 	check(slot >= 0 and InputMap.has_action("cast_spell_%d" % (slot + 1)), "hotkey action exists")
 	check(Sidebar.default_spell_entries()[slot]["id"] == &"stampede", "same place in the spell bar")

@@ -55,6 +55,7 @@ const NODES: Array = [
 	{"id": &"forester", "kind": Kind.BUILDING, "col": 1, "row": 3, "label": "Försterei"},
 	{"id": &"tree_growth", "kind": Kind.SPELL, "col": 1, "row": 4, "label": "Baum-\nwachstum",
 		"from": &"forester"},
+	{"id": &"stampede", "kind": Kind.SPELL, "col": 1, "row": 5, "label": "Stampede", "from": &"forester"},
 	{"id": &"watchtower", "kind": Kind.BUILDING, "col": 2, "row": 3, "label": "Wachturm"},
 	{"id": &"airship_wharf", "kind": Kind.BUILDING, "col": 4, "row": 3, "label": "Luftschiff-\nwerft"},
 	{"id": &"airship", "kind": Kind.VEHICLE, "col": 4, "row": 4, "label": "Luftschiff", "from": &"airship_wharf"},

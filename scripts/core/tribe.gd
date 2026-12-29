@@ -336,6 +336,7 @@ const SPELL_PREREQUISITES: Dictionary = {
 	&"genesis_golem": [&"animal_farm"],
 	&"angel_golem": [&"ritual_chamber"],
 	&"tree_growth": [&"forester"],
+	&"stampede": [&"forester"],   # user spec 2026-12-29
 	&"god_vision": [&"reinforced_watchtower"],   # Göttervision (user spec 2026-12-22)
 }
 

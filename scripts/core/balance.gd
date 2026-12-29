@@ -1352,7 +1352,7 @@ const GENESIS_GOLEM_HARVEST_BONUS: float = 0.5
 const GENESIS_GOLEM_AGGRO_SHARE: float = 0.5
 const GENESIS_GOLEM_BUILDING_WOOD_SHARE: float = 0.5
 ## Nutzervorgabe 2026-12-07: ein Fahrzeug, das er zerstoert (Trampeln, Sitzen, Luftschlag, Kopfstoss),
-## bringt ihm diesen Anteil seiner Holzkosten (abgerundet): Katapult 5 -> 2, Feuerramme 3 -> 1,
+## bringt ihm diesen Anteil seiner Holzkosten (abgerundet): Katapult 6 -> 3, Feuerramme 3 -> 1,
 ## Luftschiff 7 -> 3 (GenesisGolem.vehicle_wood, CrewedVehicle.build_wood).
 const GENESIS_GOLEM_VEHICLE_WOOD_SHARE: float = 0.5
 const GENESIS_GOLEM_WOOD_IDLE_TIME: float = 30.0
@@ -1422,7 +1422,7 @@ const ANGEL_GOLEM_BASE_REGEN: float = 10.0
 const ANGEL_GOLEM_STAGE_REGEN: float = 3.0
 const ANGEL_GOLEM_STAGE_HEAL: int = 200
 const ANGEL_GOLEM_SACRIFICE_HEAL: int = 10
-const ANGEL_GOLEM_SACRIFICE_LIFE: float = 8.0   # 10 until 2026-12-22 (user spec)
+const ANGEL_GOLEM_SACRIFICE_LIFE: float = 7.0   # 10 until 2026-12-22, 8 until 2026-12-29 (user spec)
 const ANGEL_GOLEM_GIANT_HEIGHT: float = 30.0
 const ANGEL_GOLEM_HARDENED_HEIGHT: float = 60.0
 const ANGEL_GOLEM_MOVE_SPEEDUP: float = 0.2
@@ -1540,7 +1540,7 @@ const SHAMAN_BUILDING_SPEED: Dictionary = {
 		&"training_hall": 2.0,   # Techniker in 3,5 statt 7 s
 	},
 	&"fox_mage": {
-		&"ritual_chamber": 2.0,   # 0,5 statt 1 s je Opfer
+		&"ritual_chamber": 2.0,   # 0,75 statt 1,5 s je Opfer
 	},
 	&"lamia": {
 		&"temple": 2.0,             # Prediger in 2 statt 4 s
@@ -2324,17 +2324,17 @@ const SPELL_ANGEL_GOLEM_MAX_CHARGES: int = SPELL_GOLEM_MAX_CHARGES
 const SPELL_ANGEL_GOLEM_CAST_RANGE: float = SPELL_GOLEM_CAST_RANGE
 ## Zauber 18 "Goettervision" (Nutzervorgabe 2026-12-22): deckt am Zielpunkt GOD_VISION_SECONDS
 ## lang einen Kreis von GOD_VISION_RADIUS auf, als stuende dort eine eigene Einheit
-## (FogOfWar.add_eye). 2 Ladungen, teurer als das Erdbeben (360; der Wert 450 ist ein
-## Vorschlag), Reichweite unbegrenzt: die Schamanin zaubert, wo sie steht. Laedt nur mit
+## (FogOfWar.add_eye). 2 Ladungen, 300 Mana fuer 20 s (Nutzervorgabe 2026-12-29,
+## vorher 450 fuer 10 s), Reichweite unbegrenzt: die Schamanin zaubert, wo sie steht. Laedt nur mit
 ## einem fertigen verstaerkten Wachturm (Tribe.SPELL_PREREQUISITES). Taste O.
-const SPELL_GOD_VISION_CHARGE_COST: float = 450.0
+const SPELL_GOD_VISION_CHARGE_COST: float = 300.0   # 450 until 2026-12-29 (user spec)
 const SPELL_GOD_VISION_MAX_CHARGES: int = 2
 const SPELL_GOD_VISION_CAST_RANGE: float = INF
 const GOD_VISION_RADIUS: float = 20.0
-const GOD_VISION_SECONDS: float = 10.0
+const GOD_VISION_SECONDS: float = 20.0   # 10 until 2026-12-29 (user spec)
 ## Zauber 19 "Stampede" (Nutzervorgabe 2026-12-21/22): am Zielpunkt erscheinen STAMPEDE_ANIMALS
 ## Plagetiere (PLAGUE_*), zur Haelfte Affen, zur Haelfte Rehe, verteilt auf STAMPEDE_RADIUS.
-## 4 Ladungen, 170 Mana (Nutzervorgabe 2026-12-22; vorher 3 und 150, anfangs 200), nicht gesperrt. Seit 2026-12-22 16 statt 20 Tiere auf 15 statt
+## 4 Ladungen, 170 Mana (Nutzervorgabe 2026-12-22; vorher 3 und 150, anfangs 200), laedt seit 2026-12-29 nur mit fertiger Foersterei. Seit 2026-12-22 16 statt 20 Tiere auf 15 statt
 ## 6 m, in Gruppen verstreut; jedes laeuft gleich zum naechsten Baum. Die KI setzt sie noch nicht ein. Taste U.
 const SPELL_STAMPEDE_CHARGE_COST: float = 170.0
 const SPELL_STAMPEDE_MAX_CHARGES: int = 4
@@ -2741,7 +2741,7 @@ const WORKSHOP_HP: int = int(WORKSHOP_WOOD_COST * BUILDING_HP_PER_WOOD * WORKSHO
 ## Arbeiter-Sekunden pro Katapult (3 Arbeiter -> 20 s).
 ## Regel: Produktionsaufwand = Holzkosten des Fahrzeugs x 10 Arbeiter-Sekunden.
 const WORKSHOP_WORK_PER_CATAPULT: float = 60.0
-const WORKSHOP_CATAPULT_WOOD: int = 5   # war 6 (Nutzervorgabe 2026-11-21)
+const WORKSHOP_CATAPULT_WOOD: int = 6   # 5 vom 2026-11-21 bis 2026-12-29 (Nutzervorgabe), davor schon 6
 
 # --- Feuerrammenwerkstatt ---
 const FIRERAM_WORKSHOP_WOOD_COST: int = 8   # war 10 (Nutzervorgabe 2026-11-21), davor 11 (10h)
@@ -3642,10 +3642,10 @@ const RITUAL_CHAMBER_FOOTPRINT: Vector2i = Vector2i(3, 3)
 const RITUAL_CHAMBER_WOOD_COST: int = 25   # 20 until 2026-12-21 (user spec)
 const RITUAL_CHAMBER_HP_FACTOR: float = HP_FRAGILE
 const RITUAL_CHAMBER_HP: int = int(RITUAL_CHAMBER_WOOD_COST * BUILDING_HP_PER_WOOD * RITUAL_CHAMBER_HP_FACTOR)   # 450 until 2026-12-21
-const RITUAL_CHAMBER_TRAINING_TIME: float = 1.0
+const RITUAL_CHAMBER_TRAINING_TIME: float = 1.5   # 1 until 2026-12-29 (user spec)
 ## Manakosten der Kammer als Vielfaches der Rate jedes Ausbildungsgebaeudes
 ## (TRAINING_MANA_PER_BUILDING), solange ein Brave drin ist — an die Zeit gekoppelt
-## (Nutzervorgabe 2026-12-11): 2 x 0,6/s x 1 s = 1,2 Mana je Opfer wie zuvor; eine
+## (Nutzervorgabe 2026-12-11): 2 x 0,6/s x 1,5 s = 1,8 Mana je Opfer (1,2 bei 1 s); eine
 ## schnellere Kammer macht das Opfer billiger.
 const RITUAL_CHAMBER_MANA_MULT: float = 2.0
 const RITUAL_CHAMBER_BRAVES_PER_REWARD: int = 2

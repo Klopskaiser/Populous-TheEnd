@@ -6,7 +6,7 @@ class_name StampedeSpell extends Spell
 ## jedes Junge kostet zwei Holz des naechsten Baums (AnimalManager, Balance.PLAGUE_*). Sie
 ## fliehen vor niemandem und beissen zurueck.
 ##
-## Nicht gesperrt, 4 Ladungen. Findet kein Tier Platz (Wasser), scheitert der Zauber und die
+## Laedt seit 2026-12-29 nur mit fertiger Foersterei (Tribe.SPELL_PREREQUISITES), 4 Ladungen. Findet kein Tier Platz (Wasser), scheitert der Zauber und die
 ## Ladung bleibt. Die KI nutzt ihn noch nicht (steht in keinem AIPersonality.spell_goals).
 
 

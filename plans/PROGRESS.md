@@ -16880,3 +16880,26 @@ Nutzervorgabe: ein Schalter im Menü für das neue Modell des Dämonengolems, so
 - **Erkenntnis:** Am Fahrzeug steht das Tier oft zu nah zum Schießen; ohne Nahkampf des Gebissenen stürbe die Mannschaft auf ihren Posten.
 - **Geprüft:** neue Tests in `test_stampede.gd` (Abschnitt „Vehicles and the defence of the bitten“); Ladecheck ohne Fehler;
   Testsuite in acht Teilen 26885 bestanden, 0 fehlgeschlagen.
+
+## Opfer: Ritualkammer langsamer, weniger Lebenszeit für die Engelsgolemin (2026-12-29)
+
+- **Nutzervorgabe:** Ritualkammer 1,5 statt 1 s je Brave (`RITUAL_CHAMBER_TRAINING_TIME`), Fuchsmagierin damit 0,75 statt 0,5 s; je Opfer 7 statt 8 s
+  Lebenszeit für die Engelsgolemin (`ANGEL_GOLEM_SACRIFICE_LIFE`). Das Mana läuft nach Zeit, ein Opfer kostet also 1,8 statt 1,2 (Fuchsmagierin 0,9 statt 0,6).
+
+## Göttervision billiger und länger (2026-12-29)
+
+- **Nutzervorgabe:** 300 statt 450 Mana je Ladung (`SPELL_GOD_VISION_CHARGE_COST`), 20 statt 10 s Sicht (`GOD_VISION_SECONDS`). Anlass war ein
+  rechnerischer Vergleich der Techtrees: 450 Mana für 10 s Sicht waren mehr als zwei Blitze.
+
+## Katapult wieder 6 Holz (2026-12-29)
+
+- **Nutzervorgabe:** 6 statt 5 Holz (`WORKSHOP_CATAPULT_WOOD`), Bauzeit unverändert 60 Arbeitersekunden. Eine Genesisgolemin bekommt für ein
+  zerstörtes Katapult damit 3 statt 2 Holz.
+- **Geprüft (samt Göttervision):** Ladecheck ohne Fehler; Testsuite in acht Teilen 26885 bestanden, 0 fehlgeschlagen. Keine Partie gespielt.
+
+## Stampede hinter der Försterei (2026-12-29)
+
+- **Nutzervorgabe:** Stampede lädt nur mit fertiger Försterei (`Tribe.SPELL_PREREQUISITES[&"stampede"]`), vorher nicht gesperrt. Stärkt den Naturzweig:
+  Försterei schaltet Baumwachstum und Stampede frei, die Tierzucht weiter die Genesisgolemin.
+- Zauberleiste („Försterei“), Technologiebaum (Kasten unter Baumwachstum) und Handbuch angepasst. Die KI nutzt Stampede nicht, für sie ändert sich nichts.
+- **Geprüft:** Ladecheck ohne Fehler; Testsuite in acht Teilen 26893 bestanden, 0 fehlgeschlagen; Bild aus `tests/diag_tech_tree_look.gd`. Keine Partie gespielt.

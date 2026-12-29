@@ -368,7 +368,8 @@ static func default_spell_entries() -> Array[Dictionary]:
 			"max_charges": Balance.SPELL_GOD_VISION_MAX_CHARGES, "hotkey": "O",
 			"requires": "Verstärkter Wachturm"},
 		{"id": &"stampede", "name": "Stampede", "icon": &"stampede",
-			"max_charges": Balance.SPELL_STAMPEDE_MAX_CHARGES, "hotkey": "U"},
+			"max_charges": Balance.SPELL_STAMPEDE_MAX_CHARGES, "hotkey": "U",
+			"requires": "Försterei"},
 	]
 
 

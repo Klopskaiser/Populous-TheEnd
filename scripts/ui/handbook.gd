@@ -222,6 +222,13 @@ static func _num(v: float) -> String:
 	return String.num(v, 1).replace(".", ",")
 
 
+## Like _num, with two decimals (0,75 s).
+static func _num2(v: float) -> String:
+	if is_equal_approx(v, roundf(v)):
+		return _num(v)
+	return String.num(v, 2).replace(".", ",")
+
+
 static func game_page() -> String:
 	var t: String = _h("Ziel")
 	t += "Du führst einen Stamm mit seiner Schamanin. Im Skirmish kämpfst du gegen KI-Stämme: " \
@@ -414,8 +421,8 @@ static func _building_text(id: StringName) -> String:
 		&"forester":
 			return ("Bis zu %d Arbeiter pflanzen Setzlinge in der Umgebung. Kostet Mana-Unterhalt je Arbeiter; " \
 				+ "reicht das Mana nicht für alle, teilen es sich die Förstereien gleichmäßig. " \
-				+ "Baubar, solange eine fertige Kaserne steht. Ohne fertige Försterei lädt der Zauber " \
-				+ "Baumwachstum nicht.") % Forester.WORKER_SLOTS
+				+ "Baubar, solange eine fertige Kaserne steht. Ohne fertige Försterei laden die Zauber " \
+				+ "Baumwachstum und Stampede nicht.") % Forester.WORKER_SLOTS
 		&"workshop":
 			return "Arbeiter bauen hier Katapulte und Feuerrammen aus angeliefertem Holz — " \
 				+ "welche, legen die Fertigungsschalter in der Werkstatt fest (gelten für alle Werkstätten; beide an: im Wechsel)."
@@ -522,7 +529,7 @@ static func shaman_speed_note(id: StringName) -> String:
 	var how: String = "doppelt so schnell" if is_equal_approx(factor, 2.0) \
 		else "%s-mal so schnell" % _num(factor)
 	var time: float = _base_training_time(id)
-	var detail: String = " (%s s)" % _num(time / factor) if time > 0.0 else ""
+	var detail: String = " (%s s)" % _num2(time / factor) if time > 0.0 else ""
 	return "Mit der %s %s%s." % [" oder der ".join(who), how, detail]
 
 
@@ -700,7 +707,8 @@ static func shaman_text(kind: StringName) -> String:
 				+ "um %d %% weiter, bis %d m; dort explodiert sie, die Welt zerbricht und die Partie endet " \
 				+ "unentschieden.") % [
 					_num(Balance.FOX_MAGE_RESPAWN_TIME), _num(Balance.SHAMAN_RESPAWN_TIME),
-					_num(Balance.FOX_MAGE_MANA_RATE), _num(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0),
+					_num(Balance.FOX_MAGE_MANA_RATE),
+					_num2(Balance.RITUAL_CHAMBER_TRAINING_TIME / 2.0),
 					Balance.GOLEM_OVERDRIVE_START_KILLS, Balance.GOLEM_OVERDRIVE_KILLS,
 					roundi(Balance.GOLEM_OVERDRIVE_GROWTH * 100.0), int(Balance.GOLEM_OVERDRIVE_MAX_HEIGHT)]
 		ShamanKind.LAMIA:
@@ -986,7 +994,7 @@ static func spells_page() -> String:
 		+ "bricht ab. Zauber mit Wirkbereich zeigen ihn am Mauszeiger. Kein Zauber hat eine Abklingzeit: " \
 		+ "jede gespeicherte Ladung ist sofort einsetzbar. Golemin, Dämonen- und Engelsgolemin laden nur, solange " \
 		+ "eine fertige Ritualkammer steht, die Genesisgolemin nur mit einer fertigen Tierzucht, Baumwachstum " \
-		+ "nur mit einer fertigen Försterei, die Göttervision nur mit einem fertigen verstärkten Wachturm; " \
+		+ "und Stampede nur mit einer fertigen Försterei, die Göttervision nur mit einem fertigen verstärkten Wachturm; " \
 		+ "schon gespeicherte Ladungen " \
 		+ "bleiben einsetzbar.\n\n"
 	var by_id: Dictionary = {}

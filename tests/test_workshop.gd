@@ -65,7 +65,7 @@ func test_stock_target_is_one_product() -> void:
 	var ws: Workshop = WORKSHOP_SCENE.instantiate() as Workshop
 	check(ws.stock_target() == ws.product_wood(),
 		"the workshop bunkers exactly one product's worth of wood")
-	check(ws.product_wood() == Balance.WORKSHOP_CATAPULT_WOOD,
+	check(ws.product_wood() == Balance.WORKSHOP_CATAPULT_WOOD and Balance.WORKSHOP_CATAPULT_WOOD == 6,
 		"a catapult costs its balance wood")
 	var rws: Workshop = RAM_WORKSHOP_SCENE.instantiate() as Workshop
 	check(rws.stock_target() == rws.product_wood(),

@@ -16,6 +16,8 @@ const GOLEM_SPELLS: Array[StringName] = [&"golem", &"demon_golem", &"genesis_gol
 ## The golem spells the ritual chamber unlocks (the genesis golem follows the animal farm
 ## since 2026-12-21).
 const CHAMBER_SPELLS: Array[StringName] = [&"golem", &"demon_golem", &"angel_golem"]
+## Need a finished forester (Stampede since 2026-12-29).
+const FORESTER_SPELLS: Array[StringName] = [&"tree_growth", &"stampede"]
 const ANIMAL_FARM_SCENE: PackedScene = preload("res://scenes/buildings/animal_farm.tscn")
 
 
@@ -79,8 +81,8 @@ func test_golem_spells_hold_one_charge() -> void:
 		elif e["id"] in GOLEM_SPELLS:
 			check(int(e["max_charges"]) == 1 and String(e.get("requires", "")) == "Ritualkammer",
 				"sidebar: %s one pip, needs the ritual chamber" % e["id"])
-		elif e["id"] == &"tree_growth":
-			check(String(e.get("requires", "")) == "Försterei", "sidebar: tree growth needs the forester")
+		elif e["id"] in FORESTER_SPELLS:
+			check(String(e.get("requires", "")) == "Försterei", "sidebar: %s needs the forester" % e["id"])
 		elif e["id"] == &"god_vision":
 			# Göttervision (2026-12-22, test_god_vision.gd).
 			check(String(e.get("requires", "")) == "Verstärkter Wachturm",
@@ -96,7 +98,8 @@ func test_locks_follow_the_buildings() -> void:
 	var t: Tribe = w.tribe
 	for id in GOLEM_SPELLS:
 		check(t.get_spell(id).locked and not t.spell_unlocked(id), "%s locked at the start" % id)
-	check(t.get_spell(&"tree_growth").locked, "tree growth locked at the start")
+	for id in FORESTER_SPELLS:
+		check(t.get_spell(id).locked, "%s locked at the start" % id)
 	check(not t.get_spell(&"fireball").locked and t.spell_unlocked(&"fireball"),
 		"fireball has no prerequisite")
 	t.grant_bonus_mana(20000.0)
@@ -115,7 +118,8 @@ func test_locks_follow_the_buildings() -> void:
 	for id in CHAMBER_SPELLS:
 		check(not t.get_spell(id).locked, "%s unlocked by a finished chamber" % id)
 	check(t.get_spell(&"genesis_golem").locked, "the chamber does not unlock the genesis golem")
-	check(t.get_spell(&"tree_growth").locked, "the chamber does not unlock tree growth")
+	for id in FORESTER_SPELLS:
+		check(t.get_spell(id).locked, "the chamber does not unlock %s" % id)
 	t.grant_bonus_mana(20000.0)
 	check(t.get_spell(&"golem").charges == 1, "now the golem spell charges (one charge)")
 
@@ -131,10 +135,11 @@ func test_locks_follow_the_buildings() -> void:
 	check(is_equal_approx(t.get_spell(&"demon_golem").charge_mana, 100.0),
 		"the partial fill is kept and does not grow")
 
-	# Tree growth: a finished forester.
+	# Tree growth and (user spec 2026-12-29) Stampede: a finished forester.
 	w.building_manager.place(FORESTER_SCENE, t, Vector2i(60, 60), 0, true)
 	_tick_world(w)
-	check(not t.get_spell(&"tree_growth").locked, "a finished forester unlocks tree growth")
+	for id in FORESTER_SPELLS:
+		check(not t.get_spell(id).locked, "a finished forester unlocks %s" % id)
 	check(t.get_spell(&"genesis_golem").locked, "the forester does not unlock the genesis golem")
 
 	# Genesis golem (user spec 2026-12-21): a finished animal farm, no ritual chamber needed.

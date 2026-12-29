@@ -1,6 +1,6 @@
 extends TestBase
 
-## Zauber 18 "Göttervision" (Nutzervorgabe 2026-12-22): 2 Ladungen, teurer als das Erdbeben,
+## Zauber 18 "Göttervision" (Nutzervorgabe 2026-12-22): 2 Ladungen, 300 Mana (seit 2026-12-29),
 ## Reichweite unbegrenzt; am Zielpunkt GOD_VISION_SECONDS lang ein Kreis von
 ## GOD_VISION_RADIUS aufgedeckt, als stünde dort eine eigene Einheit (FogOfWar.add_eye).
 ## Lädt nur mit einem fertigen verstärkten Wachturm. Ohne Nebel schlägt er fehl.
@@ -66,10 +66,10 @@ func test_values_follow_the_user_spec() -> void:
 	var s: GodVisionSpell = GodVisionSpell.new()
 	check(s.id == &"god_vision" and s.display_name_de == "Göttervision", "id and name")
 	check(s.max_charges == 2, "2 charges")
-	check(s.charge_cost > Balance.SPELL_EARTHQUAKE_CHARGE_COST, "costs more than the earthquake")
+	check(s.charge_cost == 300.0, "costs 300 mana (user spec 2026-12-29)")
 	check(s.unlimited_range() and is_inf(s.cast_range), "unlimited range")
 	check(not EarthquakeSpell.new().unlimited_range(), "an ordinary spell has a range")
-	check(Balance.GOD_VISION_RADIUS == 20.0 and Balance.GOD_VISION_SECONDS == 10.0, "20 m for 10 s")
+	check(Balance.GOD_VISION_RADIUS == 20.0 and Balance.GOD_VISION_SECONDS == 20.0, "20 m for 20 s")
 	var in_set: bool = false
 	for sp in Spell.create_player_set():
 		in_set = in_set or sp.id == &"god_vision"
@@ -104,7 +104,7 @@ func test_it_charges_only_with_a_finished_reinforced_watchtower() -> void:
 	_free_world(w)
 
 
-func test_the_target_is_seen_for_ten_seconds_like_a_unit() -> void:
+func test_the_target_is_seen_for_twenty_seconds_like_a_unit() -> void:
 	var w: Dictionary = _make_world()
 	var fog: FogOfWar = w.fog
 	var target: Vector3 = _at(100, 64)
@@ -125,11 +125,11 @@ func test_the_target_is_seen_for_ten_seconds_like_a_unit() -> void:
 	for i in range(int(Balance.GOD_VISION_SECONDS / TICK) - 5):
 		fog.tick(TICK)
 	fog.refresh_tribe(0)
-	check(fog.is_visible(0, target), "still in sight shortly before the 10 s")
+	check(fog.is_visible(0, target), "still in sight shortly before the 20 s")
 	for i in range(10):
 		fog.tick(TICK)
 	fog.refresh_tribe(0)
-	check(not fog.is_visible(0, target) and not fog.sees_unit(0, near), "dark again after 10 s")
+	check(not fog.is_visible(0, target) and not fog.sees_unit(0, near), "dark again after 20 s")
 	check(fog.is_explored(0, target), "but explored")
 	check(fog.knows_building(0, hut), "and the building stays known")
 	_free_world(w)

@@ -120,7 +120,7 @@ func test_sacrifices_grow_and_heal_her() -> void:
 		a.credit_sacrifice()
 	check(a.growth_steps == 0 and a.sacrifices == 9, "nine sacrifices: no stage yet")
 	check(a.health == 590, "every sacrifice heals 10 at once")
-	check_near(a.life_left, life + 72.0, "and buys 8 s each")
+	check_near(a.life_left, life + 63.0, "and buys 7 s each")
 	a.credit_sacrifice()
 	check(a.growth_steps == 1 and a.panel_stage() == 1, "the tenth: stage 1")
 	check_near(a.height_m(), 6.9, "15 %% taller", 0.001)

@@ -96,16 +96,16 @@ func _living_units_of(w: Dictionary) -> int:
 func test_numbers() -> void:
 	check(RitualChamber.WOOD_COST == 25, "25 wood (20 until 2026-12-21)")
 	check(RitualChamber.FOOTPRINT == Vector2i(3, 3), "3x3")
-	check_near(RitualChamber.TRAINING_TIME, 1.0, "1 s inside")
+	check_near(RitualChamber.TRAINING_TIME, 1.5, "1,5 s inside (1 until 2026-12-29)")
 	var c: RitualChamber = CHAMBER_SCENE.instantiate() as RitualChamber
 	check(c.produces == null, "nobody comes out")
 	check_near(c.training_mana_rate(),
 		Balance.TRAINING_MANA_PER_BUILDING * Balance.RITUAL_CHAMBER_MANA_MULT,
 		"mana by time, a multiple of the training rate (2026-12-11)", 0.0001)
-	check_near(c.training_mana_rate() * c.training_time, 1.2,
-		"one sacrifice costs 1,2 mana as before", 0.0001)
-	c.training_time = 0.5
-	check_near(c.training_mana_rate() * c.training_time, 0.6,
+	check_near(c.training_mana_rate() * c.training_time, 1.8,
+		"one sacrifice costs 1,8 mana", 0.0001)
+	c.training_time = 0.75
+	check_near(c.training_mana_rate() * c.training_time, 0.9,
 		"a faster chamber makes the sacrifice cheaper", 0.0001)
 	check(c.display_name() == "Ritualkammer", "named in German")
 	c.free()
