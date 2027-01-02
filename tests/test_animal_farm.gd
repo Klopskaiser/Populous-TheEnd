@@ -49,9 +49,8 @@ func _tick_world(w: Dictionary) -> void:
 	w.wood_pile_manager.tick(TICK)
 
 
-func _staffed_farm(w: Dictionary, crew: int) -> AnimalFarm:
-	var farm: AnimalFarm = w.building_manager.place(FARM_SCENE, w.tribe, Vector2i(60, 60), 0,
-		true) as AnimalFarm
+func _staffed_farm(w: Dictionary, crew: int, cell: Vector2i = Vector2i(60, 60)) -> AnimalFarm:
+	var farm: AnimalFarm = w.building_manager.place(FARM_SCENE, w.tribe, cell, 0, true) as AnimalFarm
 	for i in range(crew):
 		var b: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 0,
 			farm.entrance_world() + Vector3(1.0 + i * 0.4, 0.0, 1.0)) as Brave
@@ -94,6 +93,52 @@ func test_farm_turns_wood_into_meat() -> void:
 	check(w.wood_pile_manager.total_wood() == 0, "the wood is used up")
 	# Three workers: 10 s per meat -> about 30 s plus walking in.
 	check(float(ticks) * TICK < 50.0, "three workers are quick (%.1f s)" % (float(ticks) * TICK))
+	_free_world(w)
+
+
+func test_restaffed_farm_repairs_then_fetches_and_produces() -> void:
+	var w: Dictionary = _make_world()
+	var farm: AnimalFarm = _staffed_farm(w, 3)
+	farm.take_damage(50)
+	w.wood_pile_manager.deposit(farm.delivery_point(), 2)
+	w.wood_pile_manager.deposit(farm.delivery_point() + Vector3(10, 0, 0), 5)
+	for i in range(5):
+		_tick_world(w)
+	var crew: Array[Brave] = farm.occupants.duplicate()
+	for i in range(crew.size()):
+		farm.eject_worker(0)
+	for b in crew:
+		b.order_workshop(farm)
+	for i in range(600):
+		_tick_world(w)
+	check(farm.health == farm.max_health, "the crew can use the entrance wood for repairs")
+	check(farm.inside_count() == 3, "all three workers return to the farm")
+	check(farm.meat == 2, "one wood repaired the farm and six became meat")
+	_free_world(w)
+
+
+func test_damaged_farm_keeps_crew_until_wood_is_available() -> void:
+	var w: Dictionary = _make_world()
+	var farm: AnimalFarm = _staffed_farm(w, 1)
+	farm.take_damage(50)
+	for i in range(50):
+		_tick_world(w)
+	check(farm.wood_stalled and farm.inside_count() == 1, "the worker waits inside without wood")
+	w.wood_pile_manager.deposit(farm.delivery_point() + Vector3(10, 0, 0), 4)
+	for i in range(800):
+		_tick_world(w)
+	check(farm.health == farm.max_health and farm.meat == 1, "fetch and production resume unaided")
+	_free_world(w)
+
+
+func test_nearby_farms_do_not_carry_each_others_stock_back_and_forth() -> void:
+	var w: Dictionary = _make_world()
+	var a: AnimalFarm = _staffed_farm(w, 3)
+	var b: AnimalFarm = _staffed_farm(w, 3, Vector2i(70, 60))
+	w.wood_pile_manager.deposit(a.delivery_point() + Vector3(5, 0, 10), 30)
+	for i in range(600):
+		_tick_world(w)
+	check(a.meat > 0 and b.meat > 0, "both farms produce from the shared supply")
 	_free_world(w)
 
 

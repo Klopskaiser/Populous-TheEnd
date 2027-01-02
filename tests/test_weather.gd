@@ -121,12 +121,12 @@ func test_fade_and_change_of_rules() -> void:
 	weather.free()
 
 
-func test_changeable_draws_its_own_course() -> void:
+func test_mission_changeable_draws_its_own_course() -> void:
 	var courses: Array = []
 	for run in range(2):
 		var weather: Weather = Weather.new()
 		var kinds: Array = []
-		weather.setup(Weather.CHANGEABLE, 77)
+		weather.setup(Weather.CHANGEABLE, 77, false)
 		kinds.append(int(weather.effect_kind))
 		weather.effect_changed.connect(func(kind: Weather.Kind) -> void: kinds.append(int(kind)))
 		seed(run)   # the global stream has no say
@@ -147,6 +147,43 @@ func test_changeable_draws_its_own_course() -> void:
 	check(repeats == 0, "never the same weather twice in a row")
 	for kind in range(4):
 		check(kind in kinds, "%s takes part" % Weather.NAMES[kind])
+
+
+func test_skirmish_weather_shares_at_start_and_over_time() -> void:
+	var weather := Weather.new()
+	var starts := [0, 0, 0, 0]
+	var elapsed := [0, 0, 0, 0]
+	const SAMPLES := 12000
+	for i in range(SAMPLES):
+		weather.setup(Weather.CHANGEABLE, i, true)
+		starts[weather.effect_kind] += 1
+	# Count time under each rule, including the transitions, rather than counting changes.
+	weather.setup(Weather.CHANGEABLE, 77, true)
+	const STEPS := 288000
+	for i in range(STEPS):
+		weather.tick(10.0)
+		elapsed[weather.effect_kind] += 1
+	var expected := [2.0 / 3.0, 1.0 / 12.0, 1.0 / 6.0, 1.0 / 12.0]
+	for kind in range(Weather.IDS.size()):
+		check_near(float(starts[kind]) / SAMPLES, expected[kind], Weather.NAMES[kind] + " at start", 0.015)
+		check_near(float(elapsed[kind]) / STEPS, expected[kind], Weather.NAMES[kind] + " over time", 0.015)
+	weather.free()
+
+
+func test_skirmish_sun_can_continue_without_another_fade() -> void:
+	var weather := Weather.new()
+	weather.setup(Weather.CHANGEABLE, 123, true)
+	var continued := false
+	for i in range(100):
+		var before := weather.target_kind
+		weather.tick(weather._next_in)
+		if before != Weather.Kind.SUNNY:
+			check(weather.target_kind == Weather.Kind.SUNNY, "bad weather clears after one interval")
+		elif weather.target_kind == before:
+			continued = true
+			check(not weather.is_fading(), "continued sunshine starts no fade")
+	check(continued, "sunshine can last longer than one interval")
+	weather.free()
 
 
 # --- Save game, menu, missions --------------------------------------------------------------

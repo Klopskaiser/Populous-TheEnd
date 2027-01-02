@@ -201,21 +201,39 @@ func training_mana_rate() -> float:
 
 ## Drops braves that are gone or no longer heading here.
 func _prune_queue() -> void:
-	var still: Array[Brave] = []
+	var count: int = 0
 	for brave in incoming:
 		if is_instance_valid(brave) and brave.state == Unit.State.TRAIN \
 				and brave.train_target == self:
-			still.append(brave)
-	incoming = still
+			if incoming[count] != brave:
+				incoming[count] = brave
+			count += 1
+	incoming.resize(count)
 	if trainee != null and not is_instance_valid(trainee):
 		trainee = null
+
+
+var _slots: PackedVector3Array = PackedVector3Array()
+var _slots_version: int = -1
+var _slots_rect: Rect2i
+var _slots_orientation: int
 
 
 ## Tells every queued brave where to stand (its slot follows its index, so the
 ## line shuffles forward automatically as the front is admitted).
 func _assign_slots() -> void:
+	if incoming.is_empty():
+		return
+	var version: int = nav_grid.change_version if nav_grid != null else -1
+	if _slots_version != version or _slots_rect != footprint_rect() or _slots_orientation != orientation:
+		_slots.clear()
+		_slots_version = version
+		_slots_rect = footprint_rect()
+		_slots_orientation = orientation
+	while _slots.size() < incoming.size():
+		_slots.append(queue_slot_world(_slots.size()))
 	for i in range(incoming.size()):
-		incoming[i].train_slot_pos = queue_slot_world(i)
+		incoming[i].train_slot_pos = _slots[i]
 
 
 ## When the bay is free and the front brave has reached the head of the line,

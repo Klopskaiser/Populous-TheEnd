@@ -11,6 +11,11 @@ class_name MatchConfig extends RefCounted
 enum Mode { SKIRMISH, START_MISSION, DEBUG_BATTLE, STRESS_TEST, SURVIVAL, VEHICLE_BATTLE, MENU_BATTLE,
 	MISSION }
 
+## One setting for all skirmish opponents. Existing saves use the original pace.
+enum Difficulty { EASY, MEDIUM, HARD }
+const DIFFICULTY_LABELS: Array[String] = ["Leicht", "Mittel", "Schwer"]
+var difficulty: Difficulty = Difficulty.HARD
+
 const MIN_AI: int = 1
 const MAX_AI: int = 3
 
@@ -211,6 +216,7 @@ func to_dict() -> Dictionary:
 	return {
 		"mode": int(mode),
 		"ai_count": ai_count,
+		"difficulty": int(difficulty),
 		"endless": endless,
 		"variant": String(variant),
 		"map_id": map_id,
@@ -228,6 +234,9 @@ static func from_dict(data: Dictionary) -> MatchConfig:
 	var config: MatchConfig = MatchConfig.new()
 	config.mode = int(data.get("mode", Mode.SKIRMISH)) as Mode
 	config.ai_count = int(data.get("ai_count", MIN_AI))
+	var saved_difficulty: int = int(data.get("difficulty", Difficulty.HARD))
+	if saved_difficulty in Difficulty.values():
+		config.difficulty = saved_difficulty as Difficulty
 	config.endless = bool(data.get("endless", false))
 	config.variant = StringName(String(data.get("variant", String(VARIANT_BASE))))
 	config.map_id = String(data.get("map_id", MapGenerator.DEFAULT_MAP))

@@ -182,6 +182,7 @@ void fragment() {
 
 var _units: Array[Unit] = []
 var _multimesh: MultiMesh = null
+var _draw_scales: PackedFloat32Array
 var _uvs: PackedVector2Array = PackedVector2Array()
 var _table: Dictionary = {}
 ## kind -> PackedInt32Array of the resting frame per view slot (see rest_frames).
@@ -334,6 +335,7 @@ static func _mix(a: int, b: int) -> int:
 func _ready() -> void:
 	var atlas: Dictionary = UnitSpriteLibrary.build_atlas(KINDS)
 	_uvs = atlas.uvs
+	_draw_scales = atlas.draw_scales
 	_table = atlas.table
 	_rest = rest_frames(_table)
 
@@ -423,7 +425,7 @@ func register_unit(unit: Unit, owner: Tribe = null) -> void:
 	var rest: PackedInt32Array = _rest.get(unit._render_kind, _rest[KINDS[0]])
 	var rest_uv: Vector2 = _uvs[rest[0]]
 	_multimesh.set_instance_custom_data(unit._render_index,
-		Color(rest_uv.x, rest_uv.y, 0.0, unit._render_scale))
+		Color(rest_uv.x, rest_uv.y, 0.0, unit._render_scale * _draw_scales[rest[0]]))
 	_multimesh.visible_instance_count = _units.size()
 	_blob_multimesh.visible_instance_count = _units.size()
 
@@ -613,4 +615,4 @@ func _update_frame(unit: Unit, cam_forward: Vector3, cam_right: Vector3,
 	# Deliberately behind that return, so this runs on real frame changes only
 	# and not for every unit every frame.
 	_multimesh.set_instance_custom_data(
-		unit._render_index, Color(uv.x, uv.y, pose_roll(base), unit._render_scale))
+		unit._render_index, Color(uv.x, uv.y, pose_roll(base), unit._render_scale * _draw_scales[global_frame]))

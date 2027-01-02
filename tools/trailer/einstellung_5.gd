@@ -222,12 +222,13 @@ func _figur() -> void:
 			var mat: BaseMaterial3D = mi.mesh.surface_get_material(i)
 			if mat.resource_name == "tuch":
 				mat.albedo_color = Flotte.STAMM
-			if mat.resource_name == "koerper_haar" or mi.name.begins_with("Federschopf"):
+			var schopf := mi.name.begins_with("Adlerhaube") or mi.name.begins_with("Federschopf")
+			if mat.resource_name == "koerper_haar" or schopf:
 				var neu: ShaderMaterial = _stoff("haar_wind", {"farbe": Color.WHITE if mat.vertex_color_use_as_albedo else mat.albedo_color,
-					"punktfarbe": 1.0 if mat.vertex_color_use_as_albedo else 0.0, "kraft": 0.35 if mi.name.begins_with("Federschopf") else 1.0})
+					"punktfarbe": 1.0 if mat.vertex_color_use_as_albedo else 0.0, "kraft": 0.35 if schopf else 1.0})
 				mi.set_surface_override_material(i, neu)
 				_haar.append(neu)
-			elif mat.resource_name.begins_with("hp_feder"):
+			elif mat.resource_name.begins_with("hp_feder") or mi.name.begins_with("Fluegel") or mi.name.begins_with("Deckfedern"):
 				# gegen die Sonne leuchten die Schwingen
 				mat.backlight_enabled = true
 				mat.backlight = Color(0.30, 0.30, 0.34)

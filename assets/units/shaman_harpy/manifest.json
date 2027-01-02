@@ -1,6 +1,7 @@
 {
   "frame_width": 64,
   "frame_height": 96,
+  "draw_scale": 1.108434,
   "anims": {
     "idle": {
       "fps": 7
@@ -30,7 +31,8 @@
       "fps": 8
     },
     "fly": {
-      "fps": 10
+      "fps": 10,
+      "draw_scale": 1.396178
     },
     "dead": {
       "fps": 1

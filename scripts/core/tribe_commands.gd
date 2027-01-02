@@ -671,7 +671,7 @@ const HARVEST_AREA_MAX_SIDE: float = Balance.HARVEST_AREA_MAX_SIDE
 ## order_chop, where walking to the tree is at least a plausible intent.
 ## Returns the number of braves put on the job.
 func order_chop_area(units: Array[Unit], area: Rect2,
-		polygon: PackedVector2Array = PackedVector2Array()) -> int:
+		polygon: PackedVector2Array = PackedVector2Array(), stagger: bool = false) -> int:
 	var shape: Array = harvest_job_shape(area, polygon)
 	var job_area: Rect2 = shape[0]
 	if job_area.size.x <= 0.0:
@@ -687,7 +687,7 @@ func order_chop_area(units: Array[Unit], area: Rect2,
 			continue
 		if not (unit is Brave):
 			continue
-		if (unit as Brave).order_chop_area(job_area, shape[1]):
+		if (unit as Brave).order_chop_area(job_area, shape[1], assigned * 0.09 if stagger else -1.0):
 			assigned += 1
 	return assigned
 
@@ -1204,7 +1204,7 @@ func any_holds_wood_for_drop(units: Array[Unit]) -> bool:
 ## of a right-click on a site, upgrade, repair or workshop that find every worker
 ## slot taken carry wood to it instead (order_build/_repair/_upgrade/_workshop).
 ## Returns the number of braves put on the job.
-func order_supply_wood(units: Array[Unit], target: Building) -> int:
+func order_supply_wood(units: Array[Unit], target: Building, source: Callable = Callable()) -> int:
 	if target == null or not is_instance_valid(target) or target.health <= 0:
 		return 0
 	var assigned: int = 0
@@ -1217,7 +1217,7 @@ func order_supply_wood(units: Array[Unit], target: Building) -> int:
 			continue
 		if not target.worker_can_reach(unit.position):
 			continue
-		if (unit as Brave).order_supply_wood(target):
+		if (unit as Brave).order_supply_wood(target, source):
 			assigned += 1
 	return assigned
 

@@ -364,22 +364,20 @@ func stock_uses_boards() -> bool:
 
 
 ## Entrance-radius piles this workshop may actually use: skips those owned by
-## another OCCUPIED workshop (see _pile_reserved_by_peer).
+## another OCCUPIED workshop (see pile_reserved_by_peer).
 func _available_stock_piles() -> Array:
 	var out: Array = []
 	if wood_pile_manager == null:
 		return out
 	for pile in wood_pile_manager.piles_in_radius(delivery_point(), ABSORB_RADIUS):
-		if pile.count_of(stock_uses_boards()) > 0 and not _pile_reserved_by_peer(pile):
+		if pile.count_of(stock_uses_boards()) > 0 and not pile_reserved_by_peer(pile):
 			out.append(pile)
 	return out
 
 
-## True while an OCCUPIED other workshop owns this pile — it lies within that
-## workshop's absorb radius and that workshop is at least as near as we are.
-## Such piles are its protected production stock; only an unoccupied owner's
-## wood may be drained by a neighbour (user spec).
-func _pile_reserved_by_peer(pile) -> bool:
+## Only protect the material the occupied neighbour actually uses. At equal
+## distances the lower plot coordinate wins, so both shops cannot veto a pile.
+func pile_reserved_by_peer(pile: WoodPile) -> bool:
 	if unit_manager == null or unit_manager.building_manager == null:
 		return false
 	var flat: Vector2 = Vector2(pile.position.x, pile.position.z)
@@ -388,10 +386,10 @@ func _pile_reserved_by_peer(pile) -> bool:
 		if b == self or not (b is Workshop) or not is_instance_valid(b):
 			continue
 		var ws: Workshop = b as Workshop
-		if not ws.has_occupants():
-			continue
 		var d: float = Vector2(ws.delivery_point().x, ws.delivery_point().z).distance_to(flat)
-		if d <= ABSORB_RADIUS and d <= my_d:
+		if d > ABSORB_RADIUS or d > my_d or (d == my_d and ws.cell > cell):
+			continue
+		if ws.stock_uses_boards() == stock_uses_boards() and ws.has_occupants():
 			return true
 	return false
 
@@ -668,7 +666,16 @@ func production_progress() -> float:
 ## (assigned workers); a merely damaged workshop leaves its stock on the ground
 ## (it stays put even when the building is gone — only fire removes it).
 func _absorbs_repair_wood() -> bool:
-	return not workers.is_empty()
+	if not workers.is_empty():
+		return true
+	# Dispatched crew also repair light damage. They hold production slots, so
+	# they never appear in workers. While waiting for the repair wood they are
+	# in Task.NONE; without absorption they wait at the door indefinitely.
+	for b in occupants:
+		if is_instance_valid(b) and b.job == self and not b.workshop_inside \
+				and b.task in [Brave.Task.NONE, Brave.Task.REPAIR]:
+			return true
+	return false
 
 
 ## Damaged into stage >= 1: the running production is lost (no refund) and

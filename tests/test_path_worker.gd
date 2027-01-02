@@ -278,3 +278,28 @@ func test_regression_no_stuck_units_after_delta() -> void:
 			moving += 1
 	check(moving > 150, "regression: the bulk of the wave received a path (%d/200)" % moving)
 	_shutdown(w)
+
+
+func test_distant_grove_search_reuses_worker_result_and_rechecks_blocked_paths() -> void:
+	var w := _make_world(_flat_terrain())
+	var tm := TreeManager.new()
+	tm.setup(w.td, w.nav)
+	var tree := tm.spawn_tree(Vector2i(96, 64), TreeResource.MAX_STAGE)
+	var start: Vector3 = w.nav.cell_to_world(Vector2i(32, 64))
+	var candidates: Array[TreeResource] = [tree]
+	for i in range(2):
+		check(tm.best_tree(start, start, 80.0, true, Callable(), candidates, true) == null,
+			"long grove check is deferred")
+	check(tm._grove_pending.size() == 1, "identical checks share one request")
+	for i in range(200):
+		w.um._drain_path_queue_async()
+		if tm._grove_pending.is_empty():
+			break
+		OS.delay_msec(2)
+	check(tm.best_tree(start, start, 80.0, true, Callable(), candidates, true) == tree,
+		"the next attempt uses the completed walk")
+	w.nav.fill_solid_region(Rect2i(64, 64, 1, 1), true)
+	check(tm.best_tree(start, start, 80.0, true, Callable(), candidates, true) == null,
+		"a changed route must be verified again")
+	tm.free()
+	_shutdown(w)

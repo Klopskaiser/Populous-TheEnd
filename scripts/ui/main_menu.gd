@@ -35,6 +35,7 @@ var _campaign: CampaignScreen = null
 var _background: ColorRect = null
 var _battle: Node = null
 var _ai_count_option: OptionButton = null
+var _difficulty_option: OptionButton = null
 ## One personality choice per AI slot (2026-11-22); rows beyond the AI count hide.
 var _personality_rows: Array[HBoxContainer] = []
 var _personality_options: Array[OptionButton] = []
@@ -182,6 +183,9 @@ func _ready() -> void:
 			var config: MatchConfig = MatchConfig.skirmish(int(arg.get_slice("=", 1)), map_arg)
 			# Neutral animals are in every skirmish (plans/10p stage 5) unless turned off.
 			config.animals = not args.has("no_animals")
+			for level in MatchConfig.Difficulty:
+				if args.has("difficulty=" + level.to_lower()):
+					config.difficulty = MatchConfig.Difficulty[level]
 			_launch.call_deferred(_apply_weather_arg(config, args))
 			return
 	# The battle behind the menu, one frame later so the menu shows first. Only in
@@ -404,17 +408,33 @@ func _open_load_page() -> void:
 func _build_skirmish_page() -> Control:
 	var vb: VBoxContainer = _make_page("Neues Skirmish")
 
-	var ai_label: Label = Label.new()
-	ai_label.text = "Gegner (KIs)"
-	ai_label.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
-	vb.add_child(ai_label)
+	var headings := HBoxContainer.new()
+	var options := HBoxContainer.new()
+	vb.add_child(headings)
+	vb.add_child(options)
+	for text in ["Gegner (KIs)", "Schwierigkeit"]:
+		var label := Label.new()
+		label.text = text
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
+		headings.add_child(label)
 	_ai_count_option = OptionButton.new()
 	UiTheme.style_button(_ai_count_option)
 	for n in range(MatchConfig.MIN_AI, MatchConfig.MAX_AI + 1):
 		_ai_count_option.add_item("%d KI%s" % [n, "" if n == 1 else "s"], n)
 	_ai_count_option.select(0)
 	_ai_count_option.item_selected.connect(func(_i: int) -> void: _update_personality_rows())
-	vb.add_child(_ai_count_option)
+	_ai_count_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_child(_ai_count_option)
+	_difficulty_option = OptionButton.new()
+	UiTheme.style_button(_difficulty_option)
+	_difficulty_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for label in MatchConfig.DIFFICULTY_LABELS:
+		_difficulty_option.add_item(label)
+	_difficulty_option.select(MatchConfig.Difficulty.HARD)
+	_difficulty_option.tooltip_text = "Gilt für alle KIs. Auf Leicht und Mittel hast du mehr Zeit " \
+		+ "zum Aufbauen. Die KI greift seltener an und bildet weniger Kämpfer aus."
+	options.add_child(_difficulty_option)
 
 	# The player's shaman (phase 10n).
 	var own_label: Label = Label.new()
@@ -760,7 +780,7 @@ func _update_personality_rows() -> void:
 		_personality_rows[slot].visible = slot < count
 
 
-func _start_skirmish() -> void:
+func _skirmish_config() -> MatchConfig:
 	var ai_count: int = _ai_count_option.get_selected_id()
 	var map_id: String = _map_ids[_map_option.selected]
 	var personalities: Array[StringName] = []
@@ -775,7 +795,12 @@ func _start_skirmish() -> void:
 	var config: MatchConfig = MatchConfig.skirmish(ai_count, map_id, personalities, shamans)
 	config.animals = _animals_check == null or _animals_check.button_pressed
 	config.weather = _chosen_weather()
-	_launch(config)
+	config.difficulty = _difficulty_option.selected as MatchConfig.Difficulty
+	return config
+
+
+func _start_skirmish() -> void:
+	_launch(_skirmish_config())
 
 
 ## What the weather switch and its selector ask for (Weather.OFF while it is off).
@@ -787,8 +812,7 @@ func _chosen_weather() -> StringName:
 
 static func _weather_tooltip(id: StringName) -> String:
 	if id == Weather.CHANGEABLE:
-		return "Alle %d bis %d Minuten ein anderes Wetter." % [
-			int(Balance.WEATHER_CHANGE_MIN / 60.0), int(Balance.WEATHER_CHANGE_MAX / 60.0)]
+		return Weather.skirmish_forecast()
 	return Weather.effect_text(Weather.IDS.find(id) as Weather.Kind)
 
 

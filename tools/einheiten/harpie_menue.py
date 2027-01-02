@@ -26,7 +26,7 @@ def _schnabel_an(fig, p, k, ziel, anteil):
     if anteil <= 0.0:
         return k
     import harpie_arten
-    schnabel = harpie_arten.spitze()                        # in der Ruhehaltung
+    schnabel = getattr(fig, 'schnabelspitze', harpie_arten.spitze())                        # in der Ruhehaltung
     knochen = fig.sk.data.bones
     nk, hd = knochen['neck'].head_local, knochen['head'].head_local
     brust = fig.starr('chest')

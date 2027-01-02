@@ -3908,6 +3908,8 @@ var _strength_mult: float = 1.0
 ## incumbent gives up, otherwise two preachers would reset each other every
 ## scan and the unit would be unconvertible.
 var _sermon_preacher = null   # untyped: the preacher may be freed
+## Allocated only for contested warm-ups. Preacher validates the reverse links.
+var _sermon_waiters = null
 var _sermon_progress: float = 0.0
 var _sermon_idle: float = 0.0
 
@@ -4120,6 +4122,7 @@ func _tick_buffs(delta: float) -> void:
 ## switched, holder died).
 func reset_sermon() -> void:
 	_sermon_preacher = null
+	_sermon_waiters = null
 	_sermon_progress = 0.0
 	_sermon_idle = 0.0
 
@@ -5462,6 +5465,9 @@ func _scan_for_enemy(radius: float, _max_examined: int = 0) -> Unit:
 		if dq >= best_score:
 			break   # sorted by distance: nothing later can win
 		var u2: Unit = mgr_units[vi & 8191]
+		# A surplus preacher must not turn a full warm-up into a melee target.
+		if self is Preacher and (self as Preacher)._reserved_for_conversion(u2):
+			continue
 		if check_unreach \
 				and int(_unreach_targets.get(u2.get_instance_id(), 0)) > now:
 			continue

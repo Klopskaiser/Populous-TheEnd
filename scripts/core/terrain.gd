@@ -86,6 +86,7 @@ var _scorch_upload_timer: float = 0.0
 ## Builds the whole terrain from the given data. Call once at startup.
 func build(p_data: TerrainData) -> void:
 	data = p_data
+	_buffers.clear()
 	_chunk_count = data.size / CHUNK   # map-driven (128 -> 8, 256 -> 16)
 	_ensure_nodes()
 	_build_all_chunks()
@@ -337,7 +338,19 @@ func _normal_at(x: int, z: int) -> Vector3:
 	return Vector3(hl - hr, 2.0 * TerrainData.CELL_SIZE, hd - hu).normalized()
 
 
-func _build_chunk_mesh(cx: int, cz: int, mi: MeshInstance3D) -> void:
+# Retain the CPU buffers for local deformations. The rim projection never
+# moves in XZ. Only a crossing of the seabed cutoff can change the indices.
+class ChunkBuffers:
+	var verts: PackedVector3Array = PackedVector3Array()
+	var normals: PackedVector3Array = PackedVector3Array()
+	var colors: PackedColorArray = PackedColorArray()
+	var indices: PackedInt32Array = PackedInt32Array()
+
+
+var _buffers: Dictionary[Vector2i, ChunkBuffers] = {}
+
+
+func _build_chunk_mesh(cx: int, cz: int, mi: MeshInstance3D, dirty: Rect2i = Rect2i()) -> void:
 	var x0: int = cx * CHUNK
 	var z0: int = cz * CHUNK
 	var x1: int = mini(x0 + CHUNK, data.size)  # inclusive vertex range end
@@ -345,27 +358,43 @@ func _build_chunk_mesh(cx: int, cz: int, mi: MeshInstance3D) -> void:
 	var w: int = x1 - x0 + 1  # vertices along x
 	var d: int = z1 - z0 + 1  # vertices along z
 
-	var verts: PackedVector3Array = PackedVector3Array()
-	var normals: PackedVector3Array = PackedVector3Array()
-	var colors: PackedColorArray = PackedColorArray()
-	var indices: PackedInt32Array = PackedInt32Array()
-	verts.resize(w * d)
-	normals.resize(w * d)
-	colors.resize(w * d)
-
-	for lz in range(d):
-		for lx in range(w):
-			var gx: int = x0 + lx
-			var gz: int = z0 + lz
-			var h: float = data.vertex_height(gx, gz)
-			var idx: int = lz * w + lx
-			# XZ is pulled onto the rim circle where it would stick out (phase 10j):
-			# cell culling alone leaves a one-metre staircase, which reads as coarse
-			# jags. The height is the unsnapped grid height either way.
-			var xz: Vector2 = data.vertex_mesh_xz(gx, gz)
-			verts[idx] = Vector3(xz.x, h, xz.y)
-			normals[idx] = _normal_at(gx, gz)
-			colors[idx] = _color_for_height(h)
+	var key: Vector2i = Vector2i(cx, cz)
+	var buf: ChunkBuffers = _buffers.get(key)
+	var first: bool = buf == null
+	if first:
+		buf = ChunkBuffers.new()
+		_buffers[key] = buf
+		buf.verts.resize(w * d)
+		buf.normals.resize(w * d)
+		buf.colors.resize(w * d)
+	var area: Rect2i = Rect2i(x0, z0, w, d)
+	if not first and dirty.has_area():
+		# Cell corners include the end vertex. Normals read one neighbour farther.
+		area = area.intersection(Rect2i(dirty.position, dirty.size + Vector2i.ONE).grow(1))
+	var cull_below: float = TerrainData.SEA_LEVEL - SEABED_CULL_MARGIN
+	var reindex: bool = first
+	var changed: bool = first
+	for gz in range(area.position.y, area.end.y):
+		for gx in range(area.position.x, area.end.x):
+			var idx: int = (gz - z0) * w + gx - x0
+			var h: float = data.heights[gz * data.verts + gx]
+			var v: Vector3 = buf.verts[idx]
+			if first or v.y != h:
+				if first:
+					var xz: Vector2 = data.vertex_mesh_xz(gx, gz)
+					v = Vector3(xz.x, h, xz.y)
+				elif (v.y < cull_below) != (h < cull_below):
+					reindex = true
+				v.y = h
+				buf.verts[idx] = v
+				buf.colors[idx] = _color_for_height(h)
+				changed = true
+			var normal: Vector3 = _normal_at(gx, gz)
+			if first or normal != buf.normals[idx]:
+				buf.normals[idx] = normal
+				changed = true
+	if not changed:
+		return
 
 	# Godot front faces use CLOCKWISE winding (seen from the front, here: +Y above).
 	# Cells that lie entirely under the (opaque, depthless) sea are skipped: they
@@ -374,34 +403,35 @@ func _build_chunk_mesh(cx: int, cz: int, mi: MeshInstance3D) -> void:
 	# wave troughs. Vertices stay in the buffer, only the index list shrinks —
 	# the index arithmetic is unchanged, and rebuild_chunks re-evaluates this
 	# after every deformation (a landbridge brings its cells straight back).
-	var cull_below: float = TerrainData.SEA_LEVEL - SEABED_CULL_MARGIN
-	for lz in range(d - 1):
-		for lx in range(w - 1):
-			var tl: int = lz * w + lx
-			var tr: int = tl + 1
-			var bl: int = (lz + 1) * w + lx
-			var br: int = bl + 1
-			# A quad IS a cell, and outside the disc there is no cell (phase 10j).
-			# Asking data.in_disc() instead of re-deriving the circle here keeps the
-			# visible edge and the walkable edge the same thing by construction.
-			if not data.in_disc(Vector2i(x0 + lx, z0 + lz)):
-				continue
-			if verts[tl].y < cull_below and verts[tr].y < cull_below \
-					and verts[bl].y < cull_below and verts[br].y < cull_below:
-				continue
-			indices.append(tl); indices.append(tr); indices.append(bl)
-			indices.append(tr); indices.append(br); indices.append(bl)
+	if reindex:
+		buf.indices.clear()
+		for lz in range(d - 1):
+			for lx in range(w - 1):
+				var tl: int = lz * w + lx
+				var tr: int = tl + 1
+				var bl: int = (lz + 1) * w + lx
+				var br: int = bl + 1
+				# A quad IS a cell, and outside the disc there is no cell (phase 10j).
+				# Asking data.in_disc() instead of re-deriving the circle here keeps the
+				# visible edge and the walkable edge the same thing by construction.
+				if not data.in_disc(Vector2i(x0 + lx, z0 + lz)):
+					continue
+				if buf.verts[tl].y < cull_below and buf.verts[tr].y < cull_below \
+						and buf.verts[bl].y < cull_below and buf.verts[br].y < cull_below:
+					continue
+				buf.indices.append(tl); buf.indices.append(tr); buf.indices.append(bl)
+				buf.indices.append(tr); buf.indices.append(br); buf.indices.append(bl)
 
-	if indices.is_empty():
+	if buf.indices.is_empty():
 		mi.mesh = null   # chunk is entirely open sea, or entirely void
 		return
 
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_VERTEX] = buf.verts
+	arrays[Mesh.ARRAY_NORMAL] = buf.normals
+	arrays[Mesh.ARRAY_COLOR] = buf.colors
+	arrays[Mesh.ARRAY_INDEX] = buf.indices
 
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -414,6 +444,9 @@ func _build_chunk_mesh(cx: int, cz: int, mi: MeshInstance3D) -> void:
 func rebuild_chunks(rect: Rect2i) -> void:
 	if data == null:
 		return
+	var dirty: Rect2i = rect
+	# A seam vertex belongs to both meshes. Also cover normals one vertex away.
+	rect = rect.grow(2)
 	var cx0: int = clampi(rect.position.x / CHUNK, 0, _chunk_count - 1)
 	var cz0: int = clampi(rect.position.y / CHUNK, 0, _chunk_count - 1)
 	var cx1: int = clampi((rect.position.x + rect.size.x - 1) / CHUNK, 0, _chunk_count - 1)
@@ -422,7 +455,7 @@ func rebuild_chunks(rect: Rect2i) -> void:
 		for cx in range(cx0, cx1 + 1):
 			var mi: MeshInstance3D = _chunk_node(cx, cz)
 			if mi != null:
-				_build_chunk_mesh(cx, cz, mi)
+				_build_chunk_mesh(cx, cz, mi, dirty)
 
 
 ## Re-uploads the whole heightmap to the collision shape.

@@ -51,7 +51,7 @@ def _glaetten(koerper):
     namen = [m.name.split('.')[0] for m in me.materials]
     co = np.array([v.co for v in me.vertices])
     (z0, z1, z2, z3), sigma = GLATT['z'], GLATT['sigma']
-    haut = [tuple(p.vertices) for p in me.polygons if namen[p.material_index] == 'Haut' and all(0.03 < co[v][2] < z3 + 0.12 for v in p.vertices)]
+    haut = [tuple(p.vertices) for p in me.polygons if namen[p.material_index] in ('Haut', 'fk_haut') and all(0.03 < co[v][2] < z3 + 0.12 for v in p.vertices)]
     flaechen = [(f[0], f[k], f[k + 1]) for f in haut for k in range(1, len(f) - 1)]
     punkte, normalen = [], []
     for f in flaechen:                                      # alle 2 mm ein Punkt

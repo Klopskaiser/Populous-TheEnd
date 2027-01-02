@@ -725,7 +725,10 @@ func repair_hp_per_wood() -> float:
 func repair_wood_missing() -> int:
 	if wood_cost <= 0 or under_construction or health <= 0:
 		return 0
-	var damage: float = 1.0 - float(health) / float(max_health)
+	# Consumed logs already paid for the HP still being worked off. Counting
+	# those HP as damage again can drain a second log on the next absorb tick.
+	var paid_health: float = float(health) + _repair_hp_pool + _repair_hp_frac
+	var damage: float = 1.0 - paid_health / float(max_health)
 	return maxi(0, int(floor(damage * float(wood_cost))) - repair_wood)
 
 

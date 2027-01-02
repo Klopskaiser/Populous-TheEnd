@@ -46,6 +46,7 @@ var _board_piles: Array = []
 var emptying: bool = false
 ## The worker doing it (untyped: may be freed).
 var _board_hauler = null
+var _pile_recheck_timer: float = 0.0
 
 
 func _init() -> void:
@@ -105,6 +106,17 @@ func worker_slots() -> int:
 
 func stock_target() -> int:
 	return Balance.SAWMILL_STOCK_WOOD
+
+
+## A depot belongs to the tribe even when it stands right at another shop's
+## entrance. This applies both to direct consumption and to workers fetching logs.
+func pile_reserved_by_peer(pile: WoodPile) -> bool:
+	if not super.pile_reserved_by_peer(pile):
+		return false
+	if pile.clickable:
+		return true
+	var depot: WoodDepot = _depot_at(pile.position)
+	return depot == null or pile not in depot._stock_piles
 
 
 func product_cap_reached() -> bool:
@@ -337,8 +349,18 @@ func _tick_active(delta: float) -> void:
 	_prune_occupants()
 	if wood_stalled:
 		_wood_recheck_timer -= delta
+		_pile_recheck_timer -= delta
 		if _wood_recheck_timer <= 0.0:
 			wood_stalled = false
+		elif _pile_recheck_timer <= 0.0:
+			# New piles can appear well before the normal 30 s tree retry.
+			# Check once per second without sending the crew out empty-handed.
+			_pile_recheck_timer = 1.0
+			if wants_outside_fetch():
+				for b in occupants:
+					if b.workshop_inside:
+						wood_stalled = b.best_safe_pile() == null
+						break
 	# Every slot emptied mid-board: the board and its wood are lost (workshop rule).
 	if production_active and occupants.is_empty():
 		production_active = false

@@ -374,6 +374,16 @@ func sacrifices(population: int) -> bool:
 	return ritual_chambers > 0 or branch_active(BRANCH_RITUAL, population)
 
 
+## A planned late-game summon. The fox mage favours the ordinary golem
+## (overdrive), the defender can support an angel, the aggressor a demon.
+func ritual_golem(population: int) -> StringName:
+	if population < Balance.AI_GOLEM_RAISE_MIN_POP or not sacrifices(population):
+		return &""
+	if shaman == &"fox_mage" or kind == Kind.ECONOMIC:
+		return &"golem"
+	return &"angel_golem" if kind == Kind.DEFENSIVE else &"demon_golem"
+
+
 ## The spell goals for the charging plan: the angel golem only while the AI sacrifices (she grows
 ## and lives on sacrifices alone) and has fewer than AI_ANGEL_MAX of her.
 func goals_for(population: int, angels: int) -> Array[StringName]:

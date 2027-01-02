@@ -1645,6 +1645,12 @@ ZELLE_B, ZELLE_H = 64, 96
 if EINHEIT in tiere.ZELLEN:     # Tiere haben ihre eigene Zellgroesse (Hirsche quer, Affe klein)
     ZELLE_B, ZELLE_H = tiere.ZELLEN[EINHEIT]
 PX_JE_M, RAND_UNTEN, KAMERA_HOEHE, FACH = 46.0, 7.0, 22.0, 8
+if EINHEIT == 'harpie_fein' and MODUS == 'sheets':
+    PX_JE_M = 41.5  # Die Federhaube muss auch beim Aufrichten in die Zelle passen.
+# Ein Kameramassstab pro Clip, gemessen an der weitesten Ausladung von
+# Fluegeln und Schwanz ueber alle Posen und Richtungen (30 px je Seite).
+CLIP_PX_JE_M = {('harpie_fein', 'fly'): 32.94708542723436,
+                ('drachenmaid_anmut', 'sit'): 42.003514560087886}
 if EINHEIT in tiere.ZELLEN:     # Tiere: der Fusspunkt liegt hoeher (die Hufe nahe der Kamera reichen tiefer)
     RAND_UNTEN = tiere.FUSS_PX
 TMP = os.path.join(BILDER, '_tmp_%s.png' % LAUF)
@@ -1696,13 +1702,13 @@ def kamera_stellen(kam, drehung, hoehe, ziel, massstab, px):
     sc.render.resolution_percentage = 100
 
 
-def kamera_zelle(kam, drehung, hoehe):
+def kamera_zelle(kam, drehung, hoehe, massstab=PX_JE_M):
     """Kamera fuer eine Spielzelle: der Fusspunkt der Figur liegt RAND_UNTEN ueber der Zellmitte unten."""
     y, e = math.radians(drehung), math.radians(hoehe)
     weg = V(math.sin(y) * math.cos(e), -math.cos(y) * math.cos(e), math.sin(e))
     hoch = (V(0, 0, 1) - weg * weg.z).normalized()
-    groesse = ZELLE_H / PX_JE_M
-    kamera_stellen(kam, drehung, hoehe, hoch * (groesse * 0.5 - RAND_UNTEN / PX_JE_M), groesse, (ZELLE_B * FACH, ZELLE_H * FACH))
+    groesse = ZELLE_H / massstab
+    kamera_stellen(kam, drehung, hoehe, hoch * (groesse * 0.5 - RAND_UNTEN / massstab), groesse, (ZELLE_B * FACH, ZELLE_H * FACH))
 
 
 # Leichen: Kamerahoehe und Lage des Fusspunkts im Querbild. Das Spiel dreht die Zelle um 90 Grad
@@ -1883,14 +1889,14 @@ def mit_kontur(bild, breite, grund=GRUND, glut=None):
     return bild[:, :, :3] * alpha + aus * (1 - alpha)
 
 
-def zelle_rendern(kam, drehung, hoehe, liegt=False, tief=LIEGE_TIEF, links=0.0):
+def zelle_rendern(kam, drehung, hoehe, liegt=False, tief=LIEGE_TIEF, links=0.0, massstab=PX_JE_M):
     """Eine Spielzelle: Farbe (uint8 RGBA, Alpha hart, 1 px Kontur), Maske (uint8), Raender.
     liegt: quer gerendert und gegen den Uhrzeigersinn in die Zelle gedreht (rechts im Querbild
     ist oben in der Zelle); das Spiel dreht die Zelle im Uhrzeigersinn zurueck."""
     if liegt:
         kamera_liegend(kam, hoehe, tief, links)
     else:
-        kamera_zelle(kam, drehung, hoehe)
+        kamera_zelle(kam, drehung, hoehe, massstab)
     a, m, g = aufnehmen_comic(TMP, 3)
     alpha = a[:, :, 3]
     form = (ZELLE_B, FACH, ZELLE_H, FACH) if liegt else (ZELLE_H, FACH, ZELLE_B, FACH)
@@ -1976,6 +1982,7 @@ def sheets_rendern(name, figur, kam, auswahl):
         farbe_s = np.zeros((zeilen * ZELLE_H, n * ZELLE_B, 4), dtype=np.uint8)
         maske_s = np.zeros((zeilen * ZELLE_H, n * ZELLE_B), dtype=np.uint8)
         figur.zeigen(c['zeigen'])
+        massstab = CLIP_PX_JE_M.get((name, c['name']), PX_JE_M)
         tief, links = LIEGE_TIEF, 0.0
         if art == 'flug':
             tief, links, hoch_px, breit_px = flug_tief(figur, name, c)
@@ -1990,7 +1997,7 @@ def sheets_rendern(name, figur, kam, auswahl):
             else:
                 sichten = [(d, KAMERA_HOEHE) for d in ANSICHTEN]
             for r, (drehung, hoehe) in enumerate(sichten):
-                zelle, maske, rand = zelle_rendern(kam, drehung, hoehe, bool(art), tief, links)
+                zelle, maske, rand = zelle_rendern(kam, drehung, hoehe, bool(art), tief, links, massstab)
                 farbe_s[r * ZELLE_H:(r + 1) * ZELLE_H, i * ZELLE_B:(i + 1) * ZELLE_B] = zelle
                 maske_s[r * ZELLE_H:(r + 1) * ZELLE_H, i * ZELLE_B:(i + 1) * ZELLE_B] = maske
                 if rand is None:
@@ -2017,6 +2024,11 @@ def sheets_rendern(name, figur, kam, auswahl):
             anims[k] = {'fps': v}
     with open(os.path.join(ziel, 'manifest.json'), 'w', encoding='utf-8') as f:
         kopf = {'frame_width': ZELLE_B, 'frame_height': ZELLE_H}
+        if PX_JE_M != 46.0:
+            kopf['draw_scale'] = round(46.0 / PX_JE_M, 6)
+        for (figur_name, clip_name), massstab in CLIP_PX_JE_M.items():
+            if name == figur_name:
+                anims[clip_name]['draw_scale'] = round(46.0 / massstab, 6)
         if name in tiere.ARTEN:
             kopf['foot_px'] = RAND_UNTEN        # Fusspunkt ueber dem unteren Zellrand (AnimalRenderer)
         kopf['anims'] = anims
@@ -2230,6 +2242,9 @@ def main():
         log('fertig')
         return
     figur = figur_bauen(EINHEIT)
+    if MODUS in ('sheets', 'bild', 'entwurf') and EINHEIT in ('werwoelfin_wild', 'drachenmaid_anmut', 'lamia_fein'):
+        import gesichtsdetails
+        gesichtsdetails.anwenden(figur, EINHEIT)
     kam = szene_vorbereiten()
     if MODUS == 'entwurf':
         figur.setzen(bewegung.P({}))

@@ -32,8 +32,7 @@ const BLAST_HALF_WIDTH: float = Balance.FIRERAM_DEATH_BLAST_HALF_WIDTH
 ## A jump farther than this in one tick is a placement, not a drive: the wheels
 ## of a user model do not spin for it.
 const WHEEL_MAX_STEP: float = 1.0
-## Height span under the chassis that bursts it. Deliberately ABOVE what
-## drivable terrain can present — only real terrain rips trigger.
+## Terrain deformation must push the height span under the chassis past this limit.
 const BREAK_HEIGHT_SPAN: float = 3.5
 ## Seconds an abandoned (crewless) siege engine survives before it bursts.
 const UNCREWED_LIFETIME: float = 180.0
@@ -85,6 +84,8 @@ var crew: Array = []
 var _building_ordered: bool = false
 
 var _crew_prune_timer: float = 0.0
+var _safe_chassis_pos: Vector3 = Vector3.INF
+var _safe_chassis_heading: Vector3 = Vector3.ZERO
 ## Throttle for the auto-recrew scan (staggered per instance in _tick_auto_recrew).
 var _recrew_timer: float = 0.0
 ## Seconds this vehicle has stood continuously without any crew (recruits still
@@ -700,18 +701,35 @@ func _unblock_nav() -> void:
 	_nav_blocked_cells = []
 
 
-## Height span under the chassis (4 corner samples along the facing).
+## A wide hull can span a cliff edge or a legal ramp. Before breaking it,
+## verify the ground also tore at the same four points we last saw intact.
+func _ground_ripped() -> bool:
+	if _chassis_height_span() <= BREAK_HEIGHT_SPAN:
+		_safe_chassis_pos = position
+		_safe_chassis_heading = _model_heading()
+		return false
+	if _safe_chassis_pos == Vector3.INF:
+		return false
+	var torn: bool = _height_span_at(_safe_chassis_pos, _safe_chassis_heading) > BREAK_HEIGHT_SPAN
+	_safe_chassis_pos = Vector3.INF
+	return torn
+
+
 func _chassis_height_span() -> float:
 	if terrain_data == null:
 		return 0.0
-	var forward: Vector3 = facing.normalized() if facing.length_squared() > 0.0 \
+	return _height_span_at(position, _model_heading())
+
+
+func _height_span_at(at: Vector3, heading: Vector3) -> float:
+	var forward: Vector3 = heading.normalized() if heading.length_squared() > 0.0 \
 		else Vector3(0, 0, 1)
 	var right: Vector3 = Vector3(-forward.z, 0.0, forward.x)
 	var lo: float = INF
 	var hi: float = -INF
 	for sf in [-chassis_half_length, chassis_half_length]:
 		for sr in [-chassis_half_width, chassis_half_width]:
-			var p: Vector3 = position + forward * sf + right * sr
+			var p: Vector3 = at + forward * sf + right * sr
 			var h: float = terrain_data.get_height(p.x, p.z)
 			lo = minf(lo, h)
 			hi = maxf(hi, h)
@@ -1494,9 +1512,7 @@ func tick(delta: float) -> void:
 		if state != State.DEAD and not flies \
 				and _is_water_at(position.x, position.z):
 			drown()
-		# Terrain integrity: a spell ripped the ground under the chassis
-		# apart (cliff beyond anything drivable) -> the vehicle bursts.
-		elif state != State.DEAD and _chassis_height_span() > BREAK_HEIGHT_SPAN:
+		elif state != State.DEAD and _ground_ripped():
 			_destroy_vehicle(true)
 		# Abandoned: no crew (and none inbound, crew already pruned above) for
 		# UNCREWED_LIFETIME seconds -> the vehicle bursts. Airships included

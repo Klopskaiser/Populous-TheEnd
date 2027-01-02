@@ -363,6 +363,9 @@ func _ready() -> void:
 		# drawn, processed nor fed with input.
 		$UI.visible = false
 		$UI.process_mode = Node.PROCESS_MODE_DISABLED
+		# Sidebar normally runs even during pause. Inherit the disabled UI here
+		# so its Esc handler cannot pause the whole menu.
+		_sidebar.process_mode = Node.PROCESS_MODE_INHERIT
 	else:
 		var combat_audio: CombatAudio = CombatAudio.new()
 		combat_audio.name = "CombatAudio"
@@ -497,7 +500,7 @@ func _setup_weather(config: MatchConfig, saved: Dictionary, spell_ctx: SpellCont
 	_weather.strike_ctx = spell_ctx
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.randomize()
-	_weather.setup(config.effective_weather(), rng.randi())
+	_weather.setup(config.effective_weather(), rng.randi(), config.mode == MatchConfig.Mode.SKIRMISH)
 	if saved.has("weather"):
 		_weather.load_state(saved["weather"])
 	if config.effective_weather() != Weather.OFF or config.mode == MatchConfig.Mode.MISSION:
@@ -642,8 +645,11 @@ func _setup_skirmish(tribes: Array[Tribe], nav: NavGrid) -> Vector2i:
 			ai.setup(tribe, _tribe_commands, _unit_manager, _building_manager,
 				_tree_manager, nav, anchor)
 			ai.fog = _fog
+			if GameState.match_config != null:
+				ai.difficulty = GameState.match_config.difficulty
 			ai.apply_personality(AIPersonality.from_id(personalities[tribe.id]))
-			print("KI %d: Persönlichkeit %s" % [tribe.id, ai.personality.display_name()])
+			print("KI %d: Persönlichkeit %s (%s)" % [tribe.id, ai.personality.display_name(),
+				MatchConfig.DIFFICULTY_LABELS[ai.difficulty]])
 	if MapGenerator.has_totems(GameState.map_id):
 		_add_totem_world(tribes, anchors, ai_ids)
 	return anchors[GameState.PLAYER_TRIBE]
@@ -1727,8 +1733,10 @@ func _setup_from_save(data: Dictionary, tribes: Array[Tribe], nav: NavGrid) -> V
 		ai.setup(tribes[id], _tribe_commands, _unit_manager, _building_manager,
 			_tree_manager, nav, ai_data.get("anchor", Vector2i.ZERO))
 		ai.fog = _fog
+		ai.difficulty = config.difficulty
 		ai.load_state(ai_data)
-		print("KI %d: Persönlichkeit %s (geladen)" % [id, ai.personality.display_name()])
+		print("KI %d: Persönlichkeit %s (%s, geladen)" % [id, ai.personality.display_name(),
+			MatchConfig.DIFFICULTY_LABELS[ai.difficulty]])
 	if data.has("survival"):
 		var sd: Dictionary = data["survival"]
 		var survival: SurvivalMode = SurvivalMode.new()

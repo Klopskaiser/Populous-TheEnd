@@ -1195,7 +1195,7 @@ const AREA_MIN_SEARCH_RADIUS: float = 8.0
 ## eats into the grove from its own side and re-ranks from the drop-off point
 ## after every load.
 func claim_area_tree(area: Rect2, poly: PackedVector2Array, claimer: Object,
-		walker: Vector3) -> TreeResource:
+		walker: Vector3, defer_long: bool = false) -> TreeResource:
 	var pool: Array[TreeResource] = area_trees(area, poly, true)
 	if pool.is_empty():
 		return null
@@ -1204,7 +1204,7 @@ func claim_area_tree(area: Rect2, poly: PackedVector2Array, claimer: Object,
 	for tree in pool:
 		reach = maxf(reach, Vector2(tree.position.x, tree.position.z).distance_to(flat))
 	var radius: float = maxf(reach + 1.0, AREA_MIN_SEARCH_RADIUS)
-	var tree: TreeResource = best_tree(walker, walker, radius, true, Callable(), pool)
+	var tree: TreeResource = best_tree(walker, walker, radius, true, Callable(), pool, defer_long)
 	if tree != null:
 		tree.add_claimer(claimer)
 	return tree
@@ -1254,6 +1254,51 @@ static var dbg_best_tree_paths: int = 0
 static var dbg_best_tree_us: int = 0
 
 
+# Long AI grove walks use the same path worker as movement. Only cells
+# cross threads. The next area retry rechecks claims, islands and walk budget.
+const GROVE_MAX_PENDING: int = 12
+var _grove_request: int = 0
+var _grove_pending: Dictionary[int, Vector4i] = {}
+var _grove_lengths: Dictionary[Vector4i, Array] = {}
+
+
+func _grove_length(start: Vector2i, goal: Vector3, now: int) -> float:
+	var end: Vector2i = nav_grid.world_to_cell(goal)
+	var key: Vector4i = Vector4i(start.x, start.y, end.x, end.y)
+	var cached: Array = _grove_lengths.get(key, [])
+	if not cached.is_empty() and now < cached[1] and cached[2] == nav_grid.solidity_version:
+		return cached[0]
+	if _grove_pending.size() < GROVE_MAX_PENDING and not _grove_pending.values().has(key):
+		_grove_request += 1
+		_grove_pending[_grove_request] = key
+		_grove_lengths[key] = [-1.0, now + 1500, nav_grid.solidity_version, Vector2(goal.x, goal.z)]
+		nav_grid.path_worker.submit_request(get_instance_id(), _grove_request, start, end)
+		dbg_best_tree_paths += 1
+	return -1.0
+
+
+func apply_grove_path(request: int, cells: PackedVector2Array) -> void:
+	if not _grove_pending.has(request):
+		return
+	var key: Vector4i = _grove_pending[request]
+	_grove_pending.erase(request)
+	var entry: Array = _grove_lengths[key]
+	var length: float = INF if cells.is_empty() else 0.0
+	for i in range(1, cells.size()):
+		# As in NavGrid.find_path, finish at the exact tree if no snap was needed.
+		if i == cells.size() - 1 and cells[i] == Vector2(key.z, key.w):
+			var prev: Vector2 = (cells[i - 1] + Vector2(0.5, 0.5)) * TerrainData.CELL_SIZE
+			length += prev.distance_to(entry[3])
+		else:
+			length += cells[i - 1].distance_to(cells[i]) * TerrainData.CELL_SIZE
+	entry[0] = length
+	entry[1] = Time.get_ticks_msec() + VERDICT_NO_PATH_TTL_MS
+	if _grove_lengths.size() >= 256:
+		for k in _grove_lengths.keys():
+			if _grove_lengths[k][0] >= 0.0 and _grove_lengths[k][1] <= Time.get_ticks_msec():
+				_grove_lengths.erase(k)
+
+
 ## Best tree around `origin` (site/search centre) for a walker standing at
 ## `walker`. `filter` (optional) may veto candidates (e.g. enemies nearby).
 ## `candidates` (optional) is a pre-filtered pool searched INSTEAD of the whole
@@ -1262,10 +1307,10 @@ static var dbg_best_tree_us: int = 0
 ## than to the tree count.
 func best_tree(origin: Vector3, walker: Vector3, radius: float,
 		claimable_only: bool, filter: Callable = Callable(),
-		candidates: Array[TreeResource] = []) -> TreeResource:
+		candidates: Array[TreeResource] = [], defer_long: bool = false) -> TreeResource:
 	var t0: int = Time.get_ticks_usec()
 	var result: TreeResource = _best_tree_inner(origin, walker, radius,
-		claimable_only, filter, candidates)
+		claimable_only, filter, candidates, defer_long)
 	dbg_best_tree_calls += 1
 	dbg_best_tree_us += Time.get_ticks_usec() - t0
 	return result
@@ -1273,7 +1318,7 @@ func best_tree(origin: Vector3, walker: Vector3, radius: float,
 
 func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 		claimable_only: bool, filter: Callable = Callable(),
-		candidates: Array[TreeResource] = []) -> TreeResource:
+		candidates: Array[TreeResource] = [], defer_long: bool = false) -> TreeResource:
 	var flat_origin: Vector2 = Vector2(origin.x, origin.z)
 	var scored: Array = []   # [score, tree] pairs
 	# An empty pool means "the whole registry" — the default for every caller
@@ -1349,13 +1394,19 @@ func _best_tree_inner(origin: Vector3, walker: Vector3, radius: float,
 				continue   # known-bad, no A* needed
 			_verdict_cache.erase(key)
 		paths_run += 1
-		dbg_best_tree_paths += 1
 		var goal: Vector3 = approach(tree, walker)
-		var path: PackedVector3Array = nav_grid.find_path(walker, goal)
-		if path.is_empty():
+		var length: float
+		if defer_long and nav_grid.path_worker != null and walker.distance_squared_to(goal) > 24.0 * 24.0:
+			length = _grove_length(nav_grid.world_to_cell(walker), goal, now)
+			if length < 0.0:
+				return best   # pending, never fall back to a synchronous long A*
+		else:
+			dbg_best_tree_paths += 1
+			var path: PackedVector3Array = nav_grid.find_path(walker, goal)
+			length = INF if path.is_empty() else _path_length(path)
+		if length == INF:
 			_cache_verdict(key, VERDICT_NO_PATH, now + VERDICT_NO_PATH_TTL_MS, nav_version)
 			continue
-		var length: float = _path_length(path)
 		if length > max_walk:
 			# Legal but absurdly far on foot — not worth the walk.
 			_cache_verdict(key, VERDICT_TOO_FAR, now + VERDICT_TOO_FAR_TTL_MS, nav_version)

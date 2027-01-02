@@ -338,6 +338,14 @@ static func next_building_kind(counts: Dictionary) -> StringName:
 	var pressure: int = int(float(housing) * float(counts.get("housing_pressure",
 		Balance.AI_HOUSING_PRESSURE)))
 	var headroom: int = housing - population
+	# A growing village can otherwise keep adding huts until the unit cap
+	# before ever reaching its ritual branch. Leave room for urgent housing.
+	if counts.get("prepare_ritual", false) and int(counts.get("ritual_chamber", 0)) == 0 \
+			and headroom >= int(counts.get("housing_headroom", Balance.AI_MIN_HOUSING_HEADROOM)):
+		if counts.get("ritual_unlocked", false):
+			return &"ritual_chamber"
+		if counts.get("watchtower_unlocked", false) and int(counts.get("watchtower", 0)) == 0:
+			return &"watchtower"
 	# Housing that already covers the unit hard cap (TRIBE_MAX_UNITS) needs no pressure hut:
 	# before 2026-12-21 a tribe near 1000 kept adding huts and never reached the tech rungs.
 	if housing > 0 and huts < Balance.AI_MAX_HUTS and housing < Balance.TRIBE_MAX_UNITS \
@@ -614,16 +622,14 @@ static func training_hut_share(state: State, army: int, army_target: int,
 ## Braves the fox mage's AI sends into its ritual chambers this tick (phase 10n,
 ## AIController._tick_ritual). Only the SURPLUS over the economy crew, never under a
 ## serious threat, and while an attack wave is being gathered (`gathering`) only when
-## the housing is full: then the huts grow the sacrificed braves back and the
+## the housing is full or a golem needs feeding. The huts grow the sacrificed braves back and the
 ## sacrifice costs the tribe next to nothing. `room` = free places in the chambers'
 ## queues (AI_RITUAL_QUEUE_PER_CHAMBER each, minus those already queued).
 static func ritual_batch(braves: int, min_economy: int, housing_full: bool,
-		gathering: bool, serious: bool, room: int, feed_angel: bool = false) -> int:
+		gathering: bool, serious: bool, room: int, feed_golem: bool = false) -> int:
 	if serious or room <= 0:
 		return 0
-	# An own angel golem lives on sacrifices (2026-12-21): then the chamber runs while a wave
-	# is gathered too.
-	if gathering and not housing_full and not feed_angel:
+	if gathering and not housing_full and not feed_golem:
 		return 0
 	var spare: int = braves - min_economy
 	if spare <= 0:

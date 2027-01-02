@@ -185,6 +185,26 @@ func test_symmetry_no_cheat() -> void:
 
 # --- BUILD tick -----------------------------------------------------------------------
 
+func test_no_new_site_without_braves_or_free_technicians() -> void:
+	var w: Dictionary = _make_world()
+	var anchor: Vector2i = Vector2i(64, 64)
+	var ai: AIController = _make_ai(w, w.tribes[1], anchor)
+	var pos: Vector3 = w.nav.cell_to_world(anchor)
+	w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, pos)
+	ai.tick_ai()
+	check(w.tribes[1].buildings.is_empty(), "warriors alone cannot start a site")
+	var tech: Technician = w.unit_manager.spawn_unit(
+		preload("res://scenes/units/technician.tscn"), 1, pos)
+	tech.order_move(pos + Vector3.RIGHT * 10.0)
+	ai.tick_ai()
+	check(w.tribes[1].buildings.is_empty(), "a busy technician does not count")
+	tech._stop_all()
+	ai.tick_ai()
+	check(w.tribes[1].buildings.size() == 1, "one free technician allows a site again")
+	ai.free()
+	_free_world(w)
+
+
 func test_build_tick_places_construction_site() -> void:
 	var w: Dictionary = _make_world()
 	var ai_tribe: Tribe = w.tribes[1]
@@ -235,6 +255,7 @@ func test_build_tick_places_construction_site() -> void:
 func test_plot_search_cooldown_after_failure() -> void:
 	var w: Dictionary = _make_world()
 	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(64, 64))
+	w.unit_manager.spawn_unit(BRAVE_SCENE, 1, w.nav.cell_to_world(Vector2i(64, 64)))
 	# 10h: "keine Baeume" ist KEIN Fehlschlag mehr — die letzte Rueckfallebene baut
 	# auch auf kahlem Boden (Holz wird herangetragen). Fuer einen echten Fehlschlag
 	# muss can_place_at ueberall scheitern: alles unter die Wasserlinie.
@@ -261,6 +282,7 @@ func test_plot_search_cooldown_after_failure() -> void:
 func test_plot_search_scan_cap() -> void:
 	var w: Dictionary = _make_world(1.0)   # below sea level -> nothing placeable
 	var ai: AIController = _make_ai(w, w.tribes[1], Vector2i(64, 64))
+	w.unit_manager.spawn_unit(BRAVE_SCENE, 1, w.nav.cell_to_world(Vector2i(64, 64)))
 	AIController.dbg_plot_cells = 0
 	ai.tick_ai()
 	check(AIController.dbg_plot_cells <= AIController.MAX_PLOT_SCAN_CELLS + 1,
@@ -1049,13 +1071,16 @@ func test_ai_casts_flatten_on_slope_building() -> void:
 	# Terrain step right next to the hut: a flatten there breaks the foundation
 	# (step must exceed the sturdier 2.0 m break threshold + margin).
 	for vz in range(37, 44):
-		for vx in range(48, 54):
+		for vx in range(48, 55):
 			w.td.set_vertex_height(vx, vz, 8.0)
 	check(hut.health > 0, "hut standing before the cast")
 	_arm_only(ai_tribe, &"flatten")
 	ai._cast_spells()
 	check(_pending_spell_id(ai_tribe) == &"flatten",
 		"building next to a height step -> flatten (foundation break)")
+	var edge: float = (ai_tribe.shaman as Shaman).pending_target.x - FlattenSpell.HALF_EXTENT
+	check(edge > hut.cell.x and edge < hut.cell.x + hut.footprint.x,
+		"the western edge of the spell cuts through the hut foundation")
 	ai.free()
 	_free_world(w)
 
@@ -3422,6 +3447,77 @@ func test_marching_only_skips_demolishers_inside() -> void:
 	_free_world(w)
 
 
+func test_attack_move_preachers_split_a_group() -> void:
+	var w: Dictionary = _make_world()
+	var squad: Array[Unit] = []
+	var foes: Array[Unit] = []
+	for i in 3:
+		var p: Unit = w.unit_manager.spawn_unit(preload("res://scenes/units/preacher.tscn"),
+			0, Vector3(50, 5, 49 + i))
+		p.order_move(Vector3(81, 5, 49 + i), false, true)
+		squad.append(p)
+	for i in 12:
+		foes.append(w.unit_manager.spawn_unit(BRAVE_SCENE, 1,
+			Vector3(52 + (i % 3) * 0.5, 5, 49 + floori(i / 3.0) * 0.5)))
+	w.tribes[1].holds_fire = true
+	for tick in 30:
+		w.unit_manager.tick_units(1.0 / 30.0)
+		w.unit_manager.tick(1.0 / 30.0)
+	for p in squad:
+		var count: int = 0
+		for foe in foes:
+			if foe.converting_preacher == p:
+				count += 1
+		check(count == 4, "three preachers share twelve nearby enemies equally")
+	_free_world(w)
+
+
+func test_attack_move_limits_preachers_at_resistant_target() -> void:
+	var w: Dictionary = _make_world()
+	var ai: AIController = _make_ai(w, w.tribes[0], Vector2i(64, 64))
+	var squad: Array[Unit] = []
+	for i in 8:
+		var p: Unit = w.unit_manager.spawn_unit(preload("res://scenes/units/preacher.tscn"),
+			0, Vector3(50, 5, 48 + i * 0.5))
+		p.order_move(Vector3(81, 5, p.position.z), false, true)
+		squad.append(p)
+	var foe: Unit = w.unit_manager.spawn_unit(preload("res://scenes/units/stag_warrior.tscn"),
+		1, Vector3(53, 5, 50))
+	w.tribes[1].holds_fire = true
+	for tick in 135:
+		w.unit_manager.tick_units(1.0 / 30.0)
+		w.unit_manager.tick(1.0 / 30.0)
+		if tick == 30:
+			check(ai._marching_only(squad).size() == 5, "one preacher and two reserves stay")
+			check(foe._sermon_preacher != null, "one active warm-up")
+	check(foe.state == Unit.State.SIT, "the reserves do not interrupt the warm-up")
+	check(ai._marching_only(squad).size() == 7, "both reserves resume the march")
+	ai.free()
+	_free_world(w)
+
+
+func test_waiting_preacher_prefers_new_target_and_frees_slot() -> void:
+	var w: Dictionary = _make_world()
+	var scene: PackedScene = preload("res://scenes/units/preacher.tscn")
+	var squad: Array[Preacher] = []
+	for i in 4:
+		squad.append(w.unit_manager.spawn_unit(scene, 0, Vector3(50, 5, 49 + i)) as Preacher)
+	var foe: Unit = w.unit_manager.spawn_unit(preload("res://scenes/units/stag_warrior.tscn"),
+		1, Vector3(53, 5, 50))
+	squad[0]._try_engage_unit()
+	squad[0]._refresh_conversion()
+	squad[1]._try_engage_unit()
+	squad[2]._try_engage_unit()
+	check(not squad[3]._try_engage_unit(), "a fourth preacher keeps moving")
+	var free_foe: Unit = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, Vector3(50, 5, 43))
+	squad[1]._refresh_conversion()
+	check(squad[1]._convert_target == free_foe, "free target takes priority over waiting")
+	check(squad[3]._try_engage_unit() and squad[3]._waiting_for == foe,
+		"the vacated reserve slot can be reused")
+	check(foe.sermon_warming_for(squad[0]), "the first preacher keeps the warm-up")
+	_free_world(w)
+
+
 ## A preacher mid-sermon (State.CAST) is left alone by the attack-wave refresh:
 ## re-issuing order_move every ATTACK_ORDER_TICKS broke every AI conversion
 ## (2026-09-06). The preacher resumes the march itself once it is done.
@@ -3694,4 +3790,202 @@ func test_ai_skips_casts_out_of_the_shamans_reach() -> void:
 	check(ai._shaman_reaches(&"lightning", Vector3(69, 5, 40)), "just across the strait: in reach from the shore")
 	check(ai._shaman_reaches(&"lightning", Vector3(20, 5, 60)), "her own island: always")
 	ai.free()
+	_free_world(w)
+
+
+func test_difficulty_limits_offensive_waves_and_regroups_after_loading() -> void:
+	var w := _make_world()
+	var t: Tribe = w.tribes[1]
+	var ai := _make_ai(w, t, Vector2i(60, 60))
+	w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(60, 5, 60))
+	w.building_manager.place(HUT_SCENE, t, Vector2i(50, 50), 0, true)
+	w.building_manager.place(WARRIOR_CAMP_SCENE, t, Vector2i(60, 50), 0, true)
+	for i in range(35):
+		w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, Vector3(60, 5, 62))
+	for level in [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.MEDIUM, MatchConfig.Difficulty.HARD]:
+		ai.difficulty = level
+		ai.state = AIState.State.TRAIN
+		ai._tick_count = 0
+		ai.tick_ai()
+		check((ai.state == AIState.State.ATTACK) == (level == MatchConfig.Difficulty.HARD),
+			"only hard can attack immediately")
+		ai._tick_count = 150
+		check(ai._can_launch_attack() == (level != MatchConfig.Difficulty.EASY),
+			"easy waits longer than medium")
+	ai.difficulty = MatchConfig.Difficulty.MEDIUM
+	ai._tick_count = 400
+	t.shaman.take_damage(t.shaman.health)
+	ai.tick_ai()
+	var restored := _make_ai(w, t, ai.base_anchor)
+	restored.difficulty = ai.difficulty
+	restored.load_state(ai.save_state())
+	check(not restored._can_launch_attack(), "losing the shaman starts a regroup, even after load")
+	restored._tick_count += Balance.AI_REGROUP_TICKS[restored.difficulty]
+	check(restored._can_launch_attack(), "the regroup ends")
+	restored.free()
+	ai.free()
+	_free_world(w)
+
+
+func test_difficulty_changes_training_at_the_same_population() -> void:
+	for level in [MatchConfig.Difficulty.EASY, MatchConfig.Difficulty.MEDIUM, MatchConfig.Difficulty.HARD]:
+		var w := _make_world()
+		var t: Tribe = w.tribes[1]
+		var ai := _make_ai(w, t, Vector2i(60, 60))
+		ai.difficulty = level
+		var camp: TrainingBuilding = w.building_manager.place(WARRIOR_CAMP_SCENE,
+			t, ai.base_anchor, 0, true)
+		for i in range(12):
+			w.unit_manager.spawn_unit(BRAVE_SCENE, 1, camp.entrance_world())
+		for i in range(8):
+			w.unit_manager.spawn_unit(WARRIOR_SCENE, 1, camp.entrance_world())
+		ai._tick_train(ai.build_tick_cache())
+		check(camp.incoming.size() == [0, 1, AIState.train_batch(12)][level],
+			"training at 12 braves out of 20 on %s" % MatchConfig.DIFFICULTY_LABELS[level])
+		ai.free()
+		_free_world(w)
+
+
+func test_ritual_golem_is_summoned_fed_and_then_sent_with_the_wave() -> void:
+	var w := _make_world()
+	var t: Tribe = w.tribes[1]
+	var ai := _make_ai(w, t, Vector2i(60, 60))
+	var ctx := SpellContext.new()
+	ctx.terrain_data = w.td
+	ctx.unit_manager = w.unit_manager
+	ctx.nav_grid = w.nav
+	ctx.building_manager = w.building_manager
+	w.commands.spell_context = ctx
+	t.set_spells(Spell.create_player_set())
+	var shaman: Shaman = w.unit_manager.spawn_unit(SHAMAN_SCENE, 1, Vector3(60, 5, 60))
+	var chamber: RitualChamber = w.building_manager.place(AIController.RITUAL_CHAMBER_SCENE,
+		t, Vector2i(64, 60), 0, true)
+	for i in range(180):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 1, chamber.entrance_world())
+	var cache := ai.build_tick_cache()
+	ai.difficulty = MatchConfig.Difficulty.EASY
+	ai.golem_ai.plan_ritual(cache)
+	check(ai.golem_ai.planned_spell == &"", "no deliberate giant on easy")
+	ai.difficulty = MatchConfig.Difficulty.HARD
+	t.ritual_feeds_golems = false
+	ai.golem_ai.plan_ritual(cache)
+	check(ai.golem_ai.planned_spell == &"", "respect the chamber's mana setting")
+	t.ritual_feeds_golems = true
+	ai.golem_ai.plan_ritual(cache)
+	check(ai.golem_ai.planned_spell == &"demon_golem", "an established aggressor plans a demon")
+	cache.braves_in_training = cache.brave_count - ai._min_economy(cache)
+	check(not ai.golem_ai.ready_to_summon(cache), "braves committed to training cannot feed a golem")
+	cache.braves_in_training = 0
+	_arm_only(t, &"demon_golem")
+	ai._cast_spells(cache, {"count": 10})
+	check(_pending_spell_id(t) == &"", "no peacetime summon under attack")
+	ai._cast_spells(cache)
+	check(_pending_spell_id(t) == &"demon_golem", "the shaman casts at home before a fight")
+	for i in range(40):
+		shaman.tick(0.1)
+	cache = ai.build_tick_cache()
+	ai.golem_ai.plan_ritual(cache)
+	var g := ai.golem_ai.raising
+	check(g is DemonGolem and t.get_spell(&"demon_golem").charges == 0, "paid the real spell charge")
+	if is_instance_valid(g):
+		check(not ai.golem_ai.joins_wave(g) and ai.make_snapshot(cache).army == 0,
+			"an immature golem neither triggers nor joins an offensive wave")
+		ai.state = AIState.State.TRAIN
+		ai._tick_ritual(cache, true)
+		check(chamber.queue_load() == 0, "serious danger stops sacrifices")
+		ai._tick_ritual(cache, false)
+		check(chamber.queue_load() == 2, "feed even while gathering the army")
+		for i in range(120):
+			for u in chamber.incoming.duplicate():
+				u.tick(0.1)
+			chamber.tick(0.1)
+		check(g.kills == 1 and t.ritual_sacrifices == 2, "two real sacrifices credit a kill")
+		ai.golem_ai.plan_ritual(cache)
+		ai._tick_count += Balance.AI_GOLEM_RAISE_STALL_TICKS
+		ai.golem_ai.plan_ritual(cache)
+		check(ai.golem_ai.joins_wave(g), "a stalled chamber cannot hold the golem forever")
+		for i in range(100):
+			if g.height_m() >= 15.0:
+				break
+			chamber.grant_reward()
+		ai.difficulty = MatchConfig.Difficulty.MEDIUM
+		ai.golem_ai.plan_ritual(cache)
+		check(ai.golem_ai.joins_wave(g), "medium sends a 15m golem")
+		ai.difficulty = MatchConfig.Difficulty.HARD
+		ai.golem_ai.plan_ritual(cache)
+		check(not ai.golem_ai.joins_wave(g), "hard keeps feeding after progress resumes")
+		for i in range(150):
+			if g.height_m() >= 30.0:
+				break
+			chamber.grant_reward()
+		ai.golem_ai.plan_ritual(cache)
+		check(g.height_m() >= 30.0 and ai.golem_ai.joins_wave(g), "giant released for the attack")
+		w.building_manager.place(HUT_SCENE, w.tribes[0], Vector2i(90, 60), 0, true)
+		ai._tick_attack(cache)
+		check(g.state == Unit.State.MOVE and g.move_aggressive, "the wave orders her into battle")
+	ai.free()
+	_free_world(w)
+
+
+func test_ai_uses_loose_stock_once_and_repairs_disabled_huts() -> void:
+	var w: Dictionary = _make_world()
+	var tribe: Tribe = w.tribes[1]
+	var home := Vector2i(64, 64)
+	var ai := _make_ai(w, tribe, home)
+	var hut: Hut = w.building_manager.place(HUT_SCENE, tribe, home, 0, true)
+	hut.health = hut.max_health / 2
+	hut.repair_wood = hut.repair_wood_missing()
+	var site: Building = w.building_manager.place(HUT_SCENE, tribe, home + Vector2i(9, 0), 0, false)
+	for i in range(24):
+		w.unit_manager.spawn_unit(BRAVE_SCENE, 1, w.nav.cell_to_world(home + Vector2i(i % 6, 6 + i / 6)))
+	var pile: WoodPile = w.wood_pile_manager.create_pile_at(w.nav.cell_to_world(Vector2i(34, 64)))
+	w.wood_pile_manager.add_to_pile(pile, Brave.CARRY_CAPACITY)
+	ai._tick_count = Balance.AI_WOOD_TICK_INTERVAL
+	var cache := ai.build_tick_cache()
+	ai._tick_wood_logistics(cache)
+	check(not hut.is_usable() and hut.workers.size() == 4, "a paid disabled hut gets a repair crew")
+	var crew := ai._supply_crew_for(site)
+	check(not crew.is_empty() and crew.units.size() == 1, "one loose load is reserved by one carrier")
+	check(ai._uncovered_wood(cache) == site.wood_needed_total() - Brave.CARRY_CAPACITY,
+		"neither the site nor the pickup is counted twice")
+	w.wood_pile_manager.deposit(w.nav.cell_to_world(Vector2i(44, 64)), 15)
+	ai._collect_sources(cache)
+	check(ai._uncovered_wood(cache) == 0, "reachable stock covers the rest without felling")
+	ai.free()
+	_free_world(w)
+
+
+func test_ai_does_not_duplicate_a_planned_hut_rack_or_restock_a_finished_hut() -> void:
+	var w: Dictionary = _make_world()
+	var tribe: Tribe = w.tribes[1]
+	var home := Vector2i(64, 64)
+	var ai := _make_ai(w, tribe, home)
+	var hut: Hut = w.building_manager.place(HUT_SCENE, tribe, home, 0, true)
+	var plot := ai._find_rack_plot(hut, ai.build_tick_cache(), 0.0)
+	var rack: WoodDepot = w.building_manager.place(WOOD_DEPOT_SCENE, tribe, plot, 0, false)
+	check(rack != null and ai._hut_needing_rack(ai.build_tick_cache()) == null,
+		"the rack under construction already reserves its hut")
+	var cache := ai.build_tick_cache()
+	check(cache.depots.is_empty(), "planned racks cannot supply wood")
+	hut.upgrade_stage = Balance.HUT_MAX_UPGRADE_STAGE
+	check(not ai._rack_serves_any_hut(cache, rack), "no refill for a fully upgraded hut")
+	ai.free()
+	_free_world(w)
+
+
+func test_recalled_woodcutter_releases_tree_and_delivers_partial_load() -> void:
+	var w := _make_world()
+	var home := Vector2i(64, 64)
+	var hut: Hut = w.building_manager.place(HUT_SCENE, w.tribes[1], home, 0, true)
+	var tree: TreeResource = w.tree_manager.spawn_tree(Vector2i(74, 64), TreeResource.MAX_STAGE)
+	var worker: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 1, hut.delivery_point())
+	check(worker.order_chop_area(Rect2(72, 62, 5, 5)) and worker in tree.claimers, "tree claimed")
+	worker.carried_wood = 1
+	worker.retire_area_order()
+	check(not worker in tree.claimers and worker.carried_wood == 1, "free the tree and keep the load")
+	for i in range(90):
+		worker.tick(1.0 / 30.0)
+		if not worker.has_chop_area():
+			break
+	check(not worker.has_chop_area() and w.wood_pile_manager.total_wood() == 1, "finish one last delivery")
 	_free_world(w)

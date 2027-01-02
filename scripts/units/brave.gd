@@ -110,6 +110,8 @@ var target_building: Building = null   # forester / training site
 var train_target: TrainingBuilding = null
 var train_slot_pos: Vector3 = Vector3.INF
 var train_reached_slot: bool = false
+var _reached_slot: Vector3 = Vector3.INF
+var _reached_from: Vector3 = Vector3.INF
 
 ## Forester assignment (State.FORESTER, phase 7d). `forester_home` is the
 ## forester whose worker slot this brave holds; `forester_inside` is true while
@@ -172,6 +174,9 @@ var _golem_goal: Vector3 = Vector3.INF
 ## delivery path — the same number of branches, but with a regression risk in a
 ## feature the tests already pin down.
 var _supply_target: Building = null
+# AI supply runs draw from a shared stock list. Manual orders retain their fallback to chopping.
+var _supply_source: Callable
+var _retire_after_delivery: bool = false
 ## Carry-and-hold (10h): set by order_pickup. The brave keeps the wood in its hands
 ## and waits for a DROP order instead of delivering on its own — the second
 ## right-click decides where it goes. The automatic delivery is still what the
@@ -203,6 +208,7 @@ var chop_area: Rect2 = Rect2()
 var chop_area_poly: PackedVector2Array = PackedVector2Array()
 ## Hold timer / attempt counter while the area has no free claim slot.
 var _area_retry: float = 0.0
+var _defer_grove_paths: bool = false
 var _area_retries: int = 0
 ## Set only inside _job_wants_more_from_me(): claimed_tree_yield() reports 0.
 var _claim_excluded: bool = false
@@ -732,7 +738,7 @@ func has_supply_job() -> bool:
 ## Standing supply order (AI wood logistics): carry wood to ONE specific own
 ## building until it no longer wants any. Source is picked per trip: the nearest
 ## rack, else a ground pile, else a tree.
-func order_supply_wood(target: Building) -> bool:
+func order_supply_wood(target: Building, source: Callable = Callable()) -> bool:
 	if not can_take_orders() or not can_gather_wood():
 		return false
 	if target == null or not is_instance_valid(target) or target.health <= 0:
@@ -742,6 +748,7 @@ func order_supply_wood(target: Building) -> bool:
 	# Order matters: _interrupt_tasks CLEARS _supply_target.
 	_interrupt_tasks()
 	_supply_target = target
+	_supply_source = source
 	_loose_return_pos = Vector3.INF
 	_set_state(State.GATHER)
 	if not _choose_supply_task():
@@ -755,8 +762,8 @@ func order_supply_wood(target: Building) -> bool:
 func _target_wants_wood(target: Building) -> bool:
 	if target == null or not is_instance_valid(target) or target.health <= 0:
 		return false
-	if target is WoodDepot:
-		return target.is_usable() and (target as WoodDepot).storage_left() > 0
+	if target is WoodDepot and target.is_usable():
+		return (target as WoodDepot).storage_left() > 0
 	# Construction, upgrade and repair BEFORE the workshop stock (2026-12-21): a
 	# workshop site is not usable yet, so the stock test alone refused every supply
 	# carrier for it — the same order _choose_job_task uses.
@@ -772,8 +779,10 @@ func _target_wants_wood(target: Building) -> bool:
 ## Wood `target` still needs beyond what its own workers bring (2026-12-21) — the
 ## share the supply carriers split among themselves. <= 0 = funded.
 func _supply_open_demand(target: Building) -> int:
-	if target is WoodDepot:
-		return (target as WoodDepot).storage_left()
+	if target is WoodDepot and target.is_usable():
+		if _supply_source.is_valid():
+			return mini(target.storage_left(), Balance.AI_HUT_RACK_STOCK - target.stored_wood())
+		return target.storage_left()
 	if target.under_construction:
 		return target.wood_needed_total() - target.wood_incoming()
 	if target.upgrading:
@@ -801,6 +810,13 @@ func _choose_supply_task() -> bool:
 	# without this all of them hauled a load the target no longer wanted.
 	if _supply_open_demand(_supply_target) <= _supply_peers_load(_supply_target):
 		return false
+	if _supply_source.is_valid():
+		task_pile = _supply_source.call(self, _supply_target)
+		if task_pile == null:
+			return false
+		task = Task.PICKUP
+		_reset_seek()
+		return true
 	var drop: Vector3 = _supply_target.delivery_point()
 	if _supply_target.builds_with_boards():
 		# Board target (Paket 2): only a pile with boards will do — racks and the
@@ -857,6 +873,8 @@ func _supply_peers_load(target: Building) -> int:
 			continue
 		var b: Brave = u as Brave
 		if b._supply_target == target:
+			if b._supply_source.is_valid() and is_instance_valid(b.task_pile):
+				total += mini(CARRY_CAPACITY, b.task_pile.count_of(target.builds_with_boards()))
 			total += b.carried_of(true) if target.builds_with_boards() \
 				else b.carried_of(false) + b.claimed_tree_yield()
 	return total
@@ -894,9 +912,10 @@ func _nearest_depot_with_stock(drop: Vector3) -> WoodDepot:
 ## and deliver full loads until it is worked out. Accepted even when nothing is
 ## claimable right now — the area is a JOB, not a single target, and crewmates
 ## free claim slots as they deliver (see _area_retry_hold). Returns whether the
-## order was taken.
+## order was taken. Only an AI crew supplies a non-negative delay, including
+## zero for its first member. Manual orders select their first tree immediately.
 func order_chop_area(area: Rect2,
-		poly: PackedVector2Array = PackedVector2Array()) -> bool:
+		poly: PackedVector2Array = PackedVector2Array(), start_delay: float = -1.0) -> bool:
 	if not can_take_orders() or not can_gather_wood():
 		return false
 	if area.size.x <= 0.0 or area.size.y <= 0.0:
@@ -908,6 +927,10 @@ func order_chop_area(area: Rect2,
 	task = Task.CHOP
 	_loose_return_pos = Vector3.INF
 	_set_state(State.GATHER)
+	_defer_grove_paths = start_delay >= 0.0
+	if start_delay > 0.0:
+		_area_retry = start_delay
+		return true
 	if not _next_area_source() and not _area_retry_hold():
 		_stop_all()
 		return false
@@ -920,7 +943,7 @@ func _next_area_tree() -> bool:
 	if tree_manager == null or not has_chop_area():
 		return false
 	var tree: TreeResource = tree_manager.claim_area_tree(
-		chop_area, chop_area_poly, self, position)
+		chop_area, chop_area_poly, self, position, _defer_grove_paths)
 	if tree == null:
 		return false
 	task_tree = tree
@@ -1450,6 +1473,12 @@ func _choose_repair_task() -> void:
 		_end_subtask(TASK_RETRY)   # see _choose_job_task: never stall for a non-fetcher
 		return
 	job.mark_wood_stalled()
+	# A dispatched crew member keeps the slot when no repair wood is reachable.
+	# The workshop retries fetching after its usual stall interval.
+	if job is Workshop and self in (job as Workshop).occupants:
+		task = Task.PRODUCE
+		_reset_seek()
+		return
 	_stop_all()
 
 
@@ -1472,7 +1501,7 @@ func _choose_upgrade_task() -> void:
 
 
 ## Chooses a wood source. A lying wood pile is used FIRST, but ONLY when it is
-## close to the site AND enemy-free (see _best_safe_pile). If the nearby piles
+## close to the site AND enemy-free (see best_safe_pile). If the nearby piles
 ## are threatened by enemies, a tree in a safer spot is chopped instead
 ## (_claim_safe_tree prefers an enemy-free tree, falling back to any). Returns
 ## true when a fetch sub-task was set.
@@ -1488,7 +1517,7 @@ func _try_fetch_wood() -> bool:
 		_reset_seek()
 		return true
 	if wood_pile_manager != null:
-		var pile: WoodPile = _best_safe_pile()
+		var pile: WoodPile = best_safe_pile()
 		if pile != null:
 			task_pile = pile
 			task = Task.PICKUP
@@ -1510,11 +1539,13 @@ func _try_fetch_wood() -> bool:
 ## Nearest wood pile (to the worker) that is close to the site, not already in
 ## the site's absorb radius (those get swallowed anyway) and has no enemy within
 ## WOOD_ENEMY_RADIUS. Null when no such safe, close pile exists.
-func _best_safe_pile() -> WoodPile:
+func best_safe_pile() -> WoodPile:
 	if wood_pile_manager == null or job == null or not is_instance_valid(job):
 		return null
+	var shop: Workshop = job as Workshop
 	var site: Vector2 = Vector2(job.center_world().x, job.center_world().z)
-	var entrance: Vector2 = Vector2(job.entrance_world().x, job.entrance_world().z)
+	var drop: Vector3 = job.delivery_point()
+	var entrance: Vector2 = Vector2(drop.x, drop.z)
 	var worker: Vector2 = Vector2(position.x, position.z)
 	var best: WoodPile = null
 	var best_d: float = INF
@@ -1529,6 +1560,10 @@ func _best_safe_pile() -> WoodPile:
 		var d: float = pf.distance_squared_to(worker)
 		if d >= best_d:
 			continue   # cannot beat the best so far — skip the costly checks (perf 2026-12-07)
+		# Apply the same stock protection on foot as at the entrance. Otherwise
+		# two farms below their stock target endlessly exchange the same logs.
+		if shop != null and self in shop.occupants and shop.pile_reserved_by_peer(pile):
+			continue
 		if nav_grid != null and not nav_grid.same_island(position, pile.position):
 			continue   # beeline-near but unreachable (below a cliff)
 		if _enemies_near(pile.position, WOOD_ENEMY_RADIUS):
@@ -1724,6 +1759,10 @@ func _tick_pickup(delta: float) -> void:
 	if task_pile == null or not is_instance_valid(task_pile) \
 			or task_pile.count_of(_pile_material(task_pile)) <= 0:
 		task_pile = null
+		if has_supply_job():
+			if not _choose_supply_task():
+				_stop_all()
+			return
 		# Emptied by the others (2026-12-21): the next pile of the clicked heap.
 		if _next_heap_pile():
 			return
@@ -2216,6 +2255,21 @@ func _end_subtask(retry: float = 0.0) -> void:
 ## order fills the load (user spec: same load size everywhere). An AREA order
 ## (has_chop_area, phase 10e) additionally chains to lying wood in the area.
 
+func retire_area_order() -> void:
+	if not has_chop_area():
+		return
+	if carried_wood <= 0:
+		_stop_all()
+	else:
+		_retire_after_delivery = true
+		if task != Task.DELIVER:
+			if tree_manager != null and _tree_valid(task_tree):
+				tree_manager.release_claim(task_tree, self)
+			task_tree = null
+			task_pile = null
+			_start_loose_deliver()
+
+
 func _tick_loose_chop(delta: float) -> void:
 	if not _tree_valid(task_tree):
 		task_tree = null
@@ -2331,6 +2385,9 @@ func _tick_loose_deliver(delta: float) -> void:
 				if wood_pile_manager != null:
 					wood_pile_manager.deposit(position, carried_wood, carries_boards)
 					carried_wood = 0
+				if _retire_after_delivery:
+					_stop_all()
+					return
 				task = Task.CHOP
 				if not _next_loose_tree() and not _area_retry_hold():
 					_stop_all()
@@ -2379,6 +2436,9 @@ func _tick_loose_deliver(delta: float) -> void:
 			_reset_seek()
 		else:
 			_stop_all()
+		return
+	if _retire_after_delivery:
+		_stop_all()
 		return
 	_haul_target = null
 	task = Task.CHOP
@@ -2510,8 +2570,12 @@ func _tick_train(delta: float) -> void:
 	var slot: Vector3 = train_slot_pos
 	if slot == Vector3.INF:
 		slot = train_target.entrance_world()   # until the building assigns one
+	if train_reached_slot and slot == _reached_slot and position == _reached_from:
+		return
 	train_reached_slot = _seek(slot, TRAIN_SLOT_RANGE, delta)
 	if train_reached_slot:
+		_reached_slot = slot
+		_reached_from = position
 		_face_toward(train_target.center_world())
 
 
@@ -2619,6 +2683,7 @@ func _interrupt_tasks() -> void:
 	# means EVERY other order (move, build, train, pray, ...) cancels it, and the
 	# AI's crew bookkeeping sees the brave leave the crew for free.
 	chop_area = Rect2()
+	_defer_grove_paths = false
 	chop_area_poly = PackedVector2Array()
 	_area_retry = 0.0
 	_area_retries = 0
@@ -2640,6 +2705,8 @@ func _interrupt_tasks() -> void:
 	_golem_goal = Vector3.INF
 	# Any other order cancels the supply job — the one-order principle, for free.
 	_supply_target = null
+	_supply_source = Callable()
+	_retire_after_delivery = false
 	carry_hold = false
 	_carry_hold_timer = 0.0
 	_carry_drop_goal = Vector3.INF

@@ -366,8 +366,14 @@ def figur_bauen():
     E.log('  Gelenke: Huefte %.3f, Knie %.3f, Knoechel %.3f, Schulter %.3f, Hals %.3f m' % (
         GELENK['thigh.L'].z, GELENK['shin.L'].z, GELENK['foot.L'].z, GELENK['upper_arm.L'].z, GELENK['neck'].z))
     skelett.hide_render = True
+    if E.MODUS == 'sheets':
+        import fee_menue, fee_gelenke
+        fee_menue.mittelfuss(skelett, koerper)
+        fee_gelenke.anlegen(skelett, koerper)
     FIGUR = E.bewegung.Figur(skelett, koerper, arm_punkte, GELENK['thigh.L'], GELENK['shin.L'], GELENK['foot.L'],
                              {o.name: o for o in alle})
+    if E.MODUS == 'sheets':
+        FIGUR.nach.append(fee_menue.fuesse_schieben)
     return FIGUR
 
 

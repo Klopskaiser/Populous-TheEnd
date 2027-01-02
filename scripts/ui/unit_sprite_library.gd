@@ -98,6 +98,7 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 	# 2) Collect every frame (+ its mask) in PlaceholderSprites atlas order.
 	var images: Array[Image] = []
 	var masks: Array = []   # Image or null (null = white cell)
+	var draw_scales := PackedFloat32Array()
 	var table: Dictionary = {}
 	for kind in kinds:
 		var kind_sheets: Dictionary = sheets.get(kind, {})
@@ -140,6 +141,7 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 				per_view.append([images.size(), frame_images.size(), fps])
 				for i in range(frame_images.size()):
 					images.append(frame_images[i])
+					draw_scales.append(sheet.get("draw_scale", 1.0))
 					masks.append(mask_images[i] if i < mask_images.size() else null)
 			per_base[anim] = per_view
 		var shared: Dictionary = SHARED_ANIMS.get(kind, {})
@@ -171,6 +173,7 @@ static func build_atlas(kinds: Array[StringName]) -> Dictionary:
 		"texture": ImageTexture.create_from_image(atlas),
 		"mask_texture": ImageTexture.create_from_image(mask_atlas),
 		"uvs": uvs,
+		"draw_scales": draw_scales,
 		"frame_uv": Vector2(float(cell_w), float(cell_h)) / atlas_size,
 		"table": table,
 	}
@@ -290,7 +293,11 @@ static func _portrait_slot(sheet: Dictionary, kind: StringName,
 static func _slice_sheet(kind: StringName, anim: StringName, manifest: Dictionary) -> Dictionary:
 	var fps: float = PlaceholderSprites._anim_fps(anim)
 	var anims_meta: Dictionary = manifest.get("anims", {})
+	# A wider camera for a crest, tail or wings leaves more transparent space
+	# around the model. Restore the original world size when drawing the cell.
+	var draw_scale := float(manifest.get("draw_scale", 1.0))
 	if anims_meta.has(String(anim)):
+		draw_scale = float(anims_meta[String(anim)].get("draw_scale", draw_scale))
 		fps = float((anims_meta[String(anim)] as Dictionary).get("fps", fps))
 	var slots: Dictionary = {}
 	var slot_masks: Dictionary = {}
@@ -311,7 +318,7 @@ static func _slice_sheet(kind: StringName, anim: StringName, manifest: Dictionar
 			slots[slot] = cut.frames
 			if not (cut.masks as Array).is_empty():
 				slot_masks[slot] = cut.masks
-		return {"slots": slots, "masks": slot_masks, "fps": fps}
+		return {"slots": slots, "masks": slot_masks, "fps": fps, "draw_scale": draw_scale}
 
 	var cut: Dictionary = _cut_sheet(kind, String(anim), manifest, -1)
 	if cut.is_empty():
@@ -321,7 +328,7 @@ static func _slice_sheet(kind: StringName, anim: StringName, manifest: Dictionar
 		var m: Dictionary = cut.view_masks
 		if m.has(PlaceholderSprites.VIEWS[slot]):
 			slot_masks[slot] = m[PlaceholderSprites.VIEWS[slot]]
-	return {"slots": slots, "masks": slot_masks, "fps": fps}
+	return {"slots": slots, "masks": slot_masks, "fps": fps, "draw_scale": draw_scale}
 
 
 ## Loads + validates assets/units/<kind>/<name>.png (plus its optional

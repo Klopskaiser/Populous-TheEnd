@@ -104,6 +104,26 @@ func test_occupied_workshop_wood_is_protected_from_neighbour() -> void:
 	_free_world(w)
 
 
+# --- Light damage while the wharf is still usable ---------------------------
+
+func test_wharf_technician_can_repair_and_return_to_production() -> void:
+	var w: Dictionary = _make_world()
+	var wharf: AirshipWharf = w.bm.place(WHARF_SCENE, w.tribe0, Vector2i(60, 60), 0, true)
+	wharf.take_damage(int(wharf.repair_hp_per_wood()) + 1)
+	w.wpm.deposit(wharf.delivery_point(), 2)
+	var tech: Technician = w.unit_manager.spawn_unit(
+		preload("res://scenes/units/technician.tscn"), 0, wharf.entrance_world())
+	tech.order_workshop(wharf)
+	for i in range(150):
+		w.bm.tick(TICK)
+		if tech.in_world:
+			tech.tick(TICK)
+	check(wharf.health == wharf.max_health and wharf.stock_wood() == 1,
+		"the technician repairs with one wood from the wharf")
+	check(tech.workshop_inside and tech.job == wharf, "the technician returns to the wharf")
+	_free_world(w)
+
+
 # --- Generalised crew-pip display -------------------------------------------
 
 func test_crew_display_capacities() -> void:

@@ -89,6 +89,10 @@ class TickCache extends RefCounted:
 	var sent_to_training: int = 0
 	var towers: Array[Building] = []
 	var depots: Array[Building] = []
+	var planned_racks: Array[Building] = []
+	var damaged: Array[Building] = []
+	var upgrades: Array[Building] = []
+	var repairs_active: int = 0
 	## Usable sawmills (Paket 2; also listed in `workshops` for staffing and supply).
 	var sawmills: Array[Building] = []
 	## Board building sites (verstärkter Wachturm under construction).
@@ -359,7 +363,7 @@ const SUPERTORNADO_GUARD: float = Balance.SUPERTORNADO_SATELLITE_DIST + Balance.
 const SINK_COAST_HEIGHT: float = TerrainData.SEA_LEVEL + 2.0
 ## Offset of the flatten cast next to a slope building (square edge cuts
 ## through the footprint) and the height step that promises a foundation break.
-const FLATTEN_OFFSET: float = 5.5
+const FLATTEN_OFFSET: float = Balance.FLATTEN_HALF_EXTENT + 1.0
 const FLATTEN_MIN_STEP: float = SpellContext.FOUNDATION_BREAK_DIFF + 0.3
 ## Enemies this close to the base anchor trigger the defence reaction.
 const DEFEND_RADIUS: float = 32.0
@@ -371,7 +375,7 @@ const WORTH_R_FIREBALL: float = Balance.FIREBALL_SPLASH_RADIUS
 const WORTH_R_SWARM: float = 2.0 * Balance.SWARM_RADIUS
 const WORTH_R_TORNADO: float = Balance.TORNADO_RADIUS + 2.0
 const WORTH_R_HYPNOSIS: float = 0.6 * Balance.HYPNOSIS_AREA_SIZE
-const WORTH_R_FLATTEN: float = 5.0
+const WORTH_R_FLATTEN: float = 2.0 * Balance.FLATTEN_HALF_EXTENT / sqrt(PI)  # equal-area circle
 ## A golem fights for minutes: the foes within this radius of its aim.
 const WORTH_R_GOLEM: float = 10.0
 ## Effective combat weight of the shaman / a militia brave in the
@@ -430,6 +434,8 @@ var attack_wave_size: int = AIState.ARMY_ATTACK_SIZE
 var _wave_initialized: bool = false
 ## Personality (2026-11-22, AIPersonality): aggressive by default — the old behaviour.
 var personality: AIPersonality = AIPersonality.aggressive()
+var difficulty: MatchConfig.Difficulty = MatchConfig.Difficulty.HARD
+var _regroup_until: int = 0
 ## Spell raid (2026-11-22): shaman + escort on the way to an enemy village.
 ## Target tribe bookkeeping (2026-12-05, _update_target_tribe): ticks to the next
 ## review and the last tribe that attacked our territory.
@@ -530,6 +536,7 @@ func save_state() -> Dictionary:
 		"raids": raids,
 		"raid_cooldown": _raid_cooldown,
 		"tick_count": _tick_count,
+		"regroup_until": _regroup_until,
 		"attack_order_countdown": _attack_order_countdown,
 		"rebuild_ticks": _rebuild_ticks,
 		"lightning_priority_ticks": _lightning_priority_ticks,
@@ -548,6 +555,7 @@ func load_state(data: Dictionary) -> void:
 	raids = int(data.get("raids", raids))
 	_raid_cooldown = int(data.get("raid_cooldown", _raid_cooldown))
 	_tick_count = int(data.get("tick_count", _tick_count))
+	_regroup_until = int(data.get("regroup_until", 0))
 	_attack_order_countdown = int(data.get("attack_order_countdown", _attack_order_countdown))
 	_rebuild_ticks = int(data.get("rebuild_ticks", _rebuild_ticks))
 	_lightning_priority_ticks = int(data.get("lightning_priority_ticks", 0))
@@ -617,6 +625,11 @@ static var dbg_vehicles_crewed: int = 0
 static var dbg_supply_runs: int = 0
 
 
+## Applies to offensive waves and shaman raids only. Defend even in the opening.
+func _can_launch_attack() -> bool:
+	return _tick_count >= maxi(Balance.AI_FIRST_ATTACK_TICKS[difficulty], _regroup_until)
+
+
 ## One AI decision tick (1x/s in game; tests call it directly).
 func tick_ai() -> void:
 	if tribe == null or commands == null:
@@ -627,17 +640,21 @@ func tick_ai() -> void:
 		_wave_initialized = true
 		attack_wave_size = personality.first_wave_for(AIState.is_cramped(_arena_span()))
 	var cache: TickCache = build_tick_cache()
-	var snap: Dictionary = make_snapshot(cache)
 	_tick_count += 1
+	golem_ai.plan_ritual(cache)
+	var snap: Dictionary = make_snapshot(cache)
 	if debug_log and _tick_count % 60 == 0:
 		print("KI %d [%s] Pop %d, Braves %d, Armee %d, Hütten %d, Lager %d, Baustellen %d" % [
 			tribe.id, AIState.State.keys()[state], snap.get("population", 0),
 			snap.get("braves", 0), snap.get("army", 0), snap.get("huts", 0),
 			snap.get("camps", 0), cache.sites.size()])
 	var next: AIState.State = AIState.next_state(state, snap)
+	if next == AIState.State.ATTACK and state != next and not _can_launch_attack():
+		next = state
 	if next != state:
 		# Leaving ATTACK ends a wave: the next one has to be bigger.
 		if state == AIState.State.ATTACK:
+			_regroup_until = _tick_count + Balance.AI_REGROUP_TICKS[difficulty]
 			attack_wave_size = mini(attack_wave_size + personality.wave_growth,
 				AIState.ATTACK_WAVE_MAX)
 		print("KI %d (%s): %s -> %s (Pop %d, Armee %d, nächste Welle %d)" % [tribe.id,
@@ -670,13 +687,17 @@ func tick_ai() -> void:
 	_tick_build(cache)
 	# One brave at most: the partner of someone waiting alone at the Naturhain.
 	_tick_grove_pairs(cache)
-	# Bauarbeiter ZUERST aus dem Idle-Pool: Holztrupps, Foerstereien, Werkstaetten
+	var serious: bool = int(threat.get("count", 0)) >= Balance.AI_ECONOMY_HALT_ENEMIES
+	# A growing golem needs a steady supply. Reserve a small batch before
+	# construction and training consume all free braves. The normal economy floor still applies.
+	if golem_ai.raising != null:
+		_tick_ritual(cache, serious)
+	# Bauarbeiter vor Holztrupps, Foerstereien, Werkstaetten
 	# und Training lesen denselben Pool danach. Laeuft auch unter Bedrohung.
 	_tick_build_crews(cache)
 	# 10g Teil 5: nur eine ERNSTE Bedrohung haelt die Wirtschaft an. Vorher genuegte
 	# ein einzelner Gegner im Verteidigungsradius — auf der Insel also der Nachbar
 	# selbst, wodurch die Holzlogistik NIE lief.
-	var serious: bool = int(threat.get("count", 0)) >= Balance.AI_ECONOMY_HALT_ENEMIES
 	if not serious:
 		# Under attack the wood crews must not grab the braves the militia needs.
 		_tick_wood_logistics(cache)
@@ -697,8 +718,9 @@ func tick_ai() -> void:
 	_tick_vehicle_crews(cache, serious)
 	_man_watchtowers(cache)
 	_man_airships(cache)
-	_tick_spell_charging()
-	_cast_spells(cache, threat)
+	_tick_spell_charging(cache)
+	if _tick_count % Balance.AI_CAST_INTERVAL[difficulty] == 0:
+		_cast_spells(cache, threat)
 	# Own golems sit down among many enemies (from 30 m) and get up again (2026-11-21).
 	if golem_ai != null:
 		golem_ai.tick(cache.golems, cache, threat)
@@ -722,42 +744,45 @@ func tick_ai() -> void:
 			_tick_train(cache)   # keep reinforcements coming
 			if continue_wave:
 				_tick_attack(cache, threat)
-	# Fox mage (phase 10n): what training left of the surplus goes into the chambers.
-	_tick_ritual(cache, serious)
+	if golem_ai.raising == null:
+		_tick_ritual(cache, serious)
 
 
 ## Sends surplus braves into the ritual chambers (fox mage, phase 10n; since 2026-12-21 every AI
-## whose ritual branch has started, AIPersonality.sacrifices). Runs AFTER
-## the training, so the army gets the idle braves first; how many is decided by the
+## whose ritual branch has started, AIPersonality.sacrifices). Batch size follows the
 ## pure AIState.ritual_batch (economy crew kept, never under a serious threat, while
-## a wave is gathered only with the housing full — or while an own angel golem lives, who grows
-## and lasts by them). The reward needs no AI: a living
+## a wave is gathered only with housing full, to sustain an angel or to raise a giant).
+## The reward needs no AI: a living
 ## golemin gets the kills (Tribe.ritual_feeds_golems is on by default), otherwise
 ## the chambers pay mana into a spell (RitualChamber.grant_reward); the angel golem gets every
 ## sacrifice on top (RitualChamber.angel_for).
 func _tick_ritual(cache: TickCache, serious: bool) -> void:
 	if not personality.sacrifices(cache.population) or cache.ritual_chambers.is_empty():
 		return
-	var room: int = cache.ritual_chambers.size() * Balance.AI_RITUAL_QUEUE_PER_CHAMBER \
-		- cache.ritual_queued
-	var housing_full: bool = cache.housing_capacity > 0 and cache.housing_capacity \
-		- cache.population <= Balance.AI_RITUAL_HOUSING_FULL_HEADROOM
-	var batch: int = AIState.ritual_batch(cache.brave_count - cache.sent_to_training,
-		_min_economy(cache),
-		housing_full, state == AIState.State.TRAIN, serious, room, cache.angels > 0)
+	var raising: bool = golem_ai != null and golem_ai.raising != null
+	var queue_limit: int = Balance.AI_GOLEM_RAISE_QUEUE if raising else Balance.AI_RITUAL_QUEUE_PER_CHAMBER
+	var room: int = cache.ritual_chambers.size() * queue_limit - cache.ritual_queued
+	var housing_full: bool = tribe.at_unit_cap() or (cache.housing_capacity > 0 \
+		and cache.housing_capacity - cache.population <= Balance.AI_RITUAL_HOUSING_FULL_HEADROOM)
+	var committed: int = cache.braves_in_training if raising else 0
+	var batch: int = AIState.ritual_batch(cache.brave_count - cache.sent_to_training - committed,
+		_min_economy(cache), housing_full, state == AIState.State.TRAIN, serious, room,
+		cache.angels > 0 or raising)
 	for i in range(mini(batch, cache.idle_left())):
 		var chamber: TrainingBuilding = null
 		for b in cache.ritual_chambers:
 			var tb: TrainingBuilding = b as TrainingBuilding
-			if tb.queue_load() < Balance.AI_RITUAL_QUEUE_PER_CHAMBER \
+			if tb.queue_load() < queue_limit \
 					and (chamber == null or tb.queue_load() < chamber.queue_load()):
 				chamber = tb
 		if chamber == null:
 			return
-		var brave: Array[Unit] = cache.take_idle(1)
+		var brave: Array[Unit] = cache.take_idle_near(chamber.delivery_point(), nav_grid) \
+			if raising and nav_grid != null else cache.take_idle(1)
 		if brave.is_empty():
 			return
 		commands.order_train(chamber, brave)
+		cache.sent_to_training += 1
 		cache.ritual_queued += 1
 		sacrifices_ordered += 1
 
@@ -850,6 +875,16 @@ func build_tick_cache() -> TickCache:
 			if building.builds_with_boards():
 				cache.board_sites.append(building)
 		var usable: bool = building.is_usable()
+		if not building.demolishing:
+			if building is WoodDepot:
+				cache.planned_racks.append(building)
+			if usable and building.upgrading:
+				cache.upgrades.append(building)
+			if not building.under_construction and building.health < building.max_health:
+				if not building.workers.is_empty():
+					cache.repairs_active += 1
+				if not usable:
+					cache.damaged.append(building)
 		# Subclasses BEFORE their base class (FireRamWorkshop/AirshipWharf are
 		# Workshops), exactly as the old counting ladder did.
 		if building is Forester:
@@ -960,6 +995,8 @@ func make_snapshot(cache: TickCache = null) -> Dictionary:
 	var c: TickCache = cache if cache != null else build_tick_cache()
 	var snap: Dictionary = AIState.make_snapshot(c.population, c.brave_count,
 		c.army_count, c.usable_huts, c.camps_by_kind.size(), c.shaman_alive)
+	if golem_ai != null and is_instance_valid(golem_ai.raising) and golem_ai.raising in c.golems:
+		snap["army"] -= AIGolems.power_of(golem_ai.raising)
 	snap["army_target"] = attack_wave_size
 	snap["pop_for_train"] = AIState.pop_for_train(_arena_span())
 	snap["attack_min_pop"] = personality.attack_min_pop
@@ -977,6 +1014,12 @@ func _tick_build(cache: TickCache) -> void:
 		return
 	if _plot_fail_ticks > 0:
 		_plot_fail_ticks -= 1
+		return
+	if _tick_count % Balance.AI_SITE_INTERVAL[difficulty] != 0:
+		return
+	# The parallel-site cap has a minimum of one, even after losing every
+	# brave. Only a free technician can still build for such a tribe.
+	if cache.brave_count == 0 and cache._idle_technicians.is_empty():
 		return
 	var max_sites: int = AIState.parallel_site_count(cache.brave_count,
 		personality.braves_per_site)
@@ -1202,13 +1245,13 @@ func next_building_kind(cache: TickCache) -> StringName:
 	var arena: float = _arena_span()
 	counts["cramped"] = AIState.is_cramped(arena)
 	var racks: int = 0
-	for depot in cache.depots:
+	for depot in cache.planned_racks:
 		if _rack_serves_any_shop(cache, depot):
 			racks += 1
 	counts["shop_rack"] = racks
 	counts["shops_without_rack"] = 1 if _shop_needing_rack(cache) != null else 0
 	var hut_racks: int = 0
-	for depot in cache.depots:
+	for depot in cache.planned_racks:
 		if _rack_serves_any_hut(cache, depot):
 			hut_racks += 1
 	counts["hut_rack"] = hut_racks
@@ -1236,6 +1279,8 @@ func next_building_kind(cache: TickCache) -> StringName:
 	counts["extra_foresters"] = personality.extra_foresters
 	counts["extra_shops"] = personality.extra_shops
 	counts["ritual_target"] = personality.ritual_target(cache.population)
+	counts["prepare_ritual"] = difficulty != MatchConfig.Difficulty.EASY \
+		and personality.ritual_golem(cache.population) != &""
 	# Tech branches (user spec 2026-12-21): sawmill/steam factory and animal farm in this AI's order.
 	counts["tech_rungs"] = personality.tech_rungs(cache.population)
 	counts["ritual_unlocked"] = tribe.building_unlocked(&"ritual_chamber")
@@ -1296,8 +1341,6 @@ func _next_building_scene(cache: TickCache) -> PackedScene:
 ## order_chop_area the brave has not ticked yet and is still IDLE, so an
 ## IDLE-based check would discard the crew one tick after creating it.
 var _wood_crews: Array[Dictionary] = []
-## Braves shuttling a forward rack's stock back to the base.
-var _haul_crew: Array[Unit] = []
 var _grove_cache: Array[Rect2] = []
 ## TICK the cache was filled on — not a per-call counter: next_building_kind and
 ## the wood tick both ask, so a call counter would expire the TTL twice as fast
@@ -1316,30 +1359,23 @@ func _tick_wood_logistics(cache: TickCache) -> void:
 	if _tick_count % Balance.AI_WOOD_TICK_INTERVAL != 0:
 		return
 	_prune_wood_crews()
-	_tick_forward_haul(cache)
-	# Supply runs BEFORE the crew gate (2026-11-23): they used to start only while
-	# felling crews were still missing, so a tribe with its full crew count never
-	# carried its stock to a site at all.
+	_tick_repairs(cache)
 	_tick_supply_runs(cache)
-	var target_crews: int = AIState.wood_crew_count(cache.brave_count)
+	var need: int = _uncovered_wood(cache)
+	# At most one load per cutter plus the rounding slack of the last crew.
+	var capacity: int = Balance.AI_WOOD_CREW_SIZE * Brave.CARRY_CAPACITY
+	var target_crews: int = mini(AIState.wood_crew_count(cache.brave_count),
+		ceili(float(need) / capacity))
+	# A deliberately planted spell grove keeps its own harvest order.
+	for i in range(_wood_crews.size() - 1, -1, -1):
+		if _wood_crews.size() <= target_crews:
+			break
+		if _wood_crews[i].get("spell", false):
+			continue
+		for worker in _wood_crews[i].units:
+			worker.retire_area_order()
+		_wood_crews.remove_at(i)
 	if _wood_crews.size() >= target_crews:
-		return
-	# Demand: unfunded wood on own sites (cache.sites is a short list — no extra
-	# full pass). wood_incoming() does a pile radius query per site, which is why
-	# this only runs on the throttled tick.
-	var need: int = 0
-	for site in cache.sites:
-		if site.demolishing or site.builds_with_boards():
-			continue   # (a board site needs boards, no wood crew can bring them)
-		# _supply_inbound abziehen: ein Nachschub-Brave steht NICHT in site.workers,
-		# wood_incoming() sieht ihn also nicht — ohne das legte jeder Tick einen
-		# weiteren Faell-Trupp fuer Holz an, das schon unterwegs ist.
-		need += maxi(0, site.wood_needed_total() - site.wood_incoming()
-			- _supply_inbound(site))
-	for shop in cache.workshops:
-		if (shop as Workshop).wood_stalled:
-			need += (shop as Workshop).product_wood()
-	if need <= 0 and cache.stalled_sites.is_empty():
 		return
 	# Escort the blocked sites first: a stalled site has workers waiting on wood
 	# that nobody is bringing.
@@ -1361,8 +1397,9 @@ func _tick_wood_logistics(cache: TickCache) -> void:
 		if _grove_is_taken(grove):
 			continue
 		var crew: Array[Unit] = cache.take_idle(Balance.AI_WOOD_CREW_SIZE)
-		if commands.order_chop_area(crew, grove) > 0:
+		if commands.order_chop_area(crew, grove, PackedVector2Array(), true) > 0:
 			_wood_crews.append({"units": crew, "area": grove})
+			break   # spread distant path searches over several logistics ticks
 
 
 ## Drops crew members that lost their area order (any other order clears it via
@@ -1380,6 +1417,9 @@ func _prune_wood_crews() -> void:
 		if alive.size() >= Balance.AI_WOOD_CREW_SIZE / 2:
 			crew["units"] = alive
 			kept.append(crew)
+		else:
+			for worker in alive:
+				worker.retire_area_order()
 	_wood_crews = kept
 
 
@@ -1427,30 +1467,6 @@ func _forward_depot_anchor() -> Vector2i:
 		return Vector2i(-1, -1)
 	var centre: Vector2 = groves[0].get_center()
 	return nav_grid.world_to_cell(Vector3(centre.x, 0.0, centre.y))
-
-
-## Two braves shuttle a forward rack's stock back to the base, so the wood ends
-## up where the construction sites are.
-func _tick_forward_haul(cache: TickCache) -> void:
-	var kept: Array[Unit] = []
-	for unit in _haul_crew:
-		if is_instance_valid(unit) and unit is Brave \
-				and (unit as Brave).has_depot_haul():
-			kept.append(unit)
-	_haul_crew = kept
-	if _haul_crew.size() >= 2 or cache.depots.size() < 2:
-		return
-	for depot in cache.forward_depots:
-		if not (depot as WoodDepot).is_usable() \
-				or (depot as WoodDepot).stored_wood() <= 0:
-			continue
-		var haulers: Array[Unit] = cache.take_idle(2 - _haul_crew.size())
-		if haulers.is_empty():
-			return
-		commands.order_depot_haul(haulers, depot as WoodDepot)
-		for unit in haulers:
-			_haul_crew.append(unit)
-		return
 
 
 # --- Hunt (plans/10p stage 5) ------------------------------------------------------
@@ -1560,7 +1576,14 @@ func _enemy_near(pos: Vector3) -> bool:
 ## counts are advanced per assignment, so one batch rotates through the
 ## kinds); keeps a minimum economy crew.
 func _tick_train(cache: TickCache) -> void:
-	var spare: int = cache.brave_count - _min_economy(cache)
+	var reserve: int = maxi(_min_economy(cache),
+		ceili(cache.population * Balance.AI_TRAINING_RESERVE[difficulty]))
+	var spare: int = cache.brave_count - reserve
+	var preparing: bool = golem_ai != null and golem_ai.preparing()
+	if preparing or difficulty != MatchConfig.Difficulty.HARD:
+		spare -= cache.braves_in_training + cache.sent_to_training
+	if preparing:
+		spare -= Balance.AI_GOLEM_RAISE_SPARE
 	if spare <= 0:
 		return
 	var counts: Dictionary = cache.kind_counts.duplicate()
@@ -2495,7 +2518,7 @@ func _building_value_kind(b: Building) -> StringName:
 ## spells on, and because fireball and swarm are used all the time the expensive
 ## ones never charged. Applied only where it differs, so the signal does not fire
 ## every tick.
-func _tick_spell_charging() -> void:
+func _tick_spell_charging(cache: TickCache = null) -> void:
 	if tribe == null or commands == null or tribe.spells.is_empty():
 		return
 	var listed: Array = []
@@ -2505,9 +2528,13 @@ func _tick_spell_charging() -> void:
 		listed.append({"id": spell.id, "cost": spell.charge_cost,
 			"full": spell.is_full() or spell.locked, "charges": spell.charges})
 	# The angel golem only as a goal while the AI sacrifices and has none (AIPersonality.goals_for).
+	var angels: int = cache.angels if cache != null else _own_angel_count()
+	var goals := personality.goals_for(tribe.population(), angels)
+	if golem_ai != null and golem_ai.planned_spell != &"":
+		goals.erase(golem_ai.planned_spell)
+		goals.push_front(golem_ai.planned_spell)
 	var wanted: Array[StringName] = AIState.spell_charge_plan(listed,
-		tribe.charging_income(), personality.spell_reserve,
-		personality.goals_for(tribe.population(), _own_angel_count()))
+		tribe.charging_income(), personality.spell_reserve, goals)
 	# A big enemy golem attacked us (2026-12-05, _note_golem_threat): all income into
 	# lightning until it is full — it hits golems double.
 	if _lightning_priority_ticks > 0:
@@ -2587,6 +2614,11 @@ func _cast_spells(cache: TickCache = null, threat: Dictionary = {}) -> void:
 			return
 	var target_building: Building = _nearest_enemy_building(shaman.position,
 		SPELL_SCAN_RADIUS)
+	# A strategic summon needs peace and a safe home, not a valuable target.
+	if enemies.is_empty() and threat.is_empty() and target_building == null \
+			and golem_ai != null and golem_ai.ready_to_summon(cache) and _near_home(shaman.position) \
+			and _cast(golem_ai.planned_spell, shaman.position):
+		return
 	# Own golems (2026-11-21, AIGolems): against an enemy golem, in a big fight, or at an
 	# enemy building (since 2026-09-06) — next to the shaman, facing the foe. Ground foes
 	# only count for the fight (airships and devices are no reason to summon).
@@ -2735,8 +2767,8 @@ func _send_stack_crew(cache: TickCache) -> void:
 	if cache == null or commands == null:
 		return
 	var crew: Array[Unit] = cache.take_idle(Balance.AI_WOOD_CREW_SIZE)
-	if not crew.is_empty() and commands.order_chop_area(crew, _tree_stack_grove) > 0:
-		_wood_crews.append({"units": crew, "area": _tree_stack_grove})
+	if not crew.is_empty() and commands.order_chop_area(crew, _tree_stack_grove, PackedVector2Array(), true) > 0:
+		_wood_crews.append({"units": crew, "area": _tree_stack_grove, "spell": true})
 
 
 ## The crowd spells for a big fight (2026-11-22). Supertornado and earthquake were
@@ -2884,6 +2916,8 @@ func _tick_raid(cache: TickCache, threat: Dictionary) -> void:
 		_raid_cooldown -= 1
 	if not _raid_squad.is_empty():
 		_continue_raid(threat)
+		return
+	if not _can_launch_attack() or difficulty == MatchConfig.Difficulty.EASY:
 		return
 	if not personality.spell_raids or _raid_cooldown > 0 or not threat.is_empty():
 		return
@@ -3041,6 +3075,10 @@ func _summon_golem(shaman: Unit, aim: Vector3, at_home: bool, enemy_golem: Golem
 	if toward.length_squared() > 0.001:
 		at += toward.normalized() * 3.0
 	for id in AIGolems.summon_order(at_home):
+		# Away from home, avoid splitting ritual kills with a second recipient.
+		if not at_home and id in [&"golem", &"demon_golem"] and golem_ai != null \
+				and is_instance_valid(golem_ai.raising) and not (golem_ai.raising is AngelGolem):
+			continue
 		if enemy_golem != null and is_instance_valid(enemy_golem) \
 				and not AIGolems.summon_holds_its_own(id, enemy_golem.health):
 			continue
@@ -3876,6 +3914,9 @@ func _tick_hut_rallies(cache: TickCache) -> void:
 	# Below the home guard the huts feed the camps at the army share, even in BUILD.
 	if below_guard:
 		share = maxf(share, share_army)
+	share *= Balance.AI_TRAINING_RALLY_FACTOR[difficulty]
+	if golem_ai != null and golem_ai.preparing():
+		share = minf(share, personality.training_share_build)
 	# floori, never ceil: rounding UP would route every hut of a one-hut tribe and
 	# leave it without a single free brave.
 	var wanted: int = clampi(int(floor(float(cache.usable_huts) * share)),
@@ -4224,72 +4265,206 @@ var _shop_short_ticks: Dictionary = {}
 var _shop_supply_cursor: int = 0
 
 
-## Sends supply braves to the consumers that cannot help themselves (10g Teil 4).
-## Runs inside _tick_wood_logistics, i.e. inside the AI_WOOD_TICK_INTERVAL throttle
-## and the serious-threat guard.
-##
-## Priority: wood-stalled construction sites first — before 10g their ONLY rescue
-## was _send_escort_if_remote, an order_move hoping _recruit_workers would pick the
-## braves up, which CANNOT work while wood_stalled makes the recruiter skip the site
-## (building_manager.gd). Such a site simply died after CONSTRUCTION_STALL_TIMEOUT.
-## Then starved workshops, then upgrading huts (10f) that ran dry.
+const MAX_REPAIR_CREWS: int = 4
+const REPAIR_CREW_SIZE: int = 4
+
+
+## Recover disabled buildings first. Already-paid repairs can start immediately,
+## even while all the carriers are busy. Keep the cap across logistics ticks.
+func _tick_repairs(cache: TickCache) -> void:
+	var ranked: Array = []
+	for b in cache.damaged:
+		if _enemy_near(b.center_world()):
+			continue
+		var priority: int = 0
+		if b is RitualChamber and personality.sacrifices(cache.population):
+			priority = 4
+		elif b is AirshipWharf or b is Sawmill:
+			priority = 3
+		elif b is Hut or b is Workshop or b is TrainingBuilding:
+			priority = 2
+		if b.repair_wood_missing() <= b.wood_incoming():
+			priority += 5
+		ranked.append([priority, b])
+	ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	cache.damaged.clear()
+	for entry in ranked:
+		var b: Building = entry[1]
+		cache.damaged.append(b)
+		if cache.repairs_active >= MAX_REPAIR_CREWS or not b.workers.is_empty():
+			continue
+		if b.wood_stalled and b.repair_wood == 0 and b.wants_more_repair_wood():
+			continue
+		var crew: Array[Unit] = cache.take_idle_for(b, REPAIR_CREW_SIZE, Balance.AI_BUILDER_WALK_RADIUS)
+		if not crew.is_empty() and commands.order_repair(crew, b) > 0:
+			cache.repairs_active += 1
+
+
+# Rebuilt once per logistics tick. A rack's real piles appear exactly once.
+# Pickup claims are reconciled on the next trip, including interrupted orders.
+var _sources: Array[WoodPile] = []
+var _rack_piles: Dictionary = {}
+var _mill_piles: Dictionary = {}
+var _carriers: Array[Brave] = []
+
+
+func _collect_sources(cache: TickCache) -> void:
+	_sources.clear()
+	_rack_piles.clear()
+	_mill_piles.clear()
+	if building_manager == null or building_manager.wood_pile_manager == null:
+		return
+	var wpm: WoodPileManager = building_manager.wood_pile_manager
+	var protected: Dictionary = {}
+	for b in cache.workshops + cache.sites + cache.damaged + cache.upgrades:
+		for pile in wpm.piles_in_radius(b.delivery_point(), Building.ABSORB_RADIUS):
+			protected[pile] = true
+	for depot in cache.depots:
+		for pile in (depot as WoodDepot)._stock_piles:
+			if is_instance_valid(pile):
+				_rack_piles[pile] = depot
+	for shop in cache.workshops:
+		if shop is Sawmill:
+			for pile in shop._board_piles:
+				if is_instance_valid(pile):
+					_mill_piles[pile] = shop
+	for pile in wpm.piles:
+		if not is_instance_valid(pile) or pile.is_burning():
+			continue
+		if _mill_piles.has(pile) or (not protected.has(pile) and (pile.clickable or _rack_piles.has(pile))):
+			_sources.append(pile)
+
+
+func _pickup_claims(boards: bool) -> Dictionary:
+	var reserved: Dictionary = {}
+	for i in range(_carriers.size() - 1, -1, -1):
+		var worker: Brave = _carriers[i]
+		if not is_instance_valid(worker) or not worker.has_supply_job():
+			_carriers.remove_at(i)
+		elif is_instance_valid(worker.task_pile) and worker._supply_target.builds_with_boards() == boards:
+			var pile: WoodPile = worker.task_pile
+			reserved[pile] = int(reserved.get(pile, 0)) + Brave.CARRY_CAPACITY
+	return reserved
+
+
+func _source_in_range(pile: WoodPile, target: Building, drop: Vector3) -> bool:
+	var d2: float = Vector2(drop.x, drop.z).distance_squared_to(Vector2(pile.position.x, pile.position.z))
+	if d2 <= Building.ABSORB_RADIUS * Building.ABSORB_RADIUS:
+		return false
+	if _mill_piles.has(pile):
+		return target.builds_with_boards() and is_instance_valid(_mill_piles[pile]) \
+			and d2 <= Balance.BOARD_FETCH_RADIUS * Balance.BOARD_FETCH_RADIUS
+	if _rack_piles.has(pile):
+		var depot = _rack_piles[pile]
+		return not (target is WoodDepot) and is_instance_valid(depot) and depot.is_usable()
+	return pile.clickable and d2 <= Balance.AI_BUILDER_WALK_RADIUS * Balance.AI_BUILDER_WALK_RADIUS
+
+
+func _pick_supply_source(worker: Brave, target: Building) -> WoodPile:
+	var boards: bool = target.builds_with_boards()
+	var reserved: Dictionary = _pickup_claims(boards)
+	var drop: Vector3 = target.delivery_point()
+	var best: WoodPile = null
+	var cost: float = INF
+	for pile in _sources:
+		if not is_instance_valid(pile) or pile.count_of(boards) <= int(reserved.get(pile, 0)) \
+				or not _source_in_range(pile, target, drop) or pile.is_burning():
+			continue
+		var trip: float = worker.position.distance_to(pile.position) + pile.position.distance_to(drop)
+		if trip < cost and nav_grid.same_island(worker.position, pile.position) and not _enemy_near(pile.position):
+			best = pile
+			cost = trip
+	if best != null and not _carriers.has(worker):
+		_carriers.append(worker)
+	return best
+
+
+## Allocate each reachable log once, after loads in transit. Board demand never
+## sends a logging crew, nor does filling an optional hut rack.
+func _uncovered_wood(cache: TickCache) -> int:
+	var used: Dictionary = _pickup_claims(false)
+	var need: int = 0
+	for b in cache.sites + cache.damaged + cache.workshops + cache.upgrades:
+		if b.demolishing or b.builds_with_boards():
+			continue
+		var gap: int
+		if b.under_construction:
+			gap = _site_unfunded(b)
+		elif not b.is_usable():
+			gap = b.repair_wood_missing() - b.wood_incoming() - _supply_inbound(b)
+		elif b.upgrading:
+			gap = b.upgrade_wood_missing() - b.wood_incoming() - _supply_inbound(b)
+		elif b is Workshop and b.wood_stalled and not b.paused and not b.product_cap_reached():
+			gap = b.stock_wood_missing() - _supply_inbound(b)
+		else:
+			continue
+		if gap <= 0:
+			continue
+		var drop: Vector3 = b.delivery_point()
+		for pile in _sources:
+			var available: int = pile.amount - int(used.get(pile, 0))
+			if available <= 0 or not _source_in_range(pile, b, drop):
+				continue
+			if not nav_grid.same_island(drop, pile.position) or _enemy_near(pile.position):
+				continue
+			var take: int = mini(available, gap)
+			used[pile] = int(used.get(pile, 0)) + take
+			gap -= take
+			if gap <= 0:
+				break
+		need += gap
+	return need
+
+
 func _tick_supply_runs(cache: TickCache) -> void:
 	_prune_supply_crews()
-	if _supply_crews.size() >= Balance.AI_MAX_SUPPLY_CREWS:
-		return
 	for target in _supply_targets(cache):
-		if _supply_crews.size() >= Balance.AI_MAX_SUPPLY_CREWS:
+		if _supply_crews.size() >= Balance.AI_MAX_SUPPLY_CREWS or cache.idle_left() == 0:
 			return
-		if not _supply_crew_for(target).is_empty():
+		if not _supply_crew_for(target).is_empty() or not _has_remote_stock(target):
 			continue
-		if cache.brave_count <= _min_economy(cache):
-			return
-		# A site gets as many carriers as its missing wood needs trips (2026-11-23).
 		var size: int = Balance.AI_SUPPLY_BRAVES_PER_TARGET
 		if target.under_construction:
-			size = clampi(int(ceil(float(_site_unfunded(target)) / float(Brave.CARRY_CAPACITY))),
-				1, Balance.AI_SUPPLY_BRAVES_PER_TARGET)
-		var crew: Array[Unit] = cache.take_idle_for(target, size,
-			Balance.AI_BUILDER_WALK_RADIUS)
+			size = clampi(ceili(float(_site_unfunded(target)) / Brave.CARRY_CAPACITY), 1, size)
+		var crew: Array[Unit] = cache.take_idle_for(target, size, Balance.AI_BUILDER_WALK_RADIUS)
 		if crew.is_empty():
-			return
-		if commands.order_supply_wood(crew, target) > 0:
-			_supply_crews.append({"target": target, "units": crew})
+			continue
+		commands.order_supply_wood(crew, target, _pick_supply_source)
+		var accepted: Array[Unit] = []
+		for worker in crew:
+			if worker._supply_target == target:
+				accepted.append(worker)
+			elif Brave.is_free_worker(worker):
+				cache._idle_braves.append(worker)
+		if not accepted.is_empty():
+			_supply_crews.append({"target": target, "units": accepted})
 			dbg_supply_runs += 1
 
 
-## Consumers worth a supply crew, most urgent first.
 func _supply_targets(cache: TickCache) -> Array[Building]:
+	_collect_sources(cache)
 	var out: Array[Building] = []
-	for site in cache.stalled_sites:
-		if is_instance_valid(site) and not site.demolishing:
-			out.append(site)
-	# 2026-11-23 (user report: the wood lies on one side of the base, the AI builds
-	# on the other and waits for wood to turn up there by chance): every site that
-	# still lacks wood, biggest gap first — as long as there is a stock its own
-	# workers never fetch (a rack: they do not use racks at all; a pile beyond
-	# Brave.PILE_PREFER_RADIUS of the site). Without such a stock the carriers
-	# would only chop next to the site like the workers do.
+	for b in cache.damaged:
+		if b.wants_more_repair_wood():
+			out.append(b)
 	var unfunded: Array = []
 	for site in cache.sites:
-		if not is_instance_valid(site) or site.demolishing or site.wood_stalled:
+		if site.demolishing:
 			continue
 		var gap: int = _site_unfunded(site)
-		if gap > 0 and _has_remote_stock(cache, site):
-			unfunded.append([gap, site])
+		if gap > 0 and _has_remote_stock(site):
+			if site.wood_stalled:
+				out.append(site)
+			else:
+				unfunded.append([gap, site])
 	unfunded.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
 	for entry in unfunded:
 		out.append(entry[1])
-	for shop in _starved_shops(cache):
-		out.append(shop)
-	for hut in cache.huts:
-		if is_instance_valid(hut) and hut.upgrading and hut.wood_stalled:
+	out.append_array(_starved_shops(cache))
+	for hut in cache.upgrades:
+		if hut.wants_upgrade_wood():
 			out.append(hut)
-	# 10h Teil 2: Huetten-Regale unter Mindestbestand. Sie sind das SPARSAME Mittel —
-	# ein gefuelltes Regal finanziert die naechste Ausbaustufe ohne jeden Befehl, also
-	# lohnt es, es aufzufuellen, statt jeden Ausbau einzeln zu beliefern.
-	for rack in _starved_hut_racks(cache):
-		out.append(rack)
+	out.append_array(_starved_hut_racks(cache))
 	return out
 
 
@@ -4317,7 +4492,7 @@ func _starved_shops(cache: TickCache) -> Array[Building]:
 			break
 		var idx: int = (_shop_supply_cursor + i) % cache.workshops.size()
 		var shop: Workshop = cache.workshops[idx] as Workshop
-		if shop == null or not is_instance_valid(shop):
+		if not is_instance_valid(shop) or shop.paused or shop.product_cap_reached():
 			continue
 		var id: int = shop.get_instance_id()
 		var short: bool = shop.wood_stalled \
@@ -4327,8 +4502,8 @@ func _starved_shops(cache: TickCache) -> Array[Building]:
 			continue
 		checked += 1
 		var have: int = wpm.wood_in_radius(shop.delivery_point(),
-			Building.ABSORB_RADIUS)
-		if have >= shop.product_wood():
+			Building.ABSORB_RADIUS, shop.stock_uses_boards())
+		if have >= shop.stock_target():
 			_shop_short_ticks.erase(id)
 			continue
 		var ticks: int = int(_shop_short_ticks.get(id, 0)) + 1
@@ -4357,7 +4532,7 @@ func _prune_supply_crews() -> void:
 		var alive: Array[Unit] = []
 		for unit in crew["units"]:
 			if is_instance_valid(unit) and unit is Brave \
-					and (unit as Brave).has_supply_job():
+					and (unit as Brave)._supply_target == target:
 				alive.append(unit)
 		if alive.is_empty():
 			continue
@@ -4372,21 +4547,15 @@ func _site_unfunded(site: Building) -> int:
 	return maxi(0, site.wood_needed_total() - site.wood_incoming() - _supply_inbound(site))
 
 
-## True while wood lies somewhere the site's own workers will never fetch it from:
-## a rack with stock outside the site's absorb radius (workers do not use racks),
-## or a ground pile beyond Brave.PILE_PREFER_RADIUS (they chop instead).
-func _has_remote_stock(cache: TickCache, site: Building) -> bool:
+func _has_remote_stock(site: Building) -> bool:
 	var drop: Vector3 = site.delivery_point()
-	var flat: Vector2 = Vector2(drop.x, drop.z)
-	for depot in cache.depots:
-		if is_instance_valid(depot) and (depot as WoodDepot).stored_wood() > 0 \
-				and depot.footprint_distance_to(flat) > Building.ABSORB_RADIUS:
+	var boards: bool = site.builds_with_boards()
+	var reserved: Dictionary = _pickup_claims(boards)
+	for pile in _sources:
+		if pile.count_of(boards) > int(reserved.get(pile, 0)) and _source_in_range(pile, site, drop) \
+				and nav_grid.same_island(drop, pile.position) and not _enemy_near(pile.position):
 			return true
-	var wpm: WoodPileManager = building_manager.wood_pile_manager \
-		if building_manager != null else null
-	if wpm == null:
-		return false
-	return wpm.nearest_pile(drop, site.center_world(), Brave.PILE_PREFER_RADIUS) != null
+	return false
 
 
 ## Wood already walking toward `target` in supply crews — without this the demand
@@ -4396,7 +4565,12 @@ func _supply_inbound(target: Building) -> int:
 	var crew: Dictionary = _supply_crew_for(target)
 	if crew.is_empty():
 		return 0
-	return Brave.CARRY_CAPACITY * (crew["units"] as Array).size()
+	var amount: int = 0
+	for worker: Brave in crew.units:
+		amount += worker.carried_of(target.builds_with_boards())
+		if is_instance_valid(worker.task_pile):
+			amount += mini(Brave.CARRY_CAPACITY, worker.task_pile.count_of(target.builds_with_boards()))
+	return amount
 
 
 ## Usable workshop without a rack inside its absorb radius, or null. A rack THAT
@@ -4426,7 +4600,7 @@ func _rack_serves_any_shop(cache: TickCache, depot: Building) -> bool:
 
 func _rack_serves(cache: TickCache, shop: Building):
 	var drop: Vector2 = Vector2(shop.delivery_point().x, shop.delivery_point().z)
-	for depot in cache.depots:
+	for depot in cache.planned_racks:
 		if is_instance_valid(depot) \
 				and depot.footprint_distance_to(drop) <= Building.ABSORB_RADIUS:
 			return depot
@@ -4521,7 +4695,7 @@ func _hut_needing_rack(cache: TickCache) -> Building:
 func _rack_near(cache: TickCache, target: Building) -> bool:
 	var drop: Vector3 = target.delivery_point()
 	var flat: Vector2 = Vector2(drop.x, drop.z)
-	for depot in cache.depots:
+	for depot in cache.planned_racks:
 		if is_instance_valid(depot) \
 				and depot.footprint_distance_to(flat) <= Building.ABSORB_RADIUS:
 			return true
@@ -4534,7 +4708,7 @@ func _rack_near(cache: TickCache, target: Building) -> bool:
 func _rack_serves_any_hut(cache: TickCache, depot: Building) -> bool:
 	var flat: Vector2 = Vector2(depot.center_world().x, depot.center_world().z)
 	for hut in cache.huts:
-		if not is_instance_valid(hut):
+		if not is_instance_valid(hut) or not hut.is_usable() or hut.upgrade_stage >= Balance.HUT_MAX_UPGRADE_STAGE:
 			continue
 		var d: Vector3 = hut.delivery_point()
 		if Vector2(d.x, d.z).distance_to(flat) <= Building.ABSORB_RADIUS:

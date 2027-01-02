@@ -1976,6 +1976,7 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 	if box.size.x <= 0 or box.size.y <= 0:
 		return empty
 	# First pass: which vertices the levelling may pass (not a barrier) and what each one would become.
+	var guard: PackedByteArray = _guard_mask(box, blocked)
 	var passable: PackedByteArray = PackedByteArray()
 	passable.resize(box.size.x * box.size.y)
 	var want: PackedFloat32Array = PackedFloat32Array()
@@ -1989,7 +1990,7 @@ static func sit_level_plan(td: TerrainData, feet: Vector3, fwd: Vector3, front: 
 			var h: float = td.heights[idx]
 			if h <= floor_height or _next_to_water(td, vx, vz):
 				continue   # sea bed and shore stay
-			if h - level > max_span or _vertex_blocked(blocked, vx, vz):
+			if h - level > max_span or guard[(vz - box.position.y) * box.size.x + vx - box.position.x] != 0:
 				continue   # a cliff high above her feet, or the guard zone of a building (2026-12-06)
 			var local: int = (vz - box.position.y) * box.size.x + (vx - box.position.x)
 			passable[local] = 1
@@ -2078,12 +2079,14 @@ static func _flood_from(passable: PackedByteArray, w: int, h: int, seed_local: i
 
 ## The guard zones the levelling of the golem (standing and seated) leaves alone: one around every
 ## building, own and enemy (user spec 2026-12-06; see level_guard_rect).
-func _sit_blocked_cells() -> Array[Rect2i]:
+func _sit_blocked_cells(area: Rect2i = Rect2i()) -> Array[Rect2i]:
 	var blocked: Array[Rect2i] = []
 	if building_manager != null:
 		for b in building_manager.buildings:
 			if is_instance_valid(b):
-				blocked.append(level_guard_rect(b.footprint_rect()))
+				var guard: Rect2i = level_guard_rect(b.footprint_rect())
+				if not area.has_area() or area.intersects(guard):
+					blocked.append(guard)
 	return blocked
 
 
@@ -2102,6 +2105,20 @@ static func _vertex_blocked(blocked: Array[Rect2i], vx: int, vz: int) -> bool:
 		if vx >= r.position.x and vx <= r.end.x and vz >= r.position.y and vz <= r.end.y:
 			return true
 	return false
+
+
+## Rasterize the building guards once per box. Rect2i.end is the last
+## protected vertex (the outer corner of the last cell), so include it.
+static func _guard_mask(box: Rect2i, blocked: Array[Rect2i]) -> PackedByteArray:
+	var mask: PackedByteArray = PackedByteArray()
+	mask.resize(box.get_area())
+	for r in blocked:
+		var overlap: Rect2i = box.intersection(Rect2i(r.position, r.size + Vector2i.ONE))
+		for z in range(overlap.position.y, overlap.end.y):
+			var row: int = (z - box.position.y) * box.size.x - box.position.x
+			for x in range(overlap.position.x, overlap.end.x):
+				mask[row + x] = 1
+	return mask
 
 
 ## While she sits (user spec 2026-11-18): the ground under her whole body — the rectangle of
@@ -4021,10 +4038,16 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 	# A first guess from every free vertex under him: it only sizes the box the level is looked for in.
 	var lo: float = INF
 	var hi: float = -INF
-	for vz in range(maxi(int(ceil(cz - rv)), 0), mini(int(floor(cz + rv)), td.verts - 1) + 1):
-		for vx in range(maxi(int(ceil(cx - rv)), 0), mini(int(floor(cx + rv)), td.verts - 1) + 1):
+	var core: Rect2i = _vertex_box(maxi(ceili(cx - rv), 0), maxi(ceili(cz - rv), 0),
+		mini(floori(cx + rv), td.verts - 1), mini(floori(cz + rv), td.verts - 1))
+	if not core.has_area():
+		return empty
+	var core_guard: PackedByteArray = _guard_mask(core, blocked)
+	for vz in range(core.position.y, core.end.y):
+		var row: int = (vz - core.position.y) * core.size.x - core.position.x
+		for vx in range(core.position.x, core.end.x):
 			var d2: float = (float(vx) - cx) * (float(vx) - cx) + (float(vz) - cz) * (float(vz) - cz)
-			if d2 > rv * rv or _vertex_blocked(blocked, vx, vz):
+			if d2 > rv * rv or core_guard[row + vx] != 0:
 				continue
 			var idx0: int = vz * td.verts + vx
 			lo = minf(lo, float(natural.get(idx0, td.heights[idx0])))
@@ -4043,8 +4066,9 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 	var lbox: Rect2i = _vertex_box(maxi(int(ceil(cx - lreach)), 0), maxi(int(ceil(cz - lreach)), 0),
 		mini(int(floor(cx + lreach)), td.verts - 1), mini(int(floor(cz + lreach)), td.verts - 1))
 	var reached: PackedByteArray = PackedByteArray()
+	var level_guard: PackedByteArray = _guard_mask(lbox, blocked)
 	for _round in range(4):
-		reached = _flatten_reached(td, lbox, cx, cz, radius, lo, blocked, max_span)
+		reached = _flatten_reached(td, lbox, cx, cz, radius, lo, level_guard, max_span)
 		if reached.is_empty():
 			return empty
 		var lo2: float = INF
@@ -4075,6 +4099,7 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 		return empty
 	# First pass: the barriers and the targets; then only what is connected to the spot under him
 	# (user spec 2026-12-10, _reachable_plan).
+	var guard: PackedByteArray = _guard_mask(box, blocked)
 	var passable: PackedByteArray = PackedByteArray()
 	passable.resize(box.size.x * box.size.y)
 	var want: PackedFloat32Array = PackedFloat32Array()
@@ -4090,7 +4115,7 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 			var idx: int = vz * td.verts + vx
 			if td.heights[idx] <= floor_height:
 				continue   # sea bed
-			if td.heights[idx] - lo > max_span or _vertex_blocked(blocked, vx, vz):
+			if td.heights[idx] - lo > max_span or guard[(vz - box.position.y) * box.size.x + vx - box.position.x] != 0:
 				continue   # a cliff high above the level, or the guard zone of a building (2026-12-06)
 			if floor_height > -INF and _next_to_water(td, vx, vz):
 				continue   # the shore itself stays: lowering it moves the sea inland
@@ -4110,7 +4135,7 @@ static func flatten_plan(td: TerrainData, at: Vector3, radius: float, slope: flo
 ## guard zones and cliffs more than max_span above the level. Sea bed and shore are NOT barriers here (unlike
 ## for the lowering itself): water next to his ground still sets the level to the waterline, as before.
 static func _flatten_reached(td: TerrainData, box: Rect2i, cx: float, cz: float, radius: float,
-		lo: float, blocked: Array[Rect2i], max_span: float) -> PackedByteArray:
+		lo: float, guard: PackedByteArray, max_span: float) -> PackedByteArray:
 	var cs: float = TerrainData.CELL_SIZE
 	var passable: PackedByteArray = PackedByteArray()
 	passable.resize(box.size.x * box.size.y)
@@ -4119,7 +4144,7 @@ static func _flatten_reached(td: TerrainData, box: Rect2i, cx: float, cz: float,
 	for vz in range(box.position.y, box.end.y):
 		for vx in range(box.position.x, box.end.x):
 			var h: float = td.heights[vz * td.verts + vx]
-			if h - lo > max_span or _vertex_blocked(blocked, vx, vz):
+			if h - lo > max_span or guard[(vz - box.position.y) * box.size.x + vx - box.position.x] != 0:
 				continue
 			var local: int = (vz - box.position.y) * box.size.x + (vx - box.position.x)
 			passable[local] = 1
@@ -4163,6 +4188,35 @@ static func _next_to_water(td: TerrainData, vx: int, vz: int) -> bool:
 ## lowest spot under his body (user spec) — gradually, at most GOLEM_FLATTEN_RATE
 ## metres per second. Checked every GOLEM_FLATTEN_INTERVAL, one morph at a time; the usual terrain rules apply (TerrainMorph: buildings on
 ## a new edge burst, the flooded drown, everything rides the moving ground).
+# Only cache an empty plan. The exact height rows cover the widest possible
+# bank plus the one-vertex shoreline check, including changes by other spells.
+var _level_at: Vector2 = Vector2.INF
+var _level_radius: float = 0.0
+var _level_rows: Array[PackedFloat32Array] = []
+var _level_guards: Array[Rect2i] = []
+
+
+func _level_snapshot(radius: float) -> bool:
+	var at := Vector2(position.x, position.z)
+	var cs: float = TerrainData.CELL_SIZE
+	var extent: int = ceili((radius + Balance.GOLEM_LEVEL_MAX_SPAN /
+		maxf(Balance.GOLEM_FLATTEN_SLOPE, 0.05)) / cs) + 2
+	var n: int = terrain_data.verts
+	var box: Rect2i = Rect2i(floori(at.x / cs), floori(at.y / cs), 1, 1).grow(extent)
+	box = box.intersection(Rect2i(0, 0, n, n))
+	var guards := _sit_blocked_cells(box.grow(1))
+	var rows: Array[PackedFloat32Array] = []
+	for z in range(box.position.y, box.end.y):
+		rows.append(terrain_data.heights.slice(z * n + box.position.x, z * n + box.end.x))
+	if _level_at == at and _level_radius == radius and _level_guards == guards and _level_rows == rows:
+		return true
+	_level_at = at
+	_level_radius = radius
+	_level_guards = guards
+	_level_rows = rows
+	return false
+
+
 func _tick_flatten(delta: float) -> void:
 	if not flattens() or terrain_ctx == null or terrain_data == null \
 			or path_service == null or is_sit_locked():
@@ -4174,14 +4228,18 @@ func _tick_flatten(delta: float) -> void:
 	if _flatten_morph != null and is_instance_valid(_flatten_morph) and not _flatten_morph.done:
 		return
 	_flatten_morph = null
-	var plan: Dictionary = flatten_plan(terrain_data, position, flatten_radius(),
+	var radius: float = flatten_radius()
+	if _level_snapshot(radius):
+		return
+	var plan: Dictionary = flatten_plan(terrain_data, position, radius,
 		Balance.GOLEM_FLATTEN_SLOPE, Balance.GOLEM_FLATTEN_MIN_SPREAD,
 		Balance.GOLEM_FLATTEN_RATE * Balance.GOLEM_FLATTEN_INTERVAL, _flatten_natural,
-		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER, _sit_blocked_cells(),
+		TerrainData.SEA_LEVEL + Balance.GOLEM_FLATTEN_ABOVE_WATER, _level_guards,
 		Balance.GOLEM_LEVEL_MAX_SPAN)
 	var touched: PackedInt32Array = plan.indices
 	if touched.is_empty():
 		return
+	_level_at = Vector2.INF
 	# Remember what the ground looked like before he lowered it (first touch only).
 	for idx in touched:
 		if not _flatten_natural.has(idx):
@@ -4370,18 +4428,24 @@ func _trample_friends(under: Array[Unit], circles: PackedVector3Array, damage: i
 		u.take_damage(damage)
 	if building_manager == null or not tramples_structures():
 		return
+	# Destruction immediately removes a building and shifts the remaining indices.
+	# Resolve all contacts before the first hit can change the list.
+	var touched: Array[Building] = []
 	for bi in building_manager.building_indices_touching(position, trample_radius() * 2.0):
-		var b = building_manager.buildings[bi]
+		var b: Building = building_manager.buildings[bi]
 		if not is_instance_valid(b) or b.health <= 0 or b.tribe_id != tribe_id or not b.is_attackable():
 			continue
-		var bid: int = b.get_instance_id()
-		if _trampled_friends.has(bid):
+		if _trampled_friends.has(b.get_instance_id()):
 			continue
 		for c in circles:
 			if b.footprint_distance_to(Vector2(c.x, c.z)) <= c.y:
-				_trampled_friends[bid] = Balance.GOLEM_TRAMPLE_BUILDING_INTERVAL
-				b.take_damage(building_damage_for(damage))
+				touched.append(b)
 				break
+	for b in touched:
+		if not is_instance_valid(b) or b.health <= 0:
+			continue
+		_trampled_friends[b.get_instance_id()] = Balance.GOLEM_TRAMPLE_BUILDING_INTERVAL
+		b.take_damage(building_damage_for(damage))
 
 
 ## Does she tread while she turns on the seat (user spec 2026-11-20)? Seated (not in the crab stand), turning.
@@ -6213,7 +6277,23 @@ func _building_in_area(b, kind: StringName, forward: Vector3) -> bool:
 	var ext: Vector2 = _kick_extent()
 	var along: float = -ext.y + 0.5
 	var leg: Vector3 = Vector3(-forward.z, 0.0, forward.x) * (kick_side * kick_leg_offset())   # the kicking leg's lane
-	while along < ext.x:
+	# Conservative projection of the footprint onto the kicking lane. Keep
+	# the original one-metre samples for contact, even at grazing angles.
+	var axis: Vector2 = Vector2(forward.x, forward.z)
+	var end: float = ext.x
+	if is_equal_approx(axis.length_squared(), 1.0):
+		var side: Vector2 = axis.orthogonal()
+		var half: Vector2 = Vector2(b.footprint) * (0.5 * TerrainData.CELL_SIZE)
+		var offset: Vector2 = Vector2(b.cell) * TerrainData.CELL_SIZE + half \
+			- Vector2(position.x + leg.x, position.z + leg.z)
+		var pad: float = KICK_HALF_WIDTH * size + 0.01
+		if absf(offset.dot(side)) > half.dot(side.abs()) + pad:
+			return false
+		var span: float = half.dot(axis.abs()) + pad
+		var mid: float = offset.dot(axis)
+		along += maxf(0.0, floorf(mid - span - along))
+		end = minf(end, mid + span)
+	while along < end:
 		var sample: Vector3 = position + forward * along + leg
 		if b.footprint_distance_to(Vector2(sample.x, sample.z)) <= KICK_HALF_WIDTH * size:
 			return true

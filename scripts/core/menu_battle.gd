@@ -1,8 +1,8 @@
 class_name MenuBattle extends Node
 
 ## The battle behind the main menu (user spec 2026-12-12): two armies (tribe 0 and
-## tribe 1, on either end of a battle axis through the island centre) keep sending warriors, firewarriors,
-## preachers and the three ground vehicles (catapult, fire ram, bolt thrower) into
+## tribe 1, on either end of a battle axis through the island centre) keep sending
+## warriors, stag warriors, firewarriors, preachers and all five ground vehicles into
 ## the fight, endlessly. Each side has a shaman who casts a random spell now and
 ## then (charges refilled; she comes back after a while when killed). Newcomers
 ## appear out of the camera's picture and walk in: each spawn searches the side's
@@ -19,13 +19,18 @@ class_name MenuBattle extends Node
 ## owns that Main, so leaving the menu frees all of it.
 
 const WARRIOR_SCENE: PackedScene = preload("res://scenes/units/warrior.tscn")
+const STAG_WARRIOR_SCENE: PackedScene = preload("res://scenes/units/stag_warrior.tscn")
 const FIREWARRIOR_SCENE: PackedScene = preload("res://scenes/units/firewarrior.tscn")
 const PREACHER_SCENE: PackedScene = preload("res://scenes/units/preacher.tscn")
 const SHAMAN_SCENE: PackedScene = preload("res://scenes/units/shaman.tscn")
 const TECHNICIAN_SCENE: PackedScene = preload("res://scenes/units/technician.tscn")
-const SIEGE_SCENE: PackedScene = preload("res://scenes/units/siege_engine.tscn")
-const FIRE_RAM_SCENE: PackedScene = preload("res://scenes/units/fire_ram.tscn")
-const FLAK_SCENE: PackedScene = preload("res://scenes/units/crossbow_flak.tscn")
+const VEHICLE_SCENES: Array[PackedScene] = [
+	preload("res://scenes/units/siege_engine.tscn"),
+	preload("res://scenes/units/fire_ram.tscn"),
+	preload("res://scenes/units/crossbow_flak.tscn"),
+	preload("res://scenes/units/steam_tank_crossbow.tscn"),
+	preload("res://scenes/units/steam_tank_cannon.tscn"),
+]
 
 ## The two sides: tribe 0 and tribe 1.
 const SIDES: int = 2
@@ -268,6 +273,8 @@ static func room_for(alive: int, want: int, cap: int = MAX_UNITS) -> int:
 
 func _random_foot_scene() -> PackedScene:
 	var roll: float = _rng.randf()
+	if roll < 0.5 * Balance.AI_STAG_WARRIOR_SHARE:
+		return STAG_WARRIOR_SCENE
 	if roll < 0.5:
 		return WARRIOR_SCENE
 	if roll < 0.8:
@@ -315,8 +322,7 @@ func _spawn_squad(side: int) -> void:
 func _spawn_vehicle(side: int, wish: Vector2i) -> void:
 	if vehicle_count(side) >= MAX_VEHICLES:
 		return
-	var scenes: Array[PackedScene] = [SIEGE_SCENE, FIRE_RAM_SCENE, FLAK_SCENE]
-	var scene: PackedScene = scenes[_rng.randi_range(0, scenes.size() - 1)]
+	var scene: PackedScene = VEHICLE_SCENES[_rng.randi_range(0, VEHICLE_SCENES.size() - 1)]
 	var cell: Vector2i = _walkable_near(wish, 0)
 	if cell.x < 0:
 		return

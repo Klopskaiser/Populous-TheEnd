@@ -1482,6 +1482,8 @@ const PREACHER_HP: int = 90   # 85 -> 90 (Nutzervorgabe 2026-11-17)
 const PREACHER_SPEED: float = 4.0
 const PREACHER_CONVERT_RANGE: float = 5.0
 const PREACHER_MAX_TARGETS: int = 10
+## Am resistenten Ziel einschließlich des Predigers, der den Vorlauf hält.
+const PREACHER_MAX_AT_RESISTANT_TARGET: int = 3
 ## Bekehrdauer: pro Ziel zufällig aus [MIN, MAX] gewürfelt.
 const PREACHER_CONVERT_TIME_MIN: float = 4.0
 const PREACHER_CONVERT_TIME_MAX: float = 9.0
@@ -2553,7 +2555,7 @@ const VOLCANO_BOMB_INTERVAL_MIN: float = 0.25
 const VOLCANO_BOMB_INTERVAL_MAX: float = 0.75
 
 # --- Ebene / Absinken / Landbrücke ---
-const FLATTEN_HALF_EXTENT: float = 4.5     # halbe Kantenlänge des Quadrats
+const FLATTEN_HALF_EXTENT: float = 7.8     # halbe Kantenlänge des Quadrats
 const SINK_RADIUS: float = 6.0
 const SINK_DEPTH: float = 3.0
 const LANDBRIDGE_HALF_WIDTH: float = 1.6
@@ -3453,6 +3455,22 @@ const AI_ARMY_SHARE_WARRIOR: float = 0.40
 const AI_ARMY_SHARE_FIREWARRIOR: float = 0.30
 const AI_ARMY_SHARE_PREACHER: float = 0.30
 
+## Skirmish, indexed by MatchConfig.Difficulty (Leicht, Mittel, Schwer).
+## Seconds at the regular 1 Hz decision rate. Defence stays available throughout.
+const AI_FIRST_ATTACK_TICKS: Array[int] = [300, 150, 0]
+const AI_REGROUP_TICKS: Array[int] = [90, 45, 0]
+const AI_CAST_INTERVAL: Array[int] = [5, 2, 1]
+const AI_TRAINING_RESERVE: Array[float] = [0.70, 0.55, 0.0]
+const AI_TRAINING_RALLY_FACTOR: Array[float] = [0.35, 0.65, 1.0]
+const AI_SITE_INTERVAL: Array[int] = [8, 4, 1]
+## Raise a golem at home only on an established ritual branch.
+const AI_GOLEM_RAISE_HEIGHT: Array[float] = [0.0, 15.0, 30.0]
+const AI_GOLEM_RAISE_MIN_POP: int = 120
+const AI_GOLEM_RAISE_SPARE: int = 6
+const AI_GOLEM_RAISE_QUEUE: int = 5
+const AI_GOLEM_RAISE_STALL_TICKS: int = 60
+const AI_GOLEM_RAISE_LIFE_RESERVE: float = 75.0
+
 # --- KI: Schamaninnen-Schicht (Phase 10n Schritt 6, AIPersonality.apply_shaman) ---
 ## Verschiebung im Armee-Mix je Bonus: Werwölfin +0,1 Krieger (zulasten der
 ## Feuerkrieger), Lamia je +0,1 Prediger und Feuerkrieger (zulasten der Krieger).
@@ -3899,7 +3917,7 @@ const WEATHER_BURN_FACTOR: float = 0.5
 const WEATHER_TREE_FACTOR: float = 1.5
 ## Ueberblendung zwischen zwei Wetterarten (Sekunden); die Wirkung wechselt in der Mitte.
 const WEATHER_FADE_TIME: float = 20.0
-## Wechselhaft: so lange haelt ein Wetter (Sekunden, von .. bis).
+## Abstand der Wetterentscheidungen in Sekunden. Im Skirmish kann es sonnig bleiben.
 const WEATHER_CHANGE_MIN: float = 180.0
 const WEATHER_CHANGE_MAX: float = 300.0
 ## Sturm: Sekunden zwischen zwei Blitzeinschlaegen an zufaelliger Stelle der Scheibe. Jeder wirkt

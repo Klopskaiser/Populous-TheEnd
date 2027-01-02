@@ -210,9 +210,8 @@ func test_brave_carries_boards_not_mixed() -> void:
 
 # --- Sawmill --------------------------------------------------------------------------
 
-func _staffed_sawmill(w: Dictionary, crew: int) -> Sawmill:
-	var sm: Sawmill = w.building_manager.place(SAWMILL_SCENE, w.tribe, Vector2i(60, 60), 0,
-		true) as Sawmill
+func _staffed_sawmill(w: Dictionary, crew: int, cell: Vector2i = Vector2i(60, 60)) -> Sawmill:
+	var sm: Sawmill = w.building_manager.place(SAWMILL_SCENE, w.tribe, cell, 0, true) as Sawmill
 	for i in range(crew):
 		var b: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 0,
 			sm.entrance_world() + Vector3(1.0 + i * 0.5, 0.0, 1.0)) as Brave
@@ -384,6 +383,75 @@ func test_destroyed_sawmill_leaves_its_wood_and_boards() -> void:
 	for pile in w.wood_pile_manager.piles_in_radius(sm.center_world(), 6.0):
 		check(absf(pile.position.y - w.td.get_height(pile.position.x, pile.position.z)) < 0.01,
 			"pile on the ground (y %.2f)" % pile.position.y)
+	_free_world(w)
+
+
+func test_two_sawmills_share_a_full_wood_depot() -> void:
+	var w: Dictionary = _make_world()
+	var a: Sawmill = _staffed_sawmill(w, 4)
+	var b: Sawmill = _staffed_sawmill(w, 4, Vector2i(68, 60))
+	# In front of A, outside B's automatic consumption radius.
+	var depot: WoodDepot = w.building_manager.place(WOOD_DEPOT_SCENE, w.tribe, Vector2i(65, 69), 0, true)
+	for i in range(45):
+		_tick_world(w)
+	check(a.wood_stalled and b.wood_stalled, "both crews have run out of wood")
+	depot.store_wood(WoodDepot.CAPACITY)
+	for i in range(150):
+		_tick_world(w)
+	check(a.stored_boards() > 0, "the first mill saws directly from the depot")
+	check(b.stored_boards() > 0, "the second crew can fetch from the same depot")
+	for i in range(800):
+		_tick_world(w)
+	check(a.stored_boards() + b.stored_boards() == 12 and w.wood_pile_manager.total_wood() == 1,
+		"25 shared logs yield 12 boards and one remaining log")
+	_free_world(w)
+
+
+func test_both_sawmills_saw_directly_from_one_depot() -> void:
+	var w: Dictionary = _make_world()
+	var a: Sawmill = _staffed_sawmill(w, 1)
+	var b: Sawmill = w.building_manager.place(SAWMILL_SCENE, w.tribe, Vector2i(60, 75), 2, true)
+	var worker: Brave = w.unit_manager.spawn_unit(BRAVE_SCENE, 0, b.entrance_world())
+	worker.order_workshop(b)
+	# Facing doors, the rack is 3 m from A and 4 m from B. Both can saw in place.
+	var depot: WoodDepot = w.building_manager.place(WOOD_DEPOT_SCENE, w.tribe, Vector2i(63, 70), 0, true)
+	depot.store_wood(4)
+	depot.store_wood(21, true)
+	for i in range(25):
+		_tick_world(w)
+	check(a.production_active and b.production_active, "both mills start without hauling")
+	check(depot.stored_wood() == 0 and depot.stored_boards() == 21,
+		"each mill took two logs without touching boards")
+	_free_world(w)
+
+
+func test_sawmill_can_fetch_wood_next_to_a_board_consumer() -> void:
+	var w: Dictionary = _make_world()
+	var sm: Sawmill = _staffed_sawmill(w, 2)
+	var factory: SteamFactory = w.building_manager.place(
+		preload("res://scenes/buildings/steam_factory.tscn"), w.tribe, Vector2i(72, 60), 0, true)
+	var at: Vector3 = factory.delivery_point()
+	var tech: Technician = w.unit_manager.spawn_unit(
+		preload("res://scenes/units/technician.tscn"), 0, at)
+	tech.order_workshop(factory)
+	w.wood_pile_manager.deposit(at, 2)
+	w.wood_pile_manager.deposit(at, 1, true)
+	for i in range(350):
+		_tick_world(w)
+	check(sm.stored_boards() == 1, "the sawmill can use the logs in a mixed pile")
+	check(factory.stock_wood() == 1, "the factory keeps its board")
+	_free_world(w)
+
+
+func test_two_sawmills_can_use_an_equidistant_pile_once() -> void:
+	var w: Dictionary = _make_world()
+	var a: Sawmill = _staffed_sawmill(w, 1)
+	var b: Sawmill = _staffed_sawmill(w, 1, Vector2i(68, 60))
+	w.wood_pile_manager.deposit(a.delivery_point().lerp(b.delivery_point(), 0.5), 2)
+	check(a.stock_wood() + b.stock_wood() == 2, "one mill owns the shared pile")
+	for i in range(250):
+		_tick_world(w)
+	check(a.stored_boards() + b.stored_boards() == 1, "the shared pile yields one board")
 	_free_world(w)
 
 

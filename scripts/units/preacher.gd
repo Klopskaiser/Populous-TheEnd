@@ -29,6 +29,54 @@ const PREACHER_KICK_CHANCE: float = Balance.PREACHER_KICK_CHANCE
 var _convert_target = null
 var _preach_sound_timer: float = 0.0
 var _sermon_targets: Array[Unit] = []
+var _waiting_for = null
+
+
+## Honour a peer's approach if he is about to arrive (one scan's walk).
+## Further away, let a closer preacher take over rather than delay a sermon.
+func _reserved_for_conversion(u: Unit) -> bool:
+	if u._sermon_preacher != null:
+		return u._sermon_preacher != self
+	if u._convert_claim == null or not _claimed_by_peer(u) or u._convert_claim.state != State.CAST:
+		return false
+	var distance: float = _flat_dist(u.position, u._convert_claim.position)
+	return distance <= CONVERT_RANGE + Balance.PREACHER_SPEED * TARGET_SEARCH_INTERVAL \
+		or distance <= _flat_dist(u.position, position)
+
+
+## Only spare preachers wait, and only for an ally already working in range.
+## Revalidate at most two reverse links, never the tribe's whole army.
+func _can_wait_for(u: Unit) -> bool:
+	if not u.is_conversion_resistant():
+		return false
+	var owner = u._sermon_preacher if u._sermon_preacher != null else u._convert_claim
+	if not is_instance_valid(owner) or owner.tribe_id != tribe_id:
+		return false
+	var waiting = u._sermon_waiters
+	if waiting == null:
+		return Balance.PREACHER_MAX_AT_RESISTANT_TARGET > 1
+	for i in range(waiting.size() - 1, -1, -1):
+		var p = waiting[i]
+		if not is_instance_valid(p) or p.state != State.CAST or p._waiting_for != u:
+			waiting.remove_at(i)
+		elif p == self:
+			return true
+	return waiting.size() < Balance.PREACHER_MAX_AT_RESISTANT_TARGET - 1
+
+
+func _wait_for(u: Unit) -> void:
+	_convert_target = null
+	_waiting_for = u
+	if u._sermon_waiters == null:
+		u._sermon_waiters = []
+	if self not in u._sermon_waiters:
+		u._sermon_waiters.append(self)
+
+
+func _set_state(new_state: State) -> void:
+	if new_state != State.CAST:
+		_waiting_for = null
+	super._set_state(new_state)
 
 
 ## One slot per listener, including the warm-up against resistant units.
@@ -53,6 +101,7 @@ func reserve_sermon_target(target: Unit) -> bool:
 ## The reverse field is validated back against this preacher at read time, so
 ## it never needs clearing — assigning null only drops our own side.
 func _set_convert_target(t) -> void:
+	_waiting_for = null
 	_convert_target = t
 	if t != null and is_instance_valid(t):
 		t._convert_claim = self
@@ -115,7 +164,10 @@ func _try_engage_unit() -> bool:
 	var focus: Unit = _pick_convert_focus()
 	if focus == null or _preach_disturbed_by_enemy_shaman(self):
 		return super._try_engage_unit()
-	_set_convert_target(focus)
+	if _reserved_for_conversion(focus):
+		_wait_for(focus)
+	else:
+		_set_convert_target(focus)
 	_set_state(State.CAST)
 	return true
 
@@ -152,6 +204,7 @@ func _pick_convert_focus() -> Unit:
 	var d_free: float = INF
 	var nearest_any: Unit = null
 	var d_any: float = INF
+	var backup: Unit = null
 	# Enemies-only candidates from the shared block cache (C3; SIT included).
 	for u in path_service.get_enemy_candidates_cached(
 			position, AGGRO_RADIUS, tribe_id):
@@ -159,13 +212,19 @@ func _pick_convert_focus() -> Unit:
 				or not u.is_targetable() or u.is_airborne():
 			continue   # deck crew are no legitimate target (user bug)
 		var d: float = _flat_dist(position, u.position)
+		if _reserved_for_conversion(u):
+			if backup == null and d <= CONVERT_RANGE and _can_wait_for(u):
+				backup = u
+			continue
 		if d < d_any:
 			d_any = d
 			nearest_any = u
 		if not _claimed_by_peer(u) and d < d_free:
 			d_free = d
 			nearest_free = u
-	return nearest_free if nearest_free != null else nearest_any
+	if nearest_free != null:
+		return nearest_free
+	return nearest_any if nearest_any != null else backup
 
 
 ## Explicit attack order: convertible enemies are converted (walk into range,
@@ -280,18 +339,12 @@ func _refresh_conversion() -> void:
 	if _preach_disturbed_by_enemy_shaman(self):
 		_resume_route_or_idle()
 		return
-	# "Responsible" = at least one in-range convertible that is MINE to handle
-	# (I just pacified it, or it already sits under me). A unit already sitting
-	# under a PEER does NOT count — otherwise a second preacher pins itself
-	# channeling next to a crowd another preacher is already converting instead
-	# of fanning out (user report: several priests uselessly converting the same
-	# person). With nobody of my own in range I walk to a free target, or — if
-	# there is none — go idle rather than stand channeling over a peer's victim
-	# (an idle preacher never re-grabs a SIT target, _scan_for_enemy skips them,
-	# so this cannot oscillate).
+	# Each approaching peer can claim one focus. Count those already in
+	# reach while collecting the free listeners, then split this batch.
+	var available: Array[Unit] = []
+	var peers: int = 0
 	var responsible: bool = false
-	# Approach focus for when nobody is MINE in range: prefer a target no peer
-	# preacher has claimed (spread out), else the nearest one (phase 7i).
+	var backup: Unit = null
 	var nearest_free: Unit = null
 	var d_free: float = INF
 	var nearest_any: Unit = null
@@ -313,40 +366,66 @@ func _refresh_conversion() -> void:
 		if u.is_airborne() or u.is_conversion_immune():
 			continue
 		var d: float = _flat_dist(position, u.position)
-		if d <= CONVERT_RANGE:
-			if u.state == State.SIT:
-				# Already sitting: only one under MY spell keeps me here. A unit
-				# sitting under a peer is not my job — don't get pinned on it.
-				if u.converting_preacher == self:
-					responsible = true
-				continue
-			# In range and NOT a peer's victim: this one is mine to work on, so I
-			# stay and channel even if fight inertia delays sitting for a scan.
-			responsible = true
-			if u.state == State.ATTACK and randf() < FIGHT_INERTIA_CHANCE:
-				continue
-			u.begin_conversion(self, randf_range(CONVERT_TIME_MIN, CONVERT_TIME_MAX))
-		elif u.state != State.SIT:
+		if u.state == State.SIT:
+			if u.converting_preacher == self and d <= CONVERT_RANGE:
+				responsible = true
+			continue
+		if _reserved_for_conversion(u):
+			if d <= CONVERT_RANGE and u._sermon_preacher == null:
+				peers += 1
+			if backup == null and d <= CONVERT_RANGE and _can_wait_for(u):
+				backup = u
+			continue
+		if d > CONVERT_RANGE:
 			if d < d_any:
 				d_any = d
 				nearest_any = u
 			if not _claimed_by_peer(u) and d < d_free:
 				d_free = d
 				nearest_free = u
+			continue
+		if u._sermon_preacher == self:
+			responsible = true
+			_preach_to(u)
+		elif u == _convert_target:
+			available.push_front(u)
+		else:
+			available.append(u)
+	# Take our share including our focus. Already seated listeners and
+	# ongoing warm-ups never change hands to rebalance a group.
+	if not available.is_empty():
+		var share: int = ceili(float(available.size() + peers) / (peers + 1))
+		var remaining: int = mini(share, Balance.PREACHER_MAX_TARGETS)
+		for u in available:
+			# A fighter who refuses to sit does not use up a listener slot.
+			if _preach_to(u):
+				remaining -= 1
+				if remaining == 0 or _sermon_targets.size() >= Balance.PREACHER_MAX_TARGETS:
+					break
+		responsible = true
+	_waiting_for = null
 	if responsible:
-		_convert_target = null   # stand and channel over my own target(s)
+		_convert_target = null
 		return
-	# Not tied to anyone in range: walk to a target of my own — prefer an
-	# unclaimed one so preachers fan out (user report: no double-teaming).
 	var nearest: Unit = nearest_free if nearest_free != null else nearest_any
 	if nearest != null:
 		_set_convert_target(nearest)
+		return
+	if backup != null:
+		_wait_for(backup)
 		return
 	# Only immune enemies or another preacher's sitting victims remain.
 	_convert_target = null
 	if super._try_engage_unit():
 		return
 	_resume_route_or_idle()
+
+
+func _preach_to(u: Unit) -> bool:
+	if u.state == State.ATTACK and randf() < FIGHT_INERTIA_CHANCE:
+		return false
+	return u.begin_conversion(self, randf_range(CONVERT_TIME_MIN, CONVERT_TIME_MAX)) \
+		or u.sermon_warming_for(self)
 
 
 ## Leaves CAST the way every other unit leaves a fight (Unit._retarget_or_idle):

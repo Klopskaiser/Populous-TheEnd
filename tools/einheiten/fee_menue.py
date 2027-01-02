@@ -157,8 +157,9 @@ def fuesse_schieben(fig, p):
     FG.stellen(fig, p, fuss_schub)          # Hilfsknochen an Knoechel und Huefte
 
 
-KNICK = 34.0                    # so weit streckt sich der Fuss im Schweben gegen das gestreckte Schienbein (Grad)
-WOELBUNG = 17.0                 # und so weit neigt sich danach erst der Mittelfuss, dann der Ballen weiter
+KNICK = 32.0                    # entspannte Streckung im Sprunggelenk (Grad)
+MITTELFUSS = 6.0
+BALLEN = 4.0
 
 
 def neigung(g):
@@ -167,15 +168,19 @@ def neigung(g):
     return math.degrees(math.atan2(-v.z, -v.y))
 
 
-def fuesse_woelben(fig, p, mehr=0.0):
-    """Streckt die Fuesse im Schweben in einem Bogen statt als Brett: der Knoechel nur so weit, wie es das Schienbein erlaubt (bei
-    gebeugtem Knie lockerer), den Rest uebernehmen Mittelfuss und Ballen. mehr: Grad zusaetzlich, fuer etwas Leben im Idle."""
-    for e in ('.L', '.R'):
+def fuesse_woelben(fig, p, phase=0.0, amplitude=1.0, hub=0.0):
+    """Beim Aufsteigen haengen die Fuesse leicht nach. Der Vorfuss folgt dem
+    Knoechel mit kleinerer Amplitude. phase zaehlt ganze Schwebezyklen."""
+    for e, delay, staerke in (('.L', 0.13, 1.0), ('.R', 0.23, 0.84)):
+        w = math.tau * phase - delay
         schien = neigung(fig.G(p, 'shin' + e))
-        w = schien + KNICK - 0.5 * max(0.0, schien) + 0.5 * mehr
-        for n in ('foot', 'arch', 'toe'):
-            p.W[n + e] = B.q([(X, w)])
-            w += WOELBUNG + 0.5 * mehr
+        knick = KNICK - 0.5 * max(0.0, schien)
+        winkel = schien + knick + staerke * (2.6 * amplitude * math.cos(w) + hub)
+        p.W['foot' + e] = B.q([(X, winkel)])
+        winkel += MITTELFUSS + staerke * 0.7 * amplitude * math.cos(w - 0.12)
+        p.W['arch' + e] = B.q([(X, winkel)])
+        winkel += BALLEN + staerke * 0.5 * amplitude * math.cos(w - 0.24)
+        p.W['toe' + e] = B.q([(X, winkel)])
     return p
 
 
@@ -725,7 +730,7 @@ def _fee_polieren(fig, t, dauer):
                    V((m['pol_x'], m['pol_y'], m['pol_z'])))
         dazu(legt)
         p.anliegend = {-1: huelle(t, 3.30, 3.8, ende + 0.4, ende + 0.95)}
-    return fuesse_woelben(fig, p, 5.0 * math.sin(w))
+    return fuesse_woelben(fig, p, takt)
 
 
 def fee_idle_b(fig, t, dauer):
@@ -1388,7 +1393,7 @@ def fee_idle_c(fig, t, dauer):
     p = ruhehand(fig, P(p), gang)
     for s, z in ((1, 0.09), (-1, 0.13)):                    # beim Sinken bleiben die Hand-Schuhe zurueck, beim Steigen haengen sie nach
         hand_stellen(p, s, *(g * (_senke(u, z + n) - _senke(u, -z)) for g, n in ((5.0, 0.0), (6.0, 0.03), (7.0, 0.06))))
-    return fuesse_woelben(fig, p, 5.0 * mehr * math.sin(w))
+    return fuesse_woelben(fig, p, gang, mehr, 4.5 * (folgt - _senke(u, -0.07)))
 
 
 WEITERE = [('idle_c', fee_idle_c, RUHE_C), ('arabesque', fee_arabesque, 11.0), ('tumble', fee_tumble, 9.8), ('sneak', fee_sneak, 11.6), ('preen', fee_preen, 11.2)]      # haengt menue.py an die Clips der Feenkoenigin an

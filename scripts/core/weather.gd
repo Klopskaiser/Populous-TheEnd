@@ -9,7 +9,7 @@ class_name Weather extends Node
 ## change may start in the middle of a running one without a jump. The RULES know no
 ## shares: they follow `effect_kind`, which turns over in the middle of the fade.
 ##
-## CHANGEABLE draws a new kind every few minutes from its own random generator (seed and
+## CHANGEABLE checks the weather every few minutes with its own random generator (seed and
 ## state are in the save), so neither the tests' random stream nor a loaded game is
 ## disturbed.
 ##
@@ -45,7 +45,9 @@ var effect_kind: Kind = Kind.SUNNY
 var _from: PackedFloat32Array = PackedFloat32Array([1.0, 0.0, 0.0, 0.0])
 var _fade_time: float = 0.0
 var _fade_left: float = 0.0
-## CHANGEABLE only: seconds until the next change begins.
+## CHANGEABLE only. The match mode comes from MatchConfig, including on load.
+var _skirmish: bool = true
+## Seconds until the next weather decision.
 var _next_in: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -112,6 +114,13 @@ static func choice_name(id: StringName) -> String:
 	return NAMES[i] if i >= 0 else NAMES[Kind.SUNNY]
 
 
+static func skirmish_forecast() -> String:
+	return ("Alle %d bis %d Minuten kann das Wetter wechseln.\n" \
+		+ "Im Schnitt ist es zwei Drittel der Zeit sonnig. Ein Sechstel der Zeit regnet es, " \
+		+ "je ein Zwölftel entfällt auf Nebel und Sturm.") % [
+			roundi(Balance.WEATHER_CHANGE_MIN / 60.0), roundi(Balance.WEATHER_CHANGE_MAX / 60.0)]
+
+
 ## One line on what the weather does, from the balance values (notice, handbook).
 static func effect_text(kind: Kind) -> String:
 	var sight: String = "Sichtweite −%d m" % int(Balance.WEATHER_SIGHT_LOSS)
@@ -132,14 +141,18 @@ static func effect_text(kind: Kind) -> String:
 # --- Running ----------------------------------------------------------------------------
 
 ## Starts the match's weather, at once and without a fade. `p_seed` drives CHANGEABLE.
-func setup(p_choice: StringName, p_seed: int) -> void:
+func setup(p_choice: StringName, p_seed: int, skirmish: bool = true) -> void:
 	choice = p_choice if is_choice(p_choice) else OFF
+	_skirmish = skirmish
 	_rng.seed = p_seed
 	_strike_rng.seed = p_seed ^ 0x57024
 	_next_strike = _draw_strike()
 	var first: Kind = Kind.SUNNY
 	if choice == CHANGEABLE:
-		first = _rng.randi_range(0, IDS.size() - 1) as Kind
+		if _skirmish:
+			first = _draw_skirmish_weather(12)
+		else:
+			first = _rng.randi_range(0, IDS.size() - 1) as Kind
 		_next_in = _draw_pause()
 	elif choice != OFF:
 		first = IDS.find(choice) as Kind
@@ -184,11 +197,27 @@ func tick(delta: float) -> void:
 	_next_in -= delta
 	if _next_in <= 0.0:
 		_next_in += _draw_pause()
-		set_weather(_draw_next())
+		var next := _draw_next()
+		if next != target_kind:
+			set_weather(next)
 
 
-## Another kind than the present one, all equally likely.
+## Skirmish starts with 8 sunny slots, 2 rain, 1 fog and 1 storm. After sunshine
+## use 4 sunny slots instead. All other weather clears after one interval.
+## With equally long intervals on average this keeps the initial 8:2:1:1 mix:
+## 2/3 of the time is sunny and half of those decisions keep the sun.
+func _draw_skirmish_weather(slots: int) -> Kind:
+	match _rng.randi_range(1, slots):
+		1, 2: return Kind.RAIN
+		3: return Kind.FOG
+		4: return Kind.STORM
+	return Kind.SUNNY
+
+
 func _draw_next() -> Kind:
+	if _skirmish:
+		return _draw_skirmish_weather(8) if target_kind == Kind.SUNNY else Kind.SUNNY
+	# Missions keep the original equal draw among the three other kinds.
 	var step: int = _rng.randi_range(1, IDS.size() - 1)
 	return ((int(target_kind) + step) % IDS.size()) as Kind
 

@@ -373,8 +373,9 @@ def fuer_sheets(teile):
                 rgb[nah] = F.srgb('#3A2208')
             if o.name.startswith('Haar'):
                 maske = np.ones(n)
-            elif o.name.startswith('Gesichtsfedern'):       # nur die blauen am Scheitel
-                maske = np.clip((rgb[:, 2] - rgb[:, 0]) / (blau[2] - blau[0]), 0, 1)
+            elif o.name in ('Adlerhaube', 'Gesichtsfedern', 'Schurz') or o.name.startswith('Koerper'):
+                # Nur blaue Federn und blaue Stoffe nehmen die Stammesfarbe an.
+                maske = np.clip((rgb[:, 2] - rgb[:, 0]) / 0.075, 0, 1)
             else:
                 maske = np.zeros(n)
             ton = rgb.max(axis=1) / (0.80 if o.name.startswith('Haar') else blau[2])      # Helligkeit der Straehne bleibt
@@ -480,9 +481,20 @@ def figur_bauen():
     bpy.context.view_layer.update()
     skelett.hide_render = True
     E.log('  Teile:', ', '.join('%s %d' % (o.name, len(o.data.vertices)) for o in teile))
-    if E.MODUS in ('sheets', 'bild', 'entwurf'):
-        fuer_sheets(teile)
     oben = V(0, 0, -H.GRUND)
     H.FIGUR = E.bewegung.Figur(skelett, koerper, arm_punkte, gedehnt(H.HUEFTE) + oben, gedehnt(H.KNIE) + oben, gedehnt(H.HOCKE) + oben, {o.name: o for o in teile})
     H.FIGUR.schulterhub = E.bewegung.SCHULTERHUB
+    if E.MODUS in ('sheets', 'bild', 'entwurf'):
+        if not E.ART_ENDUNG:
+            import harpie_gefieder
+            # Das Menue benennt die Punktfarben vor dem Gefiederbau in Col um.
+            for o in (koerper, bpy.data.objects['Gesichtsfedern']):
+                o.data.color_attributes['farbe'].name = 'Col'
+            harpie_gefieder.bauen(H.FIGUR)
+            teile = list(H.FIGUR.objekte.values())
+            H.FIGUR.sichtbar = {o.name: not o.hide_render for o in teile}
+            for o in teile:
+                if 'Col' in o.data.color_attributes:
+                    o.data.color_attributes['Col'].name = 'farbe'
+        fuer_sheets(teile)
     return H.FIGUR

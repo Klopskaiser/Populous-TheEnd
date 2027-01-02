@@ -301,6 +301,38 @@ func test_cannon_backs_off_from_a_too_close_target() -> void:
 	_free_world(w)
 
 
+func test_tanks_drive_over_an_existing_steep_ramp() -> void:
+	for scene in [CROSSBOW_TANK, CANNON_TANK]:
+		var w: Dictionary = _make_world()
+		var tank: SteamTank = _tank(w, scene)
+		_man(w, tank)
+		# Each metre is passable, but the full hull spans more than 3.5 m vertically.
+		for z in range(48, 74):
+			for x in range(65, 88):
+				w.td.set_vertex_height(x, z, 5.0 + 1.6 * mini(x - 65, 6))
+		w.nav.update_region(Rect2i(64, 47, 25, 28))
+		var goal: Vector3 = w.nav.cell_to_world(Vector2i(80, 60))
+		check(tank._straight_clear(tank.position, goal), "the ramp is a legal straight route")
+		tank.order_move(goal)
+		_tick_world(w, 400)
+		check(tank.state != Unit.State.DEAD and tank.health == tank.max_health
+			and tank.boarded_count() == 4, "driving up a slope leaves hull and crew intact")
+		check(tank.position.distance_to(goal) < 1.0, "the tank reaches the plateau")
+		_free_world(w)
+
+
+func test_tank_still_breaks_when_ground_rips_under_it() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w)
+	_man(w, tank)
+	for z in range(56, 65):
+		for x in range(61, 65):
+			w.td.set_vertex_height(x, z, 11.0)
+	_tick_world(w, 15)
+	check(tank.state == Unit.State.DEAD, "a new terrain rupture still breaks the tank")
+	_free_world(w)
+
+
 ## Straight routes like the golem's (user spec 2026-12-21): a slope the walk grid closes
 ## (step under 2 m per metre) is driven straight over, a building is driven round.
 func test_drives_straight_over_slopes_but_round_buildings() -> void:
@@ -1132,6 +1164,18 @@ func test_a_small_golem_does_plain_damage() -> void:
 	for kind in [Golem.ATTACK_SLAM, Golem.ATTACK_KICK]:
 		var lost: int = _loss(tank, func() -> void: g._land_attack(kind))
 		check(lost == g.attack_damage(kind), "%s: its damage and no more (%d)" % [kind, lost])
+	_free_world(w)
+
+
+func test_allied_giant_spares_tank_outside_overdrive() -> void:
+	var w: Dictionary = _make_world()
+	var tank: SteamTank = _tank(w, CANNON_TANK, 1)
+	var g: Golem = _golem_dummy(w, tank.position + Vector3(0, 0, -0.5), 31.0)
+	w.unit_manager.tick(TICK)
+	g._tick_pos = g.position - Vector3.BACK * 0.5
+	g._tick_trample(TICK)
+	g._land_attack(Golem.ATTACK_STOMP)
+	check(tank.health == tank.max_health, "an allied giant walking and stomping leaves the tank intact")
 	_free_world(w)
 
 

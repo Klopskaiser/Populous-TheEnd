@@ -370,6 +370,10 @@ def _clip(figur, einheit, name, fn, dauer):
         for n, l in fluegel.items():
             l.append(figur.lage(n).to_quaternion() @ figur.ruhe[n].inverted())
         sk.pose.bones['hips'].keyframe_insert('location', frame=i)
+        if 'sash_front' in sk.pose.bones:
+            for n in ('sash_front', 'flap_front'):
+                sk.pose.bones[n].keyframe_insert('location', frame=i)
+            sk.pose.bones['sash_front'].keyframe_insert('scale', frame=i)
         if einheit == 'feenkoenigin':           # der Fuss gleitet im Knoechel, siehe fee_menue.fuss_schub
             for n in ('foot.L', 'foot.R'):
                 sk.pose.bones[n].keyframe_insert('location', frame=i)
@@ -536,6 +540,9 @@ def laden(einheit):
         figur.nach.append(LM.schieben)
     if einheit in ('lamia_fein', 'harpie_fein', 'werwoelfin_wild', 'fuchsmagierin_natur') or 'wing_up2.L' in ob[d['skelett']].data.bones:
         figur.schulterhub = B.SCHULTERHUB
+    if einheit == 'harpie_fein' and not E.ART_ENDUNG:
+        import harpie_gefieder
+        harpie_gefieder.bauen(figur)
     return figur
 
 
@@ -577,8 +584,11 @@ def exportieren(figur, einheit):
     os.makedirs(ZIEL, exist_ok=True)
     if 'clips' not in E.ARGS:
         vorbereiten(figur, einheit)
-        if einheit in ('fuchsmagierin_natur', 'feenkoenigin', 'drachenmaid_anmut'):
-            figur = laden(einheit)              # mit dem Fuchsfeuer, dem Mittelfuss bzw. den Fingerknochen
+        if einheit in ('fuchsmagierin_natur', 'feenkoenigin', 'drachenmaid_anmut', 'harpie_fein'):
+            figur = laden(einheit)              # auch beim Vollbau die Ergaenzungen der Werkbank anwenden
+    if einheit in ('lamia_fein', 'drachenmaid_anmut', 'werwoelfin_wild'):
+        import gesichtsdetails
+        gesichtsdetails.anwenden(figur, einheit)
     bpy.context.scene.render.fps = FPS
     entwurf = 'entwurf' in E.ARGS                # Standbild zum Begutachten: nur Bild 1 des Idle, das Spiel bleibt unberuehrt
     nur = next((a[4:].split(',') for a in E.ARGS if a.startswith('nur=')), None) if 'probe' in E.ARGS else None     # nur=idle,wave: schnellere Probe

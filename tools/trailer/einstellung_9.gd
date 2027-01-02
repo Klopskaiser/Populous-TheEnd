@@ -370,17 +370,15 @@ func balance(sk, end, side, clock, fly, gesture):
 	for i in 2:
 		turn(sk,["hand2","hand3"][i]+end,Vector3.BACK,side*arm*(.09+.16*sin(clock*3.1+side-.97-.32*i)))
 
-	# Offset the legs, then steer each sole independently of the knee.
+	# Keep the idle clip's arch and toe motion. As in fee_menue.fuesse_woelben,
+	# the ankle follows half the extra shin pitch, then levels out for landing.
 	var kick = sin(clock*2.35+side*1.35-.45)
-	turn(sk,"thigh"+end,Vector3.RIGHT,fly*(.21+.11*side+.055*kick-.16*brake))
+	var hip_pitch = fly*(.21+.11*side+.055*kick-.16*brake)
+	var knee_pitch = fly*(.44-.17*side-.08*sweep+.11*launch)
+	turn(sk,"thigh"+end,Vector3.RIGHT,hip_pitch)
 	turn(sk,"thigh"+end,Vector3.BACK,fly*(.045*side+.038*bank+.02*lift))
-	turn(sk,"shin"+end,Vector3.RIGHT,fly*(.44-.17*side-.08*sweep+.11*launch))
-	var phase = clock*2.35+side*1.35-1.
-	var roll = Basis(Vector3.BACK,side*(.08+.075*sin(phase)+.06*counter))
-	var yaw = Basis(Vector3.UP,side*(.11+.09*cos(phase)+.06*counter))
-	for i in 3:
-		var pitch = .95+.15*i+.14*sin(phase-.33*i)+.045*sin(clock*4.-.9-.24*i)-(.56+.1*i)*brake
-		set_segment(sk,["foot","arch","toe"][i]+end,roll*yaw*Basis(Vector3.RIGHT,pitch),fly)
+	turn(sk,"shin"+end,Vector3.RIGHT,knee_pitch)
+	turn(sk,"foot"+end,Vector3.RIGHT,-.5*(hip_pitch+knee_pitch)-.56*brake*fly)
 
 # Refit the new helper bones after the procedural poses override the idle clip.
 # Work in the parent's rest space, as in tools/einheiten/fee_gelenke.py.

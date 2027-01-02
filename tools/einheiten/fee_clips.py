@@ -92,7 +92,11 @@ def stand():
 def c_idle(fig, e, i, n):
     """Schweben: hebt und senkt sich einmal je Durchlauf um gut 2 cm, drei Fluegelschlaege, Arme
     und Beine pendeln sacht. Bild 1 ist die Ruhepose, das letzte geht nahtlos in sie ueber."""
-    return P(schwebe(i / n))
+    p = P(schwebe(i / n))
+    if 'arch.L' in fig.ruhe:
+        import fee_menue
+        fee_menue.fuesse_woelben(fig, p, i / n)
+    return p
 
 
 def c_walk(fig, e, i, n):
@@ -237,7 +241,7 @@ def c_dead_front(fig, e, i, n):
 
 
 CLIPS = [
-    clip('stand', B.c_stand),
+    clip('stand', c_idle),
     clip('idle', c_idle, 12, 10),
     clip('walk', c_walk, 8, 10),
     clip('cast', c_cast, 8, 8),

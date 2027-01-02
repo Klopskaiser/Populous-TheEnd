@@ -195,8 +195,9 @@ zum Handrücken höchstens 5. `idle_b` liegt mit der Sohle am Anzug an, `menue m
 **Bogen des Fußes** (Nutzervorgabe 2026-12-24): `mittelfuss()` setzt beim Laden den Knochen `arch.L/.R` ein (nur im Menümodell) und lässt die Haut am Knöchel
 früher ins Schienbein übergehen (`KNOECHEL`). Der Mittelfuß steht halb zwischen Fuß und Zehen, wenn diese steiler zeigen. `fuss_schub()` schiebt den
 gestreckten Fuß im Knöchel bis 32 mm nach vorn (`SCHUB`), sonst springt der Spann hinter das Schienbein zurück; ab 50 mm staucht die Achillessehne.
-Fuß und Zehen nie auf denselben Winkel stellen (Sohle wie ein Brett), dann knickt der Knöchel ab. Im Schweben (`fee_idle`, `fee_gesture`) macht das
-`fuesse_woelben()`: der Knöchel streckt sich um `KNICK` (34°, bei gebeugtem Knie weniger), Mittelfuß und Ballen je `WOELBUNG` (17°) weiter.
+Im Schweben verteilt `fuesse_woelben()` die Streckung auf Knöchel (`KNICK` 32°, bei gebeugtem Knie weniger), Mittelfuß (6°) und Ballen (4°).
+In `idle`, `idle_b` und `idle_c` folgen die Füße dem Auf und Ab leicht zeitversetzt. Die Schuhspitzen schwingen noch etwas nach.
+Alle drei Ruheclips beginnen und enden in derselben Fußhaltung, die auch `fee_gesture` verwendet.
 **Knöchel und Hüfte weich** (`fee_gelenke.py`, nach Nutzermeldung 2026-12-26): `anlegen()` setzt beim Laden Hilfsknochen ein (nur im Menümodell),
 `stellen()` führt sie in jedem Bild nach, `_clip` schreibt auch Ort und Skalierung.
 - Knöchel: Beim Strecken drehte das Schienbeinende samt modelliertem Knöchel starr mit und blieb als Buckel stehen. `ankle_front` und `ankle_back`

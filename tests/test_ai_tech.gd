@@ -61,6 +61,13 @@ func test_sacrifices_follow_the_ritual_branch() -> void:
 	e.apply_shaman(ShamanKind.FOX_MAGE)
 	check(e.lead_branch() == RITUAL, "economist with the fox mage: the ritual leads")
 	check(e.ritual_target(Balance.AI_TECH_LEAD_EXTRA_POP) == 2, "ritual lead: a second chamber late")
+	check(a.ritual_golem(_p2() - 1) == &"" and a.ritual_golem(_p2()) == &"demon_golem",
+		"an aggressor waits for the ritual branch to raise a demon")
+	check(d.ritual_golem(_p3()) == &"angel_golem", "a defender sustains an angel")
+	check(f.ritual_golem(Balance.AI_GOLEM_RAISE_MIN_POP - 1) == &"" \
+		and f.ritual_golem(Balance.AI_GOLEM_RAISE_MIN_POP) == &"golem",
+		"even a fox mage needs an established village, then prefers a normal golem")
+	check(AIPersonality.economic().ritual_golem(_p3()) == &"golem", "economists raise normal golems")
 
 
 func test_the_shaman_moves_her_branch_one_place() -> void:

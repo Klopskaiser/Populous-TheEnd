@@ -101,3 +101,19 @@ func test_options_have_the_demon_golems_look() -> void:
 			check(found.toggled.is_connected(GameSettings.set_demon_ballerina), "and sets it")
 		menu.free()
 	GameSettings.preview_demon_ballerina(false)
+
+
+func test_skirmish_difficulty_selection_and_saves() -> void:
+	var menu := _make_menu()
+	var option := menu._difficulty_option
+	check(option.item_count == 3 and option.selected == MatchConfig.Difficulty.HARD,
+		"skirmish starts at the original hard setting")
+	for i in range(3):
+		option.select(i)
+		var config := menu._skirmish_config()
+		check(option.get_item_text(i) == ["Leicht", "Mittel", "Schwer"][i], "difficulty label")
+		check(config.difficulty == i and MatchConfig.from_dict(config.to_dict()).difficulty == i,
+			"the selected level survives saving and loading")
+	check(MatchConfig.from_dict({}).difficulty == MatchConfig.Difficulty.HARD,
+		"old saves keep the original difficulty")
+	menu.free()

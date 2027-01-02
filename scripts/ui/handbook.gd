@@ -327,8 +327,8 @@ static func terrain_page() -> String:
 		+ "wächst mit dem Boden wieder nach.", &"terrain_decor")
 	t += _h("Wetter")
 	t += "In manchen Missionen und, wenn im Menü eingeschaltet, im Skirmish. Es wirkt auf alle Stämme gleich " \
-		+ "und kündigt sich mit einer Meldung an. „Wechselhaft“ wechselt alle %d bis %d Minuten.\n\n" % [
-			roundi(Balance.WEATHER_CHANGE_MIN / 60.0), roundi(Balance.WEATHER_CHANGE_MAX / 60.0)]
+		+ "und kündigt sich mit einer Meldung an. Bei „Wechselhaft“ kann es im Skirmish länger sonnig bleiben. " \
+		+ Weather.skirmish_forecast() + "\n\n"
 	t += _entry("Neblig", "", Weather.effect_text(Weather.Kind.FOG) + " für Einheiten, Türme und Gebäude. " \
 		+ "Einheiten greifen von sich aus nur an, was dein Stamm sieht.", &"weather_fog")
 	t += _entry("Regen", "", Weather.effect_text(Weather.Kind.RAIN) + ". Schaden in ganzen " \
@@ -612,7 +612,9 @@ static func units_page() -> String:
 		&"firewarrior")
 	t += _entry("Prediger", "%d Leben, %s m Reichweite" % [Balance.PREACHER_HP,
 			_num(Balance.PREACHER_CONVERT_RANGE)],
-		"Bekehrt bis zu %d Gegner gleichzeitig. Gibt es kein bekehrbares Ziel, greift er an. " % Balance.PREACHER_MAX_TARGETS \
+		"Bekehrt bis zu %d Gegner gleichzeitig. Prediger teilen sich freie Ziele auf. " % Balance.PREACHER_MAX_TARGETS \
+		+ "Bei einem resistenten Gegner bleiben höchstens %d Prediger, bis er sitzt. " % Balance.PREACHER_MAX_AT_RESISTANT_TARGET \
+		+ "Gibt es kein bekehrbares Ziel, greift er an. " \
 		+ "Der erste Nahkampftreffer unterbricht seine Predigt am Boden und zwingt ihn zur Gegenwehr. " \
 		+ "Unter Beschuss kann er weiterpredigen. Ausbildung im Tempel.", &"preacher")
 	t += _entry("Techniker", "%d Leben" % Balance.TECHNICIAN_HP,

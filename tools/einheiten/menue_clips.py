@@ -771,7 +771,8 @@ def harpie_flutter(fig, t, dauer):
     k['z'] = z
     for a, vor in (('l_', 0.020), ('r_', -0.030)):
         k[a + 'hoch'] = max(0.0, z - 0.012) + 0.60 * an + 0.045 * huelle(t, t0 + 0.05, t0 + 0.13, t0 + 0.20, t0 + 0.40)
-        k[a + 'vor'] += (vor - k[a + 'vor']) * an
+        # Fersen im Flug zurueckziehen, damit die Knie den Schurz nicht bis zur Brust heben.
+        k[a + 'vor'] += (vor - 0.148 - k[a + 'vor']) * an
         k[a + 'seit'] *= 1 - an
         k[a + 'kipp'] = -44.0 * an - 16.0 * huelle(t, t0 + 0.04, t0 + 0.14, t0 + 0.16, t0 + 0.34) * (1 - an)
         k[a + 'krall'] = 38.0 * an - 8.0 * huelle(t, ende - 0.30, ende - 0.14, ende - 0.02, ende + 0.06) * (1 - an)
@@ -959,7 +960,7 @@ def _fee_ruhe(fig, t, dauer, blick, neig, nick, links=0.0):
     p['hoch'] += 0.005 * welle(u, 1.0 / schlaege)
     p.update(rumpf(vor=-2 + 1.5 * welle(u, 1.0), dreh=0.3 * dreh, kopf_dreh=dreh, kopf_seit=-neig * dreh, kopf_nick=-2 + 2 * welle(u, 1.0) + nick * huelle(u, 0.1, 0.4, 0.6, 0.9)))
     p = FM.ruhehand(fig, P(p), u, links * huelle(u, 0.22, 0.46, 0.56, 0.86))
-    return FM.fuesse_woelben(fig, p, 5.0 * welle(u, 1.0))
+    return FM.fuesse_woelben(fig, p, u)
 
 
 def fee_idle(fig, t, dauer):

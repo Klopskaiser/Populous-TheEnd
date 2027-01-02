@@ -7497,6 +7497,28 @@ func test_overdrive_friendly_fire_from_150_metres() -> void:
 	_free_world(w)
 
 
+func test_overdrive_trample_keeps_targets_when_own_buildings_are_destroyed() -> void:
+	var w := _make_world()
+	w.t0.shaman_kind = ShamanKind.FOX_MAGE
+	var first: Building = w.bm.place(HUT_SCENE, w.t0, Vector2i(52, 58), 0, true)
+	var middle: Building = w.bm.place(HUT_SCENE, w.t0, Vector2i(58, 58), 0, true)
+	var last: Building = w.bm.place(HUT_SCENE, w.t0, Vector2i(64, 58), 0, true)
+	first.health = 1
+	middle.health = 1
+	var g := _golem(w, 0, Vector3(60, 5, 60))
+	_level_to(g, 7)
+	g.kills = Golem.kills_for_overdrive_steps(9)
+	var damage := Golem.building_damage_for(g.trample_damage())
+	g._tick_pos = g.position - Vector3(0.4, 0, 0)
+	g._tick_trample(TICK)
+	check(not w.bm.buildings.has(first) and not w.bm.buildings.has(middle),
+		"both fragile huts are destroyed in the same step")
+	check(last.health == last.max_health - damage, "the last hut still takes one hit")
+	g._tick_trample(TICK)
+	check(last.health == last.max_health - damage, "the surviving hut keeps its hit interval")
+	_free_world(w)
+
+
 ## Der Weltbruch: ein Riss quer durch die Mitte der Scheibe sinkt auf den Meeresgrund; der Rand bleibt.
 func test_world_break_rift_runs_through_the_middle() -> void:
 	var td: TerrainData = _flat_terrain(8.0)
@@ -7699,3 +7721,49 @@ func test_an_idle_warrior_attacks_a_giant_in_aggro_of_her_rim() -> void:
 			break
 	check(u.attack_target == big and struck, "he goes for her and strikes (target %s)" % u.attack_target)
 	_free_world(w)
+
+
+func test_level_guard_mask_matches_all_corners_and_invalidates_on_terrain_change() -> void:
+	var box := Rect2i(10, 10, 15, 15)
+	var guards: Array[Rect2i] = [Rect2i(7, 8, 3, 5), Rect2i(18, 19, 3, 2), Rect2i(20, 20, 9, 8)]
+	var mask := Golem._guard_mask(box, guards)
+	var identical := true
+	for z in range(box.size.y):
+		for x in range(box.size.x):
+			var old := Golem._vertex_blocked(guards, box.position.x + x, box.position.y + z)
+			identical = identical and old == (mask[z * box.size.x + x] != 0)
+	check(identical, "mask matches inclusive corners, overlaps and clipped guards")
+	var w := _make_world()
+	var g := _golem(w, 0, Vector3(64, 5, 64))
+	check(not g._level_snapshot(16.0), "first inspection")
+	check(g._level_snapshot(16.0), "unchanged ground")
+	w.td.set_vertex_height(64, 64, 4.0)
+	check(not g._level_snapshot(16.0), "changed ground under a stationary golem")
+	_free_world(w)
+
+
+func test_large_kick_building_filter_keeps_the_original_lane_samples() -> void:
+	var g := _golem_of_height(140.0)
+	g.position = Vector3(64, 5, 64)
+	var b := Building.new()
+	b.footprint = Vector2i(3, 7)
+	var ext := g._kick_extent()
+	var same := true
+	for angle in [0.0, 0.63, 1.8, 3.14]:
+		var fwd := Vector3.FORWARD.rotated(Vector3.UP, angle)
+		var leg := Vector3(-fwd.z, 0, fwd.x) * (g.kick_side * g.kick_leg_offset())
+		for x in range(10, 115, 7):
+			for z in range(10, 115, 7):
+				b.cell = Vector2i(x, z)
+				var along := -ext.y + 0.5
+				var hit := false
+				while along < ext.x:
+					var sample := g.position + fwd * along + leg
+					if b.footprint_distance_to(Vector2(sample.x, sample.z)) <= Golem.KICK_HALF_WIDTH * g.reach_factor():
+						hit = true
+						break
+					along += 1.0
+				same = same and hit == g._building_in_area(b, Golem.ATTACK_KICK, fwd)
+	check(same, "long kicks match the unfiltered sample scan")
+	b.free()
+	g.free()

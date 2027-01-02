@@ -146,6 +146,8 @@ var _islands_computed_ms: int = 0
 ## Consumers use it to invalidate cached reachability verdicts the moment the
 ## grid changes (e.g. TreeManager.best_tree's negative-path cache).
 var change_version: int = 0
+## Only changes when paths on the unit grid can actually change.
+var solidity_version: int = 0
 
 ## Telemetry for the benchmarks (pattern: Unit.dbg_plan_*) — pure counters.
 static var dbg_island_fills: int = 0
@@ -344,19 +346,30 @@ func update_region(rect: Rect2i) -> void:
 	var r: Rect2i = rect.intersection(Rect2i(0, 0, terrain.size, terrain.size))
 	var delta_cells: PackedInt32Array = PackedInt32Array()
 	var delta_solids: PackedByteArray = PackedByteArray()
+	var changed: Rect2i
+	var initial: bool = change_version == 1
 	for z in range(r.position.y, r.position.y + r.size.y):
 		for x in range(r.position.x, r.position.x + r.size.x):
 			var cell: Vector2i = Vector2i(x, z)
 			var solid: bool = (_building_cells.has(cell) and not _open_plot_cells.has(cell)) \
 				or not terrain.is_walkable(cell)
+			if not initial:
+				if _astar.is_point_solid(cell) == solid:
+					continue
+				changed = changed.merge(Rect2i(cell, Vector2i.ONE)) if changed.has_area() else Rect2i(cell, Vector2i.ONE)
 			_astar.set_point_solid(cell, solid)
 			walkable_map[z * terrain.size + x] = 0 if solid else 1
 			if path_worker != null:
 				delta_cells.append(z * terrain.size + x)
 				delta_solids.append(1 if solid else 0)
-	_refresh_vehicle_region(r)
+	# A submerged cliff may change for swimmers alone. Vehicle clearance
+	# and island connectivity depend only on actual unit solidity changes.
 	if _swim_astar != null:
 		_refresh_swim_region(r)
+	if not initial and not changed.has_area():
+		return
+	solidity_version += 1
+	_refresh_vehicle_region(r if initial else changed)
 	_islands_dirty = true
 	# Mirror the unit-grid change to the worker AFTER the local grid is updated,
 	# so the worker's clone converges to the same state (FIFO-ordered vs. later

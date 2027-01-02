@@ -986,6 +986,8 @@ func _drain_path_queue_async() -> void:
 		var obj: Object = instance_from_id(res[0])
 		if obj is Unit and is_instance_valid(obj):
 			(obj as Unit)._apply_worker_path(res[1], res[2])
+		elif obj is TreeManager:
+			obj.apply_grove_path(res[1], res[2])
 
 
 # --- Separation -----------------------------------------------------------------------

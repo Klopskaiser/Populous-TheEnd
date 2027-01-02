@@ -13,7 +13,8 @@ class_name AIGolems extends RefCounted
 ##   * Der Genesisgolem ist vor allem Hauswache (seit 2026-11-23 nicht mehr nur): er verteidigt, zieht aber
 ##     auch mit der Welle, solange daheim keine Bedrohung ist, er gesund genug ist und kein Holz ausliefert
 ##     (joins_wave). Untaetig faellt er Holz nahe der Basis und bringt es zu Baustellen, die welches brauchen
-##     (_tick_genesis, GenesisGolem.order_deliver_wood). Die beiden anderen ziehen immer mit der Welle.
+##     (_tick_genesis, GenesisGolem.order_deliver_wood). Auf Mittel und Schwer kann die KI vor dem
+##     Angriff eine Golemin im eigenen Dorf beschwoeren und mit Ritualen grossziehen (plan_ritual).
 ##   * Rueckzug (2026-11-23): faellt ein Golem fern der Basis unter AI_GOLEM_RETREAT_HP_SHARE, marschiert er
 ##     heim und ist von allen Marschbefehlen ausgenommen, bis er AI_GOLEM_RETURN_HP_SHARE wieder hat
 ##     (retreat_decision, is_retreating). Er heilt unterwegs (jeder Golem heilt staendig).
@@ -37,6 +38,12 @@ var _retreating: Dictionary = {}
 var _threat: bool = false
 ## The AI is attacking and its wave has a target this tick (set in tick).
 var _wave_has_target: bool = false
+## Recomputed from living units and chambers each tick, including after loading.
+var planned_spell: StringName = &""
+var raising: Golem = null
+var _focus_id: int = 0
+var _last_progress: int = -1
+var _last_progress_tick: int = 0
 ## Grove centre -> AI tick until which no Genesis golem is sent there (its order ran dry at once).
 var _banned_groves: Dictionary = {}
 ## Instance id -> centre of the grove he was last sent to while that order still counts as fresh.
@@ -51,6 +58,59 @@ var dbg_genesis_why: Dictionary = {}
 
 func _init(p_ai = null) -> void:
 	_ai = p_ai
+
+
+## Keep a single growing golem home for rituals. Defence still has access to
+## her, and a stalled chamber or a short remaining lifetime releases her.
+func plan_ritual(cache) -> void:
+	planned_spell = &""
+	raising = null
+	var height: float = Balance.AI_GOLEM_RAISE_HEIGHT[_ai.difficulty]
+	if height <= 0.0 or cache.ritual_chambers.is_empty():
+		return
+	var spell: StringName = _ai.personality.ritual_golem(cache.population)
+	if spell == &"":
+		return
+	var has_recipient: bool = false
+	for u in cache.golems:
+		var g := u as Golem
+		if g is GenesisGolem or g.doomed:
+			continue
+		has_recipient = true
+		if not (g is AngelGolem) and not _ai.tribe.ritual_feeds_golems:
+			continue
+		if g.height_m() >= height or not _ai._near_home(g.position) or is_retreating(g):
+			continue
+		if g.has_lifetime() and g.life_left <= Balance.AI_GOLEM_RAISE_LIFE_RESERVE:
+			continue
+		if g.state == Unit.State.MOVE and g.move_aggressive:
+			continue
+		var progress: int = (g as AngelGolem).sacrifices if g is AngelGolem else g.kills
+		if _focus_id != g.get_instance_id() or progress != _last_progress:
+			_focus_id = g.get_instance_id()
+			_last_progress = progress
+			_last_progress_tick = _ai._tick_count
+		if _ai._tick_count - _last_progress_tick < Balance.AI_GOLEM_RAISE_STALL_TICKS:
+			raising = g
+		return
+	# Splitting the kill rewards across several golems delays the first giant.
+	if has_recipient or cache.golems.size() >= Balance.AI_GOLEM_MAX:
+		return
+	if spell != &"angel_golem" and not _ai.tribe.ritual_feeds_golems:
+		return
+	# Save mana while the huts rebuild the surplus. Waiting to start charging
+	# until the surplus exists lets training consume it on the very next tick.
+	planned_spell = spell
+
+
+func preparing() -> bool:
+	return planned_spell != &"" or is_instance_valid(raising)
+
+
+func ready_to_summon(cache) -> bool:
+	return cache != null and planned_spell != &"" and not _ai.tribe.at_unit_cap() \
+		and cache.brave_count - cache.braves_in_training >= _ai._min_economy(cache) \
+			+ Balance.AI_GOLEM_RAISE_SPARE
 
 
 # --- Pure decisions (headless-testable) -----------------------------------------------
@@ -130,11 +190,11 @@ func is_retreating(u: Unit) -> bool:
 	return is_instance_valid(u) and _retreating.has(u.get_instance_id())
 
 
-## Does this golem march with the attack wave (and the spell raid)? Every golem that is not retreating —
+## Does this golem march with the attack wave (and the spell raid)? Exclude retreat and ritual growth.
 ## the Genesis golem, the village guard, only while there is no threat at home, he is healthy
 ## (AI_GENESIS_ATTACK_HP_SHARE) and not carrying wood to a site (user spec 2026-11-23).
 func joins_wave(u: Unit) -> bool:
-	if not is_instance_valid(u) or is_retreating(u):
+	if not is_instance_valid(u) or is_retreating(u) or u == raising:
 		return false
 	if not (u is GenesisGolem):
 		return true
